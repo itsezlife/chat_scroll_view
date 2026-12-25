@@ -46,16 +46,23 @@ enum TapeSystemEvent {
 
 /// One tape row on the shared timeline (engine monotonic microseconds).
 sealed class TapeRow {
-  const TapeRow();
+  const TapeRow._();
+
+  /// See [TapeRow$Pointer].
+  const factory TapeRow.pointer(List<num> values) = TapeRow$Pointer;
+
+  /// See [TapeRow$System].
+  const factory TapeRow.system(int time, TapeSystemEvent event) =
+      TapeRow$System;
 
   /// When the row happened.
   int get time;
 }
 
 /// A pointer sample: [values] is the 21-number row of [PointerTape].
-final class PointerRow extends TapeRow {
+final class TapeRow$Pointer extends TapeRow {
   /// Wraps [values].
-  const PointerRow(this.values);
+  const TapeRow$Pointer(this.values) : super._();
 
   /// The encoded sample, `values[0]` being its timestamp.
   final List<num> values;
@@ -65,9 +72,9 @@ final class PointerRow extends TapeRow {
 }
 
 /// A [TapeSystemEvent] at [time].
-final class SystemRow extends TapeRow {
+final class TapeRow$System extends TapeRow {
   /// Creates the row.
-  const SystemRow(this.time, this.event);
+  const TapeRow$System(this.time, this.event) : super._();
 
   @override
   final int time;
@@ -91,8 +98,11 @@ abstract final class TapeCodec {
     return jsonEncode([
       for (final row in sorted)
         switch (row) {
-          PointerRow(:final values) => values,
-          SystemRow(:final time, :final event) => {'t': time, 'e': event.wire},
+          TapeRow$Pointer(:final values) => values,
+          TapeRow$System(:final time, :final event) => {
+            't': time,
+            'e': event.wire,
+          },
         },
     ]);
   }
@@ -101,8 +111,8 @@ abstract final class TapeCodec {
   static List<TapeRow> decode(String text) => [
     for (final row in jsonDecode(text) as List<Object?>)
       switch (row) {
-        final List<Object?> values => PointerRow([...values.cast<num>()]),
-        final Map<String, Object?> map => SystemRow(
+        final List<Object?> values => TapeRow.pointer([...values.cast<num>()]),
+        final Map<String, Object?> map => TapeRow.system(
           (map['t']! as num).toInt(),
           TapeSystemEvent.fromWire(map['e']! as String),
         ),
@@ -137,7 +147,7 @@ abstract final class PointerTape {
     dispatcher.onPointerDataPacket = (packet) {
       if (_recording case final tape? when !_replaying) {
         for (final d in packet.data) {
-          tape.add(PointerRow(_encode(d)));
+          tape.add(TapeRow.pointer(_encode(d)));
         }
         _lastInputAt = Timeline.now;
       }
@@ -161,7 +171,7 @@ abstract final class PointerTape {
     final tape = _recording;
     if (tape == null) return;
     final time = at ?? Timeline.now;
-    tape.add(SystemRow(time, event));
+    tape.add(TapeRow.system(time, event));
     if (event == TapeSystemEvent.back || event == TapeSystemEvent.backPreIme) {
       _lastInputAt = time;
     }
@@ -215,7 +225,7 @@ abstract final class PointerTape {
       final due = rows[i].time - t0;
       final wait = due - clock.elapsedMicroseconds;
       if (wait > 0) await Future<void>.delayed(Duration(microseconds: wait));
-      if (rows[i] case SystemRow(:final event)) {
+      if (rows[i] case TapeRow$System(:final event)) {
         i++;
         if (event.replayed) await system(event);
         continue;
@@ -225,9 +235,9 @@ abstract final class PointerTape {
       final batch = <PointerData>[];
       final now = clock.elapsedMicroseconds;
       while (i < rows.length &&
-          rows[i] is PointerRow &&
+          rows[i] is TapeRow$Pointer &&
           rows[i].time - t0 <= now) {
-        batch.add(_decode((rows[i] as PointerRow).values, base - t0));
+        batch.add(_decode((rows[i] as TapeRow$Pointer).values, base - t0));
         i++;
       }
       forward(PointerDataPacket(data: batch));

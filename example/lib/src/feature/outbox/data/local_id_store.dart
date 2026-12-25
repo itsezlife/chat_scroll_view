@@ -1,22 +1,23 @@
 import 'dart:convert';
 
+import 'package:chat_outbox/chat_outbox.dart' show ChatId, OutboxIdStore;
 import 'package:content_model/content_model.dart';
 
 /// Which local id shows each server message of a chat, kept across a
 /// restart in the host's [KeyValueStore].
 ///
-/// The demo numbers its rows with its own local ids (`LocalIds`): a failed
+/// Where the device numbers a chat's rows itself (`LocalIds`), a failed
 /// message keeps its id for good and later sends are confirmed below it,
 /// so a sent message's local id is not its server id. The chat's history
 /// after a restart is the server's messages, each put back at the local id
 /// it had; without this map they would have nowhere to go, and the failed
 /// rows the outbox restores would take their places.
 ///
-/// One value per chat, under [namespace], written as [DemoLocalIdsCodec]
+/// One value per chat, under [namespace], written as [LocalIdsCodec]
 /// describes.
-final class DemoLocalIdStore {
+final class LocalIdStore implements OutboxIdStore {
   /// The ids kept in [store].
-  const DemoLocalIdStore(this._store);
+  const LocalIdStore(this._store);
 
   final KeyValueStore _store;
 
@@ -29,32 +30,34 @@ final class DemoLocalIdStore {
   /// The local id of each server message of [chatId], by server id, as
   /// last written; empty when none were, or when the value is of another
   /// version or does not decode.
-  Future<Map<int, int>> read(String chatId) async {
+  @override
+  Future<Map<int, int>> read(ChatId chatId) async {
     final stored = await _store.read(namespace, _keyOf(chatId));
     if (stored == null || stored.version != version) return const {};
     try {
-      return const DemoLocalIdsCodec().decode(stored.value);
+      return const LocalIdsCodec().decode(stored.value);
     } on FormatException {
       return const {};
     }
   }
 
   /// Keeps [localIds] (by server id) as [chatId]'s.
-  Future<void> write(String chatId, Map<int, int> localIds) => _store.write(
+  @override
+  Future<void> write(ChatId chatId, Map<int, int> localIds) => _store.write(
     namespace,
     _keyOf(chatId),
-    StoredValue(const DemoLocalIdsCodec().encode(localIds), version: version),
+    StoredValue(const LocalIdsCodec().encode(localIds), version: version),
   );
 
   // A chat id may hold any character; a store key only letters, digits,
   // `_`, `.` and `-`: the id's UTF-8 bytes in hex.
-  static String _keyOf(String chatId) => [
+  static String _keyOf(ChatId chatId) => [
     for (final byte in utf8.encode(chatId))
       byte.toRadixString(16).padLeft(2, '0'),
   ].join();
 }
 
-/// A chat's local ids by server id ↔ the text a [DemoLocalIdStore] keeps.
+/// A chat's local ids by server id ↔ the text a [LocalIdStore] keeps.
 ///
 /// ## Format
 ///
@@ -68,9 +71,9 @@ final class DemoLocalIdStore {
 ///
 /// Decoding throws a [FormatException] naming the field for text that is
 /// not that shape, or that gives a server id twice.
-final class DemoLocalIdsCodec extends Codec<Map<int, int>, String> {
+final class LocalIdsCodec extends Codec<Map<int, int>, String> {
   /// The codec.
-  const DemoLocalIdsCodec();
+  const LocalIdsCodec();
 
   @override
   Converter<Map<int, int>, String> get encoder => const _Encoder();

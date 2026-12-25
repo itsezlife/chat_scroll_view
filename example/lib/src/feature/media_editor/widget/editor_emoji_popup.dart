@@ -3,8 +3,8 @@ import 'dart:ui' show FlutterView;
 
 import 'package:chat_scroll_view_example/src/common/widget/listen_value_builder.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/floating_panel.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/model/editor_text_emoji.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeTextRoot;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -19,11 +19,11 @@ import 'package:panel_shell/panel_shell.dart';
 /// typed on. The button, a press beside it, the pointer leaving it and Escape
 /// close it.
 final class EditorEmojiPopup implements EditorTextEmoji {
-  /// The popup over [dependencies].
-  EditorEmojiPopup(this.dependencies);
+  /// The popup over [content].
+  EditorEmojiPopup(this.content);
 
-  /// The app's dependencies: the emoji, the recents, the previews.
-  final Dependencies dependencies;
+  /// What the chat's panel lists: the emoji, the recents, the previews.
+  final PanelContent content;
 
   final ValueNotifier<bool> _isOpen = ValueNotifier(false);
   final ValueNotifier<double> _extent = ValueNotifier(0);
@@ -64,12 +64,12 @@ final class EditorEmojiPopup implements EditorTextEmoji {
     final panel = _panel.value;
     // The editor takes keys given back to the text for the end of this.
     if (_isDisposed || _isGivingKeys || panel == null) return;
-    dependencies.previews.dismiss();
+    content.emoji.previews.dismiss();
     toKeyboard ? panel.presentation.hide() : panel.back();
   }
 
   FloatingPanel _make(FlutterView view) {
-    final panel = FloatingPanel.emoji(dependencies, view: view);
+    final panel = FloatingPanel.emoji(content, view: view);
     panel.presentation.state.addListener(_follow);
     panel.shell.search.addListener(_follow);
     _events = panel.shell.events.listen(_onEvent);
@@ -96,7 +96,7 @@ final class EditorEmojiPopup implements EditorTextEmoji {
   void _onEvent(PanelEvent event) {
     final text = _text;
     if (_isDisposed || text == null) return;
-    EditorTextEmoji.type(event, text, recents: dependencies.recents);
+    EditorTextEmoji.type(event, text, recents: content.recents);
   }
 
   // Where the window is another, the button is elsewhere.

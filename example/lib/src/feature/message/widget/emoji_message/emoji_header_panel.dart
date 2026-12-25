@@ -1,6 +1,5 @@
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_chrome.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_meta_pill.dart'
-    show measureEmojiLine;
+import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_meta_pill.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_service_colors.dart';
 import 'package:flutter/widgets.dart';
 
@@ -37,35 +36,43 @@ final class EmojiHeaderData {
     (_?, null) => EmojiHeaderShape.reply,
     _ => EmojiHeaderShape.forward,
   };
-
-  /// The first of the forward's two lines.
-  static const String forwardedLabel = 'Forwarded from';
 }
 
 /// A header measured for a chrome: its panel's size and the widths its lines
 /// are set at.
 @immutable
 final class EmojiHeaderMeasure {
-  const EmojiHeaderMeasure._(this.data, this.text, this.size);
+  const EmojiHeaderMeasure._(
+    this.data,
+    this.text,
+    this.size,
+    this.forwardedLabel,
+  );
 
-  /// Measures [data] under [chrome]; no line is wider than [maxLine].
+  /// Measures [data] under [chrome], a forward under [forwardedLabel]; no
+  /// line is wider than [maxLine].
   factory EmojiHeaderMeasure.of(
     EmojiHeaderData data,
     EmojiChrome chrome, {
+    required String forwardedLabel,
     required double maxLine,
     required TextDirection direction,
   }) {
-    final name = _nameStyle(chrome, const Color(0xFFFFFFFF));
-    final plain = _textStyle(chrome, const Color(0xFFFFFFFF));
+    final name = _nameStyle(chrome);
+    final plain = _textStyle(chrome);
     double line(String? text, TextStyle style) => text == null
         ? 0
-        : measureEmojiLine(text, style, direction).width.clamp(0, maxLine);
-    final nameHeight = measureEmojiLine('Ag', name, direction).height;
-    final textHeight = measureEmojiLine('Ag', plain, direction).height;
+        : EmojiMetaPill.measureLine(
+            text,
+            style,
+            direction,
+          ).width.clamp(0, maxLine);
+    final nameHeight = EmojiMetaPill.measureLine('Ag', name, direction).height;
+    final textHeight = EmojiMetaPill.measureLine('Ag', plain, direction).height;
     final fwd = data.forwardedFrom == null
         ? 0.0
         : [
-            line(EmojiHeaderData.forwardedLabel, plain),
+            line(forwardedLabel, plain),
             line(data.forwardedFrom, name),
           ].reduce((a, b) => a > b ? a : b);
     final text = EmojiHeaderText(
@@ -80,6 +87,7 @@ final class EmojiHeaderMeasure {
       data,
       text,
       chrome.headerSize(shape: data.shape, text: text),
+      forwardedLabel,
     );
   }
 
@@ -91,9 +99,12 @@ final class EmojiHeaderMeasure {
 
   /// The panel's size.
   final Size size;
+
+  /// The first of the forward's two lines.
+  final String forwardedLabel;
 }
 
-TextStyle _nameStyle(EmojiChrome chrome, Color color) => TextStyle(
+TextStyle _nameStyle(EmojiChrome chrome, [Color? color]) => TextStyle(
   color: color,
   fontSize: chrome.headerFontSize,
   height: 1.2,
@@ -101,7 +112,7 @@ TextStyle _nameStyle(EmojiChrome chrome, Color color) => TextStyle(
   decoration: TextDecoration.none,
 );
 
-TextStyle _textStyle(EmojiChrome chrome, Color color) => TextStyle(
+TextStyle _textStyle(EmojiChrome chrome, [Color? color]) => TextStyle(
   color: color,
   fontSize: chrome.headerFontSize,
   height: 1.2,
@@ -212,7 +223,7 @@ class EmojiHeaderPanel extends StatelessWidget {
                   left: inner.forward.dx,
                   top: inner.forward.dy,
                   child: line(
-                    EmojiHeaderData.forwardedLabel,
+                    measure.forwardedLabel,
                     plain,
                     measure.text.forwardWidth,
                   ),

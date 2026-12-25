@@ -36,11 +36,11 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 ///
 /// An item no message shows any more (an edit replaced it, or the edit that
 /// brought it came to nothing) takes its file with it ([letGo]).
-final class DemoSentFiles implements LocalContentSource {
+final class SentFiles implements LocalContentSource {
   /// The sent files, kept in [store]. The preparation writes in
   /// [workDirectory]: only files in it are ever deleted, since an item sent
   /// as it is goes out as the user's own file.
-  DemoSentFiles(this._store, {Future<String> Function()? workDirectory})
+  SentFiles(this._store, {Future<String> Function()? workDirectory})
     : _workDirectory = workDirectory;
 
   final KeyValueStore _store;

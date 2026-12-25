@@ -7,23 +7,23 @@ import 'package:bulletins/bulletins.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatPreImeBackClaim;
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/common/platform/cache_directory.dart';
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
-import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_actions.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/controller/attach_surfaces.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_caption_dock.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/controller/panel_playback_hold.dart'
+    show ChatPlaybackClaim;
 import 'package:chat_scroll_view_example/src/feature/composer/data/pasted_files.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/widget/box_emoji_popup.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_box_album.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_caption_dock.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_drop_bulletins.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/controller/scroll_lab.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/attach_dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/attach_replacement.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/chat_drop_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/controller/editor_content.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/data/attach_edits.dart';
-import 'package:chat_scroll_view_example/src/feature/media_editor/model/editor_text_emoji.dart';
-import 'package:chat_scroll_view_example/src/feature/media_editor/widget/demo_editor_skin.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/model/app_editor_skin.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_wiring.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/document_embed.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/sent_documents.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/platform/local_file.dart';
 import 'package:content_model/content_model.dart'
     show PastedMedia, RichClipboard, RichText;
@@ -32,165 +32,37 @@ import 'package:flutter/material.dart' hide RichText;
 import 'package:message_media/message_media.dart' show MessageMediaPolicy;
 import 'package:mpx_capture/mpx_capture.dart';
 import 'package:mpx_core/mpx_core.dart'
-    show MediaKey, MediaKey$Local, PixelEncoder, PreparedMedia, VideoExcerpts;
+    show MediaKey, MediaKey$Local, PixelEncoder, VideoExcerpts;
 import 'package:mpx_editor/mpx_editor.dart' show EditFiles, EditSkin, EditSlots;
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_transfer/mpx_transfer.dart' show PublishSource;
 
-/// Turns a send plan into the demo chat's messages: one message per planned
-/// send, a send group as one message listing its items, the caption on the
-/// send the plan put it on, and the web's leading caption as a text message.
-///
-/// The demo's messages carry text, so a media item is a line naming it (and
-/// its prepared size when it was prepared); a file from disk goes as a
-/// document row, which the chat draws as one.
-abstract final class ChatAttachMessages {
-  /// The texts of [plan], in order. With [documents] a file from disk goes
-  /// as a document row (`![name](file:id)`), registered there.
-  static List<String> of(
-    SendPlan$Ready plan, {
-    Map<AttachItemId, PreparedMedia> prepared = const {},
-    SentDocuments? documents,
-  }) {
-    String line(AttachItem item) {
-      if (documents?.register(item) case final id?) {
-        final name = item.facts.name ?? id;
-        return '![$name](${DocumentEmbedResolver.scheme}:$id)';
-      }
-      final kind = switch (item.effectiveKind) {
-        AttachKind.photo => '🖼',
-        AttachKind.video => '🎬',
-        AttachKind.animation => 'GIF',
-        AttachKind.audio => '🎵',
-        AttachKind.file => '📎',
-      };
-      final name = AttachPreparation.fileNameOf(item) ?? item.id;
-      final out = prepared[item.id];
-      final size = switch (out?.dimensions) {
-        final d? => ' ${d.width}×${d.height}',
-        null => '',
-      };
-      return '$kind $name$size';
-    }
+/// The chat's composer under an attach surface, as the surface takes the
+/// keyboard and the chat's playback over and gives them back.
+abstract interface class AttachUnderlay {
+  /// Whether the soft keyboard is up for the chat now (not merely whether
+  /// its field has focus: a field keeps focus with the keyboard down).
+  bool get keyboardUp;
 
-    return [
-      for (final send in plan.sends)
-        switch (send) {
-          PlannedSend$Single(:final item, :final caption) => [
-            line(item),
-            if (caption != null) caption.plain,
-          ].join('\n'),
-          final PlannedSend$Group group => [
-            for (var i = 0; i < group.items.length; i++) ...[
-              line(group.items[i]),
-              ?group.captionOf(i)?.plain,
-            ],
-          ].join('\n'),
-          PlannedSend$Text(:final caption) => caption.plain,
-        },
-    ];
-  }
+  /// Puts the chat's panel in a raised keyboard's place as the surface
+  /// opens, so the chat does not move under it; true when it did.
+  bool yieldKeyboardToPanel();
 
-  /// The text a message of [send] shows beside its items as media: its
-  /// caption (an album's on the item the plan put it on), empty without
-  /// one.
-  static String captionOf(PlannedSend send) => switch (send) {
-    PlannedSend$Single(:final caption) => caption?.plain ?? '',
-    final PlannedSend$Group group => [
-      for (var i = 0; i < group.items.length; i++) ?group.captionOf(i)?.plain,
-    ].join('\n'),
-    PlannedSend$Text(:final caption) => caption.plain,
-  };
+  /// Gives the place back to the keyboard once the surface has gone.
+  void handOffToKeyboard();
+
+  /// Hands the soft keyboard to the surface (true) and back (false).
+  set surfaceOwnsKeyboard(bool owned);
+
+  /// Holds the chat's animations under the surface, which plays its own.
+  ChatPlaybackClaim holdChatPlayback();
 }
-
-/// Sends a plan's [sends] through the chat's outbox; completes once every
-/// one is journaled. See [ChatAttach.sendPlanned].
-typedef AttachPlanSender =
-    Future<void> Function(
-      List<PlannedSend> sends, {
-      required List<String> bodies,
-      required Map<AttachItemId, PreparedMedia> prepared,
-      required Map<AttachItemId, PublishSource> sources,
-      required List<List<Rect?>> origins,
-    });
 
 /// Picks what to send in place of the attach sheet or the confirm box: a
 /// harness's picker, answering the outcome a surface would close with.
 typedef AttachPicker = Future<AttachOutcome> Function(BuildContext context);
 
-/// Puts [send]'s item into the message being edited, with its caption as the
-/// text: from [prepared], or from [source] in the edit's own job.
-typedef AttachReplaceCommit =
-    void Function(
-      PlannedSend$Single send, {
-      PreparedMedia? prepared,
-      PublishSource? source,
-    });
-
-/// An open of the picker that brings a sent message new media instead of a
-/// send: one item of the kinds the message takes, with the message's text as
-/// its caption. It reads and writes no attach draft and no remembered send
-/// option, and gives no keyboard back when it closes.
-final class AttachReplacement {
-  /// An open that ends in [commit], or in [onCancelled].
-  const AttachReplacement({
-    required this.capabilities,
-    required this.limits,
-    required this.caption,
-    required this.commit,
-    this.onCancelled,
-    this.denial,
-    this.spoiler = false,
-    this.offersMedia = true,
-    this.offersFiles = true,
-  });
-
-  /// The chat's rights as the message narrows them: what it does not take is
-  /// denied with the reason.
-  final AttachCapabilities capabilities;
-
-  /// One item, with none of the options of a send.
-  final AttachLimits limits;
-
-  /// The message's text as it is edited now.
-  final RichText caption;
-
-  /// Whether the page of photos and videos stands: an album of files takes
-  /// none.
-  final bool offersMedia;
-
-  /// Whether the page of files stands: an album of photos takes none.
-  final bool offersFiles;
-
-  /// Whether what is picked goes as a file whatever it is.
-  bool get asFile => !offersMedia && limits.sendAsFileAllowed;
-
-  /// Whether what is picked starts behind a spoiler, as the media it replaces.
-  final bool spoiler;
-
-  /// Why what is picked cannot take the place now, in words; asked at Save by
-  /// a box for edits, which shows them and stays.
-  final String? Function(AttachItem item, {required bool asFile})? denial;
-
-  /// Takes the item at Done.
-  final AttachReplaceCommit commit;
-
-  /// Takes the caption back when the picker closes without an item.
-  final ValueChanged<RichText>? onCancelled;
-}
-
-/// Takes a back press for the keyboard when one is up over [view]: the
-/// focused field lets go, which takes the keyboard down. False with no
-/// keyboard up (the back is the surface's).
-@visibleForTesting
-bool keyboardTakesBack(FlutterView view) {
-  final focus = FocusManager.instance.primaryFocus;
-  if (view.viewInsets.bottom <= 0 || focus == null) return false;
-  focus.unfocus();
-  return true;
-}
-
-/// The demo's **attach sheet host**: opens the sheet (Android, iOS) or the
+/// The app's **attach sheet host**: opens the sheet (Android, iOS) or the
 /// confirm box (desktop, web) from the attach button, a drop or the file
 /// dialog, moves the composer's text into the caption and back, parks the
 /// keyboard, prepares the media at send and posts the messages.
@@ -200,14 +72,11 @@ final class ChatAttach extends AttachSheetHost {
     required this.dependencies,
     required this.composer,
     required this.bulletins,
-    required this.send,
-    this.sendPlanned,
+    required this.actions,
+    required this.l10n,
+    required this.surfaces,
+    this.underlay,
     this.chatTitle,
-    this.yieldKeyboard,
-    this.returnKeyboard,
-    this.holdChatPlayback,
-    this.keyboardUp,
-    this.ownKeyboard,
     this.capabilities,
     this.picker,
     this.chatKey,
@@ -254,49 +123,35 @@ final class ChatAttach extends AttachSheetHost {
   /// [limits] while the sheet or the box is up; null allows everything.
   final AttachCapabilities? capabilities;
 
-  /// The app's dependencies (the device library, the key-value store).
-  final Dependencies dependencies;
+  /// What attaching takes from the app.
+  final AttachDependencies dependencies;
 
   /// The chat's composer, whose text moves into the caption.
   final ComposerController composer;
+
+  /// The app's texts, read for each: the language may change while the chat
+  /// is open.
+  final AppLocalizations Function() l10n;
+
+  /// What the box and the editor show of the app's own.
+  final AttachSurfaces surfaces;
 
   /// The app's surfaces: a refusal is told on the topmost live one (the
   /// sheet or the box while it is up; the chat once a send closed it, as
   /// the send's outcome).
   final BulletinSurfaces bulletins;
 
-  /// Posts one message.
-  final Future<void> Function(String text) send;
+  /// The chat's commands: a plan's messages are sent through them, one per
+  /// planned send, the items not prepared yet prepared in their own jobs.
+  final ChatActions actions;
 
-  /// Sends a plan's messages through the chat's outbox, one per planned
-  /// send: each with the text the demo shows for it ([bodies]), the items'
-  /// prepared files, the sources the items not prepared yet are prepared
-  /// from in their publish jobs, and the picker's send origins (by planned
-  /// send, each by item order). Null posts each text through [send]
-  /// instead.
-  final AttachPlanSender? sendPlanned;
+  /// The chat's composer and playback under the surface; null holds nothing.
+  final AttachUnderlay? underlay;
 
   /// The chat's name: the picker viewer's title.
   final String? chatTitle;
 
-  /// Puts the chat's panel in a raised keyboard's place as the sheet opens,
-  /// so the chat does not move under it; true when it did.
-  final bool Function()? yieldKeyboard;
-
-  /// Gives the place back to the keyboard once the sheet has gone.
-  final VoidCallback? returnKeyboard;
-
-  /// Whether the soft keyboard is up for the chat now (not merely whether
-  /// its field has focus: a field keeps focus with the keyboard down).
-  final bool Function()? keyboardUp;
-
-  /// Hands the soft keyboard to the sheet (true) and back (false).
-  final ValueChanged<bool>? ownKeyboard;
-
-  /// Holds the chat's animations under the sheet while it is up (the sheet
-  /// plays its own); the returned function gives the hold back.
-  final VoidCallback Function()? holdChatPlayback;
-  VoidCallback? _chatHold;
+  ChatPlaybackClaim? _chatHold;
 
   // Whether the open put the chat's panel in the keyboard's place.
   bool _panelForKeyboard = false;
@@ -350,7 +205,7 @@ final class ChatAttach extends AttachSheetHost {
     AttachItem? item,
   }) async {
     await _$ending;
-    final edits = dependencies.attachEdits;
+    final edits = dependencies.editor.edits;
     final selection = _$selection = AttachSelection(
       policy: attachPolicy,
       limits: replacing?.limits ?? limits,
@@ -372,7 +227,7 @@ final class ChatAttach extends AttachSheetHost {
     var lostEdits = 0;
     if (await draft?.read(
           lost: _lost,
-          remake: dependencies.outbox.sentEdits?.makeOf,
+          remake: dependencies.editor.sent.makeOf,
           onEditsLost: (_) => lostEdits++,
         )
         case final kept?) {
@@ -402,10 +257,14 @@ final class ChatAttach extends AttachSheetHost {
     int lostEdits = 0,
   }) async {
     final intake = await _$intake;
-    final content = EditorContent(dependencies: dependencies, intake: intake);
-    final panel = EditorTextEmoji(dependencies);
-    final device = dependencies.deviceLibrary;
-    final edits = dependencies.attachEdits;
+    final content = EditorContent(
+      dependencies: dependencies.editor,
+      surfaces: surfaces.editor,
+      intake: intake,
+    );
+    final panel = surfaces.editor.textEmoji();
+    final device = dependencies.library;
+    final edits = dependencies.editor.edits;
     return AttachEditor(
       selection: selection,
       files: edits.files,
@@ -428,7 +287,7 @@ final class ChatAttach extends AttachSheetHost {
         pickEntity: content.pick,
         paste: content.paste,
         textPanel: panel,
-        confirmDiscard: DemoEditorSkin.confirmDiscard,
+        confirmDiscard: AppEditorSkin.confirmDiscard,
       ),
       entityPicture: content.picture,
       memory: edits.memory,
@@ -455,7 +314,7 @@ final class ChatAttach extends AttachSheetHost {
 
   /// Whether a sent message's own picture can be edited here: edits need a
   /// folder that lasts.
-  bool get canEditSent => dependencies.attachEdits.isAvailable;
+  bool get canEditSent => dependencies.editor.edits.isAvailable;
 
   /// Edits [item], the picture or video of a sent message, in the editor over
   /// [context], with [skin]'s ways to finish. [onDone] gets the item with its
@@ -476,22 +335,22 @@ final class ChatAttach extends AttachSheetHost {
     final editor = await _editorOver(selection, skin: skin)
       ..onMotionLost = (loss) =>
           interaction(AttachInteraction.motionLost(loss));
-    final hold = holdChatPlayback?.call();
+    final hold = underlay?.holdChatPlayback();
     try {
       if (!context.mounted) return;
       composer.focusNode.unfocus();
-      ownKeyboard?.call(true);
+      underlay?.surfaceOwnsKeyboard = true;
       final bool isThere;
       try {
         isThere = await editor.open(context, item);
       } finally {
-        ownKeyboard?.call(false);
+        underlay?.surfaceOwnsKeyboard = false;
       }
       if (!isThere) return interaction(const AttachInteraction.editNotOpened());
       if (!await editor.settled) return;
       await onDone(selection.items.firstOrNull ?? item);
     } finally {
-      hold?.call();
+      hold?.release();
       selection.dispose();
       await editor.dispose();
     }
@@ -505,7 +364,7 @@ final class ChatAttach extends AttachSheetHost {
   ]) async {
     final preparation = _preparation(
       await _$work,
-      dependencies.deviceLibrary.library,
+      dependencies.library.library,
     );
     return switch (preparation?.inputOf(item)) {
       final input? => PublishSource.prepare(
@@ -531,14 +390,14 @@ final class ChatAttach extends AttachSheetHost {
     switch (plan) {
       case SendPlan$Rejected(:final rejection):
         bulletins.show(
-          ChatBulletins.notSent(rejection, ChatBulletinStrings.demo),
+          ChatBulletins.notSent(rejection, ChatBulletinStrings.of(l10n())),
         );
         return false;
       case SendPlan$Ready():
         final source = await sourceOf(item);
-        await sendPlanned?.call(
+        // A refused send is told by the outbox's denial.
+        await actions.sendPlanned(
           plan.sends,
-          bodies: ChatAttachMessages.of(plan),
           prepared: const {},
           sources: {item.id: ?source},
           // From the editor, which has no place in the chat to fly from.
@@ -573,7 +432,7 @@ final class ChatAttach extends AttachSheetHost {
         if (item.source case AttachSource$Library(:final assetId))
           item.id: LibraryAssetId(assetId),
     };
-    final library = dependencies.deviceLibrary.library;
+    final library = dependencies.library.library;
     final missing = switch (library) {
       _ when assets.isEmpty => const <LibraryAssetId>{},
       final library? => await library.missing(assets.values),
@@ -605,7 +464,7 @@ final class ChatAttach extends AttachSheetHost {
   }
 
   Future<CapturedFile?> _capturedFile(MediaKey$Local key) async {
-    final lease = await dependencies.captureCache.store.leaseFile(
+    final lease = await dependencies.captures.store.leaseFile(
       CaptureCache.cacheKeyOf(key),
     );
     return switch (lease) {
@@ -647,7 +506,7 @@ final class ChatAttach extends AttachSheetHost {
   late final Future<FileIntake> _$intake = PlatformIntake.fileIntake();
   late final Future<String> _$work = workDirectory();
   // The app's one: the pipeline draws the box's pictures from it.
-  IntakeItems get _$items => dependencies.deviceLibrary.picked;
+  IntakeItems get _$items => dependencies.library.picked;
   ConfirmBoxController? _$box;
   List<IntakeFile>? _$joining;
   bool _keyboardWasUp = false;
@@ -679,45 +538,43 @@ final class ChatAttach extends AttachSheetHost {
   static Future<String?> excerptDirectory() => $appCacheDirectory('excerpts');
 
   SendOptionStore get _store =>
-      SendOptionStore(dependencies.keyValueStore, policy: attachPolicy);
+      SendOptionStore(dependencies.options, policy: attachPolicy);
 
   /// The attach button. A press while the sheet (or the file picker) is
-  /// opening or open does nothing: the sheet is modal, and the time before
-  /// it shows must not open a second.
+  /// opening or open does nothing: the page opens one thing at a time
+  /// ([AppNavigator.open]), and the time before the sheet shows must not
+  /// open a second.
   ///
   /// With [replacing] what is picked goes into a sent message instead.
-  Future<void> open(
+  Future<void> open(BuildContext context, {AttachReplacement? replacing}) =>
+      AppNavigator.open<void>(
+        context,
+        () => _open(context, replacing: replacing),
+      );
+
+  Future<void> _open(
     BuildContext context, {
     AttachReplacement? replacing,
   }) async {
-    if (_$opening) return;
-    _$opening = true;
-    try {
-      _$context = context;
-      if (picker case final pick?) {
-        final skin = DemoEditorSkin.of(context);
-        final outcome = await pick(context);
-        return await _finish(
-          outcome,
-          library: dependencies.deviceLibrary.library,
-          open: replacing == null
-              ? null
-              : await _begin(skin, replacing: replacing),
-        );
-      }
-      if (policy.confirmBox != null) {
-        final files = await (await _$intake).pickFiles();
-        if (files.isEmpty || !context.mounted) return;
-        return await openBox(context, files, replacing: replacing);
-      }
-      await _openSheet(context, replacing: replacing);
-    } finally {
-      _$opening = false;
+    _$context = context;
+    if (picker case final pick?) {
+      final skin = AppEditorSkin.of(context);
+      final outcome = await pick(context);
+      return await _finish(
+        outcome,
+        library: dependencies.library.library,
+        open: replacing == null
+            ? null
+            : await _begin(skin, replacing: replacing),
+      );
     }
+    if (policy.confirmBox != null) {
+      final files = await (await _$intake).pickFiles();
+      if (files.isEmpty || !context.mounted) return;
+      return await openBox(context, files, replacing: replacing);
+    }
+    await _openSheet(context, replacing: replacing);
   }
-
-  // Whether an open (the sheet, or the picker before the box) runs.
-  var _$opening = false;
 
   Future<void> _openSheet(
     BuildContext context, {
@@ -726,14 +583,14 @@ final class ChatAttach extends AttachSheetHost {
     final (intake, directory, open) = await (
       _$intake,
       _$work,
-      _begin(DemoEditorSkin.of(context), replacing: replacing),
+      _begin(AppEditorSkin.of(context), replacing: replacing),
     ).wait;
     if (!context.mounted) {
       // Nobody saw the draft: it stays.
       unawaited(open.editor?.dispose());
       return;
     }
-    final library = dependencies.deviceLibrary.library;
+    final library = dependencies.library.library;
     // Back goes to the topmost surface: the sheet's claim stacks over the
     // panel's and is taken before the keyboard sees it, so it does what the
     // keyboard would first: a raised keyboard (a focused caption, in the
@@ -765,7 +622,7 @@ final class ChatAttach extends AttachSheetHost {
         host: this,
         capabilities: replacing?.capabilities ?? capabilities,
         opening: AttachSheetOpening(
-          keyboardWasUp: keyboardUp?.call() ?? composer.hasFocus,
+          keyboardWasUp: underlay?.keyboardUp ?? composer.hasFocus,
         ),
         initialCaption: open.caption,
         optionStore: replacing == null ? _store : null,
@@ -773,14 +630,14 @@ final class ChatAttach extends AttachSheetHost {
           if (library != null && (replacing?.offersMedia ?? true))
             GalleryPage.create(
               library: library,
-              label: 'Галерея',
+              label: l10n().attachGalleryTab,
               icon: const Icon(Icons.photo_library_outlined),
-              players: dependencies.deviceLibrary.players,
+              players: dependencies.library.players,
               viewerTitle: chatTitle,
               camera: GalleryCamera(
                 sessions: const PlatformCameraSessions(),
                 outputDirectory: directory,
-                cache: dependencies.captureCache,
+                cache: dependencies.captures,
                 systemCamera: intake,
                 // A send also puts the camera's shots into the gallery,
                 // per the attach policy; on Android in the app's folder,
@@ -797,7 +654,7 @@ final class ChatAttach extends AttachSheetHost {
               intake: intake,
               library: library,
               items: _$items,
-              label: 'Файл',
+              label: l10n().attachFilesTab,
               icon: const Icon(Icons.insert_drive_file_outlined),
             ),
         ]),
@@ -839,7 +696,7 @@ final class ChatAttach extends AttachSheetHost {
       (intake, directory, open) = await (
         _$intake,
         _$work,
-        _begin(DemoEditorSkin.of(context), replacing: replacing, item: item),
+        _begin(AppEditorSkin.of(context), replacing: replacing, item: item),
       ).wait;
     } finally {
       _$joining = null;
@@ -876,9 +733,13 @@ final class ChatAttach extends AttachSheetHost {
       readFacts: AttachFactsReader(probe: transcoder.probe).read,
       dropSource: _$boxDrops,
       onDropRefused: (reason, _) => bulletins.show(
-        ChatDropBulletins.refused(reason, ChatDropStrings.demo, isBox: true),
+        ChatDropBulletins.refused(
+          reason,
+          ChatDropStrings.of(l10n()),
+          isBox: true,
+        ),
       ),
-      hintStore: dependencies.keyValueStore,
+      hintStore: dependencies.options,
     )..addFiles(joining);
     if (replacing?.spoiler ?? false) {
       for (final item in box.selection.items) {
@@ -889,7 +750,7 @@ final class ChatAttach extends AttachSheetHost {
     final outcome = await ConfirmBox.show(
       context,
       controller: box,
-      slots: ChatBoxAlbum.slotsOf(context, media, family: policy),
+      slots: surfaces.boxSlots(context, media, family: policy),
       onGone: box.dispose,
     );
     boxOpen.value = false;
@@ -902,8 +763,8 @@ final class ChatAttach extends AttachSheetHost {
         directory,
         library: library,
         items: _$items,
-        captures: dependencies.captureCache,
-        edits: dependencies.attachEdits.files.directory,
+        captures: dependencies.captures,
+        edits: dependencies.editor.edits.files.directory,
       );
 
   /// The app's media preparation, writing into [directory] (the attach
@@ -972,88 +833,56 @@ final class ChatAttach extends AttachSheetHost {
         );
         if (plan case SendPlan$Rejected(:final rejection)) {
           bulletins.show(
-            ChatBulletins.notSent(rejection, ChatBulletinStrings.demo),
+            ChatBulletins.notSent(rejection, ChatBulletinStrings.of(l10n())),
           );
           replacing?.onCancelled?.call(request.caption);
           // Not sent: the draft stays, and the next open brings it back.
           unawaited(open?.editor?.dispose());
           return;
         }
-        var outputs = prepared;
-        var sources = const <AttachItemId, PublishSource>{};
-        // The box prepares all but the edited videos, whose jobs do.
+        // The box prepares all but the edited videos; the sheet hands the
+        // request over unprepared: the messages go at once, each item
+        // prepared in its publish job behind the row's local preview; waiting
+        // here for every item would show nothing for seconds with tens of
+        // them.
         final waiting = [
           for (final item in request.items)
-            if (outputs.isEmpty ||
-                (!outputs.containsKey(item.id) &&
+            if (prepared.isEmpty ||
+                (!prepared.containsKey(item.id) &&
                     AttachEditResults.isPreparedWithEdits(item)))
               item,
         ];
-        if (waiting.isNotEmpty) {
-          // The sheet hands the request over unprepared. Through the outbox
-          // the messages go at once, each item prepared in its publish job
-          // behind the row's local preview (the engine's preparation is the
-          // same as this one); waiting here for every item showed nothing
-          // for seconds with tens of them. Posted as texts, the items are
-          // prepared here first, two at a time.
-          final preparation = _preparation(await _$work, library);
-          if (preparation != null) {
-            if (sendPlanned != null) {
-              sources = {
-                for (final item in waiting)
-                  if (preparation.inputOf(item) case final input?)
-                    item.id: PublishSource.prepare(
-                      input,
-                      AttachPreparation.intentOf(item, request.options),
-                    ),
-              };
-            } else {
-              outputs = {
-                ...outputs,
-                ...await preparation.prepareAll(
-                  SendRequest(
-                    items: waiting,
-                    caption: request.caption,
-                    options: request.options,
-                  ),
+        final preparation = waiting.isEmpty
+            ? null
+            : _preparation(await _$work, library);
+        final sources = {
+          if (preparation != null)
+            for (final item in waiting)
+              if (preparation.inputOf(item) case final input?)
+                item.id: PublishSource.prepare(
+                  input,
+                  AttachPreparation.intentOf(item, request.options),
                 ),
-              };
-            }
-          }
-        }
-        final ready = plan as SendPlan$Ready;
+        };
+        final sends = (plan as SendPlan$Ready).sends;
         if (replacing != null) {
-          if (ready.sends case [final PlannedSend$Single only]) {
+          if (sends case [final PlannedSend$Single only]) {
             replacing.commit(
               only,
-              prepared: outputs[only.item.id],
+              prepared: prepared[only.item.id],
               source: sources[only.item.id],
             );
           }
           return _end(open, isSent: true);
         }
-        final bodies = ChatAttachMessages.of(
-          ready,
-          prepared: outputs,
-          documents: dependencies.sentDocuments,
+        // A refused send is told by the outbox's denial.
+        final sending = actions.sendPlanned(
+          sends,
+          prepared: prepared,
+          sources: sources,
+          origins: [for (final planned in sends) outcome.originsOf(planned)],
         );
-        if (sendPlanned case final sendPlan?) {
-          final sending = sendPlan(
-            ready.sends,
-            bodies: bodies,
-            prepared: outputs,
-            sources: sources,
-            origins: [
-              for (final planned in ready.sends) outcome.originsOf(planned),
-            ],
-          );
-          _end(open, sending: sending, isSent: true);
-          return;
-        }
-        for (final text in bodies) {
-          await send(text);
-        }
-        _end(open, isSent: true);
+        _end(open, sending: sending, isSent: true);
       case AttachOutcome$Custom():
         _end(open);
         return;
@@ -1063,7 +892,7 @@ final class ChatAttach extends AttachSheetHost {
   // --- AttachSheetHost ---
 
   @override
-  bool get samplesGlass => ScrollLab.sheetSource.value;
+  bool get samplesGlass => dependencies.samplesGlass.value;
 
   // The sheet owns focus while it is up: the chat's field lets go (hardware
   // keys go to the caption, not the chat), and a raised keyboard's place
@@ -1072,11 +901,12 @@ final class ChatAttach extends AttachSheetHost {
   void opened(AttachSheetOpening opening) {
     final isReplacing = _$replacing != null;
     _keyboardWasUp = opening.keyboardWasUp && !isReplacing;
-    _chatHold?.call();
-    _chatHold = holdChatPlayback?.call();
-    _panelForKeyboard = !isReplacing && (yieldKeyboard?.call() ?? false);
+    _chatHold?.release();
+    _chatHold = underlay?.holdChatPlayback();
+    _panelForKeyboard =
+        !isReplacing && (underlay?.yieldKeyboardToPanel() ?? false);
     composer.focusNode.unfocus();
-    ownKeyboard?.call(true);
+    underlay?.surfaceOwnsKeyboard = true;
     AttachLog.log(
       AttachLog.chat,
       'open: keyboard ${_keyboardWasUp ? 'up' : 'down'}, its place '
@@ -1096,9 +926,9 @@ final class ChatAttach extends AttachSheetHost {
   // The sheet has gone: the chat plays again.
   @override
   void closed(AttachSheetOpening opening) {
-    _chatHold?.call();
+    _chatHold?.release();
     _chatHold = null;
-    ownKeyboard?.call(false);
+    underlay?.surfaceOwnsKeyboard = false;
     AttachLog.log(
       AttachLog.chat,
       'close: the keyboard ${_panelForKeyboard
@@ -1107,6 +937,17 @@ final class ChatAttach extends AttachSheetHost {
           ? 'comes back to the field'
           : 'stays down (it was down at open)'}',
     );
+  }
+
+  /// Takes a back press for the keyboard when one is up over [view]: the
+  /// focused field lets go, which takes the keyboard down. False with no
+  /// keyboard up (the back is the surface's).
+  @visibleForTesting
+  static bool keyboardTakesBack(FlutterView view) {
+    final focus = FocusManager.instance.primaryFocus;
+    if (view.viewInsets.bottom <= 0 || focus == null) return false;
+    focus.unfocus();
+    return true;
   }
 
   static String _focusName() {
@@ -1126,7 +967,9 @@ final class ChatAttach extends AttachSheetHost {
     if (view == null) return null;
     late final ChatCaptionDock dock;
     dock = ChatCaptionDock(
-      dependencies: dependencies,
+      emoji: dependencies.emoji,
+      recents: dependencies.recents,
+      keyboardHeights: dependencies.keyboardHeights,
       view: view,
       caption: caption,
       onDispose: () {
@@ -1145,18 +988,23 @@ final class ChatAttach extends AttachSheetHost {
   // and animated emoji through the app's content assets.
   @override
   ComposerTextController? createCaptionText() => ComposerTextController(
-    inlineContentBuilder: ContentViewSpans.builder(scope: dependencies.assets),
+    inlineContentBuilder: ContentViewSpans.builder(
+      scope: dependencies.emoji.assets,
+    ),
   );
 
   @override
-  RichClipboard get captionClipboard => dependencies.clipboard;
+  RichClipboard get captionClipboard => dependencies.editor.clipboard;
 
   @override
   Future<List<IntakeFile>> filesOfPasted(List<PastedMedia> media) async {
     final files = await PastedFiles.ofAll(media);
     if (files.length < media.length) {
       bulletins.show(
-        ChatDropBulletins.refused(DropRefusal.unreadable, ChatDropStrings.demo),
+        ChatDropBulletins.refused(
+          DropRefusal.unreadable,
+          ChatDropStrings.of(l10n()),
+        ),
       );
     }
     return files;
@@ -1165,9 +1013,8 @@ final class ChatAttach extends AttachSheetHost {
   @override
   AttachCaptionPopup? createCaptionPopup(ComposerController caption) =>
       switch (_$context) {
-        final context? when context.mounted => BoxEmojiPopup(
-          dependencies: dependencies,
-          caption: caption,
+        final context? when context.mounted => surfaces.captionPopup(
+          caption,
           view: View.of(context),
         ),
         _ => null,
@@ -1177,7 +1024,7 @@ final class ChatAttach extends AttachSheetHost {
   void restoreKeyboard() {
     if (_panelForKeyboard) {
       _panelForKeyboard = false;
-      returnKeyboard?.call();
+      underlay?.handOffToKeyboard();
       return;
     }
     if (_keyboardWasUp) composer.focusNode.requestFocus();
@@ -1185,32 +1032,33 @@ final class ChatAttach extends AttachSheetHost {
 
   @override
   void interaction(AttachInteraction interaction) {
+    final l10n = this.l10n();
     final text = switch (interaction) {
-      AttachInteraction$CaptionTooLong(:final over) =>
-        'Подпись длиннее на $over',
+      AttachInteraction$CaptionTooLong(:final over) => l10n.attachCaptionOver(
+        over,
+      ),
       AttachInteraction$Refused(reason: AttachRefusal.capReached) =>
-        'Можно выбрать не больше 100',
+        l10n.attachTooMany(100),
       AttachInteraction$Refused(reason: AttachRefusal.kindNotAllowed) =>
-        'Такие файлы здесь отправлять нельзя',
+        l10n.attachKindNotAllowed,
       AttachInteraction$Refused(reason: AttachRefusal.fileTooLarge) =>
         switch (_$selection?.limits.fileSizeLimit) {
-          final bytes? => 'Файл больше ${bytes ~/ (1024 * 1024)} МБ',
-          null => 'Файл слишком большой',
+          final bytes? => l10n.attachFileOverLimit(bytes ~/ (1024 * 1024)),
+          null => l10n.attachFileTooLarge,
         },
       AttachInteraction$Refused(reason: AttachRefusal.emptyFile) =>
-        'Пустой файл',
+        l10n.attachEmptyFile,
       AttachInteraction$VideoRefused(reason: AttachVideoRefusal.notAllowed) =>
-        demoChromeStrings.attach.captureVideoNotAllowed,
+        l10n.attachCaptureVideoNotAllowed,
       AttachInteraction$VideoRefused(reason: AttachVideoRefusal.microphone) =>
-        demoChromeStrings.attach.captureMicrophoneDenied,
-      AttachInteraction$OneSendRefused() =>
-        'В медленном режиме можно отправить один альбом',
-      AttachInteraction$EditNotOpened() => 'Не удалось открыть файл',
-      AttachInteraction$EditNotFinished() => 'Изменения не сохранены',
-      AttachInteraction$EditsLost(items: 1) => 'Правки фото не сохранились',
-      AttachInteraction$EditsLost() => 'Правки некоторых фото не сохранились',
-      AttachInteraction$MotionLost(:final loss) => DemoEditorSkin.motionLost(
+        l10n.attachCaptureMicrophoneDenied,
+      AttachInteraction$OneSendRefused() => l10n.attachSlowModeAlbum,
+      AttachInteraction$EditNotOpened() => l10n.attachEditNotOpened,
+      AttachInteraction$EditNotFinished() => l10n.attachEditNotFinished,
+      AttachInteraction$EditsLost(:final items) => l10n.attachEditsLost(items),
+      AttachInteraction$MotionLost(:final loss) => AppEditorSkin.motionLost(
         loss,
+        l10n,
       ),
     };
     bulletins.show(ChatBulletins.notice(text));

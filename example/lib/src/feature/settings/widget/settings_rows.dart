@@ -212,6 +212,57 @@ class SettingsRow extends StatelessWidget {
   }
 }
 
+/// A glyph button at a settings row's end (remove, more), named [label] to
+/// assistive technology; a null [onTap] mutes it.
+class SettingsRowButton extends StatelessWidget {
+  /// A button drawing [icon], in [color] (muted when null).
+  const SettingsRowButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.color,
+    super.key,
+  });
+
+  /// The glyph.
+  final ChromeIconId icon;
+
+  /// What the button is called.
+  final String label;
+
+  /// What a tap does; null while it takes none.
+  final VoidCallback? onTap;
+
+  /// The glyph's colour while the button takes a tap.
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = ChromeThemeScope.paletteOf(context);
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: label,
+      child: ChromeInk(
+        color: ChromeButtonInks.pressOf(palette),
+        hoverColor: ChromeButtonInks.hoverOf(palette),
+        circleRadius: 20,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: ChromeIcon(
+            icon,
+            color: switch (onTap) {
+              null => palette.onSurfaceMuted,
+              _ => color ?? palette.onSurfaceMuted,
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// A settings row with a switch at its end; a tap anywhere on the row
 /// flips it.
 class SettingsSwitchRow extends StatelessWidget {

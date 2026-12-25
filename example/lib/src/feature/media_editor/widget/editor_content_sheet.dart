@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:chat_scroll_view_example/src/common/router/app_sheet.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/widget/editor_content_pages.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:mpx_editor/mpx_editor.dart' show EditContentKind;
@@ -13,15 +13,15 @@ import 'package:panel_shell/panel_shell.dart';
 ///
 /// The first pick closes the sheet with it; a burst of taps picks one.
 class EditorContentSheet extends StatefulWidget {
-  /// The pages of [dependencies], opening on those of [kind].
+  /// The pages of [content], opening on those of [kind].
   const EditorContentSheet({
-    required this.dependencies,
+    required this.content,
     required this.kind,
     super.key,
   });
 
   /// The app's content.
-  final Dependencies dependencies;
+  final PanelContent content;
 
   /// What was asked for.
   final EditContentKind kind;
@@ -33,18 +33,18 @@ class EditorContentSheet extends StatefulWidget {
   /// or with null.
   static Future<ContentPicked?> show(
     BuildContext context, {
-    required Dependencies dependencies,
+    required PanelContent content,
     required EditContentKind kind,
   }) => ChromeSheetRoute.show<ContentPicked>(
     context,
     opening: const ChromeSheetOpening.slide(
-      open: ExampleSheet.openDuration,
-      close: ExampleSheet.closeDuration,
+      open: AppSheet.openDuration,
+      close: AppSheet.closeDuration,
     ),
     barrierColor: Colors.black54,
     builder: (context) => ChromeSheet(
       grabHandle: true,
-      maxWidth: ExampleSheet.maxWidth,
+      maxWidth: AppSheet.maxWidth,
       child: Material(
         type: MaterialType.transparency,
         child: SizedBox(
@@ -52,7 +52,7 @@ class EditorContentSheet extends StatefulWidget {
             240,
             MediaQuery.sizeOf(context).height * heightFactor,
           ),
-          child: EditorContentSheet(dependencies: dependencies, kind: kind),
+          child: EditorContentSheet(content: content, kind: kind),
         ),
       ),
     ),
@@ -66,7 +66,7 @@ class _EditorContentSheetState extends State<EditorContentSheet> {
   EditorContentPages? _pages;
 
   EditorContentPages _open() => EditorContentPages(
-    dependencies: widget.dependencies,
+    content: widget.content,
     kind: widget.kind,
     view: View.of(context),
     onPicked: (picked) {
@@ -83,6 +83,6 @@ class _EditorContentSheetState extends State<EditorContentSheet> {
   @override
   Widget build(BuildContext context) => PanelShell(
     controller: (_pages ??= _open()).shell,
-    background: const Color(0x00000000),
+    background: Colors.transparent,
   );
 }

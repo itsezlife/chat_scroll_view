@@ -2,7 +2,7 @@
 /// tap on each does. They list real content only: the local sticker corpus
 /// and Giphy, never the bundled demo packs.
 ///
-/// **Seam:** the chat's `ChatInputSet` under the input harness with the app's
+/// **Seam:** the chat's `ComposerSession` under the input harness with the app's
 /// dependencies, the panel opened and a page selected by the shell, a cell
 /// tapped through its semantics; observed through what the chat is told to
 /// send, the recents and the panel.
@@ -10,15 +10,13 @@ library;
 
 import 'dart:io';
 
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/common/content/lottie_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/common/content/static_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/common/content/video_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/common/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
-import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/giphy_client.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/lottie_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/static_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/video_sticker_pack.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,17 +25,16 @@ import 'package:http/testing.dart';
 import 'package:panel_presentation/panel_presentation.dart';
 
 import '../../../support/input_harness.dart';
-import '../../../support/test_dependencies.dart';
+import '../../../support/test_composer.dart';
+import '../../../support/test_l10n.dart';
 
 Future<InputRig> _openOn(
   WidgetTester tester,
   String pageId, {
-  Future<Dependencies> Function()? create,
-  Future<void> Function()? onCreateSticker,
+  Future<TestComposer> Function()? create,
+  Future<ContentKey?> Function()? onCreateSticker,
 }) async {
-  final dependencies = (await tester.runAsync(
-    create ?? createTestDependencies,
-  ))!;
+  final dependencies = (await tester.runAsync(create ?? TestComposer.open))!;
   addTearDown(dependencies.dispose);
   final rig = await InputRig.pump(
     tester,
@@ -89,7 +86,10 @@ void main() {
     final rig = await _openOn(
       tester,
       'stickers',
-      onCreateSticker: () async => asked++,
+      onCreateSticker: () async {
+        asked++;
+        return null;
+      },
     );
     tester.semantics.tap(find.semantics.byLabel('Создать стикер'));
     await tester.pump();
@@ -116,7 +116,7 @@ void main() {
     final rig = await _openOn(
       tester,
       'stickers',
-      create: () => createTestDependencies(corpus: corpus),
+      create: () => TestComposer.open(corpus: corpus),
     );
     // Picked by folder: a developer may have linked corpus files into the
     // (gitignored) bundled assets folder, which add packs.
@@ -148,7 +148,7 @@ void main() {
     await _openOn(tester, 'stickers');
 
     expect(_has(LottieStickerPack.title), isTrue);
-    expect(find.text(demoChromeStrings.panel.stickersEmpty), findsNothing);
+    expect(find.text(TestL10n.chrome.panel.stickersEmpty), findsNothing);
     semantics.dispose();
   });
 
@@ -160,8 +160,10 @@ void main() {
       tester,
       'stickers',
       create: () async {
-        final dependencies = await createTestDependencies();
-        dependencies.library.apply(LibraryEdit.addRecentSticker(sticker.key));
+        final dependencies = await TestComposer.open();
+        dependencies.panel.packs.library.apply(
+          LibraryEdit.addRecentSticker(sticker.key),
+        );
         return dependencies;
       },
     );
@@ -171,7 +173,7 @@ void main() {
     await tester.pump();
 
     expect(rig.sent, [StickerMessageBody.of(sticker)]);
-    expect(find.text(demoChromeStrings.panel.stickersEmpty), findsNothing);
+    expect(find.text(TestL10n.chrome.panel.stickersEmpty), findsNothing);
     semantics.dispose();
   });
 
@@ -184,14 +186,14 @@ void main() {
       tester,
       'stickers',
       create: () async {
-        final dependencies = await createTestDependencies();
-        dependencies.library
+        final dependencies = await TestComposer.open();
+        dependencies.panel.packs.library
           ..apply(LibraryEdit.addRecentSticker(recent.key))
           ..apply(LibraryEdit.favouriteSticker(favourite.key));
         return dependencies;
       },
     );
-    final panel = demoChromeStrings.panel;
+    final panel = TestL10n.chrome.panel;
 
     // A tab and a section header each.
     expect(
@@ -202,7 +204,7 @@ void main() {
     await tester.pump();
 
     expect(rig.sent, [StickerMessageBody.of(favourite)]);
-    expect(rig.dependencies.library.recentStickers.value, [
+    expect(rig.dependencies.panel.packs.library.recentStickers.value, [
       favourite.key,
       recent.key,
     ]);
@@ -229,10 +231,7 @@ void main() {
         _openOn(
           tester,
           'gif',
-          create: () => createTestDependencies(
-            giphyApiKey: 'test-key',
-            giphyHttpClient: client ?? giphy(),
-          ),
+          create: () => TestComposer.open(giphyClient: client ?? giphy()),
         );
 
     testWidgets('a tap on a trending clip sends it as a lone document that '
@@ -246,7 +245,7 @@ void main() {
       await tester.pump();
 
       expect(rig.sent, ['![happy cat](document:giphy:abc123)']);
-      expect(rig.dependencies.library.savedGifs.value, [
+      expect(rig.dependencies.panel.packs.library.savedGifs.value, [
         const ContentKey.document('giphy:abc123'),
       ]);
       for (final label in _demoLabels) {
@@ -263,8 +262,8 @@ void main() {
         client: MockClient((_) async => throw const SocketException('offline')),
       );
 
-      expect(find.text(demoChromeStrings.panel.gifsFailed), findsOneWidget);
-      expect(find.text(demoChromeStrings.panel.retryAction), findsOneWidget);
+      expect(find.text(TestL10n.chrome.panel.gifsFailed), findsOneWidget);
+      expect(find.text(TestL10n.chrome.panel.retryAction), findsOneWidget);
       for (final label in _demoLabels) {
         expect(_has(label), isFalse, reason: label);
       }
@@ -288,7 +287,7 @@ void main() {
     for (final label in _demoLabels) {
       expect(_has(label), isFalse, reason: label);
     }
-    expect(find.text(demoChromeStrings.panel.gifsEmpty), findsOneWidget);
+    expect(find.text(TestL10n.chrome.panel.gifsEmpty), findsOneWidget);
     final page = rig.set.shell.pages.firstWhere((p) => p.id == 'gif');
     expect(page.capabilities.search, isFalse);
     semantics.dispose();

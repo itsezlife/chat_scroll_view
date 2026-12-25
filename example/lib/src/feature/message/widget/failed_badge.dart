@@ -1,16 +1,19 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_tokens.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ChromeInputClass, ChromeWidthClass;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:message_media/message_media.dart' show MessageMediaPlatform;
 
 /// Where a failed message's error badge goes.
-enum DemoErrorBadgePlacement {
+enum FailedBadgePlacement {
   /// In the time, where the sent checks would be: inside the bubble, or in
   /// the time pill over media.
   time,
@@ -27,8 +30,10 @@ enum DemoErrorBadgePlacement {
 /// | --- | --- | --- | --- |
 /// | badge | a 14 px red square, 1 px corners, white "!" | a 22 px red circle, white "!" | a 16 px red circle, white "!" |
 /// | where | in the time, in place of the checks | beside the bubble, 2 px off its trailing edge, level with its bottom | in the time |
-/// | red | `#DB3535` | `#FF3B30` (light), `#EB5545` (dark) | `#E53935` |
 /// | press area | 24 px | the badge | 24 px |
+///
+/// The red and the mark's colour are the message tokens'
+/// ([FailedBadgeTokens]), by [family].
 ///
 /// Every platform has a badge. A tap on it opens the message menu on a
 /// phone; a click on the desktop's opens nothing, and the message's menu is
@@ -36,67 +41,64 @@ enum DemoErrorBadgePlacement {
 /// not the desktop: a compact window used by touch shows Android's look,
 /// any other window the desktop's ([of]).
 @immutable
-final class DemoErrorBadgeStyle {
+final class FailedBadgeStyle {
   /// A look of the given values.
-  const DemoErrorBadgeStyle({
+  const FailedBadgeStyle({
     required this.placement,
+    this.family = MessageMediaPlatform.android,
     this.size = 14,
     this.hitSize = 24,
     this.cornerRadius = 1,
     this.glyphSize = 12,
-    this.lightColor = const Color(0xFFDB3535),
-    this.darkColor = const Color(0xFFDB3535),
     this.gap = 0,
     this.opensMenu = true,
   });
 
   /// Android's.
-  const DemoErrorBadgeStyle.android()
-    : this(placement: DemoErrorBadgePlacement.time);
+  const FailedBadgeStyle.android() : this(placement: FailedBadgePlacement.time);
 
   /// iOS's.
-  const DemoErrorBadgeStyle.ios()
+  const FailedBadgeStyle.ios()
     : this(
-        placement: DemoErrorBadgePlacement.besideBubble,
+        placement: FailedBadgePlacement.besideBubble,
+        family: MessageMediaPlatform.ios,
         size: 22,
         hitSize: 22,
         cornerRadius: 11,
         glyphSize: 16,
-        lightColor: const Color(0xFFFF3B30),
-        darkColor: const Color(0xFFEB5545),
         gap: 2,
       );
 
   /// The desktop's.
-  const DemoErrorBadgeStyle.desktop()
+  const FailedBadgeStyle.desktop()
     : this(
-        placement: DemoErrorBadgePlacement.time,
+        placement: FailedBadgePlacement.time,
+        family: MessageMediaPlatform.desktop,
         size: 16,
         cornerRadius: 8,
-        lightColor: const Color(0xFFE53935),
-        darkColor: const Color(0xFFE53935),
         opensMenu: false,
       );
 
   /// The look of [platform] (the running app's unless given) at [context].
-  factory DemoErrorBadgeStyle.of(
+  factory FailedBadgeStyle.of(
     BuildContext context, {
     AppPlatformPolicy? platform,
   }) => switch (platform ?? AppPlatformPolicy.current()) {
-    AppPlatformPolicy$Mobile(android: true) =>
-      const DemoErrorBadgeStyle.android(),
-    AppPlatformPolicy$Mobile(android: false) => const DemoErrorBadgeStyle.ios(),
-    AppPlatformPolicy$Desktop(web: false) =>
-      const DemoErrorBadgeStyle.desktop(),
+    AppPlatformPolicy$Mobile(android: true) => const FailedBadgeStyle.android(),
+    AppPlatformPolicy$Mobile(android: false) => const FailedBadgeStyle.ios(),
+    AppPlatformPolicy$Desktop(web: false) => const FailedBadgeStyle.desktop(),
     AppPlatformPolicy$Desktop(web: true) =>
       ChromeWidthClass.of(context).isCompact &&
               ChromeInputClass.of(context).isTouch
-          ? const DemoErrorBadgeStyle.android()
-          : const DemoErrorBadgeStyle.desktop(),
+          ? const FailedBadgeStyle.android()
+          : const FailedBadgeStyle.desktop(),
   };
 
   /// Where the badge goes.
-  final DemoErrorBadgePlacement placement;
+  final FailedBadgePlacement placement;
+
+  /// Whose red the badge takes from the message tokens.
+  final MessageMediaPlatform family;
 
   /// The drawn badge's side.
   final double size;
@@ -112,12 +114,6 @@ final class DemoErrorBadgeStyle {
   /// The "!" glyph's size.
   final double glyphSize;
 
-  /// The badge's red in a light theme.
-  final Color lightColor;
-
-  /// The badge's red in a dark theme.
-  final Color darkColor;
-
   /// The space between the bubble and a badge [besideBubble].
   final double gap;
 
@@ -126,49 +122,41 @@ final class DemoErrorBadgeStyle {
   /// press does; this follows it for the look.
   final bool opensMenu;
 
-  /// The badge's red under [brightness].
-  Color color(Brightness brightness) => switch (brightness) {
-    Brightness.light => lightColor,
-    Brightness.dark => darkColor,
-  };
-
   @override
   bool operator ==(Object other) =>
-      other is DemoErrorBadgeStyle &&
+      other is FailedBadgeStyle &&
       other.placement == placement &&
+      other.family == family &&
       other.size == size &&
       other.hitSize == hitSize &&
       other.cornerRadius == cornerRadius &&
       other.glyphSize == glyphSize &&
-      other.lightColor == lightColor &&
-      other.darkColor == darkColor &&
       other.gap == gap &&
       other.opensMenu == opensMenu;
 
   @override
   int get hashCode => Object.hash(
     placement,
+    family,
     size,
     hitSize,
     cornerRadius,
     glyphSize,
-    lightColor,
-    darkColor,
     gap,
     opensMenu,
   );
 
   @override
-  String toString() => 'DemoErrorBadgeStyle(${placement.name}, $size)';
+  String toString() => 'FailedBadgeStyle(${placement.name}, $size)';
 }
 
 /// [bubble] with a failed message's [badge] beside it, as a
-/// [DemoErrorBadgePlacement.besideBubble] look places it: past the bubble's
-/// trailing edge, level with its bottom, [DemoErrorBadgeStyle.gap] off it.
+/// [FailedBadgePlacement.besideBubble] look places it: past the bubble's
+/// trailing edge, level with its bottom, [FailedBadgeStyle.gap] off it.
 /// The bubble gives up the badge's width.
-class DemoErrorBadgeBeside extends StatelessWidget {
+class FailedBadgeBeside extends StatelessWidget {
   /// [bubble] with [badge] beside it.
-  const DemoErrorBadgeBeside({
+  const FailedBadgeBeside({
     required this.bubble,
     required this.badge,
     super.key,
@@ -178,7 +166,7 @@ class DemoErrorBadgeBeside extends StatelessWidget {
   final Widget bubble;
 
   /// The badge.
-  final DemoErrorBadge badge;
+  final FailedBadge badge;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -194,7 +182,7 @@ class DemoErrorBadgeBeside extends StatelessWidget {
 
 /// [time] with a failed message's [badge] after it, the badge centred on
 /// the middle of the time's digits rather than on the time's box
-/// ([DemoMessageMeta.lineMiddleAboveBaseline] above the time's baseline).
+/// ([MessageMeta.lineMiddleAboveBaseline] above the time's baseline).
 ///
 /// The pair is exactly as tall as [time]: the badge's box (its press
 /// square is taller than the time's line) hangs over the pair's top and
@@ -204,9 +192,9 @@ class DemoErrorBadgeBeside extends StatelessWidget {
 /// than a sent one's. The badge is still hit where it is drawn, over the
 /// pair's edges too. A font that sets its digits low or high in the
 /// label's box carries the badge with them.
-class DemoErrorBadgeAfterTime extends MultiChildRenderObjectWidget {
+class FailedBadgeAfterTime extends MultiChildRenderObjectWidget {
   /// [time] and [badge] in a row, [gap] apart.
-  DemoErrorBadgeAfterTime({
+  FailedBadgeAfterTime({
     required Widget time,
     required Widget badge,
     this.gap = 0,
@@ -238,7 +226,7 @@ class DemoErrorBadgeAfterTime extends MultiChildRenderObjectWidget {
   }
 }
 
-/// Render object of [DemoErrorBadgeAfterTime]: its first child is the time,
+/// Render object of [FailedBadgeAfterTime]: its first child is the time,
 /// its second the badge.
 class _RenderBadgeAfterTime extends RenderBox
     with
@@ -344,7 +332,7 @@ class _RenderBadgeAfterTime extends RenderBox
       onlyReal: true,
     )) {
       final baseline? =>
-        baseline - DemoMessageMeta.lineMiddleAboveBaseline(_scaler),
+        baseline - MessageMeta.lineMiddleAboveBaseline(_scaler),
       null => time.height / 2,
     };
     final ltr = _direction == TextDirection.ltr;
@@ -383,14 +371,14 @@ class _RenderBadgeAfterTime extends RenderBox
 class _BadgeAfterTimeParentData extends ContainerBoxParentData<RenderBox> {}
 
 /// The error badge of a failed message, drawn as its [style] says, beside
-/// the time or beside the bubble ([DemoErrorBadgeStyle]).
+/// the time or beside the bubble ([FailedBadgeStyle]).
 ///
 /// A tap on it opens the message's menu where the platform's menu policy
 /// says so (on a phone, Retry and Delete; a desktop click opens nothing):
 /// the badge registers with the selection facade as a part of the message's
 /// body with the `menu` role, so the viewport arbitrates the tap as for any
 /// part and hands it to the host's own menu entry, with a
-/// [DemoErrorBadgePart] on the request. It takes no tap of its own,
+/// [FailedBadgePart] on the request. It takes no tap of its own,
 /// so in message selection a tap on it toggles the row as anywhere else on
 /// the message.
 ///
@@ -400,24 +388,24 @@ class _BadgeAfterTimeParentData extends ContainerBoxParentData<RenderBox> {}
 ///
 /// To assistive technology it carries a retry hint and a custom action
 /// that calls [onRetry]; the status itself, "not sent", is the time's.
-class DemoErrorBadge extends StatefulWidget {
+class FailedBadge extends StatefulWidget {
   /// The badge of the message [messageId], registered with [selection], or
   /// answering through [hitArea] when one is given.
-  const DemoErrorBadge({
+  const FailedBadge({
     required this.messageId,
     required this.selection,
     required this.onRetry,
-    this.style = const DemoErrorBadgeStyle.android(),
+    this.style = const FailedBadgeStyle.android(),
     this.hitArea,
     super.key,
   });
 
   /// The badge's look.
-  final DemoErrorBadgeStyle style;
+  final FailedBadgeStyle style;
 
   /// Where the badge answers its hits instead of registering a body of its
   /// own: a body that owns the message's hits (its media) asks it first.
-  final DemoErrorBadgeHitArea? hitArea;
+  final FailedBadgeHitArea? hitArea;
 
   /// The failed message.
   final int messageId;
@@ -429,26 +417,25 @@ class DemoErrorBadge extends StatefulWidget {
   final VoidCallback onRetry;
 
   @override
-  State<DemoErrorBadge> createState() => _DemoErrorBadgeState();
+  State<FailedBadge> createState() => _FailedBadgeState();
 }
 
 /// The hits of an error badge drawn inside another body, which asks
 /// [inlineHitAt] before its own parts; null while no badge is mounted.
-final class DemoErrorBadgeHitArea {
-  _DemoErrorBadgeState? _$badge;
+final class FailedBadgeHitArea {
+  _FailedBadgeState? _$badge;
 
   /// The badge's hit at [globalOffset], or null off it (or with none).
   ChatInlineHit? inlineHitAt(Offset globalOffset) =>
       _$badge?.inlineHitAt(globalOffset);
 }
 
-class _DemoErrorBadgeState extends State<DemoErrorBadge>
-    implements ChatNonTextBody {
+class _FailedBadgeState extends State<FailedBadge> implements ChatNonTextBody {
   final GlobalKey _hitBox = GlobalKey();
   Object? _token;
   ChatSelectionController? _registeredWith;
   int? _registeredId;
-  DemoErrorBadgeHitArea? _area;
+  FailedBadgeHitArea? _area;
 
   // The kind of the press under way, recorded before the viewport asks for
   // the part: this leaf's listener sees the down before its ancestors do.
@@ -461,7 +448,7 @@ class _DemoErrorBadgeState extends State<DemoErrorBadge>
   }
 
   @override
-  void didUpdateWidget(covariant DemoErrorBadge oldWidget) {
+  void didUpdateWidget(covariant FailedBadge oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.selection, widget.selection) ||
         oldWidget.messageId != widget.messageId ||
@@ -517,7 +504,7 @@ class _DemoErrorBadgeState extends State<DemoErrorBadge>
     if (rect == null || !mounted || !rect.contains(globalOffset)) return null;
     return ChatInlineHit.bodyPart(
       messageId: widget.messageId,
-      partId: DemoErrorBadgePart(widget.messageId, pointerKind: _pointerKind),
+      partId: FailedBadgePart(widget.messageId, pointerKind: _pointerKind),
       role: ChatBodyPartRole.menu,
       rect: rect,
     );
@@ -528,12 +515,13 @@ class _DemoErrorBadgeState extends State<DemoErrorBadge>
   @override
   Widget build(BuildContext context) {
     final style = widget.style;
-    final red = style.color(Theme.of(context).brightness);
+    final tokens = MessageTokensScope.of(context).failed;
+    final red = tokens.fill.of(style.family);
     return Semantics(
       container: true,
-      hint: DemoOutgoingStrings.retryHint,
+      hint: context.l10n.deliveryRetryHint,
       customSemanticsActions: {
-        const CustomSemanticsAction(label: DemoOutgoingStrings.retry):
+        CustomSemanticsAction(label: context.l10n.deliveryRetry):
             widget.onRetry,
       },
       child: Listener(
@@ -561,7 +549,7 @@ class _DemoErrorBadgeState extends State<DemoErrorBadge>
                   child: Icon(
                     Icons.priority_high_rounded,
                     size: style.glyphSize,
-                    color: const Color(0xFFFFFFFF),
+                    color: tokens.mark,
                   ),
                 ),
               ),

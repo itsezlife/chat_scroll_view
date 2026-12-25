@@ -8,9 +8,12 @@ library;
 
 import 'package:attach_sheet/attach_sheet.dart' show AttachSheetPolicy;
 import 'package:bulletins/bulletins.dart' show BulletinSurface;
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
+import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_drop_bulletins.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/chat_drop_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_dropped_files.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_ui/chat_ui.dart' show HeldOpenScope;
@@ -21,7 +24,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_library/testing.dart';
 
+import '../../../support/chat_list_rig.dart';
 import '../../../support/test_dependencies.dart';
+import '../../../support/test_l10n.dart';
 
 const _photos = DropOffer(items: [DropOfferItem(name: 'a.jpg', size: 1)]);
 
@@ -55,13 +60,31 @@ void main() {
       () => createTestDependencies(accountSync: true),
     ))!;
     addTearDown(dependencies.dispose);
+    final chats = dependencies.account.backend.chats;
+    final list = await ChatListRig.dependenciesOver(
+      chatList: dependencies.accountSync.chatList,
+      unsent: ChatListUnsent(
+        statusOf: (_) => null,
+        tops: () => const {},
+        wasSent: (_) => false,
+        changes: ValueNotifier<int>(0),
+      ),
+      capabilitiesOf: (entry) => chats.capabilitiesOf(
+        entry.id,
+        kind: entry.kind,
+        messageLength: AppConfig.defaultMessageLengthMax,
+        now: DateTime.now(),
+      ),
+    );
     await tester.pumpWidget(
       dependencies.inject(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) =>
-              AppChrome(dependencies: dependencies, child: child!),
+              AppChrome(dependencies: dependencies.chrome, child: child!),
           home: ChatListScreen(
-            chatList: dependencies.accountSync?.chatList,
+            dependencies: list,
             dropSource: source,
             attachPolicy: const AttachSheetPolicy.desktop(),
             chat: (context, entry) => _Chat(
@@ -142,7 +165,7 @@ void main() {
     source.drop([_file], at: at, offer: _photos);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text(ChatDropStrings.demo.notHere), findsOneWidget);
+    expect(find.text(ChatDropStrings.of(TestL10n.en).notHere), findsOneWidget);
     expect(find.byType(_Chat), findsNothing);
     expect(log, isEmpty);
     await tester.pump(const Duration(seconds: 6));
@@ -162,7 +185,10 @@ void main() {
     await settle(tester);
     expect(log, ['ada: unreadable']);
     expect(
-      find.text(ChatDropStrings.demo.unreadable, skipOffstage: false),
+      find.text(
+        ChatDropStrings.of(TestL10n.en).unreadable,
+        skipOffstage: false,
+      ),
       findsNothing,
       reason: 'not on the list, under the chat',
     );

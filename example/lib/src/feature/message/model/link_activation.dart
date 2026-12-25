@@ -9,7 +9,7 @@
 /// Prefer [LinkActivation.fromUrl] once at the activation seam; switch on the
 /// sealed variants instead of re-parsing the string in UI code.
 sealed class LinkActivation {
-  const LinkActivation();
+  const LinkActivation._();
 
   /// Classifies [url] from an activated markdown link.
   factory LinkActivation.fromUrl(String url) {
@@ -36,61 +36,61 @@ sealed class LinkActivation {
   }
 
   /// `http` / `https` — open-URL (or in-app browser) path.
-  const factory LinkActivation.web(Uri uri) = WebLinkActivation;
+  const factory LinkActivation.web(Uri uri) = LinkActivation$Web;
 
   /// `mention:<id>` — the profile of a party the host resolved.
-  const factory LinkActivation.mention(String id) = MentionLinkActivation;
+  const factory LinkActivation.mention(String id) = LinkActivation$Mention;
 
   /// `username:<name>` — an `@name` detection found; the host looks it up.
-  const factory LinkActivation.username(String name) = UsernameLinkActivation;
+  const factory LinkActivation.username(String name) = LinkActivation$Username;
 
   /// `hashtag:<tag>` — a `#tag` detection found; the host searches it.
-  const factory LinkActivation.hashtag(String tag) = HashtagLinkActivation;
+  const factory LinkActivation.hashtag(String tag) = LinkActivation$Hashtag;
 
   /// Unrecognized or unparseable URL — host fallback.
-  const factory LinkActivation.other(String url) = OtherLinkActivation;
+  const factory LinkActivation.other(String url) = LinkActivation$Other;
 }
 
 /// [LinkActivation] for `http` / `https`.
-final class WebLinkActivation extends LinkActivation {
+final class LinkActivation$Web extends LinkActivation {
   /// Creates a web activation for [uri].
-  const WebLinkActivation(this.uri);
+  const LinkActivation$Web(this.uri) : super._();
 
   /// Parsed destination (scheme already `http` or `https`).
   final Uri uri;
 }
 
 /// [LinkActivation] for the `mention:` scheme.
-final class MentionLinkActivation extends LinkActivation {
+final class LinkActivation$Mention extends LinkActivation {
   /// Creates a mention activation for the party [id].
-  const MentionLinkActivation(this.id);
+  const LinkActivation$Mention(this.id) : super._();
 
   /// The id from `mention:<id>`.
   final String id;
 }
 
 /// [LinkActivation] for the `username:` scheme.
-final class UsernameLinkActivation extends LinkActivation {
+final class LinkActivation$Username extends LinkActivation {
   /// Creates a username activation for [name].
-  const UsernameLinkActivation(this.name);
+  const LinkActivation$Username(this.name) : super._();
 
   /// The name from `username:<name>`, without the `@`.
   final String name;
 }
 
 /// [LinkActivation] for the `hashtag:` scheme.
-final class HashtagLinkActivation extends LinkActivation {
+final class LinkActivation$Hashtag extends LinkActivation {
   /// Creates a hashtag activation for [tag].
-  const HashtagLinkActivation(this.tag);
+  const LinkActivation$Hashtag(this.tag) : super._();
 
   /// The tag from `hashtag:<tag>`, without the `#`.
   final String tag;
 }
 
 /// [LinkActivation] when the scheme is none of the above.
-final class OtherLinkActivation extends LinkActivation {
+final class LinkActivation$Other extends LinkActivation {
   /// Creates a fallback activation for the raw [url] string.
-  const OtherLinkActivation(this.url);
+  const LinkActivation$Other(this.url) : super._();
 
   /// Original activated URL string.
   final String url;

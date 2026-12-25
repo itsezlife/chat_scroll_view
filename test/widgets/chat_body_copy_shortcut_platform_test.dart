@@ -21,7 +21,7 @@ import '../chat_message.dart';
 class _LoadedSource extends ChatDataSource {
   _LoadedSource() {
     upsertMessages([
-      UserChatMessage(
+      ChatMessage$User(
         id: 1,
         sender: 'User',
         createdAt: DateTime(2026),

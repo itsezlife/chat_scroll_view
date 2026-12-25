@@ -3,8 +3,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:chat_scroll_view_example/src/common/model/outgoing_source.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_wiring.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/sent_files.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -26,8 +27,8 @@ void main() {
   late Directory temp;
   late FakeKeyValueStore store;
   late FakeTrackedTransfers engine;
-  late DemoOutgoingMedia outgoing;
-  late DemoSentFiles sent;
+  late OutgoingMedia outgoing;
+  late SentFiles sent;
   late StreamController<List<PublishJobSnapshot>> jobs;
   late FakeMediaSaver saver;
   late RecordingDiagnostics diagnostics;
@@ -39,9 +40,9 @@ void main() {
     diagnostics = RecordingDiagnostics.install();
     store = FakeKeyValueStore();
     engine = FakeTrackedTransfers();
-    outgoing = DemoOutgoingMedia()..route(const _NoFetcher());
+    outgoing = OutgoingMedia()..route(const _NoFetcher());
     jobs = StreamController();
-    sent = DemoSentFiles(store);
+    sent = SentFiles(store);
     final following = sent.follow(jobs.stream);
     addTearDown(following.cancel);
     saver = FakeMediaSaver(
@@ -87,7 +88,7 @@ void main() {
 
   MediaKey ownPhoto(File picked) {
     final key = outgoing.mint();
-    outgoing.know(key, DemoOutgoingSource.file(picked.path));
+    outgoing.know(key, OutgoingSource.file(picked.path));
     return key;
   }
 
@@ -161,7 +162,7 @@ void main() {
     jobs.add(const []);
     await pumpEventQueue();
 
-    final restarted = DemoSentFiles(store);
+    final restarted = SentFiles(store);
     final lease = await ChatSaveWiring.withLocal(
       engine,
       sources: [restarted, outgoing],

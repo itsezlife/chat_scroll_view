@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/controller/editor_surfaces.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/data/moving_content.dart';
-import 'package:chat_scroll_view_example/src/feature/media_editor/widget/editor_content_popup.dart';
-import 'package:chat_scroll_view_example/src/feature/media_editor/widget/editor_content_sheet.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/model/editor_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/platform/local_file.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeAlert;
 import 'package:content_assets/content_assets.dart';
@@ -23,16 +23,24 @@ import 'package:panel_shell/panel_shell.dart' show ContentPicked;
 ///
 /// One for each open of the editor, disposed after it.
 final class EditorContent {
-  /// The content of [dependencies]; a photo comes from [intake].
-  EditorContent({required this.dependencies, required this.intake});
+  /// The content of [dependencies], picked on [surfaces]; a photo comes from
+  /// [intake].
+  EditorContent({
+    required this.dependencies,
+    required this.surfaces,
+    required this.intake,
+  });
 
   /// The app's content.
-  final Dependencies dependencies;
+  final EditorDependencies dependencies;
+
+  /// Where the content is picked.
+  final EditorSurfaces surfaces;
 
   /// The file picker.
   final FileIntake intake;
 
-  late final MovingContent _moving = MovingContent(dependencies.movingContent);
+  late final MovingContent _moving = MovingContent(dependencies.moving);
 
   /// How long [picture] waits for content before the editor says that it is
   /// missing.
@@ -52,19 +60,11 @@ final class EditorContent {
 
   Future<EntityPick?> _pickContent(EditContentRequest request) async {
     final EditContentRequest(:context, :kind, :anchor) = request;
-    final picked = await switch (anchor) {
-      final anchor? when _isDesktop => EditorContentPopup.show(
-        context,
-        dependencies: dependencies,
-        kind: kind,
-        anchor: anchor,
-      ),
-      _ => EditorContentSheet.show(
-        context,
-        dependencies: dependencies,
-        kind: kind,
-      ),
-    };
+    final picked = await surfaces.pickContent(
+      context,
+      kind: kind,
+      anchor: anchor,
+    );
     return switch (picked) {
       ContentPicked(:final key, :final kind) => EntityPick.host(
         content: HostContentKey(key.encoded),
@@ -79,12 +79,6 @@ final class EditorContent {
       null => null,
     };
   }
-
-  static bool get _isDesktop =>
-      switch (EditEnvironment.forPlatform().platform) {
-        EditPlatform.macOS || EditPlatform.desktop => true,
-        EditPlatform.android || EditPlatform.iOS || EditPlatform.web => false,
-      };
 
   /// The first picture on the clipboard, read as the send box reads it; null
   /// when it holds none.
@@ -122,11 +116,12 @@ final class EditorContent {
       };
       if (photo != null) return photo;
       if (!request.context.mounted) return null;
+      final l10n = request.context.l10n;
       final picksAnother = await ChromeAlert.show(
         request.context,
-        title: 'Не удалось открыть фото',
-        confirm: 'Выбрать другое',
-        cancel: 'Отмена',
+        title: l10n.editorOpenFailedPhoto,
+        confirm: l10n.editorPickAnother,
+        cancel: l10n.editorCancel,
         destructive: false,
       );
       if (picksAnother != true) return null;
@@ -161,7 +156,7 @@ final class EditorContent {
 
   // What is known of [key] when it is content that moves.
   MediaDescriptor? _mediaOf(ContentKey key) =>
-      switch (dependencies.describe(key)?.mediaDescriptor) {
+      switch (dependencies.panel.describe(key)?.mediaDescriptor) {
         final media? when MovingContent.moves(media.kind) => media,
         _ => null,
       };
@@ -174,7 +169,7 @@ final class EditorContent {
         if (await _moving.open(media) case final moving?) return moving;
       }
     }
-    return EditorPictures(dependencies).still(key, maxSide);
+    return EditorPictures(dependencies.panel.emoji.assets).still(key, maxSide);
   }
 
   /// Ends what draws the moving pictures, once the editor gave them all back.
@@ -184,10 +179,10 @@ final class EditorContent {
 /// The pictures of the content an edit names: the stickers and emoji on it.
 final class EditorPictures {
   /// The pictures of the app's content.
-  const EditorPictures(this.dependencies);
+  const EditorPictures(this.assets);
 
-  /// The app's content.
-  final Dependencies dependencies;
+  /// The cache the content is drawn through.
+  final ContentAssetScope assets;
 
   /// The first frame of the content [key] names, at most [maxSide] on a
   /// side; null when it is not known here or did not come in time.
@@ -222,7 +217,7 @@ final class EditorPictures {
   }
 
   Future<ui.Image?> _still(ContentKey key, int side) async {
-    final binding = dependencies.assets.attach(
+    final binding = assets.attach(
       key,
       AssetSpec(
         pixelWidth: side,

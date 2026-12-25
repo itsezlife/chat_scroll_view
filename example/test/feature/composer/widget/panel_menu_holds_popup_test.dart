@@ -9,7 +9,6 @@
 library;
 
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:content_model/content_model.dart' hide RichText;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart' hide RichText;
@@ -19,7 +18,8 @@ import 'package:panel_pages/panel_pages.dart';
 import 'package:panel_presentation/panel_presentation.dart';
 
 import '../../../support/input_harness.dart';
-import '../../../support/test_dependencies.dart';
+import '../../../support/test_composer.dart';
+import '../../../support/test_l10n.dart';
 
 const _thumbsUp = '\u{1F44D}';
 
@@ -27,7 +27,7 @@ void main() {
   group('a menu over the desktop popup', () {
     Future<(InputRig, TestGesture)> openPopup(WidgetTester tester) async {
       final dependencies = await _services(tester);
-      await dependencies.recents.record(
+      await dependencies.panel.recents.record(
         emojiKey(_thumbsUp),
         kind: SemanticKind.unicodeEmoji,
       );
@@ -76,6 +76,7 @@ void main() {
 
     testWidgets('a right click on a recent opens the menu, and the popup '
         'stays up while the pointer is on it', (tester) async {
+      TestL10n.speakRussian(tester);
       final (rig, pointer) = await openPopup(tester);
       await pointer.moveTo(firstCell(tester));
       await tester.pump();
@@ -98,7 +99,7 @@ void main() {
       await rig.settle(tester);
       expect(rig.clearAsked, [SemanticKind.unicodeEmoji]);
       expect(
-        rig.dependencies.recents.recents(SemanticKind.unicodeEmoji),
+        rig.dependencies.panel.recents.recents(SemanticKind.unicodeEmoji),
         isEmpty,
       );
       expect(find.byType(CatalogContextMenuPanel), findsNothing);
@@ -112,8 +113,8 @@ void main() {
   });
 }
 
-Future<Dependencies> _services(WidgetTester tester) async {
-  final dependencies = (await tester.runAsync(createTestDependencies))!;
+Future<TestComposer> _services(WidgetTester tester) async {
+  final dependencies = (await tester.runAsync(TestComposer.open))!;
   addTearDown(dependencies.dispose);
   return dependencies;
 }

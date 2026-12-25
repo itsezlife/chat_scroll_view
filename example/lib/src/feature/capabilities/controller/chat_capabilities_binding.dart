@@ -4,15 +4,14 @@ import 'package:attach_sheet/attach_sheet.dart' show AttachCapabilities;
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_composer/chat_composer.dart' show ComposerPanelAction;
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
-import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_bulletins.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
 import 'package:flutter/foundation.dart';
 import 'package:listen/listen.dart' as listen;
 
 /// The host side of one chat's **chat capabilities**: the one signal the
-/// chat's consumers read, the denial feedback they report through, and the
-/// demo's resolution of both.
+/// chat's consumers read, and the denial feedback they report through.
 ///
 /// - [capabilities] is the chat's value, wrapped once with its diagnostics
 ///   (`valueChanged`, `invalidValue` under [chatId]); the screen passes this
@@ -32,15 +31,15 @@ import 'package:listen/listen.dart' as listen;
 ///   ([followSendInFlight]).
 /// - [set] and [update] replace the value live (the debug switcher).
 ///
-/// Created and disposed with the chat screen.
-final class ChatCapabilitiesHost {
+/// Created and disposed with the open chat.
+final class ChatCapabilitiesBinding {
   /// The host of [chatId], starting at [initial]; attempts show on the
   /// topmost live surface of [bulletins]. [now] is the clock slow mode and dated bans are read at.
-  ChatCapabilitiesHost({
+  ChatCapabilitiesBinding({
     required this.chatId,
     required ChatCapabilities initial,
     required this.bulletins,
-    this.strings = ChatDenialStrings.demo,
+    required this.strings,
     bool? hintBulletins,
     DateTime Function() now = DateTime.now,
   }) : _now = now,
@@ -48,38 +47,22 @@ final class ChatCapabilitiesHost {
        _value = listen.ValueNotifier(initial) {
     capabilities = _value.withDiagnostics(chatId: chatId);
     String text(CapabilityAction action, DenialReason reason) =>
-        strings.text(action, reason, now: _now());
+        strings().text(action, reason, now: _now());
     feedback = CapabilityFeedback(denialText: text, onDenied: _showDenied);
     panelFeedback = CapabilityFeedback(denialText: text);
   }
 
-  /// The host of a demo chat with [rights], resolved now.
-  factory ChatCapabilitiesHost.forRights(
-    DemoChatRights rights, {
-    required String chatId,
-    required BulletinSurfaces bulletins,
-    ChatDenialStrings strings = ChatDenialStrings.demo,
-    bool? hintBulletins,
-    DateTime Function() now = DateTime.now,
-  }) => ChatCapabilitiesHost(
-    chatId: chatId,
-    initial: rights.resolve(now()),
-    bulletins: bulletins,
-    strings: strings,
-    hintBulletins: hintBulletins,
-    now: now,
-  );
-
   /// The chat's id: every capabilities event of the chat carries it.
-  final String chatId;
+  final ChatId chatId;
 
   /// The app's surfaces: an attempted denied action is shown on the topmost
   /// live one. The packages report it from a callback, with no context of
   /// the surface the attempt was on.
   final BulletinSurfaces bulletins;
 
-  /// The words of every denial.
-  final ChatDenialStrings strings;
+  /// The words of every denial, read for each: the language may change while
+  /// the chat is open.
+  final ChatDenialStrings Function() strings;
 
   final DateTime Function() _now;
   final bool _hint;
@@ -193,7 +176,7 @@ final class ChatCapabilitiesHost {
   ComposerPanelAction? accessAction(WriteAccess access) => switch (access) {
     WriteAccess$Restricted(reason: DenialReason$Unlockable(:final kind)) =>
       ComposerPanelAction(
-        label: strings.unlockAction(kind),
+        label: strings().unlockAction(kind),
         onTap: () => lift(kind),
       ),
     _ => null,
@@ -249,7 +232,7 @@ final class ChatCapabilitiesHost {
 
   /// The words of [action] denied for [reason], now.
   String denialText(CapabilityAction action, DenialReason reason) =>
-      strings.text(action, reason, now: _now());
+      strings().text(action, reason, now: _now());
 
   /// Shows [action] denied for [reason] as [feedback] does, for a
   /// component that reports the attempt itself (the outbox).
@@ -260,11 +243,11 @@ final class ChatCapabilitiesHost {
     if (_disposed) return;
     bulletins.show(
       ChatBulletins.denied(
-        strings.text(action, reason, now: _now()),
+        strings().text(action, reason, now: _now()),
         hint: _hint,
         action: switch (reason) {
           DenialReason$Unlockable(:final kind) => BulletinAction.button(
-            label: strings.unlockAction(kind),
+            label: strings().unlockAction(kind),
             onPressed: () => lift(kind),
           ),
           _ => null,

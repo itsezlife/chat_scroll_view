@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/platform/host_environment.dart'
     as environment_specific;
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
@@ -16,10 +17,11 @@ import 'package:l/l.dart';
 /// half made. A run that fails or takes longer than [timeout] lets the frame
 /// go and throws, naming the step it was at; `bootstrap` then shows why.
 ///
-/// [environment] is the app's own start unless a test passes its own; [run]
+/// [environment] is the app's own start, over the build's defines, unless a
+/// test passes its own; [run]
 /// is `runApp` unless a test replaces it.
 Future<void> $initializeApp({
-  InitializationEnvironment environment = const InitializationEnvironment(),
+  InitializationEnvironment? environment,
   void Function(Widget app) run = runApp,
   Duration timeout = const Duration(minutes: 1),
   FutureOr<void> Function(Dependencies dependencies)? onSuccess,
@@ -31,7 +33,11 @@ Future<void> $initializeApp({
   final binding = WidgetsFlutterBinding.ensureInitialized()..deferFirstFrame();
   try {
     final dependencies = await $initializeDependencies(
-      environment: environment,
+      // Read here, so a define that means nothing fails the start as a step
+      // does.
+      environment:
+          environment ??
+          InitializationEnvironment(config: AppConfig.fromEnvironment()),
       onProgress: (progress, message) {
         latestProgress = progress;
         latestStep = message;
@@ -47,7 +53,7 @@ Future<void> $initializeApp({
       l.i('App initialized');
       onSuccess?.call(dependencies);
     });
-    run(dependencies.inject(ChatDemoApp.configured()));
+    run(dependencies.inject(App.configured(dependencies.config)));
   } on TimeoutException catch (error, stackTrace) {
     final timeoutError = TimeoutException(
       'Initialization timed out after ${error.duration?.inSeconds ?? 0}s '

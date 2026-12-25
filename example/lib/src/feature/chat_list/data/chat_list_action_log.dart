@@ -1,6 +1,8 @@
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:content_model/content_model.dart' show CachedChatId, ChatFolder;
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:content_model/content_model.dart'
+    show CachedChatId, ChatFolder, ChatSummary;
 
 /// The chat list's commands over the outbox's action log: each
 /// [ChatListWrite] a command makes is put in the log as its chat-level
@@ -42,7 +44,22 @@ final class ChatListActionLog {
 
   /// Puts [write] of [chat] in the log.
   void write(CachedChatId chat, ChatListWrite write) =>
-      actions.put(ChatId(chat.value), actionOf(write));
+      actions.put(ChatId.ofAccount(chat), actionOf(write));
+
+  /// Takes [summary]'s unread mark off when the list shows one, as a chat
+  /// does that opens, from its row or from outside the list: at once on
+  /// [local], then in the log.
+  void clearUnreadMark(ChatSummary summary, ChatListLocalChanges local) {
+    final chat = summary.chat;
+    // What the list shows: the user's unconfirmed change over the account's.
+    final marked = switch (local.changeOf(chat, ChatListLocalSlot.read)) {
+      null => summary.markedUnread,
+      final change => change is ChatListLocalChange$MarkedUnread,
+    };
+    if (!marked) return;
+    local.put(chat, const ChatListLocalChange.read());
+    write(chat, const ChatListWrite.unreadMark(marked: false));
+  }
 
   /// Puts [folder]'s pinned [order] in the log.
   void writePinnedOrder(ChatFolder folder, List<CachedChatId> order) =>
@@ -96,7 +113,7 @@ final class ChatListActionLog {
       }
       final slot = slotOf(pending.action);
       if (slot == null) return;
-      final chat = CachedChatId('${pending.chatId}');
+      final chat = ChatId.ofOutbox(pending.chatId);
       // A read mark answered while the chat has read further: the newer
       // mark is still on its way, and its own answer settles the change.
       if ((pending.action, local.changeOf(chat, slot)) case (

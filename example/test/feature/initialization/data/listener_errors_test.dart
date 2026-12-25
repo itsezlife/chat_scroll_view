@@ -40,7 +40,7 @@ void main() {
   });
 
   test('a throwing listener is reported and the others still run', () {
-    reportListenerErrors();
+    ListenerErrors.install();
     final notifier = listen.ValueNotifier<int>(0);
     var reached = false;
     notifier
@@ -56,7 +56,7 @@ void main() {
   });
 
   test('a misuse assertion is reported too, not rethrown', () {
-    reportListenerErrors();
+    ListenerErrors.install();
     final notifier = listen.ChangeNotifier()..dispose();
 
     notifier.addListener(() {});

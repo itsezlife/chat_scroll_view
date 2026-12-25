@@ -21,6 +21,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/model/chat_edit_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
@@ -35,10 +36,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart' hide MediaKind;
 import 'package:mpx_transfer/mpx_transfer.dart';
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/test_dependencies.dart';
+import '../../../support/test_l10n.dart';
 
-const _chat = 'chat';
 const _history = 200;
 
 const _everywhere = TargetPlatformVariant({
@@ -73,7 +74,7 @@ final class _Screen {
       ..physicalSize = const Size(390, 844)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final keyboard = FakeSoftKeyboard();
+    final keyboard = SoftKeyboardPort$Fake();
     addTearDown(keyboard.dispose);
     final dependencies = screen.dependencies = (await tester.runAsync(
       () => createTestDependencies(outboxTransfers: screen.transfers),
@@ -81,9 +82,12 @@ final class _Screen {
     addTearDown(dependencies.dispose);
     await tester.pumpWidget(
       dependencies.inject(
-        ChatDemoApp(
+        App(
           softKeyboard: keyboard,
-          chatDataSourceLoader: () async => screen.source,
+          chats: ChatRepository$Lab(
+            dependencies.chat,
+            source: () async => screen.source,
+          ),
           attachPicker: (_) {
             final pick = Completer<AttachOutcome>();
             screen.picks.add(pick);
@@ -111,8 +115,8 @@ final class _Screen {
   );
 
   Future<void> sendPhoto(String body) async {
-    dependencies.outbox
-        .chat(_chat)
+    dependencies.account.outbox
+        .chat(dependencies.account.backend.chats.start)
         .sendPlanned(
           [PlannedSend.single(AttachItems.photo('old'), form: SendForm.media)],
           bodies: [body],
@@ -129,14 +133,14 @@ final class _Screen {
     await frames(40);
   }
 
-  UserChatMessage get row => source.getMessage(_history)! as UserChatMessage;
+  ChatMessage$User get row => source.getMessage(_history)! as ChatMessage$User;
 
   ComposerView get composer =>
       tester.widget<ComposerView>(find.byType(ComposerView));
 
   Finder get bubble => find.byWidgetPredicate(
     (widget) => switch (widget) {
-      DemoMessageBubble(message: UserChatMessage(:final id)) => id == _history,
+      MessageBubble(message: ChatMessage$User(:final id)) => id == _history,
       _ => false,
     },
   );
@@ -161,7 +165,7 @@ final class _Screen {
 
   Finder get replaceButton => defaultTargetPlatform == TargetPlatform.macOS
       ? find.byKey(const ValueKey<String>(ChatComposerActions.replaceMedia))
-      : find.text(ChatEditStrings.demo.replace(MediaKind.photo));
+      : find.text(ChatEditStrings.of(TestL10n.en).replace(MediaKind.photo));
 }
 
 void main() {

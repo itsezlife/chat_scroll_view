@@ -4,6 +4,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatEmojiPolicy$Android,
         ChatEmojiPolicy$Desktop,
         ChatEmojiPolicy$Ios;
+import 'package:chat_scroll_view_example/src/feature/message/model/message_tokens.dart';
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter/painting.dart';
 
@@ -12,8 +13,8 @@ import 'package:flutter/painting.dart';
 /// so a message without a bubble stays legible over it.
 ///
 /// The wallpaper is a host input: the average colour of what is behind the
-/// chat, or null when the host has none (this demo has none). Null takes
-/// [defaultWallpaper], so the colour is always the platform's own derivation of
+/// chat, or null when the host has none (this app has none). Null takes
+/// [EmojiServiceTokens.wallpaper], so the colour is always the platform's own derivation of
 /// a plausible wallpaper, not a fixed black.
 ///
 /// Per platform family:
@@ -30,43 +31,53 @@ final class EmojiServiceColors {
   const EmojiServiceColors._({
     required this.panel,
     required this.pill,
-    required this.text,
+    required this.tokens,
   });
 
-  /// The colours of [policy]'s platform family over [wallpaper].
-  factory EmojiServiceColors.of(ChatEmojiPolicy policy, {Color? wallpaper}) =>
-      switch (policy) {
-        ChatEmojiPolicy$Android() => EmojiServiceColors._android(
-          wallpaper ?? defaultWallpaper,
-        ),
-        ChatEmojiPolicy$Ios() => EmojiServiceColors._ios(wallpaper),
-        ChatEmojiPolicy$Desktop() => EmojiServiceColors._desktop(
-          wallpaper ?? defaultWallpaper,
-        ),
-      };
+  /// The colours of [policy]'s platform family over [wallpaper], made of
+  /// [tokens].
+  factory EmojiServiceColors.of(
+    ChatEmojiPolicy policy, {
+    required EmojiServiceTokens tokens,
+    Color? wallpaper,
+  }) => switch (policy) {
+    ChatEmojiPolicy$Android() => EmojiServiceColors._android(
+      tokens,
+      wallpaper ?? tokens.wallpaper,
+    ),
+    ChatEmojiPolicy$Ios() => EmojiServiceColors._ios(tokens, wallpaper),
+    ChatEmojiPolicy$Desktop() => EmojiServiceColors._desktop(
+      tokens,
+      wallpaper ?? tokens.wallpaper,
+    ),
+  };
 
-  factory EmojiServiceColors._android(Color wallpaper) {
+  factory EmojiServiceColors._android(
+    EmojiServiceTokens tokens,
+    Color wallpaper,
+  ) {
     final panel = _darkened(wallpaper);
     return EmojiServiceColors._(
       panel: panel,
       pill: panel.withValues(alpha: androidAlpha * androidPillShare),
-      text: _white,
+      tokens: tokens,
     );
   }
 
-  factory EmojiServiceColors._ios(Color? wallpaper) {
-    final fill = wallpaper == null ? iosBuiltIn : iosOverWallpaper;
-    return EmojiServiceColors._(panel: fill, pill: fill, text: _white);
+  factory EmojiServiceColors._ios(EmojiServiceTokens tokens, Color? wallpaper) {
+    final fill = wallpaper == null
+        ? tokens.iosNoWallpaper
+        : tokens.iosOverWallpaper;
+    return EmojiServiceColors._(panel: fill, pill: fill, tokens: tokens);
   }
 
-  factory EmojiServiceColors._desktop(Color wallpaper) {
+  factory EmojiServiceColors._desktop(
+    EmojiServiceTokens tokens,
+    Color wallpaper,
+  ) {
     final panel = _darkened(wallpaper);
-    return EmojiServiceColors._(panel: panel, pill: panel, text: _white);
+    return EmojiServiceColors._(panel: panel, pill: panel, tokens: tokens);
   }
-
-  /// The wallpaper colour a host without one gets: the tint of a built-in
-  /// neutral wallpaper, the only neutral wallpaper colour available.
-  static const Color defaultWallpaper = Color(0xFF748391);
 
   /// Android's alpha for the service colour of a flat wallpaper (`0x66`).
   static const double androidAlpha = 0x66 / 255;
@@ -74,22 +85,17 @@ final class EmojiServiceColors {
   /// The share of that alpha the time pill is drawn at.
   static const double androidPillShare = 0.6;
 
-  /// iOS's fill over a wallpaper the host gives: black at 0.2.
-  static const Color iosOverWallpaper = Color(0x33000000);
-
-  /// iOS's fill with no wallpaper: `#748391` at 0.45.
-  static const Color iosBuiltIn = Color(0x73748391);
-
   /// The fill of the header panels.
   final Color panel;
 
   /// The fill of the time pill.
   final Color pill;
 
-  /// The colour of the text and the ticks on either.
-  final Color text;
+  /// What the fills were derived from, and the colours drawn on them.
+  final EmojiServiceTokens tokens;
 
-  static const Color _white = Color(0xFFFFFFFF);
+  /// The colour of the text and the ticks on either fill.
+  Color get text => tokens.text;
 
   /// These colours with [tint] laid over their fills: the selected variant of
   /// the service colour, which is painted under the time pill of a selected
@@ -97,7 +103,7 @@ final class EmojiServiceColors {
   EmojiServiceColors tinted(Color tint) => EmojiServiceColors._(
     panel: Color.alphaBlend(tint, panel),
     pill: Color.alphaBlend(tint, pill),
-    text: text,
+    tokens: tokens,
   );
 
   static Color _darkened(Color wallpaper) {
@@ -115,8 +121,8 @@ final class EmojiServiceColors {
       other is EmojiServiceColors &&
       other.panel == panel &&
       other.pill == pill &&
-      other.text == text;
+      other.tokens == tokens;
 
   @override
-  int get hashCode => Object.hash(panel, pill, text);
+  int get hashCode => Object.hash(panel, pill, tokens);
 }

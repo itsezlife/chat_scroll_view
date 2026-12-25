@@ -34,182 +34,187 @@ typedef ChatEditPictureBuilder =
       VoidCallback? onEdit,
     });
 
-/// Builds the composer's description of the moment from the chat's state.
-///
-/// Rebuilt by the host whenever the text, the edit, the busy flag or the
-/// panel changes; the composer view holds no mode of its own.
-///
-/// The panel's toggle sits where the platform's panel is reached from: first
-/// at the start edge where the panel replaces the keyboard, and at the end
-/// edge, under the popup that anchors to it, where the panel is a popup or a
-/// dock ([panelPlacement]). Attach takes the other edge.
-///
-/// While a message is edited [mediaEdit] says what of its media may change:
-/// [onEditMedia] opens it in the editor, [onReplaceMedia] brings another file.
-/// Where the panel replaces the keyboard both stand on the edit's strip, in
-/// place of its lines; where attach is at the start edge the replacement takes
-/// attach's place and a press on the strip opens the editor.
-///
-/// With an [editBar] the strip is a bar instead: [editPicture] draws the media
-/// on it, whose press edits, a press elsewhere goes to the message by
-/// [onOpenMessage], and [onEditMenu] opens the menu of what may be done to it.
-///
-/// [deniedForms] are the composer's (the platform's by default): where they
-/// dim the emoji toggle with a locked field, the toggle carries the text
-/// right.
-ComposerSpec buildChatComposerSpec({
-  required ChromeStrings strings,
-  required ChatEditTarget? editing,
-  required bool hasText,
-  required bool busy,
-  required int? messageLengthLimit,
-  required bool panelReplacesKeyboard,
-  required bool panelDocked,
-  required ActionPlacement panelPlacement,
-  required ActionWrap? wrapPanelToggle,
-  required ChromeIconId pageIcon,
-  required VoidCallback onTogglePanel,
-  required VoidCallback onSubmit,
-  required VoidCallback onAttach,
-  required VoidCallback onVoice,
-  required VoidCallback onCancelEdit,
-  ChatMediaEditOffer? mediaEdit,
-  VoidCallback? onEditMedia,
-  VoidCallback? onReplaceMedia,
-  ComposerEditBarStyle? editBar,
-  ChatEditPictureBuilder? editPicture,
-  ComposerEditMenu? onEditMenu,
-  ValueChanged<int>? onOpenMessage,
-  ComposerHeader? suggestions,
-  ComposerHeader? linkPreview,
-  ComposerLinkPrompt? linkPrompt,
-  ComposerBackPriority? backPriority,
-  ComposerDeniedForms? deniedForms,
-}) {
-  final forms =
-      deniedForms ??
-      ComposerDeniedForms.forPlatform(defaultTargetPlatform, isWeb: kIsWeb);
-  final composer = strings.composer;
-  final isEditing = editing != null;
-  // Where the panel is at the end (a desktop), attach takes the start edge,
-  // before the field: attach, field, panel, send. Where the panel is first (a
-  // phone) attach stays with the voice and send actions at the end.
-  final attachPlacement = switch (panelPlacement) {
-    ActionPlacement.trailing => ActionPlacement.leading,
-    ActionPlacement.leading => ActionPlacement.trailing,
-  };
-  final media = _MediaEntries(
-    mediaEdit ?? const ChatMediaEditOffer(),
-    onEdit: onEditMedia,
-    onReplace: onReplaceMedia,
-    inField: attachPlacement == ActionPlacement.leading,
-  );
-  return ComposerSpec(
-    // A suggestion panel is open only while a token is, so it takes the strip
-    // from an edit or a preview for that while; otherwise the edit outranks
-    // the preview.
-    header:
-        suggestions ??
-        ComposerHeader.prioritised([
-          if (isEditing && editBar != null)
-            ComposerHeader.edit(
-              style: editBar,
-              preview: editing.preview,
-              onDismiss: onCancelEdit,
-              onOpen: onOpenMessage == null
-                  ? null
-                  : () => onOpenMessage(editing.id),
-              onMenu: (mediaEdit?.hides ?? false) ? onEditMenu : null,
-              media: switch (mediaEdit?.item) {
-                final item? => editPicture?.call(
-                  item,
-                  label: media.editLabel,
-                  onEdit: media.onEdit,
-                ),
-                null => null,
-              },
-              timeLeft: mediaEdit?.timeLeft,
-            )
-          else if (isEditing)
-            ComposerHeader.edit(
-              preview: media.hint ?? editing.preview,
-              onDismiss: onCancelEdit,
-              onOpen: media.onOpen,
-              actions: media.actions,
-              timeLeft: mediaEdit?.timeLeft,
+/// The composer's description of the moment.
+abstract final class ChatComposerSpec {
+  /// Builds the composer's description of the moment from the chat's state.
+  ///
+  /// Rebuilt by the host whenever the text, the edit, the busy flag or the
+  /// panel changes; the composer view holds no mode of its own.
+  ///
+  /// The panel's toggle sits where the platform's panel is reached from: first
+  /// at the start edge where the panel replaces the keyboard, and at the end
+  /// edge, under the popup that anchors to it, where the panel is a popup or a
+  /// dock ([panelPlacement]). Attach takes the other edge.
+  ///
+  /// While a message is edited [mediaEdit] says what of its media may change:
+  /// [onEditMedia] opens it in the editor, [onReplaceMedia] brings another file.
+  /// Where the panel replaces the keyboard both stand on the edit's strip, in
+  /// place of its lines; where attach is at the start edge the replacement takes
+  /// attach's place and a press on the strip opens the editor.
+  ///
+  /// With an [editBar] the strip is a bar instead: [editPicture] draws the media
+  /// on it, whose press edits, a press elsewhere goes to the message by
+  /// [onOpenMessage], and [onEditMenu] opens the menu of what may be done to it.
+  ///
+  /// [deniedForms] are the composer's (the platform's by default): where they
+  /// dim the emoji toggle with a locked field, the toggle carries the text
+  /// right.
+  static ComposerSpec of({
+    required ChromeStrings strings,
+    required ChatEditStrings editStrings,
+    required ChatEditTarget? editing,
+    required bool hasText,
+    required bool busy,
+    required int? messageLengthLimit,
+    required bool panelReplacesKeyboard,
+    required bool panelDocked,
+    required ActionPlacement panelPlacement,
+    required ActionWrap? wrapPanelToggle,
+    required ChromeIconId pageIcon,
+    required VoidCallback onTogglePanel,
+    required VoidCallback onSubmit,
+    required VoidCallback onAttach,
+    required VoidCallback onVoice,
+    required VoidCallback onCancelEdit,
+    ChatMediaEditOffer? mediaEdit,
+    VoidCallback? onEditMedia,
+    VoidCallback? onReplaceMedia,
+    ComposerEditBarStyle? editBar,
+    ChatEditPictureBuilder? editPicture,
+    ComposerEditMenu? onEditMenu,
+    ValueChanged<int>? onOpenMessage,
+    ComposerHeader? suggestions,
+    ComposerHeader? linkPreview,
+    ComposerLinkPrompt? linkPrompt,
+    ComposerBackPriority? backPriority,
+    ComposerDeniedForms? deniedForms,
+  }) {
+    final forms =
+        deniedForms ??
+        ComposerDeniedForms.forPlatform(defaultTargetPlatform, isWeb: kIsWeb);
+    final composer = strings.composer;
+    final isEditing = editing != null;
+    // Where the panel is at the end (a desktop), attach takes the start edge,
+    // before the field: attach, field, panel, send. Where the panel is first (a
+    // phone) attach stays with the voice and send actions at the end.
+    final attachPlacement = switch (panelPlacement) {
+      ActionPlacement.trailing => ActionPlacement.leading,
+      ActionPlacement.leading => ActionPlacement.trailing,
+    };
+    final media = _MediaEntries(
+      mediaEdit ?? const ChatMediaEditOffer(),
+      strings: editStrings,
+      onEdit: onEditMedia,
+      onReplace: onReplaceMedia,
+      inField: attachPlacement == ActionPlacement.leading,
+    );
+    return ComposerSpec(
+      // A suggestion panel is open only while a token is, so it takes the strip
+      // from an edit or a preview for that while; otherwise the edit outranks
+      // the preview.
+      header:
+          suggestions ??
+          ComposerHeader.prioritised([
+            if (isEditing && editBar != null)
+              ComposerHeader.edit(
+                style: editBar,
+                preview: editing.preview,
+                onDismiss: onCancelEdit,
+                onOpen: onOpenMessage == null
+                    ? null
+                    : () => onOpenMessage(editing.id),
+                onMenu: (mediaEdit?.hides ?? false) ? onEditMenu : null,
+                media: switch (mediaEdit?.item) {
+                  final item? => editPicture?.call(
+                    item,
+                    label: media.editLabel,
+                    onEdit: media.onEdit,
+                  ),
+                  null => null,
+                },
+                timeLeft: mediaEdit?.timeLeft,
+              )
+            else if (isEditing)
+              ComposerHeader.edit(
+                preview: media.hint ?? editing.preview,
+                onDismiss: onCancelEdit,
+                onOpen: media.onOpen,
+                actions: media.actions,
+                timeLeft: mediaEdit?.timeLeft,
+              ),
+            linkPreview,
+          ]),
+      busy: busy,
+      messageLengthLimit: messageLengthLimit,
+      // The chat offers every item; lists are the second field's (the chat's
+      // text controller keeps them off, and the menu leaves them out then).
+      formatting: ComposerFormattingOption.all,
+      linkPrompt: linkPrompt,
+      backPriority: backPriority,
+      actions: [
+        ActionDescriptor(
+          id: ChatComposerActions.panel,
+          icon: panelReplacesKeyboard ? ChromeIconId.keyboard : pageIcon,
+          semanticLabel: panelReplacesKeyboard
+              ? composer.showKeyboardAction
+              : composer.showPanelAction,
+          placement: panelPlacement,
+          active: panelDocked,
+          wrap: wrapPanelToggle,
+          // Where plain text denied dims the emoji toggle with the field (the
+          // Android form), the toggle is the text right; not while it shows
+          // the keyboard, which the locked field does not take.
+          capability: forms.textDeniedDimsEmoji && !panelReplacesKeyboard
+              ? CapabilityAction.sendText
+              : null,
+          onTap: onTogglePanel,
+        ),
+        ActionDescriptor(
+          id: ChatComposerActions.attach,
+          icon: ChromeIconId.attach,
+          semanticLabel: composer.attachAction,
+          placement: attachPlacement,
+          visible: !isEditing,
+          // Its picker sends: held during slow mode where the platform holds it.
+          heldBySlowMode: true,
+          onTap: onAttach,
+        ),
+        if (isEditing)
+          if (media.fieldAction case (:final icon, :final label, :final onTap))
+            ActionDescriptor(
+              id: ChatComposerActions.replaceMedia,
+              icon: icon,
+              semanticLabel: label,
+              placement: attachPlacement,
+              active: true,
+              onTap: onTap,
             ),
-          linkPreview,
-        ]),
-    busy: busy,
-    messageLengthLimit: messageLengthLimit,
-    // The demo offers every item; lists are the second field's (the chat's
-    // text controller keeps them off, and the menu leaves them out then).
-    formatting: ComposerFormattingOption.all,
-    linkPrompt: linkPrompt,
-    backPriority: backPriority,
-    actions: [
-      ActionDescriptor(
-        id: ChatComposerActions.panel,
-        icon: panelReplacesKeyboard ? ChromeIconId.keyboard : pageIcon,
-        semanticLabel: panelReplacesKeyboard
-            ? composer.showKeyboardAction
-            : composer.showPanelAction,
-        placement: panelPlacement,
-        active: panelDocked,
-        wrap: wrapPanelToggle,
-        // Where plain text denied dims the emoji toggle with the field (the
-        // Android form), the toggle is the text right; not while it shows
-        // the keyboard, which the locked field does not take.
-        capability: forms.textDeniedDimsEmoji && !panelReplacesKeyboard
-            ? CapabilityAction.sendText
-            : null,
-        onTap: onTogglePanel,
-      ),
-      ActionDescriptor(
-        id: ChatComposerActions.attach,
-        icon: ChromeIconId.attach,
-        semanticLabel: composer.attachAction,
-        placement: attachPlacement,
-        visible: !isEditing,
-        // Its picker sends: held during slow mode where the platform holds it.
-        heldBySlowMode: true,
-        onTap: onAttach,
-      ),
-      if (isEditing)
-        if (media.fieldAction case (:final icon, :final label, :final onTap))
-          ActionDescriptor(
-            id: ChatComposerActions.replaceMedia,
-            icon: icon,
-            semanticLabel: label,
-            placement: attachPlacement,
-            active: true,
-            onTap: onTap,
+        switch (editing) {
+          // An edit confirms, never records: a caption may be emptied, text
+          // alone may not, and the emptied text's confirm is inert.
+          final editing? => ActionDescriptor(
+            id: ChatComposerActions.primary,
+            icon: ChromeIconId.confirm,
+            semanticLabel: composer.confirmEditAction,
+            primary: editing.caption || hasText,
+            onTap: editing.caption || hasText ? onSubmit : null,
           ),
-      switch (editing) {
-        // An edit confirms, never records: a caption may be emptied, text
-        // alone may not, and the emptied text's confirm is inert.
-        final editing? => ActionDescriptor(
-          id: ChatComposerActions.primary,
-          icon: ChromeIconId.confirm,
-          semanticLabel: composer.confirmEditAction,
-          primary: editing.caption || hasText,
-          onTap: editing.caption || hasText ? onSubmit : null,
-        ),
-        null => ActionDescriptor(
-          id: ChatComposerActions.primary,
-          icon: hasText ? ChromeIconId.send : ChromeIconId.voice,
-          semanticLabel: hasText
-              ? composer.sendAction
-              : composer.recordVoiceAction,
-          primary: hasText,
-          // The voice button is the chat's voice right: dimmed and reporting
-          // where the chat denies it.
-          capability: hasText ? null : CapabilityAction.sendVoice,
-          onTap: hasText ? onSubmit : onVoice,
-        ),
-      },
-    ],
-  );
+          null => ActionDescriptor(
+            id: ChatComposerActions.primary,
+            icon: hasText ? ChromeIconId.send : ChromeIconId.voice,
+            semanticLabel: hasText
+                ? composer.sendAction
+                : composer.recordVoiceAction,
+            primary: hasText,
+            // The voice button is the chat's voice right: dimmed and reporting
+            // where the chat denies it.
+            capability: hasText ? null : CapabilityAction.sendVoice,
+            onTap: hasText ? onSubmit : onVoice,
+          ),
+        },
+      ],
+    );
+  }
 }
 
 /// The media entries of an edit, as the strip and the input row show them.
@@ -217,12 +222,14 @@ final class _MediaEntries {
   _MediaEntries(
     this.offer, {
     required this.inField,
+    required ChatEditStrings strings,
     VoidCallback? onEdit,
     VoidCallback? onReplace,
-  }) : onEdit = offer.edits ? onEdit : null,
+  }) : _strings = strings,
+       onEdit = offer.edits ? onEdit : null,
        _replace = offer.replaces ? onReplace : null;
 
-  static const ChatEditStrings _strings = ChatEditStrings.demo;
+  final ChatEditStrings _strings;
 
   final ChatMediaEditOffer offer;
 

@@ -22,7 +22,7 @@ import 'package:flutter/foundation.dart';
 ///
 /// It sizes a message of a private chat: a group takes 52 dp more off a GIF
 /// for the sender's avatar and a channel post 10 dp for the share button,
-/// which the demo chat has neither of.
+/// which this chat has neither of.
 @immutable
 sealed class ReferenceMediaSizes implements ChatMediaSizePolicy {
   const ReferenceMediaSizes();

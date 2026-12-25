@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/data/secure_window.dart';
 import 'package:content_model/content_model.dart';
 import 'package:listen/listen.dart' as listen;
+import 'package:message_media/message_media.dart' show MediaItemAction;
 
 /// The operations of the `capabilities` diagnostics events the demo host
 /// emits for protection.
@@ -37,12 +39,12 @@ enum ChatProtectionOp implements DiagnosticOp {
 ///   [feedback], with the `selection` consumer.
 ///
 /// Created and disposed with the chat screen.
-final class ChatProtectionHost {
-  /// Protection of [chatId]'s [capabilities] over [selection]; [feedback]
+final class ChatProtectionBinding {
+  /// Protection of [chatId], as `capabilities` says, over [selection]; [feedback]
   /// reports attempts.
-  ChatProtectionHost({
+  ChatProtectionBinding({
     required this.chatId,
-    required this.capabilities,
+    required listen.ValueListenable<ChatCapabilities> capabilities,
     required this.feedback,
     required this.selection,
     required this.messageProtected,
@@ -55,10 +57,7 @@ final class ChatProtectionHost {
   }
 
   /// The chat's id, on every event.
-  final String chatId;
-
-  /// The chat's capabilities.
-  final listen.ValueListenable<ChatCapabilities> capabilities;
+  final ChatId chatId;
 
   /// Where an attempt is reported.
   final CapabilityFeedback feedback;
@@ -73,7 +72,7 @@ final class ChatProtectionHost {
   final Future<bool> Function({required bool secure}) setSecure;
 
   static Future<bool> _setSecureWindow({required bool secure}) =>
-      setSecureWindow(secure: secure);
+      SecureWindow.set(secure: secure);
 
   final listen.ValueListenable<ChatProtection> _protection;
 
@@ -95,6 +94,15 @@ final class ChatProtectionHost {
   ProtectionFlags flagsOfAll(Iterable<int> messageIds) =>
       messageIds.fold(ProtectionFlags.none, (flags, id) => flags | flagsOf(id));
 
+  /// The per-item actions protection allows on [item] of the message with
+  /// [messageId].
+  Set<MediaItemAction> itemActionsOf(int messageId, MediaItem item) =>
+      MediaItemAction.allowedItemActions(
+        item,
+        protection: _protection.value,
+        messageProtected: messageProtected(messageId),
+      );
+
   /// Whether the message with [messageId] may be copied.
   bool canCopy(int messageId) =>
       !flagsOf(messageId).contains(ProtectionFlags.copy);
@@ -109,15 +117,16 @@ final class ChatProtectionHost {
     if (_disposed) return;
     feedback.onDenied(
       action,
-      _reasonFor(action),
+      reasonFor(action),
       consumer: CapabilityConsumer.selection,
       correlation: ChatCorrelation(chatId: chatId, scrollId: '$messageId'),
     );
   }
 
-  // The chat's protection reads as the admins' choice; a message protected
-  // on its own as content that is not available.
-  DenialReason _reasonFor(CapabilityAction action) {
+  /// Why protection denies [action]: the chat's protection reads as the
+  /// admins' choice, a message protected on its own as content that is not
+  /// available.
+  DenialReason reasonFor(CapabilityAction action) {
     final chat = _protection.value;
     final byChat = switch (action) {
       CapabilityAction.copy => !chat.copy,

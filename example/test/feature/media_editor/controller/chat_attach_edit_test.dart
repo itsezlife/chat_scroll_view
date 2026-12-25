@@ -17,11 +17,14 @@ import 'package:bulletins/bulletins.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatPreImeBackBinding;
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_source.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/widget/attach_surfaces_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/box_emoji_popup.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart' as content;
 import 'package:content_model/testing.dart';
@@ -33,13 +36,16 @@ import 'package:mpx_core/testing.dart';
 import 'package:mpx_editor/mpx_editor.dart';
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_library/testing.dart' show FakeDropSource;
-import 'package:mpx_transfer/mpx_transfer.dart' show PublishSource$Prepare;
+import 'package:mpx_transfer/mpx_transfer.dart'
+    show PublishSource, PublishSource$Prepare;
 import 'package:mpx_ui/mpx_ui.dart';
 import 'package:panel_pages/panel_pages.dart' show EmojiPage;
 import 'package:panel_presentation/panel_presentation.dart';
 
+import '../../../support/chat_actions_fake.dart';
 import '../../../support/editor_forms.dart';
 import '../../../support/test_dependencies.dart';
+import '../../../support/test_l10n.dart';
 
 // The fake encoder with the files it names on disk, as an app's are.
 final class _DiskEncoder implements PixelEncoder {
@@ -78,6 +84,40 @@ typedef _Sent = ({
   Set<AttachItemId> edited,
   Completer<void> journaled,
 });
+
+/// Notes what is sent; each send ends as the test lets it.
+final class _Sends extends ChatActions$Fake {
+  _Sends(this.sent);
+
+  final List<_Sent> sent;
+
+  @override
+  Future<ChatActionOutcome> sendPlanned(
+    List<PlannedSend> sends, {
+    required Map<AttachItemId, PreparedMedia> prepared,
+    required Map<AttachItemId, PublishSource> sources,
+    required List<List<Rect?>> origins,
+  }) async {
+    final journaled = Completer<void>();
+    sent.add((
+      sends: sends,
+      inputs: {
+        for (final MapEntry(:key, :value) in sources.entries)
+          if (value case PublishSource$Prepare(:final input)) key: input.path,
+      },
+      edited: {
+        for (final MapEntry(:key, :value) in sources.entries)
+          if (value case PublishSource$Prepare(
+            input: PreparationInput(edits: _?),
+          ))
+            key,
+      },
+      journaled: journaled,
+    ));
+    await journaled.future;
+    return const ChatActionOutcome.quiet();
+  }
+}
 
 /// The app over one folder and one key-value store, booted as often as asked.
 final class _App {
@@ -154,46 +194,23 @@ final class _App {
     );
     addTearDown(bulletins.dispose);
     attach = ChatAttach(
-      dependencies: booted,
+      dependencies: booted.chat.attach,
       drops: () => (drops..add(FakeDropSource())).last,
       composer: text,
       bulletins: BulletinSurfaces()..register(bulletins),
-      send: (_) async {},
       chatKey: () => 'chat.1',
       encoder: _DiskEncoder(),
-      sendPlanned:
-          (
-            sends, {
-            required bodies,
-            required prepared,
-            required sources,
-            required origins,
-          }) {
-            final journaled = Completer<void>();
-            sent.add((
-              sends: sends,
-              inputs: {
-                for (final MapEntry(:key, :value) in sources.entries)
-                  if (value case PublishSource$Prepare(:final input))
-                    key: input.path,
-              },
-              edited: {
-                for (final MapEntry(:key, :value) in sources.entries)
-                  if (value case PublishSource$Prepare(
-                    input: PreparationInput(edits: _?),
-                  ))
-                    key,
-              },
-              journaled: journaled,
-            ));
-            return journaled.future;
-          },
+      actions: _Sends(sent),
+      l10n: () => TestL10n.ru,
+      surfaces: AttachSurfaces$Screen(booted.editor),
     );
     await tester.pumpWidget(
       MaterialApp(
         key: UniqueKey(),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) =>
-            AppChrome(dependencies: booted, child: child!),
+            AppChrome(dependencies: booted.chrome, child: child!),
         home: Scaffold(
           body: Builder(
             builder: (context) {
@@ -306,17 +323,20 @@ void main() {
       contains(rendered),
       reason: 'nothing names it yet but the open that has closed',
     );
-    expect(await app.dependencies.attachEdits.drafts.read('chat.1'), isNotNull);
+    expect(
+      await app.dependencies.editor.edits.drafts.read('chat.1'),
+      isNotNull,
+    );
 
     // What the outbox journaled names the file from here on.
-    app.dependencies.outbox.media.know(
-      app.dependencies.outbox.media.mint(),
-      DemoOutgoingSource.key(MediaKey.parse(item.derived!.localKey!)),
+    app.dependencies.account.outbox.media.know(
+      app.dependencies.account.outbox.media.mint(),
+      OutgoingSource.key(MediaKey.parse(item.derived!.localKey!)),
     );
     sent.journaled.complete();
     await app.rest();
 
-    expect(await app.dependencies.attachEdits.drafts.read('chat.1'), isNull);
+    expect(await app.dependencies.editor.edits.drafts.read('chat.1'), isNull);
     expect(app.files, {rendered}, reason: 'the recipe and the rest went');
     expect(File(app.picture).readAsBytesSync(), original);
   });
@@ -391,12 +411,13 @@ void main() {
       derived: const DerivedOutput(muted: true),
     );
     app.attach = ChatAttach(
-      dependencies: app.dependencies,
+      dependencies: app.dependencies.chat.attach,
       drops: () => null,
       composer: app.composer,
       bulletins: app.attach.bulletins,
-      send: (_) async {},
-      sendPlanned: app.attach.sendPlanned,
+      actions: app.attach.actions,
+      l10n: () => TestL10n.ru,
+      surfaces: AttachSurfaces$Screen(app.dependencies.editor),
       picker: (_) async => AttachOutcome.send(
         SendRequest(
           items: [photo, video],

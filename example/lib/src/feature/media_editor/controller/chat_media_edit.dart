@@ -5,18 +5,20 @@ import 'package:attach_sheet/attach_sheet.dart';
 import 'package:bulletins/bulletins.dart' show BulletinSurfaces;
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatDataSource;
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_body_markdown.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
+import 'package:chat_scroll_view_example/src/common/model/message_edit.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/pasted_files.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/attach_replacement.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/controller/sent_media_finish.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/model/app_editor_skin.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/model/chat_edit_strings.dart';
-import 'package:chat_scroll_view_example/src/feature/media_editor/widget/demo_editor_skin.dart';
-import 'package:chat_scroll_view_example/src/feature/media_editor/widget/sent_media_skin.dart';
-import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_edit.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/platform/local_file.dart';
 import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
 import 'package:content_model/content_model.dart';
@@ -81,7 +83,7 @@ final class ChatMediaEditOffer {
 /// The **media** half of an edit: which of a sent message's media may change
 /// now, the ways to change it, and the change itself.
 ///
-/// The text half is the input set's ([ChatInputSet.beginEdit]); the two end
+/// The text half is the input set's ([ComposerSession.beginEdit]); the two end
 /// together, as one edit. Everything here asks the chat's [MessageEditPolicy]
 /// twice: as an entry shows ([offer], [offersViewerEdit]) and at Done, since a
 /// right, the window or the message may go while a picker or the editor is up.
@@ -97,8 +99,7 @@ final class ChatMediaEditOffer {
 /// is let go once that job has ended. A new message made of it gets a file of
 /// its own, which goes with that message.
 final class ChatMediaEdit {
-  /// The media edits of one chat. [outbox] and [transfers] may come later than
-  /// the chat's first frame, so they are asked for.
+  /// The media edits of one chat.
   ChatMediaEdit({
     required this.input,
     required this.attach,
@@ -108,7 +109,7 @@ final class ChatMediaEdit {
     required this.factsOf,
     required this.transfers,
     required this.bulletins,
-    this.strings = ChatEditStrings.demo,
+    required this.l10n,
     this.now = DateTime.now,
   }) {
     input.editing.addListener(_refresh);
@@ -116,32 +117,36 @@ final class ChatMediaEdit {
   }
 
   /// The chat's input set, whose edit this belongs to.
-  final ChatInputSet input;
+  final ComposerSession input;
 
   /// The chat's attach host: the pickers and the editor.
   final ChatAttach attach;
 
   /// The chat's rights, and how a denial is told.
-  final ChatCapabilitiesHost rights;
+  final ChatCapabilitiesBinding rights;
 
   /// The platform's rules.
   final MessageEditPolicy policy;
 
   /// The chat's outbox, or null for a chat without one, which takes no media.
-  final DemoOutboxChat? Function() outbox;
+  final OutboxChat? outbox;
 
   /// What the policy needs to know of a message, for one of its items.
-  final EditableMessage Function(UserChatMessage message, MediaItem? item)
+  final EditableMessage Function(ChatMessage$User message, MediaItem? item)
   factsOf;
 
   /// Where a content's file is on the device; null without an engine.
-  final TrackedTransfers? Function() transfers;
+  final TrackedTransfers? transfers;
 
   /// The app's surfaces: what is told here shows on the topmost.
   final BulletinSurfaces bulletins;
 
-  /// The words.
-  final ChatEditStrings strings;
+  /// The app's texts, read for each: the language may change while the chat
+  /// is open.
+  final AppLocalizations Function() l10n;
+
+  /// The words of an edit.
+  ChatEditStrings get strings => ChatEditStrings.of(l10n());
 
   /// The clock of the window.
   final DateTime Function() now;
@@ -173,12 +178,12 @@ final class ChatMediaEdit {
 
   // --- What may change ------------------------------------------------------
 
-  UserChatMessage? _messageOf(int id) => switch (_messages?.getMessage(id)) {
-    final UserChatMessage message => message,
+  ChatMessage$User? _messageOf(int id) => switch (_messages?.getMessage(id)) {
+    final ChatMessage$User message => message,
     _ => null,
   };
 
-  static MediaItem? _itemIn(UserChatMessage message, MediaItemId? id) =>
+  static MediaItem? _itemIn(ChatMessage$User message, MediaItemId? id) =>
       switch (id) {
         null => message.media.firstOrNull,
         final id => message.media.where((item) => item.id == id).firstOrNull,
@@ -194,7 +199,7 @@ final class ChatMediaEdit {
     return _Subject(message, item);
   }
 
-  bool get _takesMedia => outbox()?.takesMedia ?? false;
+  bool get _takesMedia => outbox?.takesMedia ?? false;
 
   DenialReason? _replacementReason(
     _Subject subject,
@@ -250,7 +255,10 @@ final class ChatMediaEdit {
       // One not on the device is offered; the press tells that it is not.
       edits: _mediaEdit(subject, isDownloaded: true).isAllowed,
       item: switch (subject.item) {
-        final item? => DemoEditItem.hiding(item, spoiler: _isHidden(subject)),
+        final item? => MessageEditItem.hiding(
+          item,
+          spoiler: _isHidden(subject),
+        ),
         null => null,
       },
       hides: _mayHide(subject),
@@ -565,7 +573,7 @@ final class ChatMediaEdit {
   }) async {
     final media = subject.item!;
     final kind = factsOf(subject.message, media).content.kind!;
-    final chat = outbox()!;
+    final chat = outbox!;
     // Before the lease: an edit applied while it is asked for would take the
     // file.
     final letFilesGo = chat.holdFiles();
@@ -589,7 +597,7 @@ final class ChatMediaEdit {
           };
       if (reason != null || file == null) {
         if (file == null) {
-          transfers()?.download(media.descriptor.key.mediaKey);
+          transfers?.download(media.descriptor.key.mediaKey);
         }
         if (reason != null) _deny(_actionOf(reason, kind), reason, consumer);
         return false;
@@ -623,8 +631,8 @@ final class ChatMediaEdit {
                 result,
           },
         ),
-        skin: SentMediaSkin(
-          DemoEditorSkin.of(context),
+        skin: attach.surfaces.editor.sentSkin(
+          AppEditorSkin.of(context),
           finish: finish,
           label: strings.sendAsNew,
         ),
@@ -667,7 +675,7 @@ final class ChatMediaEdit {
       letFilesGo();
       if (held?.release case final release?) {
         isRead
-            ? chat.releaseWhenSettled(release, edited: subject.message.id)
+            ? chat.binding.whenSettled(release, edited: subject.message.id)
             : release();
       }
     }
@@ -756,7 +764,7 @@ final class ChatMediaEdit {
       consumer: consumer,
       correlation: _correlation,
     );
-    return rights.denialText(denial.action, denial.reason);
+    return rights.strings().text(denial.action, denial.reason, now: now());
   }
 
   // --- Done -----------------------------------------------------------------
@@ -805,7 +813,7 @@ final class ChatMediaEdit {
       return false;
     }
     final id = current.message.id;
-    final outcome = outbox()?.replaceMedia(
+    final outcome = outbox?.replaceMedia(
       id,
       item,
       replacing: current.item?.id,
@@ -830,7 +838,7 @@ final class ChatMediaEdit {
   // The file of [media] on this device, held; null when it is not here.
   Future<_HeldFile?> _fileHeldOf(MediaItem media) async {
     final key = media.descriptor.key.mediaKey;
-    final transfers = this.transfers();
+    final transfers = this.transfers;
     if (transfers == null) return null;
     if (await transfers.leaseFile(key) case final lease?) {
       return (path: lease.path, release: () => unawaited(lease.release()));
@@ -932,7 +940,7 @@ typedef _HeldFile = ({String path, VoidCallback release});
 final class _Subject {
   const _Subject(this.message, this.item);
 
-  final UserChatMessage message;
+  final ChatMessage$User message;
   final MediaItem? item;
 }
 

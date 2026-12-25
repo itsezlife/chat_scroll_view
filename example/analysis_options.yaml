@@ -1,213 +1,241 @@
+# The app's lint manifest. It is an app's, written for a reader who lifts a
+# feature out of it: what crosses a seam is typed and documented, what holds a
+# resource is closed, and what fails is never swallowed. Matters of taste a
+# formatter or a reviewer settles are off.
+#
+# After a change run `dart analyze --fatal-infos` in example/: an info fails
+# the gate too, so a severity below says how a finding shows in the editor.
 include: package:flutter_lints/flutter.yaml
 
 analyzer:
+  # Generated files, each by its generator. Their style is the generator's,
+  # and a fix to one is lost with its next run. A new generator adds its line;
+  # no blanket pattern, so a file written by hand is never left out by its
+  # name.
   exclude:
-    # Tests
-    - "test/**.mocks.dart"
-    - ".test_coverage.dart"
-    # Assets
-    - "assets/**"
-    # drift_dev's migration test helpers, generated with raw TableInfo types
+    # json_serializable: the Supabase backend's DTO decoders.
+    - "lib/src/backend/supabase/dto/*.g.dart"
+    # gen-l10n: AppLocalizations and one class a language.
+    - "lib/src/common/l10n/generated/**"
+    # drift_dev: the database, its tables, the migration steps.
+    - "lib/src/common/storage/*.drift.dart"
+    - "lib/src/common/storage/ddl/*.drift.dart"
+    - "lib/src/common/storage/database.steps.dart"
+    # drift_dev make-migrations: every schema version, for the migration test.
     - "test/drift/*/generated/**"
 
-  # Enable the following options to enable strong mode.
   language:
+    # A cast the reader does not see fails at run time, far from the payload
+    # that caused it: decoded JSON and channel answers are `Object?` until
+    # code says what they are.
     strict-casts: true
+    # A bare `List` or `Future` is one of `dynamic`, and turns the checks of
+    # every use after it off.
     strict-raw-types: true
+    # An argument inferred as `dynamic` does the same with nothing written
+    # that shows it.
     strict-inference: true
 
   errors:
-    # Allow having TODOs in the code
+    # A TODO is a note, not a finding.
     todo: ignore
+    # `package:meta`'s experimental marks on the pinned packages the app is
+    # built with: the pin is the guard, not the mark.
+    experimental_member_use: ignore
 
-    # Ignore rules
-    lines_longer_than_80_chars: ignore
-    no_adjacent_strings_in_list: ignore
-    avoid_setters_without_getters: ignore
-    cascade_invocations: ignore
-    avoid_classes_with_only_static_members: ignore
-
-    # Info
-    directives_ordering: info
-    always_declare_return_types: info
-
-    # Warning
-    unsafe_html: warning
-    missing_return: warning
-    missing_required_param: warning
-    no_logic_in_create_state: warning
-    empty_catches: warning
-
-    # Error
+    # Errors: each is a defect here, whatever its default severity.
+    #
+    # A library imported by two paths is two libraries: its statics exist
+    # twice and `is` fails between equal types.
     always_use_package_imports: error
     avoid_relative_lib_imports: error
+    # dart:io's async stat calls cost several times their sync forms, and
+    # start-up and the caches make many.
     avoid_slow_async_io: error
+    # `void f(int)` declares a parameter named `int` of type `dynamic`.
     avoid_types_as_parameter_names: error
+    # A pattern that does not parse throws at its first use, not at start.
     valid_regexps: error
-    always_require_non_null_named_parameters: error
-    experimental_member_use: ignore
+
+    # Warnings: an info by default, and easy to pass over as one.
+    #
+    # A failure caught and dropped leaves no trace in the journal.
+    empty_catches: warning
+    # State made from the widget in createState never sees its later updates.
+    no_logic_in_create_state: warning
 
 linter:
   rules:
-    # Public packages
-    public_member_api_docs: true
-    lines_longer_than_80_chars: true
+    # Off, each for a reason:
+    #
+    # - the formatter owns line breaks; a string or a URL may run long;
+    lines_longer_than_80_chars: false
+    curly_braces_in_flow_control_structures: false
+    # - a namespace of statics and a seam of one method are wanted shapes: a
+    #   public function or global of a library is not;
+    avoid_classes_with_only_static_members: false
+    one_member_abstracts: false
+    # - a sink that is only told a value has no getter to offer;
+    avoid_setters_without_getters: false
+    # - the package imports above are the rule;
+    prefer_relative_imports: false
+    # - the pubspec is grouped by role, with a comment a group;
+    sort_pub_dependencies: false
+    # - matters of taste.
+    avoid_escaping_inner_quotes: false
+    cascade_invocations: false
+    no_adjacent_strings_in_list: false
+    prefer_final_locals: false
 
-    # Enabling rules
+    # Where code comes from: package imports, no reach into another package's
+    # src, one order.
     always_use_package_imports: true
     avoid_relative_lib_imports: true
+    directives_ordering: true
+    implementation_imports: true
 
-    # Disable rules
-    sort_pub_dependencies: false
-    prefer_relative_imports: false
-    prefer_final_locals: false
-    avoid_escaping_inner_quotes: false
-    curly_braces_in_flow_control_structures: false
-    one_member_abstracts: false
+    # Every public member says what it is for. Usually a package's rule: here
+    # it holds because the features are meant to be lifted into other apps.
+    public_member_api_docs: true
 
-    # Enabled
-    use_null_aware_elements: true
-    use_named_constants: true
-    unnecessary_constructor_name: true
-    sort_constructors_first: true
-    exhaustive_cases: true
-    sort_unnamed_constructors_first: true
-    type_literal_in_constant_pattern: true
-    always_put_required_named_parameters_first: true
-    avoid_annotating_with_dynamic: true
-    avoid_bool_literals_in_conditional_expressions: true
-    avoid_double_and_int_checks: true
-    avoid_field_initializers_in_const_classes: true
-    avoid_implementing_value_types: true
-    avoid_js_rounded_ints: true
-    avoid_print: true
-    avoid_renaming_method_parameters: true
-    avoid_returning_null_for_void: true
-    avoid_single_cascade_in_expression_statements: true
+    # What is started is waited for or let go on purpose, and what is opened
+    # is closed.
     avoid_slow_async_io: true
-    avoid_unnecessary_containers: true
-    avoid_unused_constructor_parameters: true
     avoid_void_async: true
     await_only_futures: true
     cancel_subscriptions: true
-    cascade_invocations: true
     close_sinks: true
+    unawaited_futures: true
+
+    # A failure keeps its type and its stack, and reaches the journal.
+    avoid_catches_without_on_clauses: true
+    avoid_catching_errors: true
+    avoid_print: true
     control_flow_in_finally: true
-    empty_statements: true
+    empty_catches: true
+    only_throw_errors: true
+    throw_in_finally: true
+    use_rethrow_when_possible: true
+
+    # One way to write each thing, so a diff shows only what changed.
+    always_declare_return_types: true
+    always_put_required_named_parameters_first: true
+    annotate_overrides: true
+    avoid_annotating_with_dynamic: true
+    avoid_bool_literals_in_conditional_expressions: true
+    avoid_double_and_int_checks: true
+    avoid_empty_else: true
+    avoid_equals_and_hash_code_on_mutable_classes: true
+    avoid_field_initializers_in_const_classes: true
+    avoid_function_literals_in_foreach_calls: true
+    avoid_implementing_value_types: true
+    avoid_init_to_null: true
+    avoid_js_rounded_ints: true
+    avoid_positional_boolean_parameters: true
+    avoid_private_typedef_functions: true
+    avoid_renaming_method_parameters: true
+    avoid_return_types_on_setters: true
+    avoid_returning_null_for_void: true
+    avoid_returning_this: true
+    avoid_shadowing_type_parameters: true
+    avoid_single_cascade_in_expression_statements: true
+    avoid_types_as_parameter_names: true
+    avoid_types_on_closure_parameters: true
+    avoid_unnecessary_containers: true
+    avoid_unused_constructor_parameters: true
+    camel_case_extensions: true
+    camel_case_types: true
     collection_methods_unrelated_type: true
+    constant_identifier_names: true
+    empty_constructor_bodies: true
+    empty_statements: true
+    exhaustive_cases: true
+    file_names: true
+    hash_and_equals: true
     join_return_with_assignment: true
     leading_newlines_in_multiline_strings: true
+    library_names: true
+    library_prefixes: true
     literal_only_boolean_expressions: true
     missing_whitespace_between_adjacent_strings: true
-    no_adjacent_strings_in_list: true
+    no_duplicate_case_values: true
     no_logic_in_create_state: true
     no_runtimeType_toString: true
-    only_throw_errors: true
+    non_constant_identifier_names: true
+    null_closures: true
+    omit_local_variable_types: true
     overridden_fields: true
     package_names: true
     package_prefixed_library_names: true
     parameter_assignments: true
+    prefer_adjacent_string_concatenation: true
     prefer_asserts_in_initializer_lists: true
     prefer_asserts_with_message: true
+    prefer_collection_literals: true
+    prefer_conditional_assignment: true
     prefer_const_constructors: true
     prefer_const_constructors_in_immutables: true
     prefer_const_declarations: true
     prefer_const_literals_to_create_immutables: true
     prefer_constructors_over_static_methods: true
+    prefer_contains: true
     prefer_expression_function_bodies: true
+    prefer_final_fields: true
     prefer_final_in_for_each: true
+    prefer_for_elements_to_map_fromIterable: true
     prefer_foreach: true
+    prefer_function_declarations_over_variables: true
+    prefer_generic_function_type_aliases: true
     prefer_if_elements_to_conditional_expressions: true
+    prefer_if_null_operators: true
+    prefer_initializing_formals: true
     prefer_inlined_adds: true
     prefer_int_literals: true
+    prefer_interpolation_to_compose_strings: true
+    prefer_is_empty: true
+    prefer_is_not_empty: true
     prefer_is_not_operator: true
+    prefer_iterable_whereType: true
+    prefer_mixin: true
     prefer_null_aware_operators: true
+    prefer_single_quotes: true
+    prefer_spread_collections: true
     prefer_typing_uninitialized_variables: true
     prefer_void_to_null: true
     provide_deprecation_message: true
+    recursive_getters: true
     sized_box_for_whitespace: true
+    slash_for_doc_comments: true
     sort_child_properties_last: true
+    sort_constructors_first: true
+    sort_unnamed_constructors_first: true
     test_types_in_equals: true
-    throw_in_finally: true
+    type_annotate_public_apis: true
+    type_init_formals: true
+    type_literal_in_constant_pattern: true
+    unnecessary_brace_in_string_interps: true
+    unnecessary_const: true
+    unnecessary_constructor_name: true
+    unnecessary_getters_setters: true
+    unnecessary_lambdas: true
+    unnecessary_new: true
     unnecessary_null_aware_assignments: true
+    unnecessary_null_in_if_null_operators: true
     unnecessary_overrides: true
     unnecessary_parenthesis: true
     unnecessary_raw_strings: true
     unnecessary_statements: true
     unnecessary_string_escapes: true
     unnecessary_string_interpolations: true
-    use_full_hex_values_for_flutter_colors: true
-    use_raw_strings: true
-    use_string_buffers: true
-    valid_regexps: true
-    void_checks: true
-
-    # Pedantic 1.9.0
-    always_declare_return_types: true
-    annotate_overrides: true
-    avoid_empty_else: true
-    avoid_init_to_null: true
-    avoid_return_types_on_setters: true
-    avoid_shadowing_type_parameters: true
-    avoid_types_as_parameter_names: true
-    camel_case_extensions: true
-    empty_catches: true
-    empty_constructor_bodies: true
-    library_names: true
-    library_prefixes: true
-    no_duplicate_case_values: true
-    null_closures: true
-    omit_local_variable_types: true
-    prefer_adjacent_string_concatenation: true
-    prefer_collection_literals: true
-    prefer_conditional_assignment: true
-    prefer_contains: true
-    prefer_final_fields: true
-    prefer_for_elements_to_map_fromIterable: true
-    prefer_generic_function_type_aliases: true
-    prefer_if_null_operators: true
-    prefer_is_empty: true
-    prefer_is_not_empty: true
-    prefer_iterable_whereType: true
-    prefer_single_quotes: true
-    prefer_spread_collections: true
-    recursive_getters: true
-    slash_for_doc_comments: true
-    type_init_formals: true
-    unawaited_futures: true
-    unnecessary_const: true
-    unnecessary_new: true
-    unnecessary_null_in_if_null_operators: true
     unnecessary_this: true
     unrelated_type_equality_checks: true
+    use_full_hex_values_for_flutter_colors: true
     use_function_type_syntax_for_parameters: true
-    use_rethrow_when_possible: true
-
-    # Effective_dart 1.2.0
-    camel_case_types: true
-    file_names: true
-    non_constant_identifier_names: true
-    constant_identifier_names: true
-    directives_ordering: true
-    implementation_imports: true
-    prefer_interpolation_to_compose_strings: true
-    unnecessary_brace_in_string_interps: true
-    avoid_function_literals_in_foreach_calls: true
-    prefer_function_declarations_over_variables: true
-    unnecessary_lambdas: true
-    unnecessary_getters_setters: true
-    prefer_initializing_formals: true
-    avoid_catches_without_on_clauses: true
-    avoid_catching_errors: true
-    use_to_and_as_if_applicable: true
-    avoid_classes_with_only_static_members: true
-    prefer_mixin: true
+    use_named_constants: true
+    use_null_aware_elements: true
+    use_raw_strings: true
     use_setters_to_change_properties: true
-    avoid_setters_without_getters: true
-    avoid_returning_this: true
-    type_annotate_public_apis: true
-    avoid_types_on_closure_parameters: true
-    avoid_private_typedef_functions: true
-    avoid_positional_boolean_parameters: true
-    hash_and_equals: true
-    avoid_equals_and_hash_code_on_mutable_classes: true
+    use_string_buffers: true
+    use_to_and_as_if_applicable: true
+    valid_regexps: true
+    void_checks: true

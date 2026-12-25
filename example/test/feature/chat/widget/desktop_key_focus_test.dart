@@ -12,10 +12,13 @@ library;
 import 'package:chat_composer/chat_composer.dart'
     show ComposerController, ComposerView;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart';
@@ -25,16 +28,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:panel_catalog/panel_catalog.dart';
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
+import '../../../support/synced_chat_list.dart';
 import '../../../support/test_dependencies.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late Dependencies dependencies;
-  late FakeSoftKeyboard keyboard;
+  late SoftKeyboardPort$Fake keyboard;
 
-  setUp(() => keyboard = FakeSoftKeyboard());
+  setUp(() => keyboard = SoftKeyboardPort$Fake());
   tearDown(() => keyboard.dispose());
 
   // The platform override is a foundation debug variable: it has to be unset
@@ -47,19 +51,24 @@ void main() {
             ..physicalSize = const Size(1000, 800)
             ..devicePixelRatio = 1;
           addTearDown(tester.view.reset);
-          dependencies = (await tester.runAsync(createTestDependencies))!;
+          dependencies = (await tester.runAsync(
+            () => createTestDependencies(accountSync: true),
+          ))!;
           addTearDown(dependencies.dispose);
           await tester.pumpWidget(
             dependencies.inject(
-              ChatDemoApp(
+              App(
                 softKeyboard: keyboard,
-                start: DemoStart.chatList,
-                chatDataSourceLoader: () async =>
-                    GeneratedChatDataSource(messageCount: 400),
+                start: StartDestination.chatList,
+                chats: ChatRepository$Lab(
+                  dependencies.chat,
+                  source: () async =>
+                      GeneratedChatDataSource(messageCount: 400),
+                ),
               ),
             ),
           );
-          await tester.pump();
+          await SyncedChatList.load(tester);
           await body(tester);
         } finally {
           debugDefaultTargetPlatformOverride = null;
@@ -74,7 +83,7 @@ void main() {
 
   // Opens the first chat of the list and returns its scrolls by key.
   Future<List<double>> openChat(WidgetTester tester) async {
-    await tester.tap(find.text('Design review'));
+    await tester.tap(SyncedChatList.row(BundledAccount.chats.first.id));
     await settle(tester);
     final controller = tester
         .widget<ChatScrollView>(find.byType(ChatScrollView))
@@ -219,7 +228,7 @@ void main() {
     await click(Offset(history.left + 4, history.center.dy));
     expect(composer(tester).focusNode.hasFocus, isTrue, reason: 'blank');
     // On a message bubble.
-    await click(tester.getCenter(find.byType(DemoMessageBubble).last));
+    await click(tester.getCenter(find.byType(MessageBubble).last));
     expect(composer(tester).focusNode.hasFocus, isTrue, reason: 'message');
 
     tester.testTextInput.enterText('typed on');

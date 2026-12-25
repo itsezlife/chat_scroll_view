@@ -8,6 +8,8 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'back/chat_back_ladder_test.dart' as back_chat_back_ladder_test;
+import 'back/chat_back_policy_test.dart' as back_chat_back_policy_test;
 import 'chat_list/chat_avatar_test.dart' as chat_list_chat_avatar_test;
 import 'chat_list/chat_delete_dialog_test.dart'
     as chat_list_chat_delete_dialog_test;
@@ -41,6 +43,11 @@ import 'chat_list/chat_list_swipe_cell_test.dart'
 import 'chat_list/chat_list_view_test.dart' as chat_list_chat_list_view_test;
 import 'connection/connection_status_line_test.dart'
     as connection_connection_status_line_test;
+import 'header/chat_header_controller_test.dart'
+    as header_chat_header_controller_test;
+import 'header/header_tap_guard_test.dart' as header_header_tap_guard_test;
+import 'interaction/emoji_interaction_batcher_test.dart'
+    as interaction_emoji_interaction_batcher_test;
 import 'media_viewer/chat_media_gallery_test.dart'
     as media_viewer_chat_media_gallery_test;
 import 'media_viewer/chat_media_origins_test.dart'
@@ -57,10 +64,20 @@ import 'media_viewer/chat_viewer_menu_test.dart'
     as media_viewer_chat_viewer_menu_test;
 import 'media_viewer/scanning_chat_media_history_test.dart'
     as media_viewer_scanning_chat_media_history_test;
+import 'message_menu/message_menu_policy_test.dart' as message_menu_policy_test;
 import 'notice/in_app_notice_test.dart' as notice_in_app_notice_test;
 import 'open/chat_preview_test.dart' as open_chat_preview_test;
+import 'open/chat_read_tracker_test.dart' as open_chat_read_tracker_test;
+import 'open/chat_reading_position_test.dart'
+    as open_chat_reading_position_test;
 import 'open/held_open_policy_test.dart' as open_held_open_policy_test;
 import 'open/held_open_test.dart' as open_held_open_test;
+import 'open/unread_boundary_controller_test.dart'
+    as open_unread_boundary_controller_test;
+import 'page_down/page_down_controller_test.dart'
+    as page_down_page_down_controller_test;
+import 'page_down/page_down_read_policy_test.dart'
+    as page_down_page_down_read_policy_test;
 import 'presence/chat_status_subtitle_test.dart'
     as presence_chat_status_subtitle_test;
 import 'presence/presence_golden_test.dart' as presence_presence_golden_test;
@@ -181,5 +198,37 @@ void main() {
   group(
     'presence_send_action_indicator_test',
     presence_send_action_indicator_test.main,
+  );
+  group(
+    'open_unread_boundary_controller_test',
+    open_unread_boundary_controller_test.main,
+  );
+  group(
+    'open_chat_reading_position_test',
+    open_chat_reading_position_test.main,
+  );
+  group('open_chat_read_tracker_test', open_chat_read_tracker_test.main);
+  group(
+    'page_down_page_down_controller_test',
+    page_down_page_down_controller_test.main,
+  );
+  group(
+    'page_down_page_down_read_policy_test',
+    page_down_page_down_read_policy_test.main,
+  );
+  group('back_chat_back_ladder_test', back_chat_back_ladder_test.main);
+  group('back_chat_back_policy_test', back_chat_back_policy_test.main);
+  group(
+    'header_chat_header_controller_test',
+    header_chat_header_controller_test.main,
+  );
+  group('header_header_tap_guard_test', header_header_tap_guard_test.main);
+  group(
+    'interaction_emoji_interaction_batcher_test',
+    interaction_emoji_interaction_batcher_test.main,
+  );
+  group(
+    'message_menu/message_menu_policy_test.dart',
+    message_menu_policy_test.main,
   );
 }

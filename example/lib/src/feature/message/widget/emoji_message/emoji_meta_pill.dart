@@ -1,71 +1,12 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatMessageTapBarrier;
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_time.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_glyphs.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_service_colors.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/widgets.dart';
-
-/// The time string of the pill: `09:05`, or `edited 09:05` for an edited
-/// message. The edited mark is not a separate element on any platform: it is
-/// part of the one string, so it counts in the pill's width.
-String emojiMetaTime(DateTime createdAt, {required bool edited}) => edited
-    ? 'edited ${DemoMessageMeta.formatTime(createdAt)}'
-    : DemoMessageMeta.formatTime(createdAt);
-
-/// The compact count of views: `999`, `1.2K`, `3.4M`.
-String emojiViewsLabel(int views) {
-  String compact(double value, String suffix) {
-    final text = value.toStringAsFixed(1);
-    return '${text.endsWith('.0') ? text.substring(0, text.length - 2) : text}$suffix';
-  }
-
-  if (views >= 1000000) return compact(views / 1000000, 'M');
-  if (views >= 1000) return compact(views / 1000, 'K');
-  return '$views';
-}
-
-/// The text style of the pill under [chrome], in [color].
-TextStyle emojiMetaStyle(EmojiChrome chrome, Color color) => TextStyle(
-  color: color,
-  fontSize: chrome.metaFontSize,
-  height: 1.17,
-  fontWeight: FontWeight.w400,
-  decoration: TextDecoration.none,
-);
-
-/// Measures one line of [text] in [style], rounded up to a whole pixel as the
-/// time width is.
-Size measureEmojiLine(String text, TextStyle style, TextDirection direction) {
-  final painter = TextPainter(
-    text: TextSpan(text: text, style: style),
-    textDirection: direction,
-    textScaler: TextScaler.noScaling,
-    maxLines: 1,
-  )..layout();
-  final size = Size(painter.width.ceilToDouble(), painter.height);
-  painter.dispose();
-  return size;
-}
-
-/// The measured text of a pill.
-EmojiMetaMetrics measureEmojiMeta({
-  required EmojiChrome chrome,
-  required String time,
-  required int? views,
-  required TextDirection direction,
-}) {
-  final style = emojiMetaStyle(chrome, const Color(0xFFFFFFFF));
-  final timeSize = measureEmojiLine(time, style, direction);
-  return EmojiMetaMetrics(
-    timeWidth: timeSize.width,
-    timeHeight: timeSize.height,
-    viewsWidth: views == null
-        ? null
-        : measureEmojiLine(emojiViewsLabel(views), style, direction).width,
-  );
-}
 
 /// The pill: a translucent service-coloured shape holding the views, the time
 /// and the delivery state, laid out by [layout] (the platform's).
@@ -87,6 +28,76 @@ class EmojiMetaPill extends StatelessWidget {
     this.onClick,
     super.key,
   });
+
+  /// The time string of the pill: `09:05`, or `edited 09:05` for an edited
+  /// message, in [l10n]'s language. The edited mark is not a separate element
+  /// on any platform: it is part of the one string, so it counts in the pill's
+  /// width.
+  static String timeLabel(
+    DateTime createdAt, {
+    required bool edited,
+    required AppLocalizations l10n,
+  }) => edited
+      ? l10n.messageEditedAt(MessageTime.clock(createdAt))
+      : MessageTime.clock(createdAt);
+
+  /// The compact count of views: `999`, `1.2K`, `3.4M`.
+  static String viewsLabel(int views) {
+    String compact(double value, String suffix) {
+      final text = value.toStringAsFixed(1);
+      return '${text.endsWith('.0') ? text.substring(0, text.length - 2) : text}$suffix';
+    }
+
+    if (views >= 1000000) return compact(views / 1000000, 'M');
+    if (views >= 1000) return compact(views / 1000, 'K');
+    return '$views';
+  }
+
+  /// The text style of the pill under [chrome], in [color]; without one, to
+  /// measure in.
+  static TextStyle textStyle(EmojiChrome chrome, [Color? color]) => TextStyle(
+    color: color,
+    fontSize: chrome.metaFontSize,
+    height: 1.17,
+    fontWeight: FontWeight.w400,
+    decoration: TextDecoration.none,
+  );
+
+  /// Measures one line of [text] in [style], rounded up to a whole pixel as the
+  /// time width is.
+  static Size measureLine(
+    String text,
+    TextStyle style,
+    TextDirection direction,
+  ) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: direction,
+      textScaler: TextScaler.noScaling,
+      maxLines: 1,
+    )..layout();
+    final size = Size(painter.width.ceilToDouble(), painter.height);
+    painter.dispose();
+    return size;
+  }
+
+  /// The measured text of a pill.
+  static EmojiMetaMetrics measure({
+    required EmojiChrome chrome,
+    required String time,
+    required int? views,
+    required TextDirection direction,
+  }) {
+    final style = textStyle(chrome);
+    final timeSize = measureLine(time, style, direction);
+    return EmojiMetaMetrics(
+      timeWidth: timeSize.width,
+      timeHeight: timeSize.height,
+      viewsWidth: views == null
+          ? null
+          : measureLine(viewsLabel(views), style, direction).width,
+    );
+  }
 
   /// The platform's chrome.
   final EmojiChrome chrome;
@@ -110,7 +121,7 @@ class EmojiMetaPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = emojiMetaStyle(chrome, colors.text);
+    final style = textStyle(chrome, colors.text);
     final size = layout.size;
     final status = layout.status;
     final icon = layout.viewsIcon;
@@ -137,7 +148,7 @@ class EmojiMetaPill extends StatelessWidget {
                 left: count.dx,
                 top: count.dy,
                 child: Text(
-                  emojiViewsLabel(views!),
+                  viewsLabel(views!),
                   style: style,
                   maxLines: 1,
                   softWrap: false,
@@ -163,6 +174,8 @@ class EmojiMetaPill extends StatelessWidget {
                     state: layout.state,
                     color: colors.text,
                     vector: chrome.usesVectorTicks,
+                    errorColor: colors.tokens.failed,
+                    errorMark: colors.tokens.onFailed,
                   ),
                 ),
               ),

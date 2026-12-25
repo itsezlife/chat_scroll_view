@@ -339,4 +339,25 @@ enum OutboxOp implements DiagnosticOp {
   /// A pending action's journal record could not be read (error):
   /// `errorType`; the job is left alone.
   actionRecordUnreadable,
+
+  // --- A chat's binding (`OutboxChatBinding`) --------------------------------
+
+  /// A stored message was given its row (debug): `why` (`restored` at its
+  /// kept local id, `placed` at the next one), with the row's scroll id and
+  /// the server message id as `serverMessageId`.
+  storedPlaced,
+
+  /// The messages the server stores could not be read from the host's
+  /// history (error): `errorType` and `whole`, whether the chat's whole
+  /// history was asked. Read again at the next restore.
+  historyReadFailed,
+
+  /// The kept local ids could not be read back after a restart (error):
+  /// `errorType`. The stored messages go at the end, and nothing is written
+  /// over the kept map in this run until a restore reads it.
+  idsReadFailed,
+
+  /// The local ids could not be written to the host's store (error):
+  /// `errorType`. The next change writes the whole map again.
+  idsWriteFailed,
 }

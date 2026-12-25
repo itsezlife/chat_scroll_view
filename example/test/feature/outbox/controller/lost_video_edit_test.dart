@@ -4,8 +4,8 @@
 /// never goes, no file is asked for in its place, and one that cannot be made
 /// stays failed and is told as lost.
 ///
-/// **Seam:** [DemoOutbox] over `Transfers` with the attach preparation, a
-/// scripted transcoder and the demo's upload transport.
+/// **Seam:** [AppOutbox] over `Transfers` with the attach preparation, a
+/// scripted transcoder and the outbox's upload transport.
 library;
 
 import 'dart:convert';
@@ -13,13 +13,16 @@ import 'dart:io';
 
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/attach_sheet.dart';
-import 'package:chat_outbox/chat_outbox.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/upload_transport.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/widget/source_lost_prompt.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/model/lost_source.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/model/outbox_notice.dart';
 import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
 import 'package:content_model/content_model.dart' show MediaItemId;
 import 'package:flutter/foundation.dart';
@@ -34,7 +37,9 @@ import 'package:mpx_editor/mpx_editor.dart' show EditFiles;
 import 'package:mpx_transfer/mpx_transfer.dart';
 import 'package:mpx_ui/mpx_ui.dart' show EditedKeys;
 
-const _chat = 'c1';
+import '../../../support/test_outbox.dart';
+
+const _chat = ChatId('c1');
 final _cover = RecipeAssetId('cover.jpg');
 final _overlay = RecipeAssetId('over.png');
 final _loop = RecipeAssetId('loop.frames');
@@ -49,12 +54,13 @@ const _video = SourceVideo(
 
 void main() {
   late Directory root;
-  late DemoChatServer server;
+  late ChatServer$Fake server;
   late FakeTranscoder transcoder;
   late _LosesFiles lossy;
   late int told;
+  late GeneratedChatDataSource source;
   Transfers? transfers;
-  DemoOutbox? demo;
+  AppOutbox? outbox;
 
   String picked() => '${root.path}/picked.mov';
   EditFiles edits() => EditFiles.directory('${root.path}/edits');
@@ -69,7 +75,7 @@ void main() {
     edits: edits(),
   );
 
-  Future<DemoOutboxChat> boot() async {
+  Future<OutboxChat> boot() async {
     final engine = transfers = await Transfers.open(
       cache: const TransferBytesCache(keyOf: MpxStack.cacheKeyOf),
       directory: '${root.path}/transfers',
@@ -77,29 +83,33 @@ void main() {
         initial: AppLifecycleState.resumed,
       ),
       transports: [
-        DemoUploadTransport(latency: Duration.zero, partBytes: 1 << 20),
+        UploadTransport$Fake(latency: Duration.zero, partBytes: 1 << 20),
       ],
       preparation: lossy,
       online: true,
     );
-    final made = demo = DemoOutbox(
-      transfers: OutboxTransfers.of(engine),
+    final made = outbox = TestOutbox.over(
+      OutboxTransfers.of(engine),
       server: server,
-      media: DemoOutgoingMedia(encodePreview: (bytes) async => bytes),
+      media: OutgoingMedia(encodePreview: (bytes) async => bytes),
     );
     final bound = made.chat(_chat);
-    await bound.attach(
-      GeneratedChatDataSource(messageCount: 3),
-      onEditLost: () => told++,
-    );
+    bound.addNoticeListener((notice) {
+      if (notice case OutboxNotice$EditLost()) told++;
+    });
+    source = GeneratedChatDataSource(messageCount: 3);
+    await bound.bind(source).restore();
     return bound;
   }
 
+  // The row of the message sent last: a retry moves it to the tail.
+  int newest() => source.newestKnownId!;
+
   Future<void> close() async {
-    await demo?.dispose();
+    await outbox?.dispose();
     await transfers?.dispose();
     transfers = null;
-    demo = null;
+    outbox = null;
   }
 
   setUp(() {
@@ -111,7 +121,7 @@ void main() {
     for (final file in [_cover, _overlay, _loop, _base]) {
       File(edits().pathOf(file)!).writeAsStringSync(file.value);
     }
-    server = DemoChatServer(peerDelay: Duration.zero);
+    server = ChatServer$Fake(peerDelay: Duration.zero);
     transcoder = FakeTranscoder(sources: {picked(): _video});
     lossy = _LosesFiles(AttachMediaPreparation(preparation));
     told = 0;
@@ -236,7 +246,7 @@ void main() {
   };
 
   OutgoingMessage send(
-    DemoOutboxChat bound,
+    OutboxChat bound,
     AttachItem item, [
     SendForm form = SendForm.media,
   ]) => bound
@@ -254,9 +264,8 @@ void main() {
     }
   }
 
-  OutgoingStatus? statusOf(OutgoingMessage message) => demo!.outbox
-      .byClientMessageId(const ChatId(_chat), message.clientMessageId)
-      ?.status;
+  OutgoingStatus? statusOf(OutgoingMessage message) =>
+      outbox!.outbox.byClientMessageId(_chat, message.clientMessageId)?.status;
 
   Future<void> untilFailed(OutgoingMessage message) =>
       until(() => statusOf(message) is OutgoingStatus$Failed);
@@ -275,17 +284,14 @@ void main() {
     }
   }
 
-  final ways = <String, Future<void> Function(DemoOutboxChat, OutgoingMessage)>{
+  final ways = <String, Future<void> Function(OutboxChat, OutgoingMessage)>{
     'Retry': (bound, message) async =>
-        bound.retry(message.clientMessageId, askForSource: neverAsked),
+        bound.retryAt(newest(), askForSource: neverAsked),
     'the status control of its cell': (_, message) async =>
         transfers!.tracked.download(message.items.single.localKey.mediaKey),
     'Retry after a restart': (_, message) async {
       await close();
-      await (await boot()).retry(
-        message.clientMessageId,
-        askForSource: neverAsked,
-      );
+      await (await boot()).retryAt(newest(), askForSource: neverAsked);
     },
   };
 
@@ -317,7 +323,7 @@ void main() {
         File(edits().pathOf(file)!).deleteSync();
       }
 
-      await bound.retry(message.clientMessageId, askForSource: neverAsked);
+      await bound.retryAt(newest(), askForSource: neverAsked);
       await until(() => told > 0);
       expect(statusOf(message), isA<OutgoingStatus$Failed>());
       expect(told, 1);
@@ -356,8 +362,8 @@ void main() {
           () => isSent() || statusOf(message) is OutgoingStatus$Failed,
         );
         if (isSent()) break;
-        await bound.retry(
-          message.clientMessageId,
+        await bound.retryAt(
+          newest(),
           askForSource: (item, lost) async {
             asked.add(item);
             expect(lost, LostSource.file);
@@ -382,7 +388,7 @@ void main() {
       await until(() => server.history(_chat).isNotEmpty);
       final item = trimmed();
       bound.replaceMedia(3, item, source: sourcesOf([item])[item.id]);
-      await until(() => !bound.isEditPendingAt(3));
+      await until(() => !bound.binding.isEditPendingAt(3));
 
       expect(isSent(), isFalse);
     },

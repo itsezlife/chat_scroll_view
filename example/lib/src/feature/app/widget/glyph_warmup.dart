@@ -32,7 +32,7 @@ abstract final class GlyphWarmup {
     TextStyle(fontSize: 11, height: 1),
   ];
 
-  static const Color _unseen = Color(0x01000000);
+  static final Color _unseen = Colors.black.withAlpha(1);
 
   /// The height of the rows at one scale, in logical px at scale 1.
   static const double _rows = 4 * 24.0;

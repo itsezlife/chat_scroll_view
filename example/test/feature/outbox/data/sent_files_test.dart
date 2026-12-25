@@ -1,14 +1,14 @@
 /// The files the user's items went out as, let go once no message shows the
 /// item: what the preparation wrote goes, the user's own file never does.
 ///
-/// **Seam:** [DemoSentFiles] over a fake store, real files in a temporary
+/// **Seam:** [SentFiles] over a fake store, real files in a temporary
 /// folder and publish jobs as the engine reports them.
 library;
 
 import 'dart:async';
 import 'dart:io';
 
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/sent_files.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,8 +16,8 @@ import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
 void main() {
-  final prepared = DemoOutgoingMedia().mint();
-  final own = DemoOutgoingMedia().mint();
+  final prepared = OutgoingMedia().mint();
+  final own = OutgoingMedia().mint();
   late Directory root;
   late File output;
   late File thumbnail;
@@ -56,8 +56,8 @@ void main() {
     test('letting go deletes the written files alone'
         '${isRestarted ? ', after a restart too' : ''}', () async {
       final store = FakeKeyValueStore();
-      DemoSentFiles over() =>
-          DemoSentFiles(store, workDirectory: () async => '${root.path}/work');
+      SentFiles over() =>
+          SentFiles(store, workDirectory: () async => '${root.path}/work');
       var files = over();
       final subscription = files.follow(
         Stream.value([

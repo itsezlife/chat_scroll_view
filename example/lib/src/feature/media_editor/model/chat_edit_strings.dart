@@ -1,4 +1,5 @@
 import 'package:chat_capabilities/chat_capabilities.dart' show MediaKind;
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:meta/meta.dart';
 
 /// The words of a sent message's media while it is edited: the bar's buttons,
@@ -20,19 +21,19 @@ final class ChatEditStrings {
     required this.notSent,
   });
 
-  /// The demo's Russian, the language of its chrome strings.
-  static const ChatEditStrings demo = ChatEditStrings(
-    addMedia: 'Добавить медиа',
-    addMediaHint: 'Нажмите, чтобы добавить медиа',
-    edit: _edit,
-    editHint: _editHint,
-    replace: _replace,
-    sendAsNew: 'Отправить как новое',
-    messageGone: 'Сообщение удалено',
-    captionTooLong: _captionTooLong,
-    notReplaced: 'Не удалось изменить сообщение',
-    onlyOneFile: 'В сообщение можно вставить только один файл',
-    notSent: 'Не удалось отправить сообщение',
+  /// The texts of [l10n]'s language.
+  factory ChatEditStrings.of(AppLocalizations l10n) => ChatEditStrings(
+    addMedia: l10n.messageEditAddMedia,
+    addMediaHint: l10n.messageEditAddMediaHint,
+    edit: (kind) => l10n.messageEditMedia(kind.name),
+    editHint: (kind) => l10n.messageEditMediaHint(kind.name),
+    replace: (kind) => l10n.messageEditReplace(kind.name),
+    sendAsNew: l10n.messageEditSendAsNew,
+    messageGone: l10n.messageEditGone,
+    captionTooLong: l10n.attachCaptionOver,
+    notReplaced: l10n.messageEditNotReplaced,
+    onlyOneFile: l10n.messageEditOnlyOneFile,
+    notSent: l10n.messageEditNotSent,
   );
 
   /// The button that brings a text its first media.
@@ -67,21 +68,4 @@ final class ChatEditStrings {
 
   /// A new message could not be made of what was edited.
   final String notSent;
-
-  static String _noun(MediaKind kind) => switch (kind) {
-    MediaKind.photo => 'фото',
-    MediaKind.video => 'видео',
-    MediaKind.animation => 'GIF',
-    MediaKind.audio => 'аудио',
-    _ => 'файл',
-  };
-
-  static String _edit(MediaKind kind) => 'Изменить ${_noun(kind)}';
-
-  static String _editHint(MediaKind kind) =>
-      'Нажмите, чтобы изменить ${_noun(kind)}';
-
-  static String _replace(MediaKind kind) => 'Заменить ${_noun(kind)}';
-
-  static String _captionTooLong(int over) => 'Подпись длиннее на $over';
 }

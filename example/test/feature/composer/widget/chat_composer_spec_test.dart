@@ -1,6 +1,6 @@
 /// Where the composer puts its actions for each way of reaching the panel.
 ///
-/// **Seam:** [buildChatComposerSpec], observed through the placement of each
+/// **Seam:** [ChatComposerSpec.of], observed through the placement of each
 /// action in the spec it returns.
 library;
 
@@ -18,6 +18,8 @@ import 'package:content_model/content_model.dart'
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/test_l10n.dart';
+
 ComposerSpec _spec({
   required ActionPlacement panelPlacement,
   ComposerDeniedForms deniedForms = ComposerDeniedForms.android,
@@ -33,7 +35,8 @@ ComposerSpec _spec({
   ChatEditPictureBuilder? editPicture,
   ComposerEditMenu? onEditMenu,
   ValueChanged<int>? onOpenMessage,
-}) => buildChatComposerSpec(
+}) => ChatComposerSpec.of(
+  editStrings: ChatEditStrings.of(TestL10n.ru),
   deniedForms: deniedForms,
   strings: ChromeStringsPresets.english,
   editing: editing,
@@ -181,7 +184,7 @@ void main() {
   });
 
   group('the media of an edit', () {
-    const words = ChatEditStrings.demo;
+    final words = ChatEditStrings.of(TestL10n.ru);
     const target = ChatEditTarget(id: 1, preview: 'hello', caption: true);
     const photo = ChatMediaEditOffer(
       holds: MediaKind.photo,

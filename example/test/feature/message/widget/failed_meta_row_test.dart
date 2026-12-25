@@ -1,11 +1,11 @@
 /// A failed message's meta row sits where a sent message's does: the error
 /// badge after the time adds no height, so the time's baseline is the same
 /// with and without it; and the time's line, as tall as its font, ends
-/// `DemoMetaOnBodyLine.lineBottomDrop` below the body's last line, as tall
+/// `MetaOnBodyLine.lineBottomDrop` below the body's last line, as tall
 /// as its font. With a sans whose descent is 0.244 em that puts a 11 pt
 /// time's baseline about 4 points below a 15 pt body's.
 ///
-/// **Seam:** a `DemoMessageBubble` bound to a `DemoOutbox` (fake transfers,
+/// **Seam:** a `MessageBubble` bound to a `AppOutbox` (fake transfers,
 /// a fake server that accepts or rejects the send), observed through the
 /// laid-out render boxes and the drawn pixels.
 library;
@@ -14,16 +14,22 @@ import 'dart:ui' as ui;
 
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/failed_badge.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/message_delivery_outbox.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../../support/test_outbox.dart';
 
 const _shot = ValueKey('bubble');
 
@@ -67,31 +73,37 @@ Future<double> _inkBottom(WidgetTester tester, Rect rect) async {
 }
 
 void main() {
-  const chat = 'c1';
+  const chat = ChatId('c1');
 
   Future<void> pumpBubble(
     WidgetTester tester, {
     required bool failed,
     required double textScale,
   }) async {
-    final server = DemoChatServer(peerDelay: Duration.zero);
-    final demo = DemoOutbox(transfers: FakeOutboxTransfers(), server: server);
+    final server = ChatServer$Fake(peerDelay: Duration.zero);
+    final demo = TestOutbox.over(
+      FakeOutboxTransfers(),
+      server: server,
+      latency: AccountMessages$Fake.defaultLatency,
+    );
     addTearDown(demo.dispose);
     final source = GeneratedChatDataSource(messageCount: 0);
     final bound = demo.chat(chat);
-    await bound.attach(source);
-    if (failed) server.script(chat, DemoServerScript.reject);
+    await bound.bind(source).restore();
+    if (failed) server.script(chat, ChatServerScript.reject);
     final position = bound.sendText(_text)!.position;
     // The server answers on a timer.
     await tester.pump(const Duration(milliseconds: 50));
-    expect(bound.isFailedAt(position), failed);
-    expect(bound.isSendingAt(position), isFalse);
+    expect(bound.binding.isFailedAt(position), failed);
+    expect(bound.binding.isSendingAt(position), isFalse);
     final selection = ChatSelectionController();
     addTearDown(selection.dispose);
     await tester.pumpWidget(
       ChromeThemeScope(
         palette: const ChromePalette.dark(),
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(
               context,
@@ -103,10 +115,11 @@ void main() {
               alignment: Alignment.bottomCenter,
               child: RepaintBoundary(
                 key: _shot,
-                child: DemoMessageBubble(
+                child: MessageBubble(
+                  isOutgoing: true,
                   message: source.getMessage(position)!,
                   selection: selection,
-                  outbox: bound,
+                  delivery: MessageDelivery$Outbox(bound),
                 ),
               ),
             ),
@@ -114,13 +127,13 @@ void main() {
         ),
       ),
     );
-    expect(find.byType(DemoErrorBadge), failed ? findsOneWidget : findsNothing);
+    expect(find.byType(FailedBadge), failed ? findsOneWidget : findsNothing);
   }
 
   final body = find.byWidgetPredicate(
     (widget) => widget.runtimeType.toString() == '_RegisteredChatMdBody',
   );
-  final meta = find.byType(DemoMessageMeta);
+  final meta = find.byType(MessageMeta);
 
   // The time's baseline as laid out, below the body's top.
   double timeBaselineBelowBody(WidgetTester tester) {
@@ -157,7 +170,7 @@ void main() {
           final text = await _inkBottom(tester, tester.getRect(body));
           expect(
             time - text,
-            closeTo(DemoMetaOnBodyLine.lineBottomDrop, 0.5),
+            closeTo(MetaOnBodyLine.lineBottomDrop, 0.5),
             reason: failed ? 'failed' : 'sent',
           );
         }

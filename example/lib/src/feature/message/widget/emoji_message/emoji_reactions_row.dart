@@ -1,6 +1,4 @@
-import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_chrome.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_meta_pill.dart'
-    show measureEmojiLine;
+import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_meta_pill.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_service_colors.dart';
 import 'package:flutter/widgets.dart';
 
@@ -26,7 +24,6 @@ final class EmojiReaction {
 class EmojiReactionsRow extends StatelessWidget {
   /// Draws [reactions].
   const EmojiReactionsRow({
-    required this.chrome,
     required this.colors,
     required this.reactions,
     super.key,
@@ -47,16 +44,13 @@ class EmojiReactionsRow extends StatelessWidget {
   /// The gap between the emoji and the count.
   static const double unverifiedInnerGap = 4;
 
-  /// The platform's chrome.
-  final EmojiChrome chrome;
-
   /// The service colours.
   final EmojiServiceColors colors;
 
   /// The reactions, in order.
   final List<EmojiReaction> reactions;
 
-  static TextStyle _style(Color color, {bool bold = false}) => TextStyle(
+  static TextStyle _style({Color? color, bool bold = false}) => TextStyle(
     color: color,
     fontSize: 13,
     height: 1.17,
@@ -95,11 +89,7 @@ class EmojiReactionsRow extends StatelessWidget {
       unverifiedPadding * 2 +
       unverifiedEmojiSize +
       unverifiedInnerGap +
-      measureEmojiLine(
-        '${reaction.count}',
-        _style(const Color(0xFFFFFFFF)),
-        direction,
-      ).width;
+      EmojiMetaPill.measureLine('${reaction.count}', _style(), direction).width;
 
   @override
   Widget build(BuildContext context) {
@@ -143,8 +133,8 @@ class EmojiReactionsRow extends StatelessWidget {
                     Text(
                       '${reactions[i].count}',
                       style: _style(
-                        reactions[i].chosen
-                            ? const Color(0xFF3E6D8F)
+                        color: reactions[i].chosen
+                            ? colors.tokens.onChosen
                             : colors.text,
                         bold: reactions[i].chosen,
                       ),

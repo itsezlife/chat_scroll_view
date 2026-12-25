@@ -1,11 +1,10 @@
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart' show Material, MaterialType;
 import 'package:flutter/widgets.dart';
 import 'package:panel_pages/panel_pages.dart' show PackSheet;
 
 /// The words of the confirmation before a pack is removed on a desktop.
-///
-/// [english] holds the English texts; [russian] is the demo's language.
 @immutable
 final class ChatConfirmStrings {
   /// A set of every text.
@@ -15,22 +14,12 @@ final class ChatConfirmStrings {
     required this.cancelAction,
   });
 
-  /// The English texts.
-  static const ChatConfirmStrings english = ChatConfirmStrings(
-    removePack: _englishRemovePack,
-    removeAction: 'Remove',
-    cancelAction: 'Cancel',
+  /// The texts of [l10n]'s language.
+  factory ChatConfirmStrings.of(AppLocalizations l10n) => ChatConfirmStrings(
+    removePack: l10n.packRemoveQuestion,
+    removeAction: l10n.packRemoveAction,
+    cancelAction: l10n.packRemoveCancel,
   );
-
-  /// The demo's Russian.
-  static const ChatConfirmStrings russian = ChatConfirmStrings(
-    removePack: _russianRemovePack,
-    removeAction: 'Удалить',
-    cancelAction: 'Отмена',
-  );
-
-  /// The set the demo shows.
-  static const ChatConfirmStrings demo = russian;
 
   /// The question before the pack titled with the argument is removed.
   final String Function(String title) removePack;
@@ -41,10 +30,6 @@ final class ChatConfirmStrings {
   /// The button that keeps it.
   final String cancelAction;
 }
-
-String _englishRemovePack(String title) => 'Remove «$title»?';
-
-String _russianRemovePack(String title) => 'Удалить «$title»?';
 
 /// A desktop confirmation box: an optional bold [title], a question and two
 /// text buttons, the confirming one in the attention colour, as wide as the

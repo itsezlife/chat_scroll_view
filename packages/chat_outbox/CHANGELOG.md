@@ -34,6 +34,35 @@ this package is pre-1.0.
 - Cancel editing takes every edit of the message with no call out. An earlier
   one waiting for the network used to stay and be applied later.
 
+### Added (one chat's binding)
+
+- `OutboxChatBinding<M, E>`: one chat's `ChatDataSource` bound to the
+  outbox, its edits, its action log, its receipts and its clock. It builds
+  and settles the outgoing rows, shows pending edits and hides rows under a
+  pending delete, places the server's messages without a twin, restores the
+  chat after a restart, and answers what a row shows (`deliveryOf`,
+  `isSendingAt`, `isFailedAt`, `appearanceAt`). Headless; an open screen
+  listens (`addSendPhaseListener`, `addDeniedListener`,
+  `addEditSettledListener`, `addReadElsewhereListener`,
+  `addHistoryStaleListener`) and gives its capabilities through
+  `followCapabilities`.
+- Its seams: `OutboxRowAdapter`, `OutboxNumbering` (`server`, `local`),
+  `OutboxHistory` with `OutboxStoredMessage`, and `OutboxIdStore`; and
+  `OutboxStagedSend` for `sendInTurn`.
+- `OutboxChatBinding.delivery` can be set, for a host that learns the kind
+  of chat after it made the binding; `sendInTurn`'s `atBottom` may answer
+  null when no list is open by a message's turn; `deliver` places a message
+  at once when no restore is under way.
+- `OutboxOp.storedPlaced`, `historyReadFailed`, `idsReadFailed` and
+  `idsWriteFailed`.
+- Edits that carry media, on the binding: `edit(items:)`, `pendingEditAt`,
+  `acceptsEditItem`, and `whenSettled`, which tells when nothing on its way
+  reads a file any more. `OutboxRowAdapter.showing` gets the `base` of the
+  edit, so a row keeps what the edit does not change.
+- `retry` and `retryAt` take `sourcesFor`, one call for the bytes of all lost
+  items (`OutboxLostSources`), in place of one question for each item.
+- `testing.dart`: `OutboxHistory$Fake` and `OutboxIdStore$Fake`.
+
 ### Added (a folder's pinned order)
 
 - `PendingActionKind.pinnedOrder` and `ChatAction.pinnedOrder(folder,

@@ -15,6 +15,10 @@ import 'appearance/outgoing_appearance_policy_test.dart'
     as appearance_outgoing_appearance_policy_test;
 import 'appearance/outgoing_batch_pace_test.dart'
     as appearance_outgoing_batch_pace_test;
+import 'binding/outbox_chat_binding_restore_test.dart'
+    as binding_outbox_chat_binding_restore_test;
+import 'binding/outbox_chat_binding_test.dart'
+    as binding_outbox_chat_binding_test;
 import 'diagnostics/outbox_debug_snapshot_test.dart'
     as diagnostics_outbox_debug_snapshot_test;
 import 'edits/chat_edits_test.dart' as edits_chat_edits_test;
@@ -75,6 +79,14 @@ void main() {
   group(
     'appearance/outgoing_batch_pace_test.dart',
     appearance_outgoing_batch_pace_test.main,
+  );
+  group(
+    'binding/outbox_chat_binding_restore_test.dart',
+    binding_outbox_chat_binding_restore_test.main,
+  );
+  group(
+    'binding/outbox_chat_binding_test.dart',
+    binding_outbox_chat_binding_test.main,
   );
   group(
     'diagnostics/outbox_debug_snapshot_test.dart',

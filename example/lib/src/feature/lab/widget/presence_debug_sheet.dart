@@ -1,4 +1,5 @@
-import 'package:chat_scroll_view_example/src/backend/fake/presence_source_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/presence_source.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_sheet.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
@@ -16,10 +17,10 @@ class PresenceDebugSheet extends StatelessWidget {
   });
 
   /// The demo server's presence.
-  final DemoPresence presence;
+  final PresenceSource$Fake presence;
 
   /// The open chat.
-  final String chatId;
+  final ChatId chatId;
 
   /// Key of the button that has the chat's peers do [kind].
   static ValueKey<String> actKey(SendActionKind kind) =>
@@ -48,12 +49,12 @@ class PresenceDebugSheet extends StatelessWidget {
   /// Key of the line that says how the peers see the user.
   static const ValueKey<String> seenKey = ValueKey('presence-seen');
 
-  /// Shows the sheet over [context]'s navigator ([ExampleSheet]).
+  /// Shows the sheet over [context]'s navigator ([AppSheet]).
   static Future<void> show(
     BuildContext context, {
-    required DemoPresence presence,
-    required String chatId,
-  }) => ExampleSheet.show<void>(
+    required PresenceSource$Fake presence,
+    required ChatId chatId,
+  }) => AppSheet.show<void>(
     context,
     builder: (_) => PresenceDebugSheet(presence: presence, chatId: chatId),
   );

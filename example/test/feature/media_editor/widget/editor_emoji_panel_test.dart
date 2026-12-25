@@ -11,15 +11,17 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/widget/emoji_panel_page.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/emoji_panel_page.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/controller/editor_content.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/model/app_editor_skin.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/model/editor_text_emoji.dart';
-import 'package:chat_scroll_view_example/src/feature/media_editor/widget/demo_editor_skin.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/widget/editor_emoji_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/widget/editor_emoji_popup.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/widget/editor_surfaces_screen.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/gestures.dart';
@@ -33,8 +35,9 @@ import 'package:mpx_library/testing.dart';
 import 'package:panel_pages/panel_pages.dart' show EmojiPage;
 import 'package:panel_shell/panel_shell.dart';
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/test_dependencies.dart';
+import '../../../support/test_l10n.dart';
 
 const double _keyboardHeight = 300;
 const double _safe = 34;
@@ -45,12 +48,13 @@ final class _Rig {
   final WidgetTester tester;
   final Dependencies dependencies;
   final bool isDesktop;
-  final FakeSoftKeyboard keyboard = FakeSoftKeyboard();
+  final SoftKeyboardPort$Fake keyboard = SoftKeyboardPort$Fake();
   late final EditorTextEmoji panel = isDesktop
-      ? EditorEmojiPopup(dependencies)
-      : EditorEmojiPanel(dependencies, keyboard: keyboard);
+      ? EditorEmojiPopup(dependencies.panel)
+      : EditorEmojiPanel(dependencies.panel, keyboard: keyboard);
   late final EditorContent content = EditorContent(
-    dependencies: dependencies,
+    dependencies: dependencies.editor,
+    surfaces: EditorSurfaces$Screen(dependencies.editor),
     intake: FakeFileIntake(),
   );
   late final EditSurfaceController surface;
@@ -64,6 +68,7 @@ final class _Rig {
     const channel = MethodChannel('dev.mpx.device_signals');
     messenger.setMockMethodCallHandler(channel, (_) async => null);
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    TestL10n.speakRussian(tester);
     tester.view
       ..physicalSize = isDesktop ? const Size(1000, 760) : const Size(390, 780)
       ..devicePixelRatio = 1
@@ -91,8 +96,10 @@ final class _Rig {
     late BuildContext home;
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) =>
-            AppChrome(dependencies: dependencies, child: child!),
+            AppChrome(dependencies: dependencies.chrome, child: child!),
         home: Builder(
           builder: (context) {
             home = context;
@@ -111,7 +118,7 @@ final class _Rig {
         slots: EditSlots(textPanel: rig.panel),
         entityPicture: rig.content.picture,
         policy: isDesktop ? null : (_) => EditPolicy.$Android,
-        skin: DemoEditorSkin.of(home),
+        skin: AppEditorSkin.of(home),
       ),
     );
     await rig.until(() => find.byType(EditSurface).evaluate().isNotEmpty);
@@ -354,7 +361,7 @@ void main() {
     testWidgets('it is what the platform has', (tester) async {
       final dependencies = (await tester.runAsync(createTestDependencies))!;
       addTearDown(dependencies.dispose);
-      final emoji = EditorTextEmoji(dependencies);
+      final emoji = EditorSurfaces$Screen(dependencies.editor).textEmoji();
       addTearDown(emoji.dispose);
       expect(emoji, isA<EditorEmojiPopup>());
     }, variant: TargetPlatformVariant.desktop());

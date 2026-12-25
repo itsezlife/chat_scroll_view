@@ -9,29 +9,32 @@
 ///
 /// **Seam:** `ChatListPreview.show` from a page of the app's chrome, its
 /// chat the real chat screen on a generated source, its expand pushing
-/// `ChatPageRoute.expanded`; read back through the rows' painted rects.
+/// `AppPageRoute.expanded`; read back through the rows' painted rects.
 library;
 
 import 'package:chat_composer/chat_composer.dart' show ComposerView;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatScrollView;
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
-import 'package:chat_scroll_view_example/src/common/router/chat_page_route.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
-import 'package:chat_scroll_view_example/src/feature/app/widget/demo_chat_theme.dart';
+import 'package:chat_scroll_view_example/src/feature/app/widget/chat_width_theme.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_viewport_insets.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/demo_markdown_theme.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart'
-    show DemoMessageBubble;
+    show MessageBubble;
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_markdown_theme.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/test_dependencies.dart';
 
 void main() {
@@ -47,7 +50,7 @@ void main() {
       ..physicalSize = const Size(400, 860)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final keyboard = FakeSoftKeyboard();
+    final keyboard = SoftKeyboardPort$Fake();
     addTearDown(keyboard.dispose);
     dependencies = (await tester.runAsync(createTestDependencies))!;
     addTearDown(dependencies.dispose);
@@ -55,24 +58,29 @@ void main() {
     addTearDown(peeks.dispose);
     site = ChatListPreview(
       peeks: peeks,
-      chat: (context, chat) => WidgetChatScreen(
-        dependencies: dependencies,
-        dataSourceLoader: () async =>
-            GeneratedChatDataSource(messageCount: 120),
+      chat: (context, chat) => ChatScreen(
+        dependencies: dependencies.chat,
+        chatId: const ChatId('chat'),
+        chats: ChatRepository$Lab(
+          dependencies.chat,
+          source: () async => GeneratedChatDataSource(messageCount: 120),
+        ),
         softKeyboard: keyboard,
         title: chat.title,
       ),
       onAction: (context, chat, action) {},
       onExpand: (chat, screen) => Navigator.of(
         list,
-      ).push(ChatPageRoute<void>.expanded(builder: (_) => screen)),
+      ).push(AppPageRoute<void>.expanded(builder: (_) => screen)),
     );
     await tester.pumpWidget(
       dependencies.inject(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) => AppChrome(
-            dependencies: dependencies,
-            child: DemoMarkdownTheme(child: DemoChatTheme(child: child!)),
+            dependencies: dependencies.chrome,
+            child: MessageMarkdownTheme(child: ChatWidthTheme(child: child!)),
           ),
           home: Builder(
             builder: (context) {
@@ -101,17 +109,13 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
-    expect(
-      find.byType(DemoMessageBubble),
-      findsWidgets,
-      reason: 'the rows are in',
-    );
+    expect(find.byType(MessageBubble), findsWidgets, reason: 'the rows are in');
     return session;
   }
 
   Finder bubble(int id) => find
       .byWidgetPredicate(
-        (widget) => widget is DemoMessageBubble && widget.message.id == id,
+        (widget) => widget is MessageBubble && widget.message.id == id,
       )
       .first;
 
@@ -122,7 +126,7 @@ void main() {
     final header = tester.getRect(find.byType(ChatHeader));
     final rows =
         tester
-            .widgetList<DemoMessageBubble>(find.byType(DemoMessageBubble))
+            .widgetList<MessageBubble>(find.byType(MessageBubble))
             .map((bubble) => bubble.message.id)
             .where((id) {
               final rect = tester.getRect(bubble(id));
@@ -142,7 +146,7 @@ void main() {
   double bounce(WidgetTester tester) => tester
       .widgetList<Transform>(
         find.ancestor(
-          of: find.byType(WidgetChatScreen),
+          of: find.byType(ChatScreen),
           matching: find.byType(Transform),
         ),
       )
@@ -158,7 +162,7 @@ void main() {
     final history = tester.getRect(find.byType(ChatScrollView));
     final rows =
         tester
-            .widgetList<DemoMessageBubble>(find.byType(DemoMessageBubble))
+            .widgetList<MessageBubble>(find.byType(MessageBubble))
             .map((bubble) => bubble.message.id)
             .where((id) => tester.getRect(bubble(id)).top < history.bottom)
             .toList()
@@ -255,12 +259,10 @@ void main() {
         moreOrLessEquals(snapped, epsilon: 0.5),
         reason: 'no settle after the bounce',
       );
-      final route = ModalRoute.of(
-        tester.element(find.byType(WidgetChatScreen)),
-      );
-      expect(route, isA<ChatPageRoute<void>>());
+      final route = ModalRoute.of(tester.element(find.byType(ChatScreen)));
+      expect(route, isA<AppPageRoute<void>>());
       expect(route!.isCurrent, isTrue);
-      Navigator.of(tester.element(find.byType(WidgetChatScreen))).pop();
+      Navigator.of(tester.element(find.byType(ChatScreen))).pop();
       for (var i = 0; i < 8; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
@@ -289,7 +291,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect(find.textContaining('Opening:'), findsNothing);
-    Navigator.of(tester.element(find.byType(WidgetChatScreen))).pop();
+    Navigator.of(tester.element(find.byType(ChatScreen))).pop();
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }

@@ -1,9 +1,9 @@
 import 'dart:ui' show FlutterView;
 
-import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/widget/emoji_panel_page.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/emoji_panel_page.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/composer_panel_tokens.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/data/editor_sheet_preferences.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
 import 'package:flutter/widgets.dart';
 import 'package:glyph_atlas/glyph_atlas.dart';
 import 'package:panel_presentation/panel_presentation.dart';
@@ -28,7 +28,7 @@ final class FloatingPanel {
 
   /// The emoji page alone, drawn in [view].
   factory FloatingPanel.emoji(
-    Dependencies dependencies, {
+    PanelContent content, {
     required FlutterView view,
     FocusNode? composerFocus,
   }) {
@@ -36,12 +36,12 @@ final class FloatingPanel {
     final shell = PanelShellController(
       pages: [
         EmojiPanelPage.of(
-          dependencies: dependencies,
+          content: content.emoji,
           frames: frames,
           deferChrome: () => true,
         ),
       ],
-      preferences: EditorSheetPreferences(dependencies.preferences),
+      preferences: EditorSheetPreferences(content.emoji.preferences),
     );
     return FloatingPanel(
       shell: shell,
@@ -53,7 +53,7 @@ final class FloatingPanel {
     );
   }
 
-  static const AnchoredPopupStyle _style = ChatInputSet.popupStyle;
+  static const AnchoredPopupStyle _style = ComposerPanelTokens.popup;
 
   /// The pages.
   final PanelShellController shell;

@@ -24,9 +24,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart' show MessageMediaPolicy;
 
-import '../../../support/fake_soft_keyboard.dart';
 import '../../../support/input_harness.dart';
-import '../../../support/test_dependencies.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
+import '../../../support/test_composer.dart';
 
 final _a = Uri.parse('https://a.example/one');
 final _b = Uri.parse('https://b.example/two');
@@ -48,9 +48,9 @@ Future<InputRig> _pumpRig(
   FakeDraftBubbleBuilder? bubble,
   bool noBubble = false,
   FakeChatCapabilitiesSource? capabilities,
-  FakeSoftKeyboard? keyboard,
+  SoftKeyboardPort$Fake? keyboard,
 }) async {
-  final dependencies = (await tester.runAsync(createTestDependencies))!;
+  final dependencies = (await tester.runAsync(TestComposer.open))!;
   addTearDown(dependencies.dispose);
   return InputRig.pump(
     tester,
@@ -342,7 +342,7 @@ void main() {
     testWidgets('Android holds a raised keyboard and reopens it on close', (
       tester,
     ) async {
-      final keyboard = FakeSoftKeyboard();
+      final keyboard = SoftKeyboardPort$Fake();
       final rig = await _pumpRig(
         tester,
         resolver: resolver,

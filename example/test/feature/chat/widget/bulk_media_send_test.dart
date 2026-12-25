@@ -26,6 +26,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_cha
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/scroll_to_bottom_button.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -37,7 +38,7 @@ import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_library/testing.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/test_dependencies.dart';
 
 void main() {
@@ -54,7 +55,7 @@ void main() {
         'sliding in at the bottom on its own, the list kept on its newest '
         'message', (tester) async {
       final diagnostics = RecordingDiagnostics.install();
-      final keyboard = FakeSoftKeyboard();
+      final keyboard = SoftKeyboardPort$Fake();
       addTearDown(keyboard.dispose);
       final transfers = FakeOutboxTransfers();
       final source = GeneratedChatDataSource(messageCount: history);
@@ -80,9 +81,12 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         dependencies.inject(
-          ChatDemoApp(
+          App(
             softKeyboard: keyboard,
-            chatDataSourceLoader: () async => source,
+            chats: ChatRepository$Lab(
+              dependencies.chat,
+              source: () async => source,
+            ),
             attachPicker: (context) => picked.future,
           ),
         ),
@@ -136,7 +140,10 @@ void main() {
         elapsed += frame;
         requestsAt.add(transfers.requests.length);
         if (!controller.isAtTail.value) offTail.add(elapsed);
-        if (find.byKey(chatScrollToBottomVisibleKey).evaluate().isNotEmpty) {
+        if (find
+            .byKey(ChatScrollToBottomButton.visibleKey)
+            .evaluate()
+            .isNotEmpty) {
           pageDown.add(elapsed);
         }
         for (final id in ids) {
@@ -241,7 +248,7 @@ void main() {
 }
 
 Finder rowBuilt(int id) => find.byWidgetPredicate(
-  (widget) => widget is DemoMessageBubble && widget.message.id == id,
+  (widget) => widget is MessageBubble && widget.message.id == id,
 );
 
 /// The fake library with thumbnails that take a moment, as a phone's

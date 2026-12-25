@@ -1,6 +1,9 @@
 import 'dart:async';
 
-import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_controller.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_port.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/model/notification_access.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
 
@@ -21,47 +24,29 @@ class NotificationSuggestion extends StatefulWidget {
     'notification-suggestion',
   );
 
-  /// The row's title.
-  static const String title = 'Turn on notifications';
-
-  /// The row's second line.
-  static const String detail =
-      'Get new messages while this tab is in the background';
-
   @override
   State<NotificationSuggestion> createState() => _NotificationSuggestionState();
 }
 
 class _NotificationSuggestionState extends State<NotificationSuggestion> {
-  bool _askable = false;
-  bool _asking = false;
+  late final NotificationAccessController _access =
+      NotificationAccessController(widget.access);
 
   @override
-  void initState() {
-    super.initState();
-    unawaited(_read());
-  }
-
-  Future<void> _read() async {
-    final access = await widget.access.access();
-    if (!mounted) return;
-    setState(() => _askable = access == NotificationAccess.askable);
-  }
-
-  Future<void> _ask() async {
-    if (_asking) return;
-    _asking = true;
-    try {
-      await widget.access.request();
-    } finally {
-      _asking = false;
-    }
-    await _read();
+  void dispose() {
+    _access.dispose();
+    super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) {
-    if (!_askable) return const SizedBox.shrink();
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _access.select((state) => state.data.access),
+    builder: (context, access, _) => access == NotificationAccess.askable
+        ? _row(context)
+        : const SizedBox.shrink(),
+  );
+
+  Widget _row(BuildContext context) {
     final palette = ChromeThemeScope.paletteOf(context);
     final base = ChromeTypography.of(context);
     return SafeArea(
@@ -78,7 +63,7 @@ class _NotificationSuggestionState extends State<NotificationSuggestion> {
             child: ChromeInk(
               key: NotificationSuggestion.rowKey,
               color: palette.onSurface.withAlpha(0x0F),
-              onTap: () => unawaited(_ask()),
+              onTap: () => unawaited(_access.allow()),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
@@ -98,7 +83,7 @@ class _NotificationSuggestionState extends State<NotificationSuggestion> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            NotificationSuggestion.title,
+                            context.l10n.notifySuggestionTitle,
                             style: base.copyWith(
                               fontSize: 15,
                               fontWeight: FontWeight.w600,
@@ -106,7 +91,7 @@ class _NotificationSuggestionState extends State<NotificationSuggestion> {
                             ),
                           ),
                           Text(
-                            NotificationSuggestion.detail,
+                            context.l10n.notifySuggestionDetail,
                             style: base.copyWith(
                               fontSize: 13,
                               color: palette.onSurfaceMuted,

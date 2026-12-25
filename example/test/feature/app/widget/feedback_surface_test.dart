@@ -24,23 +24,28 @@ import 'package:chat_composer/testing.dart'
     show FakeDraftBubbleBuilder, ManualComposerClock, RecordingDraftOptionsHost;
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatDataSource, ChatMessageMenuRequest, IChatMessage;
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_chat_rights.dart';
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_surface_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
+import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
+import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_record.dart';
+import 'package:chat_scroll_view_example/src/feature/diagnostics/widget/journal_record_details_dialog.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/widget/chat_confirm_box.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
-import 'package:content_model/content_model.dart' as model show RichText;
-import 'package:content_model/content_model.dart' hide RichText;
-import 'package:content_model/testing.dart'
-    show FakeRichClipboard, RecordingDiagnostics;
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart' show RecordingDiagnostics;
+import 'package:flutter/material.dart' hide RichText;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 import 'package:mpx_core/mpx_core.dart' show AssetCacheProvider;
@@ -48,10 +53,14 @@ import 'package:mpx_core/testing.dart' show FakeAssetProducer;
 import 'package:mpx_library/mpx_library.dart' show IntakeFile, IntakeSource;
 import 'package:mpx_library/testing.dart' show FakeFileIntake;
 
+import '../../../support/chat_actions_fake.dart';
+import '../../../support/menu_surfaces.dart';
+import '../../../support/test_l10n.dart';
+
 class _OneMessage extends ChatDataSource {
   _OneMessage() {
     upsertMessages(<IChatMessage>[
-      UserChatMessage(
+      ChatMessage$User(
         id: 1,
         sender: 'User',
         createdAt: DateTime(2026),
@@ -70,7 +79,7 @@ class _OneMessage extends ChatDataSource {
 
 void main() {
   late BulletinController chat;
-  late ChatCapabilitiesHost rights;
+  late ChatCapabilitiesBinding rights;
   late BuildContext home;
   late BulletinSurfaces surfaces;
 
@@ -85,19 +94,25 @@ void main() {
     addTearDown(chat.dispose);
     // The app's stack and surface layer, as `AppChrome` puts them.
     surfaces = BulletinSurfaces();
-    rights = ChatCapabilitiesHost.forRights(
-      DemoChatRights.banned,
-      chatId: 'chat-1',
+    rights = ChatCapabilitiesBinding(
+      initial: SeedChatRights.banned.resolve(
+        DateTime.now(),
+        messageLength: AppConfig.defaultMessageLengthMax,
+      ),
+      chatId: const ChatId('chat-1'),
       bulletins: surfaces,
+      strings: () => ChatDenialStrings.of(TestL10n.en),
       hintBulletins: true,
     );
     addTearDown(rights.dispose);
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => ChromeThemeScope(
           palette: const ChromePalette.dark(),
           child: ChromeStringsScope(
-            strings: demoChromeStrings,
+            strings: TestL10n.chrome,
             child: ChatSurfaceBulletins.scope(
               surfaces: surfaces,
               child: child!,
@@ -188,8 +203,8 @@ void main() {
     // An album of two: the viewer's strip is its bottom bar.
     final shown = [
       for (final (index, photo) in [
-        DemoPhotos.harbour,
-        DemoPhotos.cliff,
+        BundledPhotos.harbour,
+        BundledPhotos.cliff,
       ].indexed)
         MediaItem(id: MediaItemId('1.$index'), descriptor: photo.descriptor),
     ];
@@ -267,14 +282,15 @@ void main() {
     Future<void> openMenu(WidgetTester tester) async {
       final source = _OneMessage();
       addTearDown(source.dispose);
-      final menu = MessageMenu(
+      final menu = MessageMenuSession(
         dataSource: source,
-        clipboard: FakeRichClipboard(),
-        actions: MessageMenuActions(
-          onDelete: (_) {},
-          onEdit: (_) {},
-          onNotice: (text) => surfaces.show(Bulletin(message: text)),
-        ),
+        actions: ChatActions$Fake(),
+        onOutcome: (outcome) {
+          if (outcome case ChatActionOutcome$NotBuilt(:final feature)) {
+            surfaces.show(Bulletin(message: feature.text(TestL10n.en)));
+          }
+        },
+        surfaces: MenuSurfaces(),
       );
       unawaited(
         menu.present(
@@ -316,7 +332,10 @@ void main() {
       await frames(tester);
 
       expect(find.text('Reply'), findsNothing, reason: 'the menu closed');
-      expect(chat.current.value?.bulletin.message, MessageMenuActionId.reply);
+      expect(
+        chat.current.value?.bulletin.message,
+        NotBuilt.reply.text(TestL10n.en),
+      );
     });
   });
 
@@ -342,7 +361,7 @@ void main() {
       home,
       value: DraftLinkPart(options: LinkPreviewOptions(url: url)),
       page: LinkPreviewState.loaded(LinkPreview(url: url, title: 'A story')),
-      text: const model.RichText.plain('Read this'),
+      text: const RichText.plain('Read this'),
       links: [url],
     );
     await tester.pumpAndSettle();
@@ -358,6 +377,39 @@ void main() {
     expect(draft.isOpen, isFalse);
     expect(find.text(text), findsNothing);
     expect(chat.current.value, isNull, reason: 'did not move below');
+  });
+
+  testWidgets("a record's details: Copy says so on the details' own surface, "
+      'not on the page behind', (tester) async {
+    final messenger = tester.binding.defaultBinaryMessenger
+      ..setMockMethodCallHandler(SystemChannels.platform, (_) async => null);
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await pumpChat(tester);
+    unawaited(
+      JournalRecordDetailsDialog.show(
+        home,
+        JournalRecord(
+          time: DateTime.utc(2026, 11, 29),
+          level: ChatEventLevel.info,
+          source: JournalSource.chat,
+          category: 'sync',
+          op: 'done',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(TestL10n.en.actionCopy));
+    await frames(tester);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(chat.current.value, isNull, reason: 'not on the chat behind');
+    expect(find.text(TestL10n.en.logCopied).hitTestable(), findsOneWidget);
+
+    Navigator.of(home).pop();
+    await frames(tester);
+    expect(find.text(TestL10n.en.logCopied), findsNothing);
   });
 
   testWidgets('a pointer menu covers nothing: a denial raised while it is up '

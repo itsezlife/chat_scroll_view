@@ -17,14 +17,21 @@ typedef JournalExportFile = ({String name, Uint8List bytes, String mimeType});
 typedef JournalShare =
     Future<void> Function(JournalExportFile file, {Rect? origin});
 
+/// What the list shows: the records that pass [filter], as [snapshot] took
+/// them.
+typedef JournalView = ({JournalFilter filter, JournalSnapshot snapshot});
+
 /// Projects a [DiagnosticsJournal] into the Logs screen: the filter, the
 /// paused list, the export.
 ///
-/// A plain [ChangeNotifier], not a `control` `StateController`: the
-/// controller observer reports every state change as an event, the event
-/// lands in the journal, and the journal would notify this controller again,
-/// an endless loop.
-final class JournalViewController with ChangeNotifier {
+/// Each fact has its own listenable, so a part of the screen hears only what
+/// it draws: [view], [paused], [newRecords], [exporting]. After [dispose]
+/// every call is a silent no-op.
+///
+/// Not a `control` `StateController`: the controller observer reports every
+/// state change as an event, the event lands in the journal, and the journal
+/// would notify this controller again, an endless loop.
+final class JournalViewController {
   /// Starts projecting [journal] through [filter]; journal changes are
   /// applied at most once per [refreshInterval].
   JournalViewController({
@@ -36,8 +43,7 @@ final class JournalViewController with ChangeNotifier {
   }) : _journal = journal,
        _share = share,
        _clock = clock,
-       _filter = filter ?? JournalFilter.all() {
-    _snapshot = JournalSnapshot.of(_journal.records, _filter);
+       _$view = ValueNotifier(_viewOf(journal, filter ?? JournalFilter.all())) {
     _$anchor = _journal.records.lastOrNull;
     _journal.addListener(_onJournalChanged);
   }
@@ -50,59 +56,67 @@ final class JournalViewController with ChangeNotifier {
   final Duration refreshInterval;
 
   Timer? _$refresh;
-  JournalFilter _filter;
-  late JournalSnapshot _snapshot;
-
-  /// Newest record when [_snapshot] was taken; records after it are new.
-  JournalRecord? _$anchor;
-  bool _paused = false;
-  int _newCount = 0;
-  bool _$exporting = false;
+  final ValueNotifier<JournalView> _$view;
+  final ValueNotifier<bool> _$paused = ValueNotifier(false);
+  final ValueNotifier<int> _$newRecords = ValueNotifier(0);
+  final ValueNotifier<bool> _$exporting = ValueNotifier(false);
   bool _$disposed = false;
 
-  /// What the list shows now.
-  JournalSnapshot get snapshot => _snapshot;
+  /// Newest record when [snapshot] was taken; records after it are new.
+  JournalRecord? _$anchor;
 
-  /// The active filter.
-  JournalFilter get filter => _filter;
+  /// What the list shows, under which filter.
+  ValueListenable<JournalView> get view => _$view;
 
   /// Whether journal changes are held back so the list stays still.
-  bool get isPaused => _paused;
+  ValueListenable<bool> get paused => _$paused;
 
-  /// Records that arrived while paused and pass the filter.
-  int get newCount => _newCount;
+  /// How many records arrived while paused and pass the filter.
+  ValueListenable<int> get newRecords => _$newRecords;
 
   /// Whether an export is on its way to the share sheet.
-  bool get isExporting => _$exporting;
+  ValueListenable<bool> get exporting => _$exporting;
+
+  /// What the list shows now.
+  JournalSnapshot get snapshot => _$view.value.snapshot;
+
+  /// The active filter.
+  JournalFilter get filter => _$view.value.filter;
+
+  /// [paused] now.
+  bool get isPaused => _$paused.value;
+
+  /// [newRecords] now.
+  int get newCount => _$newRecords.value;
+
+  /// [exporting] now.
+  bool get isExporting => _$exporting.value;
 
   /// Holds the list still; new records only raise [newCount].
   void pause() {
-    if (_paused) return;
-    _paused = true;
-    notifyListeners();
+    if (_$disposed) return;
+    _$paused.value = true;
   }
 
   /// Shows everything that arrived while paused.
   void resume() {
-    if (!_paused) return;
-    _paused = false;
-    _refresh();
+    if (_$disposed || !isPaused) return;
+    _$paused.value = false;
+    _show(filter);
   }
 
   /// Turns [level] on or off.
-  void toggleLevel(ChatEventLevel level) =>
-      _setFilter(_filter.toggleLevel(level));
+  void toggleLevel(ChatEventLevel level) => _show(filter.toggleLevel(level));
 
   /// Shows only [level], or every level when it is already the only one.
-  void soloLevel(ChatEventLevel level) => _setFilter(_filter.soloLevel(level));
+  void soloLevel(ChatEventLevel level) => _show(filter.soloLevel(level));
 
   /// Shows only [category], or every one when it is already the only one.
-  void soloCategory(String category) =>
-      _setFilter(_filter.soloCategory(category));
+  void soloCategory(String category) => _show(filter.soloCategory(category));
 
   /// Shows only the records whose [kind] is [id]; blank drops the id.
   void filterById(JournalIdKind kind, String id) =>
-      _setFilter(_filter.withId(kind, id));
+      _show(filter.withId(kind, id));
 
   /// Shares the records that pass the filter as a file.
   ///
@@ -111,12 +125,11 @@ final class JournalViewController with ChangeNotifier {
   /// second file (or, on some platforms, fail because a sheet is already
   /// up).
   Future<void> export({Rect? origin}) async {
-    if (_$exporting) return;
-    _$exporting = true;
-    notifyListeners();
+    if (_$disposed || isExporting) return;
+    _$exporting.value = true;
     // What passes the filter now, not the last refresh: the list may be
     // paused, or a refresh not yet due.
-    final records = JournalSnapshot.of(_journal.records, _filter).visible;
+    final records = _viewOf(_journal, filter).snapshot.visible;
     final exportedAt = _clock();
     try {
       final bytes = utf8.encode(
@@ -124,7 +137,7 @@ final class JournalViewController with ChangeNotifier {
           records,
           JournalExportHeader.ofThisProcess(
             exportedAt: exportedAt,
-            filter: _filter.toJson(),
+            filter: filter.toJson(),
             persistent: _journal.isPersistent,
           ),
         ),
@@ -150,14 +163,8 @@ final class JournalViewController with ChangeNotifier {
         stackTrace: stackTrace,
       );
     } finally {
-      _$exporting = false;
-      if (!_$disposed) notifyListeners();
+      if (!_$disposed) _$exporting.value = false;
     }
-  }
-
-  void _setFilter(JournalFilter filter) {
-    _filter = filter;
-    _refresh();
   }
 
   void _onJournalChanged() =>
@@ -165,21 +172,24 @@ final class JournalViewController with ChangeNotifier {
 
   void _onRefreshDue() {
     _$refresh = null;
-    if (!_paused) return _refresh();
-    final count = _countNew();
-    if (count == _newCount) return;
-    _newCount = count;
-    notifyListeners();
+    if (!isPaused) return _show(filter);
+    _$newRecords.value = _countNew();
   }
 
-  void _refresh() {
+  // Takes the journal as it is now, under [filter].
+  void _show(JournalFilter filter) {
+    if (_$disposed) return;
     _$refresh?.cancel();
     _$refresh = null;
-    _snapshot = JournalSnapshot.of(_journal.records, _filter);
     _$anchor = _journal.records.lastOrNull;
-    _newCount = 0;
-    notifyListeners();
+    _$view.value = _viewOf(_journal, filter);
+    _$newRecords.value = 0;
   }
+
+  static JournalView _viewOf(
+    DiagnosticsJournal journal,
+    JournalFilter filter,
+  ) => (filter: filter, snapshot: JournalSnapshot.of(journal.records, filter));
 
   /// Walks back from the newest record to [_$anchor]. When the anchor left
   /// the ring, every record counts as new.
@@ -189,16 +199,20 @@ final class JournalViewController with ChangeNotifier {
     for (var i = records.length - 1; i >= 0; i--) {
       final record = records[i];
       if (identical(record, _$anchor)) break;
-      if (_filter.accepts(record)) count++;
+      if (filter.accepts(record)) count++;
     }
     return count;
   }
 
-  @override
+  /// Stops following the journal. Idempotent.
   void dispose() {
+    if (_$disposed) return;
     _$disposed = true;
     _journal.removeListener(_onJournalChanged);
     _$refresh?.cancel();
-    super.dispose();
+    _$view.dispose();
+    _$paused.dispose();
+    _$newRecords.dispose();
+    _$exporting.dispose();
   }
 }

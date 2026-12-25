@@ -1,6 +1,6 @@
 import 'package:chat_outbox/chat_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/widget/delivery_mark_motion.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/delivery_mark_motion.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
@@ -9,26 +9,26 @@ import 'package:flutter/widgets.dart';
 // The appearance of a fresh outgoing row, the host's since it owns the row
 // (the outbox's `OutgoingAppearancePolicy` says how; this animates it):
 //
-// - `DemoRowAppearanceScope`, above the chat list: the list-wide slide of
-//   Android (every row moves up by the added height, `DemoListShift`), which
+// - `RowEntranceScope`, above the chat list: the list-wide slide of
+//   Android (every row moves up by the added height, `RowEntranceShift`), which
 //   it hands the list as its row slide (the list draws, hit-tests and keeps
 //   built every row the slide shows), where the list ends, and whether it
 //   shows its newest message.
-// - `DemoOutgoingRowAppearance`, around the user's own row: asks the outbox
-//   once how it appears, and runs it.
+// - `RowEntrance`, around the user's own row: asks its
+//   delivery once how it appears, and runs it.
 
 // --- Scope ------------------------------------------------------------------
 
 /// Where the rows of one chat list appear: put above the list, it owns the
-/// slide every row follows ([DemoListShift]), which [builder] passes to the
+/// slide every row follows ([RowEntranceShift]), which [builder] passes to the
 /// list as its `rowSlide`, and answers for the rows whether the list shows
 /// its newest message ([atBottom]) and where it is.
-class DemoRowAppearanceScope extends StatefulWidget {
+class RowEntranceScope extends StatefulWidget {
   /// The scope of the list [builder] builds; [atBottom] reads, as a row
   /// first builds, whether the list showed its newest message (a chat
   /// scroll controller's `isAtTail`, which reports the layout before the
   /// row's).
-  const DemoRowAppearanceScope({
+  const RowEntranceScope({
     required this.atBottom,
     required this.builder,
     super.key,
@@ -43,12 +43,12 @@ class DemoRowAppearanceScope extends StatefulWidget {
   builder;
 
   @override
-  State<DemoRowAppearanceScope> createState() => _DemoRowAppearanceScopeState();
+  State<RowEntranceScope> createState() => _RowEntranceScopeState();
 }
 
-class _DemoRowAppearanceScopeState extends State<DemoRowAppearanceScope>
+class _RowEntranceScopeState extends State<RowEntranceScope>
     with SingleTickerProviderStateMixin {
-  late final DemoListShift _shift = DemoListShift(vsync: this);
+  late final RowEntranceShift _shift = RowEntranceShift(vsync: this);
   final GlobalKey _list = GlobalKey();
 
   @override
@@ -74,9 +74,9 @@ class _DemoRowAppearanceScopeState extends State<DemoRowAppearanceScope>
 class _AppearanceScope extends InheritedWidget {
   const _AppearanceScope({required this.state, required super.child});
 
-  final _DemoRowAppearanceScopeState state;
+  final _RowEntranceScopeState state;
 
-  static _DemoRowAppearanceScopeState? of(BuildContext context) =>
+  static _RowEntranceScopeState? of(BuildContext context) =>
       context.getInheritedWidgetOfExactType<_AppearanceScope>()?.state;
 
   @override
@@ -96,10 +96,10 @@ class _AppearanceScope extends InheritedWidget {
 /// added in one frame (several messages sent at once) add up into one
 /// slide; a row added mid-slide starts it again from where the rows are
 /// drawn, plus its height. Its [value] is the list's row slide.
-final class DemoListShift extends ChangeNotifier
+final class RowEntranceShift extends ChangeNotifier
     implements ValueListenable<double> {
   /// A slide ticking on [vsync].
-  DemoListShift({required TickerProvider vsync}) {
+  RowEntranceShift({required TickerProvider vsync}) {
     _$controller = AnimationController(vsync: vsync)
       ..addListener(notifyListeners)
       ..addStatusListener(_onStatus);
@@ -115,9 +115,6 @@ final class DemoListShift extends ChangeNotifier
   double get value => _$controller.isAnimating
       ? _$from * (1 - _$curve.transform(_$controller.value))
       : 0;
-
-  /// Whether the rows are sliding.
-  bool get sliding => _$controller.isAnimating;
 
   /// Slides the rows up from [height] below their place as [form] says;
   /// [whenDone] runs once the rows are at rest.
@@ -154,26 +151,26 @@ final class DemoListShift extends ChangeNotifier
 
 // --- A fresh outgoing row ------------------------------------------------------
 
-/// The user's own row [messageId] of an [outbox] chat, appearing as its
-/// platform does when the outbox says it is fresh.
+/// The user's own row [messageId], appearing as its platform does when its
+/// [delivery] says it is fresh.
 ///
-/// It asks once, as it is first built (`DemoOutboxChat.appearanceAt`):
+/// It asks once, as it is first built ([MessageDelivery.entranceOf]):
 /// a slide starts from the row's first layout, so no frame shows the rows
 /// jump; a fade and scale of the bubble waits its delay by where the row
 /// ends; a flight (the media cells fly) or none leaves the row as it is.
-/// While it moves the row is [DemoRowEntering], which holds back the status
+/// While it moves the row is [RowEntering], which holds back the status
 /// motion the platform holds back meanwhile.
-class DemoOutgoingRowAppearance extends StatefulWidget {
-  /// The appearance of row [messageId] of [outbox]'s chat.
-  const DemoOutgoingRowAppearance({
-    required this.outbox,
+class RowEntrance extends StatefulWidget {
+  /// The appearance of row [messageId] of [delivery]'s chat.
+  const RowEntrance({
+    required this.delivery,
     required this.messageId,
     required this.child,
     super.key,
   });
 
-  /// The chat's outbox binding.
-  final DemoOutboxChat outbox;
+  /// How the chat's own messages are on their way.
+  final MessageDelivery delivery;
 
   /// The row.
   final int messageId;
@@ -193,11 +190,10 @@ class DemoOutgoingRowAppearance extends StatefulWidget {
       };
 
   @override
-  State<DemoOutgoingRowAppearance> createState() =>
-      _DemoOutgoingRowAppearanceState();
+  State<RowEntrance> createState() => _RowEntranceState();
 }
 
-class _DemoOutgoingRowAppearanceState extends State<DemoOutgoingRowAppearance>
+class _RowEntranceState extends State<RowEntrance>
     with SingleTickerProviderStateMixin {
   bool _asked = false;
   OutgoingAppearance? _appearance;
@@ -213,11 +209,11 @@ class _DemoOutgoingRowAppearanceState extends State<DemoOutgoingRowAppearance>
     _asked = true;
     final scope = _AppearanceScope.of(context);
     if (scope == null) return;
-    final appearance = widget.outbox.appearanceAt(
+    final appearance = widget.delivery.entranceOf(
       widget.messageId,
       atBottom: scope.widget.atBottom(),
       reduceMotion: MediaQuery.maybeDisableAnimationsOf(context) ?? false,
-      policy: DemoOutgoingMotion.appearanceOf(context),
+      policy: OutgoingMotion.appearanceOf(context),
     );
     _appearance = appearance;
     switch (appearance) {
@@ -295,7 +291,7 @@ class _DemoOutgoingRowAppearanceState extends State<DemoOutgoingRowAppearance>
   }
 
   @override
-  Widget build(BuildContext context) => DemoRowEntering(
+  Widget build(BuildContext context) => RowEntering(
     entering: _entering,
     child: _BubbleAppearance(
       opacity: _opacity,
@@ -359,23 +355,19 @@ class _RenderFirstLayout extends RenderProxyBox {
 
 /// Whether the row below is still appearing: its time pill holds back the
 /// status motion the platform suppresses meanwhile.
-class DemoRowEntering extends InheritedWidget {
+class RowEntering extends InheritedWidget {
   /// Marks the row of [child] as [entering] or not.
-  const DemoRowEntering({
-    required this.entering,
-    required super.child,
-    super.key,
-  });
+  const RowEntering({required this.entering, required super.child, super.key});
 
   /// Whether the row is appearing.
   final bool entering;
 
   /// Whether the row of [context] is appearing; false outside any row.
   static bool of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<DemoRowEntering>()?.entering ??
+      context.dependOnInheritedWidgetOfExactType<RowEntering>()?.entering ??
       false;
 
   @override
-  bool updateShouldNotify(DemoRowEntering oldWidget) =>
+  bool updateShouldNotify(RowEntering oldWidget) =>
       entering != oldWidget.entering;
 }

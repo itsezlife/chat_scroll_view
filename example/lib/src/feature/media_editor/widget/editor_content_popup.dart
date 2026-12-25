@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/feature/composer/widget/floating_panel.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/widget/editor_content_pages.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeTextRoot;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -17,7 +17,7 @@ import 'package:panel_shell/panel_shell.dart';
 /// it. Under it nothing hears a key or a press.
 class EditorContentPopup extends StatefulWidget {
   const EditorContentPopup._({
-    required this.dependencies,
+    required this.content,
     required this.kind,
     required this.anchor,
     required this.onDone,
@@ -25,7 +25,7 @@ class EditorContentPopup extends StatefulWidget {
   });
 
   /// The app's content.
-  final Dependencies dependencies;
+  final PanelContent content;
 
   /// What was asked for.
   final EditContentKind kind;
@@ -42,7 +42,7 @@ class EditorContentPopup extends StatefulWidget {
   /// Opens it over [context]; completes with what was picked, or with null.
   static Future<ContentPicked?> show(
     BuildContext context, {
-    required Dependencies dependencies,
+    required PanelContent content,
     required EditContentKind kind,
     required Rect anchor,
   }) {
@@ -59,7 +59,7 @@ class EditorContentPopup extends StatefulWidget {
       transitionDuration: Duration.zero,
       pageBuilder: (context, _, _) => ChromeTextRoot(
         child: EditorContentPopup._(
-          dependencies: dependencies,
+          content: content,
           kind: kind,
           anchor: anchor,
           onDone: done,
@@ -88,7 +88,7 @@ class _EditorContentPopupState extends State<EditorContentPopup> {
 
   FloatingPanel _open() {
     final pages = EditorContentPages(
-      dependencies: widget.dependencies,
+      content: widget.content,
       kind: widget.kind,
       view: View.of(context),
       onPicked: _pick,
@@ -121,7 +121,7 @@ class _EditorContentPopupState extends State<EditorContentPopup> {
   }
 
   void _escape() {
-    widget.dependencies.previews.dismiss();
+    widget.content.emoji.previews.dismiss();
     _panel?.back();
   }
 

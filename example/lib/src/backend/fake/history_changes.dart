@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/outgoing_payload.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
 import 'package:collection/collection.dart' show DeepCollectionEquality;
 import 'package:content_assets/content_assets.dart' show MediaKeyContent;
 import 'package:content_model/content_model.dart';
@@ -26,7 +26,7 @@ sealed class HistoryChange {
   /// The message was edited at [editedAt]: its text is [body] (null keeps
   /// the shipped one), the media items [removedItems] (by their
   /// `MediaItemId` string form) are out of it, and each of [media] (by the
-  /// same form, as the client sent it: `DemoOutgoingItemCodec`'s form) is in
+  /// same form, as the client sent it: `OutgoingMediaItemCodec`'s form) is in
   /// the place of the item of its id, or at the end when there is none.
   const factory HistoryChange.revised({
     required DateTime editedAt,
@@ -307,7 +307,7 @@ final class HistoryChanges {
       switch ((_$changes[message.id], message)) {
         (null, _) => message,
         (HistoryChange$Deleted(), _) => null,
-        (final HistoryChange$Revised change, final UserChatMessage message) =>
+        (final HistoryChange$Revised change, final ChatMessage$User message) =>
           _revised(message, change),
         (HistoryChange$Revised(), _) => message,
       };
@@ -315,7 +315,7 @@ final class HistoryChanges {
   // An item the codec cannot read leaves the shipped one.
   static MediaItem? _itemOf(String id, Map<String, Object?> stored) {
     try {
-      final item = const DemoOutgoingItemCodec().decode(stored);
+      final item = const OutgoingMediaItemCodec().decode(stored);
       return switch ((MediaItemId.tryParse(id), item.mediaKey.contentKey)) {
         (final id?, final key?) => item.toMediaItem(id: id, localKey: key),
         _ => null,
@@ -325,8 +325,8 @@ final class HistoryChanges {
     }
   }
 
-  static UserChatMessage _revised(
-    UserChatMessage message,
+  static ChatMessage$User _revised(
+    ChatMessage$User message,
     HistoryChange$Revised change,
   ) {
     final HistoryChange$Revised(:body, :removedItems) = change;
@@ -343,9 +343,10 @@ final class HistoryChanges {
         if (!shipped.contains(key)) value,
     ];
     return switch (body) {
-      final body? => UserChatMessage(
+      final body? => ChatMessage$User(
         id: message.id,
         sender: message.sender,
+        senderId: message.senderId,
         createdAt: message.createdAt,
         updatedAt: editedAt,
         content: body,
@@ -353,9 +354,10 @@ final class HistoryChanges {
         media: media,
         payload: message.payload,
       ),
-      null => UserChatMessage.preParsed(
+      null => ChatMessage$User.preParsed(
         id: message.id,
         sender: message.sender,
+        senderId: message.senderId,
         createdAt: message.createdAt,
         updatedAt: editedAt,
         body: message.body,

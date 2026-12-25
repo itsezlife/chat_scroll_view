@@ -1,6 +1,6 @@
 /// The glyph-support probe wired to the baked atlas, over several launches.
 ///
-/// **Seam:** the composition a host writes (`wireEmojiGlyphProbe`) with the
+/// **Seam:** the composition a host writes (`EmojiGlyphProbe.wire`) with the
 /// real `GlyphAtlas` (persistent, paced by a fake frame source) and the real
 /// `MissingGlyphProbe`; the system is a documented fake rasteriser that draws a
 /// missing-glyph box (an outline) for the glyphs it "has no art for" and a
@@ -70,7 +70,7 @@ final class _Launch {
     required FakeGlyphCacheStore cache,
     List<String> glyphs = _glyphs,
     String? osVersion,
-  }) : wiring = wireEmojiGlyphProbe(
+  }) : wiring = EmojiGlyphProbe.wire(
          glyphs: glyphs,
          store: store,
          sentinelPixelsOf: system.sentinelPixels,

@@ -320,7 +320,7 @@ to it.
 | Policy | `DeliveryMark.of(status, chat:, isRead:)` in `chat_outbox`, with `DeliveryChat` (`peer`, `group`, `self`, `bot`, `channel`): `none`, `clock`, `sent`, `read`, `failed`. It takes no message kind. |
 | Rules | Sending: `clock` in every chat. Failed: `failed`. Cancelled: `none`. Sent: `read` once `isRead` in a `peer` or `group` chat, else `sent`; `read` at once in `self` (Android and desktop force it; iOS leaves it to the server's read point) and `bot`; `none` on a channel post (views stand there). |
 | Host | `isRead` is the server's read point, owned by the host; a message the chat holds from the server is `sent`. Scheduled messages (one check, never read) are out of scope until the chat has them. |
-| Demo | The example's chat kinds map to `DeliveryChat` (a Saved Messages chat added); its server reads what the user sent after `DemoChatServer.peerReadDelay`. Before, an emoji-only, sticker or GIF message always showed two checks and every other message one. |
+| Demo | The example's chat kinds map to `DeliveryChat` (a Saved Messages chat added); its server reads what the user sent after `ChatServer$Fake.peerReadDelay`. Before, an emoji-only, sticker or GIF message always showed two checks and every other message one. |
 
 ## Amendment (2026-12-01, proposed): a send the network loses keeps sending
 
@@ -351,7 +351,7 @@ amendment of the same date (`PublishOutcome.unreachable`, the
 | Order | Chats publish without an ordering group (amendment of 2026-11-30), so the engine's holds alone would let a later text overtake a message backing off. The chat publisher keeps, per chat, the messages it saw held in the order held; a later message of the chat waits in the publisher, with no sender call, until each held one is sent, failed or gone (`OutboxProjection.nextChange`). Offline every message of the chat is held and released together, in order. Three texts sent offline reach the server 1, 2, 3, once each. |
 | Restart | The hold is the run's; the job is journaled as any job, so a restart reads the message back as sending (`pendingFor`) and publishes again at once with the same client message id. |
 | Fake | `FakeOutboxTransfers` holds a job answered `unreachable` `paused(awaitingRetry)` until the test moves it. |
-| Example (O3) | The backend chat sends through the outbox like the demo chats: the screen binds every source to its `DemoOutboxChat`; a chat bound to `BackendChatDataSource` numbers its rows as the backend does (`SequentialServerIds`) and its sender calls `BackendChatDataSource.publish(content, clientMessageId)`, which maps the backend's error slugs (transient `internal_error`, `service_unavailable`, `database_error`, `rate_limited` with `retry_after_ms`, a timeout, the client's transport errors) to unreachable and every other slug to a rejection. The realtime echo of a message still on its way is not inserted (`isPendingSend`); once sent it upserts in place. The direct `sendMessage` path is gone. The backend keeps no edit or delete yet: those stay local to the client, as before. Attach-sheet media in a backend chat still go as texts (the backend takes text alone). |
+| Example (O3) | The backend chat sends through the outbox like the demo chats: the screen binds every source to its `OutboxChat`; the chat's history (`ChatHistory`) reads the backend's rows at the backend's ids (`SequentialServerIds`) and the backend's sender (`AccountBackend.messages`) maps the backend's error slugs (transient `internal_error`, `service_unavailable`, `database_error`, `rate_limited` with `retry_after_ms`, a timeout, the client's transport errors) to unreachable and every other slug to a rejection. The realtime echo of a message still on its way is not inserted (`isPendingSend`); once sent it upserts in place. The direct `sendMessage` path is gone. The backend keeps no edit or delete yet: those stay local to the client, as before. Attach-sheet media in a backend chat still go as texts (the backend takes text alone). |
 | Backend | `send_message` takes `client_message_id` (1–64 characters) and answers a repeat with the message stored the first time; migration `20261201000000_message_client_id.sql` adds `messages.client_message_id` and the partial unique index `messages_client_message_id_key` on `(chat_id, sender_id, client_message_id)`, which also settles two racing attempts (the loser reads the winner's row). Documented in `example/supabase/README.md`; not applied to any hosted project by this change. |
 
 **Not taken.** A quick-ack check before the server's answer (Android and
@@ -381,7 +381,7 @@ only, so a failure after a restart has nothing to revert to.
 
 **State × trigger** (one policy, `ChatEdits`; table test
 `packages/chat_outbox/test/edits/chat_edits_test.dart`, the demo's
-`example/test/feature/outbox/controller/demo_pending_edits_test.dart`):
+`example/test/feature/outbox/controller/pending_edits_test.dart`):
 
 | The message | Trigger | Effect |
 | --- | --- | --- |
@@ -414,7 +414,7 @@ only, so a failure after a restart has nothing to revert to.
 | Fold | `ChatOutbox.rewrite` replaces a job's payload only while no sender call carried it: after a call the server may hold the old payload under the client message id and would answer a later call with it. mpx ADR 0012 amendment of the same date widens `setPayload` to any job before its first call. |
 | Message cache (O7, ADR 051) | A row under a pending edit shows what the server does not hold: `CachedChatHistory.showsUnconfirmed` keeps the chat's own update of it out of the cache, so the cache keeps the confirmed version a refusal or a cancel goes back to; on `applied` the host hands the row to `rememberMessages`. Server fetches and refreshes are written as before (the host shows the pending edit over the refetched row). `ChatDataSource.holdRow` is not it: it is the provisional tail's and ignores a confirmed row. |
 | Mark | `DeliveryMark.of(editPending: true)` is the clock for a sent message, in every chat (spec rule 3; desktop and web show none in the reference). |
-| Example | Edit any sent message (a deliberate deviation); a message not sent yet (sending, uploading, publishing or failed) is not editable on any platform (user decision 2026-12-01: the example never reaches `ChatOutbox.rewrite`, which stays a capability of the package). The in-process server answers after `DemoOutbox.editLatency` (700 ms) and not at all while the debug panel cuts the network (sends too); its script `rejectEdit` refuses the next edit. The backend chat edits through `edit_message` (migration `20261202000000_message_edit_id.sql`, `last_edit_id`; not applied). Removing one item of an album stays a direct change: the reference removes an album item as a delete of its message, O5's ground. |
+| Example | Edit any sent message (a deliberate deviation); a message not sent yet (sending, uploading, publishing or failed) is not editable on any platform (user decision 2026-12-01: the example never reaches `ChatOutbox.rewrite`, which stays a capability of the package). The in-process server answers after `AppOutbox.editLatency` (700 ms) and not at all while the debug panel cuts the network (sends too); its script `rejectEdit` refuses the next edit. The backend chat edits through `edit_message` (migration `20261202000000_message_edit_id.sql`, `last_edit_id`; not applied). Removing one item of an album stays a direct change: the reference removes an album item as a delete of its message, O5's ground. |
 | Diagnostics | `rewritten`, `editQueued`, `editAttempt`, `editApplied`, `editRejected`, `editUnreachable`, `editCancelled`, `editDropped`, `editsRestored`, `editRecordUnreadable`; none carries the edit or its base. The spec has no Diagnostics row for O4. |
 | For O5 | The record's `kind`, the per-target ordering group and the coalescing (a queued action of a target replaced, one in its call queued behind) are the pending action log O5 needs; deletes, reactions and read marks join as kinds with their own publishers. |
 
@@ -441,7 +441,7 @@ highest id (`MessagesController.java:14840-14858`,
 **Kind × trigger** (one policy, `ChatActionPolicy`; table tests
 `packages/chat_outbox/test/actions/chat_action_policy_test.dart` and
 `chat_actions_test.dart` over the real engine; the demo's
-`example/test/feature/outbox/controller/demo_action_log_test.dart`):
+`example/test/feature/outbox/controller/action_log_test.dart`):
 
 | Kind (target) | Online | Offline | Restart | Server refuses | Newer one of the kind and target |
 | --- | --- | --- | --- | --- | --- |
@@ -484,7 +484,7 @@ when confirmed.
 
 **One policy, `OutgoingClock`** (`chat_outbox`, pure; table test
 `packages/chat_outbox/test/send/outgoing_clock_test.dart`; the demo's
-`example/test/feature/outbox/controller/demo_outgoing_time_test.dart`):
+`example/test/feature/outbox/controller/outgoing_time_test.dart`):
 
 | Clock | Heard | `now()` |
 | --- | --- | --- |
@@ -505,7 +505,7 @@ when confirmed.
 | Home | `chat_outbox`, host-fed: the host owns one clock per app, feeds it the answers and dates it sees, stamps its payload, and dates the confirmed row. The outbox only carries `serverDate` from the sender's answer to `onSent`; it never dates a row (the row and its time are the host's model). |
 | Offset learning | Only the first answer may lower the clock (a device ahead of the server); after it, monotonic time plus valid lower bounds (no server date is after the server's now), so a replay's old date cannot drag it back. A real resync after a long sleep is the next raise. |
 | Retry | Keeps the stamp (Android re-dates a retry unless `resendAsIs`; not ported: the row's place does not move on a retry here). |
-| Example | `DemoOutbox(clock:)`; the payload's `sentAt` (codec key `at`, optional, v1 unchanged); both senders (in-process server, backend `send_message`) answer `serverDate` and teach the clock; `_stamp` feeds the tip row's date before stamping. |
+| Example | `AppOutbox(clock:)`; the payload's `sentAt` (codec key `at`, optional, v1 unchanged); both senders (in-process server, backend `send_message`) answer `serverDate` and teach the clock; `_stamp` feeds the tip row's date before stamping. |
 
 ## Amendment (2026-12-02, proposed): pending work keeps the app running
 
@@ -549,7 +549,7 @@ there.
 | Its answer, not an accept | Read for nothing more. |
 | Its answer, an accept | The server holds a copy the user cancelled: `onStoredAfterCancel` hands the host `OutgoingStoredAfterCancel` (the message, the server id). The host deletes it for everyone and keeps it out of the chat if its own delivery brings it first. Op `storedAfterCancel`. Nothing returns to the tail. |
 | The accept came, the job not completed | Too late, as before (`tooLate`). |
-| Example | `DemoOutbox` puts a delete of the copy in the action log and hides its row while the delete is pending, so a held answer leaves no row and no duplicate. |
+| Example | `AppOutbox` puts a delete of the copy in the action log and hides its row while the delete is pending, so a held answer leaves no row and no duplicate. |
 
 ## Amendment (2026-12-24, proposed): edits that carry media
 
@@ -604,3 +604,29 @@ three times).
 - **"Send as new" owns its file**: the message's file is copied before the send,
   so what ends with the original message, or with its edit, does not take it. It
   is kept through a failed send and goes with the new message.
+
+## Amendment (2026-12-25, proposed): each backend's own senders
+
+Replaces the row *Example (O3)* of the amendment of 2026-12-01, and what
+earlier amendments say the example's outbox sends through.
+
+| Case | Decision |
+| --- | --- |
+| Senders | Each backend brings its three senders and its `OutboxNumbering` as one bundle member (`AccountMessages`). The outbox registers them as they are and asks neither which server is behind them nor what kind of source a chat has. |
+| Around the message sender | The outbox alone dates its rows, so it wraps the sender: it adds the previews made since the send and teaches the outgoing clock from the answer's `serverDate`. A backend's sender knows no clock. |
+| Failures | The backend's sender reads its own: what may pass (a timeout, no connection, a transient slug, a cut network) is unreachable, anything else a rejection with its code. |
+| Media on a server that takes text alone | Denied by that server's sender, by the first item's kind. The chat shows the denial and the row stays failed. It is no longer sent as text. |
+| A read mark | An action of the log on every backend. Whether a read came from another device is the outbox's to know, as it sent this device's marks. |
+| What the server says of an open chat beside its messages | `AccountMessages.openChat`: deliveries and the peers' read point where no account sync runs, kept deletes, an item taken out. None for a server whose source and sync hear it. |
+| The in-process server | Still `OutboxNumbering.local`: its messages are placed by the outbox, read through `OutboxHistory`. |
+
+## Amendment (2026-12-25, proposed): the example on the binding
+
+| Case | Decision |
+| --- | --- |
+| The per-chat duties | `OutboxChatBinding` does them. The example's `AppOutbox` composes the outbox, the edits, the actions and the clock, and hands each engine callback to the chat's binding; one of a chat not opened this run is ignored. `OutboxChat` keeps the chat's source for the app's run and adds what is the app's: words and picked items as messages, and what the open chat's server is told. |
+| What an open screen hears | Typed listeners on the binding, taken away when the screen goes; `sendInTurn`'s `atBottom` answers null once no list is open. |
+| The kind of chat | `OutboxChatBinding.delivery` is set at each open, since the binding outlives the screen. |
+| A delivery outside account sync | Placed as it comes, or after a restore still under way. |
+| The rows and the message menu | Read `MessageDelivery`, never the outbox. |
+| The chat list and the presence line | Read `UnsentMessages`, one object the outbox's statuses feed. |

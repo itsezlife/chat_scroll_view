@@ -293,5 +293,5 @@ them in one). Dimming a denied Edit entry with a reason (no platform does).
   (amendment). `chat_composer`, `attach_sheet`, `message_media` and
   `chat_outbox` depend on it; `attach_model` does not.
 - `chat_composer` gains a default panel per `writeAccess` replacement.
-- The root package's selection facade gains `canCopy(messageId)`; `panel_shell` gains page availability; `attach_model`'s `AttachLimits` gains `albumSize`. None of them depends on `chat_capabilities`.
+- The root package's selection facade gains `canCopy(messageId)`; `panel_shell` gains page availability; `attach_model`'s `AttachLimits` gains `albumSize`. None of them depends on `chat_capabilities` for it. `chat_ui` does since 2026-12-25, for the message menu's policy (ADR 020).
 - A new Chat Capabilities glossary and a context map row.

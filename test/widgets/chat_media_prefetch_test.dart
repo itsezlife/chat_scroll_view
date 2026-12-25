@@ -26,7 +26,7 @@ class _LoadedSource extends ChatDataSource {
   _LoadedSource() {
     upsertMessages([
       for (var i = 0; i < _count; i++)
-        UserChatMessage(
+        ChatMessage$User(
           id: i,
           sender: 'User',
           createdAt: DateTime(2026),

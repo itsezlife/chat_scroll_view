@@ -1,6 +1,6 @@
 /// The attach button spammed opens one sheet.
 ///
-/// **Seam:** [ChatAttach.open] over the app's test dependencies under the app's
+/// **Seam:** [ChatAttach.open] over [TestComposer]'s groups under the app's
 /// chrome.
 library;
 
@@ -9,13 +9,18 @@ import 'package:bulletins/bulletins.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatPreImeBackBinding;
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/widget/attach_surfaces_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/test_dependencies.dart';
+import '../../../support/attach_underlay_fake.dart';
+import '../../../support/chat_actions_fake.dart';
+import '../../../support/test_composer.dart';
+import '../../../support/test_l10n.dart';
 
 void main() {
   testWidgets('the attach button tapped again while its sheet opens or is '
@@ -45,7 +50,7 @@ void main() {
       if (!absent) reported?.call(details);
     };
     addTearDown(() => FlutterError.onError = reported);
-    final dependencies = (await tester.runAsync(createTestDependencies))!;
+    final dependencies = (await tester.runAsync(TestComposer.open))!;
     addTearDown(dependencies.dispose);
     final bulletins = BulletinController(
       policy: const BulletinPolicy.android(),
@@ -61,8 +66,10 @@ void main() {
     late BuildContext home;
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) =>
-            AppChrome(dependencies: dependencies, child: child!),
+            AppChrome(dependencies: dependencies.chrome, child: child!),
         home: Scaffold(
           body: Builder(
             builder: (context) {
@@ -74,11 +81,14 @@ void main() {
       ),
     );
     final attach = ChatAttach(
-      dependencies: dependencies,
+      dependencies: dependencies.attach,
+      surfaces: AttachSurfaces$Screen(dependencies.editor),
       drops: () => null,
       composer: composer,
+      l10n: () => TestL10n.en,
       bulletins: BulletinSurfaces()..register(bulletins),
-      send: (_) async {},
+      actions: ChatActions$Fake(),
+      underlay: AttachUnderlay$Fake(),
     );
     final opens = [for (var i = 0; i < 4; i++) attach.open(home)];
     // The open's own async steps run in real time: wait for the sheet,

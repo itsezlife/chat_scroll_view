@@ -4,10 +4,10 @@ import 'dart:ui' show FlutterView;
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/common/widget/listen_value_builder.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/ime_sample_feed.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/widget/emoji_panel_page.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/emoji_panel_page.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/data/editor_sheet_preferences.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/model/editor_text_emoji.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeTextRoot;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
@@ -23,15 +23,15 @@ import 'package:panel_shell/panel_shell.dart';
 /// An emoji of the chat goes into the text by its content key and moves there;
 /// any other is typed as it is. The panel's parts are made as it first opens.
 final class EditorEmojiPanel implements EditorTextEmoji {
-  /// The panel over [dependencies]; [keyboard] is the platform's soft
+  /// The panel over [content]; [keyboard] is the platform's soft
   /// keyboard.
   EditorEmojiPanel(
-    this.dependencies, {
+    this.content, {
     SoftKeyboardPort keyboard = const PlatformSoftKeyboard(),
   }) : _keyboard = keyboard;
 
-  /// The app's dependencies: the emoji, the recents, the keyboard's heights.
-  final Dependencies dependencies;
+  /// What the chat's panel lists: the emoji, the recents, the keyboard's heights.
+  final PanelContent content;
 
   final SoftKeyboardPort _keyboard;
   final ValueNotifier<bool> _isOpen = ValueNotifier(false);
@@ -67,7 +67,7 @@ final class EditorEmojiPanel implements EditorTextEmoji {
   void close({required bool toKeyboard}) {
     final parts = _parts.value;
     if (_isDisposed || parts == null) return;
-    dependencies.previews.dismiss();
+    content.emoji.previews.dismiss();
     if (toKeyboard) {
       parts.dock.handOffToKeyboard();
     } else if (!parts.dock.backDuringHandOff()) {
@@ -89,7 +89,7 @@ final class EditorEmojiPanel implements EditorTextEmoji {
   void _onEvent(PanelEvent event) {
     final text = _text;
     if (_isDisposed || text == null) return;
-    if (EditorTextEmoji.type(event, text, recents: dependencies.recents)) {
+    if (EditorTextEmoji.type(event, text, recents: content.recents)) {
       unawaited(HapticFeedback.selectionClick());
     }
   }
@@ -120,25 +120,25 @@ final class EditorEmojiPanel implements EditorTextEmoji {
 /// emoji page alone.
 final class _PanelParts {
   factory _PanelParts(EditorEmojiPanel panel, FlutterView view) {
-    final dependencies = panel.dependencies;
+    final content = panel.content;
     final ime = ImeInput();
     final window = ValueNotifier(panel._window);
     final slot = KeyboardReplacementStrategy(
       ime: ime,
-      heights: dependencies.keyboardHeights,
+      heights: content.keyboardHeights,
       window: window,
     );
     final frames = SchedulerBakeFrameSource(view: view);
     final shell = PanelShellController(
       pages: [
         EmojiPanelPage.of(
-          dependencies: dependencies,
+          content: content.emoji,
           frames: frames,
           // Over a raised keyboard it is on screen at once.
           deferChrome: () => !slot.keyboardIsUp,
         ),
       ],
-      preferences: EditorSheetPreferences(dependencies.preferences),
+      preferences: EditorSheetPreferences(content.emoji.preferences),
     );
     return _PanelParts._(
       panel: panel,

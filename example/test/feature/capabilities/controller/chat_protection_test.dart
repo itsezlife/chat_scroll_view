@@ -1,18 +1,26 @@
 /// Protection turns on live: the copy hook, the rows it takes away, the
 /// selection on each platform, the capture block, and the denied copy.
 ///
-/// **Seam:** [ChatProtectionHost] over a capabilities listenable, a real
+/// **Seam:** [ChatProtectionBinding] over a capabilities listenable, a real
 /// [ChatSelectionController] and a [RecordingCapabilityFeedback]; the menus
-/// through [MessageMenuPolicy] and a presented [MessageMenu].
+/// through [MessageMenuPolicy] and a presented [MessageMenuSession].
 library;
 
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_capabilities/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_protection.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_policy.dart';
+import 'package:chat_ui/chat_ui.dart'
+    show
+        MessageMenuContent,
+        MessageMenuEntry,
+        MessageMenuPolicy,
+        MessageMenuQuery,
+        MessageMenuSubject;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -21,11 +29,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:listen/listen.dart' as listen;
 
+import '../../../support/chat_actions_fake.dart';
+import '../../../support/menu_surfaces.dart';
+
 class _Source extends ChatDataSource {
   _Source() {
     upsertMessages(<IChatMessage>[
       for (final id in [1, 2, 3])
-        UserChatMessage(
+        ChatMessage$User(
           id: id,
           sender: 'User',
           createdAt: DateTime(2026),
@@ -41,6 +52,17 @@ class _Source extends ChatDataSource {
     required int fromId,
     required int toId,
   }) async => const <IChatMessage>[];
+}
+
+/// Commands of a chat under [host]'s protection.
+final class _Protected extends ChatActions$Fake {
+  _Protected(this.host);
+
+  final ChatProtectionBinding host;
+
+  @override
+  ProtectionFlags protectionOf(Iterable<int> messageIds) =>
+      host.flagsOfAll(messageIds);
 }
 
 void main() {
@@ -62,11 +84,11 @@ void main() {
     secureCalls = [];
   });
 
-  (ChatProtectionHost, ChatSelectionController) protect({
+  (ChatProtectionBinding, ChatSelectionController) protect({
     ChatSelectionPolicy policy = const ChatSelectionPolicy.mobile(),
     bool applies = true,
   }) {
-    late final ChatProtectionHost host;
+    late final ChatProtectionBinding host;
     final selection = ChatSelectionController(
       policy: policy,
       chatId: 'chat-1',
@@ -76,8 +98,8 @@ void main() {
         }
       },
     );
-    host = ChatProtectionHost(
-      chatId: 'chat-1',
+    host = ChatProtectionBinding(
+      chatId: const ChatId('chat-1'),
       capabilities: capabilities,
       feedback: feedback,
       selection: selection,
@@ -156,17 +178,19 @@ void main() {
       tester,
     ) async {
       final (host, selection) = protect();
-      final menu = MessageMenu(
+      final menu = MessageMenuSession(
         dataSource: source,
         selection: selection,
-        actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
-        clipboard: FakeRichClipboard(),
-        protectionOf: host.flagsOfAll,
+        actions: _Protected(host),
+        onOutcome: (_) {},
+        surfaces: MenuSurfaces(),
       );
       await tester.pumpWidget(
         ChromeThemeScope(
           palette: const ChromePalette.dark(),
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
               body: Builder(
                 builder: (context) => TextButton(
@@ -231,7 +255,7 @@ void main() {
 
       expect(
         feedback.denials.single.reason,
-        const DenialReason.other(ChatProtectionHost.protectedMessageTag),
+        const DenialReason.other(ChatProtectionBinding.protectedMessageTag),
       );
     });
   });

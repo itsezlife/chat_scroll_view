@@ -1,8 +1,9 @@
 import 'dart:async';
 
-import 'package:chat_scroll_view_example/src/feature/media_editor/data/demo_pictures.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/controller/app_pictures.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/data/kept_edits.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/widget/editor_surfaces_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_rows.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatAvatar;
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -12,7 +13,14 @@ import 'package:flutter/widgets.dart';
 /// picture and the chats' background, each changed from the menu of its row.
 class PicturesSettingsSections extends StatelessWidget {
   /// The sections over [pictures].
-  const PicturesSettingsSections({required this.pictures, super.key});
+  const PicturesSettingsSections({
+    required this.pictures,
+    required this.name,
+    super.key,
+  });
+
+  /// The user's name.
+  final String name;
 
   /// Key of the profile picture's row, which opens its menu.
   static const ValueKey<String> avatarKey = ValueKey('settings-avatar');
@@ -27,22 +35,29 @@ class PicturesSettingsSections extends StatelessWidget {
   static const double avatarSize = 40;
 
   /// What is kept, and how it is made.
-  final DemoPictures pictures;
+  final AppPictures pictures;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<KeptEditsRecord>(
     valueListenable: pictures.kept,
-    builder: (context, kept, _) => Column(
+    builder: (context, kept, _) => _sections(context, kept),
+  );
+
+  Widget _sections(BuildContext context, KeptEditsRecord kept) {
+    final l10n = context.l10n;
+    final surfaces = EditorSurfaces$Screen(pictures.editor);
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SettingsSection(
-          title: 'Профиль',
+          title: l10n.settingsProfileSection,
           rows: [
             _MenuRow(
               rowKey: avatarKey,
-              title: DemoOutbox.defaultSender,
-              detail: 'Фото профиля',
+              title: name,
+              detail: l10n.settingsAvatar,
               leading: _Avatar(
+                name: name,
                 image: switch (kept.avatar) {
                   final avatar? => pictures.imageOf(avatar),
                   null => null,
@@ -52,21 +67,28 @@ class PicturesSettingsSections extends StatelessWidget {
                 ChromeMenuEntry.action(
                   id: 'edit',
                   icon: const ChromeIcon(ChromeIconId.image),
-                  label: 'Выбрать фото',
-                  onSelected: () => unawaited(pictures.changeAvatar(context)),
+                  label: l10n.settingsPickPhoto,
+                  onSelected: () => unawaited(
+                    pictures.changeAvatar(context, surfaces: surfaces),
+                  ),
                 ),
                 ChromeMenuEntry.action(
                   id: 'crop',
                   icon: const ChromeIcon(ChromeIconId.enlarge),
-                  label: 'Только обрезать',
-                  onSelected: () =>
-                      unawaited(pictures.changeAvatar(context, cropOnly: true)),
+                  label: l10n.settingsCropOnly,
+                  onSelected: () => unawaited(
+                    pictures.changeAvatar(
+                      context,
+                      surfaces: surfaces,
+                      cropOnly: true,
+                    ),
+                  ),
                 ),
                 if (kept.avatar != null)
                   ChromeMenuEntry.action(
                     id: 'remove',
                     icon: const ChromeIcon(ChromeIconId.delete),
-                    label: 'Удалить фото',
+                    label: l10n.settingsRemovePhoto,
                     destructive: true,
                     onSelected: () => unawaited(pictures.removeAvatar(context)),
                   ),
@@ -75,25 +97,28 @@ class PicturesSettingsSections extends StatelessWidget {
           ],
         ),
         SettingsSection(
-          title: 'Оформление',
+          title: l10n.settingsAppearanceSection,
           rows: [
             _MenuRow(
               rowKey: wallpaperKey,
-              title: 'Фон чатов',
-              detail: kept.wallpaper == null ? 'Стандартный' : 'Своё фото',
+              title: l10n.settingsWallpaper,
+              detail: kept.wallpaper == null
+                  ? l10n.settingsWallpaperDefault
+                  : l10n.settingsWallpaperOwn,
               entries: () => [
                 ChromeMenuEntry.action(
                   id: 'edit',
                   icon: const ChromeIcon(ChromeIconId.image),
-                  label: 'Выбрать фото',
-                  onSelected: () =>
-                      unawaited(pictures.changeWallpaper(context)),
+                  label: l10n.settingsPickPhoto,
+                  onSelected: () => unawaited(
+                    pictures.changeWallpaper(context, surfaces: surfaces),
+                  ),
                 ),
                 if (kept.wallpaper != null)
                   ChromeMenuEntry.action(
                     id: 'reset',
                     icon: const ChromeIcon(ChromeIconId.retry),
-                    label: 'Вернуть стандартный',
+                    label: l10n.settingsWallpaperReset,
                     onSelected: () =>
                         unawaited(pictures.resetWallpaper(context)),
                   ),
@@ -102,8 +127,8 @@ class PicturesSettingsSections extends StatelessWidget {
           ],
         ),
       ],
-    ),
-  );
+    );
+  }
 }
 
 /// A settings row whose tap opens a menu under it.
@@ -142,7 +167,9 @@ class _MenuRow extends StatelessWidget {
 
 /// The user's picture in its circle, over their initials.
 class _Avatar extends StatelessWidget {
-  const _Avatar({required this.image});
+  const _Avatar({required this.name, required this.image});
+
+  final String name;
 
   final ImageProvider? image;
 
@@ -155,9 +182,9 @@ class _Avatar extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          const ChatAvatar(
-            chat: DemoOutbox.defaultSender,
-            title: DemoOutbox.defaultSender,
+          ChatAvatar(
+            chat: name,
+            title: name,
             size: size,
             textSize: 16,
             saved: false,

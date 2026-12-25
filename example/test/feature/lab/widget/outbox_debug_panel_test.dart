@@ -1,14 +1,19 @@
 import 'package:chat_outbox/testing.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/upload_transport.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_view.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/widget/diagnostics_page.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/outbox_debug_actions.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/widget/demo_server_script_sheet.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_server_script_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/outbox_debug_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/testing.dart';
@@ -16,30 +21,36 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
+import '../../../support/test_outbox.dart';
+
 void main() {
-  const chat = 'c1';
+  const chat = ChatId('c1');
   const secret = 'meet me at the usual place';
   const url = 'https://example.com/private/path';
 
   late RecordingDiagnostics diagnostics;
-  late DemoChatServer server;
-  late DemoOutbox demo;
-  late DemoOutboxChat bound;
-  late _FakeEngine engine;
+  late ChatServer$Fake server;
+  late AppOutbox demo;
+  late OutboxChat bound;
+  late _TransferDebugHooks$Fake engine;
   late int exits;
   late OutboxDebugActions actions;
   late DiagnosticsJournal journal;
-  late DemoUploadTransport transport;
+  late UploadTransport$Fake transport;
 
   setUp(() {
     diagnostics = RecordingDiagnostics.install();
-    server = DemoChatServer(peerDelay: Duration.zero);
-    demo = DemoOutbox(transfers: FakeOutboxTransfers(), server: server);
-    engine = _FakeEngine();
+    server = ChatServer$Fake(peerDelay: Duration.zero);
+    demo = TestOutbox.over(
+      FakeOutboxTransfers(),
+      server: server,
+      latency: AccountMessages$Fake.defaultLatency,
+    );
+    engine = _TransferDebugHooks$Fake();
     exits = 0;
     actions = OutboxDebugActions(engine: engine, exit: () => exits++);
     journal = DiagnosticsJournal.memory();
-    transport = DemoUploadTransport(latency: Duration.zero);
+    transport = UploadTransport$Fake(latency: Duration.zero);
   });
 
   tearDown(() async {
@@ -50,7 +61,7 @@ void main() {
 
   // A failed send stays in the provisional tail, so the snapshot has a row.
   Future<String> failedSend(WidgetTester tester, String text) async {
-    server.script(chat, DemoServerScript.reject);
+    server.script(chat, ChatServerScript.reject);
     final message = bound.sendText(text)!;
     await tester.pump();
     await tester.pump();
@@ -62,11 +73,13 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     bound = demo.chat(chat);
-    await bound.attach(GeneratedChatDataSource(messageCount: 5));
+    await bound.bind(GeneratedChatDataSource(messageCount: 5)).restore();
     await tester.pumpWidget(
       ChromeThemeScope(
         palette: const ChromePalette.dark(),
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Builder(
             builder: (context) => Center(
               child: TextButton(
@@ -76,6 +89,7 @@ void main() {
                     chatId: chat,
                     actions: actions,
                     journal: journal,
+                    server: server,
                     transport: transport,
                   ),
                 ),
@@ -262,10 +276,10 @@ void main() {
   testWidgets("opens the fake server's script sheet", (tester) async {
     await open(tester);
 
-    await tester.tap(find.byKey(DemoServerScriptSheet.openKey));
+    await tester.tap(find.byKey(ChatServerScriptSheet.openKey));
     await tester.pumpAndSettle();
 
-    expect(find.byType(DemoServerScriptSheet), findsOneWidget);
+    expect(find.byType(ChatServerScriptSheet), findsOneWidget);
   });
 
   testWidgets('a row of the tail opens the logs of its message', (
@@ -278,7 +292,7 @@ void main() {
     await tester.tap(find.byKey(OutboxDebugPanel.rowKey(clientMessageId)));
     await tester.pumpAndSettle();
 
-    final page = tester.widget<JournalPage>(find.byType(JournalPage));
+    final page = tester.widget<DiagnosticsPage>(find.byType(DiagnosticsPage));
     expect(page.filter?.ids, {JournalIdKind.clientMessageId: clientMessageId});
   });
 }
@@ -292,7 +306,7 @@ String _counter(WidgetTester tester, String name) => tester
     )
     .data!;
 
-final class _FakeEngine implements TransferDebugHooks {
+final class _TransferDebugHooks$Fake implements TransferDebugHooks {
   final List<bool> cuts = [];
   int interruptions = 0;
   int partsInFlight = 0;

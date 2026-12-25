@@ -5,37 +5,47 @@
 
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatDataSource, IChatMessage;
 import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_chunk.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_data_source.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/local_id_store.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
+import '../../../support/test_outbox.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const chat = 'c1';
+  const chat = ChatId('c1');
   const history = 20;
 
   late FakeOutboxTransfers transfers;
-  late DemoChatServer server;
-  late DemoOutbox demo;
+  late ChatServer$Fake server;
+  late AppOutbox demo;
   late GeneratedChatDataSource source;
 
   setUp(() {
     transfers = FakeOutboxTransfers();
-    server = DemoChatServer(peerDelay: Duration.zero);
-    demo = DemoOutbox(transfers: transfers, server: server, sender: 'Hixie');
+    server = ChatServer$Fake(peerDelay: Duration.zero);
+    demo = TestOutbox.over(
+      transfers,
+      server: server,
+      latency: AccountMessages$Fake.defaultLatency,
+    );
     source = GeneratedChatDataSource(messageCount: history);
   });
 
@@ -43,9 +53,9 @@ void main() {
     await demo.dispose();
   });
 
-  Future<DemoOutboxChat> openChat() async {
+  Future<OutboxChat> openChat() async {
     final bound = demo.chat(chat);
-    await bound.attach(source);
+    await bound.bind(source).restore();
     return bound;
   }
 
@@ -56,7 +66,7 @@ void main() {
     byteSize: 100,
   );
 
-  void sendPhoto(DemoOutboxChat bound) => bound.sendPlanned(
+  void sendPhoto(OutboxChat bound) => bound.sendPlanned(
     [PlannedSend.single(AttachItems.photo('p1'), form: SendForm.media)],
     bodies: ['photo'],
     prepared: {const AttachItemId('p1'): prepared('/p1.jpg')},
@@ -82,9 +92,9 @@ void main() {
     );
   }
 
-  UserChatMessage? rowIn(List<IChatMessage> rows, int id) =>
+  ChatMessage$User? rowIn(List<IChatMessage> rows, int id) =>
       switch (rows.where((row) => row.id == id).singleOrNull) {
-        final UserChatMessage message => message,
+        final ChatMessage$User message => message,
         _ => null,
       };
 
@@ -106,14 +116,14 @@ void main() {
   test('a peer delivered while a send uploads is served back, the sent row '
       'above it', () async {
     final bound = await openChat();
-    server.script(chat, DemoServerScript.peer);
+    server.script(chat, ChatServerScript.peer);
     sendPhoto(bound);
     await pumpEventQueue();
     await publish();
 
     final rows = await refetchTail(source);
 
-    expect(rowIn(rows, history)?.sender, DemoChatServer.peerName);
+    expect(rowIn(rows, history)?.sender, ChatServer$Fake.peerName);
     expect(rowIn(rows, history + 1)?.content, contains('photo'));
   });
 
@@ -148,12 +158,12 @@ void main() {
   test('the history put back after a restart is served back', () async {
     final storage = FakeKeyValueStore();
     await demo.dispose();
-    demo = DemoOutbox(
-      transfers: transfers,
+    demo = TestOutbox.over(
+      transfers,
       server: server,
-      sender: 'Hixie',
       positions: OutgoingPositionStore(storage),
-      localIds: DemoLocalIdStore(storage),
+      localIds: LocalIdStore(storage),
+      latency: AccountMessages$Fake.defaultLatency,
     );
     final bound = await openChat();
     bound.sendText('before the restart');
@@ -161,17 +171,17 @@ void main() {
 
     final next = GeneratedChatDataSource(messageCount: history);
     addTearDown(next.dispose);
-    final restarted = DemoOutbox(
-      transfers: transfers,
+    final restarted = TestOutbox.over(
+      transfers,
       server: server,
-      sender: 'Hixie',
       positions: OutgoingPositionStore(storage),
-      localIds: DemoLocalIdStore(storage),
+      localIds: LocalIdStore(storage),
+      latency: AccountMessages$Fake.defaultLatency,
     );
     addTearDown(restarted.dispose);
-    await restarted.chat(chat).attach(next);
+    await restarted.chat(chat).bind(next).restore();
     expect(
-      (next.getMessage(history) as UserChatMessage?)?.content,
+      (next.getMessage(history) as ChatMessage$User?)?.content,
       contains('before the restart'),
     );
 
@@ -193,12 +203,12 @@ void main() {
   });
   test("the default chat's source serves a sent row back", () async {
     final comments = await CommentsDataSource.load(
-      tailMedia: DemoMediaMessages.all,
+      tailMedia: SeedMediaMessages.all,
       fetchDelay: Duration.zero,
     );
     addTearDown(comments.dispose);
     final bound = demo.chat(chat);
-    await bound.attach(comments);
+    await bound.bind(comments).restore();
     final at = comments.nextInsertId;
     bound.sendText('hello');
     await pumpEventQueue();

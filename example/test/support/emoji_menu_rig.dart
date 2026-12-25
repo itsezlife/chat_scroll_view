@@ -1,20 +1,25 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
+import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/demo_emoji_message.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_header_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_reactions_row.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
-import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/testing.dart';
+
+import 'chat_actions_fake.dart';
+import 'menu_surfaces.dart';
 
 /// The reply a decorated message carries.
 const EmojiHeaderData emojiMenuReply = EmojiHeaderData.reply(
@@ -31,7 +36,7 @@ const List<EmojiReaction> emojiMenuReactions = <EmojiReaction>[
 class _OneMessageSource extends ChatDataSource {
   _OneMessageSource() {
     upsertMessages(<IChatMessage>[
-      UserChatMessage(
+      ChatMessage$User(
         id: 1,
         sender: 'User',
         createdAt: DateTime(2026),
@@ -65,19 +70,27 @@ final class EmojiMenuRig {
       ),
       _dataSource = _OneMessageSource() {
     host = stickerFor == null
-        ? ChatBodyHost(assets: _assets, policy: _policy)
-        : ChatBodyHost(
+        ? MessageBodyContext(
+            documents: BundledDocuments.document,
+            stickerFor: AnimatedEmojiPack.stickerFor,
+            assets: _assets,
+            policy: _policy,
+          )
+        : MessageBodyContext(
+            documents: BundledDocuments.document,
             assets: _assets,
             policy: _policy,
             stickerFor: stickerFor!,
           );
-    _menu = MessageMenu(
+    _menu = MessageMenuSession(
       dataSource: _dataSource,
       selection: selection,
-      actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
-      clipboard: FakeRichClipboard(),
+      actions: ChatActions$Fake(),
+      onOutcome: (_) {},
+
       reactions: reactions,
       excludeActionIds: excludeActionIds,
+      surfaces: MenuSurfaces(),
     );
   }
 
@@ -95,7 +108,7 @@ final class EmojiMenuRig {
   final ChatSelectionController selection;
 
   /// The screen's seams to the asset cache and its sticker decisions.
-  late final ChatBodyHost host;
+  late final MessageBodyContext host;
 
   /// The screen's size.
   static const Size screen = Size(360, 640);
@@ -106,7 +119,7 @@ final class EmojiMenuRig {
   final ContentAssetScope _assets;
   final ValueNotifier<LargeEmojiPolicy> _policy;
   final _OneMessageSource _dataSource;
-  late final MessageMenu _menu;
+  late final MessageMenuSession _menu;
 
   /// The key of the row, for the root key to find a context in.
   final GlobalKey rowKey = GlobalKey();
@@ -126,7 +139,7 @@ final class EmojiMenuRig {
       ..physicalSize = screen
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final message = DemoEmojiMessage(
+    final message = EmojiMessage(
       messageId: 1,
       emojiOnly: emojiOnly,
       selection: selection,
@@ -143,6 +156,8 @@ final class EmojiMenuRig {
       ChromeThemeScope(
         palette: const ChromePalette.dark(),
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           debugShowCheckedModeBanner: false,
           theme: ThemeData.dark(),
           home: Directionality(

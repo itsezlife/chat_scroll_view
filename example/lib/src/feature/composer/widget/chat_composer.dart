@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/common/widget/listen_value_builder.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_suggestion_bar.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/controller/chat_media_edit.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/model/chat_edit_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/widget/chat_edit_picture.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/foundation.dart';
@@ -17,14 +19,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' hide RichText;
 
 /// The chat's composer island: a [ComposerView] over the chat's
-/// [ChatInputSet].
+/// [ComposerSession].
 ///
 /// Hidden while a message selection is active under a touch selection policy
 /// (the actions live on the selection app bar, not on a morph of this
 /// island), and starting one leaves edit mode. Under the desktop policy the
-/// composer stays, draft and edit included, as the reference desktop client
-/// keeps its field while messages are selected (the actions are on the
-/// selection bar at the top there too). Either way starting a selection
+/// composer stays, draft and edit included: the actions are on the selection
+/// bar at the top, and the field takes nothing from them. Either way starting a selection
 /// takes focus away from the field. Builds the [ComposerSpec] of the moment from the
 /// input set and the strings of the chrome, and on platforms with an anchored
 /// popup reports where the island is so the popup can sit on it.
@@ -45,7 +46,7 @@ class ChatComposer extends StatefulWidget {
   });
 
   /// The chat's input set.
-  final ChatInputSet input;
+  final ComposerSession input;
 
   /// When a selection is active the island is hidden, unless the selection's
   /// policy is the desktop one.
@@ -88,7 +89,7 @@ class _ChatComposerState extends State<ChatComposer> {
   var _anchorWatched = false;
   BulletinHandle? _offer;
 
-  ChatInputSet get _input => widget.input;
+  ComposerSession get _input => widget.input;
 
   @override
   void initState() {
@@ -132,7 +133,7 @@ class _ChatComposerState extends State<ChatComposer> {
     _closeOffer();
     final offer = bulletins.show(
       ChatBulletins.formatOffer(
-        ChatBulletinStrings.demo,
+        ChatBulletinStrings.of(context.l10n),
         onApply: widget.input.applyFormatOffer,
       ),
     );
@@ -287,8 +288,9 @@ class _ChatComposerState extends State<ChatComposer> {
         ?widget.mediaEdit?.offer,
       ]),
       builder: (context, _) {
-        final spec = buildChatComposerSpec(
+        final spec = ChatComposerSpec.of(
           strings: strings,
+          editStrings: ChatEditStrings.of(context.l10n),
           editing: _input.editing.value,
           hasText: composer.text.text.trim().isNotEmpty,
           busy: _input.busy.value,
@@ -320,22 +322,21 @@ class _ChatComposerState extends State<ChatComposer> {
           editBar: _editBar,
           suggestions: ChatSuggestions.header(
             composer.query.value,
+            mentions: _input.mentions,
             onPick: composer.replaceQuery,
           ),
           linkPreview: switch (_input.linkPreview.card.value) {
             final card? => ComposerHeader.linkPreview(
               url: card.url,
               page: card.page,
-              onOpen:
-                  _input.onLinkPreviewOpen ??
-                  (rect) => _input.draftOptions.open(context, rect),
+              onOpen: (rect) => _input.draftOptions.open(context, rect),
               onHover: _input.draftOptions.hoverOf(context),
               onDismiss: _input.linkPreview.dismiss,
             ),
             null => null,
           },
           linkPrompt: _input.linkPrompt,
-          backPriority: ChatInputSet.claimBack,
+          backPriority: ComposerSession.claimBack,
         );
         Widget view(double? safeAreaBottom) => _input.keepPopupOpenOver(
           Focus(

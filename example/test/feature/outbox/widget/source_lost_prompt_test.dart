@@ -1,4 +1,5 @@
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/model/lost_source.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/widget/source_lost_prompt.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
@@ -7,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_library/testing.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
+
+import '../../../support/test_l10n.dart';
 
 void main() {
   late FakeFileIntake intake;
@@ -22,6 +25,8 @@ void main() {
       ChromeThemeScope(
         palette: const ChromePalette.dark(),
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Builder(
             builder: (context) => Center(
               child: TextButton(
@@ -44,25 +49,24 @@ void main() {
   testWidgets('says why, in the chrome face', (tester) async {
     await open(tester);
 
-    expect(find.text(DemoTransferStrings.sourceLostTitle), findsOneWidget);
+    expect(find.text(TestL10n.en.sourceLostTitle), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
     expect(
-      tester.widget<Text>(find.text(DemoTransferStrings.pickFile)).style!.color,
+      tester
+          .widget<Text>(find.text(TestL10n.en.sourceLostPickFile))
+          .style!
+          .color,
       const ChromePalette.dark().accent,
     );
     expectChromeText(tester, within: find.byType(ChromeAlert));
   });
 
   for (final (lost, title, message) in [
-    (
-      LostSource.edit,
-      DemoTransferStrings.editLostTitle,
-      DemoTransferStrings.editLostMessage,
-    ),
+    (LostSource.edit, TestL10n.en.editLostTitle, TestL10n.en.editLostMessage),
     (
       LostSource.notAPhoto,
-      DemoTransferStrings.notAPhotoTitle,
-      DemoTransferStrings.notAPhotoMessage,
+      TestL10n.en.notAPhotoTitle,
+      TestL10n.en.notAPhotoMessage,
     ),
   ]) {
     testWidgets('${lost.name}: says that the edit is lost before a photo is '
@@ -70,7 +74,7 @@ void main() {
       await open(tester, lost: lost);
       expect(find.text(title), findsOneWidget);
       expect(find.text(message), findsOneWidget);
-      expect(message, contains('без правок'));
+      expect(message, contains('goes without'));
       expect(intake.pickRequests, isEmpty);
 
       await tester.tap(find.byKey(const ValueKey('chrome-alert-confirm')));
@@ -101,7 +105,7 @@ void main() {
     tester,
   ) async {
     await open(tester);
-    await tester.tap(find.text(DemoTransferStrings.cancel));
+    await tester.tap(find.text(TestL10n.en.sourceLostCancel));
     await tester.pumpAndSettle();
     expect(await asked, isNull);
     expect(intake.pickRequests, isEmpty);

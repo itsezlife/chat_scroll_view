@@ -1,6 +1,7 @@
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/widget/listen_value_builder.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/widget/emoji_panel_page.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/emoji_panel_page.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialize_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
@@ -56,13 +57,15 @@ final class PanelHarness {
       // The platform's parts, everything in memory, and the process left as
       // the test binding set it up.
       environment: InitializationEnvironment(
+        // The build's defines, so a suite measures the arm it was built as.
+        config: AppConfig.fromEnvironment(),
         ownsProcess: false,
         cacheDirectory: null,
         glyphCache: () => (cache: glyphCache, artVersion: glyphArtVersion),
         keyValueStore: FakeKeyValueStore(),
       ),
     );
-    await dependencies.keyboardHeights.record(
+    await dependencies.panel.keyboardHeights.record(
       PanelOrientation.portrait,
       panelHeight,
     );
@@ -75,21 +78,21 @@ final class PanelHarness {
     final frames = SchedulerBakeFrameSource(view: view);
     final keyboard = KeyboardReplacementStrategy(
       ime: ime,
-      heights: dependencies.keyboardHeights,
+      heights: dependencies.panel.keyboardHeights,
       window: window,
     );
     late final PanelPresentationController presentation;
     final shell = PanelShellController(
       pages: [
         EmojiPanelPage.of(
-          dependencies: dependencies,
+          content: dependencies.panel.emoji,
           frames: frames,
           deferChrome: () =>
               presentation.state.value.kind is KeyboardReplacement &&
               !keyboard.keyboardIsUp,
         ),
       ],
-      preferences: dependencies.preferences,
+      preferences: dependencies.panel.emoji.preferences,
     );
     presentation = PanelPresentationController(
       shell: shell,
@@ -112,7 +115,7 @@ final class PanelHarness {
           ),
         ),
         builder: (context, child) =>
-            AppChrome(dependencies: dependencies, child: child!),
+            AppChrome(dependencies: dependencies.chrome, child: child!),
         home: Scaffold(
           body: Align(
             alignment: Alignment.bottomCenter,

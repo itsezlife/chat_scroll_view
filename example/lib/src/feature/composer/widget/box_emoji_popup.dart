@@ -3,9 +3,9 @@ import 'dart:ui' show FlutterView;
 
 import 'package:attach_sheet/attach_sheet.dart' show AttachCaptionPopup;
 import 'package:chat_composer/chat_composer.dart' show ComposerController;
+import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/floating_panel.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeTextRoot;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
@@ -18,21 +18,21 @@ import 'package:panel_shell/panel_shell.dart';
 final class BoxEmojiPopup implements AttachCaptionPopup {
   /// The popup for [caption], drawn in [view].
   factory BoxEmojiPopup({
-    required Dependencies dependencies,
+    required PanelContent content,
     required ComposerController caption,
     required FlutterView view,
   }) => BoxEmojiPopup._(
-    dependencies: dependencies,
+    content: content,
     caption: caption,
     panel: FloatingPanel.emoji(
-      dependencies,
+      content,
       view: view,
       composerFocus: caption.focusNode,
     ),
   );
 
   BoxEmojiPopup._({
-    required this.dependencies,
+    required this.content,
     required this.caption,
     required FloatingPanel panel,
   }) : _panel = panel {
@@ -41,8 +41,8 @@ final class BoxEmojiPopup implements AttachCaptionPopup {
     caption.text.addListener(_place);
   }
 
-  /// The app's dependencies: the emoji, the recents, the previews.
-  final Dependencies dependencies;
+  /// What the chat's panel lists: the emoji, the recents, the previews.
+  final PanelContent content;
 
   /// The caption it types into.
   final ComposerController caption;
@@ -73,7 +73,7 @@ final class BoxEmojiPopup implements AttachCaptionPopup {
 
   @override
   bool close() {
-    dependencies.previews.dismiss();
+    content.emoji.previews.dismiss();
     if (!_isOpen.value) return false;
     _panel.back();
     return true;
@@ -100,7 +100,7 @@ final class BoxEmojiPopup implements AttachCaptionPopup {
           InlineContentRef(key: key, alternativeText: text),
         );
         unawaited(
-          dependencies.recents.record(key, kind: recentsKind, source: source),
+          content.recents.record(key, kind: recentsKind, source: source),
         );
       case BackspaceRequested():
         caption.backspace();

@@ -117,7 +117,8 @@ the capabilities itself) and, with ADR 048, `chat_outbox`. `attach_model`
 takes no edge: [ADR 046](046-media-picker.md) rule 1 stands (`attach_model`
 depends on `content_model` only). The root `chat_scroll_view` (its
 `canCopy(messageId)` selection hook) and `panel_shell` (page availability)
-take none either: the host sets both from the capabilities.
+take none either: the host sets both from the capabilities. (`chat_ui` takes
+one since the amendment of 2026-12-25, for the message menu's policy.)
 
 Rules added:
 
@@ -162,7 +163,7 @@ with its own amendment here.
 
 | Package | Role | Depends on |
 | ------- | ---- | ---------- |
-| `chat_ui` | The chat's own UI over its packages, by mechanism (`src/media_viewer/` first): the chat's media lists (`ChatMediaHistory`, `ScanningChatMediaHistory` over a `ChatMessageArchive`), the gallery the viewer pages (`ChatMediaGallery`), its bridge to the chat's cells, its chrome and the one entry a cell calls (`ChatMediaViewer.open`); fakes in `testing.dart` | `chat_scroll_view` (root), `message_media`, `content_model`, `content_assets`, `chrome_foundation`, `mpx_ui`, `mpx_player`, `mpx_core` (git); `flutter_md` (git tag, ADR 035; the chat list's preview line, ADR 055); `swipe_pager` (the folder pager, ADR 059); `control`, `equatable`, `meta` |
+| `chat_ui` | The chat's own UI over its packages, by mechanism (`src/media_viewer/` first): the chat's media lists (`ChatMediaHistory`, `ScanningChatMediaHistory` over a `ChatMessageArchive`), the gallery the viewer pages (`ChatMediaGallery`), its bridge to the chat's cells, its chrome and the one entry a cell calls (`ChatMediaViewer.open`); fakes in `testing.dart` | `chat_scroll_view` (root), `chat_capabilities` (amendment 2026-12-25), `message_media`, `content_model`, `content_assets`, `chrome_foundation`, `mpx_ui`, `mpx_player`, `mpx_core` (git); `flutter_md` (git tag, ADR 035; the chat list's preview line, ADR 055); `swipe_pager` (the folder pager, ADR 059); `control`, `equatable`, `meta` |
 
 Rules added, held by convention (the dependency lint is not extended):
 
@@ -263,3 +264,33 @@ packages converge).
 
 No edge is added: `panel_pages` and `chat_ui` already depend on
 `chrome_foundation`.
+
+## Amendment (2026-12-25, production-host ticket 20): the message menu's policy
+
+| Package | Change |
+| ------- | ------ |
+| `chat_scroll_view` (root) | Gains `MessageMenuPolicy` beside the selection policy: which gestures open the message menu and which entries it offers, per message state, press, right and platform. Pure Dart; labels, icons and commands stay the host's |
+
+Superseded the same day by the next amendment: the policy is in `chat_ui`.
+
+One edge is added: the root depends on `chat_capabilities`, for the
+`WriteAccess` and `ProtectionFlags` the policy reads. No cycle:
+`chat_capabilities` depends on `content_model` only (rule 9). The selection
+facade still reads no capabilities value.
+
+## Amendment (2026-12-25, proposed): one chat's headless parts leave the example
+
+| Package | Change |
+| ------- | ------ |
+| `chat_outbox` | Gains `OutboxChatBinding`, one chat's data source bound to the outbox, with its seams `OutboxRowAdapter`, `OutboxNumbering`, `OutboxHistory` and `OutboxIdStore` |
+| `chat_ui` | Gains, under rule 14, the rules of an open chat with no widget: `ChatReadTracker`, `PageDownController`, `ChatBackLadder`, `ChatHeaderController`, `EmojiInteractionBatcher`, `UnreadBoundaryController` and `ChatReadingPositionKeeper` |
+
+No edge is added by these.
+
+**The message menu's policy goes to `chat_ui`** (maintainer, 2026-12-25). This
+replaces the previous amendment: `MessageMenuPolicy` leaves the root package,
+and the root's dependency on `chat_capabilities` is removed with it, so the
+root is again free of capabilities values as the amendment of 2026-11-26 says.
+The policy reads `WriteAccess` and `ProtectionFlags`, so `chat_ui` gains the
+edge to `chat_capabilities`. There is no cycle: `chat_capabilities` depends on
+`content_model` only (rule 9).

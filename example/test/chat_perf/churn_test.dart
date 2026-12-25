@@ -23,7 +23,7 @@ ChurnFrame _f(
   anchorBodyDp: body,
 );
 
-final class _FakeHost implements ChurnHost {
+final class _ChurnHost$Fake implements ChurnHost {
   final log = <String>[];
   @override
   int newestId = 10;
@@ -51,9 +51,9 @@ final class _FakeHost implements ChurnHost {
 }
 
 /// Runs schedules by firing each action at its frame, with a canned trace.
-final class _FakeContext extends Fake implements ChurnContext {
+final class _ChurnContext$Fake extends Fake implements ChurnContext {
   @override
-  final _FakeHost churn = _FakeHost();
+  final _ChurnHost$Fake churn = _ChurnHost$Fake();
   final reports = <String, Map<String, Metric>>{};
   final windows = <String>[];
   bool primed = false;
@@ -323,7 +323,7 @@ void main() {
     });
 
     test('send_at_tail inserts once and reports the pin frames', () async {
-      final ctx = _FakeContext();
+      final ctx = _ChurnContext$Fake();
       await byId('churn.send_at_tail').run(ctx);
       expect(ctx.churn.log, [
         'seat tail',
@@ -335,7 +335,7 @@ void main() {
     });
 
     test('the burst inserts one message per frame for 20 frames', () async {
-      final ctx = _FakeContext();
+      final ctx = _ChurnContext$Fake();
       await byId('churn.incoming_burst_tail').run(ctx);
       // One primer insert, then twenty.
       expect(ctx.churn.log.where((e) => e.startsWith('insert')), hasLength(21));
@@ -343,14 +343,14 @@ void main() {
     });
 
     test('delete_anchor_tall removes the designated tall message', () async {
-      final ctx = _FakeContext();
+      final ctx = _ChurnContext$Fake();
       await byId('churn.delete_anchor_tall').run(ctx);
       expect(ctx.churn.log, ['seat $kTallMessageId', 'remove $kTallMessageId']);
       expect(ctx.reports['churn'], contains('scroll.delta_dp'));
     });
 
     test('edit_visible makes the body taller, then restores it', () async {
-      final ctx = _FakeContext();
+      final ctx = _ChurnContext$Fake();
       await byId('churn.edit_visible_tail').run(ctx);
       expect(ctx.churn.log, [
         'seat tail',
@@ -364,7 +364,7 @@ void main() {
     });
 
     test('unread_boundary moves the boundary, then clears it', () async {
-      final ctx = _FakeContext();
+      final ctx = _ChurnContext$Fake();
       await byId('churn.unread_boundary').run(ctx);
       expect(ctx.churn.log.where((e) => e.startsWith('unread')), [
         'unread 10000',
@@ -376,7 +376,7 @@ void main() {
     test(
       'the fling variant measures a control window and a churn one',
       () async {
-        final ctx = _FakeContext();
+        final ctx = _ChurnContext$Fake();
         await byId('churn.incoming_while_away_fling').run(ctx);
         expect(ctx.windows, ['control', 'churn']);
         expect(
@@ -388,7 +388,7 @@ void main() {
     );
 
     test('first_open opens the viewport inside its window', () async {
-      final ctx = _FakeContext();
+      final ctx = _ChurnContext$Fake();
       await byId('churn.first_open').run(ctx);
       expect(ctx.windows, ['first_open']);
       expect(ctx.churn.log, ['open viewport']);
@@ -396,7 +396,7 @@ void main() {
     });
 
     test('send_away reads the flight and its path', () async {
-      final ctx = _FakeContext();
+      final ctx = _ChurnContext$Fake();
       await byId('churn.send_away').run(ctx);
       final r = ctx.reports['churn']!;
       expect(r['animate.stitched']!.value, 1);
@@ -405,7 +405,7 @@ void main() {
     });
 
     test('chunk_load_up seats on a chunk edge and counts fetches', () async {
-      final ctx = _FakeContext();
+      final ctx = _ChurnContext$Fake();
       await byId('churn.chunk_load_up').run(ctx);
       expect(ctx.churn.log.first, 'seat 9984');
       expect(9984 % 64, 0);

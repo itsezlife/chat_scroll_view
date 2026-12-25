@@ -4,8 +4,8 @@
 /// with its bottom, and the time shows no status; on the desktop a red
 /// circle sits beside the time.
 ///
-/// **Seam:** `DemoErrorBadgeStyle` (the presets and the per-platform
-/// choice) and a failed `DemoMessageBubble` bound to a `DemoOutbox` (fake
+/// **Seam:** `FailedBadgeStyle` (the presets and the per-platform
+/// choice) and a failed `MessageBubble` bound to a `AppOutbox` (fake
 /// transfers, a rejecting fake server), observed through the widget tree.
 library;
 
@@ -14,18 +14,25 @@ import 'dart:ui' as ui;
 
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_tokens.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/failed_badge.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/message_delivery_outbox.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../../support/test_outbox.dart';
 
 const _shot = ValueKey('failed bubble');
 
@@ -104,57 +111,62 @@ final class _InkRows {
 }
 
 void main() {
-  const chat = 'c1';
+  const chat = ChatId('c1');
 
   group('the presets', () {
+    final lightFill = MessageTokens.light.failed.fill;
+    final darkFill = MessageTokens.dark.failed.fill;
+
     test('Android: a 14 px square with 1 px corners in the time, red', () {
-      const style = DemoErrorBadgeStyle.android();
-      expect(style.placement, DemoErrorBadgePlacement.time);
+      const style = FailedBadgeStyle.android();
+      expect(style.placement, FailedBadgePlacement.time);
       expect(style.size, 14);
       expect(style.cornerRadius, 1);
-      expect(style.color(Brightness.light), const Color(0xFFDB3535));
-      expect(style.color(Brightness.dark), const Color(0xFFDB3535));
+      expect(lightFill.of(style.family), const Color(0xFFDB3535));
+      expect(darkFill.of(style.family), const Color(0xFFDB3535));
       expect(style.hitSize, 24);
       expect(style.opensMenu, isTrue);
     });
 
     test('iOS: a 22 px circle beside the bubble, 2 px off it, red by '
         'theme', () {
-      const style = DemoErrorBadgeStyle.ios();
-      expect(style.placement, DemoErrorBadgePlacement.besideBubble);
+      const style = FailedBadgeStyle.ios();
+      expect(style.placement, FailedBadgePlacement.besideBubble);
       expect(style.size, 22);
       expect(style.cornerRadius, 11);
       expect(style.gap, 2);
-      expect(style.color(Brightness.light), const Color(0xFFFF3B30));
-      expect(style.color(Brightness.dark), const Color(0xFFEB5545));
+      expect(lightFill.of(style.family), const Color(0xFFFF3B30));
+      expect(darkFill.of(style.family), const Color(0xFFEB5545));
       expect(style.hitSize, 22);
       expect(style.opensMenu, isTrue);
     });
 
     test('desktop: a 16 px circle in the time, which a click does not '
         'open', () {
-      const style = DemoErrorBadgeStyle.desktop();
-      expect(style.placement, DemoErrorBadgePlacement.time);
+      const style = FailedBadgeStyle.desktop();
+      expect(style.placement, FailedBadgePlacement.time);
       expect(style.size, 16);
       expect(style.cornerRadius, 8);
+      expect(lightFill.of(style.family), const Color(0xFFE53935));
+      expect(darkFill.of(style.family), const Color(0xFFE53935));
       expect(style.hitSize, 24);
       expect(style.opensMenu, isFalse);
     });
   });
 
   group('the choice', () {
-    Future<DemoErrorBadgeStyle> styleAt(
+    Future<FailedBadgeStyle> styleAt(
       WidgetTester tester,
       AppPlatformPolicy platform, {
       Size size = const Size(400, 800),
     }) async {
-      late DemoErrorBadgeStyle style;
+      late FailedBadgeStyle style;
       await tester.pumpWidget(
         MediaQuery(
           data: MediaQueryData(size: size),
           child: Builder(
             builder: (context) {
-              style = DemoErrorBadgeStyle.of(context, platform: platform);
+              style = FailedBadgeStyle.of(context, platform: platform);
               return const SizedBox();
             },
           ),
@@ -166,15 +178,15 @@ void main() {
     testWidgets('follows the platform family', (tester) async {
       expect(
         await styleAt(tester, const AppPlatformPolicy.android()),
-        const DemoErrorBadgeStyle.android(),
+        const FailedBadgeStyle.android(),
       );
       expect(
         await styleAt(tester, const AppPlatformPolicy.iOS()),
-        const DemoErrorBadgeStyle.ios(),
+        const FailedBadgeStyle.ios(),
       );
       expect(
         await styleAt(tester, const AppPlatformPolicy.desktop()),
-        const DemoErrorBadgeStyle.desktop(),
+        const FailedBadgeStyle.desktop(),
       );
     });
 
@@ -185,7 +197,7 @@ void main() {
           const AppPlatformPolicy.web(),
           size: const Size(1200, 800),
         ),
-        const DemoErrorBadgeStyle.desktop(),
+        const FailedBadgeStyle.desktop(),
       );
     });
   });
@@ -197,23 +209,29 @@ void main() {
       double textScale = 1,
       String? fontFamily,
     }) async {
-      final server = DemoChatServer(peerDelay: Duration.zero);
-      final demo = DemoOutbox(transfers: FakeOutboxTransfers(), server: server);
+      final server = ChatServer$Fake(peerDelay: Duration.zero);
+      final demo = TestOutbox.over(
+        FakeOutboxTransfers(),
+        server: server,
+        latency: AccountMessages$Fake.defaultLatency,
+      );
       addTearDown(demo.dispose);
       final source = GeneratedChatDataSource(messageCount: 0);
       final bound = demo.chat(chat);
-      await bound.attach(source);
-      server.script(chat, DemoServerScript.reject);
+      await bound.bind(source).restore();
+      server.script(chat, ChatServerScript.reject);
       final message = bound.sendText('failed')!;
       // The server answers on a timer.
       await tester.pump(const Duration(milliseconds: 50));
-      expect(bound.isFailedAt(message.position), isTrue);
+      expect(bound.binding.isFailedAt(message.position), isTrue);
       final selection = ChatSelectionController();
       addTearDown(selection.dispose);
       await tester.pumpWidget(
         ChromeThemeScope(
           palette: const ChromePalette.light(),
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             theme: ThemeData(fontFamily: fontFamily),
             builder: (context, child) => MediaQuery(
               data: MediaQuery.of(
@@ -228,10 +246,11 @@ void main() {
                   alignment: Alignment.bottomCenter,
                   child: RepaintBoundary(
                     key: _shot,
-                    child: DemoMessageBubble(
+                    child: MessageBubble(
+                      isOutgoing: true,
                       message: source.getMessage(message.position)!,
                       selection: selection,
-                      outbox: bound,
+                      delivery: MessageDelivery$Outbox(bound),
                     ),
                   ),
                 ),
@@ -247,7 +266,7 @@ void main() {
 
     Rect drawn(WidgetTester tester) => tester.getRect(
       find.descendant(
-        of: find.byType(DemoErrorBadge),
+        of: find.byType(FailedBadge),
         matching: find.byType(DecoratedBox),
       ),
     );
@@ -256,7 +275,7 @@ void main() {
         tester
                 .widget<DecoratedBox>(
                   find.descendant(
-                    of: find.byType(DemoErrorBadge),
+                    of: find.byType(FailedBadge),
                     matching: find.byType(DecoratedBox),
                   ),
                 )
@@ -269,7 +288,7 @@ void main() {
         await pumpFailed(tester);
 
         final badge = drawn(tester);
-        final time = tester.getRect(find.byType(DemoMessageMeta));
+        final time = tester.getRect(find.byType(MessageMeta));
         expect(badge.size, const Size.square(14));
         expect(badge.left, greaterThanOrEqualTo(time.right));
         expect(bubbleRect(tester).contains(badge.center), isTrue);
@@ -290,7 +309,7 @@ void main() {
           }
           await pumpFailed(tester, textScale: scale, fontFamily: family);
 
-          final time = tester.getRect(find.byType(DemoMessageMeta));
+          final time = tester.getRect(find.byType(MessageMeta));
           final badge = drawn(tester);
           final ink = await _InkRows.of(tester);
           final digits = ink.span(
@@ -313,14 +332,14 @@ void main() {
         (tester) async {
           await pumpFailed(tester, textScale: scale);
 
-          final meta = find.byType(DemoMessageMeta);
+          final meta = find.byType(MessageMeta);
           final box = tester.renderObject<RenderBox>(meta);
           final baseline =
               tester.getRect(meta).top +
               box.getDryBaseline(box.constraints, TextBaseline.alphabetic)!;
           final line =
               baseline -
-              DemoMessageMeta.lineMiddleAboveBaseline(TextScaler.linear(scale));
+              MessageMeta.lineMiddleAboveBaseline(TextScaler.linear(scale));
           expect(drawn(tester).center.dy, closeTo(line, 0.5));
         },
         variant: TargetPlatformVariant.only(TargetPlatform.android),
@@ -353,7 +372,7 @@ void main() {
         await pumpFailed(tester);
 
         final badge = drawn(tester);
-        final time = tester.getRect(find.byType(DemoMessageMeta));
+        final time = tester.getRect(find.byType(MessageMeta));
         expect(badge.size, const Size.square(16));
         expect(badge.left, greaterThanOrEqualTo(time.right));
         expect(bubbleRect(tester).contains(badge.center), isTrue);

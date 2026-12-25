@@ -3,6 +3,7 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/body_prefill.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
@@ -38,7 +39,7 @@ void main() {
   // Long enough to wrap: a body laid out at another width has another height.
   final messages = [
     for (var id = 1; id <= 80; id++)
-      UserChatMessage(
+      ChatMessage$User(
         id: id,
         // Both sides: their bodies get different widths.
         sender: id.isEven ? 'Hixie' : 'alice',
@@ -75,6 +76,8 @@ void main() {
     addTearDown(dataSource.dispose);
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => ChromeThemeScope(
           palette: const ChromePalette.dark(),
           child: child!,
@@ -87,17 +90,16 @@ void main() {
               controller: controller,
               dataSource: dataSource,
               selection: selection,
+              isOutgoing: (message) => message.sender == 'Hixie',
               child: ChatScrollView(
                 dataSource: dataSource,
                 controller: controller,
                 selectionController: selection,
                 messageBuilder: (context, id, message, status, runLayout) =>
-                    buildDemoMessage(
-                      context,
-                      id,
+                    MessageBubble.orSkeleton(
                       message,
-                      status,
-                      runLayout,
+                      runLayout: runLayout,
+                      isOutgoing: message?.sender == 'Hixie',
                       selection: selection,
                     ),
               ),

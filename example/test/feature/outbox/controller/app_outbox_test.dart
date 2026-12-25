@@ -4,17 +4,23 @@ import 'dart:typed_data';
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_view.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/local_id_store.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/outgoing_payload.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -24,27 +30,32 @@ import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart' show FakeFetcher;
 import 'package:mpx_transfer/mpx_transfer.dart';
 
+import '../../../support/test_outbox.dart';
+
 void main() {
-  const chat = 'c1';
+  const chat = ChatId('c1');
   const history = 20;
 
   late FakeOutboxTransfers transfers;
-  late DemoChatServer server;
-  late DemoOutbox demo;
+  late ChatServer$Fake server;
+  late AppOutbox demo;
   late GeneratedChatDataSource source;
 
-  DemoOutbox outboxOver(FakeOutboxTransfers transfers) =>
-      DemoOutbox(transfers: transfers, server: server, sender: 'Hixie');
+  AppOutbox outboxOver(FakeOutboxTransfers transfers) => TestOutbox.over(
+    transfers,
+    server: server,
+    latency: AccountMessages$Fake.defaultLatency,
+  );
 
-  Future<DemoOutboxChat> openChat({DemoOutbox? over}) async {
+  Future<OutboxChat> openChat({AppOutbox? over}) async {
     final bound = (over ?? demo).chat(chat);
-    await bound.attach(source);
+    await bound.bind(source).restore();
     return bound;
   }
 
   setUp(() {
     transfers = FakeOutboxTransfers();
-    server = DemoChatServer(peerDelay: Duration.zero);
+    server = ChatServer$Fake(peerDelay: Duration.zero);
     demo = outboxOver(transfers);
     source = GeneratedChatDataSource(messageCount: history);
   });
@@ -53,14 +64,14 @@ void main() {
     await demo.dispose();
   });
 
-  OutgoingStatus statusOf(DemoOutboxChat bound, String clientMessageId) => demo
+  OutgoingStatus statusOf(OutboxChat bound, String clientMessageId) => demo
       .outbox
-      .byClientMessageId(const ChatId(chat), ClientMessageId(clientMessageId))!
+      .byClientMessageId(chat, ClientMessageId(clientMessageId))!
       .status;
 
   String bodyAtOf(GeneratedChatDataSource of, int id) =>
       switch (of.getMessage(id)) {
-        final UserChatMessage message => message.content,
+        final ChatMessage$User message => message.content,
         _ => '',
       };
 
@@ -96,6 +107,55 @@ void main() {
     expect(server.nextIdOf(chat), history + 1);
   });
 
+  test('the end of an action is heard once by a listener added twice, and no '
+      'more once it is taken off', () async {
+    await openChat();
+    final ended = <ActionSettlement>[];
+    void hear(ActionSettlement settlement) => ended.add(settlement);
+    demo
+      ..addActionSettledListener(hear)
+      ..addActionSettledListener(hear);
+    Future<void> act() async {
+      demo.actions.put(chat, ChatAction.pinChat(pinned: ended.isEmpty));
+      await pumpEventQueue();
+    }
+
+    await act();
+    expect(ended, hasLength(1));
+    demo.removeActionSettledListener(hear);
+    await act();
+    expect(ended, hasLength(1));
+  });
+
+  test('a sent message is the session\'s user\'s, on its way and once sent, '
+      'whatever the outbox does to its row', () async {
+    const me = AccountSession$Fake.me;
+    ChatMessage$User rowAt(int id) =>
+        source.getMessage(id)! as ChatMessage$User;
+    final bound = await openChat();
+    server.script(chat, ChatServerScript.peer);
+    bound.sendPlanned(
+      [PlannedSend.single(AttachItems.photo('p1'), form: SendForm.media)],
+      bodies: ['photo'],
+      prepared: {const AttachItemId('p1'): prepared('/p1.jpg')},
+    );
+    expect(rowAt(history).senderId, me.id);
+    await pumpEventQueue();
+
+    // The peer's took the id; the row moved below it.
+    expect(rowAt(history).isFrom(me.id), isFalse);
+    expect(rowAt(history + 1).senderId, me.id);
+    expect(rowAt(history + 1).sender, me.name);
+
+    transfers.setState(
+      transfers.jobs.single.id,
+      const PublishJobState.publishing(),
+    );
+    await pumpEventQueue();
+    expect(source.identityOf!(rowAt(history + 1)), isNull, reason: 'sent');
+    expect(rowAt(history + 1).senderId, me.id);
+  });
+
   test('a sent message reads as sent at the date the server stored it, not '
       'as edited', () async {
     final bound = await openChat();
@@ -117,7 +177,7 @@ void main() {
   test('a peer posting while a send uploads takes its id: the outgoing row '
       'moves up by one, then is sent there, with no twin', () async {
     final bound = await openChat();
-    server.script(chat, DemoServerScript.peer);
+    server.script(chat, ChatServerScript.peer);
 
     final message = bound
         .sendPlanned(
@@ -132,12 +192,9 @@ void main() {
       statusOf(bound, message.clientMessageId),
       const OutgoingStatus.uploading(),
     );
-    final row = demo.outbox.byClientMessageId(
-      const ChatId(chat),
-      message.clientMessageId,
-    )!;
+    final row = demo.outbox.byClientMessageId(chat, message.clientMessageId)!;
     expect(row.position, history + 1);
-    expect(source.getMessage(history)!.sender, DemoChatServer.peerName);
+    expect(source.getMessage(history)!.sender, ChatServer$Fake.peerName);
     expect(bodyAt(history + 1), contains('photo'));
 
     final job = transfers.jobs.single.id;
@@ -155,7 +212,7 @@ void main() {
   test('a peer the server stored first is delivered once, below the sent '
       'message, which keeps the id it was sent at', () async {
     final bound = await openChat();
-    server.script(chat, DemoServerScript.conflict);
+    server.script(chat, ChatServerScript.conflict);
 
     final message = bound.sendText('mine')!;
     await pumpEventQueue();
@@ -167,16 +224,16 @@ void main() {
       const OutgoingStatus.sent(),
     );
     expect(bodyAt(history), contains('mine'));
-    expect(source.getMessage(history + 1)!.sender, DemoChatServer.peerName);
+    expect(source.getMessage(history + 1)!.sender, ChatServer$Fake.peerName);
     expect(source.newestKnownId, history + 1);
     // The server numbered the peer first: the map says so.
-    expect(bound.serverIdOf(history), history + 1);
-    expect(bound.serverIdOf(history + 1), history);
+    expect(bound.binding.serverIdOf(history), history + 1);
+    expect(bound.binding.serverIdOf(history + 1), history);
   });
 
   test('a rejection leaves the message failed in the tail', () async {
     final bound = await openChat();
-    server.script(chat, DemoServerScript.reject);
+    server.script(chat, ChatServerScript.reject);
 
     final message = bound.sendText('nope')!;
     await pumpEventQueue();
@@ -190,7 +247,7 @@ void main() {
   });
 
   group('a failed message stays in place', () {
-    Future<OutgoingMessage> failedPhoto(DemoOutboxChat bound) async {
+    Future<OutgoingMessage> failedPhoto(OutboxChat bound) async {
       final message = bound
           .sendPlanned(
             [PlannedSend.single(AttachItems.photo('p1'), form: SendForm.media)],
@@ -227,15 +284,15 @@ void main() {
       expect(source.isHeld(history), isTrue);
       expect(bodyAt(history + 1), contains('next'));
       expect(bodyAt(history + 2), contains('after'));
-      expect(source.getMessage(history + 3)!.sender, DemoChatServer.peerName);
+      expect(source.getMessage(history + 3)!.sender, ChatServer$Fake.peerName);
       expect(source.newestKnownId, history + 3, reason: 'no twin');
       expect(
         statusOf(bound, failed.clientMessageId),
         const OutgoingStatus.failed(OutgoingFailure.network()),
       );
       // The server never numbered the failed one.
-      expect(bound.serverIdOf(history + 1), history);
-      expect(bound.serverIdOf(history + 3), history + 2);
+      expect(bound.binding.serverIdOf(history + 1), history);
+      expect(bound.binding.serverIdOf(history + 3), history + 2);
     });
 
     test('a retry brings it back at the end, its old id left a hole', () async {
@@ -251,7 +308,7 @@ void main() {
       expect(bodyAt(history + 1), contains('uploading photo'));
 
       expect(
-        await bound.retry(failed.clientMessageId),
+        await bound.binding.retry(failed.clientMessageId),
         OutgoingRetryOutcome.retried,
       );
 
@@ -267,15 +324,15 @@ void main() {
       bound.sendText('next');
       await pumpEventQueue();
 
-      expect(bound.deleteAt(history), OutgoingCancelOutcome.cancelled);
+      expect(
+        bound.binding.deleteOutgoingAt(history),
+        OutgoingCancelOutcome.cancelled,
+      );
 
       expect(source.pendingRemovalIds, {history});
       expect(bodyAt(history + 1), contains('next'));
       expect(
-        demo.outbox.byClientMessageId(
-          const ChatId(chat),
-          failed.clientMessageId,
-        ),
+        demo.outbox.byClientMessageId(chat, failed.clientMessageId),
         isNull,
       );
     });
@@ -283,12 +340,12 @@ void main() {
     test('after a restart it comes back where it was, held', () async {
       final storage = FakeKeyValueStore();
       await demo.dispose();
-      demo = DemoOutbox(
-        transfers: transfers,
+      demo = TestOutbox.over(
+        transfers,
         server: server,
-        sender: 'Hixie',
         positions: OutgoingPositionStore(storage),
-        localIds: DemoLocalIdStore(storage),
+        localIds: LocalIdStore(storage),
+        latency: AccountMessages$Fake.defaultLatency,
       );
       final bound = await openChat();
       final failed = await failedPhoto(bound);
@@ -299,19 +356,19 @@ void main() {
       // local id, the failed one's id free; the outbox puts it back there.
       final history2 = GeneratedChatDataSource(messageCount: history);
       addTearDown(history2.dispose);
-      final restarted = DemoOutbox(
-        transfers: transfers,
+      final restarted = TestOutbox.over(
+        transfers,
         server: server,
-        sender: 'Hixie',
         positions: OutgoingPositionStore(storage),
-        localIds: DemoLocalIdStore(storage),
+        localIds: LocalIdStore(storage),
+        latency: AccountMessages$Fake.defaultLatency,
       );
       addTearDown(restarted.dispose);
-      await restarted.chat(chat).attach(history2);
+      await restarted.chat(chat).bind(history2).restore();
 
       expect(
         restarted.outbox
-            .byClientMessageId(const ChatId(chat), failed.clientMessageId)
+            .byClientMessageId(chat, failed.clientMessageId)
             ?.position,
         history,
       );
@@ -324,8 +381,10 @@ void main() {
   test('a denial fails the message and tells the chat', () async {
     final denied = <CapabilityAction>[];
     final bound = demo.chat(chat);
-    await bound.attach(source, onDenied: (action, _) => denied.add(action));
-    server.script(chat, DemoServerScript.deny);
+    final binding = bound.bind(source)
+      ..addDeniedListener((action, _) => denied.add(action));
+    await binding.restore();
+    server.script(chat, ChatServerScript.deny);
 
     final message = bound.sendText('nope')!;
     await pumpEventQueue();
@@ -345,19 +404,15 @@ void main() {
       final deniedHere = <CapabilityAction>[];
       final deniedThere = <CapabilityAction>[];
       final here = demo.chat(chat);
-      await here.attach(
+      await (here.bind(
         source,
-        onDenied: (action, _) => deniedHere.add(action),
-      );
+      )..addDeniedListener((action, _) => deniedHere.add(action))).restore();
       final otherSource = GeneratedChatDataSource(messageCount: history);
       addTearDown(otherSource.dispose);
-      await demo
-          .chat('other')
-          .attach(
-            otherSource,
-            onDenied: (action, _) => deniedThere.add(action),
-          );
-      server.script(chat, DemoServerScript.deny);
+      await (demo.chat(const ChatId('other')).bind(otherSource)
+            ..addDeniedListener((action, _) => deniedThere.add(action)))
+          .restore();
+      server.script(chat, ChatServerScript.deny);
 
       here.sendText('nope');
       await pumpEventQueue();
@@ -382,12 +437,12 @@ void main() {
 
     // The next run: the same engine journal, a fresh history.
     source = GeneratedChatDataSource(messageCount: history);
-    server = DemoChatServer(peerDelay: Duration.zero);
+    server = ChatServer$Fake(peerDelay: Duration.zero);
     demo = outboxOver(transfers);
     await openChat();
 
     final restored = demo.outbox.byClientMessageId(
-      const ChatId(chat),
+      chat,
       message.clientMessageId,
     )!;
     expect(restored.position, history);
@@ -400,7 +455,7 @@ void main() {
       'in the tail, which Delete takes away', () async {
     transfers.seed(
       PublishRequest(
-        tag: ChatOutbox.tagOf(const ChatId(chat), const ClientMessageId('old')),
+        tag: ChatOutbox.tagOf(chat, const ClientMessageId('old')),
         items: const [],
         payload: Uint8List.fromList([1, 2, 3]),
         publisher: ChatOutbox.publisherId,
@@ -413,7 +468,7 @@ void main() {
     await openChat();
 
     final restored = demo.outbox.byClientMessageId(
-      const ChatId(chat),
+      chat,
       const ClientMessageId('old'),
     )!;
     expect(
@@ -422,7 +477,7 @@ void main() {
     );
     expect(source.identityOf!(source.getMessage(restored.position)!), 'old');
 
-    demo.outbox.delete(const ChatId(chat), const ClientMessageId('old'));
+    demo.outbox.delete(chat, const ClientMessageId('old'));
     expect(source.getMessage(restored.position), isNull);
   });
 
@@ -457,8 +512,8 @@ void main() {
       await pumpEventQueue();
       final asked = <MediaItemId>[];
 
-      final outcome = await bound.retry(
-        message.clientMessageId,
+      final outcome = await bound.retryAt(
+        history,
         askForSource: (item, _) async {
           asked.add(item);
           return SourceBytes.memory(Uint8List(3));
@@ -483,11 +538,13 @@ void main() {
     );
     addTearDown(capabilities.dispose);
     final bound = demo.chat(chat);
-    await bound.attach(source, capabilities: capabilities);
+    final binding = bound.bind(source);
+    final stopFollowing = binding.followCapabilities(capabilities);
+    await binding.restore();
 
     expect(bound.sendText('held'), isNull);
 
-    bound.detach();
+    stopFollowing();
     expect(bound.sendText('free'), isNotNull);
   });
 
@@ -515,7 +572,7 @@ void main() {
     ChatDiagnostics.current = journal.chatDiagnostics;
     addTearDown(() => ChatDiagnostics.current = previous);
     final bound = await openChat();
-    server.script(chat, DemoServerScript.conflict);
+    server.script(chat, ChatServerScript.conflict);
 
     final message = bound.sendText('logged')!;
     await pumpEventQueue();
@@ -526,7 +583,7 @@ void main() {
         if (filter.matchesBesidesLevel(record)) record.op,
     ];
     expect(ops, containsAll(['accepted', 'fakeServer', 'published']));
-    expect(bound.clientMessageIdAt(history), message.clientMessageId);
+    expect(bound.binding.clientMessageIdAt(history), message.clientMessageId);
     expect(
       [for (final record in journal.records) record.fields.values].join(),
       isNot(contains('logged')),
@@ -536,11 +593,11 @@ void main() {
 
   group('media rows', () {
     List<MediaItem> mediaAt(int id) => switch (source.getMessage(id)) {
-      final UserChatMessage message => message.media,
+      final ChatMessage$User message => message.media,
       _ => const [],
     };
 
-    OutgoingMessage sendAlbum(DemoOutboxChat bound) => bound
+    OutgoingMessage sendAlbum(OutboxChat bound) => bound
         .sendPlanned(
           [
             PlannedSend.group([
@@ -590,7 +647,7 @@ void main() {
         );
         expect([
           for (final item in request.items) item.key,
-        ], everyElement(predicate<MediaKey>(DemoOutgoingMedia.isOutgoing)));
+        ], everyElement(predicate<MediaKey>(OutgoingMedia.isOutgoing)));
       },
     );
 
@@ -673,7 +730,7 @@ void main() {
             .last
             .media
             .values
-            .map((item) => const DemoOutgoingItemCodec().decode(item).spoiler),
+            .map((item) => const OutgoingMediaItemCodec().decode(item).spoiler),
         [true, false],
       );
     });
@@ -685,7 +742,7 @@ void main() {
       await demo.dispose();
 
       source = GeneratedChatDataSource(messageCount: history);
-      server = DemoChatServer(peerDelay: Duration.zero);
+      server = ChatServer$Fake(peerDelay: Duration.zero);
       demo = outboxOver(transfers);
       await openChat();
 
@@ -708,13 +765,14 @@ void main() {
       await demo.dispose();
 
       final known = <MediaDescriptor>[];
-      final media = DemoOutgoingMedia(know: known.add);
-      demo = DemoOutbox(
-        transfers: FakeOutboxTransfers(),
+      final media = OutgoingMedia(know: known.add);
+      demo = TestOutbox.over(
+        FakeOutboxTransfers(),
         server: server,
-        sender: 'Hixie',
         media: media,
-      )..knowServerMedia(server.history(chat));
+        latency: AccountMessages$Fake.defaultLatency,
+      );
+      server.history(chat).forEach(ChatServerRows(media).mediaOf);
 
       final keys = [for (final item in message.items) item.localKey.mediaKey];
       expect([for (final descriptor in known) descriptor.key], keys);

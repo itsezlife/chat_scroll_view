@@ -4,9 +4,9 @@
 /// time over the media and answers inside the media's own hit order; an
 /// item dropped by its cross leaves the bubble.
 ///
-/// **Seam:** `DemoMessageBubble` rows of a mounted `ChatScrollView` over a
-/// chat bound to a `DemoOutbox` (fake transfers, the fake server), with a
-/// body host carrying a `ChatMediaHost`; observed through the widget tree
+/// **Seam:** `MessageBubble` rows of a mounted `ChatScrollView` over a
+/// chat bound to a `AppOutbox` (fake transfers, the fake server), with a
+/// body host carrying a `MessageMediaBinding`; observed through the widget tree
 /// and the selection facade's hit resolution.
 library;
 
@@ -14,18 +14,27 @@ import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/delivery_mark_motion.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/failed_badge.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/media_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/widget/delivery_mark_motion.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/message_delivery_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
@@ -38,34 +47,42 @@ import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
+import '../../../support/message_media_taps_fake.dart';
+import '../../../support/test_l10n.dart';
+import '../../../support/test_outbox.dart';
+
 void main() {
-  const chat = 'c1';
+  const chat = ChatId('c1');
   const history = 3;
 
   late ContentAssetScope scope;
   late ValueNotifier<LargeEmojiPolicy> emoji;
   late MessageMediaState state;
   late FakeOutboxTransfers transfers;
-  late DemoChatServer server;
-  late DemoOutbox demo;
+  late ChatServer$Fake server;
+  late AppOutbox demo;
   late GeneratedChatDataSource source;
-  late DemoOutboxChat bound;
+  late OutboxChat bound;
   late ChatSelectionController selection;
   late FakeTrackedTransfers tracked;
   late FakeAssetProducer producer;
-  late List<MediaViewerRequest> opened;
+  late MessageMediaTaps$Fake taps;
   late WidgetTester tester_;
 
   setUp(() {
     tracked = FakeTrackedTransfers();
     producer = FakeAssetProducer();
-    opened = [];
+    taps = MessageMediaTaps$Fake();
     scope = ContentAssetScope.withMedia(producer: producer, tracked: tracked);
     emoji = ValueNotifier(const LargeEmojiPolicy(enabled: true));
     state = MessageMediaState();
     transfers = FakeOutboxTransfers();
-    server = DemoChatServer(peerDelay: Duration.zero);
-    demo = DemoOutbox(transfers: transfers, server: server);
+    server = ChatServer$Fake(peerDelay: Duration.zero);
+    demo = TestOutbox.over(
+      transfers,
+      server: server,
+      latency: AccountMessages$Fake.defaultLatency,
+    );
     source = GeneratedChatDataSource(messageCount: history);
     addTearDown(scope.dispose);
     addTearDown(emoji.dispose);
@@ -86,15 +103,21 @@ void main() {
     MessageMediaPolicy policy = const MessageMediaPolicy.android(),
   }) async {
     bound = demo.chat(chat);
-    await tester.runAsync(() => bound.attach(source));
-    final media = ChatMediaHost(
+    await tester.runAsync(() => bound.bind(source).restore());
+    final media = MessageMediaBinding(
       chatId: chat,
       resolver: FakeLinkPreviewResolver(),
       policy: policy,
-      onOpenViewer: (context, request, items) => opened.add(request),
+      taps: taps,
     );
     addTearDown(media.dispose);
-    final host = ChatBodyHost(assets: scope, policy: emoji, media: media);
+    final host = MessageBodyContext(
+      documents: BundledDocuments.document,
+      stickerFor: AnimatedEmojiPack.stickerFor,
+      assets: scope,
+      policy: emoji,
+      media: media,
+    );
     selection = ChatSelectionController(chatId: chat);
     final controller = ChatScrollController();
     addTearDown(selection.dispose);
@@ -105,9 +128,11 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => ChromeThemeScope(
           palette: const ChromePalette.dark(),
-          child: ChromeStringsScope(strings: demoChromeStrings, child: child!),
+          child: ChromeStringsScope(strings: TestL10n.chrome, child: child!),
         ),
         home: ContentAssetProvider(
           scope: scope,
@@ -120,11 +145,12 @@ void main() {
                 selectionController: selection,
                 messageBuilder: (context, id, message, status, runLayout) =>
                     switch (message) {
-                      final message? => DemoMessageBubble(
+                      final message? => MessageBubble(
+                        isOutgoing: message.isFrom(AccountSession$Fake.me.id),
                         message: message,
                         selection: selection,
                         host: host,
-                        outbox: bound,
+                        delivery: MessageDelivery$Outbox(bound),
                       ),
                       null => const SizedBox(height: 40),
                     },
@@ -186,21 +212,21 @@ void main() {
     );
     expect(
       tester
-          .widget<DemoDeliveryMeta>(
+          .widget<DeliveryMeta>(
             find.descendant(
               of: find.byType(MessageMediaBubbleLayout),
-              matching: find.byType(DemoDeliveryMeta),
+              matching: find.byType(DeliveryMeta),
             ),
           )
           .delivery,
-      DemoDelivery.sending,
+      DeliveryGlyph.sending,
     );
   });
 
   testWidgets("a failed one's badge sits over the media and answers in its "
       'hit order, ahead of the cell under it', (tester) async {
     await pump(tester);
-    server.script(chat, DemoServerScript.reject);
+    server.script(chat, ChatServerScript.reject);
     final sent = sendAlbum();
     await settle(tester);
     transfers.setState(
@@ -209,7 +235,7 @@ void main() {
     );
     await settle(tester);
 
-    expect(bound.isFailedAt(sent.id), isTrue);
+    expect(bound.binding.isFailedAt(sent.id), isTrue);
     expect(
       tester
           .widget<MessageMediaBubbleLayout>(
@@ -218,7 +244,7 @@ void main() {
           .sendState,
       MediaSendState.failed,
     );
-    final badge = find.byType(DemoErrorBadge);
+    final badge = find.byType(FailedBadge);
     expect(badge, findsOneWidget);
     final media = tester.getRect(find.byType(MessageMediaView));
     expect(media.contains(tester.getCenter(badge)), isTrue);
@@ -230,7 +256,7 @@ void main() {
     expect(
       onBadge,
       isA<ChatInlineHit$BodyPart>()
-          .having((h) => h.partId, 'part', isA<DemoErrorBadgePart>())
+          .having((h) => h.partId, 'part', isA<FailedBadgePart>())
           .having((h) => h.role, 'role', ChatBodyPartRole.menu),
     );
     final onCell = selection.resolveInlineHit(
@@ -252,7 +278,7 @@ void main() {
     'bottom, and still answers in its hit order',
     (tester) async {
       await pump(tester);
-      server.script(chat, DemoServerScript.reject);
+      server.script(chat, ChatServerScript.reject);
       final sent = sendAlbum();
       await settle(tester);
       transfers.setState(
@@ -261,11 +287,11 @@ void main() {
       );
       await settle(tester);
 
-      expect(bound.isFailedAt(sent.id), isTrue);
-      final badge = find.byType(DemoErrorBadge);
+      expect(bound.binding.isFailedAt(sent.id), isTrue);
+      final badge = find.byType(FailedBadge);
       expect(badge, findsOneWidget);
       // The bubble's row: the bubble and the badge beside it.
-      final row = find.byType(DemoMediaBubble);
+      final row = find.byType(MediaBubble);
       final bubble = tester.getRect(
         find.descendant(
           of: row,
@@ -279,7 +305,7 @@ void main() {
       expect(
         selection.resolveInlineHit(sent.id, drawn.center),
         isA<ChatInlineHit$BodyPart>()
-            .having((h) => h.partId, 'part', isA<DemoErrorBadgePart>())
+            .having((h) => h.partId, 'part', isA<FailedBadgePart>())
             .having((h) => h.role, 'role', ChatBodyPartRole.menu),
       );
     },
@@ -385,7 +411,7 @@ void main() {
       await tester.tapAt(first.topLeft + const Offset(12, 40), kind: kind);
       await tester.pump(const Duration(milliseconds: 500));
 
-      expect(opened, isEmpty);
+      expect(taps.opened, isEmpty);
       expect(tracked.cancels, cancels ? [sent.keys.first] : isEmpty);
     });
   }
@@ -605,7 +631,7 @@ void main() {
       await tester.tapAt(tester.getCenter(cell), kind: kind);
       await tester.pump(const Duration(milliseconds: 500));
 
-      expect(opened, isEmpty);
+      expect(taps.opened, isEmpty);
       expect(tracked.cancels, isEmpty);
       expect(cellOf(sent.items.first), findsOneWidget);
     });
@@ -625,7 +651,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(opened, isEmpty);
+    expect(taps.opened, isEmpty);
     expect(tracked.cancels, [sent.keys.last]);
   });
 

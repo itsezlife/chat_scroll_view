@@ -1,8 +1,13 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_sheet.dart';
-import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_controller.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_port.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notification_settings_store.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/model/notification_access.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_rows.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
@@ -73,12 +78,9 @@ class NotificationSettingsSections extends StatefulWidget {
     'settings-notify-reset',
   );
 
-  /// The name of [kind]'s row.
-  static String kindTitle(ChatKind kind) => switch (kind) {
-    ChatKind.direct => 'Private chats',
-    ChatKind.group => 'Groups',
-    ChatKind.channel => 'Channels',
-  };
+  /// The name of [kind]'s row in [l10n]'s language.
+  static String kindTitle(ChatKind kind, AppLocalizations l10n) =>
+      l10n.notifyKind(kind.name);
 
   @override
   State<NotificationSettingsSections> createState() =>
@@ -86,79 +88,46 @@ class NotificationSettingsSections extends StatefulWidget {
 }
 
 class _NotificationSettingsSectionsState
-    extends State<NotificationSettingsSections>
-    with WidgetsBindingObserver {
-  NotificationAccess? _access;
-
-  // One sheet or alert at a time: a burst of taps opens one.
-  bool _busy = false;
+    extends State<NotificationSettingsSections> {
+  late final NotificationAccessController? _access;
 
   NotificationSettingsStore get _store => widget.store;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    unawaited(_readAccess());
+    _access = switch (widget.access) {
+      final port? => NotificationAccessController(port),
+      null => null,
+    };
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
+    _access?.dispose();
     super.dispose();
   }
 
-  // Back from the system settings: the permission may have changed.
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(_readAccess());
-  }
-
-  Future<void> _readAccess() async {
-    final access = await widget.access?.access();
-    if (mounted) setState(() => _access = access);
-  }
-
-  Future<void> _guarded(Future<void> Function() action) async {
-    if (_busy) return;
-    _busy = true;
-    try {
-      await action();
-    } finally {
-      _busy = false;
-    }
-  }
-
-  Future<void> _allow(NotificationAccessPort access) => _guarded(() async {
-    switch (_access) {
-      case NotificationAccess.askable:
-        await access.request();
-      case _:
-        await access.openSettings();
-    }
-    await _readAccess();
-  });
-
-  Future<void> _openKind(ChatKind kind) => _guarded(
-    () => ExampleSheet.show<void>(
-      context,
-      builder: (context) => _KindSheet(store: _store, kind: kind),
-    ),
+  Future<void> _openKind(ChatKind kind) => AppSheet.show<void>(
+    context,
+    builder: (context) => _KindSheet(store: _store, kind: kind),
   );
 
-  Future<void> _reset() => _guarded(() async {
-    final confirmed = await ChromeAlert.show(
+  Future<void> _reset() async {
+    final l10n = context.l10n;
+    final confirmed = await AppNavigator.open(
       context,
-      title: 'Reset notifications',
-      message:
-          'Every notification setting goes back to its default, on this '
-          'device and for your account.',
-      confirm: 'Reset',
-      cancel: 'Cancel',
-      destructive: true,
+      () => ChromeAlert.show(
+        context,
+        title: l10n.notifyResetTitle,
+        message: l10n.notifyResetQuestion,
+        confirm: l10n.actionReset,
+        cancel: l10n.actionCancel,
+        destructive: true,
+      ),
     );
     if (confirmed ?? false) await _store.reset();
-  });
+  }
 
   @override
   Widget build(BuildContext context) =>
@@ -178,24 +147,10 @@ class _NotificationSettingsSectionsState
   Widget _kinds(NotificationSettings settings) {
     final now = DateTime.now();
     return SettingsSection(
-      title: 'Notifications for chats',
-      footer:
-          'Kept for your account: every device you are signed in on '
-          'follows them.',
+      title: context.l10n.notifyChatsSection,
+      footer: context.l10n.notifyChatsHint,
       rows: [
-        if ((widget.access, _access) case (
-          final access?,
-          final state?,
-        ) when !state.shows)
-          SettingsRow(
-            key: NotificationSettingsSections.permissionKey,
-            title: 'Allow notifications',
-            detail: switch (state) {
-              NotificationAccess.askable => 'Notifications are not allowed yet',
-              _ => 'Turned off in the system settings',
-            },
-            onTap: () => unawaited(_allow(access)),
-          ),
+        if (_access case final access?) _permission(access),
         for (final kind in ChatKind.values)
           _KindRow(
             key: NotificationSettingsSections.kindKey(kind),
@@ -217,7 +172,27 @@ class _NotificationSettingsSectionsState
     );
   }
 
+  // The permission's row, while the platform does not give it.
+  Widget _permission(NotificationAccessController access) {
+    final l10n = context.l10n;
+    return ValueListenableBuilder(
+      valueListenable: access.select((state) => state.data.access),
+      builder: (context, state, _) => switch (state) {
+        final state? when !state.shows => SettingsRow(
+          key: NotificationSettingsSections.permissionKey,
+          title: l10n.notifyAllow,
+          detail: state == NotificationAccess.askable
+              ? l10n.notifyNotAllowedYet
+              : l10n.notifyTurnedOff,
+          onTap: () => unawaited(access.allow()),
+        ),
+        _ => const SizedBox.shrink(),
+      },
+    );
+  }
+
   Widget _inApp(NotificationSettings settings) {
+    final l10n = context.l10n;
     final inApp = settings.inApp;
     final mobile = widget.policy.openChatSound;
     void set({bool? sound, bool? vibrate, bool? preview}) => unawaited(
@@ -230,29 +205,29 @@ class _NotificationSettingsSectionsState
       ),
     );
     return SettingsSection(
-      title: 'In-app notifications',
+      title: l10n.notifyInAppSection,
       rows: [
         SettingsSwitchRow(
           key: NotificationSettingsSections.inAppSoundKey,
-          title: 'In-app sounds',
+          title: l10n.notifyInAppSounds,
           value: inApp.sound,
           onChanged: (on) => set(sound: on),
         ),
         if (mobile)
           SettingsSwitchRow(
-            title: 'In-app vibrate',
+            title: l10n.notifyInAppVibrate,
             value: inApp.vibrate,
             onChanged: (on) => set(vibrate: on),
           ),
         SettingsSwitchRow(
-          title: 'In-app preview',
+          title: l10n.notifyInAppPreview,
           value: inApp.preview,
           onChanged: (on) => set(preview: on),
         ),
         if (mobile)
           SettingsSwitchRow(
-            title: 'In-chat sounds',
-            detail: 'A message in the chat you are reading',
+            title: l10n.notifyInChatSounds,
+            detail: l10n.notifyInChatSoundsDetail,
             value: settings.inChatSound,
             onChanged: (on) => unawaited(_store.setInChatSound(on: on)),
           ),
@@ -261,13 +236,14 @@ class _NotificationSettingsSectionsState
   }
 
   Widget _badge(NotificationSettings settings) {
+    final l10n = context.l10n;
     final badge = settings.badge;
     return SettingsSection(
-      title: 'Badge counter',
+      title: l10n.notifyBadgeSection,
       rows: [
         SettingsSwitchRow(
           key: NotificationSettingsSections.badgeMutedKey,
-          title: 'Include muted chats',
+          title: l10n.notifyBadgeMuted,
           value: badge.includeMuted,
           onChanged: (on) => unawaited(
             _store.setBadge(
@@ -279,8 +255,8 @@ class _NotificationSettingsSectionsState
           ),
         ),
         SettingsSwitchRow(
-          title: 'Count unread messages',
-          detail: 'Off, it counts chats with unread messages',
+          title: l10n.notifyBadgeMessages,
+          detail: l10n.notifyBadgeMessagesDetail,
           value: badge.countMessages,
           onChanged: (on) => unawaited(
             _store.setBadge(
@@ -295,22 +271,25 @@ class _NotificationSettingsSectionsState
     );
   }
 
-  Widget _other() => SettingsSection(
-    title: 'Other',
-    rows: [
-      if (widget.access case final access?)
+  Widget _other() {
+    final l10n = context.l10n;
+    return SettingsSection(
+      title: l10n.notifyOtherSection,
+      rows: [
+        if (_access case final access?)
+          SettingsRow(
+            title: l10n.notifySystemSettings,
+            detail: l10n.notifySystemSettingsDetail,
+            onTap: () => unawaited(access.openSettings()),
+          ),
         SettingsRow(
-          title: 'System settings',
-          detail: "The app's notifications in the system",
-          onTap: () => unawaited(_guarded(access.openSettings)),
+          key: NotificationSettingsSections.resetKey,
+          title: l10n.notifyResetAll,
+          onTap: () => unawaited(_reset()),
         ),
-      SettingsRow(
-        key: NotificationSettingsSections.resetKey,
-        title: 'Reset all notifications',
-        onTap: () => unawaited(_reset()),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 /// A kind of chat's row: its name, whether it notifies and shows the
@@ -333,15 +312,16 @@ class _KindRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final palette = ChromeThemeScope.paletteOf(context);
     final on = settings.enabledAt(now);
     return MergeSemantics(
       child: SettingsRow(
-        title: NotificationSettingsSections.kindTitle(kind),
+        title: NotificationSettingsSections.kindTitle(kind, l10n),
         detail: switch ((on, settings.preview)) {
-          (false, _) => 'Off',
-          (true, true) => 'On, with preview',
-          (true, false) => 'On, without preview',
+          (false, _) => l10n.notifyState('off'),
+          (true, true) => l10n.notifyState('withPreview'),
+          (true, false) => l10n.notifyState('withoutPreview'),
         },
         onTap: onTap,
         trailing: Switch(
@@ -364,6 +344,7 @@ class _KindSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final palette = ChromeThemeScope.paletteOf(context);
     final base = ChromeTypography.of(context);
     return ValueListenableBuilder<NotificationSettings>(
@@ -378,7 +359,7 @@ class _KindSheet extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
               child: Text(
-                NotificationSettingsSections.kindTitle(kind),
+                NotificationSettingsSections.kindTitle(kind, l10n),
                 style: base.copyWith(
                   fontSize: 20,
                   fontWeight: FontWeight.w600,
@@ -388,7 +369,7 @@ class _KindSheet extends StatelessWidget {
             ),
             SettingsSwitchRow(
               key: NotificationSettingsSections.showKey,
-              title: 'Show notifications',
+              title: l10n.notifyShow,
               value: on,
               onChanged: (value) => unawaited(
                 store.setKind(
@@ -402,8 +383,8 @@ class _KindSheet extends StatelessWidget {
             ),
             SettingsSwitchRow(
               key: NotificationSettingsSections.previewKey,
-              title: 'Message preview',
-              detail: 'The message in the notification',
+              title: l10n.notifyPreview,
+              detail: l10n.notifyPreviewDetail,
               value: kindSettings.preview,
               onChanged: (value) => unawaited(
                 store.setKind(

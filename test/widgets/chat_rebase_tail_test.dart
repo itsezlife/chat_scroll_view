@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../chat_message.dart';
 
-IChatMessage _server(int id) => UserChatMessage(
+IChatMessage _server(int id) => ChatMessage$User(
   id: id,
   sender: 'Peer',
   createdAt: DateTime(2026),
@@ -47,7 +47,7 @@ bool _isSelf(IChatMessage message) => message is _Outgoing;
 
 String _label(IChatMessage? message) => switch (message) {
   _Outgoing(:final clientId) => clientId,
-  UserChatMessage(:final content) => content,
+  ChatMessage$User(:final content) => content,
   _ => 'shimmer',
 };
 

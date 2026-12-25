@@ -59,6 +59,26 @@ void main() {
     });
   });
 
+  group('a read beside the viewport\'s', () {
+    test('has the span only when the cache holds it whole, and asks the '
+        'server nothing', () async {
+      expect(await source.cachedSpan(0, 63), isNull);
+      await seedCache([_Message(1, 'cached')]);
+
+      expect(_texts((await source.cachedSpan(0, 63))!), {1: 'cached'});
+      expect(await source.cachedSpan(0, 64), isNull);
+      expect(source.serverCalls, 0);
+    });
+
+    test('hands the server\'s answer to the cache, which then has the '
+        'span', () async {
+      source.rememberSpan(0, 63, [_Message(1, 'a'), _Message(5, 'b')]);
+      await _settle();
+
+      expect(_texts((await source.cachedSpan(0, 63))!), {1: 'a', 5: 'b'});
+    });
+  });
+
   group('a span the cache holds whole', () {
     test('is answered from the cache before the server answers', () async {
       await seedCache([_Message(1, 'cached')]);

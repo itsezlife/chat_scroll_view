@@ -1,26 +1,36 @@
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/content/video_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_editability.dart';
-import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_policy.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_chrome.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_media.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/video_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_action_id.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_catalog.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_media.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_pointer_row.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_row.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_strip_enter.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
+import 'package:chat_ui/chat_ui.dart'
+    show MessageMenuContent, MessageMenuEntry, MessageMenuPolicy;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
-import 'package:content_model/testing.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart' show MediaItemAction;
 
+import '../../../support/chat_actions_fake.dart';
+import '../../../support/menu_surfaces.dart';
+import '../../../support/test_l10n.dart';
+
 class _OneMessageSource extends ChatDataSource {
   _OneMessageSource({String content = 'hello'}) {
     upsertMessages(<IChatMessage>[
-      UserChatMessage(
+      ChatMessage$User(
         id: 1,
         sender: 'User',
         createdAt: DateTime(2026),
@@ -75,11 +85,12 @@ void main() {
     );
     addTearDown(dataSource.dispose);
     addTearDown(selection.dispose);
-    final menu = MessageMenu(
+    final menu = MessageMenuSession(
       dataSource: dataSource,
       selection: selection,
-      actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
-      clipboard: FakeRichClipboard(),
+      actions: ChatActions$Fake(),
+      onOutcome: (_) {},
+      surfaces: MenuSurfaces(),
     );
     const shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.all(Radius.circular(18)),
@@ -99,6 +110,8 @@ void main() {
       ChromeThemeScope(
         palette: const ChromePalette.dark(),
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: Builder(
               builder: (context) => TextButton(
@@ -131,28 +144,33 @@ void main() {
       );
       addTearDown(dataSource.dispose);
       addTearDown(selection.dispose);
-      final menu = MessageMenu(
+      final menu = MessageMenuSession(
         dataSource: dataSource,
         selection: selection,
-        actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
-        clipboard: FakeRichClipboard(),
-        canEdit: (id) => switch (dataSource.getMessage(id)) {
-          final message? => MessageEditability.canEdit(
-            message,
-            chat: const ChatCapabilities(
-              editing: EditingCapabilities.unrestricted,
+        actions: ChatActions$Fake(
+          editable: (id) => switch (dataSource.getMessage(id)) {
+            final message? => MessageEditability.canEdit(
+              message,
+              chat: const ChatCapabilities(
+                editing: EditingCapabilities.unrestricted,
+              ),
+              policy: MessageEditPolicy.android,
+              now: DateTime(2026, 12, 24),
+              isOwn: false,
+              describe: BundledPacks.describe,
             ),
-            policy: MessageEditPolicy.android,
-            now: DateTime(2026, 12, 24),
-            isOwn: false,
-          ),
-          null => false,
-        },
+            null => false,
+          },
+        ),
+        onOutcome: (_) {},
+        surfaces: MenuSurfaces(),
       );
       await tester.pumpWidget(
         ChromeThemeScope(
           palette: const ChromePalette.dark(),
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
               body: Builder(
                 builder: (context) => TextButton(
@@ -208,7 +226,12 @@ void main() {
       MessageMenuEntry entry,
       MessageMenuPolicy policy, [
       MessageMenuContent? content,
-    ]) => switch (MessageMenuCatalog.rowOf(entry, policy, content: content)) {
+    ]) => switch (MessageMenuCatalog.rowOf(
+      entry,
+      policy,
+      l10n: TestL10n.en,
+      content: content,
+    )) {
       ChatMessageMenuAction(:final label) => label,
       _ => fail('no row for $entry'),
     };
@@ -288,7 +311,14 @@ void main() {
         expect(MessageMenuCatalog.idOf(entry), id);
         expect(label(entry, desktop), text);
       }
-      expect(MessageMenuCatalog.rowOf(MessageMenuEntry.media, desktop), isNull);
+      expect(
+        MessageMenuCatalog.rowOf(
+          MessageMenuEntry.media,
+          desktop,
+          l10n: TestL10n.en,
+        ),
+        isNull,
+      );
     });
 
     test('every row shows a glyph of the chrome icon font', () {
@@ -299,7 +329,12 @@ void main() {
         MessageMenuPolicy.web(touch: false),
       ]) {
         for (final entry in MessageMenuEntry.values) {
-          switch (MessageMenuCatalog.rowOf(entry, policy, content: installed)) {
+          switch (MessageMenuCatalog.rowOf(
+            entry,
+            policy,
+            l10n: TestL10n.en,
+            content: installed,
+          )) {
             case ChatMessageMenuAction(:final icon):
               expect(icon.fontFamily, 'Lucide', reason: '$entry on $policy');
               expect(icon.fontPackage, 'chrome_foundation');
@@ -309,6 +344,7 @@ void main() {
       }
       for (final row in MessageMenuMediaRows.rowsFor(
         MediaItemAction.values.toSet(),
+        TestL10n.en,
       )) {
         switch (row) {
           case ChatMessageMenuAction(:final icon, :final id):
@@ -333,16 +369,19 @@ void main() {
       );
       addTearDown(dataSource.dispose);
       addTearDown(selection.dispose);
-      final menu = MessageMenu(
+      final menu = MessageMenuSession(
         dataSource: dataSource,
         selection: selection,
-        actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
-        clipboard: FakeRichClipboard(),
+        actions: ChatActions$Fake(),
+        onOutcome: (_) {},
+        surfaces: MenuSurfaces(),
       );
       await tester.pumpWidget(
         ChromeThemeScope(
           palette: const ChromePalette.dark(),
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
               body: Builder(
                 builder: (context) => TextButton(
@@ -517,20 +556,24 @@ void main() {
     );
     addTearDown(dataSource.dispose);
     addTearDown(selection.dispose);
-    final menu = MessageMenu(
+    final menu = MessageMenuSession(
       dataSource: dataSource,
       selection: selection,
-      actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
-      clipboard: FakeRichClipboard(),
+      actions: ChatActions$Fake(),
+      onOutcome: (_) {},
+
       policy: (_) => const MessageMenuPolicy.desktop(),
       // The card alone at the pointer: no reaction row above it.
       reactions: const [],
+      surfaces: MenuSurfaces(),
     );
     const click = Offset(300, 200);
     await tester.pumpWidget(
       ChromeThemeScope(
         palette: const ChromePalette.dark(),
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: Builder(
               builder: (context) => TextButton(
@@ -575,17 +618,20 @@ void main() {
       );
       addTearDown(dataSource.dispose);
       addTearDown(selection.dispose);
-      final menu = MessageMenu(
+      final menu = MessageMenuSession(
         dataSource: dataSource,
         selection: selection,
-        actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
-        clipboard: FakeRichClipboard(),
+        actions: ChatActions$Fake(),
+        onOutcome: (_) {},
+        surfaces: MenuSurfaces(),
       );
       Future<void> openAt(ChatMessageMenuPointState pointState) async {
         await tester.pumpWidget(
           ChromeThemeScope(
             palette: const ChromePalette.dark(),
             child: MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
               home: Scaffold(
                 body: Builder(
                   builder: (context) => TextButton(
@@ -639,13 +685,15 @@ void main() {
       );
       addTearDown(dataSource.dispose);
       addTearDown(selection.dispose);
-      final menu = MessageMenu(
+      final menu = MessageMenuSession(
         dataSource: dataSource,
         selection: selection,
-        actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
-        clipboard: FakeRichClipboard(),
+        actions: ChatActions$Fake(),
+        onOutcome: (_) {},
+
         // The card alone at the pointer: no reaction row above it.
         reactions: const [],
+        surfaces: MenuSurfaces(),
       );
       const click = Offset(300, 200);
       await tester.pumpWidget(
@@ -653,6 +701,8 @@ void main() {
           palette: const ChromePalette.dark(),
           pointerMenu: PointerMenuTokens.night,
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
               body: Builder(
                 builder: (context) => TextButton(
@@ -735,17 +785,20 @@ void main() {
       );
       addTearDown(dataSource.dispose);
       addTearDown(selection.dispose);
-      final menu = MessageMenu(
+      final menu = MessageMenuSession(
         dataSource: dataSource,
         selection: selection,
-        actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
-        clipboard: FakeRichClipboard(),
+        actions: ChatActions$Fake(),
+        onOutcome: (_) {},
+        surfaces: MenuSurfaces(),
       );
       await tester.pumpWidget(
         ChromeThemeScope(
           palette: const ChromePalette.dark(),
           pointerMenu: PointerMenuTokens.night,
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
               body: Builder(
                 builder: (context) => TextButton(

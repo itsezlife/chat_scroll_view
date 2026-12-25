@@ -2,33 +2,48 @@ import 'dart:async';
 
 import 'package:attach_sheet/attach_sheet.dart' show AttachSentEdits;
 import 'package:chat_outbox/chat_outbox.dart' show OutboxTransfers;
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
+import 'package:chat_scroll_view_example/src/feature/account/controller/account_connection.dart';
+import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
-import 'package:chat_scroll_view_example/src/feature/media_stack/data/lottie_playback.dart';
-import 'package:chat_scroll_view_example/src/feature/media_stack/data/video_playback.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_transfers.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/data/attach_edits.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart'
+    show DeviceLibrary;
+import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_stack_composition.dart'
+    show GlyphSupportParts, MediaDecoders;
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/sent_files.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/shipped_packs_seed.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/giphy_content.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/packs_composition.dart'
+    show EmojiParts;
 import 'package:content_model/content_model.dart'
-    as chat
-    show ChatDiagnostics, ChatEventCategory, ChatEventLevel, DiagnosticOp;
+    show
+        ChatDiagnostics,
+        ChatEventCategory,
+        ChatEventLevel,
+        DiagnosticOp,
+        KeywordSource;
 import 'package:emoji_catalog_pack/emoji_catalog_pack.dart'
     show EmojiCatalogStructure;
-import 'package:emoji_data/emoji_data.dart' show EmojiCatalogLoader;
-import 'package:flutter/foundation.dart' show ValueNotifier;
+import 'package:emoji_data/emoji_data.dart'
+    show EmojiCatalog, EmojiCatalogLoader;
+import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 import 'package:http_bytes_cache/http_bytes_cache.dart';
 import 'package:l/l.dart';
-import 'package:mpx/mpx.dart' show IDeviceSignals;
-import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx/mpx.dart' show IDeviceSignals, NetworkClass;
+import 'package:mpx_core/mpx_core.dart' hide DiagnosticOp;
 import 'package:mpx_editor/mpx_editor.dart' show EditFiles;
-import 'package:mpx_transfer/mpx_transfer.dart' show TransferEnvelope;
+import 'package:mpx_transfer/mpx_transfer.dart'
+    show TransferEnvelope, Transfers;
 
 /// Transient objects used only while composing `Dependencies`.
 ///
-/// What a later step needs from an earlier one but the running app does not
-/// read: they stay here and never become fields of the container. The
+/// What a later step needs from an earlier one before it has its place in the
+/// container's groups, or the running app does not read at all. The
 /// [teardowns] are the exception that outlives the run: on success they
 /// become what `Dependencies.dispose` frees, on a failure the run unwinds
 /// them before it rethrows.
@@ -91,9 +106,9 @@ final class InitializationContext {
           (_) {},
           onError: (Object error, StackTrace stackTrace) {
             l.w('The started work "$what" failed: $error', stackTrace);
-            chat.ChatDiagnostics.current.emit(
-              chat.ChatEventLevel.warning,
-              chat.ChatEventCategory.startup,
+            ChatDiagnostics.current.emit(
+              ChatEventLevel.warning,
+              ChatEventCategory.startup,
               InitializationOp.startedWorkFailed,
               fields: () => {'work': what},
               error: error,
@@ -110,30 +125,26 @@ final class InitializationContext {
   /// captures and the wallpaper's downloaded artwork read it.
   late final IBytesStore bytes;
 
-  /// The demo server's chats and which shipped packs were installed, loaded
-  /// with the stores and read by the outbox and the packs.
-  late final DemoChatServer chatServer;
+  /// The app's stores, loaded; the steps group them by owner.
+  late final LoadedStores stores;
 
-  /// See [chatServer].
-  late final ShippedPacksSeed packSeed;
+  /// The local corpus of Lottie stickers; [CorpusStickerPack.none] when the
+  /// build has none.
+  late final CorpusStickerPack corpus;
 
-  /// The playback clock, the host's rather than the scope's: the Lottie
-  /// frame scheduler follows it, and it must exist before the decoder does,
-  /// which is before the scope.
-  late final PlaybackClock clock;
+  /// The Giphy clips this session lists and plays, or null without a key.
+  late final GiphyContent? giphy;
 
-  /// The pool of platform textures the decoders write into, or null where
-  /// there is none (or the switch is off).
-  late final FrameTexturePool? textures;
+  /// What the app knows of a piece of content by its key: the packs, the
+  /// corpus, Giphy's clips and the files the lab and the backend's chats keep
+  /// in the bundle.
+  late final KnownContent known;
 
-  /// The decoders by kind, for the pipeline.
-  late final DecoderRegistry decoders;
-
-  /// The Lottie and the video playback, when the platform could start them.
-  late final LottiePlayback? lottiePlayback;
-
-  /// See [lottiePlayback].
-  late final VideoPlayback? videoPlayback;
+  /// The decoders by kind, for the pipeline, and what they share with the
+  /// asset cache. The clock among it is the host's rather than the scope's:
+  /// the Lottie frame scheduler follows it, and it must exist before the
+  /// decoder does, which is before the scope.
+  late final MediaDecoders media;
 
   /// The bytes store's HTTP client when Giphy made one; the captures read
   /// through it.
@@ -142,14 +153,39 @@ final class InitializationContext {
   /// The device's network, power and memory signals.
   late final IDeviceSignals signals;
 
+  /// The network the connection, the server and the transfer engine follow:
+  /// the device's, through the lab's switch where there is one.
+  late final ValueListenable<NetworkClass> network;
+
   /// The app's visibility, which the pause policies and the engine read.
   late final WidgetsPlaybackLifecycleSource lifecycle;
 
+  /// The device photo library and the players its videos, the camera's
+  /// captures and the chat's clips play on; made on the first read.
+  late final DeviceLibrary deviceLibrary;
+
+  /// The connection status, which the backend, the outbox and the account's
+  /// sync are made over.
+  late final AccountConnection connection;
+
+  /// The server the account is on.
+  late final AccountBackend backend;
+
+  /// The outgoing messages, made before the account they are of.
+  late final AppOutbox outbox;
+
+  /// The transfer engine the outbox's jobs run in; null when the environment
+  /// gave the outbox a fake.
+  late final Transfers? transfers;
+
   /// The user's outgoing media and the asset pipeline over every source.
-  late final DemoOutgoingMedia outgoingMedia;
+  late final OutgoingMedia outgoingMedia;
 
   /// See [outgoingMedia].
   late final AssetPipeline pipeline;
+
+  /// What the pipeline fetches with: any content's bytes.
+  late final ContentFetcher fetcher;
 
   /// Where the edits of picked photos are kept, and whether it outlives the
   /// app.
@@ -162,6 +198,10 @@ final class InitializationContext {
   /// are an earlier run's.
   late final DateTime workStartedAt;
 
+  /// The edits of picked photos and the chats' attach drafts, opened with the
+  /// outbox there.
+  late final AttachEdits edits;
+
   /// The edits of what was sent, which the outbox's jobs may ask for before
   /// the step that makes them has run.
   final Completer<AttachSentEdits> sentEdits = Completer();
@@ -169,13 +209,9 @@ final class InitializationContext {
   /// The jobs of the outbox, made with it.
   late final OutboxTransfers outboxTransfers;
 
-  /// The debug panel's network cut, made with the outbox: the engine's
-  /// network feed and the dev server's client read it.
-  late final DemoNetworkCut networkCut;
-
   /// The file each of the user's own items went out as, made with the
   /// outbox: the saver reads it before the item's source.
-  late final DemoSentFiles sentFiles;
+  late final SentFiles sentFiles;
 
   /// The engine's transfers as the media cells show them; null without an
   /// engine.
@@ -189,21 +225,30 @@ final class InitializationContext {
   /// glyph probe's wait ends.
   late final ValueNotifier<bool> glyphFontsReady;
 
+  /// The glyph probe, its observer of the bake and where baked pages are
+  /// kept.
+  late final GlyphSupportParts glyphs;
+
+  /// The emoji structure and the shipped keyword packs.
+  late final EmojiCatalog catalog;
+
+  /// See [catalog].
+  late final KeywordSource keywords;
+
+  /// The emoji collections, their search and the recents as the panel shows
+  /// them.
+  late final EmojiParts emoji;
+
   /// Reads the emoji catalogue's structure, keywords and shortcodes.
   late final EmojiCatalogLoader emojiLoader;
 
   /// The catalogue's structure, read since the run's start; the catalogue
   /// step awaits it.
   late final Future<EmojiCatalogStructure> emojiStructure;
-
-  /// The debug panel's switch for a demo server that answers nothing while
-  /// the device keeps its network; the connection reads it, the lab tools
-  /// flip it.
-  late final ValueNotifier<bool> serverSilent;
 }
 
 /// What the start reports of the work it did not wait for.
-enum InitializationOp implements chat.DiagnosticOp {
+enum InitializationOp implements DiagnosticOp {
   /// Work started behind the first frame failed; the app runs on without
   /// it. `work` names it.
   startedWorkFailed,

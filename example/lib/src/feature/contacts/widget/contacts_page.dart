@@ -1,30 +1,30 @@
 import 'dart:async';
 
-import 'package:bulletins/bulletins.dart' show BulletinScope;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatListDataSource;
-import 'package:chat_scroll_view_example/src/common/router/chat_page_route.dart';
-import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
-import 'package:chat_scroll_view_example/src/feature/contacts/data/contact_writer.dart';
+import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
+import 'package:chat_scroll_view_example/src/common/widget/command_notice.dart';
+import 'package:chat_scroll_view_example/src/common/widget/listen_value_builder.dart';
+import 'package:chat_scroll_view_example/src/feature/contacts/controller/contacts_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page_frame.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_rows.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatIdentityScope;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart'
-    show CachedChatId, ChatKind, ChatSummary;
+    show CachedChatId, ChatSummary;
+import 'package:control/control.dart';
 import 'package:flutter/widgets.dart';
 
 /// The user's contacts, minimal: the people of the direct chats who are
 /// contacts, each with a remove (after a question), and "Add contact", a
-/// menu of the other direct chats' people. The change goes to the server
-/// ([ContactWriter]) and shows when the account's log brings each chat's
-/// summary back; one change per person at a time, and a refusal is a notice
-/// on this page. The saved chat is the user's own, not listed.
-class ContactsPage extends StatefulWidget {
-  /// The contacts among [data]'s direct chats, changed through [writer].
-  const ContactsPage({required this.data, required this.writer, super.key});
-
-  /// The page's title.
-  static const String title = 'Contacts';
+/// menu of the other direct chats' people. [ContactsController] makes the
+/// changes; how each one ended is a notice on this page. The saved chat is
+/// the user's own, not listed.
+class ContactsPage extends StatelessWidget {
+  /// The contacts among [data]'s direct chats, changed through [commands].
+  const ContactsPage({required this.data, required this.commands, super.key});
 
   /// Key of the "Add contact" row.
   static const ValueKey<String> addKey = ValueKey<String>('contacts-add');
@@ -37,160 +37,131 @@ class ContactsPage extends StatefulWidget {
   final ChatListDataSource data;
 
   /// Where a change goes.
-  final ContactWriter writer;
+  final AccountCommands commands;
 
   /// The page as a route that slides in.
   static Route<void> route({
     required ChatListDataSource data,
-    required ContactWriter writer,
-  }) => ChatPageRoute<void>(
+    required AccountCommands commands,
+  }) => AppPageRoute<void>(
     settings: const RouteSettings(name: 'contacts'),
-    builder: (context) => ContactsPage(data: data, writer: writer),
+    builder: (context) => ContactsPage(data: data, commands: commands),
   );
 
   @override
-  State<ContactsPage> createState() => _ContactsPageState();
+  Widget build(BuildContext context) {
+    final identity = context.getInheritedWidgetOfExactType<ChatIdentityScope>();
+    return ControllerScope(
+      () => ContactsController(
+        data: data,
+        commands: commands,
+        isSaved: identity?.isSaved ?? (_) => false,
+      ),
+      child: SettingsPageFrame(
+        title: context.l10n.pageContacts,
+        children: (context) => const [_ContactsSection()],
+      ),
+    );
+  }
 }
 
-class _ContactsPageState extends State<ContactsPage> {
-  // The people whose change is on its way: their rows take no other.
-  final Set<CachedChatId> _pending = {};
-  bool _asking = false;
+/// The contacts and "Add contact", over the page's [ContactsController].
+class _ContactsSection extends StatelessWidget {
+  const _ContactsSection();
 
-  @override
-  void initState() {
-    super.initState();
-    widget.data.addChatsListener(_onChats);
-  }
-
-  @override
-  void dispose() {
-    widget.data.removeChatsListener(_onChats);
-    super.dispose();
-  }
-
-  void _onChats(List<ChatSummary> _) {
-    if (mounted) setState(() {});
-  }
-
-  List<ChatSummary> _people(BuildContext context) => [
-    for (final chat in widget.data.chats)
-      if (chat.kind == ChatKind.direct &&
-          !ChatIdentityScope.isSavedIn(context, chat.chat))
-        chat,
-  ];
-
-  Future<void> _set(
+  Future<void> _change(
     BuildContext context,
     ChatSummary chat, {
     required bool contact,
   }) async {
-    if (!_pending.add(chat.chat)) return;
-    final bulletins = BulletinScope.of(context);
-    setState(() {});
-    final done = await widget.writer.setContact(chat, contact: contact);
-    if (!mounted) return;
-    setState(() => _pending.remove(chat.chat));
-    bulletins.show(
-      ChatBulletins.notice(switch ((done, contact)) {
-        (false, _) => "Couldn't reach the server. Try again.",
-        (true, true) => '${chat.title} added to contacts',
-        (true, false) => '${chat.title} removed from contacts',
-      }),
+    final l10n = context.l10n;
+    final outcome = await context.controllerOf<ContactsController>().change(
+      chat,
+      contact: contact,
+    );
+    if (!context.mounted) return;
+    CommandNotice.show(
+      context,
+      outcome,
+      (outcome) => switch ((outcome.isDone, contact)) {
+        (false, _) => l10n.contactsUnreachable,
+        (true, true) => l10n.contactsAdded(chat.title),
+        (true, false) => l10n.contactsRemoved(chat.title),
+      },
     );
   }
 
   Future<void> _remove(BuildContext context, ChatSummary chat) async {
-    if (_asking || _pending.contains(chat.chat)) return;
-    _asking = true;
-    final confirmed = await ChromeAlert.show(
+    final l10n = context.l10n;
+    final confirmed = await AppNavigator.open(
       context,
-      title: 'Remove contact',
-      message: 'Remove ${chat.title} from your contacts?',
-      confirm: 'Remove',
-      cancel: ChromeStringsScope.chatListOf(context).actions.cancel,
+      () => ChromeAlert.show(
+        context,
+        title: l10n.contactsRemoveTitle,
+        message: l10n.contactsRemoveQuestion(chat.title),
+        confirm: l10n.actionRemove,
+        cancel: ChromeStringsScope.chatListOf(context).actions.cancel,
+      ),
     );
-    _asking = false;
     if ((confirmed ?? false) && context.mounted) {
-      await _set(context, chat, contact: false);
+      await _change(context, chat, contact: false);
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    final palette = ChromeThemeScope.paletteOf(context);
-    final people = _people(context);
-    final contacts = [
-      for (final chat in people)
-        if (chat.contact) chat,
-    ];
-    final others = [
-      for (final chat in people)
-        if (!chat.contact && !_pending.contains(chat.chat)) chat,
-    ];
-    return SettingsPageFrame(
-      title: ContactsPage.title,
-      children: (context) => [
-        SettingsSection(
-          title: 'My contacts',
-          footer: contacts.isEmpty
-              ? 'No contacts yet: add the person of a direct chat.'
-              : null,
-          rows: [
-            for (final chat in contacts)
-              SettingsRow(
-                title: chat.title,
-                detail: chat.bot ? 'bot' : null,
-                trailing: Semantics(
-                  button: true,
-                  label: 'Remove ${chat.title}',
-                  child: GestureDetector(
-                    key: ContactsPage.removeKey(chat.chat),
-                    behavior: HitTestBehavior.opaque,
-                    onTap: _pending.contains(chat.chat)
-                        ? null
-                        : () => unawaited(_remove(context, chat)),
-                    child: Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: ChromeIcon(
-                        ChromeIconId.delete,
-                        color: _pending.contains(chat.chat)
-                            ? palette.onSurfaceMuted
-                            : palette.destructive,
-                      ),
-                    ),
-                  ),
-                ),
+  Widget build(BuildContext context) => ListenValueBuilder(
+    listenable: context.controllerOf<ContactsController>().select(
+      (state) => state.data,
+    ),
+    builder: (context, data) {
+      final l10n = context.l10n;
+      final palette = ChromeThemeScope.paletteOf(context);
+      final contacts = data.contacts;
+      final others = data.others;
+      return SettingsSection(
+        title: l10n.contactsSection,
+        footer: contacts.isEmpty ? l10n.contactsEmpty : null,
+        rows: [
+          for (final chat in contacts)
+            SettingsRow(
+              title: chat.title,
+              detail: chat.bot ? l10n.contactsBot : null,
+              trailing: SettingsRowButton(
+                key: ContactsPage.removeKey(chat.chat),
+                icon: ChromeIconId.delete,
+                label: l10n.contactsRemoveLabel(chat.title),
+                color: palette.destructive,
+                onTap: data.changing.contains(chat.chat)
+                    ? null
+                    : () => unawaited(_remove(context, chat)),
               ),
-            ChromeMenuAnchor(
-              look: const GlassMenuLook(),
-              entries: () => [
-                for (final chat in others)
-                  ChromeMenuEntry.action(
-                    id: 'add-${chat.chat.value}',
-                    label: chat.title,
-                    onSelected: () =>
-                        unawaited(_set(context, chat, contact: true)),
-                  ),
-              ],
-              child: ChromeMenuTrigger(
-                child: Builder(
-                  builder: (context) => SettingsRow(
-                    key: ContactsPage.addKey,
-                    title: 'Add contact',
-                    detail: others.isEmpty
-                        ? 'Everyone you chat with is a contact'
-                        : null,
-                    onTap: others.isEmpty
-                        ? null
-                        : () => unawaited(ChromeMenuAnchor.of(context).open()),
-                  ),
+            ),
+          ChromeMenuAnchor(
+            look: const GlassMenuLook(),
+            entries: () => [
+              for (final chat in others)
+                ChromeMenuEntry.action(
+                  id: 'add-${chat.chat.value}',
+                  label: chat.title,
+                  onSelected: () =>
+                      unawaited(_change(context, chat, contact: true)),
+                ),
+            ],
+            child: ChromeMenuTrigger(
+              child: Builder(
+                builder: (context) => SettingsRow(
+                  key: ContactsPage.addKey,
+                  title: l10n.contactsAdd,
+                  detail: others.isEmpty ? l10n.contactsAllAdded : null,
+                  onTap: others.isEmpty
+                      ? null
+                      : () => unawaited(ChromeMenuAnchor.of(context).open()),
                 ),
               ),
             ),
-          ],
-        ),
-      ],
-    );
-  }
+          ),
+        ],
+      );
+    },
+  );
 }

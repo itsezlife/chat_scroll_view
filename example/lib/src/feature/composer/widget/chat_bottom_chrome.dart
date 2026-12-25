@@ -40,7 +40,7 @@ class ChatBottomChrome extends StatefulWidget {
   });
 
   /// The chat's input set.
-  final ChatInputSet input;
+  final ComposerSession input;
 
   /// While a selection is active the composer is hidden on touch platforms.
   final ChatSelectionController selection;
@@ -80,7 +80,7 @@ class ChatBottomChrome extends StatefulWidget {
 
   /// Whether the panel replaces the soft keyboard under [input]'s policy, in
   /// the window it was last told of.
-  static bool replacesKeyboard(ChatInputSet input) =>
+  static bool replacesKeyboard(ComposerSession input) =>
       input.panelInKeyboardPlace;
 
   @override

@@ -16,22 +16,26 @@ import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/attach_sheet.dart';
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatPreImeBackBinding;
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_source.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
+import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/widget/attach_surfaces_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/controller/chat_media_edit.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/model/chat_edit_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_editability.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
 import 'package:content_model/content_model.dart' as content;
 import 'package:content_model/content_model.dart' hide RichText;
@@ -46,13 +50,16 @@ import 'package:mpx_editor/mpx_editor.dart';
 import 'package:mpx_library/mpx_library.dart' show IntakeFile, IntakeSource;
 import 'package:mpx_transfer/mpx_transfer.dart';
 
+import '../../../support/chat_actions_fake.dart';
 import '../../../support/editor_forms.dart';
 import '../../../support/input_harness.dart';
+import '../../../support/test_composer.dart';
 import '../../../support/test_dependencies.dart';
+import '../../../support/test_l10n.dart';
 
-const _chat = 'rig-chat';
+const _chat = ChatId('rig-chat');
 const _history = 20;
-const _strings = ChatEditStrings.demo;
+final _strings = ChatEditStrings.of(TestL10n.ru);
 
 const Map<String, MessageEditPolicy> _policies = {
   'android': MessageEditPolicy.android,
@@ -92,6 +99,37 @@ final class _DiskEncoder implements PixelEncoder {
   }
 }
 
+/// Sends a plan to the chat's outbox, as the app's commands do.
+final class _OutboxActions extends ChatActions$Fake {
+  _OutboxActions(this.outbox);
+
+  final OutboxChat outbox;
+
+  @override
+  Future<ChatActionOutcome> sendPlanned(
+    List<PlannedSend> sends, {
+    required Map<AttachItemId, PreparedMedia> prepared,
+    required Map<AttachItemId, PublishSource> sources,
+    required List<List<Rect?>> origins,
+  }) async {
+    outbox.sendPlanned(
+      sends,
+      bodies: [
+        for (final send in sends)
+          switch (send) {
+            PlannedSend$Single(:final caption) => caption?.plain ?? '',
+            PlannedSend$Group() => '',
+            PlannedSend$Text(:final caption) => caption.plain,
+          },
+      ],
+      prepared: prepared,
+      sources: sources,
+      origins: origins,
+    );
+    return const ChatActionOutcome.quiet();
+  }
+}
+
 final class _Rig {
   _Rig(this.tester, this.root);
 
@@ -104,8 +142,8 @@ final class _Rig {
   DateTime now = DateTime.now();
   late Dependencies dependencies;
   late InputRig input;
-  late DemoOutboxChat outbox;
-  late ChatCapabilitiesHost rights;
+  late OutboxChat outbox;
+  late ChatCapabilitiesBinding rights;
   late ChatAttach attach;
   late ChatMediaEdit media;
   late BuildContext home;
@@ -129,6 +167,7 @@ final class _Rig {
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     }
     addTearDown(ChatPreImeBackBinding.debugReset);
+    TestL10n.speakRussian(tester);
     final rig = _Rig(
       tester,
       Directory.systemTemp.createTempSync('chat_media_edit_'),
@@ -158,8 +197,9 @@ final class _Rig {
     ))!;
     addTearDown(() => tester.runAsync(() async => dependencies.dispose()));
     final surfaces = BulletinSurfaces();
-    final host = rig.rights = ChatCapabilitiesHost(
+    final host = rig.rights = ChatCapabilitiesBinding(
       chatId: _chat,
+      strings: () => ChatDenialStrings.of(TestL10n.ru),
       initial: rights,
       bulletins: surfaces,
       now: () => rig.now,
@@ -168,7 +208,8 @@ final class _Rig {
     await tester.pumpWidget(const SizedBox());
     final input = rig.input = await InputRig.pump(
       tester,
-      dependencies: dependencies,
+      dependencies: TestComposer.of(dependencies),
+      messages: rig.source,
       capabilities: host.capabilities,
       chat: Builder(
         builder: (context) {
@@ -178,17 +219,15 @@ final class _Rig {
       ),
     );
     surfaces.register(input.bulletins);
-    final outbox = rig.outbox = dependencies.outbox.chat(_chat);
-    await tester.runAsync(
-      () => outbox.attach(rig.source, capabilities: host.capabilities),
-    );
-    input.set.bindMessages(rig.source);
+    final outbox = rig.outbox = dependencies.account.outbox.chat(_chat);
+    final binding = outbox.bind(rig.source);
+    addTearDown(binding.followCapabilities(host.capabilities));
+    await tester.runAsync(binding.restore);
     rig.attach = ChatAttach(
-      dependencies: dependencies,
+      dependencies: dependencies.chat.attach,
       drops: () => null,
       composer: input.set.composer,
       bulletins: surfaces,
-      send: (_) async {},
       capabilities: host.attach,
       encoder: _DiskEncoder(),
       chatKey: () => 'chat.1',
@@ -199,37 +238,29 @@ final class _Rig {
               return pick.future;
             }
           : null,
-      sendPlanned:
-          (
-            sends, {
-            required bodies,
-            required prepared,
-            required sources,
-            required origins,
-          }) async => outbox.sendPlanned(
-            sends,
-            bodies: [
-              for (final send in sends) ChatAttachMessages.captionOf(send),
-            ],
-            prepared: prepared,
-            sources: sources,
-            origins: origins,
-          ),
+      actions: _OutboxActions(outbox),
+      l10n: () => TestL10n.ru,
+      surfaces: AttachSurfaces$Screen(dependencies.editor),
     );
     addTearDown(rig.attach.dispose);
     final tracked = ChatSaveWiring.withLocal(
       rig.tracked,
-      sources: [if (holdsFiles) dependencies.outbox.media],
+      sources: [if (holdsFiles) dependencies.account.outbox.media],
     );
     rig.media = ChatMediaEdit(
       input: input.set,
       attach: rig.attach,
       rights: host,
       policy: policy,
-      outbox: () => outbox,
-      factsOf: (message, item) =>
-          MessageEditability.factsOf(message, isOwn: true, item: item),
-      transfers: () => tracked,
+      outbox: outbox,
+      factsOf: (message, item) => MessageEditability.factsOf(
+        message,
+        isOwn: true,
+        item: item,
+        describe: dependencies.panel.describe,
+      ),
+      transfers: tracked,
+      l10n: () => TestL10n.ru,
       bulletins: surfaces,
       now: () => rig.now,
     )..bindMessages(rig.source);
@@ -241,7 +272,8 @@ final class _Rig {
 
   /// Where the newest item sent is read from.
   File get newest => File(
-    (dependencies.outbox.media.sources.last as DemoOutgoingSource$File).path,
+    (dependencies.account.outbox.media.sources.last as OutgoingSource$File)
+        .path,
   );
 
   AttachItem photo(String name) => AttachItem(
@@ -261,8 +293,8 @@ final class _Rig {
     facts: AttachFacts(name: '$name.pdf', byteSize: 10),
   );
 
-  UserChatMessage row([int id = _history]) =>
-      source.getMessage(id)! as UserChatMessage;
+  ChatMessage$User row([int id = _history]) =>
+      source.getMessage(id)! as ChatMessage$User;
 
   /// The names of the files the server's message holds, in order.
   List<String?> names([int id = _history]) => [
@@ -311,7 +343,7 @@ final class _Rig {
       );
     }
     await publishAll();
-    expect(outbox.isSendingAt(_history), isFalse);
+    expect(outbox.binding.isSendingAt(_history), isFalse);
   }
 
   void begin({int item = 0}) => input.set.beginEdit(
@@ -572,12 +604,12 @@ void main() {
           before.media.map((item) => item.id),
         );
         expect(rig.edits, 1);
-        expect(rig.outbox.isEditPendingAt(_history), isTrue);
+        expect(rig.outbox.binding.isEditPendingAt(_history), isTrue);
         expect(rig.isEditing, isFalse);
         expect(rig.input.set.composer.text.text, 'a new message');
 
         await rig.publishAll();
-        expect(rig.outbox.isEditPendingAt(_history), isFalse);
+        expect(rig.outbox.binding.isEditPendingAt(_history), isFalse);
         expect(rig.names(), ['a.png', 'x.png', 'c.png']);
         expect(rig.source.newestKnownId, _history, reason: 'nothing was sent');
       });
@@ -616,9 +648,9 @@ void main() {
     ) async {
       final rig = await _Rig.create(tester);
       await rig.sent([rig.photo('a')]);
-      final drafts = rig.dependencies.attachEdits.drafts;
+      final drafts = rig.dependencies.editor.edits.drafts;
       final session = (await tester.runAsync(
-        () => rig.dependencies.attachEdits.openDraft('chat.1'),
+        () => rig.dependencies.editor.edits.openDraft('chat.1'),
       ))!;
       final selection = AttachSelection(
         policy: rig.attach.attachPolicy,
@@ -674,7 +706,7 @@ void main() {
       tester,
     ) async {
       final rig = await picking(tester);
-      rig.outbox.deleteMessages([_history]);
+      rig.outbox.binding.deleteMessages([_history]);
       await rig.pumpQueue();
       expect(rig.isEditing, isFalse);
       rig.picks.single.complete(rig.outcome(rig.photo('x'), 'new'));
@@ -789,7 +821,7 @@ void main() {
       expect(rig.input.set.composer.hasFocus, isFalse);
       expect(File(rig.path('b')).readAsBytesSync(), original);
       await rig.publishAll();
-      expect(rig.outbox.isEditPendingAt(_history), isFalse);
+      expect(rig.outbox.binding.isEditPendingAt(_history), isFalse);
       expect(rig.source.newestKnownId, _history);
     }, variant: _forms);
 
@@ -963,7 +995,7 @@ void main() {
         );
         await rig.pumpQueue();
         await rig.rest();
-        expect(rig.outbox.isFailedAt(_history + 1), isTrue);
+        expect(rig.outbox.binding.isFailedAt(_history + 1), isTrue);
         expect(rig.newest.readAsBytesSync(), picture, reason: 'for a retry');
         expect(
           await rig.outbox.retryAt(_history + 1),
@@ -1297,7 +1329,7 @@ void main() {
         expect(rig.row().media.map((item) => item.spoiler), [false, true]);
         expect(rig.isEditing, isFalse);
         await rig.publishAll();
-        expect(rig.outbox.isEditPendingAt(_history), isFalse);
+        expect(rig.outbox.binding.isEditPendingAt(_history), isFalse);
         expect(rig.row().media.map((item) => item.spoiler), [false, true]);
       },
       variant: desktop,

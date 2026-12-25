@@ -2,8 +2,8 @@
 /// applies the edit, the message shows its cover and how far it is, and plays
 /// the file it went out as; never the original.
 ///
-/// **Seam:** [DemoOutbox] over `Transfers` with the attach preparation, a
-/// scripted transcoder and the demo's upload transport.
+/// **Seam:** [AppOutbox] over `Transfers` with the attach preparation, a
+/// scripted transcoder and the outbox's upload transport.
 library;
 
 import 'dart:async';
@@ -12,15 +12,18 @@ import 'dart:io';
 
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/attach_sheet.dart';
-import 'package:chat_outbox/chat_outbox.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/upload_transport.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_source.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_send_progress.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_sent_edits.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/send_progress.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/sent_edits.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/sent_files.dart';
 import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
 import 'package:content_model/testing.dart';
@@ -36,7 +39,12 @@ import 'package:mpx_editor/mpx_editor.dart' show EditFiles;
 import 'package:mpx_transfer/mpx_transfer.dart';
 import 'package:mpx_ui/mpx_ui.dart';
 
-const _chat = 'c1';
+import '../../../support/test_outbox.dart';
+
+const _chat = ChatId('c1');
+
+// The row the first message sent takes.
+const _row = 3;
 final _cover = RecipeAssetId('cover.jpg');
 final _overlay = RecipeAssetId('over.png');
 final _loop = RecipeAssetId('loop.frames');
@@ -52,17 +60,17 @@ const _video = SourceVideo(
 void main() {
   late Directory root;
   late FakeKeyValueStore storage;
-  late DemoChatServer server;
+  late ChatServer$Fake server;
   late FakeTranscoder transcoder;
-  late DemoOutgoingMedia media;
-  late DemoSentFiles sentFiles;
+  late OutgoingMedia media;
+  late SentFiles sentFiles;
   late GeneratedChatDataSource source;
   late ContentFetcher route;
-  late DemoSendProgress progress;
+  late SendProgress progress;
   final known = <MediaKey, MediaDescriptor>{};
   StreamSubscription<void>? watching;
   Transfers? transfers;
-  DemoOutbox? demo;
+  AppOutbox? outbox;
   StreamSubscription<void>? following;
 
   String picked() => '${root.path}/picked.mov';
@@ -78,7 +86,7 @@ void main() {
     edits: edits(),
   );
 
-  Future<DemoOutboxChat> boot() async {
+  Future<OutboxChat> boot() async {
     final engine = transfers = await Transfers.open(
       cache: const TransferBytesCache(keyOf: MpxStack.cacheKeyOf),
       directory: '${root.path}/transfers',
@@ -86,40 +94,36 @@ void main() {
         initial: AppLifecycleState.resumed,
       ),
       transports: [
-        DemoUploadTransport(latency: Duration.zero, partBytes: 1 << 20),
+        UploadTransport$Fake(latency: Duration.zero, partBytes: 1 << 20),
       ],
       preparation: AttachMediaPreparation(preparation),
       online: true,
     );
-    media = DemoOutgoingMedia(
+    media = OutgoingMedia(
       know: (descriptor) => known[descriptor.key] = descriptor,
       encodePreview: (bytes) async => bytes,
     );
     route = media.route(EditedFetcher(edits()));
-    sentFiles = DemoSentFiles(storage);
+    sentFiles = SentFiles(storage);
     media.sentFileOf = sentFiles.whenSent;
     final jobs = OutboxTransfers.of(engine);
     following = sentFiles.follow(jobs.watchJobs(const PublishJobFilter()));
-    progress = DemoSendProgress(engine.tracked, madeBytesOf: media.madeBytesOf);
+    progress = SendProgress(engine.tracked, madeBytesOf: media.madeBytesOf);
     watching = progress.follow(jobs.watchJobs(const PublishJobFilter()));
-    final made = demo = DemoOutbox(
-      transfers: jobs,
-      server: server,
-      media: media,
-    );
+    final made = outbox = TestOutbox.over(jobs, server: server, media: media);
     final bound = made.chat(_chat);
     source = GeneratedChatDataSource(messageCount: 3);
-    await bound.attach(source);
+    await bound.bind(source).restore();
     return bound;
   }
 
   Future<void> close() async {
     await following?.cancel();
     await watching?.cancel();
-    await demo?.dispose();
+    await outbox?.dispose();
     await transfers?.dispose();
     transfers = null;
-    demo = null;
+    outbox = null;
   }
 
   setUp(() {
@@ -132,7 +136,7 @@ void main() {
       File(edits().pathOf(file)!).writeAsStringSync(file.value);
     }
     storage = FakeKeyValueStore();
-    server = DemoChatServer(peerDelay: Duration.zero);
+    server = ChatServer$Fake(peerDelay: Duration.zero);
     transcoder = FakeTranscoder(
       sources: {picked(): _video},
       stepDelay: const Duration(milliseconds: 10),
@@ -229,7 +233,7 @@ void main() {
   }
 
   OutgoingMessage send(
-    DemoOutboxChat bound,
+    OutboxChat bound,
     AttachItem item, {
     SendForm form = SendForm.media,
   }) => bound
@@ -262,9 +266,9 @@ void main() {
   );
 
   Future<Set<String>> named() async => {
-    for (final file in await DemoSentEdits(
+    for (final file in await SentEdits(
       transfers: OutboxTransfers.of(transfers!),
-      server: server,
+      messages: TestOutbox.messagesOn(server, media),
       media: media,
     ).files())
       file.name,
@@ -323,16 +327,13 @@ void main() {
     final message = send(bound, edited());
     await until(() => transcoder.requests.isNotEmpty);
 
-    demo!.outbox.cancel(const ChatId(_chat), message.clientMessageId);
+    outbox!.outbox.cancel(_chat, message.clientMessageId);
     await until(() => Directory('${root.path}/out').listSync().isEmpty);
     await Future<void>.delayed(const Duration(milliseconds: 100));
 
     expect(Directory('${root.path}/out').listSync(), isEmpty);
     expect(
-      demo!.outbox.byClientMessageId(
-        const ChatId(_chat),
-        message.clientMessageId,
-      ),
+      outbox!.outbox.byClientMessageId(_chat, message.clientMessageId),
       isNull,
     );
     expect(server.history(_chat).any((m) => m.media.isNotEmpty), isFalse);
@@ -408,15 +409,13 @@ void main() {
     final gone = File(edits().pathOf(_overlay)!)..deleteSync();
     final bound = await boot();
     final message = send(bound, edited());
-    OutgoingMessage? now() => demo!.outbox.byClientMessageId(
-      const ChatId(_chat),
-      message.clientMessageId,
-    );
+    OutgoingMessage? now() =>
+        outbox!.outbox.byClientMessageId(_chat, message.clientMessageId);
     await until(() => now()?.status is OutgoingStatus$Failed);
     expect(transcoder.requests, isEmpty);
 
     gone.writeAsStringSync('back');
-    await bound.retry(message.clientMessageId);
+    await bound.retryAt(_row);
     await untilSent();
     expect(transcoder.requests.single.edits!.overlay, _overlay);
   });
@@ -488,7 +487,7 @@ void main() {
       2,
       item,
       replacing:
-          (source.getMessage(2)! as UserChatMessage).media.firstOrNull?.id,
+          (source.getMessage(2)! as ChatMessage$User).media.firstOrNull?.id,
       source: PublishSource.prepare(
         preparation().inputOf(item)!,
         AttachPreparation.intentOf(item, const SendOptions()),
@@ -496,7 +495,7 @@ void main() {
     );
     expect(outcome, isNotNull);
     expect(await named(), {_cover.value, _overlay.value});
-    await until(() => !bound.isEditPendingAt(2));
+    await until(() => !bound.binding.isEditPendingAt(2));
 
     expect(transcoder.requests.single.edits!.overlay, _overlay);
     expect(transcoder.plans.single.duration, const Duration(seconds: 5));
@@ -508,15 +507,12 @@ void main() {
 
   test('its source reads back as it was written, and nothing else does', () {
     for (final source in [
-      DemoOutgoingSource.edited(cover: _cover, files: [_cover, _overlay]),
-      const DemoOutgoingSource.edited(cover: null, files: []),
+      OutgoingSource.edited(cover: _cover, files: [_cover, _overlay]),
+      const OutgoingSource.edited(cover: null, files: []),
     ]) {
-      expect(DemoOutgoingSource.parse(source.encoded), source);
+      expect(OutgoingSource.parse(source.encoded), source);
     }
-    expect(
-      () => DemoOutgoingSource.parse('edited:only'),
-      throwsFormatException,
-    );
+    expect(() => OutgoingSource.parse('edited:only'), throwsFormatException);
   });
 
   test('a file no job tells of is not waited for forever', () async {

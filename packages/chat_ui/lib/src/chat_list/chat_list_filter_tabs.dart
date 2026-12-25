@@ -179,6 +179,10 @@ class ChatListFilterTabs extends StatefulWidget {
   /// The title's size.
   static const double titleSize = 14;
 
+  /// The largest text scale the titles follow: the pill keeps its height, and
+  /// larger words would not stand in it. The counters keep their size.
+  static const double maxTextScale = 1.3;
+
   /// A counter's height.
   static const double counterHeight = 17.333;
 
@@ -591,11 +595,15 @@ class _ChatListFilterTabsState extends State<ChatListFilterTabs>
       widget.dataSource.filters.byId(id)?.title ?? '',
   };
 
-  double _widthOf(String text, TextStyle style) {
+  double _widthOf(
+    String text,
+    TextStyle style, [
+    TextScaler scaler = TextScaler.noScaling,
+  ]) {
     final painter = TextPainter(
       text: TextSpan(text: text, style: style),
       textDirection: TextDirection.ltr,
-      textScaler: TextScaler.noScaling,
+      textScaler: scaler,
       maxLines: 1,
     )..layout();
     final width = painter.width.ceilToDouble();
@@ -632,6 +640,7 @@ class _ChatListFilterTabsState extends State<ChatListFilterTabs>
     required List<ChatListScope> scopes,
     required double available,
     required TextStyle title,
+    required TextScaler scaler,
     required TextStyle digits,
     required ChatListFolderStrings strings,
     required double edit,
@@ -642,7 +651,7 @@ class _ChatListFilterTabsState extends State<ChatListFilterTabs>
         for (final scope in scopes)
           () {
             final text = _titleOf(scope, strings, all);
-            final titleWidth = _widthOf(text, title);
+            final titleWidth = _widthOf(text, title, scaler);
             final content = _contentOf(
               title: titleWidth,
               count: _counts[scope] ?? 0,
@@ -780,10 +789,14 @@ class _ChatListFilterTabsState extends State<ChatListFilterTabs>
     final available = math.max<double>(0, constraints.maxWidth - inner * 2);
     final scopes = _shownScopes;
     final edit = _edit.value;
+    final scaler = MediaQuery.textScalerOf(
+      context,
+    ).clamp(maxScaleFactor: ChatListFilterTabs.maxTextScale);
     final slots = _slots = _layout(
       scopes: scopes,
       available: available,
       title: title,
+      scaler: scaler,
       digits: digits,
       strings: strings,
       edit: edit,
@@ -840,6 +853,7 @@ class _ChatListFilterTabsState extends State<ChatListFilterTabs>
                   wiggle: _wiggleTime,
                   tokens: tokens,
                   title: title,
+                  scaler: scaler,
                   digits: digits,
                   semanticsLabel: switch (_counts[slot.scope] ?? 0) {
                     0 => slot.title,
@@ -986,6 +1000,7 @@ class _Tab extends StatelessWidget {
     required this.wiggle,
     required this.tokens,
     required this.title,
+    required this.scaler,
     required this.digits,
     required this.semanticsLabel,
     required this.removeLabel,
@@ -1008,6 +1023,7 @@ class _Tab extends StatelessWidget {
   final ValueNotifier<Duration> wiggle;
   final ChatListTokens tokens;
   final TextStyle title;
+  final TextScaler scaler;
   final TextStyle digits;
   final String semanticsLabel;
   final String removeLabel;
@@ -1033,6 +1049,7 @@ class _Tab extends StatelessWidget {
               slot.title,
               maxLines: 1,
               softWrap: false,
+              textScaler: scaler,
               style: title.copyWith(color: color),
             ),
             if (count > 0 || (removable && edit > 0)) ...[

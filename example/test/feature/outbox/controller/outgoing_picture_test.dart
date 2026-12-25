@@ -2,8 +2,8 @@
 /// attaches the item's key while its upload runs, and the app's asset
 /// pipeline (the outgoing route over the source's fetcher) must draw it.
 ///
-/// **Seam:** `DemoOutbox.chat(...).sendPlanned` with the app's
-/// `DemoOutgoingMedia`, an `AssetPipeline` over its route and the real
+/// **Seam:** `AppOutbox.chat(...).sendPlanned` with the app's
+/// `OutgoingMedia`, an `AssetPipeline` over its route and the real
 /// image codec, and a `ContentAssetScope` with tracked transfers that read
 /// the item's upload, attached as a cell's status control attaches.
 library;
@@ -14,19 +14,23 @@ import 'dart:ui' as ui;
 
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/outgoing_payload.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
+
+import '../../../support/test_outbox.dart';
 
 /// The device's library as a fetcher: every key's picture is one PNG.
 final class _Library implements ContentFetcher {
@@ -43,18 +47,18 @@ final class _Library implements ContentFetcher {
 }
 
 void main() {
-  const chat = 'c1';
+  const chat = ChatId('c1');
 
-  late DemoOutgoingMedia media;
+  late OutgoingMedia media;
   late AssetPipeline pipeline;
   late FakeTrackedTransfers tracked;
   late ContentAssetScope scope;
-  late DemoOutbox demo;
+  late AppOutbox demo;
 
   setUp(() {
     final png = File('assets/static_stickers/sun.png').readAsBytesSync();
     late final AssetPipeline known;
-    media = DemoOutgoingMedia(
+    media = OutgoingMedia(
       know: (descriptor) => known.know(descriptor),
       warmPreview: (descriptor) => known.warmPreview(descriptor),
     );
@@ -65,10 +69,11 @@ void main() {
     );
     tracked = FakeTrackedTransfers();
     scope = ContentAssetScope.withMedia(producer: pipeline, tracked: tracked);
-    demo = DemoOutbox(
-      transfers: FakeOutboxTransfers(),
-      server: DemoChatServer(peerDelay: Duration.zero),
+    demo = TestOutbox.over(
+      FakeOutboxTransfers(),
+      server: ChatServer$Fake(peerDelay: Duration.zero),
       media: media,
+      latency: AccountMessages$Fake.defaultLatency,
     );
   });
 
@@ -99,7 +104,7 @@ void main() {
   ) async {
     final bound = demo.chat(chat);
     await tester.runAsync(
-      () => bound.attach(GeneratedChatDataSource(messageCount: 3)),
+      () => bound.bind(GeneratedChatDataSource(messageCount: 3)).restore(),
     );
     final message = bound
         .sendPlanned(
@@ -135,7 +140,7 @@ void main() {
       'square while it uploads', (tester) async {
     final bound = demo.chat(chat);
     await tester.runAsync(
-      () => bound.attach(GeneratedChatDataSource(messageCount: 3)),
+      () => bound.bind(GeneratedChatDataSource(messageCount: 3)).restore(),
     );
     final message = bound
         .sendPlanned(
@@ -173,7 +178,7 @@ void main() {
       'the send', (tester) async {
     final bound = demo.chat(chat);
     await tester.runAsync(
-      () => bound.attach(GeneratedChatDataSource(messageCount: 3)),
+      () => bound.bind(GeneratedChatDataSource(messageCount: 3)).restore(),
     );
     for (final (item, form) in [
       (AttachItems.photo('p1', width: 400, height: 300), MediaForm.still),
@@ -185,12 +190,12 @@ void main() {
             bodies: [''],
           )
           .single!;
-      final outgoing = const DemoOutgoingPayloadCodec()
+      final outgoing = const OutgoingPayloadCodec$Json()
           .decode(message.payload)
           .items
           .single;
-      final stored = const DemoOutgoingItemCodec().decode(
-        const DemoOutgoingItemCodec().encode(outgoing),
+      final stored = const OutgoingMediaItemCodec().decode(
+        const OutgoingMediaItemCodec().encode(outgoing),
       );
       expect(stored.kind, MediaItemKind.file, reason: item.kind.name);
       expect(
@@ -219,13 +224,13 @@ void main() {
       );
 
   // The item as its row describes it once the server keeps the message.
-  DemoOutgoingItem stored(OutgoingMessage message) {
-    final outgoing = const DemoOutgoingPayloadCodec()
+  OutgoingMediaItem stored(OutgoingMessage message) {
+    final outgoing = const OutgoingPayloadCodec$Json()
         .decode(message.payload)
         .items
         .single;
-    return const DemoOutgoingItemCodec().decode(
-      const DemoOutgoingItemCodec().encode(outgoing),
+    return const OutgoingMediaItemCodec().decode(
+      const OutgoingMediaItemCodec().encode(outgoing),
     );
   }
 
@@ -242,7 +247,7 @@ void main() {
     final path = File('assets/static_stickers/sun.png').absolute.path;
     final bound = demo.chat(chat);
     await tester.runAsync(
-      () => bound.attach(GeneratedChatDataSource(messageCount: 3)),
+      () => bound.bind(GeneratedChatDataSource(messageCount: 3)).restore(),
     );
     for (final item in [
       // The files page and the file picker: a file the picker typed.
@@ -290,7 +295,7 @@ void main() {
       'its icon', (tester) async {
     final bound = demo.chat(chat);
     await tester.runAsync(
-      () => bound.attach(GeneratedChatDataSource(messageCount: 3)),
+      () => bound.bind(GeneratedChatDataSource(messageCount: 3)).restore(),
     );
     for (final (item, form) in [
       (
@@ -332,7 +337,7 @@ void main() {
       'restores it', (tester) async {
     final bound = demo.chat(chat);
     final source = GeneratedChatDataSource(messageCount: 3);
-    await tester.runAsync(() => bound.attach(source));
+    await tester.runAsync(() => bound.bind(source).restore());
     final messages = (await tester.runAsync(
       () => bound.sendPlannedInTurn(
         [
@@ -368,7 +373,7 @@ void main() {
       'first frame draws its preview, never a flat fill', (tester) async {
     final bound = demo.chat(chat);
     await tester.runAsync(
-      () => bound.attach(GeneratedChatDataSource(messageCount: 3)),
+      () => bound.bind(GeneratedChatDataSource(messageCount: 3)).restore(),
     );
     final messages = (await tester.runAsync(
       () => bound.sendPlannedInTurn(

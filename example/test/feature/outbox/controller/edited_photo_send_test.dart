@@ -2,7 +2,7 @@
 /// the edited file, through a failure, a retry and a restart, and the file is
 /// kept for as long as anything reads it.
 ///
-/// **Seam:** [DemoOutbox] over the outbox's fake transfers and the demo
+/// **Seam:** [AppOutbox] over the outbox's fake transfers and the outbox
 /// server, with the media registry over a fake fetcher.
 library;
 
@@ -12,12 +12,15 @@ import 'dart:typed_data';
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
 import 'package:chat_outbox/testing.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_source.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_sent_edits.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/outgoing_payload.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/sent_edits.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_editor/mpx_editor.dart' as editor;
@@ -25,7 +28,9 @@ import 'package:mpx_library/mpx_library.dart' show LibraryKeys;
 import 'package:mpx_transfer/mpx_transfer.dart';
 import 'package:mpx_ui/mpx_ui.dart';
 
-const _chat = 'c1';
+import '../../../support/test_outbox.dart';
+
+const _chat = ChatId('c1');
 final _file = RecipeAssetId('edit-1.jpg');
 final _key = EditedKeys.keyOf(_file);
 
@@ -43,23 +48,18 @@ AttachItem _edited(AttachItem item) => item.copyWith(
 
 void main() {
   late FakeOutboxTransfers transfers;
-  late DemoChatServer server;
-  late DemoOutgoingMedia media;
-  late DemoOutbox demo;
+  late ChatServer$Fake server;
+  late OutgoingMedia media;
+  late AppOutbox outbox;
 
-  DemoOutbox boot() {
-    media = DemoOutgoingMedia();
-    return demo = DemoOutbox(
-      transfers: transfers,
-      server: server,
-      media: media,
-      sender: 'Hixie',
-    );
+  AppOutbox boot() {
+    media = OutgoingMedia();
+    return outbox = TestOutbox.over(transfers, server: server, media: media);
   }
 
-  Future<DemoOutboxChat> open() async {
-    final bound = demo.chat(_chat);
-    await bound.attach(GeneratedChatDataSource(messageCount: 20));
+  Future<OutboxChat> open() async {
+    final bound = outbox.chat(_chat);
+    await bound.bind(GeneratedChatDataSource(messageCount: 20)).restore();
     return bound;
   }
 
@@ -68,27 +68,27 @@ void main() {
   };
 
   Future<Set<String>> sent() async => named(
-    await DemoSentEdits(
+    await SentEdits(
       transfers: transfers,
-      server: server,
+      messages: TestOutbox.messagesOn(server, media),
       media: media,
     ).files(),
   );
 
-  DemoOutgoingItem journaled() => const DemoOutgoingPayloadCodec()
+  OutgoingMediaItem journaled() => const OutgoingPayloadCodec$Json()
       .decode(transfers.payloadOf(transfers.jobs.single.id)!)
       .items
       .single;
 
   setUp(() {
     transfers = FakeOutboxTransfers();
-    server = DemoChatServer(peerDelay: Duration.zero);
+    server = ChatServer$Fake(peerDelay: Duration.zero);
     boot();
   });
-  tearDown(() => demo.dispose());
+  tearDown(() => outbox.dispose());
 
   void send(
-    DemoOutboxChat bound,
+    OutboxChat bound,
     AttachItem item, {
     SendForm form = SendForm.media,
   }) => bound.sendPlanned(
@@ -114,7 +114,7 @@ void main() {
       await pumpEventQueue();
 
       final item = journaled();
-      expect(item.source, DemoOutgoingSource.key(_key));
+      expect(item.source, OutgoingSource.key(_key));
       expect((item.width, item.height), (300, 200));
       expect(item.byteSize, isNull, reason: "the original's is not known");
       expect(
@@ -134,7 +134,7 @@ void main() {
     final source = item.source;
     expect(
       source,
-      isA<DemoOutgoingSource$Key>().having(
+      isA<OutgoingSource$Key>().having(
         (source) => LibraryKeys.read(source.key),
         'asset',
         isNotNull,
@@ -160,20 +160,20 @@ void main() {
       ),
     );
     await pumpEventQueue();
-    await demo.dispose();
+    await outbox.dispose();
     boot();
     expect(await sent(), {_file.value}, reason: 'restarted, chat not opened');
 
     await open();
     await pumpEventQueue();
-    expect(journaled().source, DemoOutgoingSource.key(_key));
-    expect(media.sources, contains(DemoOutgoingSource.key(_key)));
+    expect(journaled().source, OutgoingSource.key(_key));
+    expect(media.sources, contains(OutgoingSource.key(_key)));
 
     expect(transfers.retry(job), isTrue);
     transfers.setState(job, const PublishJobState.publishing());
     await pumpEventQueue();
     expect(server.history(_chat).last.media, isNotEmpty);
-    await demo.dispose();
+    await outbox.dispose();
     transfers = FakeOutboxTransfers();
     boot();
     expect(await sent(), {_file.value}, reason: 'the message reads it');
@@ -199,7 +199,7 @@ void main() {
     final files = editor.EditFiles.directory(root.path);
     await files.write(_file, Uint8List.fromList(List.filled(5000, 7)));
     final warmed = <MediaDescriptor>[];
-    final media = DemoOutgoingMedia(
+    final media = OutgoingMedia(
       warmPreview: (descriptor) async => warmed.add(descriptor),
       encodePreview: (picture) async =>
           Uint8List.fromList([picture.length ~/ 1000]),
@@ -207,7 +207,7 @@ void main() {
     final route = media.route(EditedFetcher(files));
     final key = media.mint();
     final descriptor = MediaDescriptor(key: key);
-    media.know(key, DemoOutgoingSource.key(_key), descriptor: descriptor);
+    media.know(key, OutgoingSource.key(_key), descriptor: descriptor);
 
     await media.readPreview(descriptor);
     await media.readPreview(descriptor);
