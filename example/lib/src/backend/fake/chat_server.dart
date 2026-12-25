@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:collection/collection.dart' show DeepCollectionEquality;

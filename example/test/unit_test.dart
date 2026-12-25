@@ -13,18 +13,16 @@ import 'backend/account_messages_test.dart' as account_messages_test;
 import 'backend/backend_imports_test.dart' as backend_imports_test;
 import 'backend/backend_test.dart' as backend_test;
 import 'backend/chat_history_remote_test.dart' as chat_history_remote_test;
-import 'backend/fake/chat_server_fake_test.dart' as chat_server_fake_test;
 import 'backend/fake/chat_server_link_test.dart' as chat_server_link_test;
+import 'backend/fake/chat_server_test.dart' as chat_server_test;
 import 'backend/fake/fixtures/bundled_account_test.dart'
     as bundled_account_test;
 import 'backend/fake/fixtures/chat_data_source_bodies_test.dart'
     as chat_data_source_bodies_test;
 import 'backend/fake/history_changes_test.dart' as history_changes_test;
-import 'backend/fake/presence_source_fake_test.dart'
-    as presence_source_fake_test;
-import 'backend/fake/sync_source_fake_test.dart' as sync_source_fake_test;
-import 'backend/fake/upload_transport_fake_test.dart'
-    as upload_transport_fake_test;
+import 'backend/fake/presence_source_test.dart' as presence_source_test;
+import 'backend/fake/sync_source_test.dart' as sync_source_test;
+import 'backend/fake/upload_transport_test.dart' as upload_transport_test;
 import 'backend/supabase/backend_adapter_test.dart' as backend_adapter_test;
 import 'backend/supabase/backend_client_test.dart' as backend_client_test;
 import 'backend/supabase/backend_message_cache_test.dart'
@@ -686,10 +684,7 @@ void main() {
     'backend/supabase/presence_source_supabase_test.dart',
     presence_source_supabase_test.main,
   );
-  group(
-    'backend/fake/presence_source_fake_test.dart',
-    presence_source_fake_test.main,
-  );
+  group('backend/fake/presence_source_test.dart', presence_source_test.main);
   group('flicker/gif_return_test.dart', gif_return_test.main);
   group(
     'flicker/hidden_panel_textures_test.dart',
@@ -969,11 +964,8 @@ void main() {
     'feature/message/widget/outgoing_row_appearance_test.dart',
     outgoing_row_appearance_test.main,
   );
-  group(
-    'backend/fake/upload_transport_fake_test.dart',
-    upload_transport_fake_test.main,
-  );
-  group('backend/fake/chat_server_fake_test.dart', chat_server_fake_test.main);
+  group('backend/fake/upload_transport_test.dart', upload_transport_test.main);
+  group('backend/fake/chat_server_test.dart', chat_server_test.main);
   group(
     'feature/account/controller/account_connection_test.dart',
     connection_status_test.main,
@@ -1051,7 +1043,7 @@ void main() {
     'feature/chat_list/widget/chat_list_sync_test.dart',
     chat_list_sync_test.main,
   );
-  group('backend/fake/sync_source_fake_test.dart', sync_source_fake_test.main);
+  group('backend/fake/sync_source_test.dart', sync_source_test.main);
   group(
     'feature/chat_list/controller/chat_list_actions_test.dart',
     chat_list_actions_test.main,

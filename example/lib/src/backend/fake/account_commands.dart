@@ -8,7 +8,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatFilterWrite$PinnedOrder,
         ChatFilterWrite$Save;
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart'
     show ChatKind, ChatSummary, RichText;

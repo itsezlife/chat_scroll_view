@@ -5,8 +5,8 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/command_answer.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_history_remote_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_history_remote.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';

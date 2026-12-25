@@ -3,10 +3,10 @@ import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_seeds.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/message_changes_source_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/message_changes_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart'
     show CachedChatId, MessageChangesSource;

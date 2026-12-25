@@ -1,5 +1,5 @@
 import 'package:chat_outbox/chat_outbox.dart' show OutboxTransfers;
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/platform/cache_directory.dart'

@@ -4,7 +4,7 @@ import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
-import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_messages_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';

@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_history_remote_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_history_remote.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_seeds.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';

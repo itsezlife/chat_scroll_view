@@ -1,4 +1,4 @@
-import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/upload_transport.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/app_transfers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_bytes_cache/http_bytes_cache.dart';

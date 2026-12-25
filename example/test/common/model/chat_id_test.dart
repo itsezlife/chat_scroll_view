@@ -5,7 +5,7 @@ library;
 
 import 'package:chat_outbox/chat_outbox.dart' as outbox show ChatId;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatCenterBand;
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_center_band_store.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.dart';

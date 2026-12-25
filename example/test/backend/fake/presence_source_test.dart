@@ -9,11 +9,11 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatListRow;
-import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_counts.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/presence_source_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/presence_source.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/last_seen_privacy.dart';

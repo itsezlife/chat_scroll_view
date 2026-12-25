@@ -1,6 +1,6 @@
 import 'package:chat_outbox/chat_outbox.dart'
     show ClientMessageId, OutboxStoredMessage;
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
 import 'package:chat_scroll_view_example/src/common/model/outgoing_source.dart';

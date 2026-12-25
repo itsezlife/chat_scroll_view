@@ -1,4 +1,4 @@
-import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:chat_scroll_view_example/src/backend/notify_settings_server.dart';
 import 'package:content_model/content_model.dart';
 
