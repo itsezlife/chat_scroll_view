@@ -79,7 +79,7 @@ void main() {
 
   ChatListStrings stringsOf(WidgetTester tester) =>
       ChromeStringsScope.chatListOf(
-        tester.element(find.byType(ChatListScreen).first),
+        tester.element(find.byType(ChatListScreen, skipOffstage: false).first),
       );
 
   // Scrolls the settings to the row of [key], clear of the header, and
