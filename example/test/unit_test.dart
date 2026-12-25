@@ -165,10 +165,14 @@ import 'feature/chat/widget/outgoing_status_screen_test.dart'
     as outgoing_status_screen_test;
 import 'feature/chat/widget/unread_separator_test.dart'
     as unread_separator_test;
+import 'feature/chat_list/controller/chat_folders_controller_test.dart'
+    as chat_folders_controller_test;
 import 'feature/chat_list/data/chat_list_filter_writes_test.dart'
     as chat_list_filter_writes_test;
 import 'feature/chat_list/data/chat_list_settings_test.dart'
     as chat_list_settings_test;
+import 'feature/chat_list/widget/chat_folders_page_test.dart'
+    as chat_folders_page_test;
 import 'feature/chat_list/widget/chat_list_archive_screen_test.dart'
     as chat_list_archive_screen_test;
 import 'feature/chat_list/widget/chat_list_commands_screen_test.dart'
@@ -1555,6 +1559,14 @@ void main() {
   group(
     'feature/message/widget/message_tokens_scope_test.dart',
     message_tokens_scope_test.main,
+  );
+  group(
+    'feature/chat_list/controller/chat_folders_controller_test.dart',
+    chat_folders_controller_test.main,
+  );
+  group(
+    'feature/chat_list/widget/chat_folders_page_test.dart',
+    chat_folders_page_test.main,
   );
   group(
     'feature/contacts/controller/contacts_controller_test.dart',
