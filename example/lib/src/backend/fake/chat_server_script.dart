@@ -3,7 +3,7 @@ import 'package:content_model/content_model.dart';
 
 /// The operation of the `outbox` diagnostics event the demo's fake server
 /// emits.
-enum DemoServerOp implements DiagnosticOp {
+enum ChatServerOp implements DiagnosticOp {
   /// The server played a scripted event (debug): `event` is the script's
   /// name (`peer`, `conflict`, `reject`, `holdAnswer`, ...), with the chat and
   /// the client message id of the send it acted on (none for a peer posted
@@ -13,7 +13,7 @@ enum DemoServerOp implements DiagnosticOp {
 
 /// What the demo's fake server does to a chat's next send, armed by
 /// [ChatServer$Fake.script] and played once.
-enum DemoServerScript {
+enum ChatServerScript {
   /// A peer posts a message while the next send uploads: the outgoing row
   /// moves up by one under it.
   peer,

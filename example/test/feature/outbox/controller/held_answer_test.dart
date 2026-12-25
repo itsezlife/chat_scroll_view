@@ -16,7 +16,7 @@ import 'package:mpx_transfer/testing.dart';
 
 import '../../../support/test_outbox.dart';
 
-/// The fake server's held answer (`DemoServerScript.holdAnswer`) over the
+/// The fake server's held answer (`ChatServerScript.holdAnswer`) over the
 /// real transfer engine: the send's publish call stays out for the hold,
 /// and the OS envelope stays with it, as a device check of the background
 /// envelope needs.
@@ -87,7 +87,7 @@ void main() {
     'the publish call stays out for the hold, and the envelope with it',
     () async {
       final bound = await openChat();
-      server.script(chat, DemoServerScript.holdAnswer);
+      server.script(chat, ChatServerScript.holdAnswer);
 
       final message = bound.sendText('one')!;
       await pumpEventQueue();
@@ -112,7 +112,7 @@ void main() {
   test('a network cut during the hold loses the answer: the envelope stays '
       'until the network is back, and the message is stored once', () async {
     final bound = await openChat();
-    server.script(chat, DemoServerScript.holdAnswer);
+    server.script(chat, ChatServerScript.holdAnswer);
 
     final message = bound.sendText('one')!;
     await pumpEventQueue();
@@ -144,7 +144,7 @@ void main() {
       'once; the late accept leaves no row and no duplicate, and the '
       "server's copy is deleted", () async {
     final bound = await openChat();
-    server.script(chat, DemoServerScript.holdAnswer);
+    server.script(chat, ChatServerScript.holdAnswer);
 
     final message = bound.sendText('held')!;
     await pumpEventQueue();

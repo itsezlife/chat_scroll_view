@@ -116,7 +116,7 @@ void main() {
   test('a peer delivered while a send uploads is served back, the sent row '
       'above it', () async {
     final bound = await openChat();
-    server.script(chat, DemoServerScript.peer);
+    server.script(chat, ChatServerScript.peer);
     sendPhoto(bound);
     await pumpEventQueue();
     await publish();

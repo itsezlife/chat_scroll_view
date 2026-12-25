@@ -150,7 +150,7 @@ final class OutgoingMessageSender$Fake
     if (_away()) return const OutgoingSendAnswer.unreachable();
     final payload = request.payload;
     final answer = await _server.send(
-      DemoServerSend(
+      ChatServerSend(
         chatId: ChatId.ofOutbox(request.chatId),
         clientMessageId: request.clientMessageId,
         proposedId: request.proposedId,
@@ -166,7 +166,7 @@ final class OutgoingMessageSender$Fake
     );
     if (_away()) return const OutgoingSendAnswer.unreachable();
     return switch (answer) {
-      DemoServerAccepted(:final message, :final missing) =>
+      ChatServerAnswer$Accepted(:final message, :final missing) =>
         OutgoingSendAnswer.sent(
           serverMessageId: message.id,
           serverDate: message.sentAt,
@@ -177,25 +177,26 @@ final class OutgoingMessageSender$Fake
           ),
           missing: _missing(missing),
         ),
-      DemoServerConflict(:final nextId, :final missing) =>
+      ChatServerAnswer$Conflict(:final nextId, :final missing) =>
         OutgoingSendAnswer.conflict(nextId: nextId, missing: _missing(missing)),
-      DemoServerRejected(:final code) => OutgoingSendAnswer.rejected(
+      ChatServerAnswer$Rejected(:final code) => OutgoingSendAnswer.rejected(
         code,
         retryable: true,
       ),
-      DemoServerDenied() => OutgoingSendAnswer.denied(
+      ChatServerAnswer$Denied() => OutgoingSendAnswer.denied(
         request.items.isEmpty
             ? CapabilityAction.sendText
             : CapabilityAction.sendPhoto,
         const DenialReason.everyone(),
       ),
-      DemoServerReupload(:final itemIds) => OutgoingSendAnswer.reuploadItems([
-        for (final id in itemIds) MediaItemId.parse(id),
-      ]),
+      ChatServerAnswer$Reupload(:final itemIds) =>
+        OutgoingSendAnswer.reuploadItems([
+          for (final id in itemIds) MediaItemId.parse(id),
+        ]),
     };
   }
 
-  List<IChatMessage> _missing(List<DemoServerMessage> messages) => [
+  List<IChatMessage> _missing(List<ChatServerMessage> messages) => [
     for (final message in messages) _rows.rowOf(message),
   ];
 }

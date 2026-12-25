@@ -129,7 +129,7 @@ void main() {
     chats.gate = Completer<void>();
     LabBackend(
       dependencies.account,
-    ).server!.script(_chat, DemoServerScript.rejectEdit);
+    ).server!.script(_chat, ChatServerScript.rejectEdit);
     await show(tester);
     await tester.pump(const Duration(milliseconds: 50));
 
@@ -157,7 +157,7 @@ void main() {
     chats.gate = Completer<void>();
     LabBackend(
       dependencies.account,
-    ).server!.script(_chat, DemoServerScript.deny);
+    ).server!.script(_chat, ChatServerScript.deny);
     await show(tester);
     await tester.pump(const Duration(milliseconds: 50));
 

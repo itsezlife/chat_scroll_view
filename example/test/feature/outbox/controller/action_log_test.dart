@@ -131,7 +131,7 @@ void main() {
     addTearDown(demo.dispose);
     final bound = await sentText(demo);
     final serverId = bound.binding.serverIdOf(history);
-    server.script(chat, DemoServerScript.rejectDelete);
+    server.script(chat, ChatServerScript.rejectDelete);
 
     bound.binding.deleteMessages([history]);
     await pumpEventQueue();

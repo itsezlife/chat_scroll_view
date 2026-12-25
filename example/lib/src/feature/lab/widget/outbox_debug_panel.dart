@@ -12,7 +12,7 @@ import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostic
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_view.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/widget/diagnostics_page.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/outbox_debug_actions.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/widget/demo_server_script_sheet.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_server_script_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
@@ -287,9 +287,9 @@ class _OutboxDebugPanelState extends State<OutboxDebugPanel> {
               ),
               if (widget.server case final server?)
                 FilledButton.tonal(
-                  key: DemoServerScriptSheet.openKey,
+                  key: ChatServerScriptSheet.openKey,
                   onPressed: () => unawaited(
-                    DemoServerScriptSheet.show(
+                    ChatServerScriptSheet.show(
                       context,
                       server: server,
                       chatId: chatId,

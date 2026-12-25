@@ -17,7 +17,7 @@ import 'package:chat_scroll_view_example/src/feature/lab/controller/debug_tools_
 import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/capabilities_switcher_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_debug_sheet.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/widget/demo_server_script_sheet.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_server_script_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/outbox_debug_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/save_debug_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page.dart';
@@ -110,7 +110,7 @@ void main() {
     expect(find.byType(ChatHeader), findsOneWidget);
     expect(find.text('Chat'), findsOneWidget);
     expect(find.byKey(ChatHeader.menuKey), findsOneWidget);
-    expect(find.byKey(DemoServerScriptSheet.openKey), findsNothing);
+    expect(find.byKey(ChatServerScriptSheet.openKey), findsNothing);
     expect(find.byKey(OutboxDebugPanel.openKey), findsNothing);
     expect(find.byKey(SaveDebugPanel.openKey), findsNothing);
     // The chat is the app's first page: nothing to go back to.
@@ -146,7 +146,7 @@ void main() {
 
     await openTool(tester, ChatDebugToolId.fakeServer);
 
-    expect(find.byType(DemoServerScriptSheet), findsOneWidget);
+    expect(find.byType(ChatServerScriptSheet), findsOneWidget);
   });
 
   testWidgets("the outbox's row opens its panel on the chat", (tester) async {

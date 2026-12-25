@@ -4,9 +4,9 @@ import 'package:flutter/foundation.dart';
 
 /// One send as a client hands it to the fake server.
 @immutable
-final class DemoServerSend {
+final class ChatServerSend {
   /// A send of [body] from [sender] to [chatId].
-  const DemoServerSend({
+  const ChatServerSend({
     required this.chatId,
     required this.clientMessageId,
     required this.sender,
@@ -39,60 +39,87 @@ final class DemoServerSend {
   final List<String> itemIds;
 
   /// What the client says each item is, by item id, in its own form: kept
-  /// with the stored message ([DemoServerMessage.media]).
+  /// with the stored message ([ChatServerMessage.media]).
   final Map<String, Map<String, Object?>> media;
 }
 
 /// What the fake server answers a send.
 @immutable
-sealed class DemoServerAnswer {
-  const DemoServerAnswer();
+sealed class ChatServerAnswer {
+  /// The send is stored as [message]; [missing] are the messages before it
+  /// that the client's proposal shows it lacks.
+  const factory ChatServerAnswer.accepted(
+    ChatServerMessage message, {
+    List<ChatServerMessage> missing,
+  }) = ChatServerAnswer$Accepted;
+
+  /// The proposal is not the next id: [nextId] is, after [missing].
+  const factory ChatServerAnswer.conflict({
+    required int nextId,
+    List<ChatServerMessage> missing,
+  }) = ChatServerAnswer$Conflict;
+
+  /// The send is rejected with [code]; a try again may pass.
+  const factory ChatServerAnswer.rejected(String code) =
+      ChatServerAnswer$Rejected;
+
+  /// The server refuses the send as not allowed in the chat.
+  const factory ChatServerAnswer.denied() = ChatServerAnswer$Denied;
+
+  /// The server asks for [itemIds] again: their references expired.
+  const factory ChatServerAnswer.reupload(Set<String> itemIds) =
+      ChatServerAnswer$Reupload;
+
+  const ChatServerAnswer._();
 }
 
-/// The send is stored as [message]; [missing] are the messages before it
-/// that the client's proposal shows it lacks.
-final class DemoServerAccepted extends DemoServerAnswer {
-  /// See [DemoServerAccepted].
-  const DemoServerAccepted(this.message, {this.missing = const []});
+/// [ChatServerAnswer.accepted].
+final class ChatServerAnswer$Accepted extends ChatServerAnswer {
+  /// See [ChatServerAnswer.accepted].
+  const ChatServerAnswer$Accepted(this.message, {this.missing = const []})
+    : super._();
 
   /// The message as stored.
-  final DemoServerMessage message;
+  final ChatServerMessage message;
 
   /// The messages between the client's proposal and [message].
-  final List<DemoServerMessage> missing;
+  final List<ChatServerMessage> missing;
 }
 
-/// The proposal is not the next id: [nextId] is, after [missing].
-final class DemoServerConflict extends DemoServerAnswer {
-  /// See [DemoServerConflict].
-  const DemoServerConflict({required this.nextId, this.missing = const []});
+/// [ChatServerAnswer.conflict].
+final class ChatServerAnswer$Conflict extends ChatServerAnswer {
+  /// See [ChatServerAnswer.conflict].
+  const ChatServerAnswer$Conflict({
+    required this.nextId,
+    this.missing = const [],
+  }) : super._();
 
   /// The server's next id.
   final int nextId;
 
   /// The messages from the proposal up to [nextId].
-  final List<DemoServerMessage> missing;
+  final List<ChatServerMessage> missing;
 }
 
-/// The send is rejected with [code]; a try again may pass.
-final class DemoServerRejected extends DemoServerAnswer {
-  /// See [DemoServerRejected].
-  const DemoServerRejected(this.code);
+/// [ChatServerAnswer.rejected].
+final class ChatServerAnswer$Rejected extends ChatServerAnswer {
+  /// See [ChatServerAnswer.rejected].
+  const ChatServerAnswer$Rejected(this.code) : super._();
 
   /// The server's code.
   final String code;
 }
 
-/// The server refuses the send as not allowed in the chat.
-final class DemoServerDenied extends DemoServerAnswer {
-  /// See [DemoServerDenied].
-  const DemoServerDenied();
+/// [ChatServerAnswer.denied].
+final class ChatServerAnswer$Denied extends ChatServerAnswer {
+  /// See [ChatServerAnswer.denied].
+  const ChatServerAnswer$Denied() : super._();
 }
 
-/// The server asks for [itemIds] again: their references expired.
-final class DemoServerReupload extends DemoServerAnswer {
-  /// See [DemoServerReupload].
-  const DemoServerReupload(this.itemIds);
+/// [ChatServerAnswer.reupload].
+final class ChatServerAnswer$Reupload extends ChatServerAnswer {
+  /// See [ChatServerAnswer.reupload].
+  const ChatServerAnswer$Reupload(this.itemIds) : super._();
 
   /// The items to upload again.
   final Set<String> itemIds;

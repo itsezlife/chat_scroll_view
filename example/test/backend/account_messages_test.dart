@@ -140,14 +140,14 @@ Future<_Rig> _fake() async {
     source: log,
     chat: chat,
     user: AccountSession$Fake.me.name,
-    textOf: (CachedMessage message) => const DemoServerMessageCodec()
+    textOf: (CachedMessage message) => const ChatServerMessageCodec()
         .decode(jsonDecode(message.body) as Map<String, Object?>)
         .body,
     reach: ({required bool reachable}) => up = reachable,
     refuseNext: (_Call call) => server.script(chat, switch (call) {
-      _Call.send => DemoServerScript.reject,
-      _Call.edit => DemoServerScript.rejectEdit,
-      _Call.delete => DemoServerScript.rejectDelete,
+      _Call.send => ChatServerScript.reject,
+      _Call.edit => ChatServerScript.rejectEdit,
+      _Call.delete => ChatServerScript.rejectDelete,
     }),
     // Each refusal is one call's.
     allow: () {},

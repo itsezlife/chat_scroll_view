@@ -132,7 +132,7 @@ void main() {
     ChatMessage$User rowAt(int id) =>
         source.getMessage(id)! as ChatMessage$User;
     final bound = await openChat();
-    server.script(chat, DemoServerScript.peer);
+    server.script(chat, ChatServerScript.peer);
     bound.sendPlanned(
       [PlannedSend.single(AttachItems.photo('p1'), form: SendForm.media)],
       bodies: ['photo'],
@@ -176,7 +176,7 @@ void main() {
   test('a peer posting while a send uploads takes its id: the outgoing row '
       'moves up by one, then is sent there, with no twin', () async {
     final bound = await openChat();
-    server.script(chat, DemoServerScript.peer);
+    server.script(chat, ChatServerScript.peer);
 
     final message = bound
         .sendPlanned(
@@ -211,7 +211,7 @@ void main() {
   test('a peer the server stored first is delivered once, below the sent '
       'message, which keeps the id it was sent at', () async {
     final bound = await openChat();
-    server.script(chat, DemoServerScript.conflict);
+    server.script(chat, ChatServerScript.conflict);
 
     final message = bound.sendText('mine')!;
     await pumpEventQueue();
@@ -232,7 +232,7 @@ void main() {
 
   test('a rejection leaves the message failed in the tail', () async {
     final bound = await openChat();
-    server.script(chat, DemoServerScript.reject);
+    server.script(chat, ChatServerScript.reject);
 
     final message = bound.sendText('nope')!;
     await pumpEventQueue();
@@ -383,7 +383,7 @@ void main() {
     final binding = bound.bind(source)
       ..addDeniedListener((action, _) => denied.add(action));
     await binding.restore();
-    server.script(chat, DemoServerScript.deny);
+    server.script(chat, ChatServerScript.deny);
 
     final message = bound.sendText('nope')!;
     await pumpEventQueue();
@@ -411,7 +411,7 @@ void main() {
       await (demo.chat(const ChatId('other')).bind(otherSource)
             ..addDeniedListener((action, _) => deniedThere.add(action)))
           .restore();
-      server.script(chat, DemoServerScript.deny);
+      server.script(chat, ChatServerScript.deny);
 
       here.sendText('nope');
       await pumpEventQueue();
@@ -571,7 +571,7 @@ void main() {
     ChatDiagnostics.current = journal.chatDiagnostics;
     addTearDown(() => ChatDiagnostics.current = previous);
     final bound = await openChat();
-    server.script(chat, DemoServerScript.conflict);
+    server.script(chat, ChatServerScript.conflict);
 
     final message = bound.sendText('logged')!;
     await pumpEventQueue();

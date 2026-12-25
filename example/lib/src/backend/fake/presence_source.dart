@@ -42,7 +42,7 @@ final class DemoPeer {
 /// A peer types before it posts ([typeThenPost]): typing for a time from
 /// the body's length (40 ms a character, 1.5 to 4 s), then the message,
 /// whose arrival clears the typing on the device as any message does. The
-/// fake server's armed peer (`DemoServerScript.peer`) types until it posts
+/// fake server's armed peer (`ChatServerScript.peer`) types until it posts
 /// too. A peer posting while the app is away ("send while away") types
 /// unseen: the feed is lost then.
 ///

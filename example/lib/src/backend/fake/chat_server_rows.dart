@@ -20,7 +20,7 @@ final class ChatServerRows {
   final OutgoingMediaRegistry _media;
 
   /// [message]'s row. An item the codec cannot read is left out.
-  ChatMessage$User rowOf(DemoServerMessage message) {
+  ChatMessage$User rowOf(ChatServerMessage message) {
     final at = message.sentAt.toLocal();
     return ChatMessage$User(
       id: message.id,
@@ -35,7 +35,7 @@ final class ChatServerRows {
   }
 
   /// [message] as the outbox's rows are matched with it.
-  OutboxStoredMessage storedOf(DemoServerMessage message) =>
+  OutboxStoredMessage storedOf(ChatServerMessage message) =>
       OutboxStoredMessage(
         rowOf(message),
         clientMessageId: switch (message.clientMessageId) {
@@ -46,7 +46,7 @@ final class ChatServerRows {
 
   /// The media [message] carries, each item's source known to the app from
   /// here on.
-  List<MediaItem> mediaOf(DemoServerMessage message) => [
+  List<MediaItem> mediaOf(ChatServerMessage message) => [
     for (final MapEntry(:key, :value) in message.media.entries)
       if ((MediaItemId.tryParse(key), _itemOf(value)) case (
         final id?,

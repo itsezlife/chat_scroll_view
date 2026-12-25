@@ -90,7 +90,7 @@ void main() {
     final source = GeneratedChatDataSource(messageCount: 0);
     final bound = demo.chat(chat);
     await bound.bind(source).restore();
-    if (failed) server.script(chat, DemoServerScript.reject);
+    if (failed) server.script(chat, ChatServerScript.reject);
     final position = bound.sendText(_text)!.position;
     // The server answers on a timer.
     await tester.pump(const Duration(milliseconds: 50));

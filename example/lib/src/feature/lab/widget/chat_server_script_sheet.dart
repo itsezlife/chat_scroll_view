@@ -9,9 +9,9 @@ import 'package:flutter/material.dart';
 /// chat's next send, or has a peer post now, so each of the outbox's paths
 /// can be seen in the chat; and sets how far the server's clock is from
 /// the device's ([ChatServer$Fake.clockOffset]).
-class DemoServerScriptSheet extends StatelessWidget {
+class ChatServerScriptSheet extends StatelessWidget {
   /// The switch of [chatId] on [server].
-  const DemoServerScriptSheet({
+  const ChatServerScriptSheet({
     required this.server,
     required this.chatId,
     super.key,
@@ -30,7 +30,7 @@ class DemoServerScriptSheet extends StatelessWidget {
   static const ValueKey<String> peerNowKey = ValueKey('fake-server-peer-now');
 
   /// Key of [script]'s button.
-  static ValueKey<String> scriptKey(DemoServerScript script) =>
+  static ValueKey<String> scriptKey(ChatServerScript script) =>
       ValueKey('fake-server-script-${script.name}');
 
   /// Key of the server clock offset choice [offset].
@@ -51,19 +51,19 @@ class DemoServerScriptSheet extends StatelessWidget {
     required ChatId chatId,
   }) => AppSheet.show<void>(
     context,
-    builder: (_) => DemoServerScriptSheet(server: server, chatId: chatId),
+    builder: (_) => ChatServerScriptSheet(server: server, chatId: chatId),
   );
 
-  String _labelOf(DemoServerScript script) => switch (script) {
-    DemoServerScript.peer => 'A peer posts during the next upload',
-    DemoServerScript.conflict => 'The next send conflicts',
-    DemoServerScript.reject => 'The next send is rejected',
-    DemoServerScript.deny => 'The next send is denied',
-    DemoServerScript.reupload => 'The next send asks for its media again',
-    DemoServerScript.replay => 'The next send lands at another id',
-    DemoServerScript.rejectEdit => 'The next edit is refused',
-    DemoServerScript.rejectDelete => 'The next delete is refused',
-    DemoServerScript.holdAnswer =>
+  String _labelOf(ChatServerScript script) => switch (script) {
+    ChatServerScript.peer => 'A peer posts during the next upload',
+    ChatServerScript.conflict => 'The next send conflicts',
+    ChatServerScript.reject => 'The next send is rejected',
+    ChatServerScript.deny => 'The next send is denied',
+    ChatServerScript.reupload => 'The next send asks for its media again',
+    ChatServerScript.replay => 'The next send lands at another id',
+    ChatServerScript.rejectEdit => 'The next edit is refused',
+    ChatServerScript.rejectDelete => 'The next delete is refused',
+    ChatServerScript.holdAnswer =>
       "Hold the next send's answer ${server.answerHold.inSeconds} s",
   };
 
@@ -119,7 +119,7 @@ class DemoServerScriptSheet extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text('Scripts', style: heading),
-          for (final script in DemoServerScript.values)
+          for (final script in ChatServerScript.values)
             button(
               scriptKey(script),
               _labelOf(script),

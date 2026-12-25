@@ -226,7 +226,7 @@ void main() {
   testWidgets("a failed one's badge sits over the media and answers in its "
       'hit order, ahead of the cell under it', (tester) async {
     await pump(tester);
-    server.script(chat, DemoServerScript.reject);
+    server.script(chat, ChatServerScript.reject);
     final sent = sendAlbum();
     await settle(tester);
     transfers.setState(
@@ -278,7 +278,7 @@ void main() {
     'bottom, and still answers in its hit order',
     (tester) async {
       await pump(tester);
-      server.script(chat, DemoServerScript.reject);
+      server.script(chat, ChatServerScript.reject);
       final sent = sendAlbum();
       await settle(tester);
       transfers.setState(

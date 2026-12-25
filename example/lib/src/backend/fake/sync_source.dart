@@ -365,7 +365,7 @@ final class SyncSource$Fake implements SyncSource {
   /// How long each request takes.
   final Duration latency;
 
-  late final StreamSubscription<DemoServerChange> _$subscription;
+  late final StreamSubscription<ChatServerChange> _$subscription;
   final List<({SyncUpdate update, int pts, DateTime date})> _$log = [];
   int _$pts;
   final int _$horizon;
@@ -440,7 +440,7 @@ final class SyncSource$Fake implements SyncSource {
   /// A peer posts [body] to [chatId], opening the chat on the server first
   /// when it is not open yet (its counter after the shipped history); with
   /// [mention] the message mentions the user (it notifies in a muted chat).
-  DemoServerMessage postPeer(
+  ChatServerMessage postPeer(
     ChatId chatId, {
     required String body,
     bool mention = false,
@@ -666,7 +666,7 @@ final class SyncSource$Fake implements SyncSource {
     final history => history.last.id,
   };
 
-  void _onChange(DemoServerChange change) {
+  void _onChange(ChatServerChange change) {
     // A chat the account does not list (the demo's lone chat) is still in
     // the log: an open chat follows its own changes, and the list leaves it
     // out (asked by id, the server answers none).
@@ -675,31 +675,31 @@ final class SyncSource$Fake implements SyncSource {
     // one brings a cleared chat back (its summary fetched by id).
     if (_$left.contains(change.chatId)) return;
     if (switch (change) {
-      DemoServerChange$Stored() => false,
+      ChatServerChange$Stored() => false,
       _ => isGone(change.chatId),
     }) {
       return;
     }
     final chat = change.chatId;
     final update = switch (change) {
-      DemoServerChange$Stored(:final chatId, :final message) => _newMessage(
+      ChatServerChange$Stored(:final chatId, :final message) => _newMessage(
         chatId,
         message,
       ),
-      DemoServerChange$Edited(:final message) => SyncUpdate.editMessage(
+      ChatServerChange$Edited(:final message) => SyncUpdate.editMessage(
         chat,
         _rowOf(message),
         preview: _previewOf(message),
       ),
-      DemoServerChange$Deleted(:final chatId, :final ids) => _deleted(
+      ChatServerChange$Deleted(:final chatId, :final ids) => _deleted(
         chatId,
         ids,
       ),
-      DemoServerChange$PeerRead(:final upTo) => SyncUpdate.readOutbox(
+      ChatServerChange$PeerRead(:final upTo) => SyncUpdate.readOutbox(
         chat,
         maxId: upTo,
       ),
-      DemoServerChange$UserRead(:final chatId, :final upTo) => _userRead(
+      ChatServerChange$UserRead(:final chatId, :final upTo) => _userRead(
         chatId,
         upTo,
       ),
@@ -707,7 +707,7 @@ final class SyncSource$Fake implements SyncSource {
     if (update != null) _append(update);
   }
 
-  SyncUpdate _newMessage(ChatId chatId, DemoServerMessage message) {
+  SyncUpdate _newMessage(ChatId chatId, ChatServerMessage message) {
     final outgoing = message.senderId == self.id;
     _$tops[chatId] = message.id;
     // A message the user sent was the draft: the server clears it (the
@@ -950,15 +950,15 @@ final class SyncSource$Fake implements SyncSource {
     );
   }
 
-  static CachedMessage _rowOf(DemoServerMessage message) => CachedMessage(
+  static CachedMessage _rowOf(ChatServerMessage message) => CachedMessage(
     id: message.id,
     sender: message.sender,
     createdAt: message.sentAt,
     updatedAt: message.editedAt ?? message.sentAt,
-    body: jsonEncode(const DemoServerMessageCodec().encode(message)),
+    body: jsonEncode(const ChatServerMessageCodec().encode(message)),
   );
 
-  MessagePreview _previewOf(DemoServerMessage message) =>
+  MessagePreview _previewOf(ChatServerMessage message) =>
       ChatMessagePreview.ofStored(
         message.body,
         media: message.media,

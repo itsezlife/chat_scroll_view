@@ -169,7 +169,7 @@ void main() {
     final demo = outboxOver();
     addTearDown(demo.dispose);
     final bound = await sentText(demo);
-    server.script(chat, DemoServerScript.rejectEdit);
+    server.script(chat, ChatServerScript.rejectEdit);
 
     bound.edit(history, 'after');
     await pumpEventQueue();

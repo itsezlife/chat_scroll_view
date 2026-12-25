@@ -15,12 +15,12 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   const chat = ChatId('c1');
 
-  DemoServerSend sendOf(
+  ChatServerSend sendOf(
     String clientMessageId, {
     int? proposedId,
     List<String> itemIds = const [],
     String body = 'hi',
-  }) => DemoServerSend(
+  }) => ChatServerSend(
     chatId: chat,
     clientMessageId: clientMessageId,
     proposedId: proposedId,
@@ -33,16 +33,16 @@ void main() {
     test('a send proposing the next id is stored there and echoed', () {
       fakeAsync((async) {
         final server = ChatServer$Fake()..open(chat, nextId: 10);
-        final delivered = <DemoServerMessage>[];
+        final delivered = <ChatServerMessage>[];
         server.deliveries(chat).listen(delivered.add);
 
-        DemoServerAnswer? answer;
+        ChatServerAnswer? answer;
         server.send(sendOf('m1', proposedId: 10)).then((a) => answer = a);
         async.flushMicrotasks();
 
         expect(
           answer,
-          isA<DemoServerAccepted>()
+          isA<ChatServerAnswer$Accepted>()
               .having((a) => a.message.id, 'id', 10)
               .having((a) => a.missing, 'missing', isEmpty),
         );
@@ -61,11 +61,9 @@ void main() {
 
       expect(
         answer,
-        isA<DemoServerConflict>().having((a) => a.nextId, 'nextId', 11).having(
-          (a) => a.missing,
-          'missing',
-          [peer],
-        ),
+        isA<ChatServerAnswer$Conflict>()
+            .having((a) => a.nextId, 'nextId', 11)
+            .having((a) => a.missing, 'missing', [peer]),
       );
       expect(server.nextIdOf(chat), 11);
     });
@@ -77,7 +75,7 @@ void main() {
 
       expect(
         answer,
-        isA<DemoServerAccepted>().having((a) => a.message.id, 'id', 3),
+        isA<ChatServerAnswer$Accepted>().having((a) => a.message.id, 'id', 3),
       );
     });
 
@@ -90,7 +88,7 @@ void main() {
 
       expect(
         again,
-        isA<DemoServerAccepted>().having((a) => a.message.id, 'id', 10),
+        isA<ChatServerAnswer$Accepted>().having((a) => a.message.id, 'id', 10),
       );
       expect(server.nextIdOf(chat), 11);
     });
@@ -100,24 +98,26 @@ void main() {
     test('reject, deny and reupload answer the next send once', () async {
       final server = ChatServer$Fake()..open(chat, nextId: 0);
 
-      server.script(chat, DemoServerScript.reject);
+      server.script(chat, ChatServerScript.reject);
       expect(
         await server.send(sendOf('a', proposedId: 0)),
-        isA<DemoServerRejected>(),
+        isA<ChatServerAnswer$Rejected>(),
       );
-      server.script(chat, DemoServerScript.deny);
+      server.script(chat, ChatServerScript.deny);
       expect(
         await server.send(sendOf('b', proposedId: 0)),
-        isA<DemoServerDenied>(),
+        isA<ChatServerAnswer$Denied>(),
       );
-      server.script(chat, DemoServerScript.reupload);
+      server.script(chat, ChatServerScript.reupload);
       expect(
         await server.send(sendOf('c', proposedId: 0, itemIds: ['c:0'])),
-        isA<DemoServerReupload>().having((a) => a.itemIds, 'ids', {'c:0'}),
+        isA<ChatServerAnswer$Reupload>().having((a) => a.itemIds, 'ids', {
+          'c:0',
+        }),
       );
       expect(
         await server.send(sendOf('c', proposedId: 0, itemIds: ['c:0'])),
-        isA<DemoServerAccepted>().having((a) => a.message.id, 'id', 0),
+        isA<ChatServerAnswer$Accepted>().having((a) => a.message.id, 'id', 0),
       );
     });
 
@@ -125,21 +125,19 @@ void main() {
         'answer', () {
       fakeAsync((async) {
         final server = ChatServer$Fake()..open(chat, nextId: 5);
-        final delivered = <DemoServerMessage>[];
+        final delivered = <ChatServerMessage>[];
         server.deliveries(chat).listen(delivered.add);
-        server.script(chat, DemoServerScript.conflict);
+        server.script(chat, ChatServerScript.conflict);
 
-        DemoServerAnswer? answer;
+        ChatServerAnswer? answer;
         server.send(sendOf('m', proposedId: 5)).then((a) => answer = a);
         async.flushMicrotasks();
 
         expect(
           answer,
-          isA<DemoServerConflict>().having((a) => a.nextId, 'nextId', 6).having(
-            (a) => [for (final m in a.missing) m.id],
-            'missing',
-            [5],
-          ),
+          isA<ChatServerAnswer$Conflict>()
+              .having((a) => a.nextId, 'nextId', 6)
+              .having((a) => [for (final m in a.missing) m.id], 'missing', [5]),
         );
         async.elapse(Duration.zero);
         expect([for (final m in delivered) m.id], [5]);
@@ -150,17 +148,15 @@ void main() {
       'replay stores the message past a peer and answers it at that id',
       () async {
         final server = ChatServer$Fake()..open(chat, nextId: 5);
-        server.script(chat, DemoServerScript.replay);
+        server.script(chat, ChatServerScript.replay);
 
         final answer = await server.send(sendOf('m', proposedId: 5));
 
         expect(
           answer,
-          isA<DemoServerAccepted>().having((a) => a.message.id, 'id', 6).having(
-            (a) => [for (final m in a.missing) m.id],
-            'missing',
-            [5],
-          ),
+          isA<ChatServerAnswer$Accepted>()
+              .having((a) => a.message.id, 'id', 6)
+              .having((a) => [for (final m in a.missing) m.id], 'missing', [5]),
         );
       },
     );
@@ -170,9 +166,9 @@ void main() {
       fakeAsync((async) {
         final server = ChatServer$Fake(peerDelay: const Duration(seconds: 1))
           ..open(chat, nextId: 5);
-        final delivered = <DemoServerMessage>[];
+        final delivered = <ChatServerMessage>[];
         server.deliveries(chat).listen(delivered.add);
-        server.script(chat, DemoServerScript.peer);
+        server.script(chat, ChatServerScript.peer);
 
         server.sendStarted(chat, 'm');
         async.elapse(const Duration(milliseconds: 900));
@@ -193,16 +189,16 @@ void main() {
       final server = ChatServer$Fake()..open(chat, nextId: 0);
 
       for (final script in [
-        DemoServerScript.reject,
-        DemoServerScript.deny,
-        DemoServerScript.conflict,
+        ChatServerScript.reject,
+        ChatServerScript.deny,
+        ChatServerScript.conflict,
       ]) {
         server.script(chat, script);
         await server.send(sendOf(script.name, proposedId: 0));
       }
 
       final events = diagnostics.events
-          .where((e) => e.op == DemoServerOp.fakeServer)
+          .where((e) => e.op == ChatServerOp.fakeServer)
           .toList();
       expect(
         [for (final e in events) e.fields['event']],
@@ -238,7 +234,7 @@ void main() {
   });
 
   test('two messages whose extras differ only in key order are equal', () {
-    DemoServerMessage at(Map<String, Object?> extras) => DemoServerMessage(
+    ChatServerMessage at(Map<String, Object?> extras) => ChatServerMessage(
       id: 4,
       sender: 'me',
       body: 'hi',
@@ -260,10 +256,10 @@ void main() {
   });
 
   group('stored form', () {
-    const codec = DemoServerMessageCodec();
+    const codec = ChatServerMessageCodec();
 
     test('a message round-trips through its stored row', () {
-      final message = DemoServerMessage(
+      final message = ChatServerMessage(
         id: 4,
         sender: 'me',
         body: 'hi',
@@ -340,7 +336,7 @@ void main() {
       final first = await ChatServer$Fake.load(storage)
         ..open(chat, nextId: 10);
       final answer = await first.send(
-        const DemoServerSend(
+        const ChatServerSend(
           chatId: chat,
           clientMessageId: 'm1',
           sender: 'me',
@@ -360,13 +356,15 @@ void main() {
       addTearDown(second.dispose);
       second.open(chat, nextId: 0);
 
-      expect(second.history(chat), [(answer as DemoServerAccepted).message]);
+      expect(second.history(chat), [
+        (answer as ChatServerAnswer$Accepted).message,
+      ]);
       expect(second.history(chat).single.media.keys, ['item:m1:0']);
       expect(second.readUpTo(chat).value, 10);
       expect(second.nextIdOf(chat), 11);
       // Idempotent by the client message id across the restart too.
       final again = await second.send(sendOf('m1'));
-      expect((again as DemoServerAccepted).message.id, 10);
+      expect((again as ChatServerAnswer$Accepted).message.id, 10);
     });
 
     test('deletes and edits outlive the server: a stored message changes '
@@ -378,7 +376,7 @@ void main() {
       await first.send(sendOf('kept', body: 'kept'));
       await first.send(sendOf('gone'));
       await first.send(
-        const DemoServerSend(
+        const ChatServerSend(
           chatId: chat,
           clientMessageId: 'album',
           sender: 'me',
@@ -420,7 +418,7 @@ void main() {
       // A deleted message's client message id is forgotten: sent again,
       // it is a new message.
       final again = await second.send(sendOf('gone'));
-      expect((again as DemoServerAccepted).message.id, 13);
+      expect((again as ChatServerAnswer$Accepted).message.id, 13);
     });
 
     test('a stored value that does not decode starts it empty', () async {
@@ -428,7 +426,7 @@ void main() {
       await storage.write(
         ChatServer$Fake.namespace,
         'chats',
-        const StoredValue('not json', version: DemoServerStateCodec.version),
+        const StoredValue('not json', version: ChatServerStateCodec.version),
       );
 
       final server = await ChatServer$Fake.load(storage);
@@ -438,13 +436,13 @@ void main() {
     });
 
     test('the state codec round-trips and names a bad field', () {
-      const codec = DemoServerStateCodec();
+      const codec = ChatServerStateCodec();
       final state = {
-        chat: DemoServerLog(
+        chat: ChatServerLog(
           nextId: 3,
           readUpTo: 1,
           messages: [
-            DemoServerMessage(
+            ChatServerMessage(
               id: 2,
               sender: 'me',
               body: 'b',
@@ -507,7 +505,7 @@ void main() {
       server.editMessage(chat, 0, body: 'edited');
 
       expect(
-        (answer as DemoServerAccepted).message.sentAt,
+        (answer as ChatServerAnswer$Accepted).message.sentAt,
         DateTime.utc(2026, 12, 1, 11, 55),
       );
       expect(peer.sentAt, DateTime.utc(2026, 12, 1, 11, 55));
@@ -523,7 +521,7 @@ void main() {
       final answer = await server.send(sendOf('m1', proposedId: 0));
 
       expect(server.clockOffset.value, Duration.zero);
-      expect((answer as DemoServerAccepted).message.sentAt, device);
+      expect((answer as ChatServerAnswer$Accepted).message.sentAt, device);
     });
 
     test(
@@ -542,7 +540,7 @@ void main() {
         expect(second.clockOffset.value, const Duration(minutes: 5));
         final answer = await second.send(sendOf('m1', proposedId: 0));
         expect(
-          (answer as DemoServerAccepted).message.sentAt,
+          (answer as ChatServerAnswer$Accepted).message.sentAt,
           DateTime.utc(2026, 12, 1, 12, 5),
         );
       },
@@ -555,21 +553,25 @@ void main() {
       fakeAsync((async) {
         final server = ChatServer$Fake(answerHold: const Duration(seconds: 20))
           ..open(chat, nextId: 0)
-          ..script(chat, DemoServerScript.holdAnswer);
+          ..script(chat, ChatServerScript.holdAnswer);
 
-        DemoServerAnswer? first;
+        ChatServerAnswer? first;
         server.send(sendOf('m1', proposedId: 0)).then((a) => first = a);
         async.elapse(const Duration(seconds: 19));
         expect(first, isNull, reason: 'held');
         expect(server.armedOf(chat), isNull, reason: 'played once');
 
         async.elapse(const Duration(seconds: 1));
-        expect(first, isA<DemoServerAccepted>());
+        expect(first, isA<ChatServerAnswer$Accepted>());
 
-        DemoServerAnswer? second;
+        ChatServerAnswer? second;
         server.send(sendOf('m2', proposedId: 1)).then((a) => second = a);
         async.flushMicrotasks();
-        expect(second, isA<DemoServerAccepted>(), reason: 'not held again');
+        expect(
+          second,
+          isA<ChatServerAnswer$Accepted>(),
+          reason: 'not held again',
+        );
       });
     });
 

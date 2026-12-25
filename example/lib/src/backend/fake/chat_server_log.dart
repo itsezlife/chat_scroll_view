@@ -9,9 +9,9 @@ import 'package:flutter/foundation.dart';
 /// peer has read it, its messages, and the changes it keeps to the history
 /// the client shipped with.
 @immutable
-final class DemoServerLog {
+final class ChatServerLog {
   /// A chat whose next message takes [nextId].
-  const DemoServerLog({
+  const ChatServerLog({
     required this.nextId,
     this.readUpTo,
     this.messages = const [],
@@ -25,7 +25,7 @@ final class DemoServerLog {
   final int? readUpTo;
 
   /// The stored messages, oldest first.
-  final List<DemoServerMessage> messages;
+  final List<ChatServerMessage> messages;
 
   /// The deletes and edits of messages the server does not store (the
   /// client's shipped history), by message id.
@@ -33,7 +33,7 @@ final class DemoServerLog {
 
   @override
   bool operator ==(Object other) =>
-      other is DemoServerLog &&
+      other is ChatServerLog &&
       other.nextId == nextId &&
       other.readUpTo == readUpTo &&
       listEquals(other.messages, messages) &&
@@ -59,27 +59,27 @@ final class DemoServerLog {
 ///
 /// | Key | Value |
 /// |---|---|
-/// | `nextId` | [DemoServerLog.nextId], an int |
-/// | `readUpTo` | [DemoServerLog.readUpTo], an int; left out when null |
-/// | `messages` | [DemoServerLog.messages], a list of [DemoServerMessageCodec] objects |
-/// | `changes` | [DemoServerLog.changes], an object of [HistoryChangeCodec] objects by message id; left out when empty |
+/// | `nextId` | [ChatServerLog.nextId], an int |
+/// | `readUpTo` | [ChatServerLog.readUpTo], an int; left out when null |
+/// | `messages` | [ChatServerLog.messages], a list of [ChatServerMessageCodec] objects |
+/// | `changes` | [ChatServerLog.changes], an object of [HistoryChangeCodec] objects by message id; left out when empty |
 ///
 /// Text that is not that shape throws a [FormatException] naming the
 /// field.
-final class DemoServerStateCodec
-    extends Codec<Map<ChatId, DemoServerLog>, String> {
+final class ChatServerStateCodec
+    extends Codec<Map<ChatId, ChatServerLog>, String> {
   /// The codec.
-  const DemoServerStateCodec();
+  const ChatServerStateCodec();
 
   /// The version a written value carries.
   static const int version = 1;
 
   @override
-  Converter<Map<ChatId, DemoServerLog>, String> get encoder =>
+  Converter<Map<ChatId, ChatServerLog>, String> get encoder =>
       const _StateEncoder();
 
   @override
-  Converter<String, Map<ChatId, DemoServerLog>> get decoder =>
+  Converter<String, Map<ChatId, ChatServerLog>> get decoder =>
       const _StateDecoder();
 }
 
@@ -91,18 +91,18 @@ abstract final class _LogKey {
 }
 
 final class _StateEncoder
-    extends Converter<Map<ChatId, DemoServerLog>, String> {
+    extends Converter<Map<ChatId, ChatServerLog>, String> {
   const _StateEncoder();
 
   @override
-  String convert(Map<ChatId, DemoServerLog> input) => jsonEncode({
+  String convert(Map<ChatId, ChatServerLog> input) => jsonEncode({
     for (final MapEntry(:key, :value) in input.entries)
       key: {
         _LogKey.nextId: value.nextId,
         _LogKey.readUpTo: ?value.readUpTo,
         _LogKey.messages: [
           for (final message in value.messages)
-            const DemoServerMessageCodec().encode(message),
+            const ChatServerMessageCodec().encode(message),
         ],
         if (value.changes.isNotEmpty)
           _LogKey.changes: {
@@ -114,11 +114,11 @@ final class _StateEncoder
 }
 
 final class _StateDecoder
-    extends Converter<String, Map<ChatId, DemoServerLog>> {
+    extends Converter<String, Map<ChatId, ChatServerLog>> {
   const _StateDecoder();
 
   @override
-  Map<ChatId, DemoServerLog> convert(String input) {
+  Map<ChatId, ChatServerLog> convert(String input) {
     final Object? json;
     try {
       json = jsonDecode(input);
@@ -135,12 +135,12 @@ final class _StateDecoder
     };
   }
 
-  static DemoServerLog _log(ChatId chatId, Object? value) => switch (value) {
+  static ChatServerLog _log(ChatId chatId, Object? value) => switch (value) {
     {
       _LogKey.nextId: final int nextId,
       _LogKey.messages: final List<Object?> messages,
     } =>
-      DemoServerLog(
+      ChatServerLog(
         nextId: nextId,
         readUpTo: switch (value[_LogKey.readUpTo]) {
           null => null,
@@ -153,7 +153,7 @@ final class _StateDecoder
           for (final message in messages)
             switch (message) {
               final Map<String, Object?> row =>
-                const DemoServerMessageCodec().decode(row),
+                const ChatServerMessageCodec().decode(row),
               _ => throw FormatException(
                 'Server chat $chatId "${_LogKey.messages}" holds a '
                 'non-object',

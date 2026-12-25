@@ -221,7 +221,7 @@ void main() {
       final before = await log.state();
 
       await server.send(
-        DemoServerSend(
+        ChatServerSend(
           chatId: const ChatId('ada'),
           clientMessageId: 'c1',
           sender: _user,

@@ -332,8 +332,8 @@ import 'feature/lab/data/lab_net_test.dart' as lab_net_test;
 import 'feature/lab/data/network_cut_test.dart' as network_cut_test;
 import 'feature/lab/data/pointer_tape_test.dart' as pointer_tape_test;
 import 'feature/lab/widget/chat_debug_sheet_test.dart' as chat_debug_sheet_test;
-import 'feature/lab/widget/demo_server_script_sheet_test.dart'
-    as demo_server_script_sheet_test;
+import 'feature/lab/widget/chat_server_script_sheet_test.dart'
+    as chat_server_script_sheet_test;
 import 'feature/lab/widget/outbox_debug_panel_test.dart'
     as outbox_debug_panel_test;
 import 'feature/lab/widget/save_debug_panel_test.dart' as save_debug_panel_test;
@@ -971,8 +971,8 @@ void main() {
     connection_status_test.main,
   );
   group(
-    'feature/lab/widget/demo_server_script_sheet_test.dart',
-    demo_server_script_sheet_test.main,
+    'feature/lab/widget/chat_server_script_sheet_test.dart',
+    chat_server_script_sheet_test.main,
   );
   group(
     'feature/media_save/model/chat_save_entries_test.dart',

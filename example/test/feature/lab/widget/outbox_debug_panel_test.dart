@@ -10,7 +10,7 @@ import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostic
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_view.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/widget/diagnostics_page.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/outbox_debug_actions.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/widget/demo_server_script_sheet.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_server_script_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/outbox_debug_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
@@ -61,7 +61,7 @@ void main() {
 
   // A failed send stays in the provisional tail, so the snapshot has a row.
   Future<String> failedSend(WidgetTester tester, String text) async {
-    server.script(chat, DemoServerScript.reject);
+    server.script(chat, ChatServerScript.reject);
     final message = bound.sendText(text)!;
     await tester.pump();
     await tester.pump();
@@ -276,10 +276,10 @@ void main() {
   testWidgets("opens the fake server's script sheet", (tester) async {
     await open(tester);
 
-    await tester.tap(find.byKey(DemoServerScriptSheet.openKey));
+    await tester.tap(find.byKey(ChatServerScriptSheet.openKey));
     await tester.pumpAndSettle();
 
-    expect(find.byType(DemoServerScriptSheet), findsOneWidget);
+    expect(find.byType(ChatServerScriptSheet), findsOneWidget);
   });
 
   testWidgets('a row of the tail opens the logs of its message', (

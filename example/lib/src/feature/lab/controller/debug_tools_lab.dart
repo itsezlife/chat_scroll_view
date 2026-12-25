@@ -17,7 +17,7 @@ import 'package:chat_scroll_view_example/src/feature/lab/model/lab_dependencies.
 import 'package:chat_scroll_view_example/src/feature/lab/widget/capabilities_switcher_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_debug_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_open_failure_hints.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/widget/demo_server_script_sheet.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_server_script_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/notifications_debug_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/outbox_debug_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/presence_debug_sheet.dart';
@@ -167,7 +167,7 @@ final class ChatDebugTools$Lab implements ChatDebugTools {
               "Script the server's next answer in this chat: a peer's "
               'message, a conflict, a reject or denial, a failed edit or '
               'delete.',
-          open: (context) => DemoServerScriptSheet.show(
+          open: (context) => ChatServerScriptSheet.show(
             context,
             server: server,
             chatId: chatId,

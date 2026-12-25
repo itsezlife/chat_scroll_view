@@ -107,7 +107,7 @@ final class ChatHistoryRemote$Fake implements ChatHistoryRemote {
       ? _server.historyChanges(chatId)
       : HistoryChanges();
 
-  List<DemoServerMessage> _sentTo(ChatId chatId) =>
+  List<ChatServerMessage> _sentTo(ChatId chatId) =>
       withSent ? _server.history(chatId) : const [];
 
   // The first and the last message kept; null for an empty chat.

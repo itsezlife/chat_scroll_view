@@ -6,77 +6,77 @@ import 'package:flutter/foundation.dart';
 /// One change the fake server made to a chat, as its account's update log
 /// hears it ([ChatServer$Fake.changes]).
 @immutable
-sealed class DemoServerChange {
+sealed class ChatServerChange {
   /// [message] was stored in [chatId]: a send's or a peer's.
-  const factory DemoServerChange.stored(
+  const factory ChatServerChange.stored(
     ChatId chatId,
-    DemoServerMessage message,
-  ) = DemoServerChange$Stored;
+    ChatServerMessage message,
+  ) = ChatServerChange$Stored;
 
   /// The stored [message] of [chatId] was edited; it is as it is now.
-  const factory DemoServerChange.edited(
+  const factory ChatServerChange.edited(
     ChatId chatId,
-    DemoServerMessage message,
-  ) = DemoServerChange$Edited;
+    ChatServerMessage message,
+  ) = ChatServerChange$Edited;
 
   /// The messages [ids] of [chatId] were deleted.
-  const factory DemoServerChange.deleted(ChatId chatId, List<int> ids) =
-      DemoServerChange$Deleted;
+  const factory ChatServerChange.deleted(ChatId chatId, List<int> ids) =
+      ChatServerChange$Deleted;
 
   /// A peer read [chatId] up to [upTo].
-  const factory DemoServerChange.peerRead(ChatId chatId, int upTo) =
-      DemoServerChange$PeerRead;
+  const factory ChatServerChange.peerRead(ChatId chatId, int upTo) =
+      ChatServerChange$PeerRead;
 
   /// The user read [chatId] up to [upTo].
-  const factory DemoServerChange.userRead(ChatId chatId, int upTo) =
-      DemoServerChange$UserRead;
+  const factory ChatServerChange.userRead(ChatId chatId, int upTo) =
+      ChatServerChange$UserRead;
 
-  const DemoServerChange._(this.chatId);
+  const ChatServerChange._(this.chatId);
 
   /// The chat.
   final ChatId chatId;
 }
 
-/// [DemoServerChange.stored].
-final class DemoServerChange$Stored extends DemoServerChange {
-  /// See [DemoServerChange.stored].
-  const DemoServerChange$Stored(super.chatId, this.message) : super._();
+/// [ChatServerChange.stored].
+final class ChatServerChange$Stored extends ChatServerChange {
+  /// See [ChatServerChange.stored].
+  const ChatServerChange$Stored(super.chatId, this.message) : super._();
 
   /// The message stored.
-  final DemoServerMessage message;
+  final ChatServerMessage message;
 }
 
-/// [DemoServerChange.edited].
-final class DemoServerChange$Edited extends DemoServerChange {
-  /// See [DemoServerChange.edited].
-  const DemoServerChange$Edited(super.chatId, this.message) : super._();
+/// [ChatServerChange.edited].
+final class ChatServerChange$Edited extends ChatServerChange {
+  /// See [ChatServerChange.edited].
+  const ChatServerChange$Edited(super.chatId, this.message) : super._();
 
   /// The message as it is now.
-  final DemoServerMessage message;
+  final ChatServerMessage message;
 }
 
-/// [DemoServerChange.deleted].
-final class DemoServerChange$Deleted extends DemoServerChange {
-  /// See [DemoServerChange.deleted].
-  const DemoServerChange$Deleted(super.chatId, this.ids) : super._();
+/// [ChatServerChange.deleted].
+final class ChatServerChange$Deleted extends ChatServerChange {
+  /// See [ChatServerChange.deleted].
+  const ChatServerChange$Deleted(super.chatId, this.ids) : super._();
 
   /// The messages deleted.
   final List<int> ids;
 }
 
-/// [DemoServerChange.peerRead].
-final class DemoServerChange$PeerRead extends DemoServerChange {
-  /// See [DemoServerChange.peerRead].
-  const DemoServerChange$PeerRead(super.chatId, this.upTo) : super._();
+/// [ChatServerChange.peerRead].
+final class ChatServerChange$PeerRead extends ChatServerChange {
+  /// See [ChatServerChange.peerRead].
+  const ChatServerChange$PeerRead(super.chatId, this.upTo) : super._();
 
   /// The newest message read.
   final int upTo;
 }
 
-/// [DemoServerChange.userRead].
-final class DemoServerChange$UserRead extends DemoServerChange {
-  /// See [DemoServerChange.userRead].
-  const DemoServerChange$UserRead(super.chatId, this.upTo) : super._();
+/// [ChatServerChange.userRead].
+final class ChatServerChange$UserRead extends ChatServerChange {
+  /// See [ChatServerChange.userRead].
+  const ChatServerChange$UserRead(super.chatId, this.upTo) : super._();
 
   /// The newest message read.
   final int upTo;

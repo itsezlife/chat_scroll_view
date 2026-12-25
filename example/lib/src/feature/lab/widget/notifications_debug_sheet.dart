@@ -73,7 +73,7 @@ class NotificationsDebugSheet extends StatelessWidget {
   );
 
   // The newest message a peer posted to the chat on the server, if any.
-  DemoServerMessage? _newestIncoming() {
+  ChatServerMessage? _newestIncoming() {
     if (!server.isOpen(chatId)) return null;
     final incoming = server
         .history(chatId)

@@ -142,7 +142,7 @@ void main() {
     final dependencies = await pumpApp(tester);
     LabBackend(
       dependencies.account,
-    ).server!.script(chat, DemoServerScript.peer);
+    ).server!.script(chat, ChatServerScript.peer);
 
     dependencies.account.outbox
         .chat(chat)
@@ -184,7 +184,7 @@ void main() {
     final dependencies = await pumpApp(tester);
     LabBackend(
       dependencies.account,
-    ).server!.script(chat, DemoServerScript.conflict);
+    ).server!.script(chat, ChatServerScript.conflict);
 
     await sendFromComposer(tester, 'after a conflict');
 
@@ -198,7 +198,7 @@ void main() {
     final dependencies = await pumpApp(tester);
     LabBackend(
       dependencies.account,
-    ).server!.script(chat, DemoServerScript.reject);
+    ).server!.script(chat, ChatServerScript.reject);
 
     await sendFromComposer(tester, 'rejected one');
 
@@ -214,7 +214,7 @@ void main() {
     final dependencies = await pumpApp(tester);
     LabBackend(
       dependencies.account,
-    ).server!.script(chat, DemoServerScript.reject);
+    ).server!.script(chat, ChatServerScript.reject);
     await sendFromComposer(tester, 'kept in the tail');
 
     await tester.tap(find.byKey(ChatHeader.menuKey));

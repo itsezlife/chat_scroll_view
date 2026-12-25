@@ -7,9 +7,9 @@ import 'package:flutter/foundation.dart';
 
 /// One message as the fake server stores it.
 @immutable
-final class DemoServerMessage {
+final class ChatServerMessage {
   /// A message stored at [id].
-  const DemoServerMessage({
+  const ChatServerMessage({
     required this.id,
     required this.sender,
     required this.body,
@@ -52,11 +52,11 @@ final class DemoServerMessage {
 
   /// This message edited at [at]: its body [body] when given, its media
   /// without [removedItems].
-  DemoServerMessage edited({
+  ChatServerMessage edited({
     required DateTime at,
     String? body,
     Set<String> removedItems = const {},
-  }) => DemoServerMessage(
+  }) => ChatServerMessage(
     id: id,
     sender: sender,
     body: body ?? this.body,
@@ -72,7 +72,7 @@ final class DemoServerMessage {
 
   @override
   bool operator ==(Object other) =>
-      other is DemoServerMessage &&
+      other is ChatServerMessage &&
       other.id == id &&
       other.sender == sender &&
       other.body == body &&
@@ -101,10 +101,10 @@ final class DemoServerMessage {
 
   // The body is user content: it stays out of logs.
   @override
-  String toString() => 'DemoServerMessage($id, $clientMessageId)';
+  String toString() => 'ChatServerMessage($id, $clientMessageId)';
 }
 
-/// [DemoServerMessage] to the row the fake server stores, and back.
+/// [ChatServerMessage] to the row the fake server stores, and back.
 ///
 /// ## Format
 ///
@@ -112,28 +112,28 @@ final class DemoServerMessage {
 ///
 /// | Key | Value |
 /// |---|---|
-/// | `id` | [DemoServerMessage.id], an int |
-/// | `sender` | [DemoServerMessage.sender], a string |
-/// | `body` | [DemoServerMessage.body], a string |
-/// | `sentAt` | [DemoServerMessage.sentAt], microseconds since the epoch, UTC |
-/// | `extras` | [DemoServerMessage.extras], a map; left out when empty |
-/// | `clientMessageId` | [DemoServerMessage.clientMessageId]; left out when null |
-/// | `media` | [DemoServerMessage.media], an object of objects by item id; left out when empty |
-/// | `editedAt` | [DemoServerMessage.editedAt], microseconds since the epoch, UTC; left out when null |
+/// | `id` | [ChatServerMessage.id], an int |
+/// | `sender` | [ChatServerMessage.sender], a string |
+/// | `body` | [ChatServerMessage.body], a string |
+/// | `sentAt` | [ChatServerMessage.sentAt], microseconds since the epoch, UTC |
+/// | `extras` | [ChatServerMessage.extras], a map; left out when empty |
+/// | `clientMessageId` | [ChatServerMessage.clientMessageId]; left out when null |
+/// | `media` | [ChatServerMessage.media], an object of objects by item id; left out when empty |
+/// | `editedAt` | [ChatServerMessage.editedAt], microseconds since the epoch, UTC; left out when null |
 ///
 /// A row missing a field, or holding a value of the wrong type, throws a
 /// [FormatException] naming the field.
-final class DemoServerMessageCodec
-    extends Codec<DemoServerMessage, Map<String, Object?>> {
+final class ChatServerMessageCodec
+    extends Codec<ChatServerMessage, Map<String, Object?>> {
   /// The codec.
-  const DemoServerMessageCodec();
+  const ChatServerMessageCodec();
 
   @override
-  Converter<DemoServerMessage, Map<String, Object?>> get encoder =>
+  Converter<ChatServerMessage, Map<String, Object?>> get encoder =>
       const _RowEncoder();
 
   @override
-  Converter<Map<String, Object?>, DemoServerMessage> get decoder =>
+  Converter<Map<String, Object?>, ChatServerMessage> get decoder =>
       const _RowDecoder();
 }
 
@@ -149,11 +149,11 @@ abstract final class _Key {
 }
 
 final class _RowEncoder
-    extends Converter<DemoServerMessage, Map<String, Object?>> {
+    extends Converter<ChatServerMessage, Map<String, Object?>> {
   const _RowEncoder();
 
   @override
-  Map<String, Object?> convert(DemoServerMessage input) => {
+  Map<String, Object?> convert(ChatServerMessage input) => {
     _Key.id: input.id,
     _Key.sender: input.sender,
     _Key.body: input.body,
@@ -166,11 +166,11 @@ final class _RowEncoder
 }
 
 final class _RowDecoder
-    extends Converter<Map<String, Object?>, DemoServerMessage> {
+    extends Converter<Map<String, Object?>, ChatServerMessage> {
   const _RowDecoder();
 
   @override
-  DemoServerMessage convert(Map<String, Object?> input) => DemoServerMessage(
+  ChatServerMessage convert(Map<String, Object?> input) => ChatServerMessage(
     id: _read<int>(input, _Key.id),
     sender: _read<String>(input, _Key.sender),
     body: _read<String>(input, _Key.body),

@@ -305,7 +305,7 @@ void main() {
       rig.opened();
       rig
         ..loadRows(time)
-        ..server.script(_chat, DemoServerScript.rejectEdit);
+        ..server.script(_chat, ChatServerScript.rejectEdit);
       unawaited(rig.controller.open());
       rig.outbox.chat(_chat).edit(3, 'another text');
       time.elapse(const Duration(milliseconds: 100));
@@ -329,7 +329,7 @@ void main() {
     run('of a send, only where it ended', (time, rig) {
       rig.opened();
       time.flushMicrotasks();
-      rig.server.script(_chat, DemoServerScript.reject);
+      rig.server.script(_chat, ChatServerScript.reject);
       unawaited(rig.controller.open());
       rig.outbox.chat(_chat).sendText('refused one');
       time.elapse(const Duration(seconds: 1));
@@ -379,7 +379,7 @@ void main() {
 
       rig
         ..loadRows(time)
-        ..server.script(_chat, DemoServerScript.rejectEdit);
+        ..server.script(_chat, ChatServerScript.rejectEdit);
       rig.outbox.chat(_chat).edit(3, 'another text');
       time.elapse(const Duration(seconds: 1));
       expect(heard, [isA<OutboxNotice$EditSettled>()]);

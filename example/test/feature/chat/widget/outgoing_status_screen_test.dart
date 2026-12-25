@@ -121,7 +121,7 @@ void main() {
   ) async {
     LabBackend(
       dependencies.account,
-    ).server!.script(chat, DemoServerScript.reject);
+    ).server!.script(chat, ChatServerScript.reject);
     await sendFromComposer(tester, 'not this time');
   }
 
