@@ -827,7 +827,7 @@ final class ChatInputSet {
     });
   }
 
-  /// Keeps the composer's unsent text in [store] under [chatKey], and puts the
+  /// Keeps the composer's unsent text in [store] under [chatId], and puts the
   /// draft stored there back in the composer.
   ///
   /// The draft is restored only if the composer is still empty and not
@@ -836,12 +836,12 @@ final class ChatInputSet {
   /// mode for the same message. From here on every change is saved after a
   /// pause (see [ChatDraftSync]), a send clears the record, and [dispose]
   /// saves what is pending. Call it once, when the chat is known.
-  Future<void> bindDrafts(ChatDraftStore store, String chatKey) async {
+  Future<void> bindDrafts(ChatDraftStore store, String chatId) async {
     if (_disposed || _bindingDrafts) return;
     _bindingDrafts = true;
     ChatDraft? stored;
     try {
-      stored = await store.read(chatKey);
+      stored = await store.read(chatId);
     } on Object catch (error, stackTrace) {
       // No draft is better than no composer: carry on empty.
       dev.log(
@@ -857,7 +857,7 @@ final class ChatInputSet {
     }
     _draftSync = ChatDraftSync(
       store: store,
-      chatKey: chatKey,
+      chatId: chatId,
       composer: composer,
       editing: _editing,
       editingId: () => _editing.value?.id,

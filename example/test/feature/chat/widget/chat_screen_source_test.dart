@@ -16,7 +16,8 @@ import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubb
 import 'package:content_model/content_model.dart'
     as model
     show Entity, EntityKind, RichText;
-import 'package:content_model/testing.dart' show FakeMessageCache;
+import 'package:content_model/testing.dart'
+    show FakeKeyValueStore, FakeMessageCache;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
@@ -70,6 +71,46 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.byType(ChatScrollView), findsOneWidget);
     expect(find.byType(DemoMessageBubble), findsWidgets);
+  });
+
+  testWidgets('the unsent text is kept under the chat id, and not at all '
+      'for a chat that does not outlive the launch', (tester) async {
+    for (final outlives in [true, false]) {
+      final storage = FakeKeyValueStore();
+      final dependencies = (await tester.runAsync(
+        () => createTestDependencies(storage: storage),
+      ))!;
+      await tester.pumpWidget(
+        dependencies.inject(
+          ChatDemoApp(
+            key: ValueKey(outlives),
+            softKeyboard: keyboard,
+            chatDataSourceLoader: () async =>
+                GeneratedChatDataSource(messageCount: 50),
+            chatsOutliveLaunch: outlives,
+          ),
+        ),
+      );
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      tester
+          .widget<ComposerView>(find.byType(ComposerView))
+          .controller
+          .insertText('half a line');
+      await tester.pump(const Duration(seconds: 3));
+      // The screen's dispose saves what is pending.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+
+      expect(
+        storage.entries.containsKey('chat_draft:chat'),
+        outlives,
+        reason: '${storage.entries.keys}',
+      );
+      dependencies.dispose();
+    }
   });
 
   testWidgets('a chat opened from the chat list leaves the shared clock '

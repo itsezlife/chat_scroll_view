@@ -5,6 +5,7 @@ import 'package:account_cache_drift/account_cache_drift.dart'
     show DriftMessageCache, DriftSyncStore;
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatListLocalChange;
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_history.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
@@ -29,11 +30,11 @@ import 'package:chat_scroll_view_example/src/feature/account/controller/account_
 import 'package:chat_scroll_view_example/src/feature/account/controller/connection_status.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/account_cache_owner.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/chat_state_writer.dart';
+import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/feature/app/controller/frame_rate_boost.dart';
 import 'package:chat_scroll_view_example/src/feature/app/controller/pre_ime_back.dart';
 import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_filter_writer.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/chat_draft_store.dart'
@@ -384,11 +385,18 @@ _dependencySteps = <String, _InitializationStep>{
     final storage = dependencies.keyValueStore =
         context.environment.keyValueStore ??
         await SharedPreferencesKeyValueStore.open();
-    final stores = await AppStores.load(
-      storage,
-      context.teardowns,
-      peerReadDelay: context.environment.peerReadDelay,
-    );
+    // The in-process server's chats, the ones an earlier run's sends are in:
+    // the fake backend's own state, read beside the app's stores. The outbox
+    // disposes it too once open; a second dispose does nothing.
+    final (stores, chatServer) = await (
+      AppStores.load(storage, context.teardowns),
+      DemoChatServer.load(
+        storage,
+        readDelay: context.environment.peerReadDelay,
+      ).then(
+        (server) => context.teardowns.own(server, (server) => server.dispose()),
+      ),
+    ).wait;
     dependencies
       ..recents = stores.recents
       ..library = stores.library
@@ -396,16 +404,18 @@ _dependencySteps = <String, _InitializationStep>{
       ..keyboardHeights = stores.keyboardHeights
       ..dockWidths = stores.dockWidths
       ..largeEmoji = stores.largeEmoji
+      ..largeEmojiDesktopLimit = stores.largeEmojiDesktopLimit
       ..messageCorners = stores.messageCorners
       ..lastSeen = stores.lastSeen
       ..archiveHidden = stores.archiveHidden
-      ..archiveHint = stores.archiveHint
+      ..archiveHintShown = stores.archiveHintShown
+      ..archiveHelpShown = stores.archiveHelpShown
       ..swipeAction = stores.swipeAction
       ..centerBands = stores.centerBands
       ..drafts = stores.drafts
       ..clipboard = context.environment.clipboard;
     context
-      ..chatServer = stores.chatServer
+      ..chatServer = chatServer
       ..packSeed = stores.packSeed;
   },
   // Awaited: the pipeline's decoder registry is built from what starts here,
@@ -1045,10 +1055,15 @@ Future<AccountSync> _demoSync(
   final drafts = <String, summary.ChatDraft>{};
   // The archived ones after the others, older: the archive starts with
   // them (the demo's seed), one unread.
-  for (final (index, entry) in [
+  final entries = [
     ...ChatListScreen.demoEntries,
     ...ChatListScreen.archivedDemoEntries,
-  ].indexed) {
+  ];
+  // Side by side: the first frame waits for them.
+  final kept = await [
+    for (final entry in entries) dependencies.drafts.read(entry.id),
+  ].wait;
+  for (final (index, entry) in entries.indexed) {
     final shipped = CommentsDataSource.demoChat(
       manifest,
       DemoChatHistory.of(entry.id, user: user),
@@ -1080,9 +1095,10 @@ Future<AccountSync> _demoSync(
     shipped.dispose();
     // A draft kept on the device dates its chat from the first frame; one
     // that edits a message is not a draft of the list.
-    if (await dependencies.drafts.read(WidgetChatScreen.demoChatKey(entry.id))
-        case draft_store.ChatDraft(:final markdown, editing: null)
-        when markdown.trim().isNotEmpty) {
+    if (kept[index] case draft_store.ChatDraft(
+      :final markdown,
+      editing: null,
+    ) when markdown.trim().isNotEmpty) {
       drafts[entry.id] = summary.ChatDraft(
         text: ChatBodyMarkdown.decodeDraft(markdown),
         date: now,
@@ -1131,23 +1147,18 @@ Future<AccountSync> _demoSync(
   );
   // The composer's draft of a demo chat is the account's draft of it: the
   // row shows it, dates the chat by it, and a send clears it.
-  final byKey = {
-    for (final entry in [
-      ...ChatListScreen.demoEntries,
-      ...ChatListScreen.archivedDemoEntries,
-    ])
-      WidgetChatScreen.demoChatKey(entry.id): entry.id,
-  };
-  dependencies.drafts.onWrite = (key, draft) {
-    if (byKey[key] case final chatId?) {
-      log.putDraft(chatId, switch (draft) {
-        draft_store.ChatDraft(:final markdown, editing: null) =>
-          ChatBodyMarkdown.decodeDraft(markdown),
-        _ => null,
-      });
-    }
-  };
-  context.teardowns.add(() => dependencies.drafts.onWrite = null);
+  final listed = {for (final entry in entries) entry.id};
+  void onDraft(String chatId, draft_store.ChatDraft? draft) {
+    if (!listed.contains(chatId)) return;
+    log.putDraft(chatId, switch (draft) {
+      draft_store.ChatDraft(:final markdown, editing: null) =>
+        ChatBodyMarkdown.decodeDraft(markdown),
+      _ => null,
+    });
+  }
+
+  dependencies.drafts.addWriteListener(onDraft);
+  context.teardowns.add(() => dependencies.drafts.removeWriteListener(onDraft));
   final sync = context.teardowns.own<AccountSync>(
     AccountSync(
       source: log,
@@ -1176,9 +1187,8 @@ Future<AccountSync> _demoSync(
     ),
     (presence) => presence.dispose(),
   );
-  dependencies
-    ..demoPresence = presence
-    ..lastSeen.publishTo(presence.setPrivacy);
+  dependencies.demoPresence = presence;
+  _publishLastSeen(dependencies, context, presence.setPrivacy);
   dependencies.presence = _accountPresence(
     dependencies,
     context,
@@ -1189,6 +1199,17 @@ Future<AccountSync> _demoSync(
         sender == user ? null : presence.userOf(chat, sender),
   );
   return sync;
+}
+
+// Keeps the server told who sees the user's last seen time.
+void _publishLastSeen(
+  Dependencies dependencies,
+  InitializationContext context,
+  Future<void> Function(LastSeenPrivacy privacy) publish,
+) {
+  context.teardowns.add(
+    LastSeenPrivacyPublisher(dependencies.lastSeen.value, publish).dispose,
+  );
 }
 
 // The account's presence over [source], beside [sync]: its chat list
@@ -1303,7 +1324,7 @@ Future<AccountSync> _backendSync(
     transport: transport,
     session: session,
   );
-  dependencies.lastSeen.publishTo(presence.setPrivacy);
+  _publishLastSeen(dependencies, context, presence.setPrivacy);
   dependencies.presence = _accountPresence(
     dependencies,
     context,

@@ -59,8 +59,10 @@ import 'common/model/chat_message_markdown_test.dart'
     as chat_message_markdown_test;
 import 'common/platform/cache_directory_test.dart' as cache_directory_test;
 import 'common/router/app_sheet_test.dart' as app_sheet_test;
+import 'common/storage/chat_records_test.dart' as chat_records_test;
 import 'common/storage/database_test.dart' as database_test;
 import 'common/storage/drift_web_assets_test.dart' as drift_web_assets_test;
+import 'common/storage/stored_setting_test.dart' as stored_setting_test;
 import 'common/util/mapped_value_listenable_test.dart'
     as mapped_value_listenable_test;
 import 'common/util/russian_plural_test.dart' as russian_plural_test;
@@ -152,6 +154,8 @@ import 'feature/chat/widget/unread_separator_test.dart'
     as unread_separator_test;
 import 'feature/chat_list/data/chat_filter_writer_test.dart'
     as chat_filter_writer_test;
+import 'feature/chat_list/data/chat_list_settings_test.dart'
+    as chat_list_settings_test;
 import 'feature/chat_list/widget/chat_list_archive_screen_test.dart'
     as chat_list_archive_screen_test;
 import 'feature/chat_list/widget/chat_list_commands_screen_test.dart'
@@ -304,8 +308,8 @@ import 'feature/message/data/chat_body_markdown_test.dart'
     as chat_body_markdown_test;
 import 'feature/message/data/chat_message_preview_test.dart'
     as chat_message_preview_test;
-import 'feature/message/data/message_corner_setting_test.dart'
-    as message_corner_setting_test;
+import 'feature/message/data/message_settings_test.dart'
+    as message_settings_test;
 import 'feature/message/data/spoiler_round_trip_test.dart'
     as spoiler_round_trip_test;
 import 'feature/message/model/chat_received_link_preview_test.dart'
@@ -649,6 +653,8 @@ void main() {
     drift_web_assets_test.main,
   );
   group('feature/initialization/data/error_log_test.dart', error_log_test.main);
+  group('common/storage/chat_records_test.dart', chat_records_test.main);
+  group('common/storage/stored_setting_test.dart', stored_setting_test.main);
   group('common/storage/database_test.dart', database_test.main);
   group('common/router/app_sheet_test.dart', app_sheet_test.main);
   group(
@@ -915,6 +921,10 @@ void main() {
   group(
     'feature/chat_list/data/chat_filter_writer_test.dart',
     chat_filter_writer_test.main,
+  );
+  group(
+    'feature/chat_list/data/chat_list_settings_test.dart',
+    chat_list_settings_test.main,
   );
   group(
     'feature/outbox/controller/app_outbox_sync_test.dart',
@@ -1191,8 +1201,8 @@ void main() {
   );
   group('feature/message/model/large_emoji_test.dart', large_emoji_test.main);
   group(
-    'feature/message/data/message_corner_setting_test.dart',
-    message_corner_setting_test.main,
+    'feature/message/data/message_settings_test.dart',
+    message_settings_test.main,
   );
   group(
     'feature/packs/data/deferred_library_view_test.dart',
