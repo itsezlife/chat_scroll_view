@@ -11,6 +11,7 @@ import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialize_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart';
@@ -45,8 +46,10 @@ final class RealChatHost implements PerfHost {
       dependencies.inject(
         ChatDemoApp(
           softKeyboard: softKeyboard ?? const PlatformSoftKeyboard(),
-          chatDataSourceLoader: () async =>
-              GeneratedChatDataSource(messageCount: history),
+          chats: ChatRepository$Lab(
+            dependencies,
+            source: () async => GeneratedChatDataSource(messageCount: history),
+          ),
         ),
       ),
     );

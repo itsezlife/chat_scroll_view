@@ -147,6 +147,7 @@ import 'feature/chat/data/chat_center_band_store_test.dart'
     as chat_center_band_store_test;
 import 'feature/chat/data/chat_history_test.dart' as chat_history_test;
 import 'feature/chat/data/chat_open_window_test.dart' as chat_open_window_test;
+import 'feature/chat/data/chat_repository_test.dart' as chat_repository_test;
 import 'feature/chat/model/chat_back_policy_test.dart' as chat_back_policy_test;
 import 'feature/chat/model/chat_copy_test.dart' as chat_copy_test;
 import 'feature/chat/model/chat_messages_copy_format_test.dart'
@@ -1162,6 +1163,10 @@ void main() {
   group(
     'feature/chat/data/chat_open_window_test.dart',
     chat_open_window_test.main,
+  );
+  group(
+    'feature/chat/data/chat_repository_test.dart',
+    chat_repository_test.main,
   );
   group(
     'feature/chat/controller/chat_reading_position_test.dart',

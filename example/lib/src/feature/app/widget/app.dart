@@ -19,6 +19,7 @@ import 'package:chat_scroll_view_example/src/feature/app/widget/demo_chat_theme.
 import 'package:chat_scroll_view_example/src/feature/app/widget/glyph_warmup.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/mouse_back_button.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_composition.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/data/chat_repository.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/controller/chat_list_session.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_action_log.dart';
@@ -56,8 +57,7 @@ import 'package:panel_presentation/panel_presentation.dart';
 class ChatDemoApp extends StatefulWidget {
   /// {@macro chat_demo_app}
   const ChatDemoApp({
-    this.chatDataSourceLoader,
-    this.chatsOutliveLaunch,
+    this.chats,
     this.softKeyboard = const PlatformSoftKeyboard(),
     this.presentationPolicy,
     this.start = StartDestination.chat,
@@ -76,14 +76,9 @@ class ChatDemoApp extends StatefulWidget {
   /// The page the app opens on.
   final StartDestination start;
 
-  /// Replaces the backend's message source of every chat; see
-  /// [WidgetChatScreen.dataSourceLoader]. The app leaves this null.
-  final ChatDataSourceLoader? chatDataSourceLoader;
-
-  /// Whether the chats of the replaced source are the same conversations at
-  /// the next launch (see [WidgetChatScreen.outlivesLaunch]); null for what
-  /// the backend says of its chats.
-  final bool? chatsOutliveLaunch;
+  /// Opens the chats in place of the account's own, for a harness; see
+  /// [WidgetChatScreen.chats]. The app leaves this null.
+  final ChatRepository? chats;
 
   /// The soft keyboard's readings and commands; a test passes a fake.
   final SoftKeyboardPort softKeyboard;
@@ -346,16 +341,15 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
     rights: DemoChatRights.ofChat(entry.id, kind: entry.kind),
   );
 
-  // Where a chat reads its messages: its history on the account's server.
-  ChatDataSourceLoader _sourceOf(ChatId chatId) =>
-      widget.chatDataSourceLoader ??
-      ChatComposition.history(
-        chatId,
-        backend: _dependencies.backend,
-        cache: _dependencies.messageCache,
-        sync: _dependencies.accountSync?.engine,
-        catchUp: _dependencies.accountSync?.chatBoxes,
-      );
+  // The account's chats: each over its history on the account's server.
+  late final ChatRepository _accountChats = ChatComposition.repository(
+    backend: _dependencies.backend,
+    cache: _dependencies.messageCache,
+    outbox: _dependencies.outbox,
+    centerBands: _dependencies.centerBands,
+    drafts: _dependencies.drafts,
+    sync: _dependencies.accountSync,
+  );
 
   Widget _chat(
     BuildContext context, {
@@ -366,15 +360,12 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
   }) => ViewerBackdropZoom(
     child: WidgetChatScreen(
       dependencies: _dependencies,
-      dataSourceLoader: _sourceOf(chatId ?? _dependencies.backend.chats.start),
+      chats: widget.chats ?? _accountChats,
       softKeyboard: widget.softKeyboard,
       presentationPolicy: widget.presentationPolicy,
       kind: kind,
       title: title,
       chatId: chatId ?? _dependencies.backend.chats.start,
-      outlivesLaunch:
-          widget.chatsOutliveLaunch ??
-          _dependencies.backend.chats.outliveLaunch,
       rights: rights,
       attachPicker: widget.attachPicker,
     ),

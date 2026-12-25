@@ -1,7 +1,7 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/unread_boundary_controller.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/data/chat_data_source_extension.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_open_position.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -238,7 +238,7 @@ void main() {
 
       final separatorTop =
           tester.getTopLeft(find.byType(ChatScrollView)).dy +
-          ChatDataSourceX.unreadBoundaryPixelOffset;
+          ChatOpenPosition.unreadBoundaryPixelOffset;
       expect(tester.getTopLeft(find.text('unread')).dy, separatorTop);
       expect(
         tester.getTopLeft(find.text('msg-$count')).dy,

@@ -26,6 +26,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_cha
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/scroll_to_bottom_button.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -82,7 +83,7 @@ void main() {
         dependencies.inject(
           ChatDemoApp(
             softKeyboard: keyboard,
-            chatDataSourceLoader: () async => source,
+            chats: ChatRepository$Lab(dependencies, source: () async => source),
             attachPicker: (context) => picked.future,
           ),
         ),

@@ -13,6 +13,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/lab_backend.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/demo_emoji_message.dart';
@@ -69,7 +70,7 @@ void main() {
       dependencies.inject(
         ChatDemoApp(
           softKeyboard: keyboard,
-          chatDataSourceLoader: () async => source,
+          chats: ChatRepository$Lab(dependencies, source: () async => source),
         ),
       ),
     );

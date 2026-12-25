@@ -17,6 +17,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dar
 import 'package:chat_scroll_view_example/src/feature/chat/widget/demo_backend_error.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:content_model/content_model.dart'
@@ -63,7 +64,7 @@ void main() {
       dependencies.inject(
         ChatDemoApp(
           softKeyboard: keyboard,
-          chatDataSourceLoader: () async => source,
+          chats: ChatRepository$Lab(dependencies, source: () async => source),
         ),
       ),
     );
@@ -94,9 +95,11 @@ void main() {
           ChatDemoApp(
             key: ValueKey(outlives),
             softKeyboard: keyboard,
-            chatDataSourceLoader: () async =>
-                GeneratedChatDataSource(messageCount: 50),
-            chatsOutliveLaunch: outlives,
+            chats: ChatRepository$Lab(
+              dependencies,
+              source: () async => GeneratedChatDataSource(messageCount: 50),
+              outlivesLaunch: outlives,
+            ),
           ),
         ),
       );
@@ -133,7 +136,7 @@ void main() {
         ChatDemoApp(
           start: StartDestination.chatList,
           softKeyboard: keyboard,
-          chatDataSourceLoader: () async => source,
+          chats: ChatRepository$Lab(dependencies, source: () async => source),
         ),
       ),
     );
@@ -195,7 +198,7 @@ void main() {
       dependencies.inject(
         ChatDemoApp(
           softKeyboard: keyboard,
-          chatDataSourceLoader: () => read.future,
+          chats: ChatRepository$Lab(dependencies, source: () => read.future),
         ),
       ),
     );
@@ -307,7 +310,10 @@ void main() {
         dependencies.inject(
           ChatDemoApp(
             softKeyboard: FakeSoftKeyboard(),
-            chatDataSourceLoader: () async => source = await connect(invoke),
+            chats: ChatRepository$Lab(
+              dependencies,
+              source: () async => source = await connect(invoke),
+            ),
           ),
         ),
       );
@@ -471,8 +477,11 @@ void main() {
         dependencies.inject(
           ChatDemoApp(
             softKeyboard: FakeSoftKeyboard(),
-            chatDataSourceLoader: () async =>
-                source = await connect(slowInvoke, cache: cache),
+            chats: ChatRepository$Lab(
+              dependencies,
+              source: () async =>
+                  source = await connect(slowInvoke, cache: cache),
+            ),
           ),
         ),
       );

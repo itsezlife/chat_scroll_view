@@ -21,10 +21,21 @@ enum ChatOpenOp implements DiagnosticOp {
 /// device's own store: no network latency, nothing spawned, so they are in
 /// hand before the chat shows.
 abstract interface class ChatOpenWindowSource {
+  /// Of a source with nothing of its own on the device: it reads no rows, and
+  /// the chat shows as its data arrives.
+  static const ChatOpenWindowSource none = _$NoWindow();
+
   /// The messages of `[fromId, toId]` (sparse: only those that exist), as
   /// the chat holds them now. The viewport's first fetch after it is
   /// answered as locally.
   Future<List<IChatMessage>> openWindow(int fromId, int toId);
+}
+
+final class _$NoWindow implements ChatOpenWindowSource {
+  const _$NoWindow();
+
+  @override
+  Future<List<IChatMessage>> openWindow(int fromId, int toId) async => const [];
 }
 
 /// Makes the window a chat opens at ready before the chat shows: its rows
@@ -48,10 +59,9 @@ abstract final class ChatOpenWindow {
   /// Reads the rows around [anchor] from [source] and decodes their media's
   /// previews through [warmPreviews] (which answers how many are decoded),
   /// within [deadline], then journals the open ([ChatOpenOp.firstWindow]),
-  /// timed by [sinceOpen]. A null [source] reads nothing: the chat shows as
-  /// its data arrives.
+  /// timed by [sinceOpen].
   static Future<void> prepare({
-    required ChatOpenWindowSource? source,
+    required ChatOpenWindowSource source,
     required int anchor,
     required Future<int> Function(Iterable<MediaKey> keys) warmPreviews,
     required Stopwatch sinceOpen,
@@ -63,26 +73,25 @@ abstract final class ChatOpenWindow {
     var late = false;
     Object? error;
     StackTrace? stackTrace;
-    if (source != null) {
-      Future<void> warm() async {
-        final messages = await source.openWindow(
-          anchor - rowsAround,
-          anchor + rowsAround,
-        );
-        final keys = _mediaKeysOf(messages);
-        media = keys.length;
-        previews = await warmPreviews(keys);
-      }
+    Future<void> warm() async {
+      final messages = await source.openWindow(
+        anchor - rowsAround,
+        anchor + rowsAround,
+      );
+      final keys = _mediaKeysOf(messages);
+      if (keys.isEmpty) return;
+      media = keys.length;
+      previews = await warmPreviews(keys);
+    }
 
-      try {
-        await warm().timeout(deadline);
-      } on TimeoutException {
-        late = true;
-      } on Object catch (failed, trace) {
-        // A read that fails does not fail the open: the viewport fetches the
-        // rows itself, and their cells show their previews as they decode.
-        (error, stackTrace) = (failed, trace);
-      }
+    try {
+      await warm().timeout(deadline);
+    } on TimeoutException {
+      late = true;
+    } on Object catch (failed, trace) {
+      // A read that fails does not fail the open: the viewport fetches the
+      // rows itself, and their cells show their previews as they decode.
+      (error, stackTrace) = (failed, trace);
     }
     ChatDiagnostics.current.emit(
       error == null ? ChatEventLevel.info : ChatEventLevel.warning,

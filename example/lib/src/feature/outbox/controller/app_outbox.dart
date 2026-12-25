@@ -163,19 +163,23 @@ final class AppOutbox {
     ChatId chatId,
     ChatDataSource source,
     DeliveryChat delivery,
-  ) => OutboxChatBinding(
-    chatId: chatId,
-    source: source,
-    outbox: outbox,
-    edits: edits,
-    actions: actions,
-    receipts: _$synced?.receipts ?? _ownReceipts!,
-    clock: clock,
-    rows: OutboxRowAdapter$UserChatMessage(session: _session, media: media),
-    numbering: _messages.numbering,
-    sync: _$synced?.engine,
-    delivery: delivery,
-  );
+  ) {
+    // A chat still loading as the app closed: nobody would free its source.
+    if (_$disposed) throw StateError('The outbox is closed; $chatId is not.');
+    return OutboxChatBinding(
+      chatId: chatId,
+      source: source,
+      outbox: outbox,
+      edits: edits,
+      actions: actions,
+      receipts: _$synced?.receipts ?? _ownReceipts!,
+      clock: clock,
+      rows: OutboxRowAdapter$UserChatMessage(session: _session, media: media),
+      numbering: _messages.numbering,
+      sync: _$synced?.engine,
+      delivery: delivery,
+    );
+  }
 
   /// The account sync the chats follow, once [followSync] set it.
   ({SyncEngine engine, OutgoingReceipts receipts})? _$synced;

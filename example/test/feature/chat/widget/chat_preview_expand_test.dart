@@ -24,6 +24,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_viewpo
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/demo_markdown_theme.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart'
     show DemoMessageBubble;
@@ -60,8 +61,10 @@ void main() {
       chat: (context, chat) => WidgetChatScreen(
         dependencies: dependencies,
         chatId: const ChatId('chat'),
-        dataSourceLoader: () async =>
-            GeneratedChatDataSource(messageCount: 120),
+        chats: ChatRepository$Lab(
+          dependencies,
+          source: () async => GeneratedChatDataSource(messageCount: 120),
+        ),
         softKeyboard: keyboard,
         title: chat.title,
       ),

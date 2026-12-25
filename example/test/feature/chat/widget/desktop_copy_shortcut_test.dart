@@ -12,6 +12,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_mes
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/showcase_bodies.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
@@ -54,7 +55,7 @@ void main() {
         dependencies.inject(
           ChatDemoApp(
             softKeyboard: keyboard,
-            chatDataSourceLoader: () async => source,
+            chats: ChatRepository$Lab(dependencies, source: () async => source),
           ),
         ),
       );

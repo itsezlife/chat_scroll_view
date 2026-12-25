@@ -139,7 +139,7 @@ void main() {
       var asked = false;
 
       await ChatOpenWindow.prepare(
-        source: null,
+        source: ChatOpenWindowSource.none,
         anchor: 5,
         warmPreviews: (_) async {
           asked = true;
