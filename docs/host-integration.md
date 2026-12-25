@@ -1556,7 +1556,7 @@ A name with no folder is in the folder named before it.
 | Notifications: the app's sink over the platform's, the permission, the settings, a tapped notice's chat | `example/lib/src/feature/notifications/` (`controller/app_notification_sink.dart`, `controller/notification_access_port.dart`, `data/platform_notifications.dart`, `data/notification_settings_store.dart`), `example/lib/src/feature/app/controller/chat_open_router.dart` |
 | Pages, sheets and alerts, one per tap | `example/lib/src/common/router/` (`app_navigator.dart`, `app_page_route.dart`, `app_sheet.dart`) |
 | Launch flags, the app's strings, the message tokens | `example/lib/src/common/config/app_config.dart`, `example/lib/src/common/l10n/` (`app_en.arb`, `app_ru.arb`), `example/lib/src/feature/message/model/message_tokens.dart` |
-| The lab: its one entry, what it fills, the seams' do-nothing defaults | `example/lib/src/feature/lab/data/lab_composition.dart`, `example/lib/src/feature/initialization/model/app_lab.dart`, `example/lib/src/feature/media_stack/model/` (`playback_tuning.dart`, `media_trace.dart`), `example/lib/src/feature/chat/model/debug_tools.dart` |
+| The lab: its one entry, what it fills, the seams' do-nothing defaults | `example/lib/src/feature/lab/data/lab_composition.dart`, `example/lib/src/feature/app/model/app_lab.dart`, `example/lib/src/feature/media_stack/model/` (`playback_tuning.dart`, `media_trace.dart`), `example/lib/src/feature/chat/model/debug_tools.dart` |
 
 ## 14. Taking this host into an app
 

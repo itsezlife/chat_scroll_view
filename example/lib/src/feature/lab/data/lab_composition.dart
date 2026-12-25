@@ -1,6 +1,6 @@
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/app_lab.dart';
+import 'package:chat_scroll_view_example/src/feature/app/model/app_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/debug_tools_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/media_trace_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/playback_tuning_lab.dart';
