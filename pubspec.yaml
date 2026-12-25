@@ -44,9 +44,6 @@ environment:
   flutter: 3.41.7
 
 dependencies:
-  # The rights the message menu's policy reads (MessageMenuPolicy); pure Dart.
-  chat_capabilities:
-    path: packages/chat_capabilities
   # The embed adapter (content_assets, over mpx_core's asset cache), the
   # emoji-only body's input (content_model) and the scroll physics and keys the
   # panel catalogue shares (viewport_scroll); ADR 020. None depends on this

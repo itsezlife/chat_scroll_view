@@ -9,6 +9,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/widget/date_separator.
 import 'package:chat_scroll_view_example/src/feature/message/model/message_tokens.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:golden_baseline/golden_baseline.dart';
@@ -16,12 +17,12 @@ import 'package:golden_baseline/golden_baseline.dart';
 // Baselines are the CI runner's (golden_baseline); regenerate with
 // `scripts/goldens --update`.
 
-UserChatMessage _msg({
+ChatMessage$User _msg({
   required String sender,
   required String content,
   int id = 0,
   DateTime? when,
-}) => UserChatMessage(
+}) => ChatMessage$User(
   id: id,
   sender: sender,
   createdAt: when ?? DateTime(2026, 5, 29, 14, 15),
@@ -40,8 +41,10 @@ Widget _box({
   locale: locale,
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
-  builder: (context, child) =>
-      MessageTokensScope(tokens: MessageTokens.dark, child: child!),
+  builder: (context, child) => ChromeThemeScope(
+    palette: const ChromePalette.dark(),
+    child: MessageTokensScope(tokens: MessageTokens.dark, child: child!),
+  ),
 
   debugShowCheckedModeBanner: false,
   theme: ThemeData.dark(useMaterial3: true),

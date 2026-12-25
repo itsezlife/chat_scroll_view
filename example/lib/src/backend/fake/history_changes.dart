@@ -256,14 +256,14 @@ final class HistoryChanges {
     (HistoryChange$Deleted(), _) => null,
     (
       HistoryChange$Revised(:final editedAt, :final body, :final removedItems),
-      final UserChatMessage message,
+      final ChatMessage$User message,
     ) =>
       _revised(message, editedAt.toLocal(), body, removedItems),
     (HistoryChange$Revised(), _) => message,
   };
 
-  static UserChatMessage _revised(
-    UserChatMessage message,
+  static ChatMessage$User _revised(
+    ChatMessage$User message,
     DateTime editedAt,
     String? body,
     Set<String> removedItems,
@@ -273,7 +273,7 @@ final class HistoryChanges {
         if (!removedItems.contains('${item.id}')) item,
     ];
     return switch (body) {
-      final body? => UserChatMessage(
+      final body? => ChatMessage$User(
         id: message.id,
         sender: message.sender,
         senderId: message.senderId,
@@ -284,7 +284,7 @@ final class HistoryChanges {
         media: media,
         payload: message.payload,
       ),
-      null => UserChatMessage.preParsed(
+      null => ChatMessage$User.preParsed(
         id: message.id,
         sender: message.sender,
         senderId: message.senderId,

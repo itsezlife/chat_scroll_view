@@ -1,87 +1,13 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_source.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/local_content_source.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/platform/local_file.dart';
-import 'package:content_assets/content_assets.dart' show MediaKeyContent;
-import 'package:content_model/content_model.dart' show ContentKey;
-import 'package:meta/meta.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_player/mpx_player.dart';
 import 'package:uuid/uuid.dart';
-
-/// Where an outgoing item's picture comes from until the server has it:
-/// the media it was picked as (a library asset, a capture) or a file.
-@immutable
-sealed class OutgoingSource {
-  const OutgoingSource._();
-
-  /// The item is the media under [key].
-  const factory OutgoingSource.key(MediaKey key) = OutgoingSource$Key;
-
-  /// The item is the file at [path].
-  const factory OutgoingSource.file(String path) = OutgoingSource$File;
-
-  /// The source of [encoded], the form [encoded] writes: `key:<media key>`
-  /// or `file:<path>`. Throws a [FormatException] for anything else.
-  factory OutgoingSource.parse(String encoded) {
-    final colon = encoded.indexOf(':');
-    final rest = colon < 0 ? '' : encoded.substring(colon + 1);
-    return switch (colon < 0 ? encoded : encoded.substring(0, colon)) {
-      _keyTag when rest.isNotEmpty => OutgoingSource.key(MediaKey.parse(rest)),
-      _fileTag when rest.isNotEmpty => OutgoingSource.file(rest),
-      _ => throw FormatException('Not an outgoing item source', encoded),
-    };
-  }
-
-  static const String _keyTag = 'key';
-  static const String _fileTag = 'file';
-
-  /// The stable form a payload keeps it in.
-  String get encoded;
-}
-
-/// [OutgoingSource.key].
-final class OutgoingSource$Key extends OutgoingSource {
-  /// The media under [key].
-  const OutgoingSource$Key(this.key) : super._();
-
-  /// The key the picture is fetched under.
-  final MediaKey key;
-
-  @override
-  String get encoded => '${OutgoingSource._keyTag}:${key.encoded}';
-
-  @override
-  bool operator ==(Object other) =>
-      other is OutgoingSource$Key && other.key == key;
-
-  @override
-  int get hashCode => Object.hash(OutgoingSource$Key, key);
-}
-
-/// [OutgoingSource.file].
-final class OutgoingSource$File extends OutgoingSource {
-  /// The file at [path].
-  const OutgoingSource$File(this.path) : super._();
-
-  /// The file's path. User content: never logged.
-  final String path;
-
-  @override
-  String get encoded => '${OutgoingSource._fileTag}:$path';
-
-  @override
-  bool operator ==(Object other) =>
-      other is OutgoingSource$File && other.path == path;
-
-  @override
-  int get hashCode => Object.hash(OutgoingSource$File, path);
-
-  // The path is the user's: it stays out of logs.
-  @override
-  String toString() => 'OutgoingSource\$File(${path.length} chars)';
-}
 
 /// The media of the user's outgoing messages before the server has it.
 ///
@@ -97,7 +23,7 @@ final class OutgoingSource$File extends OutgoingSource {
 /// The item's whole content is its source's too ([localContentOf]): its
 /// bytes never enter the transfer engine's cache, so a save or an open of
 /// the user's own item reads them here.
-final class OutgoingMedia implements LocalContentSource {
+final class OutgoingMedia implements LocalContentSource, OutgoingMediaRegistry {
   /// An empty registry; [know] tells the host's asset pipeline what each
   /// item is (its descriptor) as it becomes known here, and [warmPreview]
   /// hands it an item's descriptor with the preview [readPreview] read, to
@@ -118,21 +44,6 @@ final class OutgoingMedia implements LocalContentSource {
   final Future<void> Function(MediaDescriptor descriptor)? _warm;
   final Future<Uint8List> Function(Uint8List thumbnail) _encodePreview;
 
-  /// The local content key a send item's [mediaKey] is cached under: the
-  /// content key the media key names (`content_assets`' mapping), so a
-  /// cell reading the row's item tracks the upload of that very key. A key
-  /// of an earlier build of the app, which names no content key, keeps its
-  /// old form.
-  static ContentKey localKeyOf(MediaKey mediaKey) =>
-      mediaKey.contentKey ?? ContentKey.document('$_prefix${mediaKey.encoded}');
-
-  static const String _prefix = 'local:';
-
-  /// The thumbnail reference an outgoing item's descriptor carries: the
-  /// cell asks the thumbnail part only of a descriptor that names one, and
-  /// a video's cell has no other picture until its content plays.
-  static const String thumbnailRef = 'outgoing';
-
   final Map<MediaKey, OutgoingSource> _$sources = {};
   final Map<MediaKey, MediaDescriptor> _$descriptors = {};
   final Map<MediaKey, Uint8List> _$thumbnails = {};
@@ -146,10 +57,12 @@ final class OutgoingMedia implements LocalContentSource {
 
   /// Whether [key] is one [mint] gives.
   static bool isOutgoing(MediaKey key) =>
-      key is MediaKey$Remote && key.id.startsWith(_prefix);
+      key is MediaKey$Remote &&
+      key.id.startsWith(OutgoingMediaItem.localPrefix);
 
   /// A new outgoing item's key.
-  MediaKey mint() => MediaKey.remote('$_prefix${_$uuid.v4()}');
+  MediaKey mint() =>
+      MediaKey.remote('${OutgoingMediaItem.localPrefix}${_$uuid.v4()}');
 
   /// The item under [key] shows [source]'s picture, and [thumbnail] (the
   /// encoded image the preparation made, a video's poster) first when
@@ -160,6 +73,7 @@ final class OutgoingMedia implements LocalContentSource {
   /// pipeline. Without it the pipeline has nothing to fetch by: no resolver
   /// describes an outgoing key, so the cell's attempt fails before the
   /// route is ever asked and the cell stays empty.
+  @override
   void know(
     MediaKey key,
     OutgoingSource source, {

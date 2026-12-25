@@ -38,7 +38,7 @@ import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_library/testing.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/test_dependencies.dart';
 
 void main() {
@@ -55,7 +55,7 @@ void main() {
         'sliding in at the bottom on its own, the list kept on its newest '
         'message', (tester) async {
       final diagnostics = RecordingDiagnostics.install();
-      final keyboard = FakeSoftKeyboard();
+      final keyboard = SoftKeyboardPort$Fake();
       addTearDown(keyboard.dispose);
       final transfers = FakeOutboxTransfers();
       final source = GeneratedChatDataSource(messageCount: history);

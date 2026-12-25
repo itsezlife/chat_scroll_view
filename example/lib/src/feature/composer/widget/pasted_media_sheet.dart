@@ -1,5 +1,6 @@
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_sheet.dart';
+import 'package:chat_scroll_view_example/src/common/widget/app_text_button.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart'
     show PastedMedia, PastedMedia$Bytes, PastedMedia$File;
@@ -17,6 +18,7 @@ abstract final class PastedMediaSheet {
     final send = await AppSheet.show<bool>(
       context,
       builder: (context) {
+        final l10n = context.l10n;
         final text = ChromeTypography.of(
           context,
         ).copyWith(color: Theme.of(context).colorScheme.onSurface);
@@ -27,7 +29,7 @@ abstract final class PastedMediaSheet {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
               child: Text(
-                context.l10n.pastedMediaTitle(media.length),
+                l10n.pastedMediaTitle(media.length),
                 style: text.copyWith(fontSize: 16, fontWeight: FontWeight.w600),
               ),
             ),
@@ -44,13 +46,13 @@ abstract final class PastedMediaSheet {
             OverflowBar(
               alignment: MainAxisAlignment.end,
               children: <Widget>[
-                TextButton(
+                AppTextButton(
                   onPressed: () => Navigator.of(context).pop(false),
-                  child: Text(context.l10n.actionCancel),
+                  label: l10n.actionCancel,
                 ),
-                TextButton(
+                AppTextButton(
                   onPressed: () => Navigator.of(context).pop(true),
-                  child: Text(context.l10n.actionSend),
+                  label: l10n.actionSend,
                 ),
               ],
             ),

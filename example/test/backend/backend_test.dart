@@ -3,13 +3,13 @@
 ///
 /// **Seam:** `AccountBackend` as the app's own initialization makes it from
 /// the configuration, over the in-process server and over the in-memory
-/// `FakeBackendServer`; seen on the chat list screen and through the bundle.
+/// `BackendServer$Fake`; seen on the chat list screen and through the bundle.
 library;
 
 import 'package:chat_outbox/chat_outbox.dart'
     show OutboxNumbering$Local, OutboxNumbering$Server;
-import 'package:chat_scroll_view_example/src/backend/fake/account_backend_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_backend.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_seeds.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_session_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
@@ -17,19 +17,23 @@ import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/self_user.dart';
+import 'package:chat_scroll_view_example/src/common/storage/chat_message_cache_codec.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_history.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/data/chat_message_cache_codec.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart' show FakeKeyValueStore;
 import 'package:flutter/widgets.dart' hide RichText;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mpx/mpx.dart' show NetworkClass;
+import 'package:mpx/testing.dart' show FakeDeviceSignals;
 
-import '../support/fake_backend_server.dart';
-import '../support/fake_soft_keyboard.dart';
+import '../support/backend_server_fake.dart';
+import '../support/soft_keyboard_port_fake.dart';
+import '../support/synced_chat_list.dart';
 import '../support/test_dependencies.dart';
 
 const _supabase = AppConfig(backend: AppBackend.supabase, backendChatId: 2);
@@ -39,7 +43,7 @@ void main() {
 
   Future<Dependencies> start(
     AppConfig config, {
-    FakeBackendServer? server,
+    BackendServer$Fake? server,
     bool presence = false,
   }) async {
     final dependencies = await createTestDependencies(
@@ -58,9 +62,9 @@ void main() {
   ]) {
     testWidgets('over ${config.backend.name} the app starts on the chat list '
         'with the account\'s chats', (tester) async {
-      final keyboard = FakeSoftKeyboard();
+      final keyboard = SoftKeyboardPort$Fake();
       addTearDown(keyboard.dispose);
-      final server = FakeBackendServer()..send(2);
+      final server = BackendServer$Fake()..send(2);
       final dependencies = (await tester.runAsync(
         () => start(config, server: server),
       ))!;
@@ -81,13 +85,70 @@ void main() {
     });
   }
 
+  for (final (config, group, members) in [
+    (const AppConfig(), 'design-review', findsWidgets),
+    (_supabase, 'backend.2', findsNothing),
+  ]) {
+    testWidgets('over ${config.backend.name} a group\'s header counts its '
+        'members only where the server does', (tester) async {
+      final keyboard = SoftKeyboardPort$Fake();
+      addTearDown(keyboard.dispose);
+      final server = BackendServer$Fake()
+        ..send(2)
+        ..answers['load_chat'] = {
+          'chat': {
+            'last_message': {'id': 1},
+          },
+        }
+        ..answers['load_messages'] = {
+          'messages': <Object?>[],
+          'has_older': false,
+          'has_newer': false,
+          'oldest_id': 1,
+          'newest_id': 1,
+        };
+      Future<void> settle() async {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 600)),
+        );
+        for (var i = 0; i < 12; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+      }
+
+      final dependencies = (await tester.runAsync(
+        () => start(config, server: server),
+      ))!;
+      await tester.pumpWidget(
+        dependencies.inject(
+          App(start: StartDestination.chatList, softKeyboard: keyboard),
+        ),
+      );
+      await settle();
+      await tester.tap(SyncedChatList.row(CachedChatId(group)));
+      await settle();
+      await settle();
+
+      expect(find.byType(ChatHeader), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ChatHeader),
+          matching: find.textContaining('member'),
+        ),
+        members,
+      );
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
+    });
+  }
+
   test('the session names the account the device\'s cache is of', () async {
     final fake = await start(const AppConfig());
     expect(fake.account.backend.session.account, 'demo');
     expect(fake.account.backend.session.user, AccountSession$Fake.me);
     expect(await fake.account.backend.session.signIn(), AccountSession$Fake.me);
 
-    final supabase = await start(_supabase, server: FakeBackendServer());
+    final supabase = await start(_supabase, server: BackendServer$Fake());
     final session = supabase.account.backend.session;
     expect(session.account, 'backend:http://fake.backend');
     const joined = SelfUser(UserId(1), 'user1');
@@ -104,7 +165,7 @@ void main() {
       'user_id',
       const StoredValue('7', version: 1),
     );
-    final server = FakeBackendServer();
+    final server = BackendServer$Fake();
     final session = AccountSession$Supabase(
       BackendSession(client: server.client, store: store),
       url: 'http://fake.backend',
@@ -121,7 +182,7 @@ void main() {
   test(
     'a call the server leaves unanswered takes the backend\'s link down',
     () async {
-      final server = FakeBackendServer();
+      final server = BackendServer$Fake();
       final dependencies = await start(_supabase, server: server);
       final backend = dependencies.account.backend;
       await backend.session.signIn();
@@ -135,6 +196,28 @@ void main() {
     },
   );
 
+  test('over Supabase the status waits for the backend alone: no in-process '
+      'link is on it', () async {
+    final signals = FakeDeviceSignals();
+    addTearDown(signals.dispose);
+    final dependencies = await createTestDependencies(
+      config: _supabase,
+      supabase: BackendServer$Fake().project,
+      deviceSignals: signals,
+    );
+    addTearDown(dependencies.dispose);
+    final status = dependencies.account.connection.monitor;
+    signals.network.value = NetworkClass.none;
+    expect(status.value, ConnectionStatus.waitingForNetwork);
+
+    signals.network.value = NetworkClass.unmetered;
+    expect(status.value, ConnectionStatus.connecting);
+    // The backend's probe answers without a timer; an acted handshake would
+    // take one.
+    await pumpEventQueue();
+    expect(status.value, ConnectionStatus.online);
+  });
+
   test('the notification settings connect to the account\'s server', () async {
     final dependencies = await start(const AppConfig());
     final log = (dependencies.account.backend as AccountBackend$Fake).log;
@@ -146,7 +229,7 @@ void main() {
   test('who wrote a message is told by the server', () async {
     CachedMessage row(String sender, {UserId? senderId}) =>
         const ChatMessageCacheCodec().encode(
-          UserChatMessage(
+          ChatMessage$User(
             id: 1,
             sender: sender,
             senderId: senderId,
@@ -162,7 +245,7 @@ void main() {
     expect(presence.userOf(ada, row(me.name)), me.id);
     expect(presence.userOf(ada, row('A peer')), isNot(anyOf(isNull, me.id)));
 
-    final supabase = await start(_supabase, server: FakeBackendServer());
+    final supabase = await start(_supabase, server: BackendServer$Fake());
     UserId? userOf(CachedMessage message) => supabase.account.backend.presence
         .userOf(const CachedChatId('backend.1'), message);
     expect(userOf(row('Ada', senderId: const UserId(2))), const UserId(2));
@@ -187,7 +270,7 @@ void main() {
     await numbering.ids!.write(const ChatId('ada'), {5: 9});
     expect(await numbering.ids!.read(const ChatId('ada')), {5: 9});
 
-    final supabase = await start(_supabase, server: FakeBackendServer());
+    final supabase = await start(_supabase, server: BackendServer$Fake());
     expect(
       supabase.account.backend.messages.numbering,
       isA<OutboxNumbering$Server>(),
@@ -217,7 +300,7 @@ void main() {
     );
 
     test('over Supabase, as its functions answer them', () async {
-      final server = FakeBackendServer()
+      final server = BackendServer$Fake()
         ..answers['load_chat'] = {
           'chat': {
             'last_message': {'id': 9},
@@ -314,7 +397,7 @@ void main() {
     });
 
     test('over Supabase, the chat the build names where none is', () async {
-      final server = FakeBackendServer()
+      final server = BackendServer$Fake()
         ..answers['load_chat'] = {
           'chat': {
             'last_message': {'id': 9},

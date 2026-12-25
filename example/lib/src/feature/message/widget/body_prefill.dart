@@ -128,7 +128,7 @@ class _BodyPrefillState extends State<BodyPrefill> {
         return;
       }
       final message = widget.dataSource.getMessage(id);
-      if (message case UserChatMessage(
+      if (message case ChatMessage$User(
         :final markdownBody?,
         emojiOnly: null,
       ) when !widget.cache.holds(markdownBody)) {

@@ -1,6 +1,5 @@
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
 import 'package:http_bytes_cache/http_bytes_cache.dart';
 import 'package:mpx/mpx.dart';
 import 'package:mpx_core/mpx_core.dart';
@@ -97,16 +96,13 @@ abstract final class AppTransfers {
     };
   }
 
-  /// Feeds [network] into [transfers] as its connectivity from now on,
-  /// offline whatever the device says while [cut] is on; the returned
-  /// function stops it.
+  /// Feeds [network] into [transfers] as its connectivity from now on; the
+  /// returned function stops it.
   static VoidCallback followNetwork(
     Transfers transfers,
-    ValueListenable<NetworkClass> network, {
-    ValueListenable<bool>? cut,
-  }) {
-    bool onlineNow() =>
-        network.value != NetworkClass.none && !(cut?.value ?? false);
+    ValueListenable<NetworkClass> network,
+  ) {
+    bool onlineNow() => network.value != NetworkClass.none;
     var online = onlineNow();
     void feed() {
       final now = onlineNow();
@@ -116,29 +112,6 @@ abstract final class AppTransfers {
     }
 
     network.addListener(feed);
-    cut?.addListener(feed);
-    return () {
-      network.removeListener(feed);
-      cut?.removeListener(feed);
-    };
+    return () => network.removeListener(feed);
   }
-}
-
-/// The debug panel's switch that cuts the transfer engine's network: while
-/// [value] is true the engine reads offline (through
-/// [AppTransfers.followNetwork]) and every request through [middleware]
-/// fails as a dropped connection would.
-///
-/// The device keeps its network; only the engine's requests fail, so a
-/// check can cut the network in the middle of an upload and give it back.
-final class NetworkCut extends ValueNotifier<bool> {
-  /// A switch, off.
-  NetworkCut() : super(false);
-
-  /// Fails every request while the network is cut.
-  HttpBytesMiddleware get middleware =>
-      (inner) => (request, context) {
-        if (value) throw http.ClientException('network cut (debug panel)');
-        return inner(request, context);
-      };
 }

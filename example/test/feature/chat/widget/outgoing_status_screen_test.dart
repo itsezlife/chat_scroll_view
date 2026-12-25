@@ -6,23 +6,23 @@ library;
 
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/content/static_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/lab_backend.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
-import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/failed_badge.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/static_sticker_pack.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -31,7 +31,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/test_dependencies.dart';
 import '../../../support/test_l10n.dart';
 
@@ -41,12 +41,12 @@ void main() {
   const chat = ChatId('chat');
   const history = 200;
 
-  late FakeSoftKeyboard keyboard;
+  late SoftKeyboardPort$Fake keyboard;
   late FakeOutboxTransfers transfers;
   late GeneratedChatDataSource source;
 
   setUp(() {
-    keyboard = FakeSoftKeyboard();
+    keyboard = SoftKeyboardPort$Fake();
     transfers = FakeOutboxTransfers();
     source = GeneratedChatDataSource(messageCount: history);
   });
@@ -100,7 +100,7 @@ void main() {
 
   Finder bubbleOf(String text) => find.byWidgetPredicate(
     (widget) => switch (widget) {
-      MessageBubble(message: UserChatMessage(:final content)) =>
+      MessageBubble(message: ChatMessage$User(:final content)) =>
         content.contains(text),
       _ => false,
     },
@@ -121,7 +121,7 @@ void main() {
   ) async {
     LabBackend(
       dependencies.account,
-    ).server!.script(chat, DemoServerScript.reject);
+    ).server!.script(chat, ChatServerScript.reject);
     await sendFromComposer(tester, 'not this time');
   }
 
@@ -136,7 +136,7 @@ void main() {
     expect(deliveryOf(tester, 'on its way'), DeliveryGlyph.sending);
     expect(
       tester.getSemantics(metaOf('on its way')).label,
-      contains(TestL10n.en.deliverySending),
+      contains(TestL10n.en.deliveryStatus('sending')),
     );
 
     await settle(tester);
@@ -149,7 +149,7 @@ void main() {
     expect(deliveryOf(tester, 'on its way'), DeliveryGlyph.sent);
     expect(
       tester.getSemantics(metaOf('on its way')).label,
-      contains(TestL10n.en.deliverySent),
+      contains(TestL10n.en.deliveryStatus('sent')),
     );
 
     LabBackend(dependencies.account).server!.markRead(chat, history);
@@ -212,7 +212,7 @@ void main() {
     expect(deliveryOf(tester, 'not this time'), DeliveryGlyph.notSent);
     expect(
       tester.getSemantics(metaOf('not this time')).label,
-      contains(TestL10n.en.deliveryNotSent),
+      contains(TestL10n.en.deliveryStatus('notSent')),
     );
     final badge = tester.getSemantics(badgeOf('not this time'));
     expect(badge.hint, TestL10n.en.deliveryRetryHint);
@@ -373,7 +373,10 @@ void main() {
         for (final announcement in tester.takeAnnouncements())
           announcement.message,
       ],
-      [TestL10n.en.deliverySending, TestL10n.en.deliverySent],
+      [
+        TestL10n.en.deliveryStatus('sending'),
+        TestL10n.en.deliveryStatus('sent'),
+      ],
     );
   });
 }

@@ -1,11 +1,26 @@
 import 'dart:async';
 
+import 'package:chat_composer/chat_composer.dart' show ComposerLinkPrompt;
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:content_model/content_model.dart' show RichClipboard;
 import 'package:flutter/material.dart';
 
 /// The dialog a composer asks for a link's URL with.
 abstract final class LinkUrlDialog {
+  /// The composer's question for a link's address (`ComposerSpec.linkPrompt`)
+  /// as this dialog, with [clipboard]'s text offered; one at a time.
+  static ComposerLinkPrompt promptOver(RichClipboard clipboard) =>
+      (context, currentUrl) => AppNavigator.open(
+        context,
+        () => show(
+          context,
+          currentUrl: currentUrl,
+          clipboardText: () async => (await clipboard.read())?.plain,
+        ),
+      );
+
   /// Asks for a link's URL in the shape of a "Create Link" dialog: one URL
   /// field, prefilled and selected, and a Paste
   /// chip over the field while it holds nothing worth keeping.

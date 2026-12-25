@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 
 /// "Send while away" of the in-process server: what an app misses in the

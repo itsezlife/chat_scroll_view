@@ -1720,13 +1720,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'Who can see your last seen time?';
 
   @override
-  String get presenceLastSeenEverybody => 'Everybody';
+  String presenceLastSeenAudience(String who) {
+    String _temp0 = intl.Intl.selectLogic(who, {
+      'nobody': 'Nobody',
+      'other': 'Everybody',
+    });
+    return '$_temp0';
+  }
 
   @override
   String get presenceLastSeenMyContacts => 'My contacts';
-
-  @override
-  String get presenceLastSeenNobody => 'Nobody';
 
   @override
   String get presenceLastSeenPrivacyInfo =>
@@ -2153,13 +2156,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notificationPromptLater => 'Not now';
 
   @override
-  String get deliverySending => 'Sending';
-
-  @override
-  String get deliverySent => 'Sent';
-
-  @override
-  String get deliveryNotSent => 'Not sent';
+  String deliveryStatus(String glyph) {
+    String _temp0 = intl.Intl.selectLogic(glyph, {
+      'sending': 'Sending',
+      'notSent': 'Not sent',
+      'other': 'Sent',
+    });
+    return '$_temp0';
+  }
 
   @override
   String get deliveryRetry => 'Retry';

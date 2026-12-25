@@ -1,8 +1,8 @@
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_record.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_wiring.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.dart';
 import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -111,13 +111,14 @@ void main() {
     setUp(() {
       // The bundle is read through the binding's asset channel.
       TestWidgetsFlutterBinding.ensureInitialized();
+      final known = KnownContent(items: BundledDocuments.all);
       engine = FakeTrackedTransfers();
       transfers = ChatSaveWiring.withLocal(
         engine,
         sources: [
           ChatSaveWiring.bundled(
             bundle: rootBundle,
-            pathOf: (key) => BundledPacks.of(key)?.assetPath,
+            pathOf: (key) => known.itemOf(key)?.assetPath,
           ),
         ],
       );

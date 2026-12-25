@@ -1,5 +1,5 @@
 import 'package:bulletins/bulletins.dart' show BulletinScope;
-import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_bulletins.dart';
 import 'package:flutter/widgets.dart';
 
 /// Tells the user how a command they gave ended, on the surface they gave

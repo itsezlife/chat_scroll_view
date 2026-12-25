@@ -11,14 +11,14 @@ library;
 import 'package:chat_capabilities/chat_capabilities.dart'
     show Capability, DenialReason;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
+import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/reference_media_sizes.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
@@ -49,12 +49,12 @@ class _LoadedSource extends ChatDataSource {
   }) async => const <IChatMessage>[];
 }
 
-UserChatMessage _message(
+ChatMessage$User _message(
   int id,
   String content, {
   String sender = 'alice',
   bool hasMedia = false,
-}) => UserChatMessage(
+}) => ChatMessage$User(
   id: id,
   sender: sender,
   createdAt: DateTime(2026, 1, 1, 12, 30),
@@ -131,7 +131,7 @@ void main() {
   Future<void> pump(
     WidgetTester tester,
     ChatSelectionController selection,
-    List<UserChatMessage> messages, {
+    List<ChatMessage$User> messages, {
     MessageBodyContext? bodies,
     TextDirection direction = TextDirection.ltr,
   }) async {

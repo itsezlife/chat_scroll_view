@@ -14,9 +14,9 @@ import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatScrollView;
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
-import 'package:chat_scroll_view_example/src/common/widget/glass_header.dart';
+import 'package:chat_scroll_view_example/src/common/theme/glass_header_metrics.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
-import 'package:chat_scroll_view_example/src/feature/app/widget/demo_chat_theme.dart';
+import 'package:chat_scroll_view_example/src/feature/app/widget/chat_width_theme.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_top_fade.dart';
@@ -31,18 +31,18 @@ import 'package:chrome_foundation/chrome_foundation.dart'
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/test_dependencies.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late Dependencies dependencies;
-  late FakeSoftKeyboard keyboard;
+  late SoftKeyboardPort$Fake keyboard;
   late ChatPreviewController preview;
 
   Future<void> pumpPreview(WidgetTester tester) async {
-    keyboard = FakeSoftKeyboard();
+    keyboard = SoftKeyboardPort$Fake();
     addTearDown(keyboard.dispose);
     dependencies = (await tester.runAsync(
       () => createTestDependencies(accountSync: true),
@@ -58,7 +58,7 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) => AppChrome(
             dependencies: dependencies.chrome,
-            child: MessageMarkdownTheme(child: DemoChatTheme(child: child!)),
+            child: MessageMarkdownTheme(child: ChatWidthTheme(child: child!)),
           ),
           home: ChatPreviewScope(
             controller: preview,

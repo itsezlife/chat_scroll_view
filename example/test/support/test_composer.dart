@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:chat_scroll_view_example/src/backend/fake/mention_directory_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
@@ -13,6 +13,7 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_stac
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/playback_tuning.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/packs_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
 import 'package:content_assets/content_assets.dart' show ContentAssetScope;
@@ -151,6 +152,7 @@ final class TestComposer {
       DeviceLibrary(),
       (library) => library.dispose(),
     );
+    final known = KnownContent(corpus: corpus, giphy: giphy?.giphy);
     final pipeline = MediaPipelineComposition.compose(
       teardowns: teardowns,
       deviceLibrary: library,
@@ -158,7 +160,7 @@ final class TestComposer {
       bytesClient: giphy?.bytesClient,
       decoders: media.decoders,
       giphy: giphy?.giphy,
-      corpus: corpus,
+      known: known,
     );
     final opened = MediaStackComposition.openAssets(
       teardowns: teardowns,
@@ -195,6 +197,7 @@ final class TestComposer {
       seed: stores.packSeed,
       corpus: corpus,
       giphy: giphy?.giphy,
+      known: known,
       emojiSource: emoji.source,
     );
     final panel = PacksComposition.content(

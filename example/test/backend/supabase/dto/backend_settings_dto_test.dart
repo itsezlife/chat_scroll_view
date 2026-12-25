@@ -33,15 +33,15 @@ void main() {
   test("a chat's settings carry the key changed alone, an unmute its null", () {
     const rows = <(BackendChatSettingsDto, Map<String, Object?>)>[
       (
-        BackendChatSettingsDto$MarkedUnread(markedUnread: true),
+        BackendChatSettingsDto.markedUnread(markedUnread: true),
         {'marked_unread': true},
       ),
-      (BackendChatSettingsDto$MutedUntil(mutedUntil: 9), {'muted_until': 9}),
+      (BackendChatSettingsDto.mutedUntil(mutedUntil: 9), {'muted_until': 9}),
       (
-        BackendChatSettingsDto$MutedUntil(mutedUntil: null),
+        BackendChatSettingsDto.mutedUntil(mutedUntil: null),
         {'muted_until': null},
       ),
-      (BackendChatSettingsDto$Folder(folder: 1), {'folder': 1}),
+      (BackendChatSettingsDto.folder(folder: 1), {'folder': 1}),
     ];
     for (final (dto, json) in rows) {
       expect(dto.toJson(), json);

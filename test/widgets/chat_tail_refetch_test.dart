@@ -19,7 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../chat_message.dart';
 
-IChatMessage _msg(int i, {String sender = 'Peer'}) => UserChatMessage(
+IChatMessage _msg(int i, {String sender = 'Peer'}) => ChatMessage$User(
   id: i,
   sender: sender,
   createdAt: DateTime(2026),

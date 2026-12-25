@@ -4,10 +4,10 @@ import 'dart:collection' show UnmodifiableMapView;
 import 'package:account_cache_drift/account_cache_drift.dart'
     show DriftMessageCache;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_backend_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_messages_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_backend.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/upload_transport.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_backend_supabase.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/platform/database.dart';
@@ -41,9 +41,9 @@ import 'package:chat_scroll_view_example/src/feature/notifications/data/app_noti
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notifications_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/local_id_store.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outbox_composition.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/packs_composition.dart';
-import 'package:chat_scroll_view_example/src/feature/wallpaper/data/demo_wallpaper.dart';
+import 'package:chat_scroll_view_example/src/feature/wallpaper/data/app_wallpaper.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:control/control.dart';
 import 'package:emoji_catalog_pack/emoji_catalog_pack.dart'
@@ -184,7 +184,7 @@ final Map<String, _InitializationStep> _processSteps =
         // app's (message menus, the composer's, the panel's) unless the app
         // takes it over.
         if (kIsWeb) unawaited(BrowserContextMenu.disableContextMenu());
-        ExamplePreImeBackNative.bind(
+        ChatPreImeBackNative$Channel.bind(
           onBack: () => dependencies.lab.onPreImeBack?.call(),
         );
       },
@@ -231,8 +231,6 @@ _dependencySteps = <String, _InitializationStep>{
           journal: dependencies.journal,
           saver: dependencies.files.saver,
           transfers: context.transfers,
-          networkCut: context.networkCut,
-          serverSilent: context.serverSilent,
         ),
       );
     }
@@ -358,30 +356,18 @@ _dependencySteps = <String, _InitializationStep>{
     );
   },
   // Awaited: the first frame shows what they hold (preferences, the sizes
-  // remembered for the keyboard and the dock, drafts), and the demo server
-  // and the packs seed below are read from them.
+  // remembered for the keyboard and the dock, drafts), and the backend and
+  // the packs seed below are read from them.
   'Load the stores': (dependencies, context) async {
     final storage = dependencies.keyValueStore =
         context.environment.keyValueStore ??
         await SharedPreferencesKeyValueStore.open();
-    // The in-process server's chats, the ones an earlier run's sends are in:
-    // the fake backend's own state, read beside the app's stores.
-    final (stores, chatServer) = await (
-      AppStores.load(storage, context.teardowns),
-      ChatServer$Fake.load(
-        storage,
-        readDelay: context.environment.peerReadDelay,
-      ).then(
-        (server) => context.teardowns.own(server, (server) => server.dispose()),
-      ),
-    ).wait;
+    final stores = await AppStores.load(storage, context.teardowns);
     dependencies
       ..chatListStores = stores.chatList
       ..language = stores.language
       ..clipboard = context.environment.clipboard;
-    context
-      ..stores = stores
-      ..chatServer = chatServer;
+    context.stores = stores;
   },
   // Awaited: the pipeline's decoder registry is built from what starts here,
   // synchronously, and a kind registered later would leave the media it was
@@ -419,7 +405,12 @@ _dependencySteps = <String, _InitializationStep>{
     );
     context
       ..giphy = giphy?.giphy
-      ..bytesClient = giphy?.bytesClient;
+      ..bytesClient = giphy?.bytesClient
+      ..known = KnownContent(
+        corpus: context.corpus,
+        giphy: giphy?.giphy,
+        items: dependencies.lab.bundledItems,
+      );
   },
   // What the media reads of the device: the network class the
   // auto-download policy weighs, and the app's visibility the pause
@@ -460,8 +451,7 @@ _dependencySteps = <String, _InitializationStep>{
       bytesClient: context.bytesClient,
       decoders: context.media.decoders,
       giphy: context.giphy,
-      corpus: context.corpus,
-      extra: dependencies.lab.bundledItems,
+      known: context.known,
     );
     dependencies.chatStores = ChatStores(
       centerBands: context.stores.centerBands,
@@ -472,25 +462,24 @@ _dependencySteps = <String, _InitializationStep>{
       ..outgoingMedia = media.outgoingMedia
       ..pipeline = media.pipeline;
   },
-  // Before the backend and the outbox: the network cut their server and
-  // engine read cuts the status's network too.
+  // Before the backend, whose link opens on it. The network is the device's,
+  // through the lab's switch where there is one: the status, the server and
+  // the engine lose it together.
   'Follow the connection': (dependencies, context) {
-    final account = AccountComposition.connection(
+    final device = context.signals.network;
+    final network = context.network =
+        dependencies.lab.deviceNetwork?.call(device) ?? device;
+    context.connection = AccountComposition.connection(
       teardowns: context.teardowns,
-      network: context.signals.network,
-      synced: context.environment.accountSync,
+      network: network,
     );
-    context
-      ..connection = account.connection
-      ..networkCut = account.networkCut
-      ..serverSilent = account.serverSilent;
   },
   // The one place the build's choice of a server is read: the bundle it
   // makes is all the later steps and the app know of it. Before the outbox,
   // which uploads through it. Awaited: over Supabase the client restores the
   // session it kept on the device, which every call is made as; in process
-  // the account's update log is read, which the first screen's chat list is
-  // of. Local reads only.
+  // the server's chats, with an earlier run's sends, and the account's update
+  // log are read, which the first screen's chat list is of. Local reads only.
   'Connect the backend': (dependencies, context) async {
     final config = dependencies.config;
     final backend = switch (config.backend) {
@@ -502,10 +491,17 @@ _dependencySteps = <String, _InitializationStep>{
         monitor: context.connection.monitor,
         store: dependencies.keyValueStore,
         startChatId: config.backendChatId,
-        uploads: DemoUploadTransport(),
+        uploads: UploadTransport$Fake(),
+        describe: context.known.describe,
       ),
       AppBackend.fake => await AccountBackend$Fake.open(
-        server: context.chatServer,
+        server: context.teardowns.own(
+          await ChatServer$Fake.load(
+            dependencies.keyValueStore,
+            readDelay: context.environment.peerReadDelay,
+          ),
+          (server) => server.dispose(),
+        ),
         // Without account sync nothing reads the log: it lists no chat
         // and keeps nothing.
         draftOf: context.environment.accountSync
@@ -516,11 +512,7 @@ _dependencySteps = <String, _InitializationStep>{
         store: context.environment.accountSync
             ? dependencies.keyValueStore
             : null,
-        link: context.connection.serverLink,
-        reachable: context.connection.serverReachable,
-        cut: () =>
-            context.networkCut.value ||
-            context.signals.network.value == NetworkClass.none,
+        monitor: context.connection.monitor,
         // A stand-in engine (a test's fake) answers at once.
         commandLatency: context.environment.outboxTransfers == null
             ? AccountMessages$Fake.defaultLatency
@@ -528,6 +520,7 @@ _dependencySteps = <String, _InitializationStep>{
         bundledMessages: config.bundledMessages,
         showcaseClips: dependencies.lab.showcaseBodies,
         media: context.outgoingMedia,
+        describe: context.known.describe,
         ids: LocalIdStore(dependencies.keyValueStore),
       ),
     };
@@ -535,6 +528,13 @@ _dependencySteps = <String, _InitializationStep>{
       backend,
       (backend) => backend.dispose(),
     );
+    // What the chats the server ships show is in the bundle: nothing for a
+    // server whose files are its own.
+    final files = backend.chats.bundledFiles;
+    context.known.add(files);
+    MediaPipelineComposition.know(context.pipeline, [
+      for (final file in files) file.descriptor,
+    ]);
   },
   // Awaited: it restores the sends a previous run left pending, which the
   // first frame's rows show, and account sync follows it. Before the asset
@@ -548,12 +548,12 @@ _dependencySteps = <String, _InitializationStep>{
       session: context.backend.session,
       messages: context.backend.messages,
       uploads: context.backend.uploads,
-      networkCut: context.networkCut,
       bytes: context.bytes,
       deviceLibrary: context.deviceLibrary,
       outgoingMedia: context.outgoingMedia,
+      describe: context.known.describe,
       lifecycle: context.lifecycle,
-      network: context.signals.network,
+      network: context.network,
       transfers: environment.outboxTransfers,
       l10n: () => dependencies.language.value.value.localizations,
       // The journal is the outbox's truth, not a cache: the disk switch
@@ -563,6 +563,7 @@ _dependencySteps = <String, _InitializationStep>{
         null => null,
       },
       uploadServer: dependencies.config.uploadServer,
+      uploadMiddleware: dependencies.lab.uploadMiddleware,
     );
     context
       ..outbox = outbox.outbox
@@ -603,7 +604,7 @@ _dependencySteps = <String, _InitializationStep>{
       sync: followed?.sync,
     );
     dependencies.account = switch (followed) {
-      (:final sync, :final presence) => Account$Synced(
+      (:final sync, :final presence) => Account.synced(
         backend: backend,
         connection: connection,
         outbox: outbox,
@@ -612,7 +613,7 @@ _dependencySteps = <String, _InitializationStep>{
         sync: sync,
         presence: presence,
       ),
-      null => Account$Unsynced(
+      null => Account.unsynced(
         backend: backend,
         connection: connection,
         outbox: outbox,
@@ -741,8 +742,8 @@ _dependencySteps = <String, _InitializationStep>{
       seed: stores.packSeed,
       corpus: context.corpus,
       giphy: giphy,
+      known: context.known,
       emojiSource: emoji.source,
-      extra: dependencies.lab.bundledItems,
       firstGifs: dependencies.lab.firstGifs,
     );
     final previews = teardowns.own(
@@ -787,10 +788,7 @@ _dependencySteps = <String, _InitializationStep>{
           context.outgoingMedia,
           ChatSaveWiring.bundled(
             bundle: rootBundle,
-            pathOf: (key) => BundledPacks.of(
-              key,
-              extra: dependencies.lab.bundledItems,
-            )?.assetPath,
+            pathOf: (key) => context.known.itemOf(key)?.assetPath,
           ),
         ],
       ),
@@ -829,7 +827,7 @@ _dependencySteps = <String, _InitializationStep>{
     );
   },
   'Prepare the wallpaper artwork': (dependencies, context) {
-    dependencies.wallpaperArtwork = DemoWallpaper.artworkOf(
+    dependencies.wallpaperArtwork = AppWallpaper.artworkOf(
       dependencies.config.wallpaperArtwork,
       compiled: context.bytes,
     );

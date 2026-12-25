@@ -17,29 +17,30 @@ import 'package:chat_scroll_view_example/src/feature/lab/controller/debug_tools_
 import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/capabilities_switcher_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_debug_sheet.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/widget/demo_server_script_sheet.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_server_script_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/outbox_debug_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/save_debug_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page.dart';
+import 'package:chat_ui/chat_ui.dart' show ChatListFilterTabs;
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeMenuRow;
 import 'package:chrome_foundation/testing.dart';
-import 'package:content_model/content_model.dart' show ChatFilters;
+import 'package:content_model/content_model.dart' show ChatFilterId;
 import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/synced_chat_list.dart';
 import '../../../support/test_dependencies.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late FakeSoftKeyboard keyboard;
+  late SoftKeyboardPort$Fake keyboard;
   late FakeKeyValueStore storage;
 
   setUp(() {
-    keyboard = FakeSoftKeyboard();
+    keyboard = SoftKeyboardPort$Fake();
     storage = FakeKeyValueStore();
   });
   tearDown(() async => keyboard.dispose());
@@ -54,7 +55,6 @@ void main() {
     WidgetTester tester, {
     StartDestination start = StartDestination.chat,
     Size size = const Size(412, 915),
-    bool folders = true,
   }) async {
     // A phone's window.
     tester.view
@@ -68,9 +68,6 @@ void main() {
       ),
     ))!;
     addTearDown(dependencies.dispose);
-    if (!folders && start == StartDestination.chatList) {
-      dependencies.accountSync.localChanges.putFilters(ChatFilters.empty);
-    }
     await tester.pumpWidget(
       dependencies.inject(
         App(
@@ -113,7 +110,7 @@ void main() {
     expect(find.byType(ChatHeader), findsOneWidget);
     expect(find.text('Chat'), findsOneWidget);
     expect(find.byKey(ChatHeader.menuKey), findsOneWidget);
-    expect(find.byKey(DemoServerScriptSheet.openKey), findsNothing);
+    expect(find.byKey(ChatServerScriptSheet.openKey), findsNothing);
     expect(find.byKey(OutboxDebugPanel.openKey), findsNothing);
     expect(find.byKey(SaveDebugPanel.openKey), findsNothing);
     // The chat is the app's first page: nothing to go back to.
@@ -149,7 +146,7 @@ void main() {
 
     await openTool(tester, ChatDebugToolId.fakeServer);
 
-    expect(find.byType(DemoServerScriptSheet), findsOneWidget);
+    expect(find.byType(ChatServerScriptSheet), findsOneWidget);
   });
 
   testWidgets("the outbox's row opens its panel on the chat", (tester) async {
@@ -269,9 +266,20 @@ void main() {
       tester,
       start: StartDestination.chatList,
       size: const Size(360, 640),
-      // The folder tabs do not fit their words at this scale yet.
-      folders: false,
     );
+    await SyncedChatList.until(
+      tester,
+      'the folder tabs',
+      () => find
+          .byKey(
+            ChatListFilterTabs.tabKey(
+              const ChatListScope.filter(ChatFilterId(2)),
+            ),
+          )
+          .evaluate()
+          .isNotEmpty,
+    );
+    await settle(tester);
     expect(tester.takeException(), isNull);
     expectChromeText(tester, within: find.byType(ChatListScreen));
 

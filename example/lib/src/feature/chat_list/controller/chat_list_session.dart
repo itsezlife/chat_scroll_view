@@ -255,7 +255,7 @@ final class ChatListSession {
   }
 
   void _onFolderWriteNotTaken(AccountCommandOutcome _) =>
-      _ended(const ChatListOutcome.denied(ChatListDenial.foldersNotChanged));
+      _ended(const ChatListOutcome.refused(ChatListRefusal.foldersNotChanged));
 
   void _onChats(List<ChatSummary> _) {
     if (_closeIfEmptied()) return;

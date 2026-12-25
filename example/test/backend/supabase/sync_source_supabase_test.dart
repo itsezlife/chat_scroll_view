@@ -2,7 +2,7 @@
 /// in-memory backend, the session's sign-in and join, failures, unknown
 /// kinds and the live feed's drops and returns.
 ///
-/// **Seam:** `SyncSource$Supabase` over `FakeBackendServer` (a
+/// **Seam:** `SyncSource$Supabase` over `BackendServer$Fake` (a
 /// `BackendTransport` answering as the SQL functions do), observed through
 /// `SyncSource`; no network.
 library;
@@ -11,22 +11,24 @@ import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.da
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_request_adapter.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/sync_source_supabase.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/fake_backend_server.dart';
+import '../../support/backend_server_fake.dart';
 
-(FakeBackendServer, SyncSource$Supabase, FakeKeyValueStore) _source({
-  FakeBackendServer? server,
+(BackendServer$Fake, SyncSource$Supabase, FakeKeyValueStore) _source({
+  BackendServer$Fake? server,
   FakeKeyValueStore? store,
 }) {
-  final backend = server ?? FakeBackendServer();
+  final backend = server ?? BackendServer$Fake();
   final kept = store ?? FakeKeyValueStore();
   final source = SyncSource$Supabase(
     client: backend.client,
     session: BackendSession(client: backend.client, store: kept),
     resubscribeAfter: const Duration(milliseconds: 10),
+    describe: BundledPacks.describe,
   );
   return (backend, source, kept);
 }
@@ -68,7 +70,7 @@ void main() {
     test(
       'a later launch still signed in asks nothing to know its user',
       () async {
-        final server = FakeBackendServer();
+        final server = BackendServer$Fake();
         final store = FakeKeyValueStore();
         await BackendSession(client: server.client, store: store).userId();
         server.calls.clear();
@@ -82,7 +84,7 @@ void main() {
     );
 
     test('joins as a new guest when the demo user is taken', () async {
-      final server = FakeBackendServer()..taken.add(1);
+      final server = BackendServer$Fake()..taken.add(1);
 
       final id = await BackendSession(
         client: server.client,

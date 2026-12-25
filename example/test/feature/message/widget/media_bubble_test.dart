@@ -10,7 +10,10 @@ library;
 import 'dart:math' as math;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
+import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
@@ -19,9 +22,6 @@ import 'package:chat_scroll_view_example/src/feature/message/model/message_media
 import 'package:chat_scroll_view_example/src/feature/message/widget/media_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/demo_photos.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
@@ -80,7 +80,7 @@ void main() {
 
   Future<MessageMediaBinding> pump(
     WidgetTester tester,
-    List<DemoMediaMessage> messages, {
+    List<SeedMediaMessage> messages, {
     String sender = 'Alice',
     MessageRunLayout? run,
     MessageMediaPolicy policy = const MessageMediaPolicy.android(),
@@ -159,13 +159,13 @@ void main() {
   testWidgets('an album renders a cell per item, and a tap on one opens the '
       'viewer on the album at its index', (tester) async {
     await pump(tester, [
-      DemoMediaMessage(
+      SeedMediaMessage(
         body: 'Three',
         parts: [
           for (final photo in [
-            DemoPhotos.harbour,
-            DemoPhotos.cliff,
-            DemoPhotos.meadow,
+            BundledPhotos.harbour,
+            BundledPhotos.cliff,
+            BundledPhotos.meadow,
           ])
             (descriptor: photo.descriptor, kind: null, spoiler: false),
         ],
@@ -198,10 +198,10 @@ void main() {
   testWidgets('the time over the media fades with the cell the viewer '
       'hides, and comes back when it lets go', (tester) async {
     await pump(tester, [
-      DemoMediaMessage(
+      SeedMediaMessage(
         parts: [
           (
-            descriptor: DemoPhotos.harbour.descriptor,
+            descriptor: BundledPhotos.harbour.descriptor,
             kind: null,
             spoiler: false,
           ),
@@ -234,7 +234,7 @@ void main() {
   testWidgets('a card the sender attached renders, and a tap on it reaches '
       'the host with its part', (tester) async {
     await pump(tester, [
-      DemoMediaMessage(
+      SeedMediaMessage(
         body: 'Read https://site.example/a',
         linkPreview: MessageLinkPreview(
           options: LinkPreviewOptions(url: _page.url),
@@ -257,7 +257,7 @@ void main() {
       'loads', (tester) async {
     resolver.answer([_page.url], _page);
     await pump(tester, [
-      DemoMediaMessage(
+      SeedMediaMessage(
         body: 'Looked up: https://site.example/a',
         linkPreview: MessageLinkPreview(
           options: LinkPreviewOptions(url: _page.url),
@@ -282,9 +282,13 @@ void main() {
   testWidgets('a hidden spoiler takes the first tap, which the chat state '
       'remembers', (tester) async {
     await pump(tester, [
-      DemoMediaMessage(
+      SeedMediaMessage(
         parts: [
-          (descriptor: DemoPhotos.lagoon.descriptor, kind: null, spoiler: true),
+          (
+            descriptor: BundledPhotos.lagoon.descriptor,
+            kind: null,
+            spoiler: true,
+          ),
         ],
       ),
     ]);
@@ -298,7 +302,7 @@ void main() {
 
   test('every demo media message carries ids from its message, file names '
       'and media types', () {
-    for (final (id, template) in DemoMediaMessages.all.indexed) {
+    for (final (id, template) in SeedMediaMessages.all.indexed) {
       final message = template.toMessage(
         id: id,
         sender: 'Alice',
@@ -319,15 +323,15 @@ void main() {
     await pump(
       tester,
       [
-        DemoMediaMessage(
+        SeedMediaMessage(
           parts: [
             (
-              descriptor: DemoPhotos.cliff.descriptor,
+              descriptor: BundledPhotos.cliff.descriptor,
               kind: null,
               spoiler: false,
             ),
             (
-              descriptor: DemoPhotos.meadow.descriptor,
+              descriptor: BundledPhotos.meadow.descriptor,
               kind: null,
               spoiler: false,
             ),
@@ -377,7 +381,7 @@ void main() {
       spoiler: false,
     );
     await pump(tester, [
-      const DemoMediaMessage(parts: [file]),
+      const SeedMediaMessage(parts: [file]),
     ], sender: 'gnprice');
     final bubble = tester.widget<MediaBubble>(find.byType(MediaBubble));
     expect(bubble.isOutgoing, isTrue);
@@ -385,7 +389,7 @@ void main() {
     expect(discOf('0.0').iconColor, bubble.color);
 
     await pump(tester, [
-      const DemoMediaMessage(parts: [file]),
+      const SeedMediaMessage(parts: [file]),
     ]);
     expect(discOf('0.0').color, const ChromePalette.dark().accent);
     expect(discOf('0.0').iconColor, const Color(0xFFFFFFFF));
@@ -404,15 +408,15 @@ void main() {
         await pump(
           tester,
           [
-            DemoMediaMessage(
+            SeedMediaMessage(
               parts: [
                 for (final photo in [
-                  DemoPhotos.harbour,
-                  DemoPhotos.cliff,
-                  DemoPhotos.meadow,
-                  DemoPhotos.skyline,
-                  DemoPhotos.tower,
-                  DemoPhotos.dunes,
+                  BundledPhotos.harbour,
+                  BundledPhotos.cliff,
+                  BundledPhotos.meadow,
+                  BundledPhotos.skyline,
+                  BundledPhotos.tower,
+                  BundledPhotos.dunes,
                 ])
                   (descriptor: photo.descriptor, kind: null, spoiler: false),
               ],

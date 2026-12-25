@@ -998,9 +998,16 @@
   "presenceOnlineLabel": "В сети",
   "presenceLastSeenPrivacyTitle": "Последняя активность",
   "presenceLastSeenPrivacyQuestion": "Кто видит время моего последнего входа?",
-  "presenceLastSeenEverybody": "Все",
+  "presenceLastSeenAudience": "{who, select, nobody{Никто} other{Все}}",
+  "@presenceLastSeenAudience": {
+    "description": "Who sees when the user was last seen, by the name of the choice.",
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
   "presenceLastSeenMyContacts": "Мои контакты",
-  "presenceLastSeenNobody": "Никто",
   "presenceLastSeenPrivacyInfo": "Вы не будете видеть время последнего входа и статус «в сети» тех, с кем не делитесь своим. Вместо этого будет показано примерное время (недавно, на этой неделе, в этом месяце).",
   "notificationNewMessage": "Новое сообщение",
   "notificationReply": "Ответить",
@@ -1302,9 +1309,15 @@
   "notificationPromptProceed": "Продолжить",
   "notificationPromptSettings": "Настройки",
   "notificationPromptLater": "Позже",
-  "deliverySending": "Отправляется",
-  "deliverySent": "Отправлено",
-  "deliveryNotSent": "Не отправлено",
+  "deliveryStatus": "{glyph, select, sending{Отправляется} notSent{Не отправлено} other{Отправлено}}",
+  "@deliveryStatus": {
+    "description": "The spoken status of an outgoing message, by its delivery glyph; read is still sent.",
+    "placeholders": {
+      "glyph": {
+        "type": "String"
+      }
+    }
+  },
   "deliveryRetry": "Повторить",
   "deliveryRetryHint": "Сообщение не отправлено. Повторите отправку или удалите его.",
   "attachCaptionOver": "Подпись длиннее на {count}",

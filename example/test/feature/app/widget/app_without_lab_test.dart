@@ -9,16 +9,16 @@ import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatScrollView;
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_messages.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/content/video_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/common/model/sticker_message_body.dart';
+import 'package:chat_scroll_view_example/src/feature/app/model/app_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/app_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/video_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/playback_tuning.dart';
-import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/video_sticker_pack.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,7 +26,7 @@ import 'package:mpx_video_decoder/mpx_video_decoder.dart';
 import 'package:mpx_video_decoder/testing.dart';
 import 'package:panel_pages/panel_pages.dart' show EmojiPage;
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/test_dependencies.dart';
 
 void main() {
@@ -39,7 +39,7 @@ void main() {
       ..physicalSize = const Size(412, 915)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final keyboard = FakeSoftKeyboard();
+    final keyboard = SoftKeyboardPort$Fake();
     addTearDown(keyboard.dispose);
 
     final clip = VideoStickerPack.stickers.first;

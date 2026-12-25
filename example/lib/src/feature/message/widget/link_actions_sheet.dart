@@ -1,5 +1,6 @@
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_sheet.dart';
+import 'package:chat_scroll_view_example/src/common/widget/app_sheet_row.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/link_activation.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/link_activation_labels.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -51,23 +52,23 @@ abstract final class LinkActionsSheet {
               ),
             ),
             const Divider(),
-            ListTile(
-              leading: Icon(switch (activation) {
-                MentionLinkActivation() ||
-                UsernameLinkActivation() => Icons.person_outline,
-                HashtagLinkActivation() => Icons.tag,
-                WebLinkActivation() ||
-                OtherLinkActivation() => Icons.open_in_browser,
-              }),
-              title: Text(activation.openLabel(context.l10n), style: text),
+            AppSheetRow(
+              icon: switch (activation) {
+                LinkActivation$Mention() ||
+                LinkActivation$Username() => Icons.person_outline,
+                LinkActivation$Hashtag() => Icons.tag,
+                LinkActivation$Web() ||
+                LinkActivation$Other() => Icons.open_in_browser,
+              },
+              label: activation.openLabel(context.l10n),
               onTap: () {
                 Navigator.pop(context);
                 onOpen();
               },
             ),
-            ListTile(
-              leading: const Icon(Icons.copy),
-              title: Text(activation.copyLabel(context.l10n), style: text),
+            AppSheetRow(
+              icon: Icons.copy,
+              label: activation.copyLabel(context.l10n),
               onTap: () {
                 Navigator.pop(context);
                 Clipboard.setData(ClipboardData(text: url));

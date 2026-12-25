@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:meta/meta.dart';
 
 /// Whether the emoji-only body (`ChatEmojiBody`) is shown for a message, the
-/// host's half of the decision. The text's half is `UserChatMessage.emojiOnly`,
+/// host's half of the decision. The text's half is `ChatMessage$User.emojiOnly`,
 /// made when the model was.
 ///
 /// The viewport never decides this: it lays out the body it is given. The host

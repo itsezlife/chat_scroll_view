@@ -6,10 +6,11 @@ import 'package:attach_model/testing.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_messages_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
@@ -69,7 +70,7 @@ void main() {
 
   String bodyAtOf(GeneratedChatDataSource of, int id) =>
       switch (of.getMessage(id)) {
-        final UserChatMessage message => message.content,
+        final ChatMessage$User message => message.content,
         _ => '',
       };
 
@@ -105,12 +106,33 @@ void main() {
     expect(server.nextIdOf(chat), history + 1);
   });
 
+  test('the end of an action is heard once by a listener added twice, and no '
+      'more once it is taken off', () async {
+    await openChat();
+    final ended = <ActionSettlement>[];
+    void hear(ActionSettlement settlement) => ended.add(settlement);
+    demo
+      ..addActionSettledListener(hear)
+      ..addActionSettledListener(hear);
+    Future<void> act() async {
+      demo.actions.put(chat, ChatAction.pinChat(pinned: ended.isEmpty));
+      await pumpEventQueue();
+    }
+
+    await act();
+    expect(ended, hasLength(1));
+    demo.removeActionSettledListener(hear);
+    await act();
+    expect(ended, hasLength(1));
+  });
+
   test('a sent message is the session\'s user\'s, on its way and once sent, '
       'whatever the outbox does to its row', () async {
     const me = AccountSession$Fake.me;
-    UserChatMessage rowAt(int id) => source.getMessage(id)! as UserChatMessage;
+    ChatMessage$User rowAt(int id) =>
+        source.getMessage(id)! as ChatMessage$User;
     final bound = await openChat();
-    server.script(chat, DemoServerScript.peer);
+    server.script(chat, ChatServerScript.peer);
     bound.sendPlanned(
       [PlannedSend.single(AttachItems.photo('p1'), form: SendForm.media)],
       bodies: ['photo'],
@@ -154,7 +176,7 @@ void main() {
   test('a peer posting while a send uploads takes its id: the outgoing row '
       'moves up by one, then is sent there, with no twin', () async {
     final bound = await openChat();
-    server.script(chat, DemoServerScript.peer);
+    server.script(chat, ChatServerScript.peer);
 
     final message = bound
         .sendPlanned(
@@ -189,7 +211,7 @@ void main() {
   test('a peer the server stored first is delivered once, below the sent '
       'message, which keeps the id it was sent at', () async {
     final bound = await openChat();
-    server.script(chat, DemoServerScript.conflict);
+    server.script(chat, ChatServerScript.conflict);
 
     final message = bound.sendText('mine')!;
     await pumpEventQueue();
@@ -210,7 +232,7 @@ void main() {
 
   test('a rejection leaves the message failed in the tail', () async {
     final bound = await openChat();
-    server.script(chat, DemoServerScript.reject);
+    server.script(chat, ChatServerScript.reject);
 
     final message = bound.sendText('nope')!;
     await pumpEventQueue();
@@ -361,7 +383,7 @@ void main() {
     final binding = bound.bind(source)
       ..addDeniedListener((action, _) => denied.add(action));
     await binding.restore();
-    server.script(chat, DemoServerScript.deny);
+    server.script(chat, ChatServerScript.deny);
 
     final message = bound.sendText('nope')!;
     await pumpEventQueue();
@@ -389,7 +411,7 @@ void main() {
       await (demo.chat(const ChatId('other')).bind(otherSource)
             ..addDeniedListener((action, _) => deniedThere.add(action)))
           .restore();
-      server.script(chat, DemoServerScript.deny);
+      server.script(chat, ChatServerScript.deny);
 
       here.sendText('nope');
       await pumpEventQueue();
@@ -549,7 +571,7 @@ void main() {
     ChatDiagnostics.current = journal.chatDiagnostics;
     addTearDown(() => ChatDiagnostics.current = previous);
     final bound = await openChat();
-    server.script(chat, DemoServerScript.conflict);
+    server.script(chat, ChatServerScript.conflict);
 
     final message = bound.sendText('logged')!;
     await pumpEventQueue();
@@ -570,7 +592,7 @@ void main() {
 
   group('media rows', () {
     List<MediaItem> mediaAt(int id) => switch (source.getMessage(id)) {
-      final UserChatMessage message => message.media,
+      final ChatMessage$User message => message.media,
       _ => const [],
     };
 

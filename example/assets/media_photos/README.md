@@ -1,6 +1,6 @@
 # Media photos
 
-Eight JPEG pictures for the demo chat's media messages (`DemoPhotos`): one
+Eight JPEG pictures for the demo chat's media messages (`BundledPhotos`): one
 frame each of a synthetic FFmpeg gradient, so there is no third-party
 artwork here. Their proportions differ (3:2, 2:3, square, a panorama, a tall
 strip, a small one, 4:3, 4:5), so single boxes and albums lay out every
@@ -21,7 +21,7 @@ shape.
 
 Needs the FFmpeg at `/opt/homebrew/bin/ffmpeg`. Save the script below as
 `gen.sh` and run `bash gen.sh <this directory>`; then update the byte sizes
-in `DemoPhotos`.
+in `BundledPhotos`.
 
 ```bash
 #!/usr/bin/env bash

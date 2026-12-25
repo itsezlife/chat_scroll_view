@@ -19,13 +19,14 @@ import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizat
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/util/chat_copy_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_selection_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_selection_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_label.dart';
+import 'package:chat_ui/chat_ui.dart' show MessageMenuPolicy;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart';
@@ -35,7 +36,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/chat_actions_rig.dart';
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/menu_surfaces.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/test_dependencies.dart';
 import '../../../support/test_l10n.dart';
 
@@ -43,7 +45,7 @@ class _TwoMessages extends ChatDataSource {
   _TwoMessages() {
     upsertMessages(<IChatMessage>[
       for (final (id, text) in [(1, 'first'), (2, 'second')])
-        UserChatMessage(
+        ChatMessage$User(
           id: id,
           sender: 'User',
           createdAt: DateTime(2026, 1, 1, 12, id),
@@ -64,10 +66,10 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late Dependencies dependencies;
-  late FakeSoftKeyboard keyboard;
+  late SoftKeyboardPort$Fake keyboard;
   late GeneratedChatDataSource source;
 
-  setUp(() => keyboard = FakeSoftKeyboard());
+  setUp(() => keyboard = SoftKeyboardPort$Fake());
   tearDown(() => keyboard.dispose());
 
   // The platform override is a foundation debug variable: it has to be unset
@@ -407,6 +409,7 @@ void main() {
             copiedTexts.add(text);
           }
         },
+        surfaces: MenuSurfaces(),
       );
       await tester.pumpWidget(
         ChromeThemeScope(
@@ -481,7 +484,10 @@ void main() {
       WidgetTester tester,
       ChatSelectionController selection,
     ) async {
-      source.editMessage(source.getMessage(8)! as UserChatMessage, '`snippet`');
+      source.editMessage(
+        source.getMessage(8)! as ChatMessage$User,
+        '`snippet`',
+      );
       await tester.pump(const Duration(milliseconds: 300));
       final surface = selection.surfaceFor(8)!;
       final at = (surface as RenderBox).localToGlobal(

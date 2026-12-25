@@ -1,6 +1,6 @@
 import 'package:chat_outbox/testing.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_backend_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_backend.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
@@ -67,7 +67,7 @@ const AppConfig testConfig = AppConfig(
 /// of a test's own names its messages itself.
 ///
 /// Over the Supabase backend the project is [supabase] (an in-memory server's,
-/// `FakeBackendServer.project`): a test opens no client of its own.
+/// `BackendServer$Fake.project`): a test opens no client of its own.
 ///
 /// The outbox makes its jobs through [outboxTransfers] (a new fake unless
 /// given), so a test scripts the jobs' states and no engine journals on
@@ -154,12 +154,14 @@ Future<Dependencies> createTestDependencies({
   bool presence = false,
   PlatformNotificationsStarter notifications = _fakeNotifications,
   SupabaseProject? supabase,
+  IDeviceSignals? deviceSignals,
 }) => $initializeDependencies(
   environment: testEnvironment(
     config: config,
     accountSync: accountSync,
     presence: presence,
     supabase: supabase,
+    deviceSignals: deviceSignals,
     notifications: notifications,
     storage: storage,
     loader: loader,

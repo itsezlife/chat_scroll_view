@@ -3,20 +3,33 @@ import 'dart:async';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_actions.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_messages_copy_format.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_media_saves.dart'
     show ChatSaveSource;
 import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/data/message_menu_lookup.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_emoji_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_action_id.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_catalog.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_delivery.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_media.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_offer.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_emoji_packs.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_chrome.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_media.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_presenter.dart';
+import 'package:chat_ui/chat_ui.dart'
+    show
+        MessageMenuContent$Gif,
+        MessageMenuContent$Sticker,
+        MessageMenuEntry,
+        MessageMenuGesture,
+        MessageMenuGestureOutcome,
+        MessageMenuInlineHit,
+        MessageMenuPoint,
+        MessageMenuPolicy,
+        MessageMenuQuery,
+        MessageMenuSelection,
+        MessageMenuSubject,
+        MessageMenuTextSelection;
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeInputClass;
 import 'package:content_model/content_model.dart'
     show LibraryEdit, MediaItem, MediaItemKind;
@@ -33,7 +46,8 @@ import 'package:message_media/message_media.dart'
 ///
 /// * [offerOf] reads what the policy needs of a request ([queryOf]) and
 ///   answers what the menu offers, each entry with what it acts on;
-/// * [present] draws the offer ([MessageMenuPresenter]) and runs the choice;
+/// * [present] shows the offer ([ChatSurfaces.openMessageMenu]) and runs the
+///   choice;
 /// * [run] runs a chosen row's command, which checks the rights again (they
 ///   may have changed while the menu was up), and tells [onOutcome] what it
 ///   came to.
@@ -54,6 +68,7 @@ final class MessageMenuSession {
     required this.dataSource,
     required this.actions,
     required this.onOutcome,
+    required this.surfaces,
     this.selection,
     this.policy,
     List<String>? reactions,
@@ -72,6 +87,9 @@ final class MessageMenuSession {
 
   /// Hears what each chosen row came to.
   final ValueChanged<ChatActionOutcome> onOutcome;
+
+  /// Where the menu is shown.
+  final ChatSurfaces surfaces;
 
   /// What the menu reads of a message.
   final MessageMenuLookup lookup;
@@ -139,14 +157,9 @@ final class MessageMenuSession {
     if (offer == null) return;
     _sessionOpen = true;
     try {
-      final platform = AppPlatformPolicy.current();
-      final result = await MessageMenuPresenter.show(
+      final result = await surfaces.openMessageMenu(
         context,
         offer,
-        chrome: MessageMenuChrome(
-          look: platform.messageMenuLook,
-          presentation: platform.messageMenuPresentationFor(selectionPolicy),
-        ),
         selectionPolicy: selectionPolicy,
         // Closes when the row's message leaves or moves (a provisional
         // outgoing row the tail move shifts).
@@ -370,7 +383,7 @@ final class MessageMenuSession {
           MessageMenuActionId.cancelEditing => actions.cancelEditing(messageId),
           MessageMenuActionId.forwardItem => _onPressedItem(
             request,
-            (item) => actions.forwardItem(messageId, item),
+            (item) => actions.forward([messageId]),
           ),
           MessageMenuActionId.deleteItem => _onPressedItem(
             request,
@@ -402,23 +415,23 @@ final class MessageMenuSession {
           ),
           MessageMenuActionId.delete => actions.delete(targets),
           MessageMenuActionId.edit => actions.beginEdit(messageId),
-          MessageMenuActionId.emojiPacks => actions.openEmojiPacks(
+          MessageMenuActionId.emojiPacks => actions.library.openEmojiPacks(
             offer.emojiPacks,
           ),
-          MessageMenuActionId.viewPack => await actions.openPack(
+          MessageMenuActionId.viewPack => await actions.library.openPack(
             switch (content) {
               MessageMenuContent$Sticker(:final pack) => pack,
               _ => null,
             },
           ),
           MessageMenuActionId.addFavourite => switch (content) {
-            MessageMenuContent$Sticker(:final key) => actions.editLibrary(
+            MessageMenuContent$Sticker(:final key) => actions.library.edit(
               LibraryEdit.favouriteSticker(key),
             ),
             _ => null,
           },
           MessageMenuActionId.removeFavourite => switch (content) {
-            MessageMenuContent$Sticker(:final key) => actions.editLibrary(
+            MessageMenuContent$Sticker(:final key) => actions.library.edit(
               LibraryEdit.unfavouriteSticker(key),
             ),
             _ => null,

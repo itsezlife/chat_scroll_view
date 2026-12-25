@@ -1,6 +1,7 @@
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/widget/link_url_dialog.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart' show RichClipboard;
 import 'package:flutter/material.dart';
@@ -91,7 +92,7 @@ class _NotesDialogState extends State<NotesDialog> {
                 safeAreaBottom: 0,
                 spec: ComposerSpec(
                   formatting: ComposerFormattingOption.all,
-                  linkPrompt: ComposerSession.linkPromptOver(widget.clipboard),
+                  linkPrompt: LinkUrlDialog.promptOver(widget.clipboard),
                   backPriority: ComposerSession.claimBack,
                   actions: [
                     ActionDescriptor(

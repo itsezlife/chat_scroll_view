@@ -115,32 +115,8 @@ body.
 ## The message menu
 
 The viewport reports a menu gesture as a `ChatMessageMenuRequest`, and
-`ChatMessageMenu.show` presents rows over the message. Between them,
-`MessageMenuPolicy` decides, with no widget, what the menu offers:
-
-```dart
-const policy = MessageMenuPolicy.android();
-final query = MessageMenuQuery(
-  subject: const MessageMenuSubject(hasText: true, editable: true),
-  point: MessageMenuPoint.bubble,
-  writeAccess: capabilities.writeAccess,
-);
-
-if (policy.outcomeOf(MessageMenuGesture.tap, query) ==
-    MessageMenuGestureOutcome.menu) {
-  final answer = policy.answer(query);
-  // answer.entries in order, answer.reactions: draw them as you like.
-}
-```
-
-| Platform | Pick it by |
-| --- | --- |
-| `android()`, `iOS()`, `desktop()` | the app's platform |
-| `web(touch:)` | the input the user drives the browser with now, never the desktop preset |
-
-`answer` with no entries opens no menu. Labels, icons, the rows of a pressed
-media item (`MessageMenuEntry.media` marks their place) and what a chosen
-entry does are the host's.
+`ChatMessageMenu.show` presents rows over the message. Which gestures open it
+and which entries it offers is `chat_ui`'s `MessageMenuPolicy`.
 
 ## The chat's history from the device
 

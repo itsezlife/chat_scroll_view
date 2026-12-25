@@ -7,15 +7,15 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/showcase_bodies.dart';
+import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/common/content/lottie_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/common/content/static_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/common/content/video_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/lottie_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/static_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/video_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeMenuRow;
 import 'package:content_model/content_model.dart';
@@ -24,7 +24,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:panel_pages/panel_pages.dart';
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/test_dependencies.dart';
 import '../../../support/test_l10n.dart';
 
@@ -45,10 +45,10 @@ void main() {
 
   late Dependencies dependencies;
   late GeneratedChatDataSource source;
-  late FakeSoftKeyboard keyboard;
+  late SoftKeyboardPort$Fake keyboard;
 
   setUp(() {
-    keyboard = FakeSoftKeyboard();
+    keyboard = SoftKeyboardPort$Fake();
     source = GeneratedChatDataSource(
       messageCount: ShowcaseBodies.all.length,
       style: GeneratedMessageStyle.showcase,

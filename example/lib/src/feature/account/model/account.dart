@@ -1,9 +1,9 @@
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
+import 'package:chat_scroll_view_example/src/common/model/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
+import 'package:chat_scroll_view_example/src/feature/account/controller/account_connection.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_presence.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
-import 'package:chat_scroll_view_example/src/feature/account/controller/connection_status.dart';
-import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_repository.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:flutter/foundation.dart' show immutable;
@@ -24,12 +24,32 @@ sealed class Account {
     required this.lastSeen,
   });
 
+  /// See [Account$Synced].
+  const factory Account.synced({
+    required AccountBackend backend,
+    required AccountConnection connection,
+    required AppOutbox outbox,
+    required ChatRepository chats,
+    required StoredSetting<LastSeenPrivacy> lastSeen,
+    required AccountSync sync,
+    required AccountPresence? presence,
+  }) = Account$Synced;
+
+  /// See [Account$Unsynced].
+  const factory Account.unsynced({
+    required AccountBackend backend,
+    required AccountConnection connection,
+    required AppOutbox outbox,
+    required ChatRepository chats,
+    required StoredSetting<LastSeenPrivacy> lastSeen,
+  }) = Account$Unsynced;
+
   /// The server the account is on, by the seams it answers.
   final AccountBackend backend;
 
   /// The app's connection status (waiting for network, connecting,
   /// updating, online) and what the headers show of it.
-  final DemoConnection connection;
+  final AccountConnection connection;
 
   /// The outgoing messages of every chat: the outbox and each chat's
   /// binding ([AppOutbox.chat]).

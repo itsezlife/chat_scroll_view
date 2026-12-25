@@ -69,7 +69,6 @@ import 'goldens/chat_markdown_emoji_golden_test.dart'
 import 'goldens/inline_layer_golden_test.dart' as inline_layer_golden_test;
 import 'message_cache/cached_chat_history_test.dart'
     as message_cache_cached_chat_history_test;
-import 'message_menu_policy_test.dart' as message_menu_policy_test;
 import 'presence/presence_lines_test.dart' as presence_lines_test;
 import 'viewport_never_detects_test.dart' as viewport_never_detects_test;
 import 'widgets/chat_absent_build_test.dart' as chat_absent_build_test;
@@ -331,7 +330,6 @@ void main() {
     'message_cache/cached_chat_history_test.dart',
     message_cache_cached_chat_history_test.main,
   );
-  group('message_menu_policy_test.dart', message_menu_policy_test.main);
   group('presence/presence_lines_test.dart', presence_lines_test.main);
   group('viewport_never_detects_test.dart', viewport_never_detects_test.main);
   group('widgets/chat_absent_build_test.dart', chat_absent_build_test.main);

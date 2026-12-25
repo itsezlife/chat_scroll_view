@@ -1,8 +1,6 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatScrollController;
 import 'package:chat_scroll_view_example/src/backend/fake/away_posts.dart';
-import 'package:chat_scroll_view_example/src/common/config/app_config.dart'
-    show AppBackend;
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
@@ -14,11 +12,12 @@ import 'package:chat_scroll_view_example/src/feature/lab/controller/panel_trace.
 import 'package:chat_scroll_view_example/src/feature/lab/controller/save_debug_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/scroll_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/lab_backend.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/network_cut.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/model/lab_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/capabilities_switcher_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_debug_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_open_failure_hints.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/widget/demo_server_script_sheet.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_server_script_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/notifications_debug_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/outbox_debug_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/presence_debug_sheet.dart';
@@ -60,17 +59,20 @@ abstract final class ChatDebugToolId {
 /// chat that closed.
 final class DebugTools$Lab implements DebugTools {
   /// The tools over the running [app], read on their first use, and freed by
-  /// [teardowns].
+  /// [teardowns]; [networkCut] is the switch the app's network goes through.
   DebugTools$Lab({
     required LabDependencies Function() app,
+    required NetworkCut networkCut,
     required TeardownStack teardowns,
-  }) : _readApp = app,
+  }) : _networkCut = networkCut,
+       _readApp = app,
        _teardowns = teardowns;
 
   // The photo the save panel saves, of the app's own bundle.
   static const String _saveAsset = 'assets/media_photos/harbour.jpg';
 
   final LabDependencies Function() _readApp;
+  final NetworkCut _networkCut;
   final TeardownStack _teardowns;
 
   late final LabDependencies _app = _readApp();
@@ -84,11 +86,11 @@ final class DebugTools$Lab implements DebugTools {
   /// The outbox panel's actions.
   late final OutboxDebugActions outboxActions = _teardowns.own(
     OutboxDebugActions(
-      serverSilent: _app.serverSilent,
+      serverSilent: backend.silent,
       engine: switch (_app.transfers) {
         final transfers? => TransferDebugHooks.engine(
           transfers,
-          cut: _app.networkCut,
+          cut: _networkCut,
           transport: backend.uploads,
         ),
         null => null,
@@ -121,16 +123,8 @@ final class DebugTools$Lab implements DebugTools {
   };
 
   @override
-  Widget openFailure(Object error) {
-    final config = _app.config;
-    return ChatOpenFailureHints(
-      error: error,
-      supabaseUrl: switch (config.backend) {
-        AppBackend.supabase => config.supabaseUrl,
-        AppBackend.fake => null,
-      },
-    );
-  }
+  Widget openFailure(Object error) =>
+      ChatOpenFailureHints(error: error, supabaseUrl: backend.supabaseUrl);
 
   @override
   ChatDebugTools ofChat(ChatDebugSubject subject) =>
@@ -173,7 +167,7 @@ final class ChatDebugTools$Lab implements ChatDebugTools {
               "Script the server's next answer in this chat: a peer's "
               'message, a conflict, a reject or denial, a failed edit or '
               'delete.',
-          open: (context) => DemoServerScriptSheet.show(
+          open: (context) => ChatServerScriptSheet.show(
             context,
             server: server,
             chatId: chatId,

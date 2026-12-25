@@ -19,7 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/page_down_rig.dart';
 
-IChatMessage _msg(int i) => UserChatMessage(
+IChatMessage _msg(int i) => ChatMessage$User(
   id: i,
   sender: 'User',
   createdAt: DateTime(2026),
@@ -27,7 +27,7 @@ IChatMessage _msg(int i) => UserChatMessage(
   content: 'content $i',
 );
 
-IChatMessage _longMsg(int i) => UserChatMessage(
+IChatMessage _longMsg(int i) => ChatMessage$User(
   id: i,
   sender: 'Hixie',
   createdAt: DateTime(2026, 1, i),
@@ -94,8 +94,8 @@ class _PreloadedLikeSource extends ChatDataSource {
   }) async => const <IChatMessage>[];
 }
 
-class _DemoLongUnreadSource extends ChatDataSource {
-  _DemoLongUnreadSource(int count, {required this.longFrom}) {
+class _LongUnreadSource extends ChatDataSource {
+  _LongUnreadSource(int count, {required this.longFrom}) {
     for (var i = 0; i < count; i++) {
       upsertMessage(i >= longFrom ? _longMsg(i) : _msg(i));
     }
@@ -238,8 +238,8 @@ Widget _scaffoldWithPill({
   double messageHeight = 60,
   bool reverse = true,
   ChatMessageBuilder? messageBuilder,
-  bool useDemoMessages = false,
-}) => _DemoPillScaffold(
+  bool useAppMessages = false,
+}) => _PillScaffold(
   dataSource: dataSource,
   controller: controller,
   cacheExtent: cacheExtent,
@@ -248,12 +248,12 @@ Widget _scaffoldWithPill({
   messageHeight: messageHeight,
   reverse: reverse,
   messageBuilder: messageBuilder,
-  useDemoMessages: useDemoMessages,
+  useAppMessages: useAppMessages,
 );
 
 /// Mirrors [ChatScreen]'s viewport + measured composer stack.
-class _DemoPillScaffold extends StatefulWidget {
-  const _DemoPillScaffold({
+class _PillScaffold extends StatefulWidget {
+  const _PillScaffold({
     required this.dataSource,
     required this.controller,
     this.cacheExtent = 1000,
@@ -262,7 +262,7 @@ class _DemoPillScaffold extends StatefulWidget {
     this.messageHeight = 60,
     this.reverse = true,
     this.messageBuilder,
-    this.useDemoMessages = false,
+    this.useAppMessages = false,
   });
 
   final ChatDataSource dataSource;
@@ -273,13 +273,13 @@ class _DemoPillScaffold extends StatefulWidget {
   final double messageHeight;
   final bool reverse;
   final ChatMessageBuilder? messageBuilder;
-  final bool useDemoMessages;
+  final bool useAppMessages;
 
   @override
-  State<_DemoPillScaffold> createState() => _DemoPillScaffoldState();
+  State<_PillScaffold> createState() => _PillScaffoldState();
 }
 
-class _DemoPillScaffoldState extends State<_DemoPillScaffold> {
+class _PillScaffoldState extends State<_PillScaffold> {
   late final ChatSelectionController _selection = ChatSelectionController();
   ValueNotifier<double>? _ownedBottomInset;
 
@@ -319,7 +319,7 @@ class _DemoPillScaffoldState extends State<_DemoPillScaffold> {
       );
     }
 
-    Widget buildDemoMessage(
+    Widget buildAppMessage(
       BuildContext context,
       int id,
       IChatMessage? message,
@@ -351,11 +351,11 @@ class _DemoPillScaffoldState extends State<_DemoPillScaffold> {
                 controller: widget.controller,
                 cacheExtent: widget.cacheExtent,
                 bottomPadding: _bottomInset,
-                dateSeparatorBuilder: widget.useDemoMessages
+                dateSeparatorBuilder: widget.useAppMessages
                     ? (context, bucket, date) => DateSeparator(date: date)
                     : null,
-                messageBuilder: widget.useDemoMessages
-                    ? buildDemoMessage
+                messageBuilder: widget.useAppMessages
+                    ? buildAppMessage
                     : buildMessage,
                 loadingBuilder: (ctx) => const Center(child: Text('loading')),
               ),
@@ -384,7 +384,7 @@ class _DemoPillScaffoldState extends State<_DemoPillScaffold> {
   }
 }
 
-Future<void> _pumpDemoPillOpen(
+Future<void> _pumpPillOpen(
   WidgetTester tester, {
   required Widget widget,
 }) async {
@@ -549,7 +549,7 @@ void main() {
         addTearDown(lastSeen.dispose);
         addTearDown(bottomInset.dispose);
 
-        await _pumpDemoPillOpen(
+        await _pumpPillOpen(
           tester,
           widget: _scaffoldWithPill(
             dataSource: ds,
@@ -752,7 +752,7 @@ void main() {
       addTearDown(lastSeen.dispose);
       addTearDown(bottomInset.dispose);
 
-      await _pumpDemoPillOpen(
+      await _pumpPillOpen(
         tester,
         widget: _scaffoldWithPill(
           dataSource: ds,
@@ -786,7 +786,7 @@ void main() {
         addTearDown(lastSeen.dispose);
         addTearDown(bottomInset.dispose);
 
-        await _pumpDemoPillOpen(
+        await _pumpPillOpen(
           tester,
           widget: _scaffoldWithPill(
             dataSource: ds,
@@ -825,7 +825,7 @@ void main() {
         addTearDown(lastSeen.dispose);
         addTearDown(bottomInset.dispose);
 
-        await _pumpDemoPillOpen(
+        await _pumpPillOpen(
           tester,
           widget: _scaffoldWithPill(
             dataSource: ds,
@@ -862,7 +862,7 @@ void main() {
         addTearDown(lastSeen.dispose);
         addTearDown(bottomInset.dispose);
 
-        await _pumpDemoPillOpen(
+        await _pumpPillOpen(
           tester,
           widget: _scaffoldWithPill(
             dataSource: ds,
@@ -890,7 +890,7 @@ void main() {
       (tester) async {
         const count = 10;
         const lastRead = count - 3;
-        final ds = _DemoLongUnreadSource(count, longFrom: lastRead + 1);
+        final ds = _LongUnreadSource(count, longFrom: lastRead + 1);
         final controller = ChatScrollController()
           ..jumpTo(lastRead, alignment: 0.8);
         final lastSeen = ValueNotifier<int?>(lastRead);
@@ -900,14 +900,14 @@ void main() {
         addTearDown(lastSeen.dispose);
         addTearDown(bottomInset.dispose);
 
-        await _pumpDemoPillOpen(
+        await _pumpPillOpen(
           tester,
           widget: _scaffoldWithPill(
             dataSource: ds,
             controller: controller,
             lastSeenNewestId: lastSeen,
             bottomInset: bottomInset,
-            useDemoMessages: true,
+            useAppMessages: true,
           ),
         );
 
@@ -934,7 +934,7 @@ void main() {
         addTearDown(lastSeen.dispose);
         addTearDown(bottomInset.dispose);
 
-        await _pumpDemoPillOpen(
+        await _pumpPillOpen(
           tester,
           widget: _scaffoldWithPill(
             dataSource: ds,
@@ -992,7 +992,7 @@ void main() {
         addTearDown(lastSeen.dispose);
         addTearDown(bottomInset.dispose);
 
-        await _pumpDemoPillOpen(
+        await _pumpPillOpen(
           tester,
           widget: _scaffoldWithPill(
             dataSource: ds,
@@ -1052,7 +1052,7 @@ void main() {
         addTearDown(lastSeen.dispose);
         addTearDown(bottomInset.dispose);
 
-        await _pumpDemoPillOpen(
+        await _pumpPillOpen(
           tester,
           widget: _scaffoldWithPill(
             dataSource: ds,
@@ -1115,7 +1115,7 @@ void main() {
         addTearDown(lastSeen.dispose);
         addTearDown(bottomInset.dispose);
 
-        await _pumpDemoPillOpen(
+        await _pumpPillOpen(
           tester,
           widget: _scaffoldWithPill(
             dataSource: ds,
@@ -1167,7 +1167,7 @@ void main() {
         addTearDown(lastSeen.dispose);
         addTearDown(bottomInset.dispose);
 
-        await _pumpDemoPillOpen(
+        await _pumpPillOpen(
           tester,
           widget: _scaffoldWithPill(
             dataSource: ds,
@@ -1211,7 +1211,7 @@ void main() {
         addTearDown(lastSeen.dispose);
         addTearDown(bottomInset.dispose);
 
-        await _pumpDemoPillOpen(
+        await _pumpPillOpen(
           tester,
           widget: _scaffoldWithPill(
             dataSource: ds,
@@ -1245,7 +1245,7 @@ void main() {
         addTearDown(lastSeen.dispose);
         addTearDown(bottomInset.dispose);
 
-        await _pumpDemoPillOpen(
+        await _pumpPillOpen(
           tester,
           widget: _scaffoldWithPill(
             dataSource: ds,

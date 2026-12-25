@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/util/chat_copy_feedback.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_actions.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_selection_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_bodies.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_composer.dart';
@@ -11,15 +13,12 @@ import 'package:chat_scroll_view_example/src/feature/chat/controller/session/cha
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_rights.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_selection_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_view.dart'
     show JournalFilter;
 import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/data/message_menu_lookup.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_emoji_packs.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart'
-    show DescribeContent;
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_emoji_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/chat_pack_targets.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
 import 'package:content_model/content_model.dart'
@@ -72,6 +71,7 @@ final class ChatSession$Commands {
       selection: selection,
       actions: actions,
       onOutcome: carryOut,
+      surfaces: surfaces,
       lookup: lookup,
       emojiPacks: MessageEmojiPacks(
         of: lookup.emojiPacksOf,
@@ -138,7 +138,7 @@ final class ChatSession$Commands {
       case ChatActionOutcome$AsksPackRemoval(:final requests):
         if (_feedback.isClosed) return;
         if (await _surfaces.confirmPackRemoval(requests)) {
-          await carryOut(_actions.applyPackEdits(requests));
+          await carryOut(_actions.library.applyPackEdits(requests));
         }
     }
   }
@@ -305,7 +305,7 @@ final class ChatSession$Commands {
 
   // Opens the pack named by what was tapped in the chat, if any.
   void _openPackOf(PackId? id, {ContentKey? previewEmoji}) => unawaited(
-    _actions.openPack(id, previewEmoji: previewEmoji).then(carryOut),
+    _actions.library.openPack(id, previewEmoji: previewEmoji).then(carryOut),
   );
 
   void _showCopied(ChatCopyKind kind, String text) =>

@@ -1,8 +1,8 @@
 import 'package:chat_scroll_view_example/src/backend/fake/chat_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_assets.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_history.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_chat_history.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/showcase_bodies.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart'
     show BundledMessages;
@@ -60,20 +60,20 @@ final class ChatSeeds {
       await _comments(),
       at: at,
       bodies: ShowcaseBodies.withClips(showcaseClips),
-      media: DemoMediaMessages.all,
+      media: SeedMediaMessages.all,
     ),
     BundledMessages.comments when chatId == lone => ChatSeed$Comments(
       await _comments(),
       at: at,
-      media: DemoMediaMessages.all,
+      media: SeedMediaMessages.all,
     ),
     // A chat of the list: its own closing messages after the shared comments
     // and media, Saved Messages the user's own.
     BundledMessages.comments => ChatSeed$Comments.of(
       await _comments(),
-      DemoChatHistory.of(chatId, user: user),
+      SeedChatHistory.of(chatId, user: user),
       at: at,
-      media: DemoMediaMessages.all,
+      media: SeedMediaMessages.all,
     ),
   };
 

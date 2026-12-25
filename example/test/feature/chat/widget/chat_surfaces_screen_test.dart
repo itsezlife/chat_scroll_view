@@ -6,17 +6,21 @@
 library;
 
 import 'package:bulletins/bulletins.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
+import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_surfaces_screen.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/widget/link_url_dialog.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
+import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:message_media/message_media.dart' show MediaViewerRequest;
+import 'package:mpx_ui/mpx_ui.dart' show MediaViewer;
 
 import '../../../support/test_dependencies.dart';
 import '../../../support/test_l10n.dart';
@@ -66,6 +70,7 @@ void main() {
       l10n: () => TestL10n.en,
       packs: dependencies.panel.packs,
       journal: dependencies.journal,
+      clipboard: dependencies.clipboard,
     );
   }
 
@@ -180,11 +185,58 @@ void main() {
     expect(opened.count, 1);
   });
 
+  testWidgets('the viewer of a picture', (tester) async {
+    final surfaces = await start(tester);
+    final photo = MediaItem(
+      id: const MediaItemId('1.0'),
+      descriptor: BundledPhotos.harbour.descriptor,
+    );
+    void open() => surfaces.openViewer(
+      tester.element(find.byType(SizedBox).last),
+      MediaViewerRequest(
+        messageId: 1,
+        items: [photo.id],
+        index: 0,
+        originRect: const Rect.fromLTWH(10, 10, 100, 100),
+        rectOf: (_) => null,
+      ),
+      [photo],
+      chat: (_) => ChatMediaViewerContext(
+        chatId: 'chat',
+        entriesOf: (_) => [
+          ChatMediaEntry(
+            messageId: 1,
+            item: photo,
+            sender: 'Ada',
+            date: DateTime(2026),
+          ),
+        ],
+      ),
+    );
+    final cell = tester.element(find.byType(SizedBox).last);
+    open();
+    open();
+    await tester.pump();
+    expect(opened.count, 1);
+    await _settle(tester);
+    expect(find.byType(MediaViewer), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    for (var i = 0; i < 3; i++) {
+      await _settle(tester);
+    }
+    expect(find.byType(MediaViewer), findsNothing);
+    expect(cell.mounted, isTrue);
+    open();
+    await _settle(tester);
+    expect(opened.count, 2, reason: 'the guard lifted with the viewer');
+  });
+
   testWidgets("a link's address, the second answered with none", (
     tester,
   ) async {
     await start(tester);
-    final ask = ComposerSession.linkPromptOver(dependencies.clipboard);
+    final ask = LinkUrlDialog.promptOver(dependencies.clipboard);
     final page = tester.element(find.byType(SizedBox).last);
     final first = ask(page, null);
     final second = ask(page, null);

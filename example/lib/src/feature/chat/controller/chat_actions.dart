@@ -4,9 +4,9 @@ import 'package:attach_model/attach_model.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
+import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/util/chat_copy_feedback.dart';
-import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_protection.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_file_actions.dart';
@@ -21,20 +21,13 @@ import 'package:chat_scroll_view_example/src/feature/message/model/message_edita
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/outbox_notice.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/controller/pack_edits.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/deferred_library_view.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/controller/library_actions.dart';
 import 'package:content_model/content_model.dart'
     show
         ContentKey,
-        ContentLibrary,
         LibraryEdit,
-        LibraryPackEdit,
         LinkPreview,
         MediaItem,
-        PackId,
-        PackKind,
-        PackLookup$Found,
-        PackSource,
         PastedMedia,
         RichClipboard,
         RichText;
@@ -44,7 +37,6 @@ import 'package:message_media/message_media.dart'
     show LinkPreviewZone, MediaItemAction;
 import 'package:mpx_core/mpx_core.dart' show PreparedMedia;
 import 'package:mpx_transfer/mpx_transfer.dart' show PublishSource;
-import 'package:panel_pages/panel_pages.dart' show PackEditRequest;
 
 /// The user's commands on an open chat: from the menu of a message, the
 /// selection's bar, the media viewer, the composer and the attach sheet, each
@@ -60,8 +52,6 @@ import 'package:panel_pages/panel_pages.dart' show PackEditRequest;
 /// | save, share, show in folder | quiet (the save and the share sheet tell their own), or denied |
 /// | forward, reply, pin, react | not built; a protected message's forward is denied |
 /// | open a link preview | its page opens; its button's action is not built |
-/// | open a pack | its sheet opens |
-/// | edit a pack | done with Undo; a removal under a pointer is asked first |
 ///
 /// The rights are read as a command runs, not as its row was shown: a menu or
 /// a viewer left open while protection turned on is denied here. A denied
@@ -75,22 +65,21 @@ interface class ChatActions {
   ///
   /// [rights] and [protection] say what the user may do; [saves] and [files]
   /// take its media to the device; [selection] and [scroll] are its list's.
-  /// [libraryShown] is the panel's view of [library], which an edit the user
-  /// asked for goes through.
+  /// [library] are the commands on the user's packs and lists as this chat
+  /// runs them; [describe] tells a sticker from text.
   ChatActions({
     required ChatDataSource source,
     required OutboxChat outbox,
     required this.delivery,
     required ChatCapabilitiesBinding rights,
-    required ChatProtectionHost protection,
+    required ChatProtectionBinding protection,
     required ChatMediaSaves saves,
     required ChatFileActions files,
     required ChatSelectionController selection,
     required ChatScrollController scroll,
     required RichClipboard clipboard,
-    required PackSource packs,
-    required ContentLibrary library,
-    required DeferredLibraryView libraryShown,
+    required this.library,
+    required DescribeContent describe,
   }) : _source = source,
        _outbox = outbox,
        _rights = rights,
@@ -100,22 +89,21 @@ interface class ChatActions {
        _selection = selection,
        _scroll = scroll,
        _clipboard = clipboard,
-       _packs = packs,
-       _library = library,
-       _libraryShown = libraryShown;
+       _describe = describe;
 
   final ChatDataSource _source;
   final OutboxChat _outbox;
   final ChatCapabilitiesBinding _rights;
-  final ChatProtectionHost _protection;
+  final ChatProtectionBinding _protection;
   final ChatMediaSaves _saves;
   final ChatFileActions _files;
   final ChatSelectionController _selection;
   final ChatScrollController _scroll;
   final RichClipboard _clipboard;
-  final PackSource _packs;
-  final ContentLibrary _library;
-  final DeferredLibraryView _libraryShown;
+  final DescribeContent _describe;
+
+  /// The commands on the user's packs and lists.
+  final LibraryActions library;
 
   bool _closed = false;
 
@@ -141,6 +129,7 @@ interface class ChatActions {
   bool canEdit(int messageId) => switch (_source.getMessage(messageId)) {
     final message? => MessageEditability.canEdit(
       message,
+      describe: _describe,
       delivery: delivery.menuDeliveryOf(messageId),
     ),
     null => false,
@@ -173,8 +162,16 @@ interface class ChatActions {
 
   final List<VoidCallback> _$sentListeners = [];
 
-  /// Hears each send the outbox accepted, until the chat closes.
-  void addSentListener(VoidCallback listener) => _$sentListeners.add(listener);
+  /// Hears each send the outbox accepted, until the chat closes. Adding one
+  /// [listener] twice adds it once.
+  void addSentListener(VoidCallback listener) {
+    if (_closed || _$sentListeners.contains(listener)) return;
+    _$sentListeners.add(listener);
+  }
+
+  /// Stops [listener] hearing the sends.
+  void removeSentListener(VoidCallback listener) =>
+      _$sentListeners.remove(listener);
 
   /// Sends what the composer produced: its body, and its link preview and
   /// `invertMedia` as the message's payload, which the bubbles read as a
@@ -469,10 +466,6 @@ interface class ChatActions {
     return const ChatActionOutcome.notBuilt(NotBuilt.forward);
   }
 
-  /// Forwards [item] alone of the message [messageId].
-  ChatActionOutcome forwardItem(int messageId, MediaItem item) =>
-      forward([messageId]);
-
   /// Replies to the message [messageId].
   ChatActionOutcome reply(int messageId) => _notBuilt(NotBuilt.reply);
 
@@ -621,81 +614,11 @@ interface class ChatActions {
         ),
       };
 
-  // --- Packs -----------------------------------------------------------------
-
-  /// Opens the sheet of the pack [id]: "View pack" of a menu or a preview, a
-  /// pack's title in the panel, a custom emoji tapped in a message
-  /// ([previewEmoji]). Null, content of no pack, opens nothing.
-  ///
-  /// A sticker sheet or an emoji sheet by what the pack holds; stickers may
-  /// be picked only where the chat allows them.
-  Future<ChatActionOutcome> openPack(
-    PackId? id, {
-    ContentKey? previewEmoji,
-  }) async {
-    if (id == null || _closed) return _quiet;
-    final lookup = await _packs.lookup(id);
-    if (_closed) return _quiet;
-    final kind = switch (lookup) {
-      PackLookup$Found(:final pack) => pack.kind,
-      // The sheet says the pack is not there.
-      _ => PackKind.stickers,
-    };
-    return ChatActionOutcome.opensPack(
-      id,
-      kind: kind,
-      canPick:
-          kind == PackKind.emoji || _rights.value.sending.stickers.isAllowed,
-      previewEmoji: previewEmoji,
-    );
-  }
-
-  /// Opens one emoji sheet of all [packs], the packs of a message's custom
-  /// emoji.
-  ChatActionOutcome openEmojiPacks(List<PackId> packs) =>
-      _closed || packs.isEmpty
-      ? _quiet
-      : ChatActionOutcome.opensEmojiPacks(packs);
-
-  /// Edits a pack, asked by the panel. Under a pointer a removal asks first;
-  /// a pack nothing describes is edited in silence.
-  ChatActionOutcome editPack(LibraryPackEdit edit) {
-    if (_closed) return _quiet;
-    if (_packs.peek(edit.id) case PackLookup$Found(:final pack)) {
-      final requests = [(edit: edit, pack: pack)];
-      return AppPlatformPolicy.current().confirmsPackRemovals &&
-              PackEdits.takesAway(requests)
-          ? ChatActionOutcome.asksPackRemoval(requests)
-          : applyPackEdits(requests);
-    }
-    PackEdits.applyAlone(_library, edit);
-    return _quiet;
-  }
-
-  /// Makes [requests], agreed to where they were asked. Where the platform
-  /// says library edits, a removal waits for its Undo; elsewhere it is done.
-  ChatActionOutcome applyPackEdits(List<PackEditRequest> requests) {
-    if (_closed || requests.isEmpty) return _quiet;
-    final says = AppPlatformPolicy.current().saysLibraryEdits;
-    final edits = PackEdits.apply(_library, requests, undoable: says);
-    return says
-        ? ChatActionOutcome.done(ChatActionNotice.packsEdited(edits))
-        : _quiet;
-  }
-
-  /// Makes [edit] of the user's lists (a favourite, a saved GIF, a recent
-  /// forgotten), which the panel shows at once.
-  ChatActionOutcome editLibrary(LibraryEdit edit) => _closed
-      ? _quiet
-      : ChatActionOutcome.done(
-          ChatActionNotice.libraryEdited(_libraryShown.apply(edit)),
-        );
-
   /// Saves the GIF [key] of the message [messageId] among the user's.
   ChatActionOutcome saveGif(int messageId, ContentKey key) {
     if (_closed) return _quiet;
     return _deniedBy(ProtectionFlags.save, messageId) ??
-        editLibrary(LibraryEdit.saveGif(key));
+        library.edit(LibraryEdit.saveGif(key));
   }
 
   // --- The end ---------------------------------------------------------------

@@ -9,7 +9,7 @@ import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/backend.dart'
     show ChatHistoryUnreachable;
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
@@ -19,14 +19,14 @@ import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_repository.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_open_failed_page.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_viewer_stage.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_viewer_stage_scope.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/lab_backend.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/test_dependencies.dart';
 import '../../../support/test_l10n.dart';
 
@@ -57,7 +57,7 @@ final class _GatedChats implements ChatRepository {
 
 /// A keyboard that cannot be read while [isBroken].
 final class _FailingKeyboard implements SoftKeyboardPort {
-  final FakeSoftKeyboard _keyboard = FakeSoftKeyboard();
+  final SoftKeyboardPort$Fake _keyboard = SoftKeyboardPort$Fake();
   bool isBroken = true;
 
   @override
@@ -86,10 +86,10 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late Dependencies dependencies;
-  late FakeSoftKeyboard keyboard;
+  late SoftKeyboardPort$Fake keyboard;
   late _GatedChats chats;
 
-  setUp(() => keyboard = FakeSoftKeyboard());
+  setUp(() => keyboard = SoftKeyboardPort$Fake());
   tearDown(() async => keyboard.dispose());
 
   Future<void> prepare(
@@ -129,7 +129,7 @@ void main() {
     chats.gate = Completer<void>();
     LabBackend(
       dependencies.account,
-    ).server!.script(_chat, DemoServerScript.rejectEdit);
+    ).server!.script(_chat, ChatServerScript.rejectEdit);
     await show(tester);
     await tester.pump(const Duration(milliseconds: 50));
 
@@ -157,7 +157,7 @@ void main() {
     chats.gate = Completer<void>();
     LabBackend(
       dependencies.account,
-    ).server!.script(_chat, DemoServerScript.deny);
+    ).server!.script(_chat, ChatServerScript.deny);
     await show(tester);
     await tester.pump(const Duration(milliseconds: 50));
 

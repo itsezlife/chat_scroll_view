@@ -4,10 +4,10 @@ import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
 import 'package:attach_sheet/attach_sheet.dart';
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
-import 'package:chat_scroll_view_example/src/backend/fake/account_messages_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/upload_transport.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
@@ -43,7 +43,7 @@ void main() {
       lifecycle: ManualPlaybackLifecycleSource(
         initial: AppLifecycleState.resumed,
       ),
-      transports: [DemoUploadTransport(latency: Duration.zero, partBytes: 4)],
+      transports: [UploadTransport$Fake(latency: Duration.zero, partBytes: 4)],
       online: true,
     );
     demo = TestOutbox.over(

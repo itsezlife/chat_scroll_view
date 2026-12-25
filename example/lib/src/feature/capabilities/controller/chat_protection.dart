@@ -39,10 +39,10 @@ enum ChatProtectionOp implements DiagnosticOp {
 ///   [feedback], with the `selection` consumer.
 ///
 /// Created and disposed with the chat screen.
-final class ChatProtectionHost {
+final class ChatProtectionBinding {
   /// Protection of [chatId], as `capabilities` says, over [selection]; [feedback]
   /// reports attempts.
-  ChatProtectionHost({
+  ChatProtectionBinding({
     required this.chatId,
     required listen.ValueListenable<ChatCapabilities> capabilities,
     required this.feedback,

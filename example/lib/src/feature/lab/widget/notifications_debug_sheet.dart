@@ -1,7 +1,8 @@
 import 'dart:async';
 
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_message.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/account_notifications.dart';
@@ -72,7 +73,7 @@ class NotificationsDebugSheet extends StatelessWidget {
   );
 
   // The newest message a peer posted to the chat on the server, if any.
-  DemoServerMessage? _newestIncoming() {
+  ChatServerMessage? _newestIncoming() {
     if (!server.isOpen(chatId)) return null;
     final incoming = server
         .history(chatId)

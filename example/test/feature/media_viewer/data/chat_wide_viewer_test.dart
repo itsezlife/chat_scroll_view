@@ -14,19 +14,19 @@ import 'dart:async';
 
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
+import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/common/content/video_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/media_viewer/data/chat_media_entries.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_time.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/demo_photos.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/video_sticker_pack.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
@@ -65,13 +65,13 @@ final class _Source extends ChatDataSource implements ChatMessageArchive {
   ];
 }
 
-DemoMediaPart _photo(DemoPhoto photo) =>
+SeedMediaPart _photo(BundledPhoto photo) =>
     (descriptor: photo.descriptor, kind: null, spoiler: false);
 
-UserChatMessage _message(
+ChatMessage$User _message(
   int id,
   String sender,
-  DemoMediaMessage media, {
+  SeedMediaMessage media, {
   bool protected = false,
 }) {
   final message = media.toMessage(
@@ -79,7 +79,7 @@ UserChatMessage _message(
     sender: sender,
     time: DateTime.utc(2026, 1, 1, 12, id),
   );
-  return UserChatMessage.preParsed(
+  return ChatMessage$User.preParsed(
     id: message.id,
     sender: message.sender,
     createdAt: message.createdAt,
@@ -135,24 +135,27 @@ void main() {
       _message(
         0,
         'Alice',
-        DemoMediaMessage(parts: [_photo(DemoPhotos.harbour)]),
+        SeedMediaMessage(parts: [_photo(BundledPhotos.harbour)]),
       ),
       _message(
         1,
         'Bob',
-        DemoMediaMessage(body: 'The tower', parts: [_photo(DemoPhotos.tower)]),
+        SeedMediaMessage(
+          body: 'The tower',
+          parts: [_photo(BundledPhotos.tower)],
+        ),
       ),
       _message(
         2,
         'Carol',
-        DemoMediaMessage(
-          parts: [_photo(DemoPhotos.cliff), _photo(DemoPhotos.meadow)],
+        SeedMediaMessage(
+          parts: [_photo(BundledPhotos.cliff), _photo(BundledPhotos.meadow)],
         ),
       ),
       _message(
         3,
         'Dan',
-        DemoMediaMessage(
+        SeedMediaMessage(
           parts: [
             (
               descriptor: VideoStickerPack.gifs.first.descriptor,
@@ -165,11 +168,15 @@ void main() {
       _message(
         4,
         'Eve',
-        DemoMediaMessage(parts: [_photo(DemoPhotos.skyline)]),
+        SeedMediaMessage(parts: [_photo(BundledPhotos.skyline)]),
         protected: true,
       ),
       if (sending)
-        _message(5, 'Ada', DemoMediaMessage(parts: [_photo(DemoPhotos.dunes)])),
+        _message(
+          5,
+          'Ada',
+          SeedMediaMessage(parts: [_photo(BundledPhotos.dunes)]),
+        ),
     ]);
     if (sending) {
       source.identityOf = (message) => message.id == 5 ? 'client-5' : null;
@@ -191,7 +198,7 @@ void main() {
           entriesOf: ChatMediaEntries.of,
           history: history,
           state: state,
-          dateOf: MessageMeta.formatTime,
+          dateOf: MessageTime.clock,
           actionsOf: actionsOf,
         ),
       ),
@@ -400,7 +407,7 @@ void main() {
 
     final photo = MediaItem(
       id: const MediaItemId('9.0'),
-      descriptor: DemoPhotos.harbour.descriptor,
+      descriptor: BundledPhotos.harbour.descriptor,
     );
     var closed = false;
     final opening = ChatMediaViewer.open(

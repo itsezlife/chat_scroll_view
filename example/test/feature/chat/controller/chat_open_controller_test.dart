@@ -10,13 +10,14 @@ import 'dart:async';
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_open_window.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_open_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_open_state.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/data/chat_open_window.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_repository.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_open_position.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart';
@@ -304,7 +305,7 @@ void main() {
       rig.opened();
       rig
         ..loadRows(time)
-        ..server.script(_chat, DemoServerScript.rejectEdit);
+        ..server.script(_chat, ChatServerScript.rejectEdit);
       unawaited(rig.controller.open());
       rig.outbox.chat(_chat).edit(3, 'another text');
       time.elapse(const Duration(milliseconds: 100));
@@ -328,7 +329,7 @@ void main() {
     run('of a send, only where it ended', (time, rig) {
       rig.opened();
       time.flushMicrotasks();
-      rig.server.script(_chat, DemoServerScript.reject);
+      rig.server.script(_chat, ChatServerScript.reject);
       unawaited(rig.controller.open());
       rig.outbox.chat(_chat).sendText('refused one');
       time.elapse(const Duration(seconds: 1));
@@ -378,7 +379,7 @@ void main() {
 
       rig
         ..loadRows(time)
-        ..server.script(_chat, DemoServerScript.rejectEdit);
+        ..server.script(_chat, ChatServerScript.rejectEdit);
       rig.outbox.chat(_chat).edit(3, 'another text');
       time.elapse(const Duration(seconds: 1));
       expect(heard, [isA<OutboxNotice$EditSettled>()]);

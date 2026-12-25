@@ -193,8 +193,8 @@ void main() {
     await pumpEventQueue();
     expect(session.hasFolders, isFalse);
     expect(
-      (rig.outcomes.single as ChatListOutcome$Denied).denial,
-      ChatListDenial.foldersNotChanged,
+      (rig.outcomes.single as ChatListOutcome$Refused).refusal,
+      ChatListRefusal.foldersNotChanged,
     );
 
     var told = 0;

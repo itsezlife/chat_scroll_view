@@ -8,6 +8,8 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialize_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:content_model/content_model.dart';
@@ -17,14 +19,18 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_library/testing.dart';
 
+import '../../../support/backend_server_fake.dart';
 import '../../../support/test_dependencies.dart';
 
 /// What a run asked, and the one answer it is kept waiting for.
 final class _World {
   /// Holds the answer to [held], if any.
-  _World([this.held]);
+  _World([this.held, this.supabase]);
 
   final String? held;
+
+  /// The project the run connects to; null for the in-process server.
+  final SupabaseProject? supabase;
   final Completer<void> release = Completer<void>();
 
   /// Each step, with what was asked while it ran, once each, in order.
@@ -54,6 +60,10 @@ final class _World {
 
   Future<Dependencies> run() => $initializeDependencies(
     environment: testEnvironment(
+      config: supabase == null
+          ? testConfig
+          : const AppConfig(backend: AppBackend.supabase),
+      supabase: supabase,
       accountSync: true,
       presence: true,
       storage: _Store(this),
@@ -141,10 +151,13 @@ const _asked = {
     'store preferences',
     'store panel_presentation',
     'store library_seed',
-    'store demo_server',
   ],
   'Start the media decoders': ['folder media', 'Lottie', 'video'],
-  'Connect the backend': ['store chat_draft', 'store demo_sync'],
+  'Connect the backend': [
+    'store demo_server',
+    'store chat_draft',
+    'store demo_sync',
+  ],
   'Open the outbox': ['folder transfers'],
   'Sync the account': ['store account_cache'],
   'Show the notifications': [
@@ -172,7 +185,7 @@ const _waits = {
   'store preferences': 'Load the stores',
   'store panel_presentation': 'Load the stores',
   'store library_seed': 'Load the stores',
-  'store demo_server': 'Load the stores',
+  'store demo_server': 'Connect the backend',
   'folder media': 'Start the media decoders',
   'Lottie': 'Start the media decoders',
   'video': 'Start the media decoders',
@@ -201,6 +214,17 @@ void main() {
       for (final MapEntry(:key, :value) in world.asked.entries)
         if (value.isNotEmpty) key: value,
     }, _asked);
+    await world.end(dependencies);
+  });
+
+  test('over Supabase nothing of the in-process server is read', () async {
+    final world = _World(null, BackendServer$Fake().project);
+    final dependencies = await world.run();
+
+    final asked = {for (final asked in world.asked.values) ...asked};
+    expect(asked, contains('store backend_session'));
+    expect(asked, isNot(contains('store demo_server')));
+    expect(asked, isNot(contains('store demo_sync')));
     await world.end(dependencies);
   });
 

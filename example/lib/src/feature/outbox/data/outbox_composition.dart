@@ -4,6 +4,7 @@ import 'package:attach_sheet/attach_sheet.dart' show AttachMediaPreparation;
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart';
@@ -45,26 +46,27 @@ abstract final class OutboxComposition {
   ///
   /// The engine journals in [directory] whatever the disk switch says: the
   /// journal is the outbox's only store, not a cache. [network] is the
-  /// device's connectivity, fed to the engine as it changes; the debug
-  /// panel's [networkCut] is fed beside it and gates every request to
-  /// [uploadServer], the dev upload server uploads go to, before the
-  /// backend's [uploads], when the build names one.
+  /// device's connectivity, fed to the engine as it changes. Uploads go to
+  /// [uploadServer], the dev upload server, before the backend's [uploads],
+  /// when the build names one, each request through [uploadMiddleware] first
+  /// where one is given.
   static Future<OutboxParts> open({
     required TeardownStack teardowns,
     required KeyValueStore storage,
     required AccountSession session,
     required AccountMessages messages,
     required UploadTransport uploads,
-    required NetworkCut networkCut,
     required IBytesStore bytes,
     required DeviceLibrary deviceLibrary,
     required OutgoingMedia outgoingMedia,
+    required DescribeContent describe,
     required PlaybackLifecycleSource lifecycle,
     required ValueListenable<NetworkClass> network,
     required OutboxTransfers? transfers,
     required String? directory,
     required AppLocalizations Function() l10n,
     required Uri? uploadServer,
+    HttpBytesMiddleware? uploadMiddleware,
   }) async {
     final devServer = transfers == null ? uploadServer : null;
     final devServerClient = switch (devServer) {
@@ -72,7 +74,7 @@ abstract final class OutboxComposition {
       _ => teardowns.ownAsync(
         HttpBytesClient(
           middlewares: [
-            networkCut.middleware,
+            ?uploadMiddleware,
             const HttpBytesTimeoutMiddleware().call,
           ],
         ),
@@ -118,9 +120,7 @@ abstract final class OutboxComposition {
       _ => null,
     };
     if (engine != null) {
-      teardowns.add(
-        AppTransfers.followNetwork(engine, network, cut: networkCut),
-      );
+      teardowns.add(AppTransfers.followNetwork(engine, network));
     }
     final outboxTransfers = transfers ?? OutboxTransfers.of(engine!);
     // The file each item goes out as, learnt from its job and kept past
@@ -136,6 +136,7 @@ abstract final class OutboxComposition {
       session: session,
       messages: messages,
       media: outgoingMedia,
+      describe: describe,
       positions: OutgoingPositionStore(storage),
     );
     // It stops watching the jobs and frees the chats' message sources.

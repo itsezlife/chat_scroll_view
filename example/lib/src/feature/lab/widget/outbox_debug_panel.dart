@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view_example/src/backend/fake/away_posts.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/upload_transport.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
@@ -12,7 +12,7 @@ import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostic
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_view.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/widget/diagnostics_page.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/outbox_debug_actions.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/widget/demo_server_script_sheet.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_server_script_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
@@ -74,7 +74,7 @@ class OutboxDebugPanel extends StatefulWidget {
 
   /// The in-process upload transport, for its switches; null when the
   /// engine has none (a test's fake outbox).
-  final DemoUploadTransport? transport;
+  final UploadTransport$Fake? transport;
 
   /// The development upload server uploads go to first; null without one.
   final Uri? uploadServer;
@@ -129,7 +129,7 @@ class OutboxDebugPanel extends StatefulWidget {
     required OutboxDebugActions actions,
     required DiagnosticsJournal journal,
     ChatServer$Fake? server,
-    DemoUploadTransport? transport,
+    UploadTransport$Fake? transport,
     Uri? uploadServer,
     AccountSync? accountSync,
     AwayPosts? away,
@@ -287,9 +287,9 @@ class _OutboxDebugPanelState extends State<OutboxDebugPanel> {
               ),
               if (widget.server case final server?)
                 FilledButton.tonal(
-                  key: DemoServerScriptSheet.openKey,
+                  key: ChatServerScriptSheet.openKey,
                   onPressed: () => unawaited(
-                    DemoServerScriptSheet.show(
+                    ChatServerScriptSheet.show(
                       context,
                       server: server,
                       chatId: chatId,

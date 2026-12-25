@@ -173,23 +173,26 @@ class _NotificationSettingsSectionsState
   }
 
   // The permission's row, while the platform does not give it.
-  Widget _permission(NotificationAccessController access) =>
-      ValueListenableBuilder(
-        valueListenable: access.select((state) => state.data.access),
-        builder: (context, state, _) => switch (state) {
-          final state? when !state.shows => SettingsRow(
-            key: NotificationSettingsSections.permissionKey,
-            title: context.l10n.notifyAllow,
-            detail: state == NotificationAccess.askable
-                ? context.l10n.notifyNotAllowedYet
-                : context.l10n.notifyTurnedOff,
-            onTap: () => unawaited(access.allow()),
-          ),
-          _ => const SizedBox.shrink(),
-        },
-      );
+  Widget _permission(NotificationAccessController access) {
+    final l10n = context.l10n;
+    return ValueListenableBuilder(
+      valueListenable: access.select((state) => state.data.access),
+      builder: (context, state, _) => switch (state) {
+        final state? when !state.shows => SettingsRow(
+          key: NotificationSettingsSections.permissionKey,
+          title: l10n.notifyAllow,
+          detail: state == NotificationAccess.askable
+              ? l10n.notifyNotAllowedYet
+              : l10n.notifyTurnedOff,
+          onTap: () => unawaited(access.allow()),
+        ),
+        _ => const SizedBox.shrink(),
+      },
+    );
+  }
 
   Widget _inApp(NotificationSettings settings) {
+    final l10n = context.l10n;
     final inApp = settings.inApp;
     final mobile = widget.policy.openChatSound;
     void set({bool? sound, bool? vibrate, bool? preview}) => unawaited(
@@ -202,29 +205,29 @@ class _NotificationSettingsSectionsState
       ),
     );
     return SettingsSection(
-      title: context.l10n.notifyInAppSection,
+      title: l10n.notifyInAppSection,
       rows: [
         SettingsSwitchRow(
           key: NotificationSettingsSections.inAppSoundKey,
-          title: context.l10n.notifyInAppSounds,
+          title: l10n.notifyInAppSounds,
           value: inApp.sound,
           onChanged: (on) => set(sound: on),
         ),
         if (mobile)
           SettingsSwitchRow(
-            title: context.l10n.notifyInAppVibrate,
+            title: l10n.notifyInAppVibrate,
             value: inApp.vibrate,
             onChanged: (on) => set(vibrate: on),
           ),
         SettingsSwitchRow(
-          title: context.l10n.notifyInAppPreview,
+          title: l10n.notifyInAppPreview,
           value: inApp.preview,
           onChanged: (on) => set(preview: on),
         ),
         if (mobile)
           SettingsSwitchRow(
-            title: context.l10n.notifyInChatSounds,
-            detail: context.l10n.notifyInChatSoundsDetail,
+            title: l10n.notifyInChatSounds,
+            detail: l10n.notifyInChatSoundsDetail,
             value: settings.inChatSound,
             onChanged: (on) => unawaited(_store.setInChatSound(on: on)),
           ),
@@ -233,13 +236,14 @@ class _NotificationSettingsSectionsState
   }
 
   Widget _badge(NotificationSettings settings) {
+    final l10n = context.l10n;
     final badge = settings.badge;
     return SettingsSection(
-      title: context.l10n.notifyBadgeSection,
+      title: l10n.notifyBadgeSection,
       rows: [
         SettingsSwitchRow(
           key: NotificationSettingsSections.badgeMutedKey,
-          title: context.l10n.notifyBadgeMuted,
+          title: l10n.notifyBadgeMuted,
           value: badge.includeMuted,
           onChanged: (on) => unawaited(
             _store.setBadge(
@@ -251,8 +255,8 @@ class _NotificationSettingsSectionsState
           ),
         ),
         SettingsSwitchRow(
-          title: context.l10n.notifyBadgeMessages,
-          detail: context.l10n.notifyBadgeMessagesDetail,
+          title: l10n.notifyBadgeMessages,
+          detail: l10n.notifyBadgeMessagesDetail,
           value: badge.countMessages,
           onChanged: (on) => unawaited(
             _store.setBadge(
@@ -267,22 +271,25 @@ class _NotificationSettingsSectionsState
     );
   }
 
-  Widget _other() => SettingsSection(
-    title: context.l10n.notifyOtherSection,
-    rows: [
-      if (_access case final access?)
+  Widget _other() {
+    final l10n = context.l10n;
+    return SettingsSection(
+      title: l10n.notifyOtherSection,
+      rows: [
+        if (_access case final access?)
+          SettingsRow(
+            title: l10n.notifySystemSettings,
+            detail: l10n.notifySystemSettingsDetail,
+            onTap: () => unawaited(access.openSettings()),
+          ),
         SettingsRow(
-          title: context.l10n.notifySystemSettings,
-          detail: context.l10n.notifySystemSettingsDetail,
-          onTap: () => unawaited(access.openSettings()),
+          key: NotificationSettingsSections.resetKey,
+          title: l10n.notifyResetAll,
+          onTap: () => unawaited(_reset()),
         ),
-      SettingsRow(
-        key: NotificationSettingsSections.resetKey,
-        title: context.l10n.notifyResetAll,
-        onTap: () => unawaited(_reset()),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 /// A kind of chat's row: its name, whether it notifies and shows the
@@ -305,15 +312,16 @@ class _KindRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final palette = ChromeThemeScope.paletteOf(context);
     final on = settings.enabledAt(now);
     return MergeSemantics(
       child: SettingsRow(
-        title: NotificationSettingsSections.kindTitle(kind, context.l10n),
+        title: NotificationSettingsSections.kindTitle(kind, l10n),
         detail: switch ((on, settings.preview)) {
-          (false, _) => context.l10n.notifyState('off'),
-          (true, true) => context.l10n.notifyState('withPreview'),
-          (true, false) => context.l10n.notifyState('withoutPreview'),
+          (false, _) => l10n.notifyState('off'),
+          (true, true) => l10n.notifyState('withPreview'),
+          (true, false) => l10n.notifyState('withoutPreview'),
         },
         onTap: onTap,
         trailing: Switch(
@@ -336,6 +344,7 @@ class _KindSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final palette = ChromeThemeScope.paletteOf(context);
     final base = ChromeTypography.of(context);
     return ValueListenableBuilder<NotificationSettings>(
@@ -350,7 +359,7 @@ class _KindSheet extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
               child: Text(
-                NotificationSettingsSections.kindTitle(kind, context.l10n),
+                NotificationSettingsSections.kindTitle(kind, l10n),
                 style: base.copyWith(
                   fontSize: 20,
                   fontWeight: FontWeight.w600,
@@ -360,7 +369,7 @@ class _KindSheet extends StatelessWidget {
             ),
             SettingsSwitchRow(
               key: NotificationSettingsSections.showKey,
-              title: context.l10n.notifyShow,
+              title: l10n.notifyShow,
               value: on,
               onChanged: (value) => unawaited(
                 store.setKind(
@@ -374,8 +383,8 @@ class _KindSheet extends StatelessWidget {
             ),
             SettingsSwitchRow(
               key: NotificationSettingsSections.previewKey,
-              title: context.l10n.notifyPreview,
-              detail: context.l10n.notifyPreviewDetail,
+              title: l10n.notifyPreview,
+              detail: l10n.notifyPreviewDetail,
               value: kindSettings.preview,
               onChanged: (value) => unawaited(
                 store.setKind(

@@ -1,10 +1,13 @@
 import 'dart:math' as math;
 
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_message_dto.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_presence_dto.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_settings_dto.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_sync_dto.dart';
+import 'package:json_annotation/json_annotation.dart'
+    show CheckedFromJsonException;
 import 'package:l/l.dart';
 
 /// The backend's calls, one method each, and the only thing that talks to
@@ -12,8 +15,9 @@ import 'package:l/l.dart';
 /// `BackendAdapter` makes the domain of one, `BackendRequestAdapter` the
 /// other way.
 ///
-/// Ids and times are the wire's. Every call acts as the signed-in user, and throws one failure, `BackendFailure`; an
-/// answer of the wrong shape throws from its decoding.
+/// Ids and times are the wire's. Every call acts as the signed-in user, and
+/// throws one failure, [BackendFailure]: an answer of the wrong shape is
+/// [BackendFailure$Malformed], whatever its decoding threw.
 final class BackendClient {
   /// The client over [transport].
   const BackendClient(this._transport);
@@ -37,39 +41,34 @@ final class BackendClient {
   // --- Account sync --------------------------------------------------------
 
   /// The user's present state (`get_state`).
-  Future<BackendStateDto> state() async =>
-      BackendStateDto.fromJson(await _transport.invoke('get_state', const {}));
+  Future<BackendStateDto> state() =>
+      _function('get_state', const {}, BackendStateDto.fromJson);
 
   /// The user's log after [pts] (`get_difference`), too long when more than
   /// [totalLimit] rows (1 or more) follow.
-  Future<BackendDifferenceDto> difference(int pts, {int? totalLimit}) async =>
-      BackendDifferenceDto.fromJson(
-        await _transport.invoke('get_difference', {
-          'pts': pts,
-          'total_limit': ?totalLimit,
-        }),
-      );
+  Future<BackendDifferenceDto> difference(int pts, {int? totalLimit}) =>
+      _function('get_difference', {
+        'pts': pts,
+        'total_limit': ?totalLimit,
+      }, BackendDifferenceDto.fromJson);
 
   /// A page of the chat list (`load_dialogs`).
-  Future<BackendDialogsDto> dialogs({
-    required int limit,
-    String? pageToken,
-  }) async => BackendDialogsDto.fromJson(
-    await _transport.invoke('load_dialogs', {
-      'limit': limit,
-      'page_token': ?pageToken,
-    }),
-  );
+  Future<BackendDialogsDto> dialogs({required int limit, String? pageToken}) =>
+      _function('load_dialogs', {
+        'limit': limit,
+        'page_token': ?pageToken,
+      }, BackendDialogsDto.fromJson);
 
   /// The most chats one [peerDialogs] takes.
   static const int peerDialogsLimit = 100;
 
   /// The entries of the chats [chatIds], [peerDialogsLimit] at most, that
   /// the user is in (`get_peer_dialogs`).
-  Future<BackendPeerDialogsDto> peerDialogs(List<int> chatIds) async =>
-      BackendPeerDialogsDto.fromJson(
-        await _transport.invoke('get_peer_dialogs', {'chat_ids': chatIds}),
-      );
+  Future<BackendPeerDialogsDto> peerDialogs(List<int> chatIds) => _function(
+    'get_peer_dialogs',
+    {'chat_ids': chatIds},
+    BackendPeerDialogsDto.fromJson,
+  );
 
   /// Follows the rows of [userId]'s log as they are written (Realtime
   /// inserts of `user_updates`). A row that does not decode is logged and
@@ -91,10 +90,9 @@ final class BackendClient {
   // --- A chat's messages ---------------------------------------------------
 
   /// The chat [chatId] (`load_chat`).
-  Future<BackendLoadedChatDto> loadChat(int chatId) async =>
-      BackendLoadedChatDto.fromJson(
-        await _transport.invoke('load_chat', {'chat_id': chatId}),
-      );
+  Future<BackendLoadedChatDto> loadChat(int chatId) => _function('load_chat', {
+    'chat_id': chatId,
+  }, BackendLoadedChatDto.fromJson);
 
   /// The most messages one [loadMessages] answers.
   static const int messagesLimit = 256;
@@ -112,25 +110,21 @@ final class BackendClient {
   }) async {
     final from = math.max(1, fromId);
     final to = fromId < 1 ? math.max(from, toId) : toId;
-    return BackendMessagesDto.fromJson(
-      await _transport.invoke('load_messages', {
-        'chat_id': chatId,
-        'from_id': from,
-        'to_id': to,
-        'limit': math.min(to - from + 1, messagesLimit),
-      }),
-    );
+    return _function('load_messages', {
+      'chat_id': chatId,
+      'from_id': from,
+      'to_id': to,
+      'limit': math.min(to - from + 1, messagesLimit),
+    }, BackendMessagesDto.fromJson);
   }
 
   /// What changed in [chatId] since [cursor] (`changes_since`); without one
   /// the answer is too far, with the cursor to start from.
-  Future<BackendChangesDto> changesSince(int chatId, String? cursor) async =>
-      BackendChangesDto.fromJson(
-        await _transport.invoke('changes_since', {
-          'chat_id': chatId,
-          'cursor': ?cursor,
-        }),
-      );
+  Future<BackendChangesDto> changesSince(int chatId, String? cursor) =>
+      _function('changes_since', {
+        'chat_id': chatId,
+        'cursor': ?cursor,
+      }, BackendChangesDto.fromJson);
 
   /// Stores [content] as [senderId]'s message, once per [clientMessageId]: a
   /// repeat answers the message stored the first time (`send_message`).
@@ -139,14 +133,12 @@ final class BackendClient {
     required int senderId,
     required String content,
     required String clientMessageId,
-  }) async => BackendStoredMessageDto.fromJson(
-    await _transport.invoke('send_message', {
-      'chat_id': chatId,
-      'content': content,
-      'sender_id': senderId,
-      'client_message_id': clientMessageId,
-    }),
-  );
+  }) => _function('send_message', {
+    'chat_id': chatId,
+    'content': content,
+    'sender_id': senderId,
+    'client_message_id': clientMessageId,
+  }, BackendStoredMessageDto.fromJson);
 
   /// Makes [senderId]'s message [content], once per [editId]
   /// (`edit_message`). Exactly one of [messageId] and [clientMessageId]
@@ -158,16 +150,14 @@ final class BackendClient {
     required String editId,
     int? messageId,
     String? clientMessageId,
-  }) async => BackendStoredMessageDto.fromJson(
-    await _transport.invoke('edit_message', {
-      'chat_id': chatId,
-      'content': content,
-      'sender_id': senderId,
-      'edit_id': editId,
-      'message_id': ?messageId,
-      'client_message_id': ?clientMessageId,
-    }),
-  );
+  }) => _function('edit_message', {
+    'chat_id': chatId,
+    'content': content,
+    'sender_id': senderId,
+    'edit_id': editId,
+    'message_id': ?messageId,
+    'client_message_id': ?clientMessageId,
+  }, BackendStoredMessageDto.fromJson);
 
   /// Deletes [senderId]'s message for everyone (`delete_message`): one
   /// deleted before, or never stored, is deleted too. Exactly one of
@@ -177,23 +167,22 @@ final class BackendClient {
     required int senderId,
     int? messageId,
     String? clientMessageId,
-  }) => _transport.invoke('delete_message', {
-    'chat_id': chatId,
-    'sender_id': senderId,
-    'message_id': ?messageId,
-    'client_message_id': ?clientMessageId,
-  });
-
-  /// [userId]'s read mark in [chatId] (`get_read_state`).
-  Future<BackendReadStateDto> readState(
-    int chatId, {
-    required int userId,
-  }) async => BackendReadStateDto.fromJson(
-    await _transport.invoke('get_read_state', {
+  }) => _decoded(
+    'delete_message',
+    () => _transport.invoke('delete_message', {
       'chat_id': chatId,
-      'user_id': userId,
+      'sender_id': senderId,
+      'message_id': ?messageId,
+      'client_message_id': ?clientMessageId,
     }),
   );
+
+  /// [userId]'s read mark in [chatId] (`get_read_state`).
+  Future<BackendReadStateDto> readState(int chatId, {required int userId}) =>
+      _function('get_read_state', {
+        'chat_id': chatId,
+        'user_id': userId,
+      }, BackendReadStateDto.fromJson);
 
   /// Moves the user's read mark in [chatId] up to [maxId] (`read_history`),
   /// tagged with [writeTag] when given.
@@ -391,25 +380,62 @@ final class BackendClient {
 
   // --- Decoding ------------------------------------------------------------
 
-  // An RPC that answers an object. An Edge Function's answer is one already.
+  // An Edge Function that answers an object.
+  Future<T> _function<T>(
+    String function,
+    Map<String, Object?> body,
+    T Function(Map<String, dynamic> json) decode,
+  ) => _decoded(
+    function,
+    () async => decode(await _transport.invoke(function, body)),
+  );
+
+  // An RPC that answers an object.
   Future<T> _rpcObject<T>(
     String function,
     Map<String, Object?> params,
     T Function(Map<String, dynamic> json) decode,
-  ) async =>
-      decode(_objectOf(function, await _transport.rpc(function, params)));
+  ) => _decoded(
+    function,
+    () async =>
+        decode(_objectOf(function, await _transport.rpc(function, params))),
+  );
 
   // An RPC that answers an array of objects.
   Future<List<T>> _rpcList<T>(
     String function,
     Map<String, Object?> params,
     T Function(Map<String, dynamic> json) decode,
-  ) async => switch (await _transport.rpc(function, params)) {
-    final List<Object?> rows => [
-      for (final row in rows) decode(_objectOf(function, row)),
-    ],
-    final other => throw FormatException('$function answered $other'),
-  };
+  ) => _decoded(
+    function,
+    () async => switch (await _transport.rpc(function, params)) {
+      final List<Object?> rows => [
+        for (final row in rows) decode(_objectOf(function, row)),
+      ],
+      final other => throw FormatException('$function answered $other'),
+    },
+  );
+
+  // [call]'s answer; one that is not [function]'s shape is a failure of the
+  // backend like the others.
+  static Future<T> _decoded<T>(
+    String function,
+    Future<T> Function() call,
+  ) async {
+    try {
+      return await call();
+    } on FormatException catch (error, stackTrace) {
+      Error.throwWithStackTrace(
+        BackendFailure.malformed(function, error),
+        stackTrace,
+      );
+    } on CheckedFromJsonException catch (error, stackTrace) {
+      Error.throwWithStackTrace(
+        BackendFailure.malformed(function, error),
+        stackTrace,
+      );
+    }
+  }
 
   static Map<String, dynamic> _objectOf(String function, Object? json) =>
       switch (json) {

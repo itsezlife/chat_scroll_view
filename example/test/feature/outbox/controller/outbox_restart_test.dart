@@ -78,13 +78,13 @@ void main() {
 
   String bodyAt(GeneratedChatDataSource source, int id) =>
       switch (source.getMessage(id)) {
-        final UserChatMessage message => message.content,
+        final ChatMessage$User message => message.content,
         _ => '<none>',
       };
 
   List<MediaItem> mediaAt(GeneratedChatDataSource source, int id) =>
       switch (source.getMessage(id)) {
-        final UserChatMessage message => message.media,
+        final ChatMessage$User message => message.media,
         _ => const [],
       };
 
@@ -264,7 +264,7 @@ void main() {
 
     String bodyRead(List<IChatMessage> messages, int id) =>
         switch (messages.firstWhere((message) => message.id == id)) {
-          final UserChatMessage message => message.content,
+          final ChatMessage$User message => message.content,
           _ => '<none>',
         };
 

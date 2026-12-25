@@ -47,7 +47,7 @@ final class InAppNoticeBannerMetrics {
     this.pullFactor = 0.55,
   });
 
-  /// The reference's iPhone banner.
+  /// The iPhone's banner.
   static const InAppNoticeBannerMetrics ios = InAppNoticeBannerMetrics();
 
   /// The widest the card's box gets; a narrower window gives its width.
@@ -131,7 +131,7 @@ final class InAppNoticeBannerMetrics {
 }
 
 /// The in-app notice banner's look: a glass card with the chat's picture,
-/// a title and the message's words, the way the reference phone draws it.
+/// a title and the message's words.
 ///
 /// Draws only; the host (`InAppNoticeHost`) places, moves and times it.
 /// The title and body are [NoticeText.of] the notice in [form], worded by

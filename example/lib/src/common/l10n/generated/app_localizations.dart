@@ -2624,23 +2624,17 @@ abstract class AppLocalizations {
   /// **'Кто видит время моего последнего входа?'**
   String get presenceLastSeenPrivacyQuestion;
 
-  /// No description provided for @presenceLastSeenEverybody.
+  /// Who sees when the user was last seen, by the name of the choice.
   ///
   /// In ru, this message translates to:
-  /// **'Все'**
-  String get presenceLastSeenEverybody;
+  /// **'{who, select, nobody{Никто} other{Все}}'**
+  String presenceLastSeenAudience(String who);
 
   /// No description provided for @presenceLastSeenMyContacts.
   ///
   /// In ru, this message translates to:
   /// **'Мои контакты'**
   String get presenceLastSeenMyContacts;
-
-  /// No description provided for @presenceLastSeenNobody.
-  ///
-  /// In ru, this message translates to:
-  /// **'Никто'**
-  String get presenceLastSeenNobody;
 
   /// No description provided for @presenceLastSeenPrivacyInfo.
   ///
@@ -3098,23 +3092,11 @@ abstract class AppLocalizations {
   /// **'Позже'**
   String get notificationPromptLater;
 
-  /// No description provided for @deliverySending.
+  /// The spoken status of an outgoing message, by its delivery glyph; read is still sent.
   ///
   /// In ru, this message translates to:
-  /// **'Отправляется'**
-  String get deliverySending;
-
-  /// No description provided for @deliverySent.
-  ///
-  /// In ru, this message translates to:
-  /// **'Отправлено'**
-  String get deliverySent;
-
-  /// No description provided for @deliveryNotSent.
-  ///
-  /// In ru, this message translates to:
-  /// **'Не отправлено'**
-  String get deliveryNotSent;
+  /// **'{glyph, select, sending{Отправляется} notSent{Не отправлено} other{Отправлено}}'**
+  String deliveryStatus(String glyph);
 
   /// No description provided for @deliveryRetry.
   ///

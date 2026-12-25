@@ -13,7 +13,7 @@ typedef BackendAnswer<T> =
 /// ask the functions given, and a call the test did not expect fails it.
 ///
 /// A body `{error}` is thrown as the failure it tells, as the real transport
-/// does. For a server that keeps state, see `FakeBackendServer`.
+/// does. For a server that keeps state, see `BackendServer$Fake`.
 final class BackendTransport$Fake implements BackendTransport {
   /// Edge Functions answered by the first argument, RPCs by the second.
   BackendTransport$Fake({

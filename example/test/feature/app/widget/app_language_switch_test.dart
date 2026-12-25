@@ -19,7 +19,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/synced_chat_list.dart';
 import '../../../support/test_dependencies.dart';
 import '../../../support/test_l10n.dart';
@@ -39,7 +39,7 @@ void main() {
       ..physicalSize = const Size(412, 915)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final keyboard = FakeSoftKeyboard();
+    final keyboard = SoftKeyboardPort$Fake();
     addTearDown(keyboard.dispose);
     final dependencies = (await tester.runAsync(
       () => createTestDependencies(

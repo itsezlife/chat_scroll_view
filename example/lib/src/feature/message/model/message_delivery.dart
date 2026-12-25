@@ -80,11 +80,7 @@ enum DeliveryGlyph {
 
   /// The spoken status: "sending", "sent" (read is still sent) or "not
   /// sent".
-  String label(AppLocalizations l10n) => switch (this) {
-    sending => l10n.deliverySending,
-    sent || read => l10n.deliverySent,
-    notSent => l10n.deliveryNotSent,
-  };
+  String label(AppLocalizations l10n) => l10n.deliveryStatus(name);
 }
 
 /// The error badge of a failed message as a part of its bubble: a tap on

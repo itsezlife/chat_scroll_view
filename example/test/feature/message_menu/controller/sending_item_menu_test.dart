@@ -13,8 +13,8 @@ import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_messages_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
@@ -31,6 +31,7 @@ import 'package:mpx_core/mpx_core.dart'
     show MediaDimensions, PreparedKind, PreparedMedia;
 
 import '../../../support/chat_actions_rig.dart';
+import '../../../support/menu_surfaces.dart';
 import '../../../support/test_outbox.dart';
 
 // The options dots are Android's.
@@ -46,7 +47,7 @@ void main() {
   late MessageMenuSession menu;
 
   List<MediaItem> mediaOf(int id) => switch (source.getMessage(id)) {
-    UserChatMessage(:final media) => media,
+    ChatMessage$User(:final media) => media,
     _ => const [],
   };
 
@@ -71,6 +72,7 @@ void main() {
       dataSource: source,
       actions: rig.actions,
       onOutcome: rig.hear,
+      surfaces: MenuSurfaces(),
     );
     final message = bound
         .sendPlanned(
@@ -211,7 +213,7 @@ void main() {
 
     expect(transfers.cancelled, [job]);
     expect(transfers.removedItems, isEmpty);
-    expect(source.getMessage(sent.id), isNot(isA<UserChatMessage>()));
+    expect(source.getMessage(sent.id), isNot(isA<ChatMessage$User>()));
     await tester.runAsync(demo.dispose);
   }, variant: _android);
 }

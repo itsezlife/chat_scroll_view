@@ -11,8 +11,7 @@ import 'package:content_model/content_model.dart';
 /// A key of another source's chat (not `backend.<id>`) is a programming
 /// error ([ArgumentError]). Not reaching the server (no connection, a
 /// timeout, a transient slug, a body that is not the function's) throws
-/// [MessageChangesUnreachable]; a refusal goes up as it is, and so does an
-/// answer of the wrong shape.
+/// [MessageChangesUnreachable]; a refusal goes up as it is.
 final class MessageChangesSource$Supabase implements MessageChangesSource {
   /// The changes [_client] answers.
   const MessageChangesSource$Supabase(this._client);
@@ -27,7 +26,7 @@ final class MessageChangesSource$Supabase implements MessageChangesSource {
       changes = await _client.changesSince(chatId, cursor);
     } on BackendFailure$Unreachable catch (error) {
       throw MessageChangesUnreachable(error);
-    } on FormatException catch (error) {
+    } on BackendFailure$Malformed catch (error) {
       throw MessageChangesUnreachable(error);
     }
     return BackendAdapter.changesOf(changes);

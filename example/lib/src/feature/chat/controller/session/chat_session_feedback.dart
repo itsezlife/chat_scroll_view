@@ -5,15 +5,15 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatSelectionPolicy;
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/common/util/chat_copy_feedback.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
-import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/android_clipboard_toast.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/link_activation.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/link_activation_labels.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/controller/pack_edits.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/widget/chat_pack_sheets.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/model/pack_bulletins.dart';
 import 'package:content_model/content_model.dart'
     show AppliedEdit, LibraryLimits;
 
@@ -105,7 +105,7 @@ final class ChatSession$Feedback {
   /// it.
   void showLibraryEdit(AppliedEdit applied) {
     if (_$isClosed) return;
-    if (ChatPackSheets.libraryEditBulletin(
+    if (PackBulletins.ofLibraryEdit(
           applied,
           limits: _libraryLimits,
           bulletins: bulletins,
@@ -120,7 +120,7 @@ final class ChatSession$Feedback {
   /// Where nothing can say it the edits are final at once.
   void showPackEdits(AppliedPackEdits edits) => switch (_surfaces.packStrings) {
     final strings? when !_$isClosed => bulletins.show(
-      ChatPackSheets.bulletinOf(edits, strings),
+      PackBulletins.ofPackEdits(edits, strings),
     ),
     _ => edits.commit(),
   };

@@ -1,6 +1,6 @@
 import 'package:bulletins/bulletins.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/common/util/mapped_value_listenable.dart';
-import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart' show Material, MaterialType;
@@ -119,8 +119,8 @@ class _SheetBulletinLayerState extends State<_SheetBulletinLayer> {
   // The chat's bulletins sit in the screen's `Material`, whose body style
   // their text inherits; a sheet's layer has none above it, so it gets the
   // same one here (without, the text takes the framework's debug style). The
-  // card is the chat's: the reference shows the same notice over a sheet as
-  // over the screen.
+  // card is the chat's: a notice looks the same over a sheet as over the
+  // screen.
   @override
   Widget build(BuildContext context) => Material(
     type: MaterialType.transparency,

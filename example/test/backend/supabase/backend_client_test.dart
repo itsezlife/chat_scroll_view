@@ -11,7 +11,6 @@ import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_settin
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_sync_dto.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:json_annotation/json_annotation.dart';
 
 import '../../support/backend_payloads.dart';
 import '../../support/backend_transport_fake.dart';
@@ -34,7 +33,7 @@ void main() {
     'get_read_state': (c) => c.readState(1, userId: 1),
     'read_history': (c) => c.readHistory(1, maxId: 1).then((_) => null),
     'update_chat_settings': (c) => c
-        .updateChatSettings(1, const BackendChatSettingsDto$Folder(folder: 0))
+        .updateChatSettings(1, const BackendChatSettingsDto.folder(folder: 0))
         .then((_) => null),
     'pin_chat': (c) => c.pinChat(1, pinned: true).then((_) => null),
     'reorder_pinned_chats': (c) =>
@@ -124,18 +123,17 @@ void main() {
     }
   });
 
-  test('an answer of the wrong shape throws from its decoding', () async {
+  test('an answer of the wrong shape is one failure, whatever its decoding '
+      'threw', () async {
     final wire = BackendTransport$Fake(
       invoke: (_, _) => {'pts': 'seven'},
       rpc: (_, _) => 'words',
     );
 
-    await expectLater(
-      wire.client.state(),
-      throwsA(isA<CheckedFromJsonException>()),
-    );
-    await expectLater(wire.client.chatFilters(), throwsFormatException);
-    await expectLater(wire.client.notifySettings(), throwsFormatException);
+    final throwsMalformed = throwsA(isA<BackendFailure$Malformed>());
+    await expectLater(wire.client.state(), throwsMalformed);
+    await expectLater(wire.client.chatFilters(), throwsMalformed);
+    await expectLater(wire.client.notifySettings(), throwsMalformed);
   });
 
   test('a log row that does not decode is dropped, the next one heard', () {

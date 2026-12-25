@@ -12,7 +12,7 @@ void main() {
     'MessageBubble registers the message Markdown instance without re-parsing',
     (tester) async {
       final parsed = Markdown.fromString('hello **world**');
-      final message = UserChatMessage.preParsed(
+      final message = ChatMessage$User.preParsed(
         id: 42,
         sender: 'alice',
         createdAt: DateTime.utc(2026),

@@ -29,13 +29,14 @@ Three kinds of code, with imports going one way:
 | Code | Where | May import |
 | --- | --- | --- |
 | The app's own | `lib/src/feature/`, `lib/src/common/` | packages, and the interfaces in `lib/src/backend/` itself |
-| The servers | `lib/src/backend/fake/`, `lib/src/backend/supabase/` | those interfaces, the features' models |
+| The servers | `lib/src/backend/fake/`, `lib/src/backend/supabase/` | those interfaces, and `lib/src/common/` |
 | The lab: debug tools, traces, tuning | `lib/src/feature/lab/` | all of the app, and the in-process server |
 
 `lib/src/feature/initialization/` builds one server and the lab, so it imports
 both. No other feature may import a server:
 `test/backend/backend_imports_test.dart` reads the import lines and has no
-exceptions left. `lib/src/common/` imports no feature.
+exceptions left. It also holds that a server imports no feature, and that
+`lib/src/common/` imports neither.
 
 A feature has up to four layers, `controller`, `data`, `model` and `widget`,
 and `platform` where a conditional import picks a file. A feature that has
@@ -55,9 +56,9 @@ start-up work composes itself in `data/<feature>_composition.dart`.
 | `media_viewer/` | a chat's messages as entries of the media viewer | `ChatMediaEntries` | the chat's messages |
 | `media_save/` | saving, sharing and opening media and files | `ChatMediaSaves`, `DeviceFiles` | mpx's `MediaSaver`, `FileOpener` |
 | `media_stack/` | the bytes store, decoders, asset cache and pipeline | `MediaStackComposition`, `MediaPipelineComposition` | `PlaybackTuning`, `MediaTrace` |
-| `packs/` | what the panel lists: emoji, stickers, GIFs, installed packs | `PacksComposition`, `PanelContent` | `CollectionSource`, `SearchSource`, `PackSource` |
+| `packs/` | what the panel lists: emoji, stickers, GIFs, installed packs, and the commands on them | `PacksComposition`, `PanelContent`, `LibraryActions` | `CollectionSource`, `SearchSource`, `PackSource` |
 | `capabilities/` | the open chat's rights and content protection | `ChatCapabilitiesBinding` | the `ChatCapabilities` that `AccountChats` answers |
-| `wallpaper/` | the chats' wallpaper | the folder's `data/` | `WallpaperChoice` |
+| `wallpaper/` | the chats' wallpaper | `AppWallpaper`, `AppWallpaperScope` | `WallpaperChoice` |
 | `notifications/` | message notifications, the permission, their settings | `NotificationsComposition` | `PlatformNotifications`, `NotifySettingsServer` |
 | `settings/` | the settings page and its row widgets | `SettingsPage` | `SettingsGroups`; a group left out hides its section |
 | `contacts/` | the contacts page | `ContactsController` | `AccountCommands` |
@@ -67,7 +68,8 @@ start-up work composes itself in `data/<feature>_composition.dart`.
 `lib/src/common/` holds what several features share: `config/` (the launch
 flags), `router/` (`AppNavigator`, which opens one page or sheet per tap),
 `storage/` (the database, `StoredSetting`), `theme/`, `l10n/` (the ARB files),
-`model/` (`ChatId`, the message types), `platform/`, `util/` and `widget/`.
+`model/` (`ChatId`, the message types, what is sent), `content/` (the bundled
+packs), `platform/`, `util/` and `widget/`.
 
 ## Launch flags
 
@@ -144,14 +146,14 @@ and `presence`, `content_model/testing.dart` has `SyncSourceContract` and
 | `@` and `#` suggestions | a fixed list | none, and a pasted mention stays plain text |
 | The user's rights in a chat | set per chat | not told: a channel is read-only, everything else is allowed |
 | The saved chat | one | none |
+| A group's or channel's member count | made up per chat | not told: the header says none |
+| Who wrote an imported message | the bundled discussion's authors | rows of the seeded discussion carry a `legacy_sender`; which of those names are the importing user is a list in `lib/src/backend/supabase/legacy_senders.dart` |
 | A message from a peer while the app is away | the lab posts it | send it from another device |
 
 Push is wired on neither ([Notifications](#notifications)).
 
 ## What the packages still lack
 
-- `chat_ui`: a folder tab measures its title without the system text scale and
-  draws it with the scale, so tabs overflow at large text sizes.
 - `chat_outbox` and `content_model` each have a chat id type. The app's
   `ChatId` implements both, so the difference stays in one file,
   `lib/src/common/model/chat_id.dart`.
@@ -234,7 +236,7 @@ sheet, which shows a tapped emoji of the text large above it. The lone thumbs-up
 or a sticker of no pack opens nothing. The menu of a message with custom
 emoji ends with "This message contains emoji from ... pack." (one pack, by
 its title) or "... from N Packs." (several, each once), which opens one emoji
-sheet of them all (`lib/src/feature/message_menu/widget/message_emoji_packs.dart`).
+sheet of them all (`lib/src/feature/message_menu/widget/message_contains_emoji_button.dart`).
 
 The bundled demo packs (Lottie, static and video stickers, MP4 clips and
 GIFs) are not installed and so are on no panel page: they stay in the app for the showcase
@@ -242,7 +244,7 @@ chat, which shows every one of them, and one already among the recents, the
 favourites or the saved GIFs stays listed there. Tapping a sticker or GIF sends it as a message
 and leaves the panel open; a sent sticker or GIF cannot be edited. Wiring:
 `lib/src/feature/packs/data/packs_composition.dart` (the page sources) and
-`lib/src/feature/composer/widget/media_panel_pages.dart`.
+`lib/src/feature/composer/data/media_panel_pages.dart`.
 
 ## Giphy GIFs on the GIF page
 

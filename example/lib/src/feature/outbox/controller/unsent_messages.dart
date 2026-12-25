@@ -1,7 +1,8 @@
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
+import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
-import 'package:chat_scroll_view_example/src/feature/message/data/chat_message_preview.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/outgoing_payload.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_message_preview.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show Listenable, ValueNotifier;
 
@@ -10,6 +11,10 @@ import 'package:flutter/foundation.dart' show Listenable, ValueNotifier;
 /// chat's members are told while media goes up. A message sent or cancelled
 /// leaves.
 final class UnsentMessages {
+  /// None yet; [describe] tells a sticker from text in a preview.
+  UnsentMessages({required DescribeContent describe}) : _describe = describe;
+
+  final DescribeContent _describe;
   final Map<ChatId, Map<ClientMessageId, OutgoingMessage>> _$messages = {};
 
   /// Whether the last message of a chat to leave was sent (not cancelled).
@@ -91,14 +96,14 @@ final class UnsentMessages {
 
   // [message] as a chat list row's top message: its words and media through
   // the app's one preview, dated when it was sent.
-  static ChatTopMessage? _topOf(OutgoingMessage message) {
+  ChatTopMessage? _topOf(OutgoingMessage message) {
     final payload = _payloadOf(message);
     if (payload == null) return null;
     return ChatTopMessage(
       id: message.position,
       sender: payload.sender,
       date: payload.sentAt ?? DateTime.now(),
-      preview: ChatMessagePreview.ofOutgoing(payload),
+      preview: ChatMessagePreview.ofOutgoing(payload, describe: _describe),
       outgoing: true,
     );
   }

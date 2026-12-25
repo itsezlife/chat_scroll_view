@@ -1,5 +1,5 @@
 import 'package:chat_composer/chat_composer.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/data/mention_directory.dart';
+import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart' hide RichText;
@@ -62,8 +62,10 @@ class _ChipRow extends StatelessWidget {
         final chip = chips[index];
         // A tap that is not a focus change: the field keeps its caret, and
         // the keyboard stays up under the pick.
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        return ChromeInk(
+          color: tokens.replyName.withAlpha(0x24),
+          hoverColor: tokens.replyName.withAlpha(0x12),
+          borderRadius: BorderRadius.circular(6),
           onTap: chip.onTap,
           child: Center(
             child: Text(

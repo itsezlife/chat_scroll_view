@@ -12,12 +12,14 @@ import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_commands_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_messages_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_commands.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_message.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_messages_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_session_supabase.dart';
@@ -26,18 +28,19 @@ import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.da
 import 'package:chat_scroll_view_example/src/backend/supabase/sync_source_supabase.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/data/chat_message_cache_codec.dart';
+import 'package:chat_scroll_view_example/src/common/model/message_edit.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
+import 'package:chat_scroll_view_example/src/common/storage/chat_message_cache_codec.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_edit.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/outgoing_payload.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_transfer/mpx_transfer.dart' show PublishItemRefs;
 
+import '../support/backend_server_fake.dart';
 import '../support/backend_transport_fake.dart';
-import '../support/fake_backend_server.dart';
 
 /// One backend under the contract: a chat with [newest] messages stored, and
 /// the server's switches.
@@ -65,12 +68,16 @@ typedef _Rig = ({
 enum _Call { send, edit, delete }
 
 Future<_Rig> _supabase() async {
-  final server = FakeBackendServer();
+  final server = BackendServer$Fake();
   final joined = BackendSession(
     client: server.client,
     store: FakeKeyValueStore(),
   );
-  final source = SyncSource$Supabase(client: server.client, session: joined);
+  final source = SyncSource$Supabase(
+    client: server.client,
+    session: joined,
+    describe: BundledPacks.describe,
+  );
   addTearDown(source.dispose);
   await joined.userId();
   return (
@@ -83,7 +90,7 @@ Future<_Rig> _supabase() async {
     chat: const ChatId.ofBackend(1),
     user: 'user1',
     textOf: (CachedMessage message) =>
-        (const ChatMessageCacheCodec().decode(message) as UserChatMessage)
+        (const ChatMessageCacheCodec().decode(message) as ChatMessage$User)
             .content,
     reach: ({required bool reachable}) => server.reachable = reachable,
     refuseNext: (_Call call) =>
@@ -104,7 +111,7 @@ Future<_Rig> _fake() async {
   final log = await SyncSource$Fake.load(
     server: server,
     chats: [
-      DemoSyncChat(
+      SyncChatSeed(
         id: chat,
         title: 'Ada',
         shippedCount: 20,
@@ -113,6 +120,7 @@ Future<_Rig> _fake() async {
     ],
     self: AccountSession$Fake.me,
     latency: Duration.zero,
+    describe: BundledPacks.describe,
   );
   addTearDown(log.dispose);
   var up = true;
@@ -132,14 +140,14 @@ Future<_Rig> _fake() async {
     source: log,
     chat: chat,
     user: AccountSession$Fake.me.name,
-    textOf: (CachedMessage message) => const DemoServerMessageCodec()
+    textOf: (CachedMessage message) => const ChatServerMessageCodec()
         .decode(jsonDecode(message.body) as Map<String, Object?>)
         .body,
     reach: ({required bool reachable}) => up = reachable,
     refuseNext: (_Call call) => server.script(chat, switch (call) {
-      _Call.send => DemoServerScript.reject,
-      _Call.edit => DemoServerScript.rejectEdit,
-      _Call.delete => DemoServerScript.rejectDelete,
+      _Call.send => ChatServerScript.reject,
+      _Call.edit => ChatServerScript.rejectEdit,
+      _Call.delete => ChatServerScript.rejectDelete,
     }),
     // Each refusal is one call's.
     allow: () {},
@@ -639,6 +647,18 @@ void _supabaseOnly() {
       expect([sendWait, editWait, deleteWait], everyElement(wait));
     });
   }
+
+  test('an answer whose field has another type reads as unreachable', () async {
+    answer = (_, _) async => {'message': 'words'};
+    expect(
+      await messages.sender.send(_send(chat, 'cm1', 'x')),
+      isA<OutgoingSendAnswer$Unreachable<OutgoingPayload>>(),
+    );
+    expect(
+      await messages.edits.send(_edit(chat, const EditTarget.sent(3), 'x')),
+      isA<OutgoingEditAnswer$Unreachable>(),
+    );
+  });
 
   test('a read mark refused is a refusal with its slug; one not heard is '
       'unreachable', () async {

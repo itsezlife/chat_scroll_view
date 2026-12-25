@@ -15,7 +15,7 @@ import 'package:chat_scroll_view_example/src/feature/account/model/account.dart'
 import 'package:chat_scroll_view_example/src/feature/app/controller/chat_open_router.dart';
 import 'package:chat_scroll_view_example/src/feature/app/controller/overlay_pause_observer.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
-import 'package:chat_scroll_view_example/src/feature/app/widget/demo_chat_theme.dart';
+import 'package:chat_scroll_view_example/src/feature/app/widget/chat_width_theme.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/glyph_warmup.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/mouse_back_button.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_repository.dart';
@@ -34,8 +34,8 @@ import 'package:chat_scroll_view_example/src/feature/notifications/model/notific
 import 'package:chat_scroll_view_example/src/feature/notifications/widget/notification_prompt_gate.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/model/settings_groups.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page.dart';
-import 'package:chat_scroll_view_example/src/feature/wallpaper/data/demo_wallpaper.dart';
-import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/demo_wallpaper.dart';
+import 'package:chat_scroll_view_example/src/feature/wallpaper/data/app_wallpaper.dart';
+import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/app_wallpaper_scope.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatIdentityScope, InAppNoticeHost;
 import 'package:chrome_foundation/chrome_foundation.dart'
     show BackdropSnapshotSource, GlassSource, SurfaceKeyboardObserver;
@@ -229,10 +229,10 @@ class _AppState extends State<App> {
         child: AppChrome(
           dependencies: _dependencies.chrome,
           child: _inAppNotices(
-            DemoWallpaperScope(
-              wallpaper: DemoWallpaper.of(_dependencies.config.wallpaper),
+            AppWallpaperScope(
+              wallpaper: AppWallpaper.of(_dependencies.config.wallpaper),
               artwork: _dependencies.wallpaperArtwork,
-              child: MessageMarkdownTheme(child: DemoChatTheme(child: child!)),
+              child: MessageMarkdownTheme(child: ChatWidthTheme(child: child!)),
             ),
           ),
         ),

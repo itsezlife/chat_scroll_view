@@ -1,6 +1,6 @@
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/chat_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_edit.dart';
+import 'package:chat_scroll_view_example/src/common/model/message_edit.dart';
 import 'package:flutter/foundation.dart' show immutable;
 
 /// What a chat's outbox tells whoever has the chat open, beside the rows it

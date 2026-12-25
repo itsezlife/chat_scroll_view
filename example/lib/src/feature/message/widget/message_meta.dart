@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_time.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/cached_label.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/delivery_mark_motion.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
@@ -54,14 +55,6 @@ class MessageMeta extends LeafRenderObjectWidget {
 
   /// Opacity of the “edited” prefix (0→1 during edited-enter).
   final double editedOpacity;
-
-  /// `HH:mm` of [dt] in local time.
-  static String formatTime(DateTime dt) {
-    final local = dt.toLocal();
-    final h = local.hour.toString().padLeft(2, '0');
-    final m = local.minute.toString().padLeft(2, '0');
-    return '$h:$m';
-  }
 
   static const double _editedGap = 4;
 
@@ -154,7 +147,7 @@ class MessageMeta extends LeafRenderObjectWidget {
           };
     return _MetaLabels(
       direction: direction,
-      time: label(formatTime(createdAt)),
+      time: label(MessageTime.clock(createdAt)),
       edited: edited ? label(context.l10n.messageEdited) : null,
       status: delivery?.label(context.l10n),
       delivery: delivery,

@@ -7,16 +7,15 @@ import 'package:chat_scroll_view/src/chat_widgets/chat_scroll_view.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_selectable_message.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_selection_chrome.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_selection_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/cap_hit_shake.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_selection_actions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/chat_actions_fake.dart';
 import '../../../support/selection_header.dart';
-
 import '../../../support/test_l10n.dart';
 
 // ---------------------------------------------------------------------------
@@ -43,7 +42,7 @@ class _PreloadedDataSource extends ChatDataSource {
   }) async => const <IChatMessage>[];
 }
 
-IChatMessage _msg(int i) => UserChatMessage(
+IChatMessage _msg(int i) => ChatMessage$User(
   id: i,
   sender: 'User',
   createdAt: DateTime(2026),

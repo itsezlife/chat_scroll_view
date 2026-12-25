@@ -18,7 +18,7 @@ Widget _bubble(String sender) => MaterialApp(
   home: Scaffold(
     body: MessageBubble(
       isOutgoing: sender == 'Hixie',
-      message: UserChatMessage(
+      message: ChatMessage$User(
         id: 1,
         sender: sender,
         createdAt: DateTime(2026, 5, 29, 14, 15),

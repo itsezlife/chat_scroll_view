@@ -10,11 +10,12 @@ import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatDataSource, IChatMessage;
 import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_chunk.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_messages_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_data_source.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
@@ -91,9 +92,9 @@ void main() {
     );
   }
 
-  UserChatMessage? rowIn(List<IChatMessage> rows, int id) =>
+  ChatMessage$User? rowIn(List<IChatMessage> rows, int id) =>
       switch (rows.where((row) => row.id == id).singleOrNull) {
-        final UserChatMessage message => message,
+        final ChatMessage$User message => message,
         _ => null,
       };
 
@@ -115,7 +116,7 @@ void main() {
   test('a peer delivered while a send uploads is served back, the sent row '
       'above it', () async {
     final bound = await openChat();
-    server.script(chat, DemoServerScript.peer);
+    server.script(chat, ChatServerScript.peer);
     sendPhoto(bound);
     await pumpEventQueue();
     await publish();
@@ -180,7 +181,7 @@ void main() {
     addTearDown(restarted.dispose);
     await restarted.chat(chat).bind(next).restore();
     expect(
-      (next.getMessage(history) as UserChatMessage?)?.content,
+      (next.getMessage(history) as ChatMessage$User?)?.content,
       contains('before the restart'),
     );
 
@@ -202,7 +203,7 @@ void main() {
   });
   test("the default chat's source serves a sent row back", () async {
     final comments = await CommentsDataSource.load(
-      tailMedia: DemoMediaMessages.all,
+      tailMedia: SeedMediaMessages.all,
       fetchDelay: Duration.zero,
     );
     addTearDown(comments.dispose);

@@ -8,13 +8,13 @@ library;
 
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_media_saves.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/demo_photos.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -25,21 +25,22 @@ import 'package:message_media/message_media.dart';
 import 'package:mpx_library/testing.dart';
 
 import '../../../support/chat_actions_rig.dart';
+import '../../../support/menu_surfaces.dart';
 import '../../../support/test_l10n.dart';
 
 final _photo = MediaItem(
   id: const MediaItemId('1.0'),
-  descriptor: DemoPhotos.harbour.descriptor,
+  descriptor: BundledPhotos.harbour.descriptor,
 );
 final _second = MediaItem(
   id: const MediaItemId('1.1'),
-  descriptor: DemoPhotos.meadow.descriptor,
+  descriptor: BundledPhotos.meadow.descriptor,
 );
 
 class _Source extends ChatDataSource {
   _Source() {
     upsertMessages(<IChatMessage>[
-      UserChatMessage(
+      ChatMessage$User(
         id: 1,
         sender: 'User',
         createdAt: DateTime(2026),
@@ -97,6 +98,7 @@ void main() {
       dataSource: source,
       actions: rig.actions,
       onOutcome: rig.hear,
+      surfaces: MenuSurfaces(),
     );
   }
 
@@ -138,7 +140,7 @@ void main() {
       expect(saver.contentBatches.single.requests.single.key, isNotNull);
       expect(
         saver.contentBatches.single.requests.single.name,
-        DemoPhotos.meadow.fileName,
+        BundledPhotos.meadow.fileName,
       );
       // The input guard's window runs out.
       await tester.pump(ChatMediaSaves.guardWindow);

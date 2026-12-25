@@ -6,19 +6,20 @@ import 'package:chat_composer/chat_composer.dart' show ComposerBottomFade;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
-import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_header_commands.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_search_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_session.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_viewport_insets.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_repository.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_dependencies.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/model/demo_chat_counts.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_viewer_stage.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/unread_boundary_sender_run_layout.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_back_surfaces_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
@@ -27,7 +28,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_presence_s
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_scope.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_search_field.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_top_fade.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_viewer_stage.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_viewer_stage_scope.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/date_separator.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/scroll_to_bottom_button.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/side_controls/chat_side_controls.dart';
@@ -41,7 +42,7 @@ import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubb
 import 'package:chat_scroll_view_example/src/feature/message/widget/row_entrance.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/model/settings_groups.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page.dart';
-import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/demo_wallpaper.dart';
+import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/app_wallpaper_scope.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart' show ChatKind;
@@ -120,7 +121,7 @@ class ChatScreen extends StatelessWidget {
     // A chat read from the device is ready within the grace: its wallpaper
     // alone shows until the rows land, never a spinner.
     openingBuilder: (context, {required isLong}) => Scaffold(
-      body: DemoChatWallpaper(
+      body: ChatWallpaperLayer(
         child: isLong
             ? const Center(child: CircularProgressIndicator())
             : const SizedBox.expand(),
@@ -172,9 +173,6 @@ class _ChatLayoutState extends State<_ChatLayout> {
     visibleBand: _visibleBand,
     flightLink: _flightLink,
   );
-
-  /// Whether the header's more-options menu is up.
-  var _optionsMenuOpen = false;
 
   /// Whether the chat is shown as a preview ([ChatPreviewScope]); a stable
   /// listenable the message rows follow, so they take no gesture until the
@@ -355,7 +353,7 @@ class _ChatLayoutState extends State<_ChatLayout> {
           ),
           child: Scaffold(
             resizeToAvoidBottomInset: false,
-            body: DemoChatSurface(
+            body: ChatSurface(
               // Above the chat, the composer and the panel: the copy
               // shortcut reaches here from any one's focus. The
               // composer's own copy sits below and wins when it has a
@@ -516,7 +514,7 @@ class _ChatLayoutState extends State<_ChatLayout> {
             key: _history,
             child: GlassSource(
               child: _withFlightLayer(
-                DemoChatWallpaper(
+                ChatWallpaperLayer(
                   child: MarkdownPainterCacheScope(
                     cache: _session.viewport.bodyPainters,
                     child: BodyPrefill(
@@ -688,7 +686,7 @@ class _ChatLayoutState extends State<_ChatLayout> {
                 ? ChatHeader.preview(
                     title: _title,
                     subtitle: _headerSubtitle,
-                    subtitleBuilder: _presenceSubtitle(),
+                    subtitleLine: _presenceSubtitle(),
                     status: widget.dependencies.account.connection.status,
                     chat: _session.chat.chatId,
                   )
@@ -696,10 +694,10 @@ class _ChatLayoutState extends State<_ChatLayout> {
                     controller: _session.header.controller,
                     title: _title,
                     subtitle: _headerSubtitle,
-                    subtitleBuilder: _presenceSubtitle(),
+                    subtitleLine: _presenceSubtitle(),
                     status: widget.dependencies.account.connection.status,
                     chat: _session.chat.chatId,
-                    onBack: _headerBack,
+                    commands: _headerCommands,
                     // A chat that was a preview is pushed over the list once
                     // the card's bounce is over, but it is the full chat
                     // from the expand's start: its back shows with the
@@ -708,10 +706,8 @@ class _ChatLayoutState extends State<_ChatLayout> {
                         _preview != null ||
                         (ModalRoute.of(context)?.impliesAppBarDismissal ??
                             false),
-                    onSearch: search.open,
                     searchField: const ChatSearchField(),
                     menu: _headerMenu(),
-                    onMenuOpenChanged: (open) => _optionsMenuOpen = open,
                     selectionCapHits: _selection.capHits,
                   ),
           ),
@@ -727,31 +723,33 @@ class _ChatLayoutState extends State<_ChatLayout> {
       context: context,
       session: _session,
       softKeyboard: widget.softKeyboard,
-      optionsMenuOpen: _optionsMenuOpen,
+      optionsMenuOpen: _session.header.isMenuOpen,
     ),
   ).run(trigger);
 
-  /// The header's back: ends the selection or the search it shows, or
-  /// leaves.
-  Future<bool> _headerBack() async => _runBack(ChatBackTrigger.header);
+  // What the header's buttons do here.
+  late final ChatHeaderCommands _headerCommands = _HeaderCommands(this);
 
-  /// What the header says under the chat's name while online: the demo has
-  /// no presence or member counts of its own, so a line of its
-  /// [ChatDeliveryKind].
-  String? get _headerSubtitle => switch (widget.kind) {
-    ChatDeliveryKind.privateChat => context.l10n.presenceLastSeenRecently,
-    ChatDeliveryKind.savedMessages => null,
-    ChatDeliveryKind.group => context.l10n.presenceMembers(
-      DemoChatCounts.membersOf(_session.chat.chatId),
-    ),
-    ChatDeliveryKind.channel => context.l10n.chatSubscribers(
-      DemoChatCounts.subscribersOf(_session.chat.chatId),
-    ),
-  };
+  /// What the header says under the chat's name while online, where the
+  /// account's presence says nothing: a line of its [ChatDeliveryKind]; none
+  /// for a group or channel whose server counts no members.
+  String? get _headerSubtitle {
+    final l10n = context.l10n;
+    final count = widget.dependencies.account.backend.chats.memberCountOf(
+      _session.chat.chatId,
+      kind: widget.kind,
+    );
+    return switch ((widget.kind, count)) {
+      (ChatDeliveryKind.privateChat, _) => l10n.presenceLastSeenRecently,
+      (ChatDeliveryKind.group, final count?) => l10n.presenceMembers(count),
+      (ChatDeliveryKind.channel, final count?) => l10n.chatSubscribers(count),
+      _ => null,
+    };
+  }
 
   /// The header's subtitle over the account's presence: a send action, the
   /// peer's status, the group's members online; null without presence.
-  Widget Function(TextStyle style)? _presenceSubtitle() {
+  Widget? _presenceSubtitle() {
     final account = widget.dependencies.account;
     if (account is! Account$Synced) return null;
     final presence = account.presence;
@@ -763,7 +761,7 @@ class _ChatLayoutState extends State<_ChatLayout> {
       ChatDeliveryKind.group => ChatKind.group,
       ChatDeliveryKind.channel => ChatKind.channel,
     };
-    return (style) => ChatPresenceSubtitle(
+    return ChatPresenceSubtitle(
       presence: presence.presence,
       chat: chat,
       kind: kind,
@@ -777,7 +775,6 @@ class _ChatLayoutState extends State<_ChatLayout> {
       },
       connection: account.connection.status,
       motion: AppPlatformPolicy.current().statusLineMotion,
-      style: style,
     );
   }
 
@@ -899,4 +896,21 @@ class _EmptySlot extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       const Positioned(left: 0, top: 0, child: SizedBox.shrink());
+}
+
+/// The header's buttons, over the screen that has the route to leave.
+final class _HeaderCommands implements ChatHeaderCommands {
+  const _HeaderCommands(this._screen);
+
+  final _ChatLayoutState _screen;
+
+  @override
+  Future<bool> back() async => _screen._runBack(ChatBackTrigger.header);
+
+  @override
+  void openSearch() => _screen._session.search.controller.open();
+
+  @override
+  void onMenu({required bool open}) =>
+      _screen._session.header.isMenuOpen = open;
 }

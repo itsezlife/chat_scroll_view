@@ -3,13 +3,14 @@ import 'dart:async';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/widget/app_text_button.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/document_embed.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_tokens.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/delivery_mark_motion.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/document_embed.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_chrome.dart'
     show EmojiSendState;
@@ -322,7 +323,7 @@ extension on MessageBubble {
       messageId: message.id,
       items: message.media,
       payload: switch (message) {
-        UserChatMessage(:final payload) => payload,
+        ChatMessage$User(:final payload) => payload,
         _ => const {},
       },
       body: body,
@@ -814,9 +815,10 @@ class ChunkErrorTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final label = attempt > 1
-        ? context.l10n.messagesFailedAgain(firstId, lastId, attempt)
-        : context.l10n.messagesFailed(firstId, lastId);
+        ? l10n.messagesFailedAgain(firstId, lastId, attempt)
+        : l10n.messagesFailed(firstId, lastId);
     final layout = _layoutOf(context);
     final tokens = MessageTokensScope.of(context).placeholder;
     return LayoutBuilder(
@@ -855,13 +857,11 @@ class ChunkErrorTile extends StatelessWidget {
                         style: TextStyle(color: tokens.errorText, fontSize: 13),
                       ),
                     ),
-                    TextButton(
+                    AppTextButton(
                       onPressed: onRetry,
-                      style: TextButton.styleFrom(
-                        foregroundColor: tokens.errorAccent,
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      child: Text(context.l10n.actionRetry),
+                      color: tokens.errorAccent,
+                      density: VisualDensity.compact,
+                      label: l10n.actionRetry,
                     ),
                   ],
                 ),

@@ -83,7 +83,7 @@ abstract final class MessageMenuActionId {
   static const cancelEditing = 'cancel_editing';
 
   /// Forward the one item of an album the press was on
-  /// (`ChatActions.forwardItem`).
+  /// (`ChatActions.forward`).
   static const forwardItem = 'forward_item';
 
   /// Delete the one item of an album the press was on

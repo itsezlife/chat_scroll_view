@@ -4,7 +4,7 @@ import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
-import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_messages_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
@@ -12,6 +12,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:content_model/content_model.dart' show SyncEngine, SyncUpdate;
 import 'package:content_model/testing.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
@@ -56,6 +57,7 @@ void main() {
         session: const AccountSession$Fake(),
         commands: AccountCommands$Supabase(server.transport.client),
       ),
+      describe: BundledPacks.describe,
     );
   }
 
@@ -123,8 +125,8 @@ void main() {
     ]);
     for (final (index, text) in ['one', 'two', 'three'].indexed) {
       final row = bound.source!.getMessage(newest + 1 + index);
-      expect(row, isA<UserChatMessage>());
-      expect((row! as UserChatMessage).content, text);
+      expect(row, isA<ChatMessage$User>());
+      expect((row! as ChatMessage$User).content, text);
       expect(bound.binding.deliveryOf(row.id), isNot(DeliveryMark.clock));
     }
   });

@@ -1,16 +1,5 @@
 ## Unreleased
 
-### Message menu: which entries it offers
-- **ADDED**: `MessageMenuPolicy` (`android`, `iOS`, `desktop`,
-  `web(touch:)`), the one table of the **message menu**: `outcomeOf` says
-  what a gesture does at a point (the menu, a selection, nothing), and
-  `answer` gives the ordered entries (`MessageMenuEntry`) and whether the
-  reaction row shows, for a message's state (`MessageMenuSubject`), the
-  press, the live selections, the chat's write access and its protection.
-  Pure Dart: the host picks the platform and draws the entries.
-- **ADDED**: a dependency on `chat_capabilities`, for the rights the policy
-  reads (`WriteAccess`, `ProtectionFlags`).
-
 ### Message cache: reads beside the viewport's
 - **ADDED**: `CachedChatHistory.cachedSpan` answers a span the cache holds
   whole, else null, and `rememberSpan` keeps the server's answer for one: a

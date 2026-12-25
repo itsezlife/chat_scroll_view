@@ -1,10 +1,10 @@
 import 'package:chat_outbox/chat_outbox.dart' show OutboxNumbering;
-import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_client.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/chat_history_remote_supabase.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_open_window.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_history.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/data/chat_open_window.dart';
 import 'package:content_model/content_model.dart';
 
 /// The app's chat history over a backend a test answers for.

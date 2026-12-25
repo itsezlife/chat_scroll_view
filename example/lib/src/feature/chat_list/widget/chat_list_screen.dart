@@ -17,8 +17,8 @@ import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
+import 'package:chat_scroll_view_example/src/common/theme/glass_header_metrics.dart';
 import 'package:chat_scroll_view_example/src/common/widget/command_notice.dart';
-import 'package:chat_scroll_view_example/src/common/widget/glass_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/controller/chat_list_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/controller/chat_list_session.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_dependencies.dart';
@@ -401,12 +401,12 @@ class _ChatListPageState extends State<_ChatListPage>
             archiveSwipes: _archiveRowSwipes(context),
           ),
         );
-      case ChatListOutcome$Denied(:final denial):
+      case ChatListOutcome$Refused(:final refusal):
         CommandNotice.show(
           context,
-          denial,
-          (denial) =>
-              ChatListNotices.deniedWords(denial, strings, context.l10n),
+          refusal,
+          (refusal) =>
+              ChatListNotices.refusedWords(refusal, strings, context.l10n),
         );
       case ChatListOutcome$AsksMute(:final chats):
         unawaited(_askMute(chats));

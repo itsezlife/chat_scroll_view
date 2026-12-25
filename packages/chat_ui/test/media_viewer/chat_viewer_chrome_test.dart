@@ -36,7 +36,7 @@ void main() {
           onAction: on ?? (_, _) {},
         );
 
-    test('the rows, their place and their icons, in the reference order', () {
+    test('the rows, their place and their icons, in order', () {
       expect(
         [
           for (final action in all())

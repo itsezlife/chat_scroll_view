@@ -1,6 +1,8 @@
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_header_commands.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_selection_actions.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_header_action.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_selection_actions.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatHeaderController;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
@@ -74,10 +76,7 @@ class _SelectionHeaderState extends State<_SelectionHeader> {
                 title: 'Chat',
                 status: _online,
                 chat: 'chat',
-                onBack: () async {
-                  widget.actions.selection.clear();
-                  return false;
-                },
+                commands: _EndsSelection(widget.actions),
                 selectionCapHits: widget.actions.selection.capHits,
               ),
             ),
@@ -86,4 +85,22 @@ class _SelectionHeaderState extends State<_SelectionHeader> {
       ),
     ),
   );
+}
+
+final class _EndsSelection implements ChatHeaderCommands {
+  const _EndsSelection(this._actions);
+
+  final ChatSelectionActions _actions;
+
+  @override
+  Future<bool> back() async {
+    _actions.selection.clear();
+    return false;
+  }
+
+  @override
+  void openSearch() {}
+
+  @override
+  void onMenu({required bool open}) {}
 }

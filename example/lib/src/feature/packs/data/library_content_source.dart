@@ -1,4 +1,4 @@
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
+import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:content_model/content_model.dart';
 import 'package:listen/listen.dart' as listen;
 
@@ -27,7 +27,7 @@ final class LibraryContentSource implements CollectionSource {
   LibraryContentSource.stickers({
     required listen.ValueListenable<List<ContentKey>> recentStickers,
     required listen.ValueListenable<List<ContentKey>> favouriteStickers,
-    DescribeContent describe = BundledPacks.describe,
+    required DescribeContent describe,
   }) : this._([favouriteStickers, recentStickers], describe, (lists) {
          final [favourites, recents] = lists;
          final faved = favourites.toSet();
@@ -46,7 +46,7 @@ final class LibraryContentSource implements CollectionSource {
   /// The saved GIFs, as the recents of the GIF page.
   LibraryContentSource.gifs({
     required listen.ValueListenable<List<ContentKey>> savedGifs,
-    DescribeContent describe = BundledPacks.describe,
+    required DescribeContent describe,
   }) : this._(
          [savedGifs],
          describe,

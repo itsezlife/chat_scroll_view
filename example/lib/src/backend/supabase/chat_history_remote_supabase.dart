@@ -74,7 +74,7 @@ final class ChatHistoryRemote$Supabase implements ChatHistoryRemote {
       return await call();
     } on BackendFailure$Unreachable catch (error, stackTrace) {
       Error.throwWithStackTrace(ChatHistoryUnreachable(error), stackTrace);
-    } on FormatException catch (error, stackTrace) {
+    } on BackendFailure$Malformed catch (error, stackTrace) {
       Error.throwWithStackTrace(ChatHistoryUnreachable(error), stackTrace);
     }
   }

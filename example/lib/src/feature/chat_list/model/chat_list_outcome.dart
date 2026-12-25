@@ -17,9 +17,10 @@ sealed class ChatListOutcome {
     ChatListUndo? undo,
   }) = ChatListOutcome$Done;
 
-  /// Refused for [denial]; nothing changed.
-  const factory ChatListOutcome.denied(ChatListDenial denial) =
-      ChatListOutcome$Denied;
+  /// Refused for [refusal]; nothing changed. Nothing has told the user yet:
+  /// the page shows it.
+  const factory ChatListOutcome.refused(ChatListRefusal refusal) =
+      ChatListOutcome$Refused;
 
   /// Not done yet: how long to mute [chats] is asked first
   /// (`ChatListActions.mute` takes the answer).
@@ -50,13 +51,13 @@ final class ChatListOutcome$Done extends ChatListOutcome {
   final ChatListUndo? undo;
 }
 
-/// See [ChatListOutcome.denied].
-final class ChatListOutcome$Denied extends ChatListOutcome {
-  /// See [ChatListOutcome.denied].
-  const ChatListOutcome$Denied(this.denial) : super._();
+/// See [ChatListOutcome.refused].
+final class ChatListOutcome$Refused extends ChatListOutcome {
+  /// See [ChatListOutcome.refused].
+  const ChatListOutcome$Refused(this.refusal) : super._();
 
   /// Why.
-  final ChatListDenial denial;
+  final ChatListRefusal refusal;
 }
 
 /// See [ChatListOutcome.asksMute].
@@ -78,7 +79,7 @@ final class ChatListOutcome$AsksDelete extends ChatListOutcome {
 }
 
 /// Why a command of the chat list is refused.
-enum ChatListDenial {
+enum ChatListRefusal {
   /// The list pins no more chats.
   pinLimit,
 

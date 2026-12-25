@@ -2,15 +2,15 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_assets.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/data/chat_open_window.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/data/placed_rows.dart';
-import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_open_window.dart';
+import 'package:chat_scroll_view_example/src/common/model/placed_rows.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatMessageArchive;
 
 /// The bundled comments (GitHub issues) as a source of their own, with no
@@ -53,7 +53,7 @@ class CommentsDataSource extends ChatDataSource
   /// then [tailMedia], the media messages, one each.
   static Future<CommentsDataSource> load({
     List<String> tailBodies = const [],
-    List<DemoMediaMessage> tailMedia = const [],
+    List<SeedMediaMessage> tailMedia = const [],
     String assetPrefix = CommentsAssets.defaultPrefix,
     Duration fetchDelay = const Duration(milliseconds: 120),
     int maxCachedChunks = 32,
@@ -173,14 +173,14 @@ class CommentsDataSource extends ChatDataSource
   /// detected and encoded. [payload] is the rest of what the composer sent
   /// (its link preview and `invertMedia`), kept as a received message
   /// carries it.
-  UserChatMessage sendMessage({
+  ChatMessage$User sendMessage({
     required String sender,
     required String content,
     Map<String, Object?> payload = const {},
   }) {
     final id = nextInsertId;
     final now = DateTime.now();
-    final message = UserChatMessage(
+    final message = ChatMessage$User(
       id: id,
       sender: sender,
       senderId: AccountSession$Fake.idOf(sender),
@@ -197,9 +197,9 @@ class CommentsDataSource extends ChatDataSource
   ///
   /// Stores [newContent] as given, like [sendMessage]; the message keeps its
   /// media and payload.
-  void editMessage(UserChatMessage message, String newContent) {
+  void editMessage(ChatMessage$User message, String newContent) {
     updateMessage(
-      UserChatMessage(
+      ChatMessage$User(
         id: message.id,
         sender: message.sender,
         senderId: message.senderId,

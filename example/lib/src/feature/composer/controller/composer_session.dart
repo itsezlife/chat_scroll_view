@@ -6,8 +6,12 @@ import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatMutation, ChatPreImeBackClaim, RemoveBatchMutation;
-import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
+import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
+import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_body_markdown.dart';
+import 'package:chat_scroll_view_example/src/common/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
+import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_panel_availability.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
@@ -26,19 +30,14 @@ import 'package:chat_scroll_view_example/src/feature/composer/controller/ime_sam
 import 'package:chat_scroll_view_example/src/feature/composer/controller/panel_playback_hold.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/panel_texture_warmer.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/data/mention_directory.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/emoji_panel_page.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/media_panel_pages.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/chat_outgoing_message.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_link_previews.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_panel_tokens.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/widget/emoji_panel_page.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/widget/link_url_dialog.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/widget/media_panel_pages.dart';
-import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_editability.dart';
-import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
@@ -171,26 +170,21 @@ final class ComposerSession implements AttachUnderlay {
     // What has been made so far, to free in reverse if a later step throws
     // (a constructor assertion, a keyboard that cannot be read): a half-built
     // set has no handle for anyone to dispose.
-    final unwind = <void Function()>[];
-    T owned<T>(T value, void Function(T value) dispose) {
-      unwind.add(() => dispose(value));
-      return value;
-    }
-
+    final teardowns = TeardownStack();
     try {
       late final ComposerSession set;
-      final ime = owned(ImeInput(), (ime) => ime.dispose());
-      final window = owned(
+      final ime = teardowns.own(ImeInput(), (ime) => ime.dispose());
+      final window = teardowns.own(
         ValueNotifier<PanelWindow>(const PanelWindow(width: 0, height: 0)),
         (window) => window.dispose(),
       );
-      final text = owned(
+      final text = teardowns.own(
         ComposerTextController(
           inlineContentBuilder: ContentViewSpans.builder(scope: emoji.assets),
         ),
         (text) => text.dispose(),
       );
-      final composer = owned(
+      final composer = teardowns.own(
         ComposerController(
           text: text,
           clipboard: dependencies.clipboard,
@@ -203,7 +197,7 @@ final class ComposerSession implements AttachUnderlay {
         ),
         (composer) => composer.dispose(),
       );
-      final keyboardStrategy = owned(
+      final keyboardStrategy = teardowns.own(
         KeyboardReplacementStrategy(
           ime: ime,
           heights: panel.keyboardHeights,
@@ -211,25 +205,25 @@ final class ComposerSession implements AttachUnderlay {
         ),
         (strategy) => strategy.dispose(),
       );
-      final popup = owned(
+      final popup = teardowns.own(
         AnchoredPopupStrategy(
           style: ComposerPanelTokens.popup,
           composerFocus: composer.focusNode,
         ),
         (strategy) => strategy.dispose(),
       );
-      final docked = owned(
+      final docked = teardowns.own(
         DockedStrategy(
           style: ComposerPanelTokens.dock,
           composerFocus: composer.focusNode,
         ),
         (strategy) => strategy.dispose(),
       );
-      final frames = owned(
+      final frames = teardowns.own(
         SchedulerBakeFrameSource(view: view),
         (frames) => frames.dispose(),
       );
-      final shell = owned(
+      final shell = teardowns.own(
         PanelShellController(
           pages: [
             EmojiPanelPage.of(
@@ -251,8 +245,8 @@ final class ComposerSession implements AttachUnderlay {
         (shell) => shell.dispose(),
       );
       // The sticker and GIF pages take the chat's denied form.
-      final pageAvailability = switch (chat.capabilities) {
-        final capabilities? => owned(
+      if (chat.capabilities case final capabilities?) {
+        teardowns.own(
           ChatPanelAvailability(
             shell: shell,
             capabilities: capabilities,
@@ -262,27 +256,22 @@ final class ComposerSession implements AttachUnderlay {
             gifPageId: MediaPanelPages.gifId,
           ),
           (availability) => availability.dispose(),
-        ),
-        null => null,
-      };
+        );
+      }
       // The texture pool creates nothing while the panel's page moves, and
       // is warmed for the page that plays when it opens (ADR 043, "Pool").
-      final stopScrollReport = owned(
-        emoji.scrolling.followPanel(shell),
-        (stop) => stop(),
-      );
-      final textureWarmer = switch (emoji.assets.textures) {
-        final pool? => owned(
+      teardowns.add(emoji.scrolling.followPanel(shell));
+      if (emoji.assets.textures case final pool?) {
+        teardowns.own(
           PanelTextureWarmer(
             shell: shell,
             pool: pool,
             devicePixelRatio: view.devicePixelRatio,
           ),
           (warmer) => warmer.dispose(),
-        ),
-        null => null,
-      };
-      final presentation = owned(
+        );
+      }
+      final presentation = teardowns.own(
         PanelPresentationController(
           shell: shell,
           policy: policy,
@@ -293,8 +282,8 @@ final class ComposerSession implements AttachUnderlay {
         ),
         (presentation) => presentation.dispose(),
       );
-      owned(media.trace.followPanel(presentation.state), (stop) => stop());
-      final playbackHold = owned(
+      teardowns.add(media.trace.followPanel(presentation.state));
+      final playbackHold = teardowns.own(
         PanelPlaybackHold(
           presentation: presentation.state,
           clock: emoji.assets.clock,
@@ -302,7 +291,7 @@ final class ComposerSession implements AttachUnderlay {
         ),
         (hold) => hold.dispose(),
       );
-      final insets = owned(
+      final insets = teardowns.own(
         ChatViewportInsets(
           composerExtent: composer.extent,
           occupancy: presentation.occupancy,
@@ -310,8 +299,8 @@ final class ComposerSession implements AttachUnderlay {
         (insets) => insets.dispose(),
       );
       return set = ComposerSession._(
+        teardowns: teardowns,
         dependencies: dependencies,
-        frames: frames,
         keyboardPort: keyboard,
         chat: chat,
         actions: actions,
@@ -327,24 +316,19 @@ final class ComposerSession implements AttachUnderlay {
         popup: popup,
         docked: docked,
         shell: shell,
-        pageAvailability: pageAvailability,
-        stopScrollReport: stopScrollReport,
-        textureWarmer: textureWarmer,
         presentation: presentation,
         playbackHold: playbackHold,
         insets: insets,
       );
     } on Object {
-      for (final undo in unwind.reversed) {
-        undo();
-      }
+      teardowns.dispose();
       rethrow;
     }
   }
 
   ComposerSession._({
+    required TeardownStack teardowns,
     required ComposerDependencies dependencies,
-    required SchedulerBakeFrameSource frames,
     required SoftKeyboardPort keyboardPort,
     required ComposerChat chat,
     required ChatActions actions,
@@ -360,21 +344,15 @@ final class ComposerSession implements AttachUnderlay {
     required this.popup,
     required this.docked,
     required this.shell,
-    required ChatPanelAvailability? pageAvailability,
-    required VoidCallback stopScrollReport,
-    required PanelTextureWarmer? textureWarmer,
     required this.presentation,
     required PanelPlaybackHold playbackHold,
     required this.insets,
-  }) : _dependencies = dependencies,
+  }) : _teardowns = teardowns,
+       _dependencies = dependencies,
        _chat = chat,
        _actions = actions,
        _messageLengthLimit = messageLengthLimit,
-       _pageAvailability = pageAvailability,
-       _frames = frames,
        _playbackHold = playbackHold,
-       _stopScrollReport = stopScrollReport,
-       _textureWarmer = textureWarmer,
        _keyboardPort = keyboardPort,
        _surfaces = surfaces,
        _onOutcome = onOutcome,
@@ -393,75 +371,93 @@ final class ComposerSession implements AttachUnderlay {
          correlation: () => ChatCorrelation(chatId: chat.id),
          capabilities: chat.capabilities,
        ) {
-    draftOptions = ChatDraftOptions(
-      linkPreview: linkPreview,
-      composer: composer,
-      mediaPolicy: linkPreviews.mediaPolicy ?? MessageMediaPolicy.platform(),
-      bubbleBuilder: linkPreviews.optionsBubble,
-      policy: linkPreviews.optionsPolicy,
-      correlation: () => ChatCorrelation(chatId: chat.id),
-      clock: linkPreviews.optionsClock,
+    teardowns
+      ..add(linkPreview.dispose)
+      ..add(_formatOffer.dispose)
+      ..add(_busy.dispose)
+      ..add(_editing.dispose)
+      ..add(() => _offerTimer?.cancel());
+    draftOptions = teardowns.own(
+      ChatDraftOptions(
+        linkPreview: linkPreview,
+        composer: composer,
+        mediaPolicy: linkPreviews.mediaPolicy ?? MessageMediaPolicy.platform(),
+        bubbleBuilder: linkPreviews.optionsBubble,
+        policy: linkPreviews.optionsPolicy,
+        correlation: () => ChatCorrelation(chatId: chat.id),
+        clock: linkPreviews.optionsClock,
+      ),
+      (options) => options.dispose(),
     );
-    ImeSampleFeed? feed;
-    StreamSubscription<PanelEvent>? panelEvents;
-    KeyboardPanelDock? dock;
-    ComposerKeyboardIntentHost? keyboardIntent;
-    try {
-      // A screen opened with the keyboard already up has no stream event yet.
-      _imeFeed = feed = ImeSampleFeed(keyboard: keyboardPort, ime: ime);
-      _dock = dock = KeyboardPanelDock(
+    // A surface over the composer (the draft options) states a keyboard
+    // intent through the composer; the slot carries it out.
+    teardowns.own(
+      ComposerKeyboardIntentHost(
+        composer: composer,
+        keyboard: keyboardStrategy,
+        hideKeyboard: _hideKeyboard,
+      ),
+      (host) => host.dispose(),
+    );
+    _dock = teardowns.own(
+      KeyboardPanelDock(
         presentation: presentation,
         keyboard: keyboardStrategy,
         field: ComposerPanelField(composer),
         hideKeyboard: _hideKeyboard,
-      );
-      // A surface over the composer (the draft options) states a keyboard
-      // intent through the composer; the slot carries it out.
-      _keyboardIntent = keyboardIntent = ComposerKeyboardIntentHost(
-        composer: composer,
-        keyboard: keyboardStrategy,
-        hideKeyboard: _hideKeyboard,
-      );
-      _panelEvents = panelEvents = shell.events.listen(_onPanelEvent);
-      shell.autoHideHolds.addListener(_onPanelHolds);
-      _onPanelHolds();
-      shell.search.addListener(_onSearchState);
-      presentation.state.addListener(_onPresentationState);
-      _onPresentationState();
-      composer.text.addListener(_onComposerText);
-      // Before the draft, whose edit may be of a message with a caption.
-      chat.messages?.addMutationListener(_onMessages);
-      if (chat.drafts case final drafts?) _keepDrafts(drafts);
-    } on Object {
-      // The factory frees what it passed in; the rest is this object's.
-      _draftSync?.dispose();
-      chat.messages?.removeMutationListener(_onMessages);
-      feed?.dispose();
-      unawaited(panelEvents?.cancel());
+      ),
+      (dock) => dock.dispose(),
+    );
+    // A screen opened with the keyboard already up has no stream event yet.
+    _imeFeed = teardowns.own(
+      ImeSampleFeed(keyboard: keyboardPort, ime: ime),
+      (feed) => feed.dispose(),
+    );
+    teardowns.own(
+      shell.events.listen(_onPanelEvent),
+      (events) => unawaited(events.cancel()),
+    );
+
+    teardowns.add(() {
       shell.autoHideHolds.removeListener(_onPanelHolds);
-      shell.search.removeListener(_onSearchState);
       _autoHideHold?.release();
-      _backClaim?.pop();
+      _autoHideHold = null;
+    });
+    shell.autoHideHolds.addListener(_onPanelHolds);
+    _onPanelHolds();
+    teardowns.add(() => shell.search.removeListener(_onSearchState));
+    shell.search.addListener(_onSearchState);
+    teardowns.add(() {
       presentation.state.removeListener(_onPresentationState);
-      composer.text.removeListener(_onComposerText);
-      dock?.dispose();
-      keyboardIntent?.dispose();
-      draftOptions.dispose();
-      _editing.dispose();
-      _busy.dispose();
-      _formatOffer.dispose();
-      linkPreview.dispose();
-      rethrow;
+      _backClaim?.pop();
+      _backClaim = null;
+    });
+    presentation.state.addListener(_onPresentationState);
+    _onPresentationState();
+    teardowns.add(() => composer.text.removeListener(_onComposerText));
+    composer.text.addListener(_onComposerText);
+    // Before the draft, whose edit may be of a message with a caption.
+    if (chat.messages case final messages?) {
+      teardowns.add(() => messages.removeMutationListener(_onMessages));
+      messages.addMutationListener(_onMessages);
     }
+    teardowns.add(() => _draftSync?.dispose());
+    if (chat.drafts case final drafts?) _keepDrafts(drafts);
     // While the panel stands in the keyboard's place the composer keeps its
     // focus with no keyboard: a surface opened over the panel (a pack sheet,
     // a dialog from it) leaves that focus to the panel, which gives the
     // keyboard back by its own hand-off.
-    _focusHold = SurfaceKeyboard.holdFocus(
-      () => !_disposed && panelReplacesKeyboard && composer.hasFocus,
+    teardowns.own(
+      SurfaceKeyboard.holdFocus(
+        () => !_disposed && panelReplacesKeyboard && composer.hasFocus,
+      ),
+      (hold) => hold.release(),
     );
   }
 
+  /// All of the above and what the set made around it, freed in the reverse
+  /// of the order it was made.
+  final TeardownStack _teardowns;
   final ComposerDependencies _dependencies;
   final ComposerChat _chat;
   // The chat's commands: what the composer and its panel send, edit and
@@ -525,9 +521,6 @@ final class ComposerSession implements AttachUnderlay {
   /// The panel's pages, search and events.
   final PanelShellController shell;
 
-  // The sticker and GIF pages' availability, with capabilities.
-  final ChatPanelAvailability? _pageAvailability;
-
   /// Where the panel appears.
   final PanelPresentationController presentation;
 
@@ -546,13 +539,6 @@ final class ComposerSession implements AttachUnderlay {
   @override
   ChatPlaybackClaim holdChatPlayback() => _playbackHold.holdChat();
 
-  final SchedulerBakeFrameSource _frames;
-
-  /// Stops reporting the panel's motion to the app's scrolling surfaces.
-  final VoidCallback _stopScrollReport;
-
-  /// Warms the texture pool for the page that plays; null without a pool.
-  final PanelTextureWarmer? _textureWarmer;
   final SoftKeyboardPort _keyboardPort;
   // Where the user is asked before something is cleared or pasted media sent.
   final ChatSurfaces _surfaces;
@@ -568,17 +554,14 @@ final class ComposerSession implements AttachUnderlay {
   final ValueNotifier<ChatFormatOffer?> _formatOffer =
       ValueNotifier<ChatFormatOffer?>(null);
 
-  late final ImeSampleFeed _imeFeed;
-  // The end of the keyboard's motion, which can come with no height of its
+  // Reads too the end of the keyboard's motion, which can come with no height of its
   // own: without it, the last reading stays "animating" and the slot never
   // sees the keyboard at rest, so it neither confirms a hand-off nor
   // remembers the height a cold open needs.
-  late StreamSubscription<PanelEvent> _panelEvents;
+  late final ImeSampleFeed _imeFeed;
   late final KeyboardPanelDock _dock;
-  late final ComposerKeyboardIntentHost _keyboardIntent;
   Timer? _offerTimer;
   ChatDraftSync? _draftSync;
-  late final SurfaceKeyboardHold _focusHold;
 
   // Whether the panel is on screen, as the last presentation state said: it
   // is while the set holds its back claim, which back then takes first. The
@@ -725,7 +708,9 @@ final class ComposerSession implements AttachUnderlay {
   /// ([MessageEditability]): this is the one door every way into edit mode
   /// goes through, so the rule holds for a door added later too.
   void beginEdit(int id, String body, {bool caption = false}) {
-    if (_disposed || !MessageEditability.canEditBody(body)) return;
+    if (_disposed ||
+        !MessageEditability.canEditBody(body, describe: _panel.describe))
+      return;
     final text = ChatBodyMarkdown.decodeForEdit(body);
     composer.restore(
       text,
@@ -911,20 +896,9 @@ final class ComposerSession implements AttachUnderlay {
   /// Withdraws the offer, as when the user swipes the toast away.
   void dismissFormatOffer() => _setOffer(null);
 
-  /// The dialog the composer asks for a link's URL with (`ComposerSpec.linkPrompt`):
-  /// the Create / Edit Link shape, with the clipboard's text offered.
-  ComposerLinkPrompt get linkPrompt => linkPromptOver(_dependencies.clipboard);
-
-  /// [linkPrompt] over [clipboard], for a field that has no input set.
-  static ComposerLinkPrompt linkPromptOver(RichClipboard clipboard) =>
-      (context, currentUrl) => AppNavigator.open(
-        context,
-        () => LinkUrlDialog.show(
-          context,
-          currentUrl: currentUrl,
-          clipboardText: () async => (await clipboard.read())?.plain,
-        ),
-      );
+  /// How the composer asks for a link's URL (`ComposerSpec.linkPrompt`):
+  /// the chat's own question.
+  ComposerLinkPrompt get linkPrompt => _surfaces.askForLink;
 
   /// Takes the system back ahead of the soft keyboard while the selection menu
   /// is open (`ComposerSpec.backPriority`): the menu's claim stacks over the
@@ -1220,11 +1194,11 @@ final class ComposerSession implements AttachUnderlay {
   }
 
   void _editLibrary(LibraryEdit edit) =>
-      unawaited(_onOutcome(_actions.editLibrary(edit)));
+      unawaited(_onOutcome(_actions.library.edit(edit)));
 
   // The panel the edit came from stays up while a removal is asked about.
   void _editPack(LibraryPackEdit edit) {
-    final outcome = _actions.editPack(edit);
+    final outcome = _actions.library.editPack(edit);
     final carried = _onOutcome(outcome);
     if (outcome case ChatActionOutcome$AsksPackRemoval()) {
       final hold = presentation.holdAutoHide();
@@ -1279,7 +1253,7 @@ final class ComposerSession implements AttachUnderlay {
   void _openPack(PackId id) {
     final hold = presentation.holdAutoHide();
     unawaited(
-      _actions.openPack(id).then(_onOutcome).whenComplete(hold.release),
+      _actions.library.openPack(id).then(_onOutcome).whenComplete(hold.release),
     );
   }
 
@@ -1346,40 +1320,6 @@ final class ComposerSession implements AttachUnderlay {
     _draftSync?.dispose();
     _draftSync = null;
     _disposed = true;
-    _focusHold.release();
-    _chat.messages?.removeMutationListener(_onMessages);
-    _backClaim?.pop();
-    _backClaim = null;
-    _imeFeed.dispose();
-    unawaited(_panelEvents.cancel());
-    presentation.state.removeListener(_onPresentationState);
-    _dock.dispose();
-    draftOptions.dispose();
-    _keyboardIntent.dispose();
-    composer.text.removeListener(_onComposerText);
-    _offerTimer?.cancel();
-    shell.autoHideHolds.removeListener(_onPanelHolds);
-    shell.search.removeListener(_onSearchState);
-    _autoHideHold?.release();
-    _autoHideHold = null;
-    insets.dispose();
-    _playbackHold.dispose();
-    presentation.dispose();
-    keyboardStrategy.dispose();
-    popup.dispose();
-    docked.dispose();
-    _textureWarmer?.dispose();
-    _stopScrollReport();
-    _pageAvailability?.dispose();
-    shell.dispose();
-    ime.dispose();
-    _window.dispose();
-    _frames.dispose();
-    composer.dispose();
-    _text.dispose();
-    _editing.dispose();
-    _busy.dispose();
-    _formatOffer.dispose();
-    linkPreview.dispose();
+    _teardowns.dispose();
   }
 }

@@ -20,9 +20,9 @@ import 'package:chat_scroll_view_example/src/feature/chat/model/chat_dependencie
 import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/media_panel_pages.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_link_previews.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/widget/media_panel_pages.dart';
 import 'package:content_model/content_model.dart' show PackId;
 import 'package:flutter/foundation.dart' show Listenable;
 import 'package:flutter/widgets.dart' show EdgeInsets;

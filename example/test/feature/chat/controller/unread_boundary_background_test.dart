@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 const _selfSender = 'Me';
 
-IChatMessage _msg(int i, {bool self = false}) => UserChatMessage(
+IChatMessage _msg(int i, {bool self = false}) => ChatMessage$User(
   id: i,
   sender: self ? _selfSender : 'User',
   createdAt: DateTime(2026),

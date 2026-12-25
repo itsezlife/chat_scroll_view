@@ -10,8 +10,8 @@ import 'package:chat_scroll_view_example/src/backend/supabase/backend_adapter.da
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_client.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_edit.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/outgoing_payload.dart';
+import 'package:chat_scroll_view_example/src/common/model/message_edit.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
 import 'package:content_model/content_model.dart' show MediaItemKind;
 
 /// The user's messages, edits, deletes and read marks on the backend, each
@@ -101,11 +101,10 @@ final class AccountMessages$Supabase implements AccountMessages {
           retryAfter,
         ),
         BackendFailure$Refused(:final slug) => refused(slug),
+        // Something else answered. Asked again it changes nothing, by the
+        // ids the calls carry.
+        BackendFailure$Malformed() => unreachable(null),
       };
-    } on FormatException {
-      // A body that is not the function's: something else answered. Asked
-      // again it changes nothing, by the ids the calls carry.
-      return unreachable(null);
     }
   }
 }

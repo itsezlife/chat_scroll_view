@@ -1,4 +1,4 @@
-import 'package:chat_scroll_view_example/src/feature/composer/data/mention_directory.dart';
+import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show immutable;

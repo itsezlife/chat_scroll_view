@@ -117,31 +117,35 @@ class ChatFoldersPage extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => ControllerScope(
-    () => ChatFoldersController(data: data, commands: commands, writes: writes),
-    child: SettingsPageFrame(
-      title: context.l10n.pageFolders,
-      children: (context) => [
-        StateConsumer<ChatFoldersController, ChatFoldersState>(
-          listener: _onState,
-          child: _FoldersSection(commands: commands),
-        ),
-        if (contactsPage case final contactsPage?)
-          SettingsSection(
-            title: context.l10n.foldersPeopleSection,
-            footer: context.l10n.foldersPeopleHint,
-            rows: [
-              SettingsRow(
-                key: ChatFoldersPage.contactsKey,
-                title: context.l10n.pageContacts,
-                onTap: () =>
-                    unawaited(AppNavigator.push(context, contactsPage())),
-              ),
-            ],
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return ControllerScope(
+      () =>
+          ChatFoldersController(data: data, commands: commands, writes: writes),
+      child: SettingsPageFrame(
+        title: l10n.pageFolders,
+        children: (context) => [
+          StateConsumer<ChatFoldersController, ChatFoldersState>(
+            listener: _onState,
+            child: _FoldersSection(commands: commands),
           ),
-      ],
-    ),
-  );
+          if (contactsPage case final contactsPage?)
+            SettingsSection(
+              title: l10n.foldersPeopleSection,
+              footer: l10n.foldersPeopleHint,
+              rows: [
+                SettingsRow(
+                  key: ChatFoldersPage.contactsKey,
+                  title: l10n.pageContacts,
+                  onTap: () =>
+                      unawaited(AppNavigator.push(context, contactsPage())),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 /// The folders and "Create folder", over the page's
@@ -414,21 +418,22 @@ class _ChatFolderNamePageState extends State<ChatFolderNamePage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final palette = ChromeThemeScope.paletteOf(context);
     final base = ChromeTypography.of(context);
     return SettingsPageFrame(
-      title: context.l10n.pageFolderName,
+      title: l10n.pageFolderName,
       actions: [
         SettingsHeaderTextButton(
           key: ChatFolderNamePage.saveKey,
-          label: context.l10n.actionSave,
+          label: l10n.actionSave,
           onPressed: _valid ? _save : null,
         ),
       ],
       children: (context) => [
         SettingsSection(
-          title: context.l10n.folderNameSection,
-          footer: context.l10n.folderNameLimit(ChatFilter.titleLimit),
+          title: l10n.folderNameSection,
+          footer: l10n.folderNameLimit(ChatFilter.titleLimit),
           rows: [
             Padding(
               padding: const EdgeInsets.symmetric(

@@ -1,6 +1,6 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_data_source.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -82,15 +82,15 @@ void main() {
     late int newest;
 
     setUp(() async {
-      source = await CommentsDataSource.load(tailMedia: DemoMediaMessages.all);
+      source = await CommentsDataSource.load(tailMedia: SeedMediaMessages.all);
       newest = source.newestKnownId!;
     });
 
     tearDown(() => source.dispose());
 
-    UserChatMessage? read(List<IChatMessage> messages, int id) =>
+    ChatMessage$User? read(List<IChatMessage> messages, int id) =>
         switch (messages.where((message) => message.id == id).firstOrNull) {
-          final UserChatMessage message => message,
+          final ChatMessage$User message => message,
           _ => null,
         };
 

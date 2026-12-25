@@ -3,14 +3,15 @@ import 'package:chat_outbox/chat_outbox.dart' as outbox_ids show ChatId;
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatDataSource;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
+import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/model/message_edit.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/unsent_messages.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outbox_row_adapter.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_attachments.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_edit.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/outgoing_payload.dart';
 import 'package:content_model/content_model.dart' show SyncEngine;
 
 /// The app's outbox: one `ChatOutbox` for every chat of the account, over
@@ -31,17 +32,20 @@ final class AppOutbox {
   /// server's clock as the answers of the server taught it, never before
   /// its chat's newest message, and a confirmed row takes the date the
   /// server stored it at. With [positions], a failed message is put back
-  /// where it was after a restart.
+  /// where it was after a restart. [describe] is what the app knows of a
+  /// piece of content, for the chat list's preview of a message on its way.
   AppOutbox({
     required OutboxTransfers transfers,
     required AccountSession session,
     required AccountMessages messages,
+    required DescribeContent describe,
     OutgoingMedia? media,
     OutgoingAppearancePolicy? appearance,
     OutgoingPositionStore? positions,
     OutgoingClock? clock,
   }) : _session = session,
        _messages = messages,
+       unsent = UnsentMessages(describe: describe),
        clock = clock ?? OutgoingClock(),
        media = media ?? OutgoingMedia() {
     outbox = ChatOutbox<OutgoingPayload>(
@@ -69,7 +73,7 @@ final class AppOutbox {
         unsent.note(message);
         _$chats[ChatId.ofOutbox(message.chatId)]?.onStatusChanged(message);
       },
-      localKeyOf: OutgoingMedia.localKeyOf,
+      localKeyOf: OutgoingMediaItem.localKeyOf,
       appearance: appearance,
       positions: positions,
     )..registerSender(_DatedSender(messages.sender, this.clock, _attachments));
@@ -107,7 +111,7 @@ final class AppOutbox {
 
   /// The messages of every chat on their way or failed, for the chat list and
   /// the user's presence.
-  final UnsentMessages unsent = UnsentMessages();
+  final UnsentMessages unsent;
 
   /// The outgoing items' keys and where their pictures come from.
   final OutgoingMedia media;
@@ -128,10 +132,13 @@ final class AppOutbox {
       [];
 
   /// Hears how each pending action ended (the chat list's local changes
-  /// settle by it).
+  /// settle by it). Adding one [listener] twice adds it once.
   void addActionSettledListener(
     void Function(ActionSettlement settlement) listener,
-  ) => _$settledListeners.add(listener);
+  ) {
+    if (_$settledListeners.contains(listener)) return;
+    _$settledListeners.add(listener);
+  }
 
   /// Stops [listener] hearing the actions end.
   void removeActionSettledListener(
@@ -174,7 +181,7 @@ final class AppOutbox {
       actions: actions,
       receipts: _$synced?.receipts ?? _ownReceipts!,
       clock: clock,
-      rows: OutboxRowAdapter$UserChatMessage(session: _session, media: media),
+      rows: OutboxRowAdapter$ChatMessage(session: _session, media: media),
       numbering: _messages.numbering,
       sync: _$synced?.engine,
       delivery: delivery,
@@ -204,6 +211,7 @@ final class AppOutbox {
   Future<void> dispose() async {
     if (_$disposed) return;
     _$disposed = true;
+    _$settledListeners.clear();
     final chats = [..._$chats.values];
     for (final chat in chats) {
       chat.dispose();

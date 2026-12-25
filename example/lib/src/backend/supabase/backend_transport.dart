@@ -3,7 +3,7 @@
 ///
 /// Only the client reads it. Every call answers JSON or throws a
 /// `BackendFailure`; an Edge Function's body that is not JSON is a
-/// [FormatException]. The real one is `BackendTransport$Supabase`; a test
+/// [FormatException], which the client reads as a malformed answer. The real one is `BackendTransport$Supabase`; a test
 /// passes an in-memory server, so its JSON goes through the client's own
 /// decoding.
 abstract interface class BackendTransport {

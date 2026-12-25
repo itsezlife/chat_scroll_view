@@ -3,7 +3,7 @@
 /// of taps.
 ///
 /// **Seam:** `ChatMediaSaves.forViewer` over a [FakeMediaSaver], a real
-/// [ChatProtectionHost] (for the denied report) and a
+/// [ChatProtectionBinding] (for the denied report) and a
 /// [RecordingDiagnostics]; and the same saves behind the pushed
 /// `ChatMediaViewer`, composed as the chat screen composes them, over a
 /// `ContentAssetScope` with a `FakeAssetProducer`.
@@ -14,6 +14,7 @@ import 'dart:async';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_capabilities/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_protection.dart';
@@ -21,7 +22,6 @@ import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_
 import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_strings.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/demo_photos.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
@@ -72,7 +72,7 @@ void main() {
   ChatMediaSaves savesOn(ChatSaveEntries entries, {DateTime Function()? now}) {
     final selection = ChatSelectionController(chatId: 'chat-1');
     addTearDown(selection.dispose);
-    final protection = ChatProtectionHost(
+    final protection = ChatProtectionBinding(
       chatId: const ChatId('chat-1'),
       capabilities: capabilities,
       feedback: feedback,
@@ -219,7 +219,7 @@ void main() {
   group('viewer', () {
     final shown = MediaItem(
       id: const MediaItemId('1.0'),
-      descriptor: DemoPhotos.harbour.descriptor,
+      descriptor: BundledPhotos.harbour.descriptor,
     );
     final more = find.byKey(const ValueKey('mpx-viewer-more'));
     final label = ChatSaveEntries.android.photo.label.text(TestL10n.en);

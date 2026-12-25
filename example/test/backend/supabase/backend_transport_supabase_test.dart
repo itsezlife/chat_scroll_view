@@ -19,7 +19,13 @@ import '../../support/backend_payloads.dart';
 
 typedef _Answer = FutureOr<http.Response> Function(http.Request request);
 
-BackendTransport$Supabase _transport(_Answer answer) {
+// The transport asked, over [answer]. The client reads its JSON in an isolate
+// of its own, whose start alone takes a while on a busy machine: only an
+// [answer] that never comes is given a short [timeout].
+BackendTransport$Supabase _transport(
+  _Answer answer, {
+  Duration timeout = const Duration(seconds: 30),
+}) {
   final client = SupabaseClient(
     'http://backend.test',
     'key',
@@ -31,7 +37,7 @@ BackendTransport$Supabase _transport(_Answer answer) {
     client,
     health: Uri.parse('http://backend.test/auth/v1/health'),
     apiKey: 'key',
-    timeout: const Duration(milliseconds: 100),
+    timeout: timeout,
   );
 }
 
@@ -56,6 +62,10 @@ FutureOr<http.Response> _closed(http.Request request) =>
 
 Future<http.Response> _silent(http.Request request) =>
     Completer<http.Response>().future;
+
+Duration _timeoutOf(_Answer answer) => answer == _silent
+    ? const Duration(milliseconds: 100)
+    : const Duration(seconds: 30);
 
 void main() {
   test('an Edge Function is asked by its name with the body, and answers its '
@@ -118,7 +128,10 @@ void main() {
   for (final (name, answer, failure) in functions) {
     test('an Edge Function: $name', () async {
       await expectLater(
-        _transport(answer).invoke('get_state', const {}),
+        _transport(
+          answer,
+          timeout: _timeoutOf(answer),
+        ).invoke('get_state', const {}),
         throwsA(failure),
       );
     });
@@ -145,7 +158,10 @@ void main() {
   for (final (name, answer, failure) in rpcs) {
     test('an RPC: $name', () async {
       await expectLater(
-        _transport(answer).rpc('pin_chat', const {}),
+        _transport(
+          answer,
+          timeout: _timeoutOf(answer),
+        ).rpc('pin_chat', const {}),
         throwsA(failure),
       );
     });
@@ -165,7 +181,7 @@ void main() {
   for (final (name, answer, failure) in signIns) {
     test('a sign-in: $name', () async {
       await expectLater(
-        _transport(answer).signInAnonymously(),
+        _transport(answer, timeout: _timeoutOf(answer)).signInAnonymously(),
         throwsA(failure),
       );
     });

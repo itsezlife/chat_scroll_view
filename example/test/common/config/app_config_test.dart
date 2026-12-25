@@ -45,6 +45,18 @@ void main() {
     }
   });
 
+  test('one place reads which server the app is on: the initialization', () {
+    final readers = [
+      for (final entry in Directory('lib').listSync(recursive: true))
+        if (entry case File(:final path) when path.endsWith('.dart'))
+          if (RegExp(
+            r'\bAppBackend\b|\bconfig\.backend\b',
+          ).hasMatch(entry.readAsStringSync()))
+            path.split('/').last,
+    ]..sort();
+    expect(readers, ['app_config.dart', 'initialize_dependencies.dart']);
+  });
+
   test('any switch of the lab turns the lab on', () {
     expect(const LabConfig(debugTools: false).enabled, isFalse);
     expect(const LabConfig(debugTools: true).enabled, isTrue);

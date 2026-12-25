@@ -3,19 +3,19 @@ import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:chat_scroll_view_example/src/backend/backend.dart'
     show AccountSession;
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/model/message_edit.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_edit.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/outgoing_payload.dart';
 import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
 import 'package:content_model/content_model.dart' show MediaItem, MediaItemId;
 
 /// The app's message model as a chat's binding builds and changes rows of
-/// it: [UserChatMessage] rows from the user's [OutgoingPayload]s and
+/// it: [ChatMessage$User] rows from the user's [OutgoingPayload]s and
 /// [MessageEdit]s, dated in local time.
-final class OutboxRowAdapter$UserChatMessage
+final class OutboxRowAdapter$ChatMessage
     implements OutboxRowAdapter<OutgoingPayload, MessageEdit> {
   /// Rows sent as [session]'s user, their items' pictures [media]'s.
-  const OutboxRowAdapter$UserChatMessage({
+  const OutboxRowAdapter$ChatMessage({
     required AccountSession session,
     required OutgoingMedia media,
   }) : _session = session,
@@ -29,7 +29,7 @@ final class OutboxRowAdapter$UserChatMessage
     OutgoingMessage message,
     OutgoingPayload payload, {
     required DateTime at,
-  }) => UserChatMessage(
+  }) => ChatMessage$User(
     id: message.position,
     sender: payload.sender,
     senderId: _session.user?.id,
@@ -62,7 +62,7 @@ final class OutboxRowAdapter$UserChatMessage
   IChatMessage undecodableRowOf(
     OutgoingMessage message, {
     required DateTime at,
-  }) => UserChatMessage(
+  }) => ChatMessage$User(
     id: message.position,
     sender: _session.user?.name ?? '',
     senderId: _session.user?.id,
@@ -81,7 +81,7 @@ final class OutboxRowAdapter$UserChatMessage
     required DateTime at,
   }) {
     final payload = sent.payloadAsStored ?? sent.payload;
-    return UserChatMessage(
+    return ChatMessage$User(
       id: sent.position,
       sender: payload.sender,
       senderId: _session.user?.id,
@@ -112,7 +112,7 @@ final class OutboxRowAdapter$UserChatMessage
 
   @override
   MessageEdit? contentOf(IChatMessage row) => switch (row) {
-    UserChatMessage(:final content, :final createdAt, :final updatedAt) =>
+    ChatMessage$User(:final content, :final createdAt, :final updatedAt) =>
       MessageEdit(
         body: content,
         editedAt: updatedAt == createdAt ? null : updatedAt.toUtc(),
@@ -122,12 +122,12 @@ final class OutboxRowAdapter$UserChatMessage
 
   @override
   IChatMessage? showing(IChatMessage row, MessageEdit content) {
-    if (row case final UserChatMessage row) {
+    if (row case final ChatMessage$User row) {
       final updatedAt = content.editedAt?.toLocal() ?? row.createdAt;
       if (row.content == content.body && row.updatedAt == updatedAt) {
         return null;
       }
-      return UserChatMessage(
+      return ChatMessage$User(
         id: row.id,
         sender: row.sender,
         senderId: row.senderId,
@@ -145,19 +145,19 @@ final class OutboxRowAdapter$UserChatMessage
   @override
   DateTime? sentAtOf(OutgoingPayload payload) => payload.sentAt;
 
-  static UserChatMessage _user(IChatMessage row) => switch (row) {
-    final UserChatMessage row => row,
+  static ChatMessage$User _user(IChatMessage row) => switch (row) {
+    final ChatMessage$User row => row,
     _ => throw ArgumentError.value(row, 'row', 'Not a user message'),
   };
 
   // [row] with its body as parsed.
-  static UserChatMessage _copyOf(
-    UserChatMessage row, {
+  static ChatMessage$User _copyOf(
+    ChatMessage$User row, {
     int? id,
     DateTime? createdAt,
     DateTime? updatedAt,
     List<MediaItem>? media,
-  }) => UserChatMessage.preParsed(
+  }) => ChatMessage$User.preParsed(
     id: id ?? row.id,
     sender: row.sender,
     senderId: row.senderId,

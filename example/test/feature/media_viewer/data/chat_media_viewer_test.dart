@@ -11,7 +11,7 @@ library;
 
 import 'dart:async';
 
-import 'package:chat_scroll_view_example/src/feature/packs/data/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
@@ -28,15 +28,15 @@ import 'package:mpx_ui/mpx_ui.dart';
 void main() {
   final photo = MediaItem(
     id: const MediaItemId('7.0'),
-    descriptor: DemoPhotos.harbour.descriptor,
+    descriptor: BundledPhotos.harbour.descriptor,
   );
   final second = MediaItem(
     id: const MediaItemId('7.1'),
-    descriptor: DemoPhotos.meadow.descriptor,
+    descriptor: BundledPhotos.meadow.descriptor,
   );
   final file = MediaItem(
     id: const MediaItemId('7.2'),
-    descriptor: DemoPhotos.cliff.descriptor,
+    descriptor: BundledPhotos.cliff.descriptor,
     kind: MediaItemKind.file,
   );
 

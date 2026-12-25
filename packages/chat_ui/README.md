@@ -76,7 +76,7 @@ ChatListView(
 | `ChatListView` | The rows, moving when the order changes, the archive row, paging near the end, the retry row; taps and long presses go to the controller (a long press on the avatar to the `preview` when one is given), the `actionPolicy` names the saved chat (its avatar is a bookmark on the tokens' saved gradient) and the pin limits, the offset is kept in it, and what plays in the rows pauses while the list scrolls (the content scope clock's `fastScroll` layer). |
 | `ChatListPreview`, `ChatPreviewMenu`, `ChatPreviewAction`, `ChatPreviewHit` | The **chat preview** from the list (`ChatListView.preview`): a long press on a row's leading 60 (the trailing 60 right to left) shows the chat's real screen in a card over the list (the peek core's card), while nothing is selected and no open runs; elsewhere the long press selects. Portrait: the lift keeps the card with its menu (`ChatPreviewMenu.$Android`: read or unread, pin or unpin (none past the folder's pin limit), mute or unmute (not for the saved chat), delete; `$IOS` adds archive), a row closes the card and then hands its action to the host (a pin 100 ms later), a tap on the card opens the chat fully. Landscape: no menu, a pull of 60 opens it, the lift closes it. Opening fully moves the same screen, under one global key, into the route the host pushes with no transition: its state, source and loaded rows stay, and the preview ends there. |
 | `ChatListPreviewLine` | A row's second line in words: the prefix ("Draft", "You", a name), the thumbs, the body (a caption, a media name such as "3 photos" or "🦆 Sticker", the words), and whether it is in the media colour. |
-| `ChatListPreviewSpans` | Draws it: prefix colours, 18 × 18 thumbs (blurred under a spoiler, a play glyph on what plays), inline styles, spoilers masked, inline emoji through the content scope. |
+| `ChatListPreviewText` | Draws it: prefix colours, 18 × 18 thumbs (blurred under a spoiler, a play glyph on what plays), inline styles, spoilers masked, inline emoji through the content scope. |
 | `ChatListMediaWarmup` | Warms the media of the list's first chats' top messages ahead of their rows: each thumb's descriptor told to the pipeline, its picture preloaded at the row thumb's size (`ChatListPreviewText.thumbPreset`), at preload priority, once per top message. `ChatListView` runs one (`warmMedia`, 20 chats). |
 | `ChatListCell` | One row from its parts; `ChatListRowCell` and `ChatListArchiveCell` fill it from a chat and from the archive; `ChatListSelectedCheck` marks a selected chat. |
 | `ChatListCellStyle` | Geometry, type sizes and which parts show; `$Android` for the main list, the archive and pickers, `$AndroidSearch` for results. |
@@ -132,6 +132,37 @@ HeldOpenScope.ready(context);
 
 `HeldOpenPolicy` holds the table. A route mixing in `HeldOpenRoute` but
 pushed another way (a deep link, a restored route) opens at once.
+
+## The message menu
+
+The viewport (`chat_scroll_view`) reports a menu gesture as a
+`ChatMessageMenuRequest`, and `ChatMessageMenu.show` presents rows over the
+message. Between them,
+`MessageMenuPolicy` decides, with no widget, what the menu offers:
+
+```dart
+const policy = MessageMenuPolicy.android();
+final query = MessageMenuQuery(
+  subject: const MessageMenuSubject(hasText: true, editable: true),
+  point: MessageMenuPoint.bubble,
+  writeAccess: capabilities.writeAccess,
+);
+
+if (policy.outcomeOf(MessageMenuGesture.tap, query) ==
+    MessageMenuGestureOutcome.menu) {
+  final answer = policy.answer(query);
+  // answer.entries in order, answer.reactions: draw them as you like.
+}
+```
+
+| Platform | Pick it by |
+| --- | --- |
+| `android()`, `iOS()`, `desktop()` | the app's platform |
+| `web(touch:)` | the input the user drives the browser with now, never the desktop preset |
+
+`answer` with no entries opens no menu. Labels, icons, the rows of a pressed
+media item (`MessageMenuEntry.media` marks their place) and what a chosen
+entry does are the host's.
 
 ## An open chat without its widgets
 

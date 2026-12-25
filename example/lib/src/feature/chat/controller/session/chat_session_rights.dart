@@ -33,7 +33,7 @@ final class ChatSession$Rights {
       (host) => host.dispose(),
     );
     protection = teardowns.own(
-      ChatProtectionHost(
+      ChatProtectionBinding(
         chatId: chat.chatId,
         capabilities: host.capabilities,
         feedback: host.feedback,
@@ -54,7 +54,7 @@ final class ChatSession$Rights {
   /// The chat's protection over the selection: the copy hook, the rows it
   /// takes from the menus and the bar, the desktop selection cleared on a
   /// live change, the capture block.
-  late final ChatProtectionHost protection;
+  late final ChatProtectionBinding protection;
 
   /// The stickers right, which the large-emoji gate and the pack sheets
   /// follow.

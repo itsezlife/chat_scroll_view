@@ -83,8 +83,8 @@ built.
 
 | Area | Decision |
 | ---- | -------- |
-| Three kinds of code | The app's own (`feature/`, `common/`), the servers (`backend/fake/`, `backend/supabase/`), and the lab (`feature/lab/`). The app's own code names no server and no lab type. Only `feature/initialization/` and the lab import a server, and only the initialization imports the lab. `common/` imports no feature. A test reads the features' import lines and has no exceptions |
-| The interfaces | `backend/backend.dart` declares them. It imports some features' models (the outgoing payload, the mention directory, the notification settings), so `backend/` is a folder and not a package. It becomes one once a second real server has held to the interface |
+| Three kinds of code | The app's own (`feature/`, `common/`), the servers (`backend/fake/`, `backend/supabase/`), and the lab (`feature/lab/`). The app's own code names no server and no lab type. Only `feature/initialization/` and the lab import a server, and only the initialization imports the lab. `common/` imports no feature and no server, and a server imports no feature. A test reads the import lines and has no exceptions |
+| The interfaces | `backend/backend.dart` declares them. It imports no feature: what the interfaces speak lies beside them or in `common/`. `backend/` is still a folder and not a package, since `common/` is the app's; it becomes one once a second real server has held to the interface |
 | One backend | `AccountBackend` bundles everything asked of a server: `session`, `sync`, `feed`, `presence`, `history`, `messages`, `commands`, `notifySettings`, `push`, `uploads`, `link`, `chats`, `mentions`. One initialization step reads the build's choice and builds it. What a server cannot do is that member's answer (a refusal, a denial, a null the member documents), never a type test in a feature |
 | One history | Every chat opens through one `ChatHistory` over the backend's `history` and the message cache ([ADR 051](051-local-message-cache.md)) |
 | Opening a chat | `ChatRepository.open` returns an `OpenedChat`: the source, the read mark, the position, the draft. `ChatOpenController` holds the open as a sealed state and keeps what the outbox reports meanwhile |
@@ -108,16 +108,16 @@ built.
 - Every chat's rows now come from the cache, decoded on the UI isolate. That
   has not been measured on a device either.
 
-### Decided, with the code still to change
+### Decided after the review
 
-The maintainer decided these on 2026-12-25. The code changes after the review.
+The maintainer decided these on 2026-12-25. The code follows them.
 
 | Point | Decision |
 | ----- | -------- |
 | The in-process server's row numbers | It stays on `OutboxNumbering.local`. A failed row keeps its place, nothing stored is migrated, and the outbox goes on reading `OutboxHistory` when it restores a chat. The code already does this; the plan to move the server to its own ids is dropped. Under server numbering a failed row goes below later sends ([ADR 048](048-outgoing-messages.md)), so the two servers differ here on purpose |
-| Where `MessageMenuPolicy` lives | In `chat_ui`. It is in the root package today; see the amendment of the same date in [ADR 020](020-package-topology.md) |
-| The fakes lint and the in-process server | The lint takes any `*_fake.dart` for a test fake and flags the app's imports of the in-process server, which is production code of this host. The files of `backend/fake/` lose the suffix, since the folder says it. The types keep `Parent$Fake`, and the lint does not change |
-| The remaining `Demo*` and `Example*` type names | They get role names, each checked for a clash with a package's type first |
+| Where `MessageMenuPolicy` lives | In `chat_ui`, moved from the root package; see the amendment of the same date in [ADR 020](020-package-topology.md) |
+| The fakes lint and the in-process server | The lint takes any `*_fake.dart` for a test fake and flags the app's imports of the in-process server, which is production code of this host. The files of `backend/fake/` have no suffix, since the folder says it. The types keep `Parent$Fake`, and the lint does not change |
+| The remaining `Demo*` and `Example*` type names | They have role names (`ChatServer*`, `SyncChatSeed`, `SeedChatHistory`, `BundledPhotos`, `AppWallpaper`, `ChatWidthThemes`). Where a package had the name already, the app's type says so: `AppMediaLoadingStyle` beside mpx's `MediaLoadingStyle` |
 
 ### Still open
 

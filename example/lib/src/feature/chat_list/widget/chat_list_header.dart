@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
+import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_header_tokens.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
 
@@ -501,9 +502,7 @@ class ChatListSearchField extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = ChromeThemeScope.paletteOf(context);
     final text = palette.onSurface;
-    final fill = text.withValues(
-      alpha: palette.brightness == Brightness.dark ? 0.07 : 0.05,
-    );
+    final fill = ChatListHeaderTokens.fieldFill(palette);
     const radius = BorderRadius.all(
       Radius.circular(ChatListHeaderMetrics.fieldHeight / 2),
     );

@@ -7,7 +7,7 @@ import 'package:chat_ui/chat_ui.dart' show ChatMediaEntry;
 abstract final class ChatMediaEntries {
   /// The entries of [message]; none for a system message.
   static List<ChatMediaEntry> of(IChatMessage message) => switch (message) {
-    UserChatMessage(:final media) when media.isNotEmpty => [
+    ChatMessage$User(:final media) when media.isNotEmpty => [
       for (final item in media)
         ChatMediaEntry(
           messageId: message.id,

@@ -1,8 +1,7 @@
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_commands.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_search.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart'
-    show ChatHeaderAction;
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_header_action.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatHeaderController;
 
 /// What the chat's header shows, as the search and the selection of the open
@@ -32,6 +31,9 @@ final class ChatSession$Header {
 
   /// The header's mode, its selection and the guard on its back.
   late final ChatHeaderController<ChatHeaderAction> controller;
+
+  /// Whether the more-options menu is open: a back closes it first.
+  bool isMenuOpen = false;
 
   void _onSelection() {
     final (:count, :actions) = _commands.selectionActions.value;

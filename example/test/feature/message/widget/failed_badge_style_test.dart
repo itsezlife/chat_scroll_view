@@ -14,8 +14,9 @@ import 'dart:ui' as ui;
 
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_messages_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -218,7 +219,7 @@ void main() {
       final source = GeneratedChatDataSource(messageCount: 0);
       final bound = demo.chat(chat);
       await bound.bind(source).restore();
-      server.script(chat, DemoServerScript.reject);
+      server.script(chat, ChatServerScript.reject);
       final message = bound.sendText('failed')!;
       // The server answers on a timer.
       await tester.pump(const Duration(milliseconds: 50));

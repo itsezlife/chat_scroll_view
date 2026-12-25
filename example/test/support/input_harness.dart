@@ -23,6 +23,8 @@ import 'package:chat_scroll_view_example/src/feature/composer/model/chat_outgoin
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_link_previews.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_bottom_chrome.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/widget/link_url_dialog.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/controller/library_actions.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart';
@@ -32,7 +34,7 @@ import 'package:panel_presentation/panel_presentation.dart';
 import 'package:viewport_scroll/viewport_scroll.dart' show ViewportScrollRouter;
 
 import 'chat_actions_fake.dart';
-import 'fake_soft_keyboard.dart';
+import 'soft_keyboard_port_fake.dart';
 import 'test_composer.dart';
 
 /// One chat's input set and bottom chrome under the app's scopes, as the chat
@@ -48,7 +50,7 @@ final class InputRig {
   final TestComposer dependencies;
 
   /// The soft keyboard.
-  final FakeSoftKeyboard keyboard;
+  final SoftKeyboardPort$Fake keyboard;
 
   /// The chat's selection, which hides the composer on touch and which back clears
   /// before the panel.
@@ -139,7 +141,7 @@ final class InputRig {
     PanelPresentationPolicy? policy,
     ChatSelectionPolicy? selectionPolicy,
     Size size = const Size(400, 800),
-    FakeSoftKeyboard? keyboard,
+    SoftKeyboardPort$Fake? keyboard,
     bool Function()? failSends,
     int? messageLengthLimit = AppConfig.defaultMessageLengthMax,
     Widget? chat,
@@ -156,7 +158,7 @@ final class InputRig {
     final rig =
         InputRig._(
             dependencies,
-            keyboard ?? FakeSoftKeyboard(),
+            keyboard ?? SoftKeyboardPort$Fake(),
             ChatSelectionController(policy: selectionPolicy),
           )
           .._failSends = failSends
@@ -272,6 +274,15 @@ final class _RigActions extends ChatActions$Fake {
   }
 
   @override
+  LibraryActions get library => _RigLibraryActions(rig);
+}
+
+final class _RigLibraryActions extends Fake implements LibraryActions {
+  _RigLibraryActions(this.rig);
+
+  final InputRig rig;
+
+  @override
   Future<ChatActionOutcome> openPack(
     PackId? id, {
     ContentKey? previewEmoji,
@@ -286,14 +297,14 @@ final class _RigActions extends ChatActions$Fake {
   }
 
   @override
-  ChatActionOutcome editLibrary(LibraryEdit edit) => ChatActionOutcome.done(
+  ChatActionOutcome edit(LibraryEdit edit) => ChatActionOutcome.done(
     ChatActionNotice.libraryEdited(
       rig.dependencies.panel.packs.libraryShown.apply(edit),
     ),
   );
 
   @override
-  ChatActionOutcome editPack(LibraryPackEdit edit) => editLibrary(edit);
+  ChatActionOutcome editPack(LibraryPackEdit edit) => this.edit(edit);
 }
 
 /// The questions of the chat, answered by the rig.
@@ -307,6 +318,10 @@ final class _RigSurfaces extends Fake implements ChatSurfaces {
     rig.clearAsked.add(kind);
     return rig.clearAnswer?.future ?? Future.value(true);
   }
+
+  @override
+  Future<String?> askForLink(BuildContext field, String? currentUrl) =>
+      LinkUrlDialog.promptOver(rig.dependencies.clipboard)(field, currentUrl);
 
   @override
   Future<bool> confirmPastedMedia(List<PastedMedia> media) async => true;

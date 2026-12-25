@@ -3,7 +3,7 @@
 /// it starts.
 ///
 /// **Seam:** [ChatMediaSaves] over a [FakeMediaSaver], a real
-/// [ChatProtectionHost] (for the denied report) and a
+/// [ChatProtectionBinding] (for the denied report) and a
 /// [RecordingDiagnostics].
 library;
 
@@ -95,7 +95,7 @@ void main() {
   }) {
     final selection = ChatSelectionController(chatId: 'chat-1');
     addTearDown(selection.dispose);
-    final protection = ChatProtectionHost(
+    final protection = ChatProtectionBinding(
       chatId: const ChatId('chat-1'),
       capabilities: capabilities,
       feedback: feedback,

@@ -6,13 +6,13 @@
 /// owner: a cache filled from another log is dropped.
 ///
 /// **Seam:** `AccountSync` over `SyncSource$Supabase` (over the in-memory
-/// `FakeBackendServer`) and the fake account cache, with the demo outbox;
+/// `BackendServer$Fake`) and the fake account cache, with the demo outbox;
 /// the app's visibility through the test binding's lifecycle.
 library;
 
 import 'package:chat_outbox/chat_outbox.dart' show ChatAction;
 import 'package:chat_outbox/testing.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_messages_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
@@ -21,32 +21,34 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/account_cache_owner.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_backend_server.dart';
+import '../../../support/backend_server_fake.dart';
 
 const _demo = ChatId('backend.1');
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late FakeBackendServer server;
+  late BackendServer$Fake server;
   late SyncSource$Supabase source;
   late FakeSyncStore store;
   late AppOutbox demo;
   late AccountSync sync;
 
   setUp(() async {
-    server = FakeBackendServer();
+    server = BackendServer$Fake();
     source = SyncSource$Supabase(
       client: server.client,
       session: BackendSession(
         client: server.client,
         store: FakeKeyValueStore(),
       ),
+      describe: BundledPacks.describe,
     );
     store = FakeSyncStore();
     demo = AppOutbox(
@@ -57,6 +59,7 @@ void main() {
         session: const AccountSession$Fake(),
         commands: AccountCommands$Supabase(server.client),
       ),
+      describe: BundledPacks.describe,
     );
     // A phone's policy that pauses at once in the background.
     sync = AccountSync(

@@ -141,6 +141,7 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final base = ChromeTypography.of(context).copyWith(
       color: theme.colorScheme.onSurface,
@@ -155,16 +156,14 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          context.l10n.pageLogs,
+          l10n.pageLogs,
           style: base.copyWith(fontSize: 20, fontWeight: FontWeight.w600),
         ),
         actions: [
           ValueListenableBuilder(
             valueListenable: _controller.paused,
             builder: (context, paused, _) => IconButton(
-              tooltip: paused
-                  ? context.l10n.logsResume
-                  : context.l10n.logsPause,
+              tooltip: paused ? l10n.logsResume : l10n.logsPause,
               onPressed: paused ? _showNew : _controller.pause,
               icon: Icon(paused ? Icons.play_arrow : Icons.pause),
             ),
@@ -176,7 +175,7 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
             ]),
             builder: (buttonContext, _) => IconButton(
               key: const ValueKey('journal-export'),
-              tooltip: context.l10n.logsExport,
+              tooltip: l10n.logsExport,
               onPressed:
                   _controller.isExporting ||
                       _controller.snapshot.visible.isEmpty
@@ -219,7 +218,7 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                       child: Text(
-                        context.l10n.logsShowing(
+                        l10n.logsShowing(
                           snapshot.visible.length,
                           snapshot.total,
                         ),

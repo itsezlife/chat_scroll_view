@@ -4,26 +4,27 @@
 ///
 /// **Seam:** `AccountCommands`, the contract over `AccountCommands$Fake`
 /// (a `SyncSource$Fake`) and `AccountCommands$Supabase` (the in-memory
-/// `FakeBackendServer`), read back through each one's `SyncSource`; then the
+/// `BackendServer$Fake`), read back through each one's `SyncSource`; then the
 /// Supabase one's calls.
 library;
 
 import 'package:chat_outbox/chat_outbox.dart' show ChatAction, EditTarget;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_commands_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_commands.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/sync_source_supabase.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../support/fake_backend_server.dart';
+import '../support/backend_server_fake.dart';
 
 /// One backend under the contract: a group and a direct chat whose other
 /// user is not a contact yet, and a switch that cuts the server.
@@ -38,7 +39,7 @@ typedef _Rig = ({
 
 Future<_Rig> _fake() async {
   final server = ChatServer$Fake(peerDelay: Duration.zero);
-  DemoSyncChat chat(ChatId id, ChatKind kind, {UserId? peer}) => DemoSyncChat(
+  SyncChatSeed chat(ChatId id, ChatKind kind, {UserId? peer}) => SyncChatSeed(
     id: id,
     title: id,
     kind: kind,
@@ -55,6 +56,7 @@ Future<_Rig> _fake() async {
     ],
     latency: Duration.zero,
     self: AccountSession$Fake.me,
+    describe: BundledPacks.describe,
   );
   addTearDown(() {
     log.dispose();
@@ -78,10 +80,11 @@ Future<_Rig> _fake() async {
 }
 
 Future<_Rig> _supabase() async {
-  final server = FakeBackendServer();
+  final server = BackendServer$Fake();
   final source = SyncSource$Supabase(
     client: server.client,
     session: BackendSession(client: server.client, store: FakeKeyValueStore()),
+    describe: BundledPacks.describe,
   );
   addTearDown(source.dispose);
   await source.session.userId();
@@ -130,11 +133,11 @@ void main() {
   });
 
   group(r'AccountCommands$Supabase:', () {
-    late FakeBackendServer server;
+    late BackendServer$Fake server;
     late AccountCommands$Supabase commands;
 
     setUp(() async {
-      server = FakeBackendServer();
+      server = BackendServer$Fake();
       await BackendSession(
         client: server.client,
         store: FakeKeyValueStore(),
@@ -158,24 +161,26 @@ void main() {
       );
     });
 
-    test('a read mark is the server\'s own call; a chat of another source is '
-        'not taken', () async {
-      expect(
-        await commands.chatState(
-          const ChatId('backend.1'),
-          const ChatAction.readMark(9),
-        ),
-        _done,
-      );
-      _expectLast(server, 'read_history', {'p_chat_id': 1, 'p_max_id': 9});
-      expect(
-        commands.chatState(
-          const ChatId('ada'),
-          const ChatAction.markUnread(unread: true),
-        ),
-        isNull,
-      );
-    });
+    test(
+      'a read mark goes with the chat\'s messages; a chat of another source is '
+      'not taken',
+      () async {
+        expect(
+          commands.chatState(
+            const ChatId('backend.1'),
+            const ChatAction.readMark(9),
+          ),
+          isNull,
+        );
+        expect(
+          commands.chatState(
+            const ChatId('ada'),
+            const ChatAction.markUnread(unread: true),
+          ),
+          isNull,
+        );
+      },
+    );
 
     test('a mute is sent as its end in Unix seconds, none for unmuted', () {
       final until = DateTime.utc(2026, 12, 25, 12);
@@ -278,7 +283,7 @@ void main() {
 }
 
 void _expectLast(
-  FakeBackendServer server,
+  BackendServer$Fake server,
   String function,
   Map<String, Object?> params,
 ) {

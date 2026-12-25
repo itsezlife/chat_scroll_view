@@ -6,18 +6,41 @@ import 'package:meta/meta.dart';
 
 /// Base type for messages rendered in a [ChatScrollView].
 ///
-/// Sealed so callers can pattern-match on [UserChatMessage] vs
-/// [SystemChatMessage] without a catch-all. Implements [IChatMessage] for the
+/// Sealed so callers can pattern-match on [ChatMessage$User] vs
+/// [ChatMessage$System] without a catch-all. Implements [IChatMessage] for the
 /// scroll engine's id / timestamp contract.
 @immutable
 sealed class ChatMessage implements IChatMessage {
   /// Shared fields for every message leaf — [id], [sender], and timestamps.
-  const ChatMessage({
+  const ChatMessage._({
     required this.id,
     required this.sender,
     required this.updatedAt,
     required this.createdAt,
   });
+
+  /// See [ChatMessage$System].
+  factory ChatMessage.system({
+    required int id,
+    required String sender,
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    required String content,
+  }) = ChatMessage$System;
+
+  /// See [ChatMessage$User].
+  factory ChatMessage.user({
+    required int id,
+    required String sender,
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    required String content,
+    UserId? senderId,
+    bool hasMedia,
+    bool isProtected,
+    List<MediaItem> media,
+    Map<String, Object?> payload,
+  }) = ChatMessage$User;
 
   @override
   final int id;
@@ -37,15 +60,16 @@ sealed class ChatMessage implements IChatMessage {
 ///
 /// Parses [content] into [body] at construction so markdown work stays off the
 /// widget mount / recycle path.
-class SystemChatMessage extends ChatMessage {
+class ChatMessage$System extends ChatMessage {
   /// Creates a system-authored row and parses [content] into [body] once.
-  SystemChatMessage({
+  ChatMessage$System({
     required super.id,
     required super.sender,
     required super.createdAt,
     required super.updatedAt,
     required String content,
-  }) : body = Markdown.fromString(content);
+  }) : body = Markdown.fromString(content),
+       super._();
 
   /// Pre-parsed markdown AST for paint and selection registration.
   final Markdown body;
@@ -60,9 +84,9 @@ class SystemChatMessage extends ChatMessage {
 /// widget mount / recycle path, and classifies it as emoji-only
 /// ([emojiOnly]) in the same place for the same reason: the viewport never
 /// re-detects (`ChatEmojiBody`).
-class UserChatMessage extends ChatMessage {
+class ChatMessage$User extends ChatMessage {
   /// Creates a user-authored row and parses [content] into [body] once.
-  UserChatMessage({
+  ChatMessage$User({
     required super.id,
     required super.sender,
     required super.createdAt,
@@ -77,10 +101,11 @@ class UserChatMessage extends ChatMessage {
        emojiOnly = _emojiOnlyOf(content),
        media = List.unmodifiable(media),
        payload = Map.unmodifiable(payload),
-       hasMedia = hasMedia || _carriesMedia(media, payload);
+       hasMedia = hasMedia || _carriesMedia(media, payload),
+       super._();
 
   /// Already-parsed [body] — host cache, isolate batch, or future entities bridge.
-  UserChatMessage.preParsed({
+  ChatMessage$User.preParsed({
     required super.id,
     required super.sender,
     required super.createdAt,
@@ -94,7 +119,8 @@ class UserChatMessage extends ChatMessage {
   }) : emojiOnly = _emojiOnlyOf(body.markdown),
        media = List.unmodifiable(media),
        payload = Map.unmodifiable(payload),
-       hasMedia = hasMedia || _carriesMedia(media, payload);
+       hasMedia = hasMedia || _carriesMedia(media, payload),
+       super._();
 
   /// Who wrote the message, as its server knows them; null where the server
   /// does not say (an imported message, a row the device kept before ids).
@@ -168,15 +194,15 @@ class UserChatMessage extends ChatMessage {
 extension ChatMessageExtension on IChatMessage {
   /// The content of the message.
   String? get text => switch (this) {
-    UserChatMessage(:final content) => content,
-    SystemChatMessage(:final content) => content,
+    ChatMessage$User(:final content) => content,
+    ChatMessage$System(:final content) => content,
     _ => null,
   };
 
-  /// Who wrote the message ([UserChatMessage.senderId]); null for nobody
+  /// Who wrote the message ([ChatMessage$User.senderId]); null for nobody
   /// known.
   UserId? get senderId => switch (this) {
-    UserChatMessage(:final senderId) => senderId,
+    ChatMessage$User(:final senderId) => senderId,
     _ => null,
   };
 
@@ -188,33 +214,33 @@ extension ChatMessageExtension on IChatMessage {
 
   /// The emoji of the message when its text is nothing but emoji, else null.
   EmojiOnly? get emojiOnly => switch (this) {
-    UserChatMessage(:final emojiOnly) => emojiOnly,
+    ChatMessage$User(:final emojiOnly) => emojiOnly,
     _ => null,
   };
 
   /// Whether the message carries media (a link preview included).
   bool get hasMedia => switch (this) {
-    UserChatMessage(:final hasMedia) => hasMedia,
+    ChatMessage$User(:final hasMedia) => hasMedia,
     _ => false,
   };
 
-  /// Whether the message itself is protected ([UserChatMessage.isProtected]).
+  /// Whether the message itself is protected ([ChatMessage$User.isProtected]).
   bool get isProtected => switch (this) {
-    UserChatMessage(:final isProtected) => isProtected,
+    ChatMessage$User(:final isProtected) => isProtected,
     _ => false,
   };
 
-  /// The message's media items ([UserChatMessage.media]); none for any other
+  /// The message's media items ([ChatMessage$User.media]); none for any other
   /// message.
   List<MediaItem> get media => switch (this) {
-    UserChatMessage(:final media) => media,
+    ChatMessage$User(:final media) => media,
     _ => const [],
   };
 
   /// Pre-parsed markdown body when this is a [ChatMessage] leaf; otherwise null.
   Markdown? get markdownBody => switch (this) {
-    UserChatMessage(:final body) => body,
-    SystemChatMessage(:final body) => body,
+    ChatMessage$User(:final body) => body,
+    ChatMessage$System(:final body) => body,
     _ => null,
   };
 }

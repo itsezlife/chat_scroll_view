@@ -1,16 +1,19 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/content/video_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_editability.dart';
-import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_action_id.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_catalog.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_media.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_media.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_pointer_row.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_row.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_strip_enter.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/video_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
+import 'package:chat_ui/chat_ui.dart'
+    show MessageMenuContent, MessageMenuEntry, MessageMenuPolicy;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/gestures.dart';
@@ -20,12 +23,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart' show MediaItemAction;
 
 import '../../../support/chat_actions_fake.dart';
+import '../../../support/menu_surfaces.dart';
 import '../../../support/test_l10n.dart';
 
 class _OneMessageSource extends ChatDataSource {
   _OneMessageSource({String content = 'hello'}) {
     upsertMessages(<IChatMessage>[
-      UserChatMessage(
+      ChatMessage$User(
         id: 1,
         sender: 'User',
         createdAt: DateTime(2026),
@@ -85,6 +89,7 @@ void main() {
       selection: selection,
       actions: ChatActions$Fake(),
       onOutcome: (_) {},
+      surfaces: MenuSurfaces(),
     );
     const shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.all(Radius.circular(18)),
@@ -143,11 +148,15 @@ void main() {
         selection: selection,
         actions: ChatActions$Fake(
           editable: (id) => switch (dataSource.getMessage(id)) {
-            final message? => MessageEditability.canEdit(message),
+            final message? => MessageEditability.canEdit(
+              message,
+              describe: BundledPacks.describe,
+            ),
             null => false,
           },
         ),
         onOutcome: (_) {},
+        surfaces: MenuSurfaces(),
       );
       await tester.pumpWidget(
         ChromeThemeScope(
@@ -358,6 +367,7 @@ void main() {
         selection: selection,
         actions: ChatActions$Fake(),
         onOutcome: (_) {},
+        surfaces: MenuSurfaces(),
       );
       await tester.pumpWidget(
         ChromeThemeScope(
@@ -548,6 +558,7 @@ void main() {
       policy: (_) => const MessageMenuPolicy.desktop(),
       // The card alone at the pointer: no reaction row above it.
       reactions: const [],
+      surfaces: MenuSurfaces(),
     );
     const click = Offset(300, 200);
     await tester.pumpWidget(
@@ -605,6 +616,7 @@ void main() {
         selection: selection,
         actions: ChatActions$Fake(),
         onOutcome: (_) {},
+        surfaces: MenuSurfaces(),
       );
       Future<void> openAt(ChatMessageMenuPointState pointState) async {
         await tester.pumpWidget(
@@ -674,6 +686,7 @@ void main() {
 
         // The card alone at the pointer: no reaction row above it.
         reactions: const [],
+        surfaces: MenuSurfaces(),
       );
       const click = Offset(300, 200);
       await tester.pumpWidget(
@@ -770,6 +783,7 @@ void main() {
         selection: selection,
         actions: ChatActions$Fake(),
         onOutcome: (_) {},
+        surfaces: MenuSurfaces(),
       );
       await tester.pumpWidget(
         ChromeThemeScope(

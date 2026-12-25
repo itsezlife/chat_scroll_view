@@ -501,9 +501,9 @@ abstract final class ChromeStringsL10n {
       onlineLabel: l10n.presenceOnlineLabel,
       lastSeenPrivacyTitle: l10n.presenceLastSeenPrivacyTitle,
       lastSeenPrivacyQuestion: l10n.presenceLastSeenPrivacyQuestion,
-      lastSeenEverybody: l10n.presenceLastSeenEverybody,
+      lastSeenEverybody: l10n.presenceLastSeenAudience('everybody'),
       lastSeenMyContacts: l10n.presenceLastSeenMyContacts,
-      lastSeenNobody: l10n.presenceLastSeenNobody,
+      lastSeenNobody: l10n.presenceLastSeenAudience('nobody'),
       lastSeenPrivacyInfo: l10n.presenceLastSeenPrivacyInfo,
     ),
     notification: NotificationStrings(

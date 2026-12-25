@@ -1,8 +1,9 @@
 import 'dart:ui' show AppLifecycleState;
 
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
-import 'package:chat_scroll_view_example/src/backend/fake/account_messages_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
@@ -15,7 +16,7 @@ import 'package:mpx_transfer/testing.dart';
 
 import '../../../support/test_outbox.dart';
 
-/// The fake server's held answer (`DemoServerScript.holdAnswer`) over the
+/// The fake server's held answer (`ChatServerScript.holdAnswer`) over the
 /// real transfer engine: the send's publish call stays out for the hold,
 /// and the OS envelope stays with it, as a device check of the background
 /// envelope needs.
@@ -76,7 +77,7 @@ void main() {
       id <= (source.newestKnownId ?? -1) + 4;
       id++
     )
-      if (source.getMessage(id) case UserChatMessage(
+      if (source.getMessage(id) case ChatMessage$User(
         :final content,
       ) when content == text)
         id,
@@ -86,7 +87,7 @@ void main() {
     'the publish call stays out for the hold, and the envelope with it',
     () async {
       final bound = await openChat();
-      server.script(chat, DemoServerScript.holdAnswer);
+      server.script(chat, ChatServerScript.holdAnswer);
 
       final message = bound.sendText('one')!;
       await pumpEventQueue();
@@ -111,7 +112,7 @@ void main() {
   test('a network cut during the hold loses the answer: the envelope stays '
       'until the network is back, and the message is stored once', () async {
     final bound = await openChat();
-    server.script(chat, DemoServerScript.holdAnswer);
+    server.script(chat, ChatServerScript.holdAnswer);
 
     final message = bound.sendText('one')!;
     await pumpEventQueue();
@@ -143,7 +144,7 @@ void main() {
       'once; the late accept leaves no row and no duplicate, and the '
       "server's copy is deleted", () async {
     final bound = await openChat();
-    server.script(chat, DemoServerScript.holdAnswer);
+    server.script(chat, ChatServerScript.holdAnswer);
 
     final message = bound.sendText('held')!;
     await pumpEventQueue();

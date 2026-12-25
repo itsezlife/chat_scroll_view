@@ -1,3 +1,4 @@
+import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_history.dart';
@@ -64,6 +65,18 @@ void main() {
             'chat_not_found',
           ),
         ),
+      );
+    });
+
+    test('a chat whose answer has a field of another type is not reached: the '
+        'copy kept serves it', () async {
+      await expectLater(
+        () => _connect(
+          (_, _) async => {
+            'chat': {'last_message': 'words'},
+          },
+        ),
+        throwsA(isA<ChatHistoryUnreachable>()),
       );
     });
 
@@ -156,7 +169,7 @@ void main() {
         [true, false, true, false],
       );
       expect([for (final m in messages) m.isFrom(null)], everyElement(isFalse));
-      expect((messages.last as UserChatMessage).senderId, const UserId(2));
+      expect((messages.last as ChatMessage$User).senderId, const UserId(2));
     });
 
     test('terminal oldest boundary sets reachedOldest', () async {

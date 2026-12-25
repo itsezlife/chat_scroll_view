@@ -2,8 +2,7 @@ import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/app_transfers.dart';
-import 'package:flutter/foundation.dart' show ValueNotifier, immutable;
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:mpx_library/mpx_library.dart' show MediaSaver;
 import 'package:mpx_transfer/mpx_transfer.dart' show Transfers;
 
@@ -18,8 +17,6 @@ final class LabDependencies {
     required this.journal,
     required this.saver,
     required this.transfers,
-    required this.networkCut,
-    required this.serverSilent,
   });
 
   /// What the build was configured with.
@@ -40,11 +37,4 @@ final class LabDependencies {
   /// The transfer engine the outbox's jobs run in; null when the
   /// environment gave the outbox a fake.
   final Transfers? transfers;
-
-  /// Cuts the network of the connection, the server and the engine.
-  final NetworkCut networkCut;
-
-  /// Stops the in-process server answering while the device keeps its
-  /// network.
-  final ValueNotifier<bool> serverSilent;
 }

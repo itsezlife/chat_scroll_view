@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/data/placed_rows.dart';
+import 'package:chat_scroll_view_example/src/common/model/placed_rows.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatMessageArchive;
 
 /// In-memory [ChatDataSource] that synthesizes messages on demand.
@@ -133,14 +133,14 @@ class GeneratedChatDataSource extends ChatDataSource
   /// Stores [content] as given: it is the body the composer sent.
   /// [payload] is the rest of what it sent (its link preview and
   /// `invertMedia`), kept as a received message carries it.
-  UserChatMessage sendMessage({
+  ChatMessage$User sendMessage({
     required String sender,
     required String content,
     Map<String, Object?> payload = const {},
   }) {
     final id = nextInsertId;
     final now = DateTime.now();
-    final message = UserChatMessage(
+    final message = ChatMessage$User(
       id: id,
       sender: sender,
       senderId: AccountSession$Fake.idOf(sender),
@@ -157,9 +157,9 @@ class GeneratedChatDataSource extends ChatDataSource
   ///
   /// Stores [newContent] as given, like [sendMessage]; the message keeps its
   /// media and payload.
-  void editMessage(UserChatMessage message, String newContent) {
+  void editMessage(ChatMessage$User message, String newContent) {
     updateMessage(
-      UserChatMessage(
+      ChatMessage$User(
         id: message.id,
         sender: message.sender,
         senderId: message.senderId,

@@ -30,6 +30,7 @@ import 'package:http_bytes_cache/http_bytes_cache.dart';
 import 'package:listen/listen.dart' as listen;
 
 import '../../../support/chat_actions_fake.dart';
+import '../../../support/menu_surfaces.dart';
 
 enum _Op implements DiagnosticOp { shown, failed }
 
@@ -481,6 +482,7 @@ void main() {
           actions: ChatActions$Fake(),
           onOutcome: (_) {},
           onLogs: onMessageLogs,
+          surfaces: MenuSurfaces(),
         );
         await tester.pumpWidget(
           ChromeThemeScope(
@@ -528,7 +530,7 @@ void main() {
 class _OneMessageSource extends ChatDataSource {
   _OneMessageSource() {
     upsertMessages(<IChatMessage>[
-      UserChatMessage(
+      ChatMessage$User(
         id: 1,
         sender: 'User',
         createdAt: DateTime(2026),

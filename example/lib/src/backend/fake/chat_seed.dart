@@ -1,11 +1,11 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
-import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_assets.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_history.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_chat_history.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
 
 /// The history one chat of the in-process server starts with: the messages
 /// `0..count-1`, the same ones at every read. What the user deletes and edits
@@ -28,7 +28,7 @@ final class ChatSeed$Comments implements ChatSeed {
     CommentsAssets assets, {
     required DateTime at,
     List<String> bodies = const [],
-    List<DemoMediaMessage> media = const [],
+    List<SeedMediaMessage> media = const [],
     List<String> closing = const [],
     String? closingSender,
   }) => ChatSeed$Comments._(
@@ -46,12 +46,12 @@ final class ChatSeed$Comments implements ChatSeed {
 
   /// The seed of a chat of the list: [history] over the comments of [assets]
   /// and [media] after them; a history of the user's own
-  /// ([DemoChatHistory.ownBy]) has no comments, and every message is theirs.
+  /// ([SeedChatHistory.ownBy]) has no comments, and every message is theirs.
   factory ChatSeed$Comments.of(
     CommentsAssets assets,
-    DemoChatHistory history, {
+    SeedChatHistory history, {
     required DateTime at,
-    List<DemoMediaMessage> media = const [],
+    List<SeedMediaMessage> media = const [],
   }) => switch (history.ownBy) {
     final user? => ChatSeed$Comments._(
       null,
@@ -105,19 +105,20 @@ final class ChatSeed$Comments implements ChatSeed {
     required int from,
     required List<String> senders,
     required DateTime at,
-    required List<DemoMediaMessage> media,
+    required List<SeedMediaMessage> media,
     required List<String> closing,
     required String? closingSender,
     List<String> bodies = const [],
   }) {
-    UserChatMessage text(int id, String sender, String body) => UserChatMessage(
-      id: id,
-      sender: sender,
-      senderId: AccountSession$Fake.idOf(sender),
-      createdAt: at,
-      updatedAt: at,
-      content: ChatBodyMarkdown.received(body),
-    );
+    ChatMessage$User text(int id, String sender, String body) =>
+        ChatMessage$User(
+          id: id,
+          sender: sender,
+          senderId: AccountSession$Fake.idOf(sender),
+          createdAt: at,
+          updatedAt: at,
+          content: ChatBodyMarkdown.received(body),
+        );
     final mediaFrom = from + bodies.length;
     final closingFrom = mediaFrom + media.length;
     return [

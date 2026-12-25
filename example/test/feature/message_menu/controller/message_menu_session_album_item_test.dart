@@ -7,10 +7,10 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/demo_photos.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
@@ -19,21 +19,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 
 import '../../../support/chat_actions_fake.dart';
+import '../../../support/menu_surfaces.dart';
 
 final _photo = MediaItem(
   id: const MediaItemId('1.0'),
-  descriptor: DemoPhotos.harbour.descriptor,
+  descriptor: BundledPhotos.harbour.descriptor,
 );
 final _video = MediaItem(
   id: const MediaItemId('1.1'),
-  descriptor: DemoPhotos.meadow.descriptor,
+  descriptor: BundledPhotos.meadow.descriptor,
   kind: MediaItemKind.video,
 );
 
 class _Source extends ChatDataSource {
   _Source() {
     upsertMessages(<IChatMessage>[
-      UserChatMessage(
+      ChatMessage$User(
         id: 1,
         sender: 'User',
         createdAt: DateTime(2026),
@@ -81,6 +82,7 @@ void main() {
       dataSource: source,
       actions: actions,
       onOutcome: (_) {},
+      surfaces: MenuSurfaces(),
     );
   });
 
@@ -127,7 +129,7 @@ void main() {
 
   for (final (platform, request, label, expected) in [
     (TargetPlatform.macOS, _on(_photo), 'Delete', 'delete 1 item:1.0'),
-    (TargetPlatform.macOS, _on(_photo), 'Forward', 'forward 1 item:1.0'),
+    (TargetPlatform.macOS, _on(_photo), 'Forward', 'forward 1'),
     (TargetPlatform.macOS, _on(null), 'Delete', 'delete 1'),
     (
       TargetPlatform.android,
@@ -139,7 +141,7 @@ void main() {
       TargetPlatform.android,
       _on(_video, part: MediaPart.options),
       'Forward',
-      'forward 1 item:1.1',
+      'forward 1',
     ),
     (TargetPlatform.android, _on(null), 'Delete', 'delete 1'),
     (TargetPlatform.android, _on(null), 'Forward', 'forward 1'),

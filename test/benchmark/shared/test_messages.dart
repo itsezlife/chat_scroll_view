@@ -76,7 +76,7 @@ List<IChatMessage> generateMessages(int count) {
     }
 
     messages.add(
-      UserChatMessage(
+      ChatMessage$User(
         id: i,
         sender: 'User',
         createdAt: time,

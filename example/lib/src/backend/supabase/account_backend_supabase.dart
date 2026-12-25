@@ -1,4 +1,6 @@
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
+import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
+import 'package:chat_scroll_view_example/src/backend/push_devices.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_chats_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_messages_supabase.dart';
@@ -12,8 +14,7 @@ import 'package:chat_scroll_view_example/src/backend/supabase/presence_source_su
 import 'package:chat_scroll_view_example/src/backend/supabase/push_registry_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/sync_source_supabase.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/data/mention_directory.dart';
-import 'package:chat_scroll_view_example/src/feature/notifications/data/push_devices.dart';
+import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:mpx_transfer/mpx_transfer.dart' show UploadTransport;
@@ -27,13 +28,15 @@ final class AccountBackend$Supabase implements AccountBackend {
   /// [monitor] is the app's connection status, on which the backend has a
   /// link of its own. [startChatId] is the chat opened where none is named.
   /// [uploads] stands in for the backend's storage, which takes no media
-  /// yet.
+  /// yet. [describe] is what the app knows of a piece of content, for the
+  /// chat list's previews.
   factory AccountBackend$Supabase(
     SupabaseProject project, {
     required ConnectionMonitor monitor,
     required KeyValueStore store,
     required int startChatId,
     required UploadTransport uploads,
+    required DescribeContent describe,
   }) {
     // Read from its calls' answers: a network the device reports that
     // carries nothing reads connecting at the first call it leaves
@@ -53,7 +56,11 @@ final class AccountBackend$Supabase implements AccountBackend {
     final commands = AccountCommands$Supabase(client);
     return AccountBackend$Supabase._(
       session: session,
-      sync: SyncSource$Supabase(client: client, session: joined),
+      sync: SyncSource$Supabase(
+        client: client,
+        session: joined,
+        describe: describe,
+      ),
       presence: PresenceSource$Supabase(client: client, session: joined),
       history: ChatHistoryRemote$Supabase(client, session: session),
       messages: AccountMessages$Supabase(

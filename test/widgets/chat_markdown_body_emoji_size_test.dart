@@ -37,7 +37,7 @@ const _lineHeight = 1.35;
 class _LoadedSource extends ChatDataSource {
   _LoadedSource() {
     upsertMessages([
-      UserChatMessage(
+      ChatMessage$User(
         id: 1,
         sender: 'User',
         createdAt: DateTime(2026),

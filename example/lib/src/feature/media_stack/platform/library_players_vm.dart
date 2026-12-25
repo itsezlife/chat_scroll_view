@@ -1,7 +1,7 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view_example/src/feature/media_stack/data/bundled_video_sources.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/capture_media.dart';
-import 'package:chat_scroll_view_example/src/feature/media_stack/data/demo_video_sources.dart';
 import 'package:http_bytes_cache/http_bytes_cache.dart';
 import 'package:http_bytes_cache/native_reader.dart';
 import 'package:mpx_core/mpx_core.dart' show MediaKey;
@@ -16,7 +16,7 @@ _LibraryPlayers? _$made;
 /// chat's: a library key plays its file in place
 /// (`LibraryPlayerSources.of`), a capture's local key its ranged resource in
 /// [captures] (the capture cache's store, read natively), a chat clip of the
-/// demo's bundle its copied file ([DemoVideoSources]); every other key has no
+/// demo's bundle its copied file ([BundledVideoSources]); every other key has no
 /// source. [route] wraps that answer for keys a host aliases (an outgoing
 /// item's key plays as its source). Null where
 /// the native reader the backend is built over is not built. One per
@@ -35,7 +35,7 @@ PlayerPool? $libraryPlayers(
   final owned = captures == null ? MemoryBytesCache() : null;
   final ranged = RangedBytes(store: captures ?? owned!, client: client);
   final readers = NativeRangedReaders(ranged);
-  final chatVideos = DemoVideoSources();
+  final chatVideos = BundledVideoSources();
   FutureOr<List<PlayerSource>> sourcesOf(MediaKey key) {
     if (LibraryFetcher.handles(key)) {
       return LibraryPlayerSources.of(library, key);

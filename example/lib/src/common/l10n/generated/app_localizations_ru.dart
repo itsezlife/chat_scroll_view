@@ -1677,13 +1677,16 @@ class AppLocalizationsRu extends AppLocalizations {
       'Кто видит время моего последнего входа?';
 
   @override
-  String get presenceLastSeenEverybody => 'Все';
+  String presenceLastSeenAudience(String who) {
+    String _temp0 = intl.Intl.selectLogic(who, {
+      'nobody': 'Никто',
+      'other': 'Все',
+    });
+    return '$_temp0';
+  }
 
   @override
   String get presenceLastSeenMyContacts => 'Мои контакты';
-
-  @override
-  String get presenceLastSeenNobody => 'Никто';
 
   @override
   String get presenceLastSeenPrivacyInfo =>
@@ -2114,13 +2117,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get notificationPromptLater => 'Позже';
 
   @override
-  String get deliverySending => 'Отправляется';
-
-  @override
-  String get deliverySent => 'Отправлено';
-
-  @override
-  String get deliveryNotSent => 'Не отправлено';
+  String deliveryStatus(String glyph) {
+    String _temp0 = intl.Intl.selectLogic(glyph, {
+      'sending': 'Отправляется',
+      'notSent': 'Не отправлено',
+      'other': 'Отправлено',
+    });
+    return '$_temp0';
+  }
 
   @override
   String get deliveryRetry => 'Повторить';

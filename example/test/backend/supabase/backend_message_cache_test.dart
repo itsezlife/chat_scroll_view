@@ -8,8 +8,8 @@ import 'package:chat_scroll_view_example/src/backend/supabase/backend_client.dar
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/message_changes_source_supabase.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/storage/chat_message_cache_codec.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_history.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/data/chat_message_cache_codec.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -53,7 +53,7 @@ void main() {
       expect(offline.reachedNewest, isTrue);
       final tail = await offline.fetchRange(fromId: 64, toId: 127);
       expect(tail.map((m) => m.id), [for (var id = 64; id <= 70; id++) id]);
-      expect((tail.last as UserChatMessage).content, 'message 70');
+      expect((tail.last as ChatMessage$User).content, 'message 70');
       final window = await offline.openWindow(46, 94);
       expect(window.map((m) => m.id).first, 46);
       expect(window.map((m) => m.id).last, 70);
@@ -89,7 +89,7 @@ void main() {
       final refetched = await reopened.fetchRange(fromId: 64, toId: 127);
       expect(
         refetched
-            .whereType<UserChatMessage>()
+            .whereType<ChatMessage$User>()
             .firstWhere((m) => m.id == 65)
             .content,
         'edited while away',
@@ -140,7 +140,7 @@ void main() {
       expect(refetched.map((m) => m.id), isNot(contains(66)));
       expect(
         refetched
-            .whereType<UserChatMessage>()
+            .whereType<ChatMessage$User>()
             .firstWhere((m) => m.id == 65)
             .content,
         'edited',
@@ -183,7 +183,7 @@ void main() {
         SyncUpdate.newMessage(
           source.chat,
           const ChatMessageCacheCodec().encode(
-            UserChatMessage(
+            ChatMessage$User(
               id: 71,
               sender: 'user2',
               createdAt: DateTime.utc(2026),
@@ -231,7 +231,7 @@ void main() {
 
     Future<Map<int, String>> cached() async => {
       for (final row in (await cache.read(chat, 0, 127)).messages)
-        row.id: (const ChatMessageCacheCodec().decode(row) as UserChatMessage)
+        row.id: (const ChatMessageCacheCodec().decode(row) as ChatMessage$User)
             .content,
     };
 
@@ -276,7 +276,7 @@ void main() {
       expect(shown.map((m) => m.id), isNot(contains(66)));
       expect(
         shown
-            .whereType<UserChatMessage>()
+            .whereType<ChatMessage$User>()
             .firstWhere((m) => m.id == 65)
             .content,
         'edited',
@@ -352,7 +352,7 @@ void main() {
     final time = DateTime.utc(2026, 3, 4, 5, 6, 7, 8, 9);
 
     test('round-trips a user message with its payload and protection', () {
-      final message = UserChatMessage(
+      final message = ChatMessage$User(
         id: 4,
         sender: 'ada',
         senderId: const UserId(12),
@@ -363,7 +363,7 @@ void main() {
         payload: const {'invertMedia': true},
       );
 
-      final back = codec.decode(codec.encode(message)) as UserChatMessage;
+      final back = codec.decode(codec.encode(message)) as ChatMessage$User;
 
       expect(back.id, 4);
       expect(back.sender, 'ada');
@@ -385,7 +385,7 @@ void main() {
         body: '{"v":2,"kind":"user","content":"old"}',
       );
 
-      final back = codec.decode(row) as UserChatMessage;
+      final back = codec.decode(row) as ChatMessage$User;
 
       expect(back.content, 'old');
       expect(back.senderId, isNull);
@@ -409,7 +409,7 @@ void main() {
     test('round-trips a system message', () {
       final back = codec.decode(
         codec.encode(
-          SystemChatMessage(
+          ChatMessage$System(
             id: 1,
             sender: 'system',
             createdAt: time,
@@ -419,8 +419,8 @@ void main() {
         ),
       );
 
-      expect(back, isA<SystemChatMessage>());
-      expect((back as SystemChatMessage).content, 'joined');
+      expect(back, isA<ChatMessage$System>());
+      expect((back as ChatMessage$System).content, 'joined');
     });
 
     MediaItem photo(String id, {bool spoiler = false}) => MediaItem(
@@ -462,7 +462,7 @@ void main() {
           ),
         ),
       ];
-      final message = UserChatMessage(
+      final message = ChatMessage$User(
         id: 9,
         sender: 'ada',
         createdAt: time,
@@ -472,7 +472,7 @@ void main() {
       );
 
       final row = codec.encode(message);
-      final back = codec.decode(row) as UserChatMessage;
+      final back = codec.decode(row) as ChatMessage$User;
 
       expect((jsonDecode(row.body) as Map)['v'], ChatMessageCacheCodec.version);
       expect(back.media, media);
@@ -492,7 +492,7 @@ void main() {
                       '{"v":1,"kind":"user","content":"old","protected":true}',
                 ),
               )
-              as UserChatMessage;
+              as ChatMessage$User;
 
       expect(back.content, 'old');
       expect(back.isProtected, isTrue);
@@ -501,7 +501,7 @@ void main() {
 
     test('a chunk with an album is served from the cache offline', () async {
       final cache = FakeMessageCache();
-      final album = UserChatMessage(
+      final album = ChatMessage$User(
         id: 5,
         sender: 'ada',
         createdAt: time,
@@ -511,7 +511,7 @@ void main() {
       );
       final online = _AlbumSource({
         5: album,
-        6: UserChatMessage(
+        6: ChatMessage$User(
           id: 6,
           sender: 'bob',
           createdAt: time,
@@ -529,7 +529,7 @@ void main() {
       final served = await offline.fetchRange(fromId: 0, toId: 63);
 
       expect(served.map((m) => m.id), [5, 6]);
-      expect((served.first as UserChatMessage).media, album.media);
+      expect((served.first as ChatMessage$User).media, album.media);
     });
 
     test('names the field of a body it cannot read', () {

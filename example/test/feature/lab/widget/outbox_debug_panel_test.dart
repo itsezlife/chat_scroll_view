@@ -1,15 +1,16 @@
 import 'package:chat_outbox/testing.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_messages_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/upload_transport.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_view.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/widget/diagnostics_page.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/outbox_debug_actions.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/widget/demo_server_script_sheet.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_server_script_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/outbox_debug_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
@@ -31,11 +32,11 @@ void main() {
   late ChatServer$Fake server;
   late AppOutbox demo;
   late OutboxChat bound;
-  late _FakeEngine engine;
+  late _TransferDebugHooks$Fake engine;
   late int exits;
   late OutboxDebugActions actions;
   late DiagnosticsJournal journal;
-  late DemoUploadTransport transport;
+  late UploadTransport$Fake transport;
 
   setUp(() {
     diagnostics = RecordingDiagnostics.install();
@@ -45,11 +46,11 @@ void main() {
       server: server,
       latency: AccountMessages$Fake.defaultLatency,
     );
-    engine = _FakeEngine();
+    engine = _TransferDebugHooks$Fake();
     exits = 0;
     actions = OutboxDebugActions(engine: engine, exit: () => exits++);
     journal = DiagnosticsJournal.memory();
-    transport = DemoUploadTransport(latency: Duration.zero);
+    transport = UploadTransport$Fake(latency: Duration.zero);
   });
 
   tearDown(() async {
@@ -60,7 +61,7 @@ void main() {
 
   // A failed send stays in the provisional tail, so the snapshot has a row.
   Future<String> failedSend(WidgetTester tester, String text) async {
-    server.script(chat, DemoServerScript.reject);
+    server.script(chat, ChatServerScript.reject);
     final message = bound.sendText(text)!;
     await tester.pump();
     await tester.pump();
@@ -275,10 +276,10 @@ void main() {
   testWidgets("opens the fake server's script sheet", (tester) async {
     await open(tester);
 
-    await tester.tap(find.byKey(DemoServerScriptSheet.openKey));
+    await tester.tap(find.byKey(ChatServerScriptSheet.openKey));
     await tester.pumpAndSettle();
 
-    expect(find.byType(DemoServerScriptSheet), findsOneWidget);
+    expect(find.byType(ChatServerScriptSheet), findsOneWidget);
   });
 
   testWidgets('a row of the tail opens the logs of its message', (
@@ -305,7 +306,7 @@ String _counter(WidgetTester tester, String name) => tester
     )
     .data!;
 
-final class _FakeEngine implements TransferDebugHooks {
+final class _TransferDebugHooks$Fake implements TransferDebugHooks {
   final List<bool> cuts = [];
   int interruptions = 0;
   int partsInFlight = 0;

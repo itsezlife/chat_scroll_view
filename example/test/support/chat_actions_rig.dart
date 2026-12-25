@@ -2,7 +2,7 @@ import 'package:bulletins/bulletins.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
@@ -17,6 +17,8 @@ import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbo
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/message_delivery_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/outbox_notice.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/controller/library_actions.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/deferred_library_view.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -67,7 +69,7 @@ final class ChatActionsRig {
       strings: () => ChatDenialStrings.of(TestL10n.en),
       hintBulletins: true,
     );
-    protection = ChatProtectionHost(
+    protection = ChatProtectionBinding(
       chatId: chat,
       capabilities: rights.capabilities,
       feedback: rights.feedback,
@@ -110,6 +112,12 @@ final class ChatActionsRig {
 
     this.selection.addInteractionListener(refused);
     libraryShown = DeferredLibraryView(library);
+    libraryActions = LibraryActions(
+      packs: this.packs,
+      library: library,
+      shown: libraryShown,
+      canPickStickers: () => rights.value.sending.stickers.isAllowed,
+    );
     actions = ChatActions(
       source: source,
       outbox: bound,
@@ -121,12 +129,12 @@ final class ChatActionsRig {
       selection: this.selection,
       scroll: scroll,
       clipboard: this.clipboard,
-      packs: this.packs,
-      library: library,
-      libraryShown: libraryShown,
+      library: libraryActions,
+      describe: BundledPacks.describe,
     );
     addTearDown(() async {
       actions.dispose();
+      libraryActions.dispose();
       bound.removeNoticeListener(tell);
       this.selection.removeInteractionListener(refused);
       unfollow();
@@ -150,6 +158,9 @@ final class ChatActionsRig {
   /// The commands.
   late final ChatActions actions;
 
+  /// The commands on the user's packs and lists, of [actions].
+  late final LibraryActions libraryActions;
+
   /// The messages; the test's own to free.
   final ChatDataSource source;
 
@@ -166,7 +177,7 @@ final class ChatActionsRig {
   late final ChatCapabilitiesBinding rights;
 
   /// What protection takes from the chat.
-  late final ChatProtectionHost protection;
+  late final ChatProtectionBinding protection;
 
   /// The chat's saves, through [saver].
   late final ChatMediaSaves saves;

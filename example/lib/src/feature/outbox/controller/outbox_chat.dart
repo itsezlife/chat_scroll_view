@@ -9,10 +9,10 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/model/message_edit.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_attachments.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_edit.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/outbox_notice.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/outgoing_payload.dart';
 import 'package:content_model/content_model.dart';
 import 'package:mpx_core/mpx_core.dart' show PreparedMedia;
 import 'package:mpx_transfer/mpx_transfer.dart';
@@ -335,7 +335,7 @@ final class OutboxChat {
   /// Not a pending edit: [MessageEdit] carries a text alone.
   void removeItem(int id, MediaItemId item) {
     final binding = this.binding;
-    if (_$source?.getMessage(id) case final UserChatMessage message) {
+    if (_$source?.getMessage(id) case final ChatMessage$User message) {
       final rest = [
         for (final kept in message.media)
           if (kept.id != item) kept,
@@ -348,7 +348,7 @@ final class OutboxChat {
         _$remote?.removeItem(binding.serverIdOf(id), item);
       }
       _$source?.updateMessage(
-        UserChatMessage.preParsed(
+        ChatMessage$User.preParsed(
           id: message.id,
           sender: message.sender,
           senderId: message.senderId,
