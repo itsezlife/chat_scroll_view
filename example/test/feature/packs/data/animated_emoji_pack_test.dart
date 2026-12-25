@@ -41,6 +41,10 @@ FetchRequest _request(ContentDescriptor descriptor, {FetchPart? part}) =>
     );
 
 void main() {
+  // The asset cache tells of a finished picture through the scheduler: with
+  // no binding, a run of this file alone never hears of one.
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test('every emoji of the pack has its file in the bundle', () {
     for (final item in AnimatedEmojiPack.emoji) {
       expect(

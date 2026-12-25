@@ -29,6 +29,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 
 import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/synced_chat_list.dart';
 import '../../../support/test_dependencies.dart';
 
 void main() {
@@ -54,8 +55,11 @@ void main() {
         App(start: StartDestination.chatList, softKeyboard: keyboard),
       ),
     );
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 600)),
+    final sync = dependencies.accountSync;
+    await SyncedChatList.until(
+      tester,
+      'the chats',
+      () => sync.summaries.value.isNotEmpty,
     );
     await settle(tester);
   }
@@ -142,10 +146,14 @@ void main() {
     expect(find.byType(ContactsPage, skipOffstage: false), findsNothing);
     expect(find.byType(ChatFoldersPage), findsOneWidget);
 
-    await tapTwice(
+    // The folders are an answer of their own, after the chats.
+    final folder = find.byKey(ChatFoldersPage.rowKey(const ChatFilterId(2)));
+    await SyncedChatList.until(
       tester,
-      find.byKey(ChatFoldersPage.rowKey(const ChatFilterId(2))),
+      'the folders',
+      () => folder.evaluate().isNotEmpty,
     );
+    await tapTwice(tester, folder);
     expect(
       find.byType(ChatFolderNamePage, skipOffstage: false),
       findsOneWidget,

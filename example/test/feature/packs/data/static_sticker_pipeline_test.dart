@@ -22,6 +22,10 @@ final class _DiskBundle extends CachingAssetBundle {
 }
 
 void main() {
+  // The asset cache tells of a finished picture through the scheduler: with
+  // no binding, a run of this file alone never hears of one.
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test('every sticker of the pack has a 512 px PNG with soft edges', () async {
     for (final sticker in StaticStickerPack.stickers) {
       final bytes = File(sticker.assetPath).readAsBytesSync();

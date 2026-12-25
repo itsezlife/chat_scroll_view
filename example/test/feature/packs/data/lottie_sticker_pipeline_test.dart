@@ -43,6 +43,10 @@ Future<Uint8List> _pixels(AssetBinding binding) async {
 }
 
 void main() {
+  // The asset cache tells of a finished picture through the scheduler: with
+  // no binding, a run of this file alone never hears of one.
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   final binding = NativeLottieBinding.probe();
   final unavailable = binding.isAvailable
       ? null

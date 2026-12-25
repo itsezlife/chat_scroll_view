@@ -26,6 +26,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/synced_chat_list.dart';
 import '../../../support/test_dependencies.dart';
 
 void main() {
@@ -78,12 +79,23 @@ void main() {
         App(start: StartDestination.chatList, softKeyboard: keyboard),
       ),
     );
-    await idle(tester, const Duration(milliseconds: 600));
+    await SyncedChatList.until(
+      tester,
+      'the account',
+      () => sync().summaries.value.any((summary) => summary.chat == chat),
+    );
+    await _settle(tester);
+    final unread = server().unreadCount;
     // A peer posts more than a screen of messages while the chat is shut.
     for (var i = 0; i < posted; i++) {
       dependencies.serverLog.postPeer(chatId, body: 'Unread ${i + 1}');
     }
-    await idle(tester, const Duration(milliseconds: 300));
+    await SyncedChatList.until(
+      tester,
+      'the posted messages',
+      () => server().unreadCount == unread + posted,
+    );
+    await _settle(tester);
   }
 
   Future<void> open(WidgetTester tester) async {
@@ -131,11 +143,13 @@ void main() {
     await _settle(tester);
     expect(find.byType(ChatListScreen), findsOneWidget);
     expect(shown().unreadCount, 0);
-    await idle(tester, const Duration(seconds: 1));
-    expect(server().readInboxMaxId, top);
+    await SyncedChatList.until(
+      tester,
+      'the read on the server',
+      () => server().readInboxMaxId == top && sync().localChanges.isEmpty,
+    );
     expect(server().unreadCount, 0);
     expect(shown().unreadCount, 0);
-    expect(sync().localChanges.isEmpty, isTrue);
   });
 
   testWidgets('a message that comes while a sheet covers the chat at its '
