@@ -15,7 +15,7 @@ import 'package:chat_scroll_view_example/src/feature/initialization/model/depend
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:content_model/content_model.dart'
-    show Entity, EntityKind, RichText;
+    show Entity, EntityKind, MessageCache, RichText;
 import 'package:content_model/testing.dart'
     show FakeKeyValueStore, FakeMessageCache;
 import 'package:flutter/material.dart' hide RichText;
@@ -23,6 +23,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:panel_catalog/panel_catalog.dart';
 
+import '../../../support/backend_transport_fake.dart';
 import '../../../support/fake_soft_keyboard.dart';
 import '../../../support/test_dependencies.dart';
 
@@ -209,7 +210,7 @@ void main() {
     // back as message 4.
     Future<Map<String, dynamic>> invoke(
       String name,
-      Map<String, dynamic> body,
+      Map<String, Object?> body,
     ) async {
       Map<String, Object?> message(int id, String content) => {
         'id': id,
@@ -262,18 +263,24 @@ void main() {
 
     setUp(sentBodies.clear);
 
-    // The test backend's placeholder client starts an auth refresh timer when
-    // it is first made; made inside a widget test's fake clock it would be
-    // left pending. Make it here, on the real one.
-    setUpAll(() => BackendChatDataSource.forTest(invoke: invoke).dispose());
+    Future<BackendChatDataSource> connect(
+      BackendAnswer<Map<String, dynamic>> invoke, {
+      MessageCache? cache,
+    }) => BackendChatDataSource.connect(
+      client: BackendTransport$Fake(
+        invoke: invoke,
+        rpc: (_, _) => const <String, Object?>{},
+      ).client,
+      chatId: 1,
+      cache: cache,
+    );
 
     Future<void> openChat(WidgetTester tester) async {
       await tester.pumpWidget(
         dependencies.inject(
           ChatDemoApp(
             softKeyboard: FakeSoftKeyboard(),
-            chatDataSourceLoader: () async =>
-                source = await BackendChatDataSource.connectForTest(invoke),
+            chatDataSourceLoader: () async => source = await connect(invoke),
           ),
         ),
       );
@@ -384,10 +391,7 @@ void main() {
       final cache = FakeMessageCache();
       // The first run reads the chat online: its span reaches the cache.
       await tester.runAsync(() async {
-        final first = await BackendChatDataSource.connectForTest(
-          invoke,
-          cache: cache,
-        );
+        final first = await connect(invoke, cache: cache);
         await first.fetchRange(fromId: 0, toId: 63);
         await Future<void>.delayed(const Duration(milliseconds: 10));
         first.dispose();
@@ -401,7 +405,7 @@ void main() {
       });
       Future<Map<String, dynamic>> slowInvoke(
         String name,
-        Map<String, dynamic> body,
+        Map<String, Object?> body,
       ) async {
         if (name == 'load_chat' || name == 'get_read_state') {
           await slow.future;
@@ -414,10 +418,7 @@ void main() {
           ChatDemoApp(
             softKeyboard: FakeSoftKeyboard(),
             chatDataSourceLoader: () async =>
-                source = await BackendChatDataSource.connectForTest(
-                  slowInvoke,
-                  cache: cache,
-                ),
+                source = await connect(slowInvoke, cache: cache),
           ),
         ),
       );

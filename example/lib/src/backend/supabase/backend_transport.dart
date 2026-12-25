@@ -1,12 +1,11 @@
-/// What the backend's account sync needs of a Supabase client: the session,
-/// the Edge Functions and RPCs called as the signed-in user, and Realtime
-/// inserts of one table.
+/// The wire under `BackendClient`: the session, the Edge Functions and RPCs
+/// called as the signed-in user, and Realtime, all in JSON.
 ///
-/// Every call answers decoded JSON or throws one of two failures:
-/// [BackendUnreachable] for a server not reached (no connection, a timeout,
-/// an HTTP 5xx / 408 / 429, a transient slug) and [BackendRefused] for one
-/// that answered no. The real one is `SupabaseBackendTransport`; a test
-/// passes an in-memory server.
+/// Only the client reads it. Every call answers JSON or throws a
+/// `BackendFailure`; an Edge Function's body that is not JSON is a
+/// [FormatException]. The real one is `BackendTransport$Supabase`; a test
+/// passes an in-memory server, so its JSON goes through the client's own
+/// decoding.
 abstract interface class BackendTransport {
   /// Whether a session is signed in (anonymously or otherwise).
   bool get signedIn;
@@ -53,43 +52,4 @@ abstract interface class BackendTransport {
     required void Function(String event, Map<String, dynamic> payload) onEvent,
     required void Function({required bool up}) onLink,
   });
-}
-
-/// A backend call that did not reach the server, or that the server could
-/// not answer now: retried later.
-final class BackendUnreachable implements Exception {
-  /// A call nothing came back for, with the transport's [cause].
-  const BackendUnreachable([this.cause]) : answered = false;
-
-  /// A call the server answered it could not serve now, with [cause].
-  const BackendUnreachable.answered(this.cause) : answered = true;
-
-  /// What the transport reported.
-  final Object? cause;
-
-  /// Whether the server answered (an HTTP 5xx / 408 / 429, a transient
-  /// slug, a database error): reached, only not able to serve now. False
-  /// when nothing came back (a timeout, a closed socket, a failed lookup),
-  /// which is what reads the connection as connecting.
-  final bool answered;
-
-  @override
-  String toString() => 'BackendUnreachable($cause)';
-}
-
-/// A backend call the server answered no to, for [slug] (`unauthorized`,
-/// `malformed_frame`, `forbidden`, `user_taken`, …).
-final class BackendRefused implements Exception {
-  /// The refusal [slug], with the server's [message].
-  const BackendRefused(this.slug, [this.message]);
-
-  /// The backend's error slug.
-  final String slug;
-
-  /// The server's words, for the log.
-  final String? message;
-
-  @override
-  String toString() =>
-      'BackendRefused($slug${message == null ? '' : ': $message'})';
 }

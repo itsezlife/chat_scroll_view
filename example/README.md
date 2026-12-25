@@ -425,7 +425,7 @@ default) the list shows the demo entries as they are.
 ## Account sync on the backend
 
 Over Supabase the engine follows the backend's update log
-instead (`BackendSyncSource`, under `lib/src/backend/supabase/`):
+instead (`SyncSource$Supabase`, under `lib/src/backend/supabase/`):
 the account sync Edge Functions (`get_state`, `get_difference`,
 `load_dialogs`, `get_peer_dialogs`) and the Realtime inserts of
 `public.user_updates` for the signed-in user. The first launch signs in
