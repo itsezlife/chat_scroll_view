@@ -51,8 +51,7 @@ import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_folde
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_tile.dart';
 import 'package:chat_scroll_view_example/src/feature/contacts/widget/contacts_page.dart';
-import 'package:chat_scroll_view_example/src/feature/notifications/controller/chat_open_requests.dart';
-import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_port.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/widget/notification_suggestion.dart';
 import 'package:chat_ui/chat_ui.dart'
     show
@@ -73,7 +72,6 @@ import 'package:chat_ui/chat_ui.dart'
         ConnectionStatusLine,
         HeldOpen;
 import 'package:chrome_foundation/chrome_foundation.dart';
-import 'package:collection/collection.dart';
 import 'package:content_model/content_model.dart'
     show
         CachedChatId,
@@ -186,14 +184,9 @@ class ChatListScreen extends StatelessWidget {
     this.swipeAction,
     this.folder = ChatFolder.main,
     this.accountCommands,
-    this.opens,
     this.notificationSuggestion,
     super.key,
   });
-
-  /// Chats to open from outside the list (a tapped notification, the
-  /// in-app banner): each opens as its row does, over the list.
-  final ChatOpenRequests? opens;
 
   /// The notification permission a suggestion row at the list's foot asks
   /// for from a click (the web); null shows no row.
@@ -395,8 +388,6 @@ class _ChatListPageState extends State<_ChatListPage>
   /// once the archive is empty.
   Set<CachedChatId>? _closeWhenEmpty;
 
-  void Function()? _stopOpens;
-
   @override
   void initState() {
     super.initState();
@@ -454,24 +445,6 @@ class _ChatListPageState extends State<_ChatListPage>
       _screen.unsentChanges?.addListener(_syncOutgoing);
       _syncOutgoing();
     }
-    _stopOpens = _screen.opens?.listen(_openRequested);
-  }
-
-  // A chat a notification opens: over the list, whatever was over it
-  // closed first, so back returns to the list.
-  void _openRequested(CachedChatId chat) {
-    if (!mounted) return;
-    Navigator.of(context).popUntil((route) => route.isFirst);
-    final summary = _screen.chatList?.value.firstWhereOrNull(
-      (summary) => summary.chat == chat,
-    );
-    final entry = switch (summary) {
-      final summary? => _entryOf(summary),
-      null => _screen.entries.firstWhereOrNull((entry) => entry.id == chat),
-    };
-    if (entry == null) return;
-    if (summary != null) _commands?.clearUnreadMark(summary.chat);
-    unawaited(_open(entry));
   }
 
   bool _helpAsked = false;
@@ -794,7 +767,6 @@ class _ChatListPageState extends State<_ChatListPage>
   @override
   void dispose() {
     _screen.swipeAction?.value.removeListener(_onSwipeAction);
-    _stopOpens?.call();
     _screen.unsentChanges?.removeListener(_syncOutgoing);
     _stopSettling?.call();
     _data

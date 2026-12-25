@@ -1,6 +1,7 @@
 import 'dart:convert';
 
-import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_port.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/model/notification_access.dart';
 import 'package:content_model/content_model.dart';
 import 'package:l/l.dart';
 import 'package:meta/meta.dart';

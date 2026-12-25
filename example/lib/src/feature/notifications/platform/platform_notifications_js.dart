@@ -2,8 +2,9 @@ import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
-import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_port.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/platform_notifications.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/model/notification_access.dart';
 import 'package:content_model/content_model.dart';
 import 'package:l/l.dart';
 import 'package:mpx_transfer/mpx_transfer.dart' show TransferEnvelope;
@@ -15,7 +16,7 @@ PlatformNotifications $platformNotifications({
   required NotificationPolicy policy,
   required KeyValueStore store,
   TransferEnvelope? envelope,
-}) => WebNotifications(strings: strings, policy: policy);
+}) => PlatformNotifications$JS(strings: strings, policy: policy);
 
 /// The message notifications of a browser tab, over the page's
 /// `Notification`.
@@ -28,10 +29,10 @@ PlatformNotifications $platformNotifications({
 ///
 /// The permission is asked only from a click (the chat list's suggestion
 /// row): a browser ignores an ask no gesture started.
-final class WebNotifications
+final class PlatformNotifications$JS
     implements PlatformNotifications, NotificationSink {
   /// The notifications worded by [strings] under [policy].
-  WebNotifications({required this.strings, required this.policy});
+  PlatformNotifications$JS({required this.strings, required this.policy});
 
   /// The words.
   final NoticeStrings strings;
@@ -51,7 +52,8 @@ final class WebNotifications
   NotificationSink get sink => this;
 
   @override
-  NotificationAccessPort? get access => _supported ? const _WebAccess() : null;
+  NotificationAccessPort? get access =>
+      _supported ? const NotificationAccessPort$JS() : null;
 
   @override
   bool get asksAtStart => false;
@@ -159,17 +161,19 @@ final class WebNotifications
 }
 
 /// The tab's permission: the browser's own, asked from a click.
-final class _WebAccess implements NotificationAccessPort {
-  const _WebAccess();
+final class NotificationAccessPort$JS implements NotificationAccessPort {
+  /// The access the browser answers.
+  const NotificationAccessPort$JS();
 
   @override
-  Future<NotificationAccess> access() async => WebNotifications._supported
+  Future<NotificationAccess> access() async =>
+      PlatformNotifications$JS._supported
       ? _of(web.Notification.permission)
       : NotificationAccess.blocked;
 
   @override
   Future<NotificationAccess> request() async {
-    if (!WebNotifications._supported) return NotificationAccess.blocked;
+    if (!PlatformNotifications$JS._supported) return NotificationAccess.blocked;
     final answer = await web.Notification.requestPermission().toDart;
     return _of(answer.toDart);
   }
