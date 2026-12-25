@@ -66,6 +66,10 @@ import 'open/held_open_policy_test.dart' as open_held_open_policy_test;
 import 'open/held_open_test.dart' as open_held_open_test;
 import 'open/unread_boundary_controller_test.dart'
     as open_unread_boundary_controller_test;
+import 'page_down/page_down_controller_test.dart'
+    as page_down_page_down_controller_test;
+import 'page_down/page_down_read_policy_test.dart'
+    as page_down_page_down_read_policy_test;
 import 'presence/chat_status_subtitle_test.dart'
     as presence_chat_status_subtitle_test;
 import 'presence/presence_golden_test.dart' as presence_presence_golden_test;
@@ -196,4 +200,12 @@ void main() {
     open_chat_reading_position_test.main,
   );
   group('open_chat_read_tracker_test', open_chat_read_tracker_test.main);
+  group(
+    'page_down_page_down_controller_test',
+    page_down_page_down_controller_test.main,
+  );
+  group(
+    'page_down_page_down_read_policy_test',
+    page_down_page_down_read_policy_test.main,
+  );
 }

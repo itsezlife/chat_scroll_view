@@ -7,3 +7,4 @@ library;
 export 'src/testing/chat_read_sink_fake.dart';
 export 'src/testing/chat_reading_position_store_fake.dart';
 export 'src/testing/fake_chat_media_history.dart';
+export 'src/testing/page_down_viewport_fake.dart';
