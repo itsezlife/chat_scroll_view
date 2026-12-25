@@ -236,7 +236,6 @@ final class TestComposer {
         library: library,
         captures: CaptureCache(store: bytes),
         saver: FakeMediaSaver(),
-        documents: pipeline.sentDocuments,
         options: storage,
         samplesGlass: tuning.sheetSamplesGlass,
         emoji: panel.emoji,

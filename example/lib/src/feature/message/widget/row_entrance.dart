@@ -116,9 +116,6 @@ final class RowEntranceShift extends ChangeNotifier
       ? _$from * (1 - _$curve.transform(_$controller.value))
       : 0;
 
-  /// Whether the rows are sliding.
-  bool get sliding => _$controller.isAnimating;
-
   /// Slides the rows up from [height] below their place as [form] says;
   /// [whenDone] runs once the rows are at rest.
   void start(

@@ -1,6 +1,5 @@
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_center_band_store.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store_stored.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/sent_documents.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/model/settings_groups.dart';
 import 'package:flutter/foundation.dart' show immutable;
 
@@ -12,7 +11,6 @@ final class ChatStores {
     required this.centerBands,
     required this.drafts,
     required this.messages,
-    required this.sentDocuments,
   });
 
   /// The saved reading position of each chat.
@@ -23,7 +21,4 @@ final class ChatStores {
 
   /// How the user wants messages to look.
   final MessageSettingsGroup messages;
-
-  /// The files the user sent as documents this session.
-  final SentDocuments sentDocuments;
 }

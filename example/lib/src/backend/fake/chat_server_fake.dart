@@ -868,9 +868,6 @@ final class DemoChatServer {
   /// Whether [chatId] is open on the server.
   bool isOpen(ChatId chatId) => _$chats.containsKey(chatId);
 
-  /// The ids of the chats open on the server.
-  Iterable<String> get chatIds => _$chats.keys;
-
   /// The message [chatId] stores at [id], or null when it stores none
   /// there (or the chat is not open).
   DemoServerMessage? messageAt(ChatId chatId, int id) =>

@@ -108,7 +108,6 @@ abstract final class ChatComposition {
       library: deviceLibrary,
       captures: captures,
       saver: files.saver,
-      documents: stores.sentDocuments,
       options: storage,
       samplesGlass: lab.tuning.sheetSamplesGlass,
       emoji: panel.emoji,

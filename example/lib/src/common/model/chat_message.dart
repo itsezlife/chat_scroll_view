@@ -47,15 +47,6 @@ class SystemChatMessage extends ChatMessage {
     required String content,
   }) : body = Markdown.fromString(content);
 
-  /// Already-parsed [body] — host cache, isolate batch, or future entities bridge.
-  const SystemChatMessage.preParsed({
-    required super.id,
-    required super.sender,
-    required super.createdAt,
-    required super.updatedAt,
-    required this.body,
-  });
-
   /// Pre-parsed markdown AST for paint and selection registration.
   final Markdown body;
 

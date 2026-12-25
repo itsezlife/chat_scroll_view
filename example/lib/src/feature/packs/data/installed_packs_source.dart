@@ -14,9 +14,9 @@ import 'package:listen/listen.dart' as listen;
 ///
 /// It owns nothing: [dispose] only stops listening.
 final class InstalledPacksSource implements CollectionSource {
-  /// The installed packs of [kind] in [library], resolved through [packs].
+  /// The installed packs of `kind` in [library], resolved through [packs].
   InstalledPacksSource({
-    required this.kind,
+    required PackKind kind,
     required ContentLibrary library,
     required PackSource packs,
   }) : _installed = library.installedPacks(kind),
@@ -26,9 +26,6 @@ final class InstalledPacksSource implements CollectionSource {
     _packs.changes.addListener(_republish);
     _lookUpNew();
   }
-
-  /// The kind of packs listed.
-  final PackKind kind;
 
   final listen.ValueListenable<List<PackId>> _installed;
   final PackSource _packs;

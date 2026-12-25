@@ -467,7 +467,6 @@ _dependencySteps = <String, _InitializationStep>{
       centerBands: context.stores.centerBands,
       drafts: context.stores.drafts,
       messages: context.stores.messages,
-      sentDocuments: media.sentDocuments,
     );
     context
       ..outgoingMedia = media.outgoingMedia
@@ -776,8 +775,8 @@ _dependencySteps = <String, _InitializationStep>{
   // What is not local downloads through the engine's tracked transfers
   // before it is copied out. What the device holds outside the engine's
   // cache is read where it is: the user's outgoing items from the files
-  // they went out as (else their sources), the sent documents from their
-  // files, the bundled content from the bundle.
+  // they went out as (else their sources), the bundled content from the
+  // bundle.
   'Start the saver': (dependencies, context) {
     final tracked = switch (context.transfers?.tracked) {
       final engine? => ChatSaveWiring.withLocal(
@@ -786,7 +785,6 @@ _dependencySteps = <String, _InitializationStep>{
           // What an own item went out as before what it was picked as.
           context.sentFiles,
           context.outgoingMedia,
-          dependencies.chatStores.sentDocuments,
           ChatSaveWiring.bundled(
             bundle: rootBundle,
             pathOf: (key) => BundledPacks.of(

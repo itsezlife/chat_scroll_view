@@ -17,8 +17,7 @@ final class DeviceFiles {
   final MediaSaver saver;
 
   /// Where a content's whole bytes are on the device, as [saver] reads them:
-  /// the local sources (the user's outgoing items, the sent documents, the
-  /// bundle) first, then the transfer engine, which also downloads what is
+  /// the local sources (the user's outgoing items, the bundle) first, then the transfer engine, which also downloads what is
   /// not local. The file actions lease from it too. Null without an engine
   /// (a test's fake outbox).
   final TrackedTransfers? localContent;

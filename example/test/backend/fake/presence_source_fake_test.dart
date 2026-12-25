@@ -75,7 +75,6 @@ final class _Rig {
     );
     final demo = DemoPresence(
       log: log,
-      self: AccountSession$Fake.me.id,
       latency: Duration.zero,
       now: () => clock,
     );

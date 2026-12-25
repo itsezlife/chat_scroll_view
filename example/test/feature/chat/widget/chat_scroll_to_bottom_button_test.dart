@@ -8,12 +8,13 @@ import 'package:chat_scroll_view/src/chat_widgets/chat_scroll_view.dart';
 import 'package:chat_scroll_view/src/chat_widgets/render_chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/common/widget/measure_size.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/date_separator.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/scroll_to_bottom_button.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/page_down_rig.dart';
@@ -227,7 +228,7 @@ Future<void> _mountNearTailTall({
   await tester.pump();
 }
 
-/// Demo-like stack: viewport + [MeasureSize] [ChatComposer] feeding [bottomInset].
+/// Demo-like stack: viewport + [_MeasureSize] [ChatComposer] feeding [bottomInset].
 Widget _scaffoldWithPill({
   required ChatDataSource dataSource,
   required ChatScrollController controller,
@@ -368,7 +369,7 @@ class _DemoPillScaffoldState extends State<_DemoPillScaffold> {
                 left: 0,
                 right: 0,
                 bottom: 0,
-                child: MeasureSize(
+                child: _MeasureSize(
                   onChange: (size) => _bottomInset.value = size.height,
                   // Stands for the composer: a bar of the height the real island
                   // takes, for the pill to sit above.
@@ -943,7 +944,7 @@ void main() {
             messageBuilder: (context, id, message, status, runLayout) {
               final height = switch (id) {
                 final n when n == lastRead + 1 => 80.0,
-                // Must fill the paint band after MeasureSize shrinks the
+                // Must fill the paint band after _MeasureSize shrinks the
                 // composer inset below the initial 96 (band can exceed 504).
                 final n when n >= lastRead + 2 => _viewportHeight,
                 _ => 60.0,
@@ -2314,3 +2315,46 @@ void main() {
 /// The glass button needs the chrome theme the app supplies above its home.
 Widget _withChrome(BuildContext context, Widget? child) =>
     ChromeThemeScope(palette: const ChromePalette.dark(), child: child!);
+
+/// Reports its [child]'s laid-out size through [onChange] whenever it changes.
+///
+/// The callback is deferred to after the current frame, so it is safe to use
+/// it to drive a `ValueNotifier` / `setState` that dirties other render
+/// objects (e.g. feeding a composer's measured height into a scroll view's
+/// bottom inset).
+class _MeasureSize extends SingleChildRenderObjectWidget {
+  /// Lays out [child] and reports size changes through [onChange].
+  const _MeasureSize({required this.onChange, required Widget super.child});
+
+  /// Called with the child's size after every layout in which it changed.
+  final ValueChanged<Size> onChange;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderMeasureSize(onChange);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) {
+    (renderObject as _RenderMeasureSize).onChange = onChange;
+  }
+}
+
+class _RenderMeasureSize extends RenderProxyBox {
+  _RenderMeasureSize(this.onChange);
+
+  ValueChanged<Size> onChange;
+  Size? _reported;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final next = size;
+    if (next == _reported) return;
+    _reported = next;
+    // Reporting synchronously would dirty other render objects mid-layout;
+    // defer to the end of the frame instead.
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (attached) onChange(next);
+    });
+  }
+}

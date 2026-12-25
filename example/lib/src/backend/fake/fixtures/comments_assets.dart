@@ -12,7 +12,6 @@ import 'package:flutter/foundation.dart' show compute;
 /// Manifest for asset-based chat data.
 class CommentsManifest {
   CommentsManifest._({
-    required this.title,
     required this.totalMessages,
     required this.chunkSize,
     required this.chunks,
@@ -22,15 +21,11 @@ class CommentsManifest {
   /// Parses the `manifest.json` shipped with pre-chunked comment assets.
   factory CommentsManifest.fromJson(Map<String, Object?> json) =>
       CommentsManifest._(
-        title: json['title']! as String,
         totalMessages: json['totalMessages']! as int,
         chunkSize: json['chunkSize']! as int,
         chunks: (json['chunks']! as List<Object?>).cast<String>(),
         senders: (json['senders']! as List<Object?>).cast<String>(),
       );
-
-  /// Human-readable title shown in the demo app bar.
-  final String title;
 
   /// Total message count across all chunk files — ids run `0..totalMessages-1`.
   final int totalMessages;

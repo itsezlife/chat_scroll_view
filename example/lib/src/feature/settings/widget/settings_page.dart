@@ -82,10 +82,6 @@ class SettingsPage extends StatelessWidget {
     'settings-swipe-preview',
   );
 
-  /// Key of the "Last seen & online" choice of [privacy].
-  static ValueKey<String> lastSeenKey(LastSeenPrivacy privacy) =>
-      SettingsChoiceRow.chipKey(privacy);
-
   /// Key of the language choice of [language].
   static ValueKey<String> languageKey(AppLanguage language) =>
       SettingsChoiceRow.chipKey(language);

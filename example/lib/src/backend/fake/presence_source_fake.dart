@@ -54,11 +54,9 @@ final class DemoPeer {
 /// take [latency] and throw [PresenceUnreachable] while the server cannot
 /// be reached.
 final class DemoPresence implements PresenceRemote {
-  /// The presence of [log]'s chats for [self], reachable while
-  /// [reachable] says so.
+  /// The presence of [log]'s chats, reachable while [reachable] says so.
   DemoPresence({
     required DemoUpdateLog log,
-    required this.self,
     DemoChatServer? server,
     foundation.ValueListenable<bool>? reachable,
     this.latency = const Duration(milliseconds: 150),
@@ -105,9 +103,6 @@ final class DemoPresence implements PresenceRemote {
   /// How long a peer types before a body of [length] characters.
   static Duration typingLeadOf(int length) =>
       Duration(milliseconds: (length * 40).clamp(1500, 4000));
-
-  /// The signed-in user.
-  final UserId self;
 
   /// How long each request takes.
   final Duration latency;
@@ -319,10 +314,6 @@ final class DemoPresence implements PresenceRemote {
   /// [user] leaves, last seen [ago] (now by default).
   void peerOffline(UserId user, {Duration ago = Duration.zero}) =>
       _setStatus(user, UserStatus.offline(_now().subtract(ago)));
-
-  /// The status the server keeps of [user]; null for a user it does not
-  /// know.
-  UserStatus? statusOf(UserId user) => _$status[user];
 
   void _setStatus(UserId user, UserStatus status) {
     _$status[user] = status;

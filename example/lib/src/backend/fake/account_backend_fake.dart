@@ -158,7 +158,6 @@ final class AccountBackend$Fake implements AccountBackend {
   DemoPresence get presence => _$presence ??= DemoPresence(
     log: log,
     server: server,
-    self: AccountSession$Fake.me.id,
     reachable: _reachable,
   );
 

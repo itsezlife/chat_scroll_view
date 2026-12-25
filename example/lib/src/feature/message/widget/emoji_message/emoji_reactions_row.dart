@@ -1,4 +1,3 @@
-import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_meta_pill.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_service_colors.dart';
 import 'package:flutter/widgets.dart';
@@ -25,7 +24,6 @@ final class EmojiReaction {
 class EmojiReactionsRow extends StatelessWidget {
   /// Draws [reactions].
   const EmojiReactionsRow({
-    required this.chrome,
     required this.colors,
     required this.reactions,
     super.key,
@@ -45,9 +43,6 @@ class EmojiReactionsRow extends StatelessWidget {
 
   /// The gap between the emoji and the count.
   static const double unverifiedInnerGap = 4;
-
-  /// The platform's chrome.
-  final EmojiChrome chrome;
 
   /// The service colours.
   final EmojiServiceColors colors;
