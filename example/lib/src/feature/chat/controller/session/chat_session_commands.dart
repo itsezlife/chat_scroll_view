@@ -138,7 +138,7 @@ final class ChatSession$Commands {
       case ChatActionOutcome$AsksPackRemoval(:final requests):
         if (_feedback.isClosed) return;
         if (await _surfaces.confirmPackRemoval(requests)) {
-          await carryOut(_actions.applyPackEdits(requests));
+          await carryOut(_actions.library.applyPackEdits(requests));
         }
     }
   }
@@ -305,7 +305,7 @@ final class ChatSession$Commands {
 
   // Opens the pack named by what was tapped in the chat, if any.
   void _openPackOf(PackId? id, {ContentKey? previewEmoji}) => unawaited(
-    _actions.openPack(id, previewEmoji: previewEmoji).then(carryOut),
+    _actions.library.openPack(id, previewEmoji: previewEmoji).then(carryOut),
   );
 
   void _showCopied(ChatCopyKind kind, String text) =>

@@ -1194,11 +1194,11 @@ final class ComposerSession implements AttachUnderlay {
   }
 
   void _editLibrary(LibraryEdit edit) =>
-      unawaited(_onOutcome(_actions.editLibrary(edit)));
+      unawaited(_onOutcome(_actions.library.edit(edit)));
 
   // The panel the edit came from stays up while a removal is asked about.
   void _editPack(LibraryPackEdit edit) {
-    final outcome = _actions.editPack(edit);
+    final outcome = _actions.library.editPack(edit);
     final carried = _onOutcome(outcome);
     if (outcome case ChatActionOutcome$AsksPackRemoval()) {
       final hold = presentation.holdAutoHide();
@@ -1253,7 +1253,7 @@ final class ComposerSession implements AttachUnderlay {
   void _openPack(PackId id) {
     final hold = presentation.holdAutoHide();
     unawaited(
-      _actions.openPack(id).then(_onOutcome).whenComplete(hold.release),
+      _actions.library.openPack(id).then(_onOutcome).whenComplete(hold.release),
     );
   }
 

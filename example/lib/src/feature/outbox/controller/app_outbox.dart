@@ -132,10 +132,13 @@ final class AppOutbox {
       [];
 
   /// Hears how each pending action ended (the chat list's local changes
-  /// settle by it).
+  /// settle by it). Adding one [listener] twice adds it once.
   void addActionSettledListener(
     void Function(ActionSettlement settlement) listener,
-  ) => _$settledListeners.add(listener);
+  ) {
+    if (_$settledListeners.contains(listener)) return;
+    _$settledListeners.add(listener);
+  }
 
   /// Stops [listener] hearing the actions end.
   void removeActionSettledListener(
@@ -208,6 +211,7 @@ final class AppOutbox {
   Future<void> dispose() async {
     if (_$disposed) return;
     _$disposed = true;
+    _$settledListeners.clear();
     final chats = [..._$chats.values];
     for (final chat in chats) {
       chat.dispose();

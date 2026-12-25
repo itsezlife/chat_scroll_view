@@ -30,6 +30,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart'
     show AttachPicker;
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/controller/library_actions.dart';
 import 'package:flutter/foundation.dart';
 import 'package:panel_presentation/panel_presentation.dart'
     show PanelPresentationPolicy;
@@ -209,9 +210,17 @@ final class ChatSession {
           surfaces: surfaces,
         ),
       );
-      final actions = group(
-        ChatSessionGroup.actions,
-        (teardowns) => teardowns.own(
+      final actions = group(ChatSessionGroup.actions, (teardowns) {
+        final library = teardowns.own(
+          LibraryActions(
+            packs: panel.packs.source,
+            library: panel.packs.library,
+            shown: panel.packs.libraryShown,
+            canPickStickers: () => rights.host.value.sending.stickers.isAllowed,
+          ),
+          (library) => library.dispose(),
+        );
+        return teardowns.own(
           ChatActions(
             source: chat.source,
             outbox: chat.outbox,
@@ -223,14 +232,12 @@ final class ChatSession {
             selection: viewport.selection,
             scroll: viewport.scroll,
             clipboard: clipboard,
-            packs: panel.packs.source,
-            library: panel.packs.library,
-            libraryShown: panel.packs.libraryShown,
+            library: library,
             describe: panel.describe,
           ),
           (actions) => actions.dispose(),
-        ),
-      );
+        );
+      });
       Future<void> carryOut(ChatActionOutcome outcome) =>
           commands.carryOut(outcome);
       final media = group(

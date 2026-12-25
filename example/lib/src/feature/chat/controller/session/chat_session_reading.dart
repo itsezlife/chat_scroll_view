@@ -53,6 +53,7 @@ final class ChatSession$Reading {
     );
     // A send clears the unread boundary of the open it was sent from.
     actions.addSentListener(boundary.clear);
+    teardowns.add(() => actions.removeSentListener(boundary.clear));
     _jumpTo(position);
     // The read mark the reader still holds goes as the chat closes, after
     // the position is written.

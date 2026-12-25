@@ -556,10 +556,6 @@ void main() {
     test('are not built', () {
       final actions = start().actions;
       expect(actions.forward([_text, _album]), _isNotBuilt(NotBuilt.forward));
-      expect(
-        actions.forwardItem(_album, _photo),
-        _isNotBuilt(NotBuilt.forward),
-      );
       expect(actions.reply(_text), _isNotBuilt(NotBuilt.reply));
       expect(actions.pin(_text), _isNotBuilt(NotBuilt.pin));
       expect(actions.react(_text, '👍'), _isNotBuilt(NotBuilt.react));
@@ -578,7 +574,7 @@ void main() {
         const ChatCapabilities(protection: ChatProtection(forward: false)),
       );
       expect(
-        rig.actions.forwardItem(_album, _photo),
+        rig.actions.forward([_album]),
         _isDenied(CapabilityAction.forward, const DenialReason.everyone()),
       );
     });
@@ -594,7 +590,7 @@ void main() {
     rig.actions.saveViewed(rig.saves.forViewer(_protectedAlbum), _photo);
     final save = viewer.current.value?.bulletin.message;
     expect(save, isNotNull);
-    rig.actions.forwardItem(_protectedAlbum, _photo);
+    rig.actions.forward([_protectedAlbum]);
     expect(viewer.current.value?.bulletin.message, isNot(save));
     expect(rig.denial, isNull);
   });
@@ -715,20 +711,20 @@ void main() {
               .having((o) => o.kind, 'kind', kind)
               .having((o) => o.canPick, 'canPick', canPick);
       expect(
-        await rig.actions.openPack(_cats.id),
+        await rig.libraryActions.openPack(_cats.id),
         opens(PackKind.stickers, canPick: true),
       );
-      expect(await rig.actions.openPack(null), _isQuiet);
+      expect(await rig.libraryActions.openPack(null), _isQuiet);
 
       rig.rights.set(
         const ChatCapabilities(sending: SendingCapabilities(stickers: _denied)),
       );
       expect(
-        await rig.actions.openPack(_cats.id),
+        await rig.libraryActions.openPack(_cats.id),
         opens(PackKind.stickers, canPick: false),
       );
       expect(
-        await rig.actions.openPack(_faces.id),
+        await rig.libraryActions.openPack(_faces.id),
         opens(PackKind.emoji, canPick: true),
         reason: 'emoji are text',
       );
@@ -742,9 +738,12 @@ void main() {
       final install = LibraryEdit$InstallPack(_cats.id, _cats.kind);
       final remove = LibraryEdit$RemovePack(_cats.id, _cats.kind);
 
-      expect(rig.actions.editPack(install), isA<ChatActionOutcome$Done>());
+      expect(
+        rig.libraryActions.editPack(install),
+        isA<ChatActionOutcome$Done>(),
+      );
       expect(rig.library.installStateOf(_cats.id), PackInstallState.installed);
-      final removed = rig.actions.editPack(remove);
+      final removed = rig.libraryActions.editPack(remove);
       expect(
         rig.library.installStateOf(_cats.id),
         PackInstallState.notInstalled,
@@ -760,7 +759,7 @@ void main() {
       expect(rig.library.installStateOf(_cats.id), PackInstallState.installed);
 
       debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-      final asked = rig.actions.editPack(remove);
+      final asked = rig.libraryActions.editPack(remove);
       expect(
         rig.library.installStateOf(_cats.id),
         PackInstallState.installed,
@@ -768,7 +767,7 @@ void main() {
       );
       switch (asked) {
         case ChatActionOutcome$AsksPackRemoval(:final requests):
-          expect(rig.actions.applyPackEdits(requests), _isQuiet);
+          expect(rig.libraryActions.applyPackEdits(requests), _isQuiet);
         case _:
           fail('nothing asked in $asked');
       }
@@ -802,6 +801,42 @@ void main() {
     );
   });
 
+  test('a send is heard once by a listener added twice, and no more once it '
+      'is taken off', () {
+    final rig = start();
+    var heard = 0;
+    void hear() => heard++;
+    rig.actions
+      ..addSentListener(hear)
+      ..addSentListener(hear)
+      ..sendText('one');
+    expect(heard, 1);
+    rig.actions
+      ..removeSentListener(hear)
+      ..sendText('two');
+    expect(heard, 1);
+  });
+
+  test('the commands on the library of a closed chat do nothing', () async {
+    final rig = start();
+    await rig.packs.lookup(_cats.id);
+    rig.libraryActions.dispose();
+    for (final outcome in [
+      await rig.libraryActions.openPack(_cats.id),
+      rig.libraryActions.openEmojiPacks([_faces.id]),
+      rig.libraryActions.editPack(
+        LibraryEdit$InstallPack(_cats.id, _cats.kind),
+      ),
+      rig.libraryActions.edit(
+        const LibraryEdit.saveGif(ContentKey.document('gif')),
+      ),
+    ]) {
+      expect(outcome, _isQuiet);
+    }
+    expect(rig.library.savedGifs.value, isEmpty);
+    expect(rig.library.installStateOf(_cats.id), PackInstallState.notInstalled);
+  });
+
   test('a closed chat does nothing, whatever is asked', () async {
     final rig = start();
     await rig.bound.binding.restore();
@@ -826,7 +861,6 @@ void main() {
       rig.actions.save(_album, [_photo], entry, source: ChatSaveSource.menu),
       rig.actions.actOn(_album, _file, MediaItemAction.share),
       rig.actions.showMessage(_text),
-      await rig.actions.openPack(_cats.id),
       rig.actions.saveGif(_text, const ContentKey.document('gif')),
     ]) {
       expect(outcome, _isQuiet);

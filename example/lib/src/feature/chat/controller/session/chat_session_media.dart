@@ -219,7 +219,7 @@ final class ChatSession$Media implements MessageMediaTaps {
         item,
         MediaItemAction.share,
       ),
-      ChatViewerAction.forward => _actions.forwardItem(messageId, item),
+      ChatViewerAction.forward => _actions.forward([messageId]),
       ChatViewerAction.delete => _actions.deleteViewed(messageId, item),
       ChatViewerAction.showInChat => _actions.showMessage(messageId),
       ChatViewerAction.reply => _replyTo(messageId),

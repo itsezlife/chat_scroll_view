@@ -369,7 +369,7 @@ final class MessageMenuSession {
           MessageMenuActionId.cancelEditing => actions.cancelEditing(messageId),
           MessageMenuActionId.forwardItem => _onPressedItem(
             request,
-            (item) => actions.forwardItem(messageId, item),
+            (item) => actions.forward([messageId]),
           ),
           MessageMenuActionId.deleteItem => _onPressedItem(
             request,
@@ -401,23 +401,23 @@ final class MessageMenuSession {
           ),
           MessageMenuActionId.delete => actions.delete(targets),
           MessageMenuActionId.edit => actions.beginEdit(messageId),
-          MessageMenuActionId.emojiPacks => actions.openEmojiPacks(
+          MessageMenuActionId.emojiPacks => actions.library.openEmojiPacks(
             offer.emojiPacks,
           ),
-          MessageMenuActionId.viewPack => await actions.openPack(
+          MessageMenuActionId.viewPack => await actions.library.openPack(
             switch (content) {
               MessageMenuContent$Sticker(:final pack) => pack,
               _ => null,
             },
           ),
           MessageMenuActionId.addFavourite => switch (content) {
-            MessageMenuContent$Sticker(:final key) => actions.editLibrary(
+            MessageMenuContent$Sticker(:final key) => actions.library.edit(
               LibraryEdit.favouriteSticker(key),
             ),
             _ => null,
           },
           MessageMenuActionId.removeFavourite => switch (content) {
-            MessageMenuContent$Sticker(:final key) => actions.editLibrary(
+            MessageMenuContent$Sticker(:final key) => actions.library.edit(
               LibraryEdit.unfavouriteSticker(key),
             ),
             _ => null,

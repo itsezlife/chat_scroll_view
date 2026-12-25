@@ -105,6 +105,26 @@ void main() {
     expect(server.nextIdOf(chat), history + 1);
   });
 
+  test('the end of an action is heard once by a listener added twice, and no '
+      'more once it is taken off', () async {
+    await openChat();
+    final ended = <ActionSettlement>[];
+    void hear(ActionSettlement settlement) => ended.add(settlement);
+    demo
+      ..addActionSettledListener(hear)
+      ..addActionSettledListener(hear);
+    Future<void> act() async {
+      demo.actions.put(chat, ChatAction.pinChat(pinned: ended.isEmpty));
+      await pumpEventQueue();
+    }
+
+    await act();
+    expect(ended, hasLength(1));
+    demo.removeActionSettledListener(hear);
+    await act();
+    expect(ended, hasLength(1));
+  });
+
   test('a sent message is the session\'s user\'s, on its way and once sent, '
       'whatever the outbox does to its row', () async {
     const me = AccountSession$Fake.me;

@@ -6,6 +6,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outc
 import 'package:chat_scroll_view_example/src/feature/composer/model/chat_outgoing_message.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/controller/library_actions.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show Rect;
@@ -133,10 +134,6 @@ base class ChatActions$Fake extends Fake implements ChatActions {
       _hear('forward ${ids.join(' ')}');
 
   @override
-  ChatActionOutcome forwardItem(int messageId, MediaItem item) =>
-      _hear('forward $messageId ${item.id}');
-
-  @override
   ChatActionOutcome reply(int messageId) => _hear(
     'reply $messageId',
     const ChatActionOutcome.notBuilt(NotBuilt.reply),
@@ -148,6 +145,18 @@ base class ChatActions$Fake extends Fake implements ChatActions {
 
   @override
   ChatActionOutcome saveSelected(ChatSaveEntry entry) => _hear('save selected');
+
+  @override
+  late final LibraryActions library = LibraryActions$Fake(_hear);
+}
+
+/// The commands on the user's packs, told to the chat's as its own are.
+base class LibraryActions$Fake extends Fake implements LibraryActions {
+  /// Commands that tell the argument their name and answer its outcome.
+  LibraryActions$Fake(this._hear);
+
+  final ChatActionOutcome Function(String command, [ChatActionOutcome outcome])
+  _hear;
 
   @override
   ChatActionOutcome openEmojiPacks(List<PackId> packs) =>

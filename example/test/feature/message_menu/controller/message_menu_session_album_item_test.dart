@@ -129,7 +129,7 @@ void main() {
 
   for (final (platform, request, label, expected) in [
     (TargetPlatform.macOS, _on(_photo), 'Delete', 'delete 1 item:1.0'),
-    (TargetPlatform.macOS, _on(_photo), 'Forward', 'forward 1 item:1.0'),
+    (TargetPlatform.macOS, _on(_photo), 'Forward', 'forward 1'),
     (TargetPlatform.macOS, _on(null), 'Delete', 'delete 1'),
     (
       TargetPlatform.android,
@@ -141,7 +141,7 @@ void main() {
       TargetPlatform.android,
       _on(_video, part: MediaPart.options),
       'Forward',
-      'forward 1 item:1.1',
+      'forward 1',
     ),
     (TargetPlatform.android, _on(null), 'Delete', 'delete 1'),
     (TargetPlatform.android, _on(null), 'Forward', 'forward 1'),
