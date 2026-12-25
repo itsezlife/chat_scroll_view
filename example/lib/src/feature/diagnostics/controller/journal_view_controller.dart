@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_export.dart';
@@ -132,14 +131,12 @@ final class JournalViewController {
     final records = _viewOf(_journal, filter).snapshot.visible;
     final exportedAt = _clock();
     try {
-      final bytes = utf8.encode(
-        JournalExport.encode(
-          records,
-          JournalExportHeader.ofThisProcess(
-            exportedAt: exportedAt,
-            filter: filter.toJson(),
-            persistent: _journal.isPersistent,
-          ),
+      final bytes = JournalExport.encode(
+        records,
+        JournalExportHeader.ofThisProcess(
+          exportedAt: exportedAt,
+          filter: filter.toJson(),
+          persistent: _journal.isPersistent,
         ),
       );
       await _share((

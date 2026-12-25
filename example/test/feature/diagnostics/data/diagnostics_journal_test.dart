@@ -6,6 +6,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
@@ -322,6 +323,60 @@ void main() {
 
       expect(_ns(again), [0, 1]);
       expect(again.isPersistent, isTrue);
+    });
+
+    test('a journal kept on devices is read line by line: a torn line, bytes '
+        'that are no UTF-8 and lines written since are left out', () async {
+      const line =
+          '{"t":1796117400000000,"l":"warning","s":"media","c":"cache",'
+          '"o":"readHit","ids":{"jobId":"job-1"},"f":{"имя":"файл","n":1},'
+          '"e":"https://example.com"}';
+      File('${directory.path}/journal.0.jsonl').writeAsStringSync('$line\n');
+      File('${directory.path}/journal.1.jsonl').writeAsBytesSync([
+        ...utf8.encode('\n$line\n{"t":17'),
+        0xD0,
+        ...utf8.encode('\n$line\n'),
+      ]);
+      final store = await FileJournalStore.open(directory, capBytes: 1 << 20);
+      addTearDown(store.close);
+
+      final read = store.read();
+      store.append(const ['{"since":1}']);
+      final lines = await read;
+
+      expect(lines, [line, line, startsWith('{"t":17'), line]);
+      expect(JournalRecord.tryParse(lines[2]), isNull);
+      final record = JournalRecord.tryParse(line)!;
+      expect(record.time.toUtc(), DateTime.utc(2026, 12, 1, 9, 30));
+      expect(record.fields, {'имя': 'файл', 'n': 1});
+      expect(record.encode(), line);
+    });
+
+    test('a long journal restores whole, in order, counted in bytes', () async {
+      final lines = [
+        for (var n = 0; n < 3000; n++)
+          n == 1500 ? 'torn' : JournalRecord.fromChatEvent(_event(n)).encode(),
+      ];
+      final store = await FileJournalStore.open(directory, capBytes: 1 << 24);
+      store.append(lines);
+      final journal = DiagnosticsJournal(store: store);
+      addTearDown(journal.dispose);
+
+      final restoring = journal.restore();
+      journal.addChatEvent(_event(3000));
+
+      expect(await restoring, 2999);
+      expect(_ns(journal), [
+        for (var n = 0; n <= 3000; n++)
+          if (n != 1500) n,
+      ]);
+      expect(
+        journal.sizeBytes,
+        journal.records.fold<int>(
+          0,
+          (sum, record) => sum + utf8.encode(record.encode()).length + 1,
+        ),
+      );
     });
 
     test('the files hold about the cap: the oldest lines go first', () async {
