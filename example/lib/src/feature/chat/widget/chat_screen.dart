@@ -7,6 +7,12 @@ import 'package:attach_sheet/attach_sheet.dart' show AttachDropOverlay;
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_composer/chat_composer.dart' show ComposerBottomFade;
+import 'package:chat_outbox/chat_outbox.dart'
+    show
+        EditSettlement,
+        EditSettlement$Rejected,
+        OutboxSendPhase,
+        OutgoingMessage;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
@@ -90,8 +96,10 @@ import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_emoji_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_media.dart'
     show MessageMenuMediaRows;
-import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/message_delivery_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/model/message_edit.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/widget/source_lost_prompt.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/chat_pack_targets.dart';
@@ -265,10 +273,17 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     sendOrigin: widget.dependencies.outbox.outbox.takeSendOrigin,
   );
 
-  /// The chat's outbox binding: its sends, the server's messages delivered
-  /// into the chat, and the message source it keeps for the app's run.
-  /// Null for a chat whose own backend sends.
-  DemoOutboxChat? _outboxChat;
+  /// The chat's side of the outbox: its sends, the server's messages
+  /// delivered into the chat, and the message source it keeps for the app's
+  /// run. Null until the chat's source is loaded.
+  OutboxChat? _outboxChat;
+
+  /// How the user's own messages are on their way, for the rows and the
+  /// menu.
+  MessageDelivery? _delivery;
+
+  /// Takes this screen's capabilities away from the outbox.
+  VoidCallback? _stopCapabilities;
 
   /// The transport the link previews are fetched through; closed with the
   /// screen.
@@ -394,11 +409,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         final ChatReadMarkSource source => source.keepsReadMark,
         _ => false,
       };
-
-  /// Notifies when account sync could not list what changed in the chat;
-  /// null for a chat not on it.
-  Listenable? get _historyStale =>
-      _onAccountSync ? _outboxChat?.historyStale : null;
 
   /// Page-down chrome show-intent — drives [ChatSideControlsBar] stack slot.
   ///
@@ -614,7 +624,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         // A read mark still held in the action log's delay goes now, as
         // the app may not come back.
         if (_sendsReadMarks) {
-          _outboxChat?.flushActions();
+          _outboxChat?.binding.flushActions();
         }
       },
       // What shows now is seen: the gate opens and the read mark catches
@@ -1249,7 +1259,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _readingPosition?.dispose();
     // A read mark still held in the action log's delay goes now.
     if (_sendsReadMarks) {
-      _outboxChat?.flushActions();
+      _outboxChat?.binding.flushActions();
     }
     _pillLastSeenBaseline.dispose();
     widget.dependencies.notifications?.visibleChat.hidden(widget.chatId);
@@ -1259,7 +1269,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _preview?.removeListener(_onPreviewChanged);
     _previewing.dispose();
     _serverUnread?.dispose();
-    _historyStale?.removeListener(_onHistoryStale);
     _pageDownChromeVisible.dispose();
     _unreadBoundary?.dispose();
     _search?.dispose();
@@ -1289,7 +1298,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _debugTools?.dispose();
     _presenceFeed?.dispose();
     _inputSet?.dispose();
-    _outboxChat?.detach();
+    _leaveOutbox();
     _disposeOwnSource();
     _messageMenu = null;
     _bulletinObstruction?.dispose();
@@ -1338,24 +1347,12 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       // Every chat sends through the outbox, the backend's too: a send shows
       // at once with the clock, outlives a restart and goes again, with the
       // same client message id, until the server answers.
+      final outbox = outboxChat.bind(backend, delivery: widget.kind.delivery);
       _outboxChat = outboxChat;
-      _rights.followSendInFlight(outboxChat.sendInFlight);
+      _rights.followSendInFlight(outbox.sendInFlight);
+      _enterOutbox(outbox);
       // Messages an earlier run left sending come back first.
-      await outboxChat.attach(
-        backend,
-        capabilities: _rights.capabilities,
-        denialText: _rights.denialText,
-        onDenied: _rights.showDenied,
-        announce: _announceOutgoing,
-        askForSource: _askForLostSource,
-        atBottom: () => _controller.isAtTail.value,
-        delivery: widget.kind.delivery,
-        // A refused edit: the message went back to its text; the notice
-        // shows on whatever surface is on top, as a denial does.
-        onEditRejected: () => _surfaces.show(
-          ChatBulletins.editFailed(ChatBulletinStrings.of(_l10n)),
-        ),
-      );
+      await outbox.restore();
       if (!mounted) return;
       // An edit ends when its message is deleted.
       _input.bindMessages(backend);
@@ -1381,11 +1378,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       };
       final lastRead = !_sendsReadMarks
           ? null
-          : switch (_later(
-              _later(stored, account),
-              outboxChat.pendingReadMark,
-            )) {
-              final mark? => outboxChat.rowOfReadMark(mark),
+          : switch (_later(_later(stored, account), outbox.pendingReadMark)) {
+              final mark? => outbox.rowOfReadMark(mark),
               null => null,
             };
       final centerBands = widget.dependencies.centerBands;
@@ -1436,11 +1430,11 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
                 ? ChatSaveSource.album
                 : ChatSaveSource.menu,
           ),
-          onRetry: (messageId) => unawaited(_outboxChat?.retryAt(messageId)),
-          onDeleteUnsent: (messageId) => _outboxChat?.deleteAt(messageId),
+          onRetry: (messageId) => unawaited(_delivery?.retry(messageId)),
+          onDeleteUnsent: outbox.deleteOutgoingAt,
           onCancelSending: (messageId, item) =>
-              _outboxChat?.cancelItemAt(messageId, item.id),
-          onCancelEditing: (messageId) => _outboxChat?.cancelEditAt(messageId),
+              outbox.cancelItemAt(messageId, item.id),
+          onCancelEditing: outbox.cancelEditAt,
           onForwardItem: (_, _) => _showNotBuilt(NotBuilt.forward),
           onDeleteItem: _deleteMediaItem,
           onDenied: (actionId, messageId) =>
@@ -1452,9 +1446,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         ),
         protectionOf: _protection.flagsOfAll,
         writeAccess: () => _rights.capabilities.value.writeAccess,
-        isFailed: (id) => _outboxChat?.isFailedAt(id) ?? false,
-        isSending: (id) => _outboxChat?.isSendingAt(id) ?? false,
-        isEditPending: (id) => _outboxChat?.isEditPendingAt(id) ?? false,
+        delivery: _delivery,
         mediaOf: (id) => backend.getMessage(id)?.media ?? const [],
         itemActionsOf: _menuItemActionsOf,
         saveEntryOf: _saves.entryFor,
@@ -1495,12 +1487,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           MessageOpenPosition(:final unreadBoundary) => unreadBoundary,
           CenterBandOpenPosition() => null,
         },
-        readElsewhere: _onAccountSync ? outboxChat.readElsewhere : null,
       );
       if (_onAccountSync) {
-        _historyStale
-          ?..removeListener(_onHistoryStale)
-          ..addListener(_onHistoryStale);
         _serverUnread ??= widget.dependencies.accountSync?.unreadOf(
           widget.chatId,
         );
@@ -1622,8 +1610,12 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     if (!_readGate.value) return;
     final chat = _outboxChat;
     if (chat == null || !_sendsReadMarks) return;
-    final upTo = chat.serverReadMarkAt(baseline);
-    final read = _readIncoming(sent, baseline, serverIdOf: chat.serverIdOf);
+    final upTo = chat.binding.serverReadMarkAt(baseline);
+    final read = _readIncoming(
+      sent,
+      baseline,
+      serverIdOf: chat.binding.serverIdOf,
+    );
     _readSent = baseline;
     chat.markRead(upTo);
     widget.dependencies.accountSync?.localChanges.put(
@@ -1678,7 +1670,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       context,
       JournalPage.route(
         journal: widget.dependencies.journal,
-        filter: switch (_outboxChat?.clientMessageIdAt(messageId)) {
+        filter: switch (_outboxChat?.binding.clientMessageIdAt(messageId)) {
           final clientMessageId? => JournalFilter.ofOutgoing(clientMessageId),
           null => JournalFilter.ofMessage('$messageId'),
         },
@@ -1721,7 +1713,14 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     Map<String, Object?> payload = const {},
   }) async {
     if (_outboxChat case final chat?) {
-      _sent(chat.sendText(text, extras: payload) != null);
+      _sent(
+        chat.sendText(
+              text,
+              extras: payload,
+              atBottom: _controller.isAtTail.value,
+            ) !=
+            null,
+      );
     }
   }
 
@@ -1747,6 +1746,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           prepared: prepared,
           sources: sources,
           origins: origins,
+          atBottom: () => mounted ? _controller.isAtTail.value : null,
           onAccepted: (_) {
             if (started || !mounted) return;
             started = true;
@@ -1778,7 +1778,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     final toDelete = ids.toList();
     switch (_outboxChat) {
       case final chat?:
-        chat.deleteMessages(toDelete);
+        chat.binding.deleteMessages(toDelete);
       case null:
         _dataSource?.removeMessages(toDelete);
     }
@@ -1853,14 +1853,16 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     // One menu at a time: a burst of taps on the error badge opens it once.
     if (menu == null || !mounted || menu.isPresenting) return;
     if (!menu.opensOn(context, request)) return;
-    if (request.partId case DemoErrorBadgePart(:final pointerKind)) {
+    if (request.partId case FailedBadgePart(:final pointerKind)) {
       ChatDiagnostics.current.emit(
         ChatEventLevel.debug,
         ChatEventCategory.outbox,
-        DemoOutgoingOp.badgeMenuOpened,
+        OutgoingRowOp.badgeMenuOpened,
         correlation: ChatCorrelation(
           chatId: widget.chatId,
-          clientMessageId: _outboxChat?.clientMessageIdAt(request.messageId),
+          clientMessageId: _outboxChat?.binding.clientMessageIdAt(
+            request.messageId,
+          ),
           scrollId: '${request.messageId}',
         ),
         fields: () => {'pointer': pointerKind.name},
@@ -1878,9 +1880,51 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     return menu.takesLongPress(context, request);
   }
 
+  // What this screen hears of the chat's outbox while it is open; safe to
+  // call again on a retried open.
+  void _enterOutbox(OutboxBinding outbox) {
+    _stopCapabilities?.call();
+    _stopCapabilities = outbox.followCapabilities(_rights.capabilities);
+    _delivery = MessageDelivery$Outbox(outbox, askForSource: _askForLostSource);
+    outbox
+      ..addDeniedListener(_rights.showDenied)
+      ..addSendPhaseListener(_announceOutgoing)
+      ..addEditSettledListener(_onEditSettled);
+    if (_onAccountSync) {
+      outbox
+        ..addReadElsewhereListener(_onReadElsewhere)
+        ..addHistoryStaleListener(_onHistoryStale);
+    }
+  }
+
+  void _leaveOutbox() {
+    _stopCapabilities?.call();
+    _outboxChat?.binding
+      ?..removeDeniedListener(_rights.showDenied)
+      ..removeSendPhaseListener(_announceOutgoing)
+      ..removeEditSettledListener(_onEditSettled)
+      ..removeReadElsewhereListener(_onReadElsewhere)
+      ..removeHistoryStaleListener(_onHistoryStale);
+  }
+
+  // A refused edit: the message went back to its text; the notice shows on
+  // whatever surface is on top, as a denial does.
+  void _onEditSettled(EditSettlement<MessageEdit> settlement) {
+    if (settlement case EditSettlement$Rejected()) {
+      _surfaces.show(ChatBulletins.editFailed(ChatBulletinStrings.of(_l10n)));
+    }
+  }
+
+  void _onReadElsewhere(int upTo) => _unreadBoundary?.clear();
+
   // A send's start and end, spoken by assistive technology.
-  void _announceOutgoing(DemoDelivery delivery) {
+  void _announceOutgoing(OutgoingMessage _, OutboxSendPhase phase) {
     if (!mounted) return;
+    final delivery = switch (phase) {
+      OutboxSendPhase.started => DeliveryGlyph.sending,
+      OutboxSendPhase.sent => DeliveryGlyph.sent,
+      OutboxSendPhase.failed => DeliveryGlyph.notSent,
+    };
     unawaited(
       SemanticsService.sendAnnouncement(
         View.of(context),
@@ -1924,7 +1968,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       isOutgoing: message != null && _isSelfMessage(message),
       selection: _selection,
       host: _bodies,
-      outbox: _outboxChat,
+      delivery: _delivery,
       onAvatarTap: _onAvatarTap,
       onSenderTap: _onAvatarTap,
     ),
@@ -1956,10 +2000,10 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   bool _canEdit(int messageId) => switch (_dataSource?.getMessage(messageId)) {
     final message? => MessageEditability.canEdit(
       message,
-      delivery: switch (_outboxChat) {
-        final outbox? when outbox.isFailedAt(messageId) =>
+      delivery: switch (_delivery) {
+        final delivery? when delivery.isFailed(messageId) =>
           MessageMenuDelivery.failed,
-        final outbox? when outbox.isSendingAt(messageId) =>
+        final delivery? when delivery.isSending(messageId) =>
           MessageMenuDelivery.sending,
         _ => MessageMenuDelivery.sent,
       },

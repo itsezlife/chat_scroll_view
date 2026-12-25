@@ -63,6 +63,20 @@ void main() {
       expect(host.binding.deliveryOf(3), DeliveryMark.read);
     });
 
+    test('the marks follow the kind of chat the host sets later, and tell '
+        'of it', () async {
+      await host.open();
+      await host.sendStored('hi', 90);
+      var ticks = 0;
+      host.binding.deliveryChanges.addListener(() => ticks++);
+
+      host.binding.delivery = DeliveryChat.self;
+      host.binding.delivery = DeliveryChat.self;
+
+      expect(ticks, 1);
+      expect(host.binding.deliveryOf(3), DeliveryMark.read);
+    });
+
     test('the confirmed row takes the date the server stored it at, and a '
         'row still waiting below it is raised to it', () async {
       await host.open();
@@ -194,6 +208,17 @@ void main() {
         staged('late', () => Completer<void>().future),
       ], wait: const Duration(milliseconds: 5));
       expect(host.rows, {3: 'failed', 4: 'late'});
+    });
+
+    test('a message sent with no list open appears by the list that '
+        'builds it', () async {
+      await host.open();
+      await host.binding.sendInTurn([staged('a')], atBottom: () => null);
+
+      expect(
+        host.binding.appearanceAt(3, atBottom: true, reduceMotion: false)?.form,
+        OutgoingAppearanceForm.slideUp,
+      );
     });
 
     test('a message whose turn comes after the end is not sent', () async {

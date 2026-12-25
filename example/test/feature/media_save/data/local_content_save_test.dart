@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_wiring.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart' show FakeTrackedTransfers;
@@ -14,7 +14,7 @@ import 'package:mpx_library/testing.dart';
 void main() {
   late Directory temp;
   late FakeTrackedTransfers engine;
-  late DemoOutgoingMedia outgoing;
+  late OutgoingMedia outgoing;
   late _SourceFetcher sources;
   late TrackedTransfers transfers;
   late FakeMediaSaver saver;
@@ -22,7 +22,7 @@ void main() {
   setUp(() {
     temp = Directory.systemTemp.createTempSync('local_content_save');
     engine = FakeTrackedTransfers();
-    outgoing = DemoOutgoingMedia();
+    outgoing = OutgoingMedia();
     sources = _SourceFetcher();
     outgoing.route(sources);
     transfers = ChatSaveWiring.withLocal(engine, sources: [outgoing]);
@@ -56,7 +56,7 @@ void main() {
       'download', () async {
     final file = File('${temp.path}/pick-copy.jpg')..writeAsBytesSync([1, 2]);
     final key = outgoing.mint();
-    outgoing.know(key, DemoOutgoingSource.file(file.path));
+    outgoing.know(key, OutgoingSource.file(file.path));
 
     final results = await saveAll([photoOf(key)]);
 
@@ -74,7 +74,7 @@ void main() {
     sources.files[asset] = file.path;
     outgoing.know(
       key,
-      const DemoOutgoingSource.key(asset),
+      const OutgoingSource.key(asset),
       descriptor: MediaDescriptor(key: key, kind: MediaKind.still),
     );
 
@@ -103,7 +103,7 @@ void main() {
   test('an outgoing item whose file is gone fails unavailable, not '
       'pretending to save', () async {
     final key = outgoing.mint();
-    outgoing.know(key, DemoOutgoingSource.file('${temp.path}/deleted.jpg'));
+    outgoing.know(key, OutgoingSource.file('${temp.path}/deleted.jpg'));
 
     final results = await saveAll([photoOf(key)]);
 
@@ -117,7 +117,7 @@ void main() {
       'it on release', () async {
     final file = File('${temp.path}/pick.pdf')..writeAsBytesSync([5]);
     final key = outgoing.mint();
-    outgoing.know(key, DemoOutgoingSource.file(file.path));
+    outgoing.know(key, OutgoingSource.file(file.path));
 
     final lease = await transfers.leaseFile(key);
     await lease!.release();

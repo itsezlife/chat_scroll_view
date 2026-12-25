@@ -205,13 +205,13 @@ final class ChatHistoryUnreachable implements Exception {
 /// they get.
 abstract interface class AccountMessages {
   /// Sends a message.
-  OutgoingMessageSender<DemoOutgoingPayload> get sender;
+  OutgoingMessageSender<OutgoingPayload> get sender;
 
   /// Sends a delete or a read mark.
   ChatActionSender get actions;
 
   /// Sends an edit.
-  OutgoingEditSender<DemoMessageEdit> get edits;
+  OutgoingEditSender<MessageEdit> get edits;
 
   /// Whether a sent row sits at the server's id or at one of the device's.
   OutboxNumbering get numbering;

@@ -12,6 +12,7 @@ import 'package:chat_scroll_view_example/src/feature/lab/controller/outbox_debug
 import 'package:chat_scroll_view_example/src/feature/lab/widget/demo_server_script_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/outbox_debug_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/testing.dart';
@@ -28,8 +29,8 @@ void main() {
 
   late RecordingDiagnostics diagnostics;
   late DemoChatServer server;
-  late DemoOutbox demo;
-  late DemoOutboxChat bound;
+  late AppOutbox demo;
+  late OutboxChat bound;
   late _FakeEngine engine;
   late int exits;
   late OutboxDebugActions actions;
@@ -71,7 +72,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     bound = demo.chat(chat);
-    await bound.attach(GeneratedChatDataSource(messageCount: 5));
+    await bound.bind(GeneratedChatDataSource(messageCount: 5)).restore();
     await tester.pumpWidget(
       ChromeThemeScope(
         palette: const ChromePalette.dark(),

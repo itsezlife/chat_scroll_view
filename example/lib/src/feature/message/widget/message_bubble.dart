@@ -19,7 +19,6 @@ import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_row_frame.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/row_entrance.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/widget/delivery_mark_motion.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeTypography;
@@ -57,7 +56,7 @@ Widget buildDemoMessage(
   required bool isOutgoing,
   ChatSelectionController? selection,
   ChatBodyHost? host,
-  DemoOutboxChat? outbox,
+  MessageDelivery? delivery,
   void Function(String sender)? onAvatarTap,
   void Function(String sender)? onSenderTap,
 }) {
@@ -68,7 +67,7 @@ Widget buildDemoMessage(
     runLayout: runLayout,
     selection: selection,
     host: host,
-    outbox: outbox,
+    delivery: delivery,
     onAvatarTap: onAvatarTap,
     onSenderTap: onSenderTap,
   );
@@ -127,17 +126,16 @@ class DemoMessageBubble extends StatelessWidget {
     ),
     this.selection,
     this.host,
-    this.outbox,
+    this.delivery,
     this.onAvatarTap,
     this.onSenderTap,
     this.registersMedia = true,
     super.key,
   });
 
-  /// The chat's outbox binding, which says what the time pill of the
-  /// user's own message shows ([DemoOutboxChat.deliveryOf]); without one an
-  /// own message shows two checks.
-  final DemoOutboxChat? outbox;
+  /// What the time pill of the user's own message shows, how its row appears
+  /// and its retry; without one an own message shows two checks.
+  final MessageDelivery? delivery;
 
   /// Message to display.
   final IChatMessage message;
@@ -174,21 +172,21 @@ class DemoMessageBubble extends StatelessWidget {
     // The pill of the user's own message follows its status, which may
     // change while the row stays as it is; a fresh one appears as its
     // platform does.
-    if (outbox case final outbox? when isOutgoing) {
+    if (delivery case final delivery? when isOutgoing) {
       return DemoOutgoingRowAppearance(
-        outbox: outbox,
+        delivery: delivery,
         messageId: message.id,
         child: ListenableBuilder(
-          listenable: outbox.deliveryChanges,
+          listenable: delivery.changes,
           builder: (context, _) =>
-              _build(context, outbox.deliveryOf(message.id)),
+              _build(context, delivery.glyphOf(message.id)),
         ),
       );
     }
-    return _build(context, isOutgoing ? DemoDelivery.read : null);
+    return _build(context, isOutgoing ? DeliveryGlyph.read : null);
   }
 
-  Widget _build(BuildContext context, DemoDelivery? delivery) {
+  Widget _build(BuildContext context, DeliveryGlyph? glyph) {
     final host = this.host;
     // Only a message whose text is emoji-only follows the setting, live.
     if (host != null && selection != null && message.emojiOnly != null) {
@@ -198,7 +196,7 @@ class DemoMessageBubble extends StatelessWidget {
           // The family carries the user's cap on enlarged emoji (desktop's).
           final platform = policy.family();
           final emojiOnly = policy.emojiOnlyOf(message, platform: platform);
-          if (emojiOnly == null) return _row(context, delivery: delivery);
+          if (emojiOnly == null) return _row(context, glyph: glyph);
           // A platform whose emoji-only layout does not mirror keeps its
           // sides in a right-to-left chat: the row stays left to right.
           return Directionality(
@@ -212,21 +210,21 @@ class DemoMessageBubble extends StatelessWidget {
                 context,
                 emojiOnly: emojiOnly,
                 hovered: hovered,
-                delivery: delivery,
+                glyph: glyph,
               ),
             ),
           );
         },
       );
     }
-    return _row(context, delivery: delivery);
+    return _row(context, glyph: glyph);
   }
 
   Widget _row(
     BuildContext context, {
     EmojiOnly? emojiOnly,
     bool hovered = false,
-    DemoDelivery? delivery,
+    DeliveryGlyph? glyph,
   }) {
     final content = message.text ?? context.l10n.messageNumber(message.id);
     // Prefer the host pre-parsed AST — parsing belongs at ingest, not mount.
@@ -239,8 +237,8 @@ class DemoMessageBubble extends StatelessWidget {
 
     final edited = message.updatedAt != message.createdAt;
     final errorBadge = DemoErrorBadgeStyle.of(context);
-    final onRetry = switch (outbox) {
-      final outbox? => () => unawaited(outbox.retryAt(message.id)),
+    final onRetry = switch (delivery) {
+      final delivery? => () => unawaited(delivery.retry(message.id)),
       null => null,
     };
     final bubble = switch ((emojiOnly, selection, host)) {
@@ -256,7 +254,7 @@ class DemoMessageBubble extends StatelessWidget {
           edited: edited,
           layout: layout,
           tokens: tokens,
-          delivery: delivery,
+          glyph: glyph,
           errorBadge: errorBadge,
         ),
       (final emoji?, final controller?, final host?) => DemoEmojiMessage(
@@ -269,11 +267,11 @@ class DemoMessageBubble extends StatelessWidget {
         edited: edited,
         hovered: hovered,
         // The same mark as a bubble's, drawn on the pill.
-        sendState: switch (delivery) {
-          DemoDelivery.sending => EmojiSendState.sending,
-          DemoDelivery.sent => EmojiSendState.sent,
-          DemoDelivery.read => EmojiSendState.read,
-          DemoDelivery.notSent => EmojiSendState.error,
+        sendState: switch (glyph) {
+          DeliveryGlyph.sending => EmojiSendState.sending,
+          DeliveryGlyph.sent => EmojiSendState.sent,
+          DeliveryGlyph.read => EmojiSendState.read,
+          DeliveryGlyph.notSent => EmojiSendState.error,
           null => EmojiSendState.none,
         },
       ),
@@ -292,7 +290,7 @@ class DemoMessageBubble extends StatelessWidget {
         embedResolver: host?.embedResolver,
         plainText: host?.plainText,
         onSenderTap: onSenderTap,
-        delivery: delivery,
+        delivery: glyph,
         onRetry: onRetry,
         errorBadge: errorBadge,
       ),
@@ -301,14 +299,14 @@ class DemoMessageBubble extends StatelessWidget {
     // a text bubble's badge goes beside it here where the look says so.
     final placed = switch ((
       bubble,
-      delivery,
+      glyph,
       selection,
       onRetry,
       errorBadge.placement,
     )) {
       (
         _Bubble(),
-        DemoDelivery.notSent,
+        DeliveryGlyph.notSent,
         final selection?,
         final onRetry?,
         DemoErrorBadgePlacement.besideBubble,
@@ -357,7 +355,7 @@ extension on DemoMessageBubble {
     required bool edited,
     required ChatMessageThemeData layout,
     required MessageTokens tokens,
-    required DemoDelivery? delivery,
+    required DeliveryGlyph? glyph,
     required DemoErrorBadgeStyle errorBadge,
   }) {
     final colors = tokens.bubble(outgoing: outgoing);
@@ -387,10 +385,10 @@ extension on DemoMessageBubble {
         theme: layout,
       ).resolve(Directionality.of(context)),
       selection: registersMedia ? selection : null,
-      delivery: delivery,
+      delivery: glyph,
       errorBadge: errorBadge,
-      onRetry: switch (outbox) {
-        final outbox? => () => unawaited(outbox.retryAt(message.id)),
+      onRetry: switch (delivery) {
+        final delivery? => () => unawaited(delivery.retry(message.id)),
         null => null,
       },
       caption: switch (markdown) {
@@ -459,7 +457,7 @@ class _Bubble extends StatelessWidget {
 
   /// What the time pill shows for the user's own message; null for
   /// another's.
-  final DemoDelivery? delivery;
+  final DeliveryGlyph? delivery;
 
   /// Sends a failed message again: its error badge's retry action.
   final VoidCallback? onRetry;
@@ -615,7 +613,7 @@ class _Bubble extends StatelessWidget {
     // neither a toggle of the row nor a message tap.
     metaBuilder: (context, editedOpacity) {
       final time = ChatMessageTapBarrier(
-        child: DemoDeliveryMeta(
+        child: DeliveryMeta(
           createdAt: createdAt,
           color: colors.meta,
           delivery: delivery,
@@ -631,7 +629,7 @@ class _Bubble extends StatelessWidget {
         bodyScaler: bodyScaler,
         child: switch ((delivery, selection, onRetry, errorBadge.placement)) {
           (
-            DemoDelivery.notSent,
+            DeliveryGlyph.notSent,
             final selection?,
             final onRetry?,
             DemoErrorBadgePlacement.time,

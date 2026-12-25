@@ -5,8 +5,8 @@
 /// 6 s and its hand every second while sending and pops a check from 1.3×
 /// in 0.1 s; desktop swaps the glyph; reduce motion jumps to the end.
 ///
-/// **Seam:** a `DemoDeliveryMeta` pumped with one delivery and then
-/// another, on the test's fake clock; observed through the `DemoStatusMotion`
+/// **Seam:** a `DeliveryMeta` pumped with one delivery and then
+/// another, on the test's fake clock; observed through the `DeliveryMarkMotion`
 /// its `DemoMessageMeta` paints from (the transition and the clock's turns)
 /// and through the policy's values.
 library;
@@ -27,7 +27,7 @@ void main() {
 
   Future<void> pumpMeta(
     WidgetTester tester,
-    DemoDelivery? delivery, {
+    DeliveryGlyph? delivery, {
     bool entering = false,
     bool reduceMotion = false,
   }) => tester.pumpWidget(
@@ -39,7 +39,7 @@ void main() {
         child: Center(
           child: DemoRowEntering(
             entering: entering,
-            child: DemoDeliveryMeta(
+            child: DeliveryMeta(
               createdAt: at,
               color: Colors.white,
               delivery: delivery,
@@ -51,12 +51,12 @@ void main() {
     ),
   );
 
-  DemoStatusMotion motionOf(WidgetTester tester) =>
+  DeliveryMarkMotion motionOf(WidgetTester tester) =>
       tester.widget<DemoMessageMeta>(find.byType(DemoMessageMeta)).motion!;
 
   group('policy', () {
     test('Android: a 150 ms cross-fade from half size, a 220 ms slide', () {
-      const policy = DemoStatusMotionPolicy.android();
+      const policy = DeliveryMarkMotionPolicy.android();
       expect(policy.crossFade, const Duration(milliseconds: 150));
       expect(policy.crossFadeScaleFrom, 0.5);
       expect(policy.checkSlide, const Duration(milliseconds: 220));
@@ -66,7 +66,7 @@ void main() {
     });
 
     test('iOS: the clock turns, a check pops from 1.3 in 0.1 s', () {
-      const policy = DemoStatusMotionPolicy.ios();
+      const policy = DeliveryMarkMotionPolicy.ios();
       expect(policy.clockFramePeriod, const Duration(seconds: 6));
       expect(policy.clockHandPeriod, const Duration(seconds: 1));
       expect(policy.checkPop, const Duration(milliseconds: 100));
@@ -76,7 +76,7 @@ void main() {
     });
 
     test('desktop: no motion', () {
-      const policy = DemoStatusMotionPolicy.desktop();
+      const policy = DeliveryMarkMotionPolicy.desktop();
       expect(policy.crossFade, isNull);
       expect(policy.checkSlide, isNull);
       expect(policy.clockFramePeriod, isNull);
@@ -85,13 +85,13 @@ void main() {
 
     group('the preset of the app platform, the web by its live window '
         'and input', () {
-      Future<(DemoStatusMotionPolicy, OutgoingAppearancePolicy)> pick(
+      Future<(DeliveryMarkMotionPolicy, OutgoingAppearancePolicy)> pick(
         WidgetTester tester,
         AppPlatformPolicy platform, {
         Size size = const Size(400, 800),
         ChromeInputClass input = ChromeInputClass.touch,
       }) async {
-        late (DemoStatusMotionPolicy, OutgoingAppearancePolicy) picked;
+        late (DeliveryMarkMotionPolicy, OutgoingAppearancePolicy) picked;
         await tester.pumpWidget(
           MediaQuery(
             data: MediaQueryData(size: size),
@@ -102,11 +102,8 @@ void main() {
               child: Builder(
                 builder: (context) {
                   picked = (
-                    DemoOutgoingMotion.statusOf(context, platform: platform),
-                    DemoOutgoingMotion.appearanceOf(
-                      context,
-                      platform: platform,
-                    ),
+                    OutgoingMotion.statusOf(context, platform: platform),
+                    OutgoingMotion.appearanceOf(context, platform: platform),
                   );
                   return const SizedBox();
                 },
@@ -121,22 +118,22 @@ void main() {
         tester,
       ) async {
         expect(await pick(tester, const AppPlatformPolicy.android()), (
-          const DemoStatusMotionPolicy.android(),
+          const DeliveryMarkMotionPolicy.android(),
           const OutgoingAppearancePolicy.android(),
         ));
         expect(await pick(tester, const AppPlatformPolicy.iOS()), (
-          const DemoStatusMotionPolicy.ios(),
+          const DeliveryMarkMotionPolicy.ios(),
           const OutgoingAppearancePolicy.ios(),
         ));
         expect(await pick(tester, const AppPlatformPolicy.desktop()), (
-          const DemoStatusMotionPolicy.desktop(),
+          const DeliveryMarkMotionPolicy.desktop(),
           const OutgoingAppearancePolicy.desktop(),
         ));
       });
 
       testWidgets('a compact window touched moves as a phone', (tester) async {
         expect(await pick(tester, const AppPlatformPolicy.web()), (
-          const DemoStatusMotionPolicy.android(),
+          const DeliveryMarkMotionPolicy.android(),
           const OutgoingAppearancePolicy.android(),
         ));
       });
@@ -151,7 +148,7 @@ void main() {
             size: const Size(1200, 800),
           ),
           (
-            const DemoStatusMotionPolicy.desktop(),
+            const DeliveryMarkMotionPolicy.desktop(),
             const OutgoingAppearancePolicy.desktop(),
           ),
         );
@@ -162,7 +159,7 @@ void main() {
             input: ChromeInputClass.mouse,
           ),
           (
-            const DemoStatusMotionPolicy.desktop(),
+            const DeliveryMarkMotionPolicy.desktop(),
             const OutgoingAppearancePolicy.desktop(),
           ),
         );
@@ -174,16 +171,16 @@ void main() {
     testWidgets(
       'clock to check cross-fades for 150 ms',
       (tester) async {
-        await pumpMeta(tester, DemoDelivery.sending);
+        await pumpMeta(tester, DeliveryGlyph.sending);
         expect(motionOf(tester).transition, isNull);
 
-        await pumpMeta(tester, DemoDelivery.sent);
+        await pumpMeta(tester, DeliveryGlyph.sent);
         expect(
           motionOf(tester).transition,
-          isA<DemoStatusTransition>()
-              .having((t) => t.kind, 'kind', DemoStatusMotionKind.crossFade)
-              .having((t) => t.from, 'from', DemoDelivery.sending)
-              .having((t) => t.to, 'to', DemoDelivery.sent),
+          isA<DeliveryMarkTransition>()
+              .having((t) => t.kind, 'kind', DeliveryMarkMotionKind.crossFade)
+              .having((t) => t.from, 'from', DeliveryGlyph.sending)
+              .having((t) => t.to, 'to', DeliveryGlyph.sent),
         );
 
         await tester.pump(const Duration(milliseconds: 75));
@@ -199,11 +196,11 @@ void main() {
     testWidgets(
       'one check to two slides the first for 220 ms',
       (tester) async {
-        await pumpMeta(tester, DemoDelivery.sent);
-        await pumpMeta(tester, DemoDelivery.read);
+        await pumpMeta(tester, DeliveryGlyph.sent);
+        await pumpMeta(tester, DeliveryGlyph.read);
         expect(
           motionOf(tester).transition?.kind,
-          DemoStatusMotionKind.checkSlide,
+          DeliveryMarkMotionKind.checkSlide,
         );
 
         await tester.pump(const Duration(milliseconds: 219));
@@ -217,15 +214,15 @@ void main() {
     testWidgets(
       'the cross-fade is suppressed while the row is entering',
       (tester) async {
-        await pumpMeta(tester, DemoDelivery.sending, entering: true);
-        await pumpMeta(tester, DemoDelivery.sent, entering: true);
+        await pumpMeta(tester, DeliveryGlyph.sending, entering: true);
+        await pumpMeta(tester, DeliveryGlyph.sent, entering: true);
         expect(motionOf(tester).transition, isNull);
 
         // The check's slide is not.
-        await pumpMeta(tester, DemoDelivery.read, entering: true);
+        await pumpMeta(tester, DeliveryGlyph.read, entering: true);
         expect(
           motionOf(tester).transition?.kind,
-          DemoStatusMotionKind.checkSlide,
+          DeliveryMarkMotionKind.checkSlide,
         );
       },
       variant: TargetPlatformVariant.only(TargetPlatform.android),
@@ -234,11 +231,11 @@ void main() {
     testWidgets(
       'failing cross-fades the clock away',
       (tester) async {
-        await pumpMeta(tester, DemoDelivery.sending);
-        await pumpMeta(tester, DemoDelivery.notSent);
+        await pumpMeta(tester, DeliveryGlyph.sending);
+        await pumpMeta(tester, DeliveryGlyph.notSent);
         expect(
           motionOf(tester).transition?.kind,
-          DemoStatusMotionKind.crossFade,
+          DeliveryMarkMotionKind.crossFade,
         );
       },
       variant: TargetPlatformVariant.only(TargetPlatform.android),
@@ -247,7 +244,7 @@ void main() {
     testWidgets(
       'the clock does not turn',
       (tester) async {
-        await pumpMeta(tester, DemoDelivery.sending);
+        await pumpMeta(tester, DeliveryGlyph.sending);
         await tester.pump(const Duration(seconds: 2));
         expect(motionOf(tester).clockTurns, 0);
         expect(motionOf(tester).handTurns, 0);
@@ -260,14 +257,14 @@ void main() {
     testWidgets(
       'the clock frame turns every 6 s, its hand every 1 s',
       (tester) async {
-        await pumpMeta(tester, DemoDelivery.sending);
+        await pumpMeta(tester, DeliveryGlyph.sending);
         await tester.pump(const Duration(milliseconds: 1500));
 
         expect(motionOf(tester).clockTurns, closeTo(0.25, 0.001));
         expect(motionOf(tester).handTurns, closeTo(0.5, 0.001));
 
         // It stops once sent.
-        await pumpMeta(tester, DemoDelivery.sent);
+        await pumpMeta(tester, DeliveryGlyph.sent);
         expect(motionOf(tester).clockTurns, 0);
         expect(tester.hasRunningAnimations, isTrue); // The check's pop.
         await tester.pump(const Duration(milliseconds: 101));
@@ -279,21 +276,21 @@ void main() {
     testWidgets(
       'a check pops from 1.3 for 0.1 s, the second as well',
       (tester) async {
-        await pumpMeta(tester, DemoDelivery.sending);
-        await pumpMeta(tester, DemoDelivery.sent);
+        await pumpMeta(tester, DeliveryGlyph.sending);
+        await pumpMeta(tester, DeliveryGlyph.sent);
         expect(
           motionOf(tester).transition?.kind,
-          DemoStatusMotionKind.checkPop,
+          DeliveryMarkMotionKind.checkPop,
         );
         await tester.pump(const Duration(milliseconds: 99));
         expect(motionOf(tester).transition, isNotNull);
         await tester.pump(const Duration(milliseconds: 2));
         expect(motionOf(tester).transition, isNull);
 
-        await pumpMeta(tester, DemoDelivery.read);
+        await pumpMeta(tester, DeliveryGlyph.read);
         expect(
           motionOf(tester).transition?.kind,
-          DemoStatusMotionKind.checkPop,
+          DeliveryMarkMotionKind.checkPop,
         );
         await tester.pump(const Duration(milliseconds: 101));
         expect(motionOf(tester).transition, isNull);
@@ -304,11 +301,11 @@ void main() {
     testWidgets(
       'the pop is not held back while the row is entering',
       (tester) async {
-        await pumpMeta(tester, DemoDelivery.sending, entering: true);
-        await pumpMeta(tester, DemoDelivery.sent, entering: true);
+        await pumpMeta(tester, DeliveryGlyph.sending, entering: true);
+        await pumpMeta(tester, DeliveryGlyph.sent, entering: true);
         expect(
           motionOf(tester).transition?.kind,
-          DemoStatusMotionKind.checkPop,
+          DeliveryMarkMotionKind.checkPop,
         );
       },
       variant: TargetPlatformVariant.only(TargetPlatform.iOS),
@@ -318,10 +315,10 @@ void main() {
   testWidgets(
     'desktop swaps the glyph at once',
     (tester) async {
-      await pumpMeta(tester, DemoDelivery.sending);
+      await pumpMeta(tester, DeliveryGlyph.sending);
       await tester.pump(const Duration(seconds: 1));
       expect(motionOf(tester).clockTurns, 0);
-      await pumpMeta(tester, DemoDelivery.sent);
+      await pumpMeta(tester, DeliveryGlyph.sent);
       expect(motionOf(tester).transition, isNull);
       expect(tester.hasRunningAnimations, isFalse);
     },
@@ -331,14 +328,14 @@ void main() {
   testWidgets(
     'reduce motion jumps every change to its end',
     (tester) async {
-      await pumpMeta(tester, DemoDelivery.sending, reduceMotion: true);
+      await pumpMeta(tester, DeliveryGlyph.sending, reduceMotion: true);
       await tester.pump(const Duration(seconds: 2));
       expect(motionOf(tester).clockTurns, 0);
       expect(motionOf(tester).handTurns, 0);
 
-      await pumpMeta(tester, DemoDelivery.sent, reduceMotion: true);
+      await pumpMeta(tester, DeliveryGlyph.sent, reduceMotion: true);
       expect(motionOf(tester).transition, isNull);
-      await pumpMeta(tester, DemoDelivery.read, reduceMotion: true);
+      await pumpMeta(tester, DeliveryGlyph.read, reduceMotion: true);
       expect(motionOf(tester).transition, isNull);
       expect(tester.hasRunningAnimations, isFalse);
     },
@@ -348,10 +345,10 @@ void main() {
   testWidgets(
     'reduce motion on Android too',
     (tester) async {
-      await pumpMeta(tester, DemoDelivery.sending, reduceMotion: true);
-      await pumpMeta(tester, DemoDelivery.sent, reduceMotion: true);
+      await pumpMeta(tester, DeliveryGlyph.sending, reduceMotion: true);
+      await pumpMeta(tester, DeliveryGlyph.sent, reduceMotion: true);
       expect(motionOf(tester).transition, isNull);
-      await pumpMeta(tester, DemoDelivery.read, reduceMotion: true);
+      await pumpMeta(tester, DeliveryGlyph.read, reduceMotion: true);
       expect(motionOf(tester).transition, isNull);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.android),
@@ -366,7 +363,7 @@ void main() {
   testWidgets(
     'a meta first built sent shows sent, with no transition',
     (tester) async {
-      await pumpMeta(tester, DemoDelivery.read);
+      await pumpMeta(tester, DeliveryGlyph.read);
       expect(motionOf(tester).transition, isNull);
       expect(tester.hasRunningAnimations, isFalse);
     },

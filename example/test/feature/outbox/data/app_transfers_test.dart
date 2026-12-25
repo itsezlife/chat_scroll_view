@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/outbox_debug_actions.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_transfers.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/app_transfers.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -14,7 +14,7 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 void main() {
   late Transfers transfers;
   late ValueNotifier<NetworkClass> network;
-  late DemoNetworkCut cut;
+  late NetworkCut cut;
   late DemoUploadTransport transport;
   late VoidCallback stop;
 
@@ -32,8 +32,8 @@ void main() {
       online: true,
     );
     network = ValueNotifier(NetworkClass.unmetered);
-    cut = DemoNetworkCut();
-    stop = DemoTransfers.followNetwork(transfers, network, cut: cut);
+    cut = NetworkCut();
+    stop = AppTransfers.followNetwork(transfers, network, cut: cut);
   });
 
   tearDown(() async {
@@ -81,15 +81,15 @@ void main() {
     final client = HttpBytesClient();
     addTearDown(client.close);
 
-    expect(DemoTransfers.transportsFor(demo: transport), [transport]);
+    expect(AppTransfers.transportsFor(backend: transport), [transport]);
 
-    final [first, second] = DemoTransfers.transportsFor(
-      demo: transport,
+    final [first, second] = AppTransfers.transportsFor(
+      backend: transport,
       devServer: Uri.parse('http://192.168.1.5:8090'),
       client: client,
     );
     expect(first, isA<TusUploadTransport>());
-    expect(first.id, DemoTransfers.devServerTransportId);
+    expect(first.id, AppTransfers.devServerTransportId);
     expect(
       (first as TusUploadTransport).endpoint,
       Uri.parse('http://192.168.1.5:8090/tus/'),

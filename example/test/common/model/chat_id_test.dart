@@ -63,10 +63,10 @@ void main() {
     });
 
     test('the local ids', () async {
-      await DemoLocalIdStore(storage).write(ada, {1: 2});
+      await LocalIdStore(storage).write(ada, {1: 2});
 
       expect(keys(), {'demo_outbox.local_ids:616461'});
-      expect(await DemoLocalIdStore(storage).read(ada), {1: 2});
+      expect(await LocalIdStore(storage).read(ada), {1: 2});
     });
 
     test('the in-process server', () async {

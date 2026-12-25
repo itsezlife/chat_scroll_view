@@ -5,8 +5,8 @@ import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_stack_composition.dart'
     show MediaDecoders;
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_transfers.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/app_transfers.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/sent_files.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/shipped_packs_seed.dart';
 import 'package:content_model/content_model.dart'
@@ -130,18 +130,18 @@ final class InitializationContext {
   late final WidgetsPlaybackLifecycleSource lifecycle;
 
   /// The user's outgoing media and the asset pipeline over every source.
-  late final DemoOutgoingMedia outgoingMedia;
+  late final OutgoingMedia outgoingMedia;
 
   /// See [outgoingMedia].
   late final AssetPipeline pipeline;
 
   /// The debug panel's network cut: the connection, the in-process server,
   /// the engine's network feed and the dev server's client read it.
-  late final DemoNetworkCut networkCut;
+  late final NetworkCut networkCut;
 
   /// The file each of the user's own items went out as, made with the
   /// outbox: the saver reads it before the item's source.
-  late final DemoSentFiles sentFiles;
+  late final SentFiles sentFiles;
 
   /// The platform's transfer envelope, made with the outbox; on Android its
   /// notification permission is the message notices' too.

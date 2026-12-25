@@ -106,8 +106,9 @@ final class OutboxChatBinding<M, E extends Object> {
     required OutboxRowAdapter<M, E> rows,
     required OutboxNumbering numbering,
     SyncEngine? sync,
-    this.delivery = DeliveryChat.group,
-  }) : _source = source,
+    DeliveryChat delivery = DeliveryChat.group,
+  }) : _$delivery = delivery,
+       _source = source,
        _outbox = outbox,
        _edits = edits,
        _actions = actions,
@@ -127,8 +128,17 @@ final class OutboxChatBinding<M, E extends Object> {
   /// The chat.
   final ChatId chatId;
 
-  /// The kind of chat the marks of the user's messages follow.
-  final DeliveryChat delivery;
+  /// The kind of chat the marks of the user's messages follow. A host that
+  /// learns it after it made the binding sets it then; [deliveryChanges]
+  /// tells of a new one.
+  DeliveryChat get delivery => _$delivery;
+  set delivery(DeliveryChat value) {
+    if (value == _$delivery) return;
+    _$delivery = value;
+    _changed();
+  }
+
+  DeliveryChat _$delivery;
 
   final ChatDataSource _source;
   final ChatOutbox<M> _outbox;
@@ -182,6 +192,7 @@ final class OutboxChatBinding<M, E extends Object> {
   void Function()? _$stopSync;
   Future<void>? _$restoring;
   Future<void> _$work = Future.value();
+  int _$working = 0;
   Future<void> _$idsWritten = Future.value();
   bool _$historyOwed = false;
   bool _$idsOwed = false;
@@ -430,7 +441,10 @@ final class OutboxChatBinding<M, E extends Object> {
   // One piece of work on the chat's history at a time, in order: a change
   // heard while an earlier one is being read is placed after it.
   Future<void> _queued(Future<void> Function() work) {
-    final done = _$work.then((_) => _gone ? null : work());
+    _$working++;
+    final done = _$work
+        .then((_) => _gone ? null : work())
+        .whenComplete(() => _$working--);
     _$work = done.then<void>((_) {}, onError: (Object _) {});
     return done;
   }
@@ -516,9 +530,22 @@ final class OutboxChatBinding<M, E extends Object> {
 
   /// Places [stored], a message the server delivered outside account sync,
   /// for a host without it. The echo of the user's own message makes no
-  /// second row. Waits for a restore under way.
-  Future<void> deliver(OutboxStoredMessage stored) =>
-      _queued(() async => _receive(stored));
+  /// second row. Placed at once, or after a restore or an account sync change
+  /// still under way.
+  Future<void> deliver(OutboxStoredMessage stored) async {
+    if (_$working > 0) return _queued(() async => _receiveDelivered(stored));
+    _receiveDelivered(stored);
+  }
+
+  void _receiveDelivered(OutboxStoredMessage stored) {
+    // The answer placed the message before its echo came: only the outbox's
+    // lookup, which reports the match, is left to do.
+    if (stored.clientMessageId case final id? when _isPlaced(stored.serverId)) {
+      _outbox.byClientMessageId(chatId, id);
+      return;
+    }
+    _receive(stored);
+  }
 
   void _onSync(SyncChatChanges changes) =>
       unawaited(_queued(() => _follow(changes)));
@@ -662,10 +689,11 @@ final class OutboxChatBinding<M, E extends Object> {
   /// No message waits longer than [wait] for its work. Answers each message
   /// as [send] does, once the last one is in; [onAccepted] hears each one
   /// as it goes. A message whose turn comes after [dispose] is not sent
-  /// (null). [atBottom] is read at each message's turn.
+  /// (null). [atBottom] is read at each message's turn; null from it, as
+  /// from no list open by then, says nothing of the row's appearance.
   Future<List<OutgoingMessage?>> sendInTurn(
     List<OutboxStagedSend<M>> sends, {
-    bool Function()? atBottom,
+    bool? Function()? atBottom,
     void Function(OutgoingMessage message)? onAccepted,
     Duration wait = const Duration(seconds: 1),
   }) async {
@@ -986,7 +1014,8 @@ final class OutboxChatBinding<M, E extends Object> {
   };
 
   /// Notifies when [deliveryOf] may answer otherwise: a status, a pending
-  /// edit or the others' read point, none of which moves the row.
+  /// edit, the others' read point or [delivery], none of which moves the
+  /// row.
   late final Listenable deliveryChanges = Listenable.merge([
     _$revision,
     _receipts.readPointOf(chatId),

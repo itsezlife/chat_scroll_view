@@ -27,7 +27,7 @@ import 'package:message_media/message_media.dart';
 /// (`MediaLayoutInput.captionWidth`).
 ///
 /// The user's own message shows its [delivery] in the time pill, moving
-/// between statuses as the platform does (`DemoDeliveryMeta`), and the
+/// between statuses as the platform does (`DeliveryMeta`), and the
 /// media its send state: an upload's ring and cross while sending, no
 /// status control once failed. A failed message's error badge sits where
 /// its platform puts it ([errorBadge]: beside the time, or beside the
@@ -64,7 +64,7 @@ class DemoMediaBubble extends StatefulWidget {
 
   /// What the time pill of the user's own message shows; null for
   /// another's.
-  final DemoDelivery? delivery;
+  final DeliveryGlyph? delivery;
 
   /// Sends a failed message again: its error badge's retry action.
   final VoidCallback? onRetry;
@@ -279,7 +279,7 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
         widget.selection,
         widget.onRetry,
       )) {
-        (DemoDelivery.notSent, final selection?, final onRetry?) =>
+        (DeliveryGlyph.notSent, final selection?, final onRetry?) =>
           DemoErrorBadge(
             messageId: widget.messageId,
             selection: selection,
@@ -339,7 +339,7 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
         ),
       );
       final layout = _layoutOf(input);
-      final time = DemoDeliveryMeta(
+      final time = DeliveryMeta(
         createdAt: widget.createdAt,
         color: widget.metaColor,
         delivery: widget.delivery,
@@ -405,9 +405,11 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
         selection: widget.selection,
         messageId: widget.messageId,
         sendState: switch (widget.delivery) {
-          DemoDelivery.sending => MediaSendState.sending,
-          DemoDelivery.notSent => MediaSendState.failed,
-          DemoDelivery.sent || DemoDelivery.read || null => MediaSendState.none,
+          DeliveryGlyph.sending => MediaSendState.sending,
+          DeliveryGlyph.notSent => MediaSendState.failed,
+          DeliveryGlyph.sent ||
+          DeliveryGlyph.read ||
+          null => MediaSendState.none,
         },
         chromeHitAt: failedBadge == null ? null : _badgeHits.inlineHitAt,
         onOpenViewer: switch (widget.host.onOpenViewer) {
@@ -497,7 +499,7 @@ class _TimePill extends StatelessWidget {
   });
 
   final DateTime createdAt;
-  final DemoDelivery? delivery;
+  final DeliveryGlyph? delivery;
   final bool edited;
   final MessageMediaTokens tokens;
   final MessageMediaPlatform family;
@@ -539,7 +541,7 @@ class _TimePill extends StatelessWidget {
             // own.
             child: switch ((
               ChatMessageTapBarrier(
-                child: DemoDeliveryMeta(
+                child: DeliveryMeta(
                   createdAt: createdAt,
                   color: tokens.foreground,
                   delivery: delivery,

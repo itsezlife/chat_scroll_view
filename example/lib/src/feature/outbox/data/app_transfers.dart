@@ -6,11 +6,11 @@ import 'package:mpx/mpx.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
-/// The demo's transfer engine: one `Transfers` for the app, its entries in
+/// The app's transfer engine: one `Transfers` for the app, its entries in
 /// the bytes store keyed as the media stack keys them, the platform's
 /// system envelope worded in the app's language, and the uploads going to the
 /// transports it is given.
-abstract final class DemoTransfers {
+abstract final class AppTransfers {
   /// Opens the engine over [store], with its journal in [directory] (in
   /// memory without one), told of the app's visibility by [lifecycle];
   /// [online] is the device's connectivity now, which [followNetwork]
@@ -50,11 +50,11 @@ abstract final class DemoTransfers {
   /// network).
   static const String devServerTransportId = 'devServer';
 
-  /// The engine's upload transports: [demo] alone, or, with a [devServer],
+  /// The engine's upload transports: [backend] alone, or, with a [devServer],
   /// tus to that server first (a job naming no transport takes the first)
-  /// over [client], with [demo] after it.
+  /// over [client], with [backend] after it.
   static List<UploadTransport> transportsFor({
-    required UploadTransport demo,
+    required UploadTransport backend,
     Uri? devServer,
     HttpBytesClient? client,
   }) => [
@@ -67,7 +67,7 @@ abstract final class DemoTransfers {
         remoteRef: (upload, headers) =>
             RemoteRef(headers['x-file-id'] ?? upload.pathSegments.last),
       ),
-    demo,
+    backend,
   ];
 
   /// The envelope's notification. Its title, which also names the channel,
@@ -126,14 +126,14 @@ abstract final class DemoTransfers {
 
 /// The debug panel's switch that cuts the transfer engine's network: while
 /// [value] is true the engine reads offline (through
-/// [DemoTransfers.followNetwork]) and every request through [middleware]
+/// [AppTransfers.followNetwork]) and every request through [middleware]
 /// fails as a dropped connection would.
 ///
 /// The device keeps its network; only the engine's requests fail, so a
 /// check can cut the network in the middle of an upload and give it back.
-final class DemoNetworkCut extends ValueNotifier<bool> {
+final class NetworkCut extends ValueNotifier<bool> {
   /// A switch, off.
-  DemoNetworkCut() : super(false);
+  NetworkCut() : super(false);
 
   /// Fails every request while the network is cut.
   HttpBytesMiddleware get middleware =>

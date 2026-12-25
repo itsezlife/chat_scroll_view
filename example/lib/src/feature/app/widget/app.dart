@@ -145,10 +145,10 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
       archiveHelpShown: _dependencies.archiveHelpShown,
       swipeAction: _dependencies.swipeAction,
       unsent: ChatListUnsent(
-        statusOf: _dependencies.outbox.unsentStatusOf,
-        tops: () => _dependencies.outbox.unsentTops,
-        wasSent: _dependencies.outbox.lastUnsentWasSent,
-        changes: _dependencies.outbox.unsentChanges,
+        statusOf: _dependencies.outbox.unsent.statusOf,
+        tops: () => _dependencies.outbox.unsent.tops,
+        wasSent: _dependencies.outbox.unsent.lastWasSent,
+        changes: _dependencies.outbox.unsent.changes,
       ),
       // The chat list's commands go through the outbox's action log to
       // the account's server; the filters and contacts go straight to

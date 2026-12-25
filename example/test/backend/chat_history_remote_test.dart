@@ -9,7 +9,7 @@ import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.da
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -190,7 +190,7 @@ _Rig _inProcess({required bool withSent, DemoChatServer? server}) {
   return (
     remote: ChatHistoryRemote$Fake(
       demo,
-      ChatServerRows(DemoOutgoingMedia()),
+      ChatServerRows(OutgoingMedia()),
       ChatSeeds(
         messages: BundledMessages.sizes,
         user: 'You',

@@ -67,13 +67,13 @@ final class AccountMessages$Fake implements AccountMessages {
   final ChatServerRows _rows;
 
   @override
-  final OutgoingMessageSender<DemoOutgoingPayload> sender;
+  final OutgoingMessageSender<OutgoingPayload> sender;
 
   @override
   final ChatActionSender actions;
 
   @override
-  final OutgoingEditSender<DemoMessageEdit> edits;
+  final OutgoingEditSender<MessageEdit> edits;
 
   @override
   final OutboxNumbering numbering;
@@ -134,7 +134,7 @@ final class OpenChatRemote$Fake implements OpenChatRemote {
 /// | wants its items again | those items to upload again |
 /// | is cut off while the call is out | unreachable; it may have stored the message, and the next attempt gets it back |
 final class OutgoingMessageSender$Fake
-    implements OutgoingMessageSender<DemoOutgoingPayload> {
+    implements OutgoingMessageSender<OutgoingPayload> {
   const OutgoingMessageSender$Fake._(this._server, this._rows, this._away);
 
   final DemoChatServer _server;
@@ -142,8 +142,8 @@ final class OutgoingMessageSender$Fake
   final bool Function() _away;
 
   @override
-  Future<OutgoingSendAnswer<DemoOutgoingPayload>> send(
-    OutgoingSendRequest<DemoOutgoingPayload> request,
+  Future<OutgoingSendAnswer<OutgoingPayload>> send(
+    OutgoingSendRequest<OutgoingPayload> request,
   ) async {
     if (_away()) return const OutgoingSendAnswer.unreachable();
     final payload = request.payload;
@@ -168,7 +168,7 @@ final class OutgoingMessageSender$Fake
         OutgoingSendAnswer.sent(
           serverMessageId: message.id,
           serverDate: message.sentAt,
-          payloadAsStored: DemoOutgoingPayload.fromWire(
+          payloadAsStored: OutgoingPayload.fromWire(
             sender: message.sender,
             body: message.body,
             extras: message.extras,
@@ -204,8 +204,7 @@ final class OutgoingMessageSender$Fake
 /// | --- | --- |
 /// | applies it | applied |
 /// | refuses it, or no longer stores the message | rejected |
-final class OutgoingEditSender$Fake
-    implements OutgoingEditSender<DemoMessageEdit> {
+final class OutgoingEditSender$Fake implements OutgoingEditSender<MessageEdit> {
   const OutgoingEditSender$Fake._(this._server, this._away, this._latency);
 
   final DemoChatServer _server;
@@ -217,7 +216,7 @@ final class OutgoingEditSender$Fake
 
   @override
   Future<OutgoingEditAnswer> send(
-    OutgoingEditRequest<DemoMessageEdit> request,
+    OutgoingEditRequest<MessageEdit> request,
   ) async {
     if (_away()) return const OutgoingEditAnswer.unreachable();
     await Future<void>.delayed(_latency);

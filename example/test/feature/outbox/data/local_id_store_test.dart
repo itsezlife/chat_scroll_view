@@ -7,40 +7,35 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('a chat keeps its local ids by server id across a new store', () async {
     final storage = FakeKeyValueStore();
-    await DemoLocalIdStore(
-      storage,
-    ).write(const ChatId('c 1'), {20: 21, 21: 22});
+    await LocalIdStore(storage).write(const ChatId('c 1'), {20: 21, 21: 22});
 
-    expect(await DemoLocalIdStore(storage).read(const ChatId('c 1')), {
+    expect(await LocalIdStore(storage).read(const ChatId('c 1')), {
       20: 21,
       21: 22,
     });
-    expect(
-      await DemoLocalIdStore(storage).read(const ChatId('other')),
-      isEmpty,
-    );
+    expect(await LocalIdStore(storage).read(const ChatId('other')), isEmpty);
   });
 
   test('a value of another version, or one that does not decode, reads as '
       'none', () async {
     final storage = FakeKeyValueStore();
     await storage.write(
-      DemoLocalIdStore.namespace,
+      LocalIdStore.namespace,
       '6331',
       const StoredValue('{"ids": []}', version: 99),
     );
     await storage.write(
-      DemoLocalIdStore.namespace,
+      LocalIdStore.namespace,
       '6332',
-      const StoredValue('nope', version: DemoLocalIdStore.version),
+      const StoredValue('nope', version: LocalIdStore.version),
     );
 
-    expect(await DemoLocalIdStore(storage).read(const ChatId('c1')), isEmpty);
-    expect(await DemoLocalIdStore(storage).read(const ChatId('c2')), isEmpty);
+    expect(await LocalIdStore(storage).read(const ChatId('c1')), isEmpty);
+    expect(await LocalIdStore(storage).read(const ChatId('c2')), isEmpty);
   });
 
   test('the codec names what it cannot read', () {
-    const codec = DemoLocalIdsCodec();
+    const codec = LocalIdsCodec();
     Matcher naming(String field) => throwsA(
       isA<FormatException>().having(
         (e) => e.message,

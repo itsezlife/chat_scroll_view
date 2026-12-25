@@ -32,7 +32,7 @@ void main() {
   late Directory directory;
   late FakeMediaLibrary library;
   late Transfers transfers;
-  late DemoOutbox demo;
+  late AppOutbox demo;
 
   setUp(() async {
     directory = Directory.systemTemp.createTempSync('media_send_');
@@ -99,7 +99,7 @@ void main() {
   test('a picked photo and video, prepared and sent, upload from files that '
       'outlive the library leases', () async {
     final bound = demo.chat(chat);
-    await bound.attach(GeneratedChatDataSource(messageCount: 5));
+    await bound.bind(GeneratedChatDataSource(messageCount: 5)).restore();
     final request = SendRequest(
       items: [
         AttachItems.photo(FakeMediaLibrary.assetAt(0).id.value),
@@ -133,7 +133,7 @@ void main() {
   test("an item's upload reads as sending with the bytes sent so far, then "
       'sent, under the key its cell watches', () async {
     final bound = demo.chat(chat);
-    await bound.attach(GeneratedChatDataSource(messageCount: 5));
+    await bound.bind(GeneratedChatDataSource(messageCount: 5)).restore();
     final file = File('${directory.path}/clip.mp4')
       ..writeAsStringSync('0123456789ab');
 

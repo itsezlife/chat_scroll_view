@@ -18,6 +18,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_cha
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/local_id_store.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,7 +34,7 @@ void main() {
 
   late FakeOutboxTransfers transfers;
   late DemoChatServer server;
-  late DemoOutbox demo;
+  late AppOutbox demo;
   late GeneratedChatDataSource source;
 
   setUp(() {
@@ -51,9 +52,9 @@ void main() {
     await demo.dispose();
   });
 
-  Future<DemoOutboxChat> openChat() async {
+  Future<OutboxChat> openChat() async {
     final bound = demo.chat(chat);
-    await bound.attach(source);
+    await bound.bind(source).restore();
     return bound;
   }
 
@@ -64,7 +65,7 @@ void main() {
     byteSize: 100,
   );
 
-  void sendPhoto(DemoOutboxChat bound) => bound.sendPlanned(
+  void sendPhoto(OutboxChat bound) => bound.sendPlanned(
     [PlannedSend.single(AttachItems.photo('p1'), form: SendForm.media)],
     bodies: ['photo'],
     prepared: {const AttachItemId('p1'): prepared('/p1.jpg')},
@@ -160,7 +161,7 @@ void main() {
       transfers,
       server: server,
       positions: OutgoingPositionStore(storage),
-      localIds: DemoLocalIdStore(storage),
+      localIds: LocalIdStore(storage),
       latency: AccountMessages$Fake.defaultLatency,
     );
     final bound = await openChat();
@@ -173,11 +174,11 @@ void main() {
       transfers,
       server: server,
       positions: OutgoingPositionStore(storage),
-      localIds: DemoLocalIdStore(storage),
+      localIds: LocalIdStore(storage),
       latency: AccountMessages$Fake.defaultLatency,
     );
     addTearDown(restarted.dispose);
-    await restarted.chat(chat).attach(next);
+    await restarted.chat(chat).bind(next).restore();
     expect(
       (next.getMessage(history) as UserChatMessage?)?.content,
       contains('before the restart'),
@@ -206,7 +207,7 @@ void main() {
     );
     addTearDown(comments.dispose);
     final bound = demo.chat(chat);
-    await bound.attach(comments);
+    await bound.bind(comments).restore();
     final at = comments.nextInsertId;
     bound.sendText('hello');
     await pumpEventQueue();

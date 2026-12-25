@@ -529,7 +529,7 @@ _dependencySteps = <String, _InitializationStep>{
         bundledMessages: config.bundledMessages,
         showcaseClips: dependencies.lab?.showcaseBodies ?? const [],
         media: context.outgoingMedia,
-        ids: OutboxIdStore$Stored(DemoLocalIdStore(dependencies.keyValueStore)),
+        ids: LocalIdStore(dependencies.keyValueStore),
       ),
     };
     dependencies.backend = context.teardowns.own<AccountBackend>(

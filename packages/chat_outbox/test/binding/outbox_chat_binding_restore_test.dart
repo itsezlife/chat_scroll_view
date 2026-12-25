@@ -383,6 +383,42 @@ void main() {
       expect(host.binding.isEditPendingAt(3), isTrue);
     });
 
+    test('the echo of a send its answer confirmed first makes no row, and '
+        'is reported matched', () async {
+      await host.open();
+      host.sender.answerWith(const OutgoingSendAnswer.sent(serverMessageId: 3));
+      final id = host.send('a');
+      await pumpEventQueue();
+      final diagnostics = RecordingDiagnostics.install();
+
+      await host.binding.deliver(
+        OutboxStoredMessage(NoteRow(3, 'a'), clientMessageId: id),
+      );
+
+      expect(host.rows, {3: 'a'});
+      expect([
+        for (final event in diagnostics.events) event.op,
+      ], contains(OutboxOp.echoMatched));
+    });
+
+    test('a delivery is placed as it comes with nothing under way, and '
+        'after a restore that is', () async {
+      await host.open(restore: false);
+      final restored = host.binding.restore();
+      final early = host.binding.deliver(
+        OutboxStoredMessage(NoteRow(4, 'early')),
+      );
+      expect(host.source.getMessage(4), isNull);
+      await (restored, early).wait;
+      expect(host.source.getMessage(4), isNotNull);
+
+      final late = host.binding.deliver(
+        OutboxStoredMessage(NoteRow(5, 'late')),
+      );
+      expect(host.source.getMessage(5), isNotNull);
+      await late;
+    });
+
     test('a message the tail passed while its call was out takes the slot '
         'it left', () async {
       await host.open();

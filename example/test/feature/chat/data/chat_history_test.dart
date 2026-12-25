@@ -12,7 +12,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_history.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_message_cache_codec.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,11 +33,11 @@ void main() {
   setUp(() {
     server = DemoChatServer()..open(_chat, nextId: _last + 1);
     cache = FakeMessageCache();
-    sent = OutboxHistory$Fake(server, ChatServerRows(DemoOutgoingMedia()));
+    sent = OutboxHistory$Fake(server, ChatServerRows(OutgoingMedia()));
     remote = _CountedRemote(
       ChatHistoryRemote$Fake(
         server,
-        ChatServerRows(DemoOutgoingMedia()),
+        ChatServerRows(OutgoingMedia()),
         ChatSeeds(
           messages: BundledMessages.sizes,
           user: 'You',
@@ -210,7 +210,7 @@ void main() {
       'own', () async {
     final numbered = ChatHistoryRemote$Fake(
       server,
-      ChatServerRows(DemoOutgoingMedia()),
+      ChatServerRows(OutgoingMedia()),
       ChatSeeds(
         messages: BundledMessages.sizes,
         user: 'You',

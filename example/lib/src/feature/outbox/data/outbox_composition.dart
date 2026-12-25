@@ -8,8 +8,8 @@ import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_transfers.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/app_transfers.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/sent_files.dart';
 import 'package:content_model/content_model.dart' show KeyValueStore;
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -23,10 +23,10 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 /// reads, and the envelope whose notification permission is the message
 /// notices' too.
 typedef OutboxParts = ({
-  DemoOutbox outbox,
+  AppOutbox outbox,
   Transfers? transfers,
   TransferEnvelope? envelope,
-  DemoSentFiles sentFiles,
+  SentFiles sentFiles,
 });
 
 /// Every chat's outgoing messages: the transfer engine their publish jobs
@@ -34,9 +34,8 @@ typedef OutboxParts = ({
 /// registered at once, so a job of an earlier run publishes once its chat is
 /// opened again.
 ///
-/// The demo server and the local ids it is shown at live in the key-value
-/// store, as a real server's history and a client's own ids outlive the
-/// app: after a restart a sent message is still sent, where it was.
+/// Where the device numbers the rows, its ids live in the key-value store, so
+/// after a restart a sent message is still sent, where it was.
 abstract final class OutboxComposition {
   /// Opens the engine (unless [transfers] stands in for it, as a test's fake
   /// does) and the outbox over it, and registers both on [teardowns]: the
@@ -56,10 +55,10 @@ abstract final class OutboxComposition {
     required AccountSession session,
     required AccountMessages messages,
     required UploadTransport uploads,
-    required DemoNetworkCut networkCut,
+    required NetworkCut networkCut,
     required IBytesStore bytes,
     required DeviceLibrary deviceLibrary,
-    required DemoOutgoingMedia outgoingMedia,
+    required OutgoingMedia outgoingMedia,
     required PlaybackLifecycleSource lifecycle,
     required ValueListenable<NetworkClass> network,
     required OutboxTransfers? transfers,
@@ -94,15 +93,13 @@ abstract final class OutboxComposition {
       ),
     );
     // The OS envelope, kept to ask for its notification.
-    final envelope = transfers == null
-        ? DemoTransfers.platformEnvelope()
-        : null;
+    final envelope = transfers == null ? AppTransfers.platformEnvelope() : null;
     final engine = switch (transfers) {
       null => teardowns.ownAsync(
-        await DemoTransfers.open(
+        await AppTransfers.open(
           lifecycle: lifecycle,
-          transports: DemoTransfers.transportsFor(
-            demo: uploads,
+          transports: AppTransfers.transportsFor(
+            backend: uploads,
             devServer: devServer,
             client: devServerClient,
           ),
@@ -122,19 +119,19 @@ abstract final class OutboxComposition {
     };
     if (engine != null) {
       teardowns.add(
-        DemoTransfers.followNetwork(engine, network, cut: networkCut),
+        AppTransfers.followNetwork(engine, network, cut: networkCut),
       );
     }
     final outboxTransfers = transfers ?? OutboxTransfers.of(engine!);
     // The file each item goes out as, learnt from its job and kept past
     // it: what a save of one's own item reads, not the original it was
     // picked as.
-    final sentFiles = DemoSentFiles(storage);
+    final sentFiles = SentFiles(storage);
     final following = sentFiles.follow(
       outboxTransfers.watchJobs(const PublishJobFilter()),
     );
     teardowns.addAsync('the sent files', following.cancel);
-    final outbox = DemoOutbox(
+    final outbox = AppOutbox(
       transfers: outboxTransfers,
       session: session,
       messages: messages,

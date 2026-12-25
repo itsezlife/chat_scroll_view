@@ -60,13 +60,13 @@ final class AccountMessages$Supabase implements AccountMessages {
   });
 
   @override
-  final OutgoingMessageSender<DemoOutgoingPayload> sender;
+  final OutgoingMessageSender<OutgoingPayload> sender;
 
   @override
   final ChatActionSender actions;
 
   @override
-  final OutgoingEditSender<DemoMessageEdit> edits;
+  final OutgoingEditSender<MessageEdit> edits;
 
   @override
   OutboxNumbering get numbering => const OutboxNumbering.server();
@@ -116,15 +116,15 @@ final class AccountMessages$Supabase implements AccountMessages {
 /// backend answers, not the one given: it trims the body, and may rewrite it
 /// further, so every client shows the same text.
 final class OutgoingMessageSender$Supabase
-    implements OutgoingMessageSender<DemoOutgoingPayload> {
+    implements OutgoingMessageSender<OutgoingPayload> {
   const OutgoingMessageSender$Supabase._(this._client, this._session);
 
   final BackendClient _client;
   final AccountSession _session;
 
   @override
-  Future<OutgoingSendAnswer<DemoOutgoingPayload>> send(
-    OutgoingSendRequest<DemoOutgoingPayload> request,
+  Future<OutgoingSendAnswer<OutgoingPayload>> send(
+    OutgoingSendRequest<OutgoingPayload> request,
   ) async {
     final payload = request.payload;
     if (request.items.isNotEmpty) {
@@ -147,7 +147,7 @@ final class OutgoingMessageSender$Supabase
         return OutgoingSendAnswer.sent(
           serverMessageId: message.id,
           serverDate: message.createdAt,
-          payloadAsStored: DemoOutgoingPayload.fromWire(
+          payloadAsStored: OutgoingPayload.fromWire(
             sender: payload.sender,
             body: message.content,
             extras: payload.extras,
@@ -170,33 +170,32 @@ final class OutgoingMessageSender$Supabase
 
 /// Sends an edit; see [AccountMessages$Supabase].
 final class OutgoingEditSender$Supabase
-    implements OutgoingEditSender<DemoMessageEdit> {
+    implements OutgoingEditSender<MessageEdit> {
   const OutgoingEditSender$Supabase._(this._client, this._session);
 
   final BackendClient _client;
   final AccountSession _session;
 
   @override
-  Future<OutgoingEditAnswer> send(
-    OutgoingEditRequest<DemoMessageEdit> request,
-  ) => AccountMessages$Supabase._asked(
-    ChatId.ofOutbox(request.chatId),
-    (chat) async {
-      final target = request.target;
-      await _client.editMessage(
-        chat,
-        senderId: (await _session.signIn()).id.value,
-        content: request.edit.body,
-        editId: request.id,
-        messageId: target.sentId,
-        clientMessageId: target.outgoingId,
+  Future<OutgoingEditAnswer> send(OutgoingEditRequest<MessageEdit> request) =>
+      AccountMessages$Supabase._asked(
+        ChatId.ofOutbox(request.chatId),
+        (chat) async {
+          final target = request.target;
+          await _client.editMessage(
+            chat,
+            senderId: (await _session.signIn()).id.value,
+            content: request.edit.body,
+            editId: request.id,
+            messageId: target.sentId,
+            clientMessageId: target.outgoingId,
+          );
+          return const OutgoingEditAnswer.applied();
+        },
+        unreachable: (retryAfter) =>
+            OutgoingEditAnswer.unreachable(retryAfter: retryAfter),
+        refused: OutgoingEditAnswer.rejected,
       );
-      return const OutgoingEditAnswer.applied();
-    },
-    unreachable: (retryAfter) =>
-        OutgoingEditAnswer.unreachable(retryAfter: retryAfter),
-    refused: OutgoingEditAnswer.rejected,
-  );
 }
 
 /// Sends a delete, a read mark or a chat list command; see

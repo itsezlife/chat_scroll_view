@@ -2,7 +2,7 @@ import 'package:chat_outbox/chat_outbox.dart'
     show ClientMessageId, OutboxStoredMessage;
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/outgoing_payload.dart';
 import 'package:content_model/content_model.dart';
 import 'package:mpx_core/mpx_core.dart' show MediaKey;
@@ -17,7 +17,7 @@ final class ChatServerRows {
   /// The rows, their media told to [_media].
   const ChatServerRows(this._media);
 
-  final DemoOutgoingMedia _media;
+  final OutgoingMedia _media;
 
   /// [message]'s row. An item the codec cannot read is left out.
   UserChatMessage rowOf(DemoServerMessage message) {
@@ -54,7 +54,7 @@ final class ChatServerRows {
       ))
         item.toMediaItem(
           id: id,
-          localKey: DemoOutgoingMedia.localKeyOf(item.mediaKey),
+          localKey: OutgoingMedia.localKeyOf(item.mediaKey),
         ),
   ];
 
@@ -62,21 +62,21 @@ final class ChatServerRows {
   /// [items] a send carries (by item id, their local keys). An item dropped
   /// from the message is not among [items], so it is not kept.
   static Map<String, Map<String, Object?>> keptOf(
-    DemoOutgoingPayload payload,
+    OutgoingPayload payload,
     Map<MediaItemId, MediaKey> items,
   ) {
     final facts = {for (final item in payload.items) item.mediaKey: item};
     return {
       for (final MapEntry(:key, :value) in items.entries)
         if (facts[value] case final fact?)
-          '$key': const DemoOutgoingItemCodec().encode(fact),
+          '$key': const OutgoingMediaItemCodec().encode(fact),
     };
   }
 
-  DemoOutgoingItem? _itemOf(Map<String, Object?> stored) {
-    final DemoOutgoingItem item;
+  OutgoingMediaItem? _itemOf(Map<String, Object?> stored) {
+    final OutgoingMediaItem item;
     try {
-      item = const DemoOutgoingItemCodec().decode(stored);
+      item = const OutgoingMediaItemCodec().decode(stored);
     } on FormatException {
       return null;
     }

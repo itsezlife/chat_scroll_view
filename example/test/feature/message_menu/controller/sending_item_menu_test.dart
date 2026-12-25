@@ -2,7 +2,7 @@
 /// Cancel sending (with Copy above it when the message has text), and the
 /// choice drops that one item while the rest send.
 ///
-/// **Seam:** a presented [MessageMenu] over a chat bound to a `DemoOutbox`
+/// **Seam:** a presented [MessageMenu] over a chat bound to a `AppOutbox`
 /// (fake transfers, the fake server), wired as the chat screen wires it
 /// (`isSending`, `onCancelSending`), opened from the options part of an
 /// item (`MediaHitPart` with `MediaPart.options`); observed through the
@@ -21,6 +21,8 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/message_delivery_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -39,9 +41,9 @@ void main() {
   const chat = ChatId('c1');
 
   late FakeOutboxTransfers transfers;
-  late DemoOutbox demo;
+  late AppOutbox demo;
   late GeneratedChatDataSource source;
-  late DemoOutboxChat bound;
+  late OutboxChat bound;
   late MessageMenu menu;
 
   List<MediaItem> mediaOf(int id) => switch (source.getMessage(id)) {
@@ -64,17 +66,17 @@ void main() {
     String body = '',
   }) async {
     bound = demo.chat(chat);
-    await tester.runAsync(() => bound.attach(source));
+    await tester.runAsync(() => bound.bind(source).restore());
     menu = MessageMenu(
       dataSource: source,
       clipboard: FakeRichClipboard(),
       actions: MessageMenuActions(
         onDelete: (_) {},
         onEdit: (_) {},
-        onCancelSending: (id, item) => bound.cancelItemAt(id, item.id),
-        onDeleteUnsent: (id) => bound.deleteAt(id),
+        onCancelSending: (id, item) => bound.binding.cancelItemAt(id, item.id),
+        onDeleteUnsent: (id) => bound.binding.deleteOutgoingAt(id),
       ),
-      isSending: bound.isSendingAt,
+      delivery: MessageDelivery$Outbox(bound.binding),
       mediaOf: mediaOf,
     );
     final message = bound

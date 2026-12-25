@@ -3,8 +3,8 @@
 /// slots tile the media, so no bubble colour shows between or beside them.
 ///
 /// **Seam:** `DemoMessageBubble` rows of a mounted `ChatScrollView` over a
-/// chat bound to a `DemoOutbox` whose items are routed by the app's
-/// `DemoOutgoingMedia`, drawn by an `AssetPipeline` with the real image
+/// chat bound to a `AppOutbox` whose items are routed by the app's
+/// `OutgoingMedia`, drawn by an `AssetPipeline` with the real image
 /// codec; the pictures are read where the cells paint them.
 library;
 
@@ -25,7 +25,8 @@ import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_p
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/message_delivery_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/testing.dart' show FakeLinkPreviewResolver;
@@ -127,7 +128,7 @@ void main() {
           },
         );
         late final AssetPipeline known;
-        final media = DemoOutgoingMedia(
+        final media = OutgoingMedia(
           know: (descriptor) => known.know(descriptor),
         );
         final pipeline = known = AssetPipeline(
@@ -152,7 +153,7 @@ void main() {
         );
         final bound = demo.chat(chat);
         final source = GeneratedChatDataSource(messageCount: 3);
-        await tester.runAsync(() => bound.attach(source));
+        await tester.runAsync(() => bound.bind(source).restore());
         final host = ChatMediaHost(
           chatId: chat,
           resolver: FakeLinkPreviewResolver(),
@@ -194,7 +195,7 @@ void main() {
                             message: message,
                             selection: selection,
                             host: body,
-                            outbox: bound,
+                            delivery: MessageDelivery$Outbox(bound.binding),
                           ),
                           null => const SizedBox(height: 40),
                         },

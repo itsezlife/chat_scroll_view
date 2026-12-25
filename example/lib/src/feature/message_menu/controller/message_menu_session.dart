@@ -19,7 +19,7 @@ import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_media.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart'
-    show DemoErrorBadgePart;
+    show FailedBadgePart, MessageDelivery;
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ChromeIconId, ChromeInputClass;
 import 'package:content_model/content_model.dart'
@@ -519,9 +519,7 @@ final class MessageMenu {
     this.saveEntryOf,
     this.cardMediaOf,
     this.linkPreviewUrlOf,
-    this.isFailed,
-    this.isSending,
-    this.isEditPending,
+    this.delivery,
   }) : _reactionsOverride = reactions;
 
   /// Presence + copy text source.
@@ -592,17 +590,9 @@ final class MessageMenu {
   /// id, which Copy link on the card writes; null leaves the row inert.
   final Uri? Function(int messageId)? linkPreviewUrlOf;
 
-  /// Whether the message with the given id is the user's own that failed
-  /// to send. Null fails none.
-  final bool Function(int messageId)? isFailed;
-
-  /// Whether the message with the given id is the user's own on its way.
-  /// Null sends none.
-  final bool Function(int messageId)? isSending;
-
-  /// Whether the message with the given id has an edit the server has not
-  /// applied yet. Null has none.
-  final bool Function(int messageId)? isEditPending;
+  /// Which of the user's own messages are on their way, failed or under a
+  /// pending edit; without it every message is sent.
+  final MessageDelivery? delivery;
 
   final List<String>? _reactionsOverride;
 
@@ -736,11 +726,11 @@ final class MessageMenu {
         hasMedia: media.isNotEmpty,
         album: media.length > 1,
         editable: canEdit?.call(id) ?? true,
-        editPending: isEditPending?.call(id) ?? false,
+        editPending: delivery?.isEditPending(id) ?? false,
         content: idle ? contentOf?.call(id) : null,
       ),
       point: switch (request.partId) {
-        DemoErrorBadgePart() => MessageMenuPoint.statusBadge,
+        FailedBadgePart() => MessageMenuPoint.statusBadge,
         MediaHitPart(part: MediaPart.options) => MessageMenuPoint.options,
         MediaHitPart() => MessageMenuPoint.media,
         _ when request.pointState == ChatMessageMenuPointState.outside =>
@@ -940,12 +930,11 @@ final class MessageMenu {
     );
   }
 
-  MessageMenuDelivery _deliveryOf(int id) =>
-      switch ((isFailed?.call(id) ?? false, isSending?.call(id) ?? false)) {
-        (true, _) => MessageMenuDelivery.failed,
-        (_, true) => MessageMenuDelivery.sending,
-        _ => MessageMenuDelivery.sent,
-      };
+  MessageMenuDelivery _deliveryOf(int id) => switch (delivery) {
+    final delivery? when delivery.isFailed(id) => MessageMenuDelivery.failed,
+    final delivery? when delivery.isSending(id) => MessageMenuDelivery.sending,
+    _ => MessageMenuDelivery.sent,
+  };
 
   List<int> _selectedOf(ChatMessageMenuRequest request) => request.overSelection
       ? (selection?.selectedIds.toList(growable: false) ?? const <int>[])

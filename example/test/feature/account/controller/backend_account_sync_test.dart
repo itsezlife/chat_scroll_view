@@ -36,7 +36,7 @@ void main() {
   late FakeBackendServer server;
   late SyncSource$Supabase source;
   late FakeSyncStore store;
-  late DemoOutbox demo;
+  late AppOutbox demo;
   late AccountSync sync;
 
   setUp(() async {
@@ -49,7 +49,7 @@ void main() {
       ),
     );
     store = FakeSyncStore();
-    demo = DemoOutbox(
+    demo = AppOutbox(
       transfers: FakeOutboxTransfers(),
       session: const AccountSession$Fake(),
       messages: AccountMessages$Supabase(
