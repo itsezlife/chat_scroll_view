@@ -58,6 +58,7 @@ import 'chat_perf/trace_counts_test.dart' as chat_perf_trace_counts_test;
 import 'common/model/chat_message_markdown_test.dart'
     as chat_message_markdown_test;
 import 'common/platform/cache_directory_test.dart' as cache_directory_test;
+import 'common/router/app_navigator_test.dart' as app_navigator_test;
 import 'common/router/app_sheet_test.dart' as app_sheet_test;
 import 'common/router/app_surface_keyboard_test.dart'
     as app_surface_keyboard_test;
@@ -167,6 +168,8 @@ import 'feature/chat_list/widget/chat_list_swipe_screen_test.dart'
     as chat_list_swipe_screen_test;
 import 'feature/chat_list/widget/chat_list_sync_test.dart'
     as chat_list_sync_test;
+import 'feature/chat_list/widget/header_tap_burst_test.dart'
+    as header_tap_burst_test;
 import 'feature/composer/controller/chat_attach_back_test.dart'
     as chat_attach_back_test;
 import 'feature/composer/controller/chat_attach_messages_test.dart'
@@ -648,7 +651,12 @@ void main() {
   );
   group('feature/initialization/data/error_log_test.dart', error_log_test.main);
   group('common/storage/database_test.dart', database_test.main);
+  group('common/router/app_navigator_test.dart', app_navigator_test.main);
   group('common/router/app_sheet_test.dart', app_sheet_test.main);
+  group(
+    'feature/chat_list/widget/header_tap_burst_test.dart',
+    header_tap_burst_test.main,
+  );
   group(
     'feature/lab/widget/chat_debug_sheet_test.dart',
     chat_debug_sheet_test.main,
