@@ -183,10 +183,14 @@ import 'feature/chat/widget/outgoing_status_screen_test.dart'
 import 'feature/chat/widget/own_message_test.dart' as own_message_test;
 import 'feature/chat/widget/unread_separator_test.dart'
     as unread_separator_test;
+import 'feature/chat_list/controller/chat_folders_controller_test.dart'
+    as chat_folders_controller_test;
 import 'feature/chat_list/data/chat_list_filter_writes_test.dart'
     as chat_list_filter_writes_test;
 import 'feature/chat_list/data/chat_list_settings_test.dart'
     as chat_list_settings_test;
+import 'feature/chat_list/widget/chat_folders_page_test.dart'
+    as chat_folders_page_test;
 import 'feature/chat_list/widget/chat_list_archive_screen_test.dart'
     as chat_list_archive_screen_test;
 import 'feature/chat_list/widget/chat_list_commands_screen_test.dart'
@@ -260,6 +264,9 @@ import 'feature/composer/widget/panel_scroll_keys_test.dart'
     as panel_scroll_keys_test;
 import 'feature/composer/widget/sticker_gif_pages_test.dart'
     as sticker_gif_pages_test;
+import 'feature/contacts/controller/contacts_controller_test.dart'
+    as contacts_controller_test;
+import 'feature/contacts/widget/contacts_page_test.dart' as contacts_page_test;
 import 'feature/diagnostics/data/diagnostics_journal_test.dart'
     as diagnostics_journal_test;
 import 'feature/diagnostics/widget/diagnostics_page_test.dart'
@@ -437,6 +444,8 @@ import 'feature/notifications/controller/account_notifications_test.dart'
     as account_notifications_test;
 import 'feature/notifications/controller/app_notification_sink_test.dart'
     as app_notification_sink_test;
+import 'feature/notifications/controller/notification_access_controller_test.dart'
+    as notification_access_controller_test;
 import 'feature/notifications/controller/notification_prompt_test.dart'
     as notification_prompt_test;
 import 'feature/notifications/data/notification_settings_store_test.dart'
@@ -518,7 +527,10 @@ import 'feature/packs/data/video_sticker_pack_test.dart'
     as video_sticker_pack_test;
 import 'feature/packs/widget/chat_pack_sheets_test.dart'
     as chat_pack_sheets_test;
+import 'feature/settings/controller/cache_clear_controller_test.dart'
+    as cache_clear_controller_test;
 import 'feature/settings/widget/notes_dialog_test.dart' as notes_dialog_test;
+import 'feature/settings/widget/settings_page_test.dart' as settings_page_test;
 import 'feature/wallpaper/data/downloaded_pattern_test.dart'
     as downloaded_pattern_test;
 import 'flicker/gif_return_test.dart' as gif_return_test;
@@ -1611,5 +1623,33 @@ void main() {
   group(
     'feature/message/widget/message_tokens_scope_test.dart',
     message_tokens_scope_test.main,
+  );
+  group(
+    'feature/chat_list/controller/chat_folders_controller_test.dart',
+    chat_folders_controller_test.main,
+  );
+  group(
+    'feature/chat_list/widget/chat_folders_page_test.dart',
+    chat_folders_page_test.main,
+  );
+  group(
+    'feature/contacts/controller/contacts_controller_test.dart',
+    contacts_controller_test.main,
+  );
+  group(
+    'feature/contacts/widget/contacts_page_test.dart',
+    contacts_page_test.main,
+  );
+  group(
+    'feature/notifications/controller/notification_access_controller_test.dart',
+    notification_access_controller_test.main,
+  );
+  group(
+    'feature/settings/controller/cache_clear_controller_test.dart',
+    cache_clear_controller_test.main,
+  );
+  group(
+    'feature/settings/widget/settings_page_test.dart',
+    settings_page_test.main,
   );
 }

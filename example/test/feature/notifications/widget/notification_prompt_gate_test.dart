@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_prompt.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/widget/notification_prompt_gate.dart';
@@ -76,6 +79,26 @@ void main() {
 
     expect(envelope.prompts, 0);
     expect(envelope.settingsOpened, 1);
+  });
+
+  testWidgets('a screen with something of its own open shows no explanation, '
+      'and no wait starts', (tester) async {
+    envelope.access = TransferNotificationAccess.blocked;
+    final opened = Completer<void>();
+    // Before the gate's own callback of the first frame.
+    tester.binding.addPostFrameCallback(
+      (_) => unawaited(
+        AppNavigator.open(
+          tester.element(find.byType(NotificationPromptGate)),
+          () => opened.future,
+        ),
+      ),
+    );
+    await tester.pumpWidget(app(prompt()));
+    await tester.pumpAndSettle();
+    expect(find.byType(ChromeAlert), findsNothing);
+    expect(await store.read(NotificationPrompt.namespace, 'schedule'), isNull);
+    opened.complete();
   });
 
   testWidgets('granted, or no prompt, shows nothing', (tester) async {

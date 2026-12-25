@@ -2900,6 +2900,7 @@ class AppLocalizationsRu extends AppLocalizations {
     String _temp0 = intl.Intl.selectLogic(state, {
       'clearing': 'Очищаем…',
       'cleared': 'Очищено',
+      'failed': 'Не удалось очистить. Попробуйте ещё раз.',
       'other': 'Все чаты снова прочитаются с сервера',
     });
     return '$_temp0';

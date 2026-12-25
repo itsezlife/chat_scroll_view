@@ -67,13 +67,15 @@ final class NotificationPrompt {
 
   /// Runs the prompt once (see [NotificationPrompt]); a later call answers
   /// the first one's access. [explain] shows the host's explanation for the
-  /// access a refusal left and answers whether the user confirmed it.
+  /// access a refusal left and answers whether the user confirmed it, or
+  /// null when it could not show: no wait starts then, and the next launch
+  /// asks.
   Future<NotificationAccess> run({
-    required Future<bool> Function(NotificationAccess access) explain,
+    required Future<bool?> Function(NotificationAccess access) explain,
   }) => _$run ??= _run(explain);
 
   Future<NotificationAccess> _run(
-    Future<bool> Function(NotificationAccess access) explain,
+    Future<bool?> Function(NotificationAccess access) explain,
   ) async {
     var access = await _access.access();
     if (access.shows) return access;
@@ -99,6 +101,9 @@ final class NotificationPrompt {
       case (true, _):
         access = await _access.request();
         if (access.shows) return _granted(access);
+      case (null, _):
+        l.i('[notifications] the explanation did not show');
+        return access;
       case (false, _):
         break;
     }
