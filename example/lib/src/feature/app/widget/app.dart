@@ -27,7 +27,6 @@ import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart'
     show AttachPicker;
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/controller/scroll_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/demo_markdown_theme.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/widget/notification_prompt_gate.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
@@ -68,20 +67,20 @@ class ChatDemoApp extends StatefulWidget {
   factory ChatDemoApp.configured(AppConfig config) => ChatDemoApp(
     start: config.startAt,
     chatDataSourceLoader: switch ((config.backend, config.bundledMessages)) {
-      (AppBackend.supabase, _) || (_, BundledMessages.comments) => null,
+      (AppBackend.fake, BundledMessages.sizes) => _loadSizeMix,
+      _ => null,
+    },
+    chatDataSourceFor: switch ((config.backend, config.bundledMessages)) {
+      (AppBackend.supabase, _) => _loadBackend,
       (_, BundledMessages.showcase) => _loadShowcase,
       (_, BundledMessages.commentsWithShowcase) => _loadCommentsWithShowcase,
-      (_, BundledMessages.sizes) => _loadSizeMix,
+      _ => null,
     },
     // Generated anew at each open.
     chatsOutliveLaunch: switch ((config.backend, config.bundledMessages)) {
       (AppBackend.fake, BundledMessages.showcase || BundledMessages.sizes) =>
         false,
       _ => true,
-    },
-    chatDataSourceFor: switch (config.backend) {
-      AppBackend.supabase => _loadBackend,
-      AppBackend.fake => null,
     },
   );
 
@@ -173,7 +172,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
         ),
       );
       // The window a content preview's menu blurs a still of: everything
-      // but the lab's own overlay.
+      // but the overlay over the whole app.
       // A viewer's backdrop scale, shared with the pages under it: the
       // chat and the attach sheet zoom as a viewer opens over them.
       final backed = ViewerBackdropScope(
@@ -186,9 +185,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
         isSaved: ChatListScreen.isSavedChat,
         child: backed,
       );
-      return _dependencies.config.lab.scrollLab
-          ? ScrollLabOverlay(child: identified)
-          : identified;
+      return _dependencies.lab?.overlay?.call(identified) ?? identified;
     },
     navigatorObservers: [_overlays, _keyboard],
     debugShowCheckedModeBanner: false,
@@ -325,10 +322,21 @@ ChatDataSourceLoader? _demoChatLoader(String? chatId) {
 
 // Four rounds of the showcase bodies: custom emoji in the text, spoilers,
 // mentions and the emoji-only layouts.
-Future<ChatDataSource> _loadShowcase() async => GeneratedChatDataSource(
-  messageCount: ShowcaseBodies.all.length * 4,
-  style: GeneratedMessageStyle.showcase,
-);
+ChatDataSourceLoader _loadShowcase(Dependencies dependencies, String _) =>
+    () async {
+      final bodies = _showcaseBodies(dependencies);
+      return GeneratedChatDataSource(
+        messageCount: bodies.length * 4,
+        style: GeneratedMessageStyle.showcase,
+        showcase: bodies,
+      );
+    };
+
+List<String> _showcaseBodies(Dependencies dependencies) =>
+    switch (dependencies.lab?.showcaseBodies) {
+      final clips? => ShowcaseBodies.withClips(clips),
+      null => ShowcaseBodies.all,
+    };
 
 // Runs of one-line, medium and long messages in every mix.
 Future<ChatDataSource> _loadSizeMix() async => GeneratedChatDataSource(
@@ -338,10 +346,14 @@ Future<ChatDataSource> _loadSizeMix() async => GeneratedChatDataSource(
 
 // The bundled comments, then one round of the showcase bodies, then the media
 // messages as the newest.
-Future<ChatDataSource> _loadCommentsWithShowcase() => CommentsDataSource.load(
-  tailBodies: ShowcaseBodies.all,
-  tailMedia: DemoMediaMessages.all,
-);
+ChatDataSourceLoader _loadCommentsWithShowcase(
+  Dependencies dependencies,
+  String _,
+) =>
+    () => CommentsDataSource.load(
+      tailBodies: _showcaseBodies(dependencies),
+      tailMedia: DemoMediaMessages.all,
+    );
 
 // The backend's chat [chatId] (`backend.<id>`; the configured chat for any
 // other), over the client its initialization step started (only over

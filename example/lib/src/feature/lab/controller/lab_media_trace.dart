@@ -2,29 +2,20 @@ import 'dart:async';
 import 'dart:developer' show Timeline;
 import 'dart:ui' as ui;
 
+import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:mpx_core/frame_pool.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:panel_presentation/panel_presentation.dart';
 
-/// Where the leases of one frame scheduler play now, as the schedulers'
-/// `leasePlaces()` reads it.
-typedef LabLeasePlaces = ({
-  int onTextures,
-  int onSlots,
-  int forCanvas,
-  int kept,
-  List<Object> slotKeys,
-});
-
 /// The scroll lab's view of the media path: which content reaches the GPU
 /// as a page upload, whose it is (the chat's or another surface's), each
 /// decode start, the panel's show and hide, and the texture pool around
 /// them.
 ///
-/// Wired only in a `SCROLL_LAB` build (`LabConfig.scrollLab`): the hooks it
-/// fills are null otherwise, and the packages then collect nothing.
+/// Wired only in a `SCROLL_LAB` build (`LabConfig.scrollLab`), through
+/// `MediaTrace$Lab`.
 ///
 /// Trace marks (timeline slices and instants, read with the trace):
 ///
@@ -57,7 +48,7 @@ abstract final class LabMediaTrace {
   static FrameTexturePool? pool;
 
   /// The frame schedulers' lease places by name (`lottie`, `video`).
-  static final Map<String, LabLeasePlaces Function()> schedulers = {};
+  static final Map<String, LeasePlaces Function()> schedulers = {};
 
   static String _ownerOfContent(String content) =>
       chatContent.contains(content) ? 'chat' : 'other';

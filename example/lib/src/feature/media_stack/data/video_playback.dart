@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:chat_scroll_view_example/src/feature/lab/controller/lab_media_trace.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/controller/scroll_lab.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/model/playback_tuning.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/platform/video_playback.dart'
     as environment_specific;
 import 'package:flutter/foundation.dart';
@@ -36,14 +36,18 @@ final class VideoPlayback {
   /// without, a picture larger than it decodes), turned as the clip shows.
   final Decoder? fallback;
 
-  /// The platform's [VideoPlaybackStarter] of a build: with [scrollLab] the
-  /// playback reports its uploads and leases to the lab.
-  static VideoPlaybackStarter starter({required bool scrollLab}) =>
+  /// The platform's [VideoPlaybackStarter] of a build: the playback follows
+  /// [tuning] and reports its uploads and leases to [trace].
+  static VideoPlaybackStarter starter({
+    required PlaybackTuning tuning,
+    required MediaTrace trace,
+  }) =>
       ({required clock, required memoryPressure, textures}) => start(
         clock: clock,
         memoryPressure: memoryPressure,
         textures: textures,
-        scrollLab: scrollLab,
+        tuning: tuning,
+        trace: trace,
       );
 
   /// Starts the platform's decoder: the native library behind
@@ -57,12 +61,14 @@ final class VideoPlayback {
     required PlaybackClock clock,
     required Listenable memoryPressure,
     FrameTexturePool? textures,
-    bool scrollLab = false,
+    PlaybackTuning tuning = PlaybackTuning.standard,
+    MediaTrace trace = MediaTrace.none,
   }) => environment_specific.$startVideoPlayback(
     clock: clock,
     memoryPressure: memoryPressure,
     textures: textures,
-    scrollLab: scrollLab,
+    tuning: tuning,
+    trace: trace,
   );
 
   /// Starts the video decoder over an engine from [engineFactory], or answers
@@ -71,6 +77,9 @@ final class VideoPlayback {
   /// [textures] and [textureWriter] (which makes the writer of the engine, or
   /// null for one that cannot write textures) let playing clips take platform
   /// textures (ADR 043).
+  ///
+  /// The scheduler follows [tuning] for as long as it plays; [trace] is told
+  /// of its uploads and leases.
   ///
   /// [engineFactory] is the probe: any failure to produce an engine (the native
   /// library missing, a browser that refuses) logs once, with the error's type,
@@ -85,7 +94,8 @@ final class VideoPlayback {
     FrameTexturePool? textures,
     TextureFrameWriter? Function(VideoEngine engine)? textureWriter,
     Decoder? fallback,
-    bool scrollLab = false,
+    PlaybackTuning tuning = PlaybackTuning.standard,
+    MediaTrace trace = MediaTrace.none,
   }) async {
     final VideoEngine engine;
     try {
@@ -100,31 +110,27 @@ final class VideoPlayback {
       engine: engine,
       atlas: VideoFrameAtlas.create(
         memoryPressure: memoryPressure,
-        uploadTrace: scrollLab ? LabMediaTrace.traceUpload : null,
+        uploadTrace: trace.uploads,
       ),
       clock: clock,
-      maxAdvancing: ScrollLab.videoCap.value,
+      maxAdvancing: tuning.videoCap.value,
       textures: textures,
       textureWriter: textureWriter?.call(engine),
-    )..texturesEnabled = ScrollLab.textures.value;
-    // The scroll lab's `video_cap` and `textures` switches change the live
-    // scheduler.
-    void applyCap() => scheduler.maxAdvancing = ScrollLab.videoCap.value;
-    void applyTextures() =>
-        scheduler.texturesEnabled = ScrollLab.textures.value;
-    ScrollLab.videoCap.addListener(applyCap);
-    if (scrollLab) {
-      LabMediaTrace.schedulers['video'] = scheduler.leasePlaces;
-    }
-    ScrollLab.textures.addListener(applyTextures);
+    )..texturesEnabled = tuning.textures.value;
+    // A tuning that changes while the app runs changes the live scheduler.
+    void applyCap() => scheduler.maxAdvancing = tuning.videoCap.value;
+    void applyTextures() => scheduler.texturesEnabled = tuning.textures.value;
+    tuning.videoCap.addListener(applyCap);
+    trace.scheduler('video', scheduler.leasePlaces);
+    tuning.textures.addListener(applyTextures);
     // The scheduler goes first: it may still be asking the engine for frames.
     // The engine is disposed last and frees every clip still open.
     return VideoPlayback(
       decoder: VideoDecoder(engine: engine, scheduler: scheduler),
       fallback: fallback,
       shutdown: [
-        () => ScrollLab.videoCap.removeListener(applyCap),
-        () => ScrollLab.textures.removeListener(applyTextures),
+        () => tuning.videoCap.removeListener(applyCap),
+        () => tuning.textures.removeListener(applyTextures),
         scheduler.dispose,
         engine.dispose,
       ],

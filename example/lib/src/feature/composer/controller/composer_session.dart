@@ -35,7 +35,6 @@ import 'package:chat_scroll_view_example/src/feature/composer/widget/emoji_panel
 import 'package:chat_scroll_view_example/src/feature/composer/widget/link_url_dialog.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/media_panel_pages.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/controller/lab_media_trace.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_editability.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
@@ -326,11 +325,10 @@ final class ChatInputSet {
         ),
         (presentation) => presentation.dispose(),
       );
-      // The lab marks the panel's show and hide and reads the texture pool
-      // around them.
-      if (dependencies.config.lab.scrollLab) {
-        owned(LabMediaTrace.watchPanel(presentation.state), (stop) => stop());
-      }
+      owned(
+        dependencies.mediaTrace.followPanel(presentation.state),
+        (stop) => stop(),
+      );
       final playbackHold = owned(
         PanelPlaybackHold(
           presentation: presentation.state,

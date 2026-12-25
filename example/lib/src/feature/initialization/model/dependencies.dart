@@ -18,10 +18,11 @@ import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostic
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_context.dart'
     show InitializationContext;
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_metrics.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/controller/outbox_debug_actions.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/controller/save_debug_actions.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/model/app_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/controller/scrolling_surfaces.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_setup.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/model/playback_tuning.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/account_notifications.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/chat_open_requests.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access.dart';
@@ -150,9 +151,8 @@ class Dependencies {
   late final BackendSyncSource? backendSync;
 
   /// The account kept current by account sync: the chat list, the engine
-  /// every chat follows, the outbox's receipts and, over the demo server,
-  /// the debug "send while away"; null where the environment turned it
-  /// off.
+  /// every chat follows and the outbox's receipts; null where the environment
+  /// turned it off.
   late final AccountSync? accountSync;
 
   /// Where the user's chat filters (folder tabs) are written: the demo
@@ -400,13 +400,15 @@ class Dependencies {
 
   // --- Lab ---
 
-  /// The outbox debug panel's actions: kill, network cut, system
-  /// interruption (without an engine only the kill acts); null in a release
-  /// or profile build, which has no panel.
-  late final OutboxDebugActions? debugActions;
+  /// The lab's part of the app's seams; null in a build without the lab, or
+  /// with every tool of it off.
+  AppLab? lab;
 
-  /// The save debug panel's actions; debug builds only.
-  late final SaveDebugActions? saveDebug;
+  /// The values playback and the surfaces over it run with.
+  PlaybackTuning get tuning => lab?.tuning ?? PlaybackTuning.standard;
+
+  /// What watches the media path.
+  MediaTrace get mediaTrace => lab?.trace ?? MediaTrace.none;
 }
 
 /// {@template inherited_dependencies}

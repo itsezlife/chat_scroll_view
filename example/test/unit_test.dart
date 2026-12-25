@@ -88,6 +88,7 @@ import 'feature/app/data/app_stores_test.dart' as app_stores_test;
 import 'feature/app/model/app_platform_policy_test.dart'
     as app_platform_policy_test;
 import 'feature/app/widget/app_chrome_text_test.dart' as app_chrome_text_test;
+import 'feature/app/widget/app_without_lab_test.dart' as app_without_lab_test;
 import 'feature/app/widget/demo_chat_theme_test.dart' as demo_chat_theme_test;
 import 'feature/app/widget/demo_media_loading_style_test.dart'
     as demo_media_loading_style_test;
@@ -257,6 +258,7 @@ import 'feature/lab/controller/save_debug_actions_test.dart'
     as save_debug_actions_test;
 import 'feature/lab/controller/scroll_lab_glass_test.dart'
     as scroll_lab_glass_test;
+import 'feature/lab/data/lab_composition_test.dart' as lab_composition_test;
 import 'feature/lab/data/lab_net_test.dart' as lab_net_test;
 import 'feature/lab/data/pointer_tape_test.dart' as pointer_tape_test;
 import 'feature/lab/widget/chat_debug_sheet_test.dart' as chat_debug_sheet_test;
@@ -1020,6 +1022,14 @@ void main() {
   group(
     'common/model/chat_message_markdown_test.dart',
     chat_message_markdown_test.main,
+  );
+  group(
+    'feature/app/widget/app_without_lab_test.dart',
+    app_without_lab_test.main,
+  );
+  group(
+    'feature/lab/data/lab_composition_test.dart',
+    lab_composition_test.main,
   );
   group('feature/lab/data/lab_net_test.dart', lab_net_test.main);
   group(

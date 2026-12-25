@@ -5,6 +5,7 @@ library;
 import 'dart:io';
 
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // The build was given a value it has no meaning for: the error names the
@@ -17,7 +18,7 @@ Matcher _refuses(String define) => throwsA(
 
 void main() {
   test('a build without defines runs offline from the chat list, its disk '
-      'caches on and the lab off', () {
+      'caches on, and of the lab the debug tools of a debug build', () {
     for (final config in [const AppConfig(), AppConfig.fromEnvironment()]) {
       expect(config.backend, AppBackend.fake);
       expect(config.bundledMessages, BundledMessages.commentsWithShowcase);
@@ -40,14 +41,22 @@ void main() {
       expect(config.lab.scrollLab, isFalse);
       expect(config.lab.panelTrace, isFalse);
       expect(config.lab.frameCounterGifs, isFalse);
-      expect(config.lab.enabled, isFalse);
+      expect(config.lab.debugTools, kDebugMode);
     }
   });
 
   test('any switch of the lab turns the lab on', () {
-    expect(const LabConfig(scrollLab: true).enabled, isTrue);
-    expect(const LabConfig(panelTrace: true).enabled, isTrue);
-    expect(const LabConfig(frameCounterGifs: true).enabled, isTrue);
+    expect(const LabConfig(debugTools: false).enabled, isFalse);
+    expect(const LabConfig(debugTools: true).enabled, isTrue);
+    expect(const LabConfig(debugTools: false, scrollLab: true).enabled, isTrue);
+    expect(
+      const LabConfig(debugTools: false, panelTrace: true).enabled,
+      isTrue,
+    );
+    expect(
+      const LabConfig(debugTools: false, frameCounterGifs: true).enabled,
+      isTrue,
+    );
   });
 
   test('CHAT_SOURCE names the backend: `backend` is Supabase, every bundled '
