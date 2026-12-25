@@ -362,7 +362,7 @@ _dependencySteps = <String, _InitializationStep>{
       );
     }
     context.bytes = context.teardowns.ownAsync(
-      await MediaStackSetup.openBytes(
+      await MediaStackComposition.openBytes(
         directory: await _cacheDirectory(environment, 'http_bytes'),
         routed: environment.ownsProcess,
       ),
@@ -495,7 +495,7 @@ _dependencySteps = <String, _InitializationStep>{
         what: 'the video playback',
       );
     }
-    context.decoders = MediaStackSetup.decoders(
+    context.decoders = MediaStackComposition.decoders(
       lottie: lottie,
       video: video,
       trace: trace,
@@ -509,8 +509,8 @@ _dependencySteps = <String, _InitializationStep>{
     final config = dependencies.config;
     dependencies.corpus =
         environment.corpus ??
-        await PacksSetup.corpus(directory: config.corpusDirectory);
-    final giphy = PacksSetup.giphy(
+        await PacksComposition.corpus(directory: config.corpusDirectory);
+    final giphy = PacksComposition.giphy(
       apiKey: config.giphyApiKey,
       client: environment.giphyHttpClient,
       bytes: context.bytes,
@@ -532,7 +532,7 @@ _dependencySteps = <String, _InitializationStep>{
           (signals) => signals.dispose(),
         );
     final policy = teardowns.own(
-      MediaStackSetup.autoDownload(signals),
+      MediaStackComposition.autoDownload(signals),
       (policy) => policy.dispose(),
     );
     // An SVG document's preview is drawn only from bytes already here:
@@ -552,7 +552,7 @@ _dependencySteps = <String, _InitializationStep>{
       DeviceLibrary(make: context.environment.mediaLibrary),
       (library) => library.dispose(),
     );
-    final media = MediaPipelineSetup.compose(
+    final media = MediaPipelineComposition.compose(
       teardowns: teardowns,
       deviceLibrary: deviceLibrary,
       bytes: context.bytes,
@@ -663,7 +663,7 @@ _dependencySteps = <String, _InitializationStep>{
   // scope's tracked transfers.
   'Open the outbox': (dependencies, context) async {
     final environment = context.environment;
-    final outbox = await OutboxSetup.open(
+    final outbox = await OutboxComposition.open(
       teardowns: context.teardowns,
       storage: dependencies.keyValueStore,
       server: context.chatServer,
@@ -1051,7 +1051,7 @@ _dependencySteps = <String, _InitializationStep>{
   // and looked up, so a sticker the first chat shows is described at once.
   'Make the panel sources': (dependencies, context) async {
     final teardowns = context.teardowns;
-    final panel = await PacksSetup.panel(
+    final panel = await PacksComposition.panel(
       teardowns: teardowns,
       library: dependencies.library,
       seed: context.packSeed,

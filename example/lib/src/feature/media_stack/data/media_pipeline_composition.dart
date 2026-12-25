@@ -26,7 +26,7 @@ import 'package:mpx_player/mpx_player.dart' show PlayerPool;
 /// The fetcher is a chain, each link taking its own keys and handing the
 /// rest on: the user's outgoing media, the device library, the camera's
 /// captures, the sent documents, then Giphy, the corpus and the bundle.
-abstract final class MediaPipelineSetup {
+abstract final class MediaPipelineComposition {
   /// Composes the pipeline over [decoders] and the stores, and registers
   /// what it makes on [teardowns].
   ///

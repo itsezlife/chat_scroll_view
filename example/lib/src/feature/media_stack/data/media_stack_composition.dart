@@ -10,7 +10,7 @@ import 'package:panel_catalog/panel_catalog.dart' show PanelCatalogViewport;
 
 /// The process's media stack below the pipeline: the bytes store, the
 /// decoders, and the rules for what downloads by itself.
-abstract final class MediaStackSetup {
+abstract final class MediaStackComposition {
   /// The bytes store of fetched media (`http_bytes_cache`): Giphy's stills
   /// and clips, kept by last use under its own quotas, and the one budget the
   /// Lottie frame folder counts against (its `lottie_frames` quota). In

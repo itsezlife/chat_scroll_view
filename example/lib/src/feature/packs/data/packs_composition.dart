@@ -29,7 +29,7 @@ import 'package:l/l.dart';
 /// The panel lists only real content: the stickers page the local corpus,
 /// the GIF page Giphy. The bundled demo stickers and clips stay known to the
 /// pipeline, for the showcase chat and the recents, but no page lists them.
-abstract final class PacksSetup {
+abstract final class PacksComposition {
   /// The local corpus of Lottie stickers, found in the app bundle and in the
   /// pack folders of [directory], when the build names one;
   /// [CorpusStickerPack.none] when there is none.
@@ -236,7 +236,7 @@ abstract final class PacksSetup {
   }
 }
 
-/// What [PacksSetup.panel] makes for the panel's pages.
+/// What [PacksComposition.panel] makes for the panel's pages.
 typedef PanelSources = ({
   PackSource packs,
   DescribeContent describe,
