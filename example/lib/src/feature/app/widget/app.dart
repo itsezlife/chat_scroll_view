@@ -24,6 +24,7 @@ import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_at
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/demo_markdown_theme.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/widget/notification_prompt_gate.dart';
+import 'package:chat_scroll_view_example/src/feature/settings/model/settings_groups.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page.dart';
 import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/demo_wallpaper.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatIdentityScope, InAppNoticeHost;
@@ -207,26 +208,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
               ? _dependencies.notificationAccess
               : null,
           connection: _dependencies.connection.status,
-          settings: (links) => SettingsPage.route(
-            lastSeen: _dependencies.lastSeen,
-            largeEmoji: _dependencies.largeEmoji,
-            largeEmojiDesktopLimit: _dependencies.largeEmojiDesktopLimit,
-            messageCorners: _dependencies.messageCorners,
-            swipeAction: _dependencies.swipeAction,
-            language: _dependencies.language,
-            clipboard: _dependencies.clipboard,
-            journal: _dependencies.journal,
-            // The whole account cache goes together: messages, chat list
-            // and sync state.
-            clearMessageCache: DriftSyncStore(_dependencies.database).reset,
-            // The folders (the change folder swipe, the folders' page) and
-            // the contacts, from the chat list.
-            folders: links.folders,
-            foldersPage: links.foldersPage,
-            contactsPage: links.contactsPage,
-            notificationSettings: _dependencies.notificationSettings,
-            notificationAccess: _dependencies.notificationAccess,
-          ),
+          settings: (links) => SettingsPage.routeOf(_settings(links)),
           chat: (context, entry) => _chat(
             context,
             kind: entry.kind,
@@ -237,6 +219,39 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
         ),
       },
     ),
+  );
+
+  // What the chat list's settings show, with the pages the list links to.
+  SettingsGroups _settings(ChatListSettingsLinks links) => SettingsGroups(
+    messages: MessageSettingsGroup(
+      largeEmoji: _dependencies.largeEmoji,
+      largeEmojiDesktopLimit: _dependencies.largeEmojiDesktopLimit,
+      corners: _dependencies.messageCorners,
+    ),
+    chatList: ChatListSettingsGroup(
+      swipeAction: _dependencies.swipeAction,
+      // The folders (the change folder swipe, the folders' page) and the
+      // contacts, from the chat list.
+      folders: links.folders,
+      foldersPage: links.foldersPage,
+      contactsPage: links.contactsPage,
+    ),
+    lastSeen: _dependencies.lastSeen,
+    notifications: switch (_dependencies.notificationSettings) {
+      final store? => NotificationSettingsGroup(
+        store: store,
+        access: _dependencies.notificationAccess,
+      ),
+      null => null,
+    },
+    language: _dependencies.language,
+    data: DataSettingsGroup(
+      journal: _dependencies.journal,
+      // The whole account cache goes together: messages, chat list and sync
+      // state.
+      clearMessageCache: DriftSyncStore(_dependencies.database).reset,
+    ),
+    clipboard: _dependencies.clipboard,
   );
 
   // The in-app notice banner above the navigator: a window-level notice of

@@ -507,7 +507,10 @@ import 'feature/packs/data/video_sticker_pack_test.dart'
     as video_sticker_pack_test;
 import 'feature/packs/widget/chat_pack_sheets_test.dart'
     as chat_pack_sheets_test;
+import 'feature/settings/controller/cache_clear_controller_test.dart'
+    as cache_clear_controller_test;
 import 'feature/settings/widget/notes_dialog_test.dart' as notes_dialog_test;
+import 'feature/settings/widget/settings_page_test.dart' as settings_page_test;
 import 'feature/wallpaper/data/downloaded_pattern_test.dart'
     as downloaded_pattern_test;
 import 'flicker/gif_return_test.dart' as gif_return_test;
@@ -1581,5 +1584,13 @@ void main() {
   group(
     'feature/notifications/controller/notification_access_controller_test.dart',
     notification_access_controller_test.main,
+  );
+  group(
+    'feature/settings/controller/cache_clear_controller_test.dart',
+    cache_clear_controller_test.main,
+  );
+  group(
+    'feature/settings/widget/settings_page_test.dart',
+    settings_page_test.main,
   );
 }

@@ -1811,7 +1811,7 @@
   "settingsDataSection": "Данные и диагностика",
   "settingsLogsDetail": "Журнал диагностики приложения",
   "settingsClearCache": "Очистить кэш сообщений",
-  "settingsCacheState": "{state, select, clearing{Очищаем…} cleared{Очищено} other{Все чаты снова прочитаются с сервера}}",
+  "settingsCacheState": "{state, select, clearing{Очищаем…} cleared{Очищено} failed{Не удалось очистить. Попробуйте ещё раз.} other{Все чаты снова прочитаются с сервера}}",
   "@settingsCacheState": {
     "placeholders": {
       "state": {
