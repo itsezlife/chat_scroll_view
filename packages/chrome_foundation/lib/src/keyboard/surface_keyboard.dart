@@ -39,12 +39,24 @@ abstract final class SurfaceKeyboard {
   /// Called before the push (or, by [SurfaceKeyboardObserver], as the
   /// navigator reports it, before the new route builds and takes focus).
   static void closeForOpen() {
-    final focus = FocusManager.instance.primaryFocus;
-    if (focus == null) return;
     for (final hold in _holds) {
       if (hold._holds()) return;
     }
-    focus.unfocus();
+    letGo();
+  }
+
+  /// Lets go of the field or the button that has the primary focus.
+  ///
+  /// A scope that has it by itself keeps it: it has no keyboard, and its
+  /// route would forget it. A page that hears its own shortcuts would then be
+  /// deaf to them once the surface over it closes.
+  static void letGo() {
+    switch (FocusManager.instance.primaryFocus) {
+      case null || FocusScopeNode():
+        break;
+      case final focus:
+        focus.unfocus();
+    }
   }
 
   /// Keeps the primary focus across surfaces while [holds] answers true.

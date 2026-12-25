@@ -60,7 +60,10 @@ abstract final class ChromeMenu {
     if (byHold) unawaited(ChromeHaptics.longPress());
     // A menu closes the keyboard and gives none back (dart-flutter §10.2):
     // nothing keeps a focused field to restore on the menu's pop.
-    FocusManager.instance.primaryFocus?.unfocus();
+    // A page's own scope lets go too, or the menu would not hear Escape; it
+    // has its keys again once the menu has gone.
+    final focus = FocusManager.instance.primaryFocus;
+    focus?.unfocus();
     final page = ModalRoute.of(context);
     final pop = _MenuPopEntry(handle);
     page?.registerPopEntry(pop);
@@ -83,10 +86,22 @@ abstract final class ChromeMenu {
       handle.closed.then((_) {
         page?.unregisterPopEntry(pop);
         pop.dispose();
+        if (focus case final FocusScopeNode scope) _giveBack(scope, page);
       }),
     );
     return handle;
   }
+
+  /// Gives [scope] its focus back once the menu is out of the tree, unless
+  /// what was chosen put it elsewhere: in a field, or on another route.
+  static void _giveBack(FocusScopeNode scope, ModalRoute<Object?>? page) =>
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!(page?.isCurrent ?? true)) return;
+        final manager = FocusManager.instance..applyFocusChangesIfNeeded();
+        if (scope.ancestors.contains(manager.primaryFocus)) {
+          scope.requestFocus();
+        }
+      });
 }
 
 /// An open chrome menu: drives the press that opened it, closes it, and says

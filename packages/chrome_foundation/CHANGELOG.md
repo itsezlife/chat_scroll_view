@@ -6,6 +6,12 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Fixed
+
+- A page that hears its own shortcuts hears them again once a route, box, sheet,
+  menu or peek over it closes: `SurfaceKeyboard` lets go of a field or a button
+  and leaves a scope its focus (`SurfaceKeyboard.letGo`), a menu gives it back.
+
 ### Added (the send box)
 
 - `ChromeIconId.video`, `music`, `file`, `timer` and `spoiler`, with Lucide's
