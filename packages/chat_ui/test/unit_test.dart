@@ -43,6 +43,9 @@ import 'chat_list/chat_list_swipe_cell_test.dart'
 import 'chat_list/chat_list_view_test.dart' as chat_list_chat_list_view_test;
 import 'connection/connection_status_line_test.dart'
     as connection_connection_status_line_test;
+import 'header/chat_header_controller_test.dart'
+    as header_chat_header_controller_test;
+import 'header/header_tap_guard_test.dart' as header_header_tap_guard_test;
 import 'media_viewer/chat_media_gallery_test.dart'
     as media_viewer_chat_media_gallery_test;
 import 'media_viewer/chat_media_origins_test.dart'
@@ -212,4 +215,9 @@ void main() {
   );
   group('back_chat_back_ladder_test', back_chat_back_ladder_test.main);
   group('back_chat_back_policy_test', back_chat_back_policy_test.main);
+  group(
+    'header_chat_header_controller_test',
+    header_chat_header_controller_test.main,
+  );
+  group('header_header_tap_guard_test', header_header_tap_guard_test.main);
 }
