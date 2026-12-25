@@ -97,6 +97,9 @@ final class _Site {
 // The list's context, for the expand's navigator.
 BuildContext? _listContext;
 
+// Whether the list is in the tree: a host may take it out under a finger.
+final ValueNotifier<bool> _listShown = ValueNotifier(true);
+
 void main() {
   final strings = ChromeStringsPresets.english.chatList.actions;
 
@@ -232,6 +235,7 @@ void main() {
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       _ScreenState.created.clear();
+      _listShown.value = true;
       site = _Site();
       addTearDown(site.peeks.dispose);
       final rig = site.rig = await ChatListRig.create(
@@ -255,12 +259,17 @@ void main() {
               child: Builder(
                 builder: (context) {
                   _listContext = context;
-                  return ChatListView(
+                  final list = ChatListView(
                     dataSource: rig.data,
                     controller: rig.controller,
                     now: () => chatListNow,
                     preview: site.preview(),
                     actionPolicy: policy,
+                  );
+                  return ValueListenableBuilder(
+                    valueListenable: _listShown,
+                    builder: (context, shown, _) =>
+                        shown ? list : const SizedBox.expand(),
                   );
                 },
               ),
@@ -344,6 +353,24 @@ void main() {
       await tester.pump();
       expect(find.text('Screen of Chat 1: 0'), findsOneWidget);
       expect(rig.controller.selecting, isFalse);
+    });
+
+    testWidgets('a row that goes with the finger still down lifts the card: '
+        'it stays, and a tap outside closes it', (tester) async {
+      await pump(tester);
+      final gesture = await hold(tester, avatarOf(tester, 1));
+      _listShown.value = false;
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(site.peeks.isOpen.value, isTrue);
+      expect(find.text('Screen of Chat 1: 0'), findsOneWidget);
+
+      await gesture.up();
+      await tester.pump();
+      await tester.tapAt(const Offset(2, 798));
+      await settle(tester);
+      expect(site.peeks.isOpen.value, isFalse);
     });
 
     testWidgets('a row closes the card, then acts; a burst acts once', (

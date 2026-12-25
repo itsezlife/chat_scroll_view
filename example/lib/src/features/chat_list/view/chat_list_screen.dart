@@ -505,6 +505,10 @@ class _ChatListScreenState extends State<ChatListScreen>
   /// Under the list's notices: where a notice the screen raises by itself
   /// (the archive hidden or pinned) shows.
   final GlobalKey _surfaceKey = GlobalKey();
+
+  /// Each page's list keeps its state (its scroll, a peek held over it) as
+  /// the folders come or go and the pages with them.
+  final Map<ChatListScope, GlobalKey> _listKeys = {};
   void Function()? _stopOpens;
 
   @override
@@ -993,7 +997,7 @@ class _ChatListScreenState extends State<ChatListScreen>
     ChatListController controller, {
     bool tabs = false,
   }) => ChatListView(
-    key: ValueKey<ChatListScope>(scope),
+    key: _listKeys[scope] ??= GlobalKey(),
     dataSource: data,
     controller: controller,
     presence: widget.presence,

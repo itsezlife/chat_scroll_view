@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- `ChatListView`: a row that leaves the tree with the finger still down on it hands its preview the lift after that frame; it threw "setState() called when widget tree was locked".
 - `ReactionPicker` draws the frames of `ReactionPickerPath` on its way out of the strip and back: over 450 ms, a little past its size, its rows and tabs coming in from nothing as the surface reaches them (`ReactionPickerLayout.cascade`, null for a page that fades in), and back over 350 ms with the page fading. A phone's stands 2 in from the strip's start, its pictures are painted 2.75 in from their cells, and a pack is three rows with a press for the rest (`packRows`).
 - `ChatReactions` over a `ChatReactionsHost`: one chat's reactions without a transport. What each message shows with the user's pending choice over it, what a choice does (`react`, by the chat's `ReactionRules`), and how it ends (`taken`, `refused`).
 - `ReactionStripPicture`: a strip slot's picture by the set's content roles: its appearance once as the slot comes in, its idle content once under a pointer, the still picture without them; one that `loops` plays as a picker's cell does.
