@@ -93,6 +93,7 @@ export 'src/connection/connection_status_line.dart';
 export 'src/header/chat_header_controller.dart';
 export 'src/header/chat_header_state.dart';
 export 'src/header/header_tap_guard.dart';
+export 'src/interaction/emoji_interaction_batcher.dart';
 export 'src/media_viewer/chat_media_gallery.dart';
 export 'src/media_viewer/chat_media_gallery_state.dart';
 export 'src/media_viewer/chat_media_history.dart';

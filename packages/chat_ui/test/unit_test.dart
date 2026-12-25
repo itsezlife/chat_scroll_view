@@ -46,6 +46,8 @@ import 'connection/connection_status_line_test.dart'
 import 'header/chat_header_controller_test.dart'
     as header_chat_header_controller_test;
 import 'header/header_tap_guard_test.dart' as header_header_tap_guard_test;
+import 'interaction/emoji_interaction_batcher_test.dart'
+    as interaction_emoji_interaction_batcher_test;
 import 'media_viewer/chat_media_gallery_test.dart'
     as media_viewer_chat_media_gallery_test;
 import 'media_viewer/chat_media_origins_test.dart'
@@ -220,4 +222,8 @@ void main() {
     header_chat_header_controller_test.main,
   );
   group('header_header_tap_guard_test', header_header_tap_guard_test.main);
+  group(
+    'interaction_emoji_interaction_batcher_test',
+    interaction_emoji_interaction_batcher_test.main,
+  );
 }
