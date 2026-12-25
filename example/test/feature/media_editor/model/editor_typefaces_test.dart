@@ -57,12 +57,12 @@ void main() {
       return width;
     }
 
-    // A letter the font lacks is drawn by the test's own font, a square of
-    // the text's size.
-    expect(widthOf('中'), 100);
+    // A letter the font lacks is an empty box, always of one width.
+    final box = widthOf('中');
+    expect(widthOf('語'), box);
     const letters = 'абвгдеёжзийклмнопрстуфхцчшщъыьэюяАЯәғқңөұүһіўєї';
     for (final letter in letters.split('')) {
-      expect(widthOf(letter), isNot(100), reason: letter);
+      expect(widthOf(letter), isNot(box), reason: letter);
     }
   });
 }
