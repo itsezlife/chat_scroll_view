@@ -281,7 +281,7 @@ void main() {
     await tester.tap(find.byKey(OutboxDebugPanel.rowKey(clientMessageId)));
     await tester.pumpAndSettle();
 
-    final page = tester.widget<JournalPage>(find.byType(JournalPage));
+    final page = tester.widget<DiagnosticsPage>(find.byType(DiagnosticsPage));
     expect(page.filter?.ids, {JournalIdKind.clientMessageId: clientMessageId});
   });
 }

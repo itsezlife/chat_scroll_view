@@ -181,7 +181,7 @@ class _OutboxDebugPanelState extends State<OutboxDebugPanel> {
   void _openLogs(String clientMessageId) => unawaited(
     AppNavigator.push(
       context,
-      JournalPage.route(
+      DiagnosticsPage.route(
         journal: widget.journal,
         filter: JournalFilter.ofOutgoing(clientMessageId),
       ),
@@ -239,7 +239,7 @@ class _OutboxDebugPanelState extends State<OutboxDebugPanel> {
             onPressed: () => unawaited(
               AppNavigator.push(
                 context,
-                JournalPage.route(journal: widget.journal),
+                DiagnosticsPage.route(journal: widget.journal),
               ),
             ),
           ),

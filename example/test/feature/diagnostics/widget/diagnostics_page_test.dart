@@ -2,7 +2,7 @@
 /// id, opens on one message's events, and exports a file of plain records.
 ///
 /// **Seams:** [JournalViewController] over a [DiagnosticsJournal] (filters,
-/// export), [JournalPage] as its route pushes it (chrome text, the export
+/// export), [DiagnosticsPage] as its route pushes it (chrome text, the export
 /// button's guard, the capabilities at the top), and the message menu's
 /// "Logs of this message" row.
 library;
@@ -190,6 +190,48 @@ void main() {
     });
   });
 
+  testWidgets('each fact is heard alone, and nothing after dispose', (
+    tester,
+  ) async {
+    final journal = DiagnosticsJournal.memory();
+    addTearDown(journal.dispose);
+    final controller = JournalViewController(
+      journal: journal,
+      share: (_, {origin}) async {},
+    );
+    final heard = <String>[];
+    controller.view.addListener(() => heard.add('view'));
+    controller.paused.addListener(() => heard.add('paused'));
+    controller.newRecords.addListener(() => heard.add('new'));
+    controller.exporting.addListener(() => heard.add('exporting'));
+
+    controller
+      ..pause()
+      ..pause();
+    expect(heard, ['paused']);
+    _emit(journal);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(heard, ['paused', 'new']);
+    heard.clear();
+    controller.soloLevel(ChatEventLevel.info);
+    expect(heard, ['view', 'new']);
+    heard.clear();
+    await controller.export();
+    expect(heard, ['exporting', 'exporting']);
+
+    heard.clear();
+    controller
+      ..dispose()
+      ..dispose()
+      ..pause()
+      ..resume()
+      ..toggleLevel(ChatEventLevel.info);
+    await controller.export();
+    _emit(journal);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(heard, isEmpty);
+  });
+
   group('the export', () {
     test('is a header line, then one JSON line per visible record, oldest '
         'first', () async {
@@ -345,7 +387,7 @@ void main() {
       );
       unawaited(
         navigator.currentState!.push(
-          JournalPage.route(
+          DiagnosticsPage.route(
             journal: journal,
             filter: filter,
             capabilities: capabilities,
@@ -362,7 +404,7 @@ void main() {
       await pushLogs(tester);
 
       expect(find.text('media.shown'), findsNWidgets(2));
-      expectChromeText(tester, within: find.byType(JournalPage));
+      expectChromeText(tester, within: find.byType(DiagnosticsPage));
 
       await tester.tap(find.text('media.shown').first);
       await tester.pumpAndSettle();
