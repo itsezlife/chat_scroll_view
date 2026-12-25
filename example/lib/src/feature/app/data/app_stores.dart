@@ -26,7 +26,7 @@ typedef LoadedStores = ({
   StoredSetting<bool> archiveHintShown,
   StoredSetting<bool> archiveHelpShown,
   StoredSetting<ChatSwipeAction?> swipeAction,
-  AppLanguageSetting language,
+  StoredSetting<AppLanguage> language,
   ChatCenterBandStore centerBands,
   ChatDraftStore drafts,
   ShippedPacksSeed packSeed,
@@ -83,10 +83,8 @@ abstract final class AppStores {
       setting(ChatListSettings.archiveHintShown),
       setting(ChatListSettings.archiveHelpShown),
       setting(ChatListSettings.swipeAction),
+      setting(AppLanguage.setting),
     ).wait;
-    final languageLoad = AppLanguageSetting.load(
-      storage,
-    ).then((setting) => teardowns.own(setting, (setting) => setting.dispose()));
     final (
       recents,
       library,
@@ -123,8 +121,8 @@ abstract final class AppStores {
       archiveHintShown,
       archiveHelpShown,
       swipeAction,
+      language,
     ) = await settings;
-    final language = await languageLoad;
     return (
       recents: recents,
       library: library,

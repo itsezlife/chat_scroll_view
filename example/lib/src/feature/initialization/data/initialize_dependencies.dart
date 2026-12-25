@@ -675,7 +675,7 @@ _dependencySteps = <String, _InitializationStep>{
       lifecycle: context.lifecycle,
       network: context.signals.network,
       transfers: environment.outboxTransfers,
-      l10n: () => dependencies.language.localizations,
+      l10n: () => dependencies.language.value.value.localizations,
       // The journal is the outbox's truth, not a cache: the disk switch
       // leaves it on disk.
       directory: switch (environment.cacheDirectory) {
@@ -814,7 +814,9 @@ _dependencySteps = <String, _InitializationStep>{
     final teardowns = context.teardowns;
     final policy = AppPlatformPolicy.current().notificationPolicy;
     final platform = context.environment.notifications(
-      strings: AppNoticeStrings(() => dependencies.language.localizations),
+      strings: AppNoticeStrings(
+        () => dependencies.language.value.value.localizations,
+      ),
       policy: policy,
       store: dependencies.keyValueStore,
       envelope: context.envelope,

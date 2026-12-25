@@ -79,7 +79,7 @@ void main() {
     await tester.tap(russian);
     await settle(tester);
 
-    expect(dependencies.language.language.value, AppLanguage.russian);
+    expect(dependencies.language.value.value, AppLanguage.russian);
     expect(find.text('Язык'), findsOneWidget);
     expect(find.text('Language'), findsNothing);
   });

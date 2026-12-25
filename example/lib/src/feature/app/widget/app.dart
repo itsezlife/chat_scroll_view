@@ -120,7 +120,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<AppLanguage>(
-    valueListenable: _dependencies.language.language,
+    valueListenable: _dependencies.language.value,
     builder: (context, language, _) => _app(context, language),
   );
 

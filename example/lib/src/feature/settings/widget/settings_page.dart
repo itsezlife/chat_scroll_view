@@ -125,7 +125,7 @@ class SettingsPage extends StatefulWidget {
       SettingsChoiceRow.chipKey(privacy);
 
   /// The app's language; no section when null.
-  final AppLanguageSetting? language;
+  final StoredSetting<AppLanguage>? language;
 
   /// Key of the language choice of [language].
   static ValueKey<String> languageKey(AppLanguage language) =>
@@ -193,7 +193,7 @@ class SettingsPage extends StatefulWidget {
     Future<void> Function()? clearMessageCache,
     StoredSetting<LastSeenPrivacy>? lastSeen,
     StoredSetting<ChatSwipeAction?>? swipeAction,
-    AppLanguageSetting? language,
+    StoredSetting<AppLanguage>? language,
     bool folders = false,
     Route<void> Function()? foldersPage,
     Route<void> Function()? contactsPage,
@@ -581,20 +581,21 @@ class _SettingsPageState extends State<SettingsPage> {
         ],
       );
 
-  Widget _languageSection(AppLanguageSetting setting) => SettingsSection(
-    title: context.l10n.settingsLanguageSection,
-    rows: [
-      ValueListenableBuilder<AppLanguage>(
-        valueListenable: setting.language,
-        builder: (context, language, _) => SettingsChoiceRow<AppLanguage>(
-          choices: AppLanguage.values,
-          selected: language,
-          labelOf: (choice) => choice.label(context.l10n),
-          onSelected: (choice) => unawaited(setting.set(choice)),
-        ),
-      ),
-    ],
-  );
+  Widget _languageSection(StoredSetting<AppLanguage> setting) =>
+      SettingsSection(
+        title: context.l10n.settingsLanguageSection,
+        rows: [
+          ValueListenableBuilder<AppLanguage>(
+            valueListenable: setting.value,
+            builder: (context, language, _) => SettingsChoiceRow<AppLanguage>(
+              choices: AppLanguage.values,
+              selected: language,
+              labelOf: (choice) => choice.label(context.l10n),
+              onSelected: (choice) => unawaited(setting.set(choice)),
+            ),
+          ),
+        ],
+      );
 
   Widget _demosSection() => SettingsSection(
     title: context.l10n.settingsDemosSection,

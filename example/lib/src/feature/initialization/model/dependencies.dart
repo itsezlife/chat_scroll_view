@@ -176,9 +176,8 @@ class Dependencies {
   /// The user's one swipe action for the chat list.
   late final StoredSetting<ChatSwipeAction?> swipeAction;
 
-  /// The language the user reads the app in, and its texts for what has no
-  /// widget context.
-  late final AppLanguageSetting language;
+  /// The language the user reads the app in.
+  late final StoredSetting<AppLanguage> language;
 
   /// How round the message bubbles' corners are.
   late final StoredSetting<int> messageCorners;
