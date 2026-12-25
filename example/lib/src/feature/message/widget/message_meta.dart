@@ -22,7 +22,7 @@ import 'package:flutter/rendering.dart';
 /// a frame of motion lays nothing out. At rest it paints exactly what it
 /// paints without one.
 class MessageMeta extends LeafRenderObjectWidget {
-  /// Creates the demo meta row.
+  /// Creates the meta row.
   const MessageMeta({
     required this.createdAt,
     required this.color,

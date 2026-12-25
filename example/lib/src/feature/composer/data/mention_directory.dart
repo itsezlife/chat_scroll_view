@@ -1,96 +1,74 @@
-import 'package:chat_composer/chat_composer.dart';
+import 'package:chat_composer/chat_composer.dart' show ComposerQueryKind;
 import 'package:content_model/content_model.dart';
 import 'package:meta/meta.dart';
 
-/// A user the demo's `@` panel offers.
-@immutable
-final class ChatUser {
-  /// A user with the host-resolved [id]; [username] is null for a user the
-  /// panel mentions by [name].
-  const ChatUser({required this.id, required this.name, this.username});
-
-  /// The id a mention carries (`Mention(id)`).
-  final String id;
-
-  /// The display name.
-  final String name;
-
-  /// The `@name` handle, without the `@`, or null.
-  final String? username;
-
-  /// What a mention of this user reads as in the text: the handle when there
-  /// is one, else the name.
-  String get mentionText => username == null ? name : '@$username';
-}
-
-/// What the demo's suggestion panels draw from: a fixed set of users and
-/// hashtags, standing in for the chat's members and a tag index.
+/// Who and what a composer's text may name: the lists its suggestion panels
+/// draw from (the chat's members, the hashtags in use), and whether a mention
+/// a paste brought in is of somebody known.
 ///
-/// A real host asks its member list and its tag source; the composer knows
-/// neither (ADR 026).
-abstract final class ChatDirectory {
-  /// The users, as the chat's members.
-  static const List<ChatUser> users = [
-    ChatUser(id: 'u1', name: 'Alice Smith', username: 'alice'),
-    ChatUser(id: 'u2', name: 'Alan Turing', username: 'alan'),
-    ChatUser(id: 'u3', name: 'Dana Lee'),
-    ChatUser(id: 'u4', name: 'Boris Ivanov', username: 'boris'),
-  ];
+/// The composer knows neither the members nor the tags; the server the
+/// account is on answers.
+abstract interface class MentionDirectory {
+  /// A directory that knows nobody: no token opens a panel, and a pasted
+  /// mention is kept as its text.
+  const factory MentionDirectory.none() = MentionDirectory$None;
 
-  /// The hashtags in use.
-  static const List<String> tags = ['tasks', 'tabletop', 'travel', 'design'];
+  /// The tokens that open a panel (`@`, `#`).
+  List<ComposerQueryKind> get queryKinds;
 
-  /// The most suggestions a panel offers.
-  static const int limit = 8;
-
-  /// The users whose handle or name starts with [prefix], ignoring case.
-  static List<ChatUser> matchUsers(String prefix) {
-    final wanted = prefix.toLowerCase();
-    return [
-      for (final user in users)
-        if ((user.username ?? '').startsWith(wanted) ||
-            user.name.toLowerCase().startsWith(wanted))
-          user,
-    ].take(limit).toList();
-  }
-
-  /// The hashtags that start with [prefix], ignoring case.
-  static List<String> matchTags(String prefix) {
-    final wanted = prefix.toLowerCase();
-    return [
-      for (final tag in tags)
-        if (tag.startsWith(wanted)) tag,
-    ].take(limit).toList();
-  }
+  /// What [prefix], typed after the trigger of the kind [kindId], may become,
+  /// best first; empty where nothing matches or the kind is unknown.
+  List<MentionSuggestion> suggestionsOf(String kindId, String prefix);
 
   /// Whether [id] is the id of a user of the chat: what
-  /// `ComposerController.confirmMention` answers for a mention a paste brought
-  /// in. The clipboard's claim about the id is never the answer (ADR 032).
-  static bool knowsUser(String id) => users.any((user) => user.id == id);
+  /// `ComposerController.confirmMention` answers for a mention a paste
+  /// brought in. The clipboard's claim about the id is never the answer
+  /// (ADR 032).
+  bool knowsUser(String id);
+}
 
-  /// The text that replaces a `@` query when [user] is picked: the mention
-  /// atom and a space after it.
-  static RichText mention(ChatUser user) {
-    final text = user.mentionText;
-    return RichText('$text ', [
-      Entity(0, text.length, EntityKind.mention(user.id)),
-    ]);
-  }
+/// The [MentionDirectory] of a server that lists nobody.
+final class MentionDirectory$None implements MentionDirectory {
+  /// The empty directory.
+  const MentionDirectory$None();
 
-  /// The text that replaces a `#` query when [tag] is picked: the hashtag and
-  /// a space after it.
-  static RichText hashtag(String tag) =>
-      RichText('#$tag ', [Entity(0, tag.length + 1, EntityKind.hashtag(tag))]);
+  @override
+  List<ComposerQueryKind> get queryKinds => const [];
 
-  /// The query kinds the demo registers, `@` and `#`.
-  static const List<ComposerQueryKind> queryKinds = [
-    ComposerQueryKind(id: usernameQuery, trigger: '@'),
-    ComposerQueryKind(id: hashtagQuery, trigger: '#'),
-  ];
+  @override
+  List<MentionSuggestion> suggestionsOf(String kindId, String prefix) =>
+      const [];
 
-  /// The id of the `@` kind.
-  static const String usernameQuery = 'username';
+  @override
+  bool knowsUser(String id) => false;
+}
 
-  /// The id of the `#` kind.
-  static const String hashtagQuery = 'hashtag';
+/// One thing a suggestion panel offers in place of the typed token.
+@immutable
+final class MentionSuggestion {
+  /// A suggestion called [label] that puts [replacement] in the text.
+  const MentionSuggestion({required this.label, required this.replacement});
+
+  /// A mention of the user [id], reading [text], and a space after it.
+  factory MentionSuggestion.user({required String id, required String text}) =>
+      MentionSuggestion(
+        label: text,
+        replacement: RichText('$text ', [
+          Entity(0, text.length, EntityKind.mention(id)),
+        ]),
+      );
+
+  /// The hashtag [tag] and a space after it.
+  factory MentionSuggestion.hashtag(String tag) => MentionSuggestion(
+    label: '#$tag',
+    replacement: RichText('#$tag ', [
+      Entity(0, tag.length + 1, EntityKind.hashtag(tag)),
+    ]),
+  );
+
+  /// What the panel shows.
+  final String label;
+
+  /// What replaces the token when it is picked.
+  final RichText replacement;
 }

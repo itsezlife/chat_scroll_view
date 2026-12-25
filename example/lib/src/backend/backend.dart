@@ -14,6 +14,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dar
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/self_user.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/chat_document.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notify_settings_server.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/push_devices.dart';
@@ -70,6 +71,9 @@ abstract interface class AccountBackend {
 
   /// The chats the app opens and ships with.
   AccountChats get chats;
+
+  /// Who and what a message written in these chats may name.
+  MentionDirectory get mentions;
 
   /// Lets go of the server. Idempotent.
   void dispose();

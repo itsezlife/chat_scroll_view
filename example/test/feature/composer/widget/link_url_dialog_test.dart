@@ -34,7 +34,7 @@ void main() {
         ),
       ),
     );
-    final result = showLinkUrlDialog(
+    final result = LinkUrlDialog.show(
       host,
       clipboardText: () async => clipboard,
       currentUrl: currentUrl,

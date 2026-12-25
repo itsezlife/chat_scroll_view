@@ -9,7 +9,7 @@ import 'package:content_model/content_model.dart';
 /// chat list row names it by, and what it reads as copied), else its spoken
 /// name.
 ///
-/// The same body the showcase conversation carries for the items of the demo
+/// The same body the showcase conversation carries for the items of the bundled
 /// packs, so a sent sticker looks like a seeded one.
 abstract final class StickerMessageBody {
   /// The body that sends [item].

@@ -9,8 +9,8 @@ import 'package:content_model/content_model.dart';
 /// The host's one way from a message to what a chat list row shows of it
 /// ([MessagePreview]): the body decoded from its markdown (inline styles,
 /// spoilers and inline emoji kept), its media, and a lone sticker or GIF
-/// told apart by [describe]. Every source of the demo (the shipped history,
-/// the demo server's log, the backend) previews through it, so a row reads
+/// told apart by [describe]. Every source of the app (the shipped history,
+/// the in-process server's log, the backend) previews through it, so a row reads
 /// the same whichever wrote it.
 abstract final class ChatMessagePreview {
   /// The preview of [message]; a system message is a service line.
@@ -30,7 +30,7 @@ abstract final class ChatMessagePreview {
   };
 
   /// The preview of a message whose markdown body is [body], with [media]
-  /// in the outbox's stored form (as the demo server keeps it).
+  /// in the outbox's stored form (as the in-process server keeps it).
   static MessagePreview ofStored(
     String body, {
     Map<String, Map<String, Object?>> media = const {},

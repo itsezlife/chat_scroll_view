@@ -19,7 +19,7 @@ abstract final class ChatComposition {
     required MessageCache cache,
     required AppOutbox outbox,
     required ChatCenterBandStore centerBands,
-    required ChatDraftStore drafts,
+    required DraftStore drafts,
     required AccountSync? sync,
   }) => ChatRepository$Account(
     opening: opening(
@@ -67,7 +67,7 @@ abstract final class ChatComposition {
     required AccountSession session,
     required AppOutbox outbox,
     required ChatCenterBandStore centerBands,
-    required ChatDraftStore drafts,
+    required DraftStore drafts,
     required AccountSync? sync,
   }) => ChatOpening(
     outbox: outbox,

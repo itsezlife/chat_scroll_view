@@ -9,7 +9,7 @@ import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_mark
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/foundation.dart';
 
-/// Keeps one chat's [ChatDraftStore] record equal to its composer: written a
+/// Keeps one chat's [DraftStore] record equal to its composer: written a
 /// moment after the text, the edit target or the link preview's draft fields
 /// change, removed when the composer is empty and not editing.
 ///
@@ -48,7 +48,7 @@ final class ChatDraftSync {
   static const Duration defaultDebounce = Duration(milliseconds: 500);
 
   /// The store written to.
-  final ChatDraftStore store;
+  final DraftStore store;
 
   /// The chat the record belongs to.
   final ChatId chatId;

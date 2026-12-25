@@ -10,8 +10,8 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/platform/cache_directory.dart';
 import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/attach_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_caption_dock.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/document_embed.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/sent_documents.dart';
@@ -22,11 +22,11 @@ import 'package:mpx_core/mpx_core.dart' show PreparedMedia;
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_transfer/mpx_transfer.dart' show PublishSource;
 
-/// Turns a send plan into the demo chat's messages: one message per planned
+/// Turns a send plan into the chat's messages: one message per planned
 /// send, a send group as one message listing its items, the caption on the
 /// send the plan put it on, and the web's leading caption as a text message.
 ///
-/// The demo's messages carry text, so a media item is a line naming it (and
+/// The chat's messages carry text, so a media item is a line naming it (and
 /// its prepared size when it was prepared); a file from disk goes as a
 /// document row, which the chat draws as one.
 abstract final class ChatAttachMessages {
@@ -102,18 +102,7 @@ typedef AttachPlanSender =
 /// harness's picker, answering the outcome a surface would close with.
 typedef AttachPicker = Future<AttachOutcome> Function(BuildContext context);
 
-/// Takes a back press for the keyboard when one is up over [view]: the
-/// focused field lets go, which takes the keyboard down. False with no
-/// keyboard up (the back is the surface's).
-@visibleForTesting
-bool keyboardTakesBack(FlutterView view) {
-  final focus = FocusManager.instance.primaryFocus;
-  if (view.viewInsets.bottom <= 0 || focus == null) return false;
-  focus.unfocus();
-  return true;
-}
-
-/// The demo's **attach sheet host**: opens the sheet (Android, iOS) or the
+/// The app's **attach sheet host**: opens the sheet (Android, iOS) or the
 /// confirm box (desktop, web) from the attach button, a drop or the file
 /// dialog, moves the composer's text into the caption and back, parks the
 /// keyboard, prepares the media at send and posts the messages.
@@ -146,8 +135,8 @@ final class ChatAttach extends AttachSheetHost {
   /// [limits] while the sheet or the box is up; null allows everything.
   final AttachCapabilities? capabilities;
 
-  /// The app's dependencies (the device library, the key-value store).
-  final Dependencies dependencies;
+  /// What attaching takes from the app.
+  final AttachDependencies dependencies;
 
   /// The chat's composer, whose text moves into the caption.
   final ComposerController composer;
@@ -165,7 +154,7 @@ final class ChatAttach extends AttachSheetHost {
   final Future<void> Function(String text) send;
 
   /// Sends a plan's messages through the chat's outbox, one per planned
-  /// send: each with the text the demo shows for it ([bodies]), the items'
+  /// send: each with the text the chat shows for it, the items'
   /// prepared files, the sources the items not prepared yet are prepared
   /// from in their publish jobs, and the picker's send origins (by planned
   /// send, each by item order). Null posts each text through [send]
@@ -259,7 +248,7 @@ final class ChatAttach extends AttachSheetHost {
       await $madeCacheDirectory('attach') ?? '';
 
   SendOptionStore get _store =>
-      SendOptionStore(dependencies.keyValueStore, policy: attachPolicy);
+      SendOptionStore(dependencies.options, policy: attachPolicy);
 
   /// The attach button. A press while the sheet (or the file picker) is
   /// opening or open does nothing: the sheet is modal, and the time before
@@ -272,7 +261,7 @@ final class ChatAttach extends AttachSheetHost {
       if (picker case final pick?) {
         return await _finish(
           await pick(context),
-          library: dependencies.deviceLibrary.library,
+          library: dependencies.library.library,
         );
       }
       if (policy.confirmBox != null) {
@@ -296,7 +285,7 @@ final class ChatAttach extends AttachSheetHost {
     // One text: the caption starts as the chat's text, which stays in the
     // chat's field (nothing clears or blinks); see [_finish].
     final caption = composer.richText;
-    final library = dependencies.deviceLibrary.library;
+    final library = dependencies.library.library;
     // Back goes to the topmost surface: the sheet's claim stacks over the
     // panel's and is taken before the keyboard sees it, so it does what the
     // keyboard would first: a raised keyboard (a focused caption, in the
@@ -337,12 +326,12 @@ final class ChatAttach extends AttachSheetHost {
               library: library,
               label: l10n().attachGalleryTab,
               icon: const Icon(Icons.photo_library_outlined),
-              players: dependencies.deviceLibrary.players,
+              players: dependencies.library.players,
               viewerTitle: chatTitle,
               camera: GalleryCamera(
                 sessions: const PlatformCameraSessions(),
                 outputDirectory: directory,
-                cache: dependencies.captureCache,
+                cache: dependencies.captures,
                 systemCamera: intake,
                 // A send also puts the camera's shots into the gallery,
                 // per the attach policy; on Android in the app's folder,
@@ -411,7 +400,7 @@ final class ChatAttach extends AttachSheetHost {
         directory,
         library: library,
         items: _$items,
-        captures: dependencies.captureCache,
+        captures: dependencies.captures,
       );
 
   /// The app's media preparation, writing into [directory] (the attach
@@ -508,7 +497,7 @@ final class ChatAttach extends AttachSheetHost {
         final bodies = ChatAttachMessages.of(
           ready,
           prepared: outputs,
-          documents: dependencies.sentDocuments,
+          documents: dependencies.documents,
         );
         for (final text in bodies) {
           await send(text);
@@ -521,7 +510,7 @@ final class ChatAttach extends AttachSheetHost {
   // --- AttachSheetHost ---
 
   @override
-  bool get samplesGlass => dependencies.tuning.sheetSamplesGlass.value;
+  bool get samplesGlass => dependencies.samplesGlass.value;
 
   // The sheet owns focus while it is up: the chat's field lets go (hardware
   // keys go to the caption, not the chat), and a raised keyboard's place
@@ -566,6 +555,17 @@ final class ChatAttach extends AttachSheetHost {
     );
   }
 
+  /// Takes a back press for the keyboard when one is up over [view]: the
+  /// focused field lets go, which takes the keyboard down. False with no
+  /// keyboard up (the back is the surface's).
+  @visibleForTesting
+  static bool keyboardTakesBack(FlutterView view) {
+    final focus = FocusManager.instance.primaryFocus;
+    if (view.viewInsets.bottom <= 0 || focus == null) return false;
+    focus.unfocus();
+    return true;
+  }
+
   static String _focusName() {
     final focus = FocusManager.instance.primaryFocus;
     return focus == null
@@ -583,7 +583,9 @@ final class ChatAttach extends AttachSheetHost {
     if (view == null) return null;
     late final ChatCaptionDock dock;
     dock = ChatCaptionDock(
-      dependencies: dependencies,
+      emoji: dependencies.emoji,
+      recents: dependencies.recents,
+      keyboardHeights: dependencies.keyboardHeights,
       view: view,
       caption: caption,
       onDispose: () {
@@ -602,7 +604,9 @@ final class ChatAttach extends AttachSheetHost {
   // and animated emoji through the app's content assets.
   @override
   ComposerTextController? createCaptionText() => ComposerTextController(
-    inlineContentBuilder: ContentViewSpans.builder(scope: dependencies.assets),
+    inlineContentBuilder: ContentViewSpans.builder(
+      scope: dependencies.emoji.assets,
+    ),
   );
 
   @override

@@ -1,6 +1,6 @@
 import 'package:content_model/content_model.dart';
 
-/// The demo's link preview resolver until a real one is wired: the page of
+/// The link preview resolver until a real one is wired: the page of
 /// the first candidate is what its address says, and nothing more.
 ///
 /// It fetches nothing, so it reveals nothing about the user to the linked

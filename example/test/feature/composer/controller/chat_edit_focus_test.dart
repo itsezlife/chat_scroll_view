@@ -11,6 +11,8 @@ library;
 
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store_stored.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/composer_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/widgets.dart';
@@ -162,11 +164,11 @@ void main() {
     );
 
     testWidgets(
-      'a draft that restores into edit mode does not take focus or raise the '
-      'keyboard',
+      'a draft that restores into edit mode leaves the focus as it opens and '
+      'the keyboard down',
       (tester) async {
         final storage = FakeKeyValueStore();
-        await ChatDraftStore(storage).write(
+        await DraftStore$Stored(storage).write(
           const ChatId('chat'),
           const ComposerDraft(markdown: 'hello', editing: 7),
         );
@@ -174,20 +176,31 @@ void main() {
           () => createTestDependencies(storage: storage),
         ))!;
         addTearDown(dependencies.dispose);
-        final rig = await InputRig.pump(
+        // What an empty composer opens with.
+        final empty = await InputRig.pump(
           tester,
           dependencies: dependencies,
           policy: _mobile,
         );
-        rig.set.composer.unfocus();
-        await tester.pump();
+        await _settle(tester, empty);
+        final focused = empty.set.composer.hasFocus;
+        await tester.pumpWidget(const SizedBox());
 
-        await rig.set.bindDrafts(dependencies.drafts, const ChatId('chat'));
+        final rig = await InputRig.pump(
+          tester,
+          dependencies: dependencies,
+          policy: _mobile,
+          chatId: const ChatId('chat'),
+          drafts: ComposerDrafts(
+            store: dependencies.drafts,
+            saved: await dependencies.drafts.read(const ChatId('chat')),
+          ),
+        );
         await _settle(tester, rig);
 
         expect(rig.set.editing.value?.id, 7);
         expect(rig.set.composer.text.text, 'hello');
-        expect(rig.set.composer.hasFocus, isFalse);
+        expect(rig.set.composer.hasFocus, focused);
         expect(_keyboardUp(tester), isFalse);
       },
       variant: _touch,
@@ -235,10 +248,10 @@ void main() {
     );
 
     testWidgets(
-      'a draft that restores into edit mode does not take focus',
+      'a draft that restores into edit mode leaves the focus as it opens',
       (tester) async {
         final storage = FakeKeyValueStore();
-        await ChatDraftStore(storage).write(
+        await DraftStore$Stored(storage).write(
           const ChatId('chat'),
           const ComposerDraft(markdown: 'hello', editing: 7),
         );
@@ -246,19 +259,30 @@ void main() {
           () => createTestDependencies(storage: storage),
         ))!;
         addTearDown(dependencies.dispose);
-        final rig = await InputRig.pump(
+        // What an empty composer opens with.
+        final empty = await InputRig.pump(
           tester,
           dependencies: dependencies,
           policy: _desktop,
         );
-        rig.set.composer.unfocus();
-        await tester.pump();
+        await _settle(tester, empty);
+        final focused = empty.set.composer.hasFocus;
+        await tester.pumpWidget(const SizedBox());
 
-        await rig.set.bindDrafts(dependencies.drafts, const ChatId('chat'));
+        final rig = await InputRig.pump(
+          tester,
+          dependencies: dependencies,
+          policy: _desktop,
+          chatId: const ChatId('chat'),
+          drafts: ComposerDrafts(
+            store: dependencies.drafts,
+            saved: await dependencies.drafts.read(const ChatId('chat')),
+          ),
+        );
         await _settle(tester, rig);
 
         expect(rig.set.editing.value?.id, 7);
-        expect(rig.set.composer.hasFocus, isFalse);
+        expect(rig.set.composer.hasFocus, focused);
       },
       variant: _pointer,
     );

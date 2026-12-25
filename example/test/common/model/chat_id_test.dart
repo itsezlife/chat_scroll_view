@@ -9,6 +9,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart'
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_center_band_store.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store_stored.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/platform/notice_answers_vm.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/local_id_store.dart';
 import 'package:content_model/content_model.dart';
@@ -48,7 +49,7 @@ void main() {
         'comments.ada',
         const StoredValue('{"body":"older"}', version: 2),
       );
-      final store = ChatDraftStore(storage);
+      final store = DraftStore$Stored(storage);
 
       expect((await store.read(old))?.markdown, 'old');
       expect((await store.read(ada))?.markdown, 'older');

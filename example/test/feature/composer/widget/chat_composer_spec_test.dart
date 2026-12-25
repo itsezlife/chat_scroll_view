@@ -1,6 +1,6 @@
 /// Where the composer puts its actions for each way of reaching the panel.
 ///
-/// **Seam:** [buildChatComposerSpec], observed through the placement of each
+/// **Seam:** [ChatComposerSpec.of], observed through the placement of each
 /// action in the spec it returns.
 library;
 
@@ -21,7 +21,7 @@ ComposerSpec _spec({
   bool hasText = false,
   VoidCallback? onSubmit,
   VoidCallback? onVoice,
-}) => buildChatComposerSpec(
+}) => ChatComposerSpec.of(
   deniedForms: deniedForms,
   strings: ChromeStringsPresets.english,
   editing: editing,

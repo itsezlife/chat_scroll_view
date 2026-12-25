@@ -219,7 +219,7 @@ class _ChatComposerState extends State<ChatComposer> {
         ListenableBridge(_input.linkPreview.card),
       ]),
       builder: (context, _) {
-        final spec = buildChatComposerSpec(
+        final spec = ChatComposerSpec.of(
           strings: strings,
           editing: _input.editing.value,
           hasText: composer.text.text.trim().isNotEmpty,
@@ -237,6 +237,7 @@ class _ChatComposerState extends State<ChatComposer> {
           onCancelEdit: _input.cancelEdit,
           suggestions: ChatSuggestions.header(
             composer.query.value,
+            mentions: _input.mentions,
             onPick: composer.replaceQuery,
           ),
           linkPreview: switch (_input.linkPreview.card.value) {

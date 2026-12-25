@@ -37,7 +37,7 @@ final class ChatOpening {
     required AppOutbox outbox,
     required AccountSession session,
     required ChatCenterBandStore centerBands,
-    required ChatDraftStore drafts,
+    required DraftStore drafts,
     required int? Function(ChatId chatId)? accountReadMark,
   }) : _outbox = outbox,
        _session = session,
@@ -48,7 +48,7 @@ final class ChatOpening {
   final AppOutbox _outbox;
   final AccountSession _session;
   final ChatCenterBandStore _centerBands;
-  final ChatDraftStore _drafts;
+  final DraftStore _drafts;
   final int? Function(ChatId chatId)? _accountReadMark;
 
   /// Opens [chatId], its source made by [load] where the outbox holds none.

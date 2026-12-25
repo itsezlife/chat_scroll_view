@@ -10,7 +10,9 @@ import 'package:chat_scroll_view_example/src/feature/account/controller/account_
 import 'package:chat_scroll_view_example/src/feature/account/controller/connection_status.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_center_band_store.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store_stored.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/attach_dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/composer_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_context.dart'
     show InitializationContext;
@@ -32,6 +34,7 @@ import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.da
 import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/deferred_library_view.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/giphy_content.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:emoji_data/emoji_data.dart';
@@ -135,7 +138,7 @@ class Dependencies {
   late final ChatCenterBandStore centerBands;
 
   /// The unsent text of each chat's composer.
-  late final ChatDraftStore drafts;
+  late final DraftStore$Stored drafts;
 
   /// The device's copy of the chats' messages, which a chat already read
   /// opens from without a connection and after a restart: tables of the
@@ -326,6 +329,67 @@ class Dependencies {
   /// trending clips alone, the list the page shows under its recents (so no
   /// second request), or null without a key. It owns none.
   late final CollectionSource? gifSuggestions;
+
+  /// What the panel lists, as its pages and the pack sheets read it.
+  PanelContent get panel => PanelContent(
+    emoji: EmojiPanelContent(
+      collections: emojiPageSource,
+      search: emojiSearch,
+      emoji: emojiSource,
+      catalog: catalog,
+      preferences: preferences,
+      assets: assets,
+      previews: previews,
+      scrolling: scrolling,
+      memoryPressure: memoryPressure,
+      glyphCache: glyphCache,
+      glyphArtVersion: glyphArtVersion,
+      glyphBakeObserver: glyphBakeObserver,
+    ),
+    media: MediaPanelContent(
+      gifs: gifPageSource,
+      gifSearch: gifSearch,
+      gifSuggestions: gifSuggestions,
+      stickers: stickerPageSource,
+      assets: assets,
+      previews: previews,
+      trace: mediaTrace,
+    ),
+    packs: PackContent(
+      source: packs,
+      library: library,
+      libraryShown: libraryShown,
+      assets: assets,
+      previews: previews,
+    ),
+    recents: recents,
+    recentsShown: recentsShown,
+    describe: describe,
+  );
+
+  // --- The composer ---
+
+  /// What a chat's composer takes from the app.
+  ComposerDependencies get composer => ComposerDependencies(
+    panel: panel,
+    mentions: backend.mentions,
+    clipboard: clipboard,
+    keyboardHeights: keyboardHeights,
+    dockWidths: dockWidths,
+  );
+
+  /// What attaching takes from the app.
+  AttachDependencies get attach => AttachDependencies(
+    library: deviceLibrary,
+    captures: captureCache,
+    saver: saver,
+    documents: sentDocuments,
+    options: keyValueStore,
+    samplesGlass: tuning.sheetSamplesGlass,
+    emoji: panel.emoji,
+    recents: recents,
+    keyboardHeights: keyboardHeights,
+  );
 
   // --- Outgoing messages and saves ---
 

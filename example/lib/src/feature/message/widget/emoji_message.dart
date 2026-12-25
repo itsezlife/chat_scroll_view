@@ -108,7 +108,7 @@ class EmojiMessage extends StatefulWidget {
 
   /// The average colour of the chat's wallpaper, which the service colour of
   /// the pill and the headers derives from; null takes
-  /// [EmojiServiceTokens.wallpaper]. The demo has no wallpaper.
+  /// [EmojiServiceTokens.wallpaper]. This chat has no wallpaper.
   final Color? wallpaper;
 
   @override

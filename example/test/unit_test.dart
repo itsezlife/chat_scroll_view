@@ -241,13 +241,16 @@ import 'feature/composer/controller/chat_link_preview_test.dart'
     as chat_link_preview_test;
 import 'feature/composer/controller/composer_keyboard_intent_host_test.dart'
     as composer_keyboard_intent_host_test;
+import 'feature/composer/controller/composer_session_seams_test.dart'
+    as composer_session_seams_test;
 import 'feature/composer/controller/composer_session_test.dart'
     as composer_session_test;
 import 'feature/composer/controller/panel_playback_hold_test.dart'
     as panel_playback_hold_test;
 import 'feature/composer/controller/panel_texture_warmer_test.dart'
     as panel_texture_warmer_test;
-import 'feature/composer/data/draft_store_test.dart' as draft_store_test;
+import 'feature/composer/data/draft_store_stored_test.dart'
+    as draft_store_stored_test;
 import 'feature/composer/data/http_open_graph_resolver_test.dart'
     as http_open_graph_resolver_test;
 import 'feature/composer/widget/chat_caption_dock_test.dart'
@@ -1238,7 +1241,10 @@ void main() {
     'feature/composer/controller/chat_draft_options_test.dart',
     chat_draft_options_test.main,
   );
-  group('feature/composer/data/draft_store_test.dart', draft_store_test.main);
+  group(
+    'feature/composer/data/draft_store_stored_test.dart',
+    draft_store_stored_test.main,
+  );
   group(
     'feature/app/widget/feedback_surface_test.dart',
     feedback_surface_test.main,
@@ -1490,6 +1496,10 @@ void main() {
   group(
     'feature/composer/controller/chat_edit_focus_test.dart',
     chat_edit_focus_test.main,
+  );
+  group(
+    'feature/composer/controller/composer_session_seams_test.dart',
+    composer_session_seams_test.main,
   );
   group(
     'feature/composer/controller/composer_session_test.dart',
