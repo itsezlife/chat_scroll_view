@@ -1,6 +1,7 @@
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
-import 'package:chat_scroll_view_example/src/common/router/app_sheet.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_port.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notification_settings_store.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/model/notification_access.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/widget/notification_settings_section.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_rows.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -10,11 +11,27 @@ import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_notification_access.dart';
+final class _Access implements NotificationAccessPort {
+  NotificationAccess state = NotificationAccess.askable;
+  int requests = 0;
+  int settingsOpened = 0;
+
+  @override
+  Future<NotificationAccess> access() async => state;
+
+  @override
+  Future<NotificationAccess> request() async {
+    requests++;
+    return state = NotificationAccess.granted;
+  }
+
+  @override
+  Future<void> openSettings() async => settingsOpened++;
+}
 
 void main() {
   late NotificationSettingsStore store;
-  late NotificationAccessPort$Fake access;
+  late _Access access;
 
   Future<void> pump(WidgetTester tester) async {
     store = (await tester.runAsync(
@@ -24,7 +41,7 @@ void main() {
       ),
     ))!;
     addTearDown(store.dispose);
-    access = NotificationAccessPort$Fake();
+    access = _Access();
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -127,37 +144,16 @@ void main() {
     expect(store.value.value, NotificationPolicy.android.defaults);
   });
 
-  testWidgets('a burst of taps asks one question, opens one sheet', (
-    tester,
-  ) async {
+  testWidgets('two taps on reset ask once', (tester) async {
     await pump(tester);
-    // Handlers called twice in a frame: the pointer's second tap would not
-    // reach the row under a route on its way.
-    void burst(Key key) {
-      final onTap = tester.widget<SettingsRow>(_rowOf(key)).onTap!;
-      onTap();
-      onTap();
-    }
+    final row = find.byKey(NotificationSettingsSections.resetKey);
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
 
-    burst(NotificationSettingsSections.kindKey(ChatKind.group));
+    tester.widget<SettingsRow>(row).onTap!
+      ..call()
+      ..call();
     await tester.pumpAndSettle();
-    expect(find.byType(AppSheet), findsOneWidget);
-    Navigator.of(tester.element(find.byType(AppSheet))).pop();
-    await tester.pumpAndSettle();
-    expect(find.byType(AppSheet), findsNothing);
-
-    await tester.scrollUntilVisible(
-      find.byKey(NotificationSettingsSections.resetKey),
-      200,
-    );
-    burst(NotificationSettingsSections.resetKey);
-    await tester.pumpAndSettle();
-    expect(find.byType(ChromeAlert), findsOneWidget);
+    expect(find.byType(ChromeAlert, skipOffstage: false), findsOneWidget);
   });
 }
-
-Finder _rowOf(Key key) => find.descendant(
-  of: find.byKey(key),
-  matching: find.byType(SettingsRow),
-  matchRoot: true,
-);

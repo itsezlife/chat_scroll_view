@@ -367,7 +367,7 @@ front ([ADR 058](../docs/adr/058-message-notifications.md)). The feature is
 | --- | --- |
 | `controller/` | the account's notifications, the app's sink (banner over platform), the permission's port, controller and prompt, the visible chat, the chats a tap asks to open |
 | `data/` | the composition, the settings store and its server seam, the push registration and push notices |
-| `model/` | the permission's access and state |
+| `model/` | the permission's access, the notice avatar's tokens |
 | `platform/` | the device's and the browser's forks: the plugin's life, the sink, the permission, the user's answers |
 | `widget/` | the first screen's prompt, the web's suggestion row, the settings sections |
 

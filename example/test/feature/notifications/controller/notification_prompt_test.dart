@@ -90,6 +90,20 @@ void main() {
     },
   );
 
+  test('an explanation that could not show starts no wait: the next launch '
+      'asks', () async {
+    envelope
+      ..access = TransferNotificationAccess.askable
+      ..answerToRequest = TransferNotificationAccess.askable;
+
+    final access = await prompt().run(explain: (_) async => null);
+    expect(access, NotificationAccess.askable);
+    expect(await store.read(NotificationPrompt.namespace, 'schedule'), isNull);
+
+    await prompt().run(explain: explain);
+    expect(explained, [NotificationAccess.askable]);
+  });
+
   test('the explanation\'s continue asks the system again', () async {
     envelope
       ..access = TransferNotificationAccess.askable

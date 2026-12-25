@@ -1,61 +1,61 @@
 import 'package:chat_scroll_view_example/src/feature/notifications/model/notification_access.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' show immutable, nonVirtual;
 
-/// {@template notification_access_state}
-/// Whether the app may post notifications, as last read from the platform
-/// (`data`, null before the first read), and what is being done about it.
-/// {@endtemplate}
+/// The permission as last read, carried by every [NotificationAccessState].
+@immutable
+final class NotificationAccessStateEntity {
+  /// The [access] read; null before the first read.
+  const NotificationAccessStateEntity({this.access});
+
+  /// Whether the app may post notifications; null until it was read.
+  final NotificationAccess? access;
+
+  /// This with the given fields replaced.
+  NotificationAccessStateEntity copyWith({NotificationAccess? access}) =>
+      NotificationAccessStateEntity(access: access ?? this.access);
+}
+
+/// Where the notification permission stands.
 sealed class NotificationAccessState extends _$NotificationAccessStateBase {
-  /// {@macro notification_access_state}
   const NotificationAccessState({
     required super.data,
     required super.message,
     super.error,
   });
 
-  /// Idle
-  /// {@macro notification_access_state}
+  /// No request runs.
   const factory NotificationAccessState.idle({
-    required NotificationAccess? data,
+    required NotificationAccessStateEntity data,
     String message,
     Object? error,
   }) = NotificationAccessState$Idle;
 
-  /// Processing
-  /// {@macro notification_access_state}
+  /// The platform's prompt or its settings are opening.
   const factory NotificationAccessState.processing({
-    required NotificationAccess? data,
+    required NotificationAccessStateEntity data,
     String message,
     Object? error,
   }) = NotificationAccessState$Processing;
 
-  /// Failed
-  /// {@macro notification_access_state}
+  /// The platform threw; `error` says what.
   const factory NotificationAccessState.failed({
-    required NotificationAccess? data,
+    required NotificationAccessStateEntity data,
     String message,
     Object? error,
   }) = NotificationAccessState$Failed;
 
-  /// Initial
-  /// {@macro notification_access_state}
+  /// Before anything happened.
   factory NotificationAccessState.initial({
-    NotificationAccess? data,
-    String? message,
-    Object? error,
-  }) => NotificationAccessState$Idle(
-    data: data,
-    message: message ?? 'Initial',
-    error: error,
-  );
+    required NotificationAccessStateEntity data,
+  }) => NotificationAccessState$Idle(data: data, message: 'initial');
 }
 
-/// Idle
+/// See [NotificationAccessState.idle].
 final class NotificationAccessState$Idle extends NotificationAccessState {
-  /// Idle
+  /// See [NotificationAccessState.idle].
   const NotificationAccessState$Idle({
     required super.data,
-    super.message = 'Idle',
+    super.message = 'idle',
     super.error,
   });
 
@@ -63,12 +63,12 @@ final class NotificationAccessState$Idle extends NotificationAccessState {
   String get type => 'idle';
 }
 
-/// Processing
+/// See [NotificationAccessState.processing].
 final class NotificationAccessState$Processing extends NotificationAccessState {
-  /// Processing
+  /// See [NotificationAccessState.processing].
   const NotificationAccessState$Processing({
     required super.data,
-    super.message = 'Processing',
+    super.message = 'processing',
     super.error,
   });
 
@@ -76,12 +76,12 @@ final class NotificationAccessState$Processing extends NotificationAccessState {
   String get type => 'processing';
 }
 
-/// Failed
+/// See [NotificationAccessState.failed].
 final class NotificationAccessState$Failed extends NotificationAccessState {
-  /// Failed
+  /// See [NotificationAccessState.failed].
   const NotificationAccessState$Failed({
     required super.data,
-    super.message = 'Failed',
+    super.message = 'failed',
     super.error,
   });
 
@@ -101,40 +101,31 @@ abstract base class _$NotificationAccessStateBase {
     this.error,
   });
 
-  /// Type alias for [NotificationAccessState].
+  /// The variant's name.
   abstract final String type;
 
-  /// The access as last read; null before the first read.
+  /// What the screen shows, whatever the phase.
   @nonVirtual
-  final NotificationAccess? data;
+  final NotificationAccessStateEntity data;
 
-  /// Message or description.
+  /// What happened, for the log: never shown, never the user's content.
   @nonVirtual
   final String message;
 
-  /// Error object.
+  /// Why the last operation failed.
   @nonVirtual
   final Object? error;
 
-  /// Whether the platform's prompt can ask: when the app suggests it.
-  bool get isAskable => data == NotificationAccess.askable;
-
-  /// Whether notifications are known not to show.
-  bool get isMissing => switch (data) {
-    null => false,
-    final access => !access.shows,
-  };
-
-  /// Check if is Idle.
+  /// Whether this is [NotificationAccessState.idle].
   bool get isIdle => this is NotificationAccessState$Idle;
 
-  /// Check if is Processing.
+  /// Whether this is [NotificationAccessState.processing].
   bool get isProcessing => this is NotificationAccessState$Processing;
 
-  /// Check if is Failed.
+  /// Whether this is [NotificationAccessState.failed].
   bool get isFailed => this is NotificationAccessState$Failed;
 
-  /// Pattern matching for [NotificationAccessState].
+  /// Answers by variant.
   R map<R>({
     required NotificationAccessStateMatch<R, NotificationAccessState$Idle> idle,
     required NotificationAccessStateMatch<R, NotificationAccessState$Processing>
@@ -148,7 +139,7 @@ abstract base class _$NotificationAccessStateBase {
     _ => throw AssertionError(),
   };
 
-  /// Pattern matching for [NotificationAccessState].
+  /// Answers by variant, [orElse] for one not given.
   R maybeMap<R>({
     required R Function() orElse,
     NotificationAccessStateMatch<R, NotificationAccessState$Idle>? idle,
@@ -161,7 +152,7 @@ abstract base class _$NotificationAccessStateBase {
     failed: failed ?? (_) => orElse(),
   );
 
-  /// Pattern matching for [NotificationAccessState].
+  /// Answers by variant, null for one not given.
   R? mapOrNull<R>({
     NotificationAccessStateMatch<R, NotificationAccessState$Idle>? idle,
     NotificationAccessStateMatch<R, NotificationAccessState$Processing>?
@@ -179,9 +170,9 @@ abstract base class _$NotificationAccessStateBase {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is _$NotificationAccessStateBase &&
+      other is _$NotificationAccessStateBase &&
           type == other.type &&
-          identical(data, other.data));
+          identical(data, other.data);
 
   @override
   String toString() => 'NotificationAccessState.$type{message: $message}';

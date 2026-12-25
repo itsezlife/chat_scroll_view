@@ -668,5 +668,5 @@
   "settingsDataSection": "Data and diagnostics",
   "settingsLogsDetail": "The app's diagnostics journal",
   "settingsClearCache": "Clear message cache",
-  "settingsCacheState": "{state, select, clearing{Clearing…} cleared{Cleared} other{Every chat is read from the server again}}"
+  "settingsCacheState": "{state, select, clearing{Clearing…} cleared{Cleared} failed{Couldn't clear. Try again.} other{Every chat is read from the server again}}"
 }

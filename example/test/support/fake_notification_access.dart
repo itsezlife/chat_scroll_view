@@ -14,9 +14,6 @@ final class NotificationAccessPort$Fake implements NotificationAccessPort {
   /// Holds the prompt open until completed; null answers at once.
   Completer<void>? prompt;
 
-  /// Thrown by every call while set.
-  Error? failure;
-
   /// The times the prompt was shown.
   int requests = 0;
 
@@ -24,22 +21,15 @@ final class NotificationAccessPort$Fake implements NotificationAccessPort {
   int settingsOpened = 0;
 
   @override
-  Future<NotificationAccess> access() async {
-    if (failure case final failure?) throw failure;
-    return state;
-  }
+  Future<NotificationAccess> access() async => state;
 
   @override
   Future<NotificationAccess> request() async {
     requests++;
     await prompt?.future;
-    if (failure case final failure?) throw failure;
     return state = answer;
   }
 
   @override
-  Future<void> openSettings() async {
-    settingsOpened++;
-    if (failure case final failure?) throw failure;
-  }
+  Future<void> openSettings() async => settingsOpened++;
 }

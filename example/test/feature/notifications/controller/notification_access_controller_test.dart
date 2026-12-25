@@ -1,119 +1,133 @@
+/// The notification permission as the app's rows show it: read, asked for,
+/// refused, a platform that throws, a burst of taps, and the app's return
+/// from the system settings.
+///
+/// **Seam:** `NotificationAccessController` over `NotificationAccessPort`.
+library;
+
 import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_controller.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_port.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_state.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/model/notification_access.dart';
-import 'package:chat_scroll_view_example/src/feature/notifications/model/notification_access_state.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_notification_access.dart';
+/// Its prompt stays up until [answer].
+final class _Port implements NotificationAccessPort {
+  NotificationAccess state = NotificationAccess.askable;
+  int settingsOpened = 0;
+  Error? settingsError;
+  final List<Completer<void>> prompts = [];
+
+  void answer(NotificationAccess access) {
+    state = access;
+    prompts.last.complete();
+  }
+
+  @override
+  Future<NotificationAccess> access() async => state;
+
+  @override
+  Future<NotificationAccess> request() async {
+    prompts.add(Completer());
+    await prompts.last.future;
+    return state;
+  }
+
+  @override
+  Future<void> openSettings() async {
+    settingsOpened++;
+    if (settingsError case final error?) throw error;
+  }
+}
 
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
 
-  late NotificationAccessPort$Fake port;
+  late _Port port;
   late NotificationAccessController controller;
 
-  setUp(() {
-    port = NotificationAccessPort$Fake();
+  Future<void> make(NotificationAccess access) async {
+    port = _Port()..state = access;
     controller = NotificationAccessController(port);
     addTearDown(controller.dispose);
-  });
+    expect(controller.state.data.access, isNull);
+    await pumpEventQueue();
+    expect(controller.state.data.access, access);
+  }
 
-  test('nothing is known until the platform is read', () async {
-    expect(controller.state.data, isNull);
-    expect(controller.state.isMissing, isFalse);
-    expect(controller.state.isAskable, isFalse);
-
-    await controller.read();
-
-    expect(controller.state.data, NotificationAccess.askable);
-    expect(controller.state.isMissing, isTrue);
-    expect(controller.state.isAskable, isTrue);
-  });
-
-  test('an ask shows the prompt and takes its answer', () async {
-    await controller.read();
-
-    await controller.ask();
-
-    expect(port.requests, 1);
+  test('asked while it can be: granted, it shows', () async {
+    await make(NotificationAccess.askable);
+    final asked = controller.allow();
+    await pumpEventQueue();
+    expect(controller.state, isA<NotificationAccessState$Processing>());
+    port.answer(NotificationAccess.granted);
+    await asked;
+    expect(controller.state, isA<NotificationAccessState$Idle>());
+    expect(controller.state.data.access, NotificationAccess.granted);
     expect(port.settingsOpened, 0);
-    expect(controller.state.data, NotificationAccess.granted);
-    expect(controller.state.isMissing, isFalse);
   });
 
-  test('refused, it is still missing', () async {
-    port.answer = NotificationAccess.blocked;
-    await controller.read();
+  test('refused for good, the next ask opens the system settings', () async {
+    await make(NotificationAccess.askable);
+    final asked = controller.allow();
+    await pumpEventQueue();
+    port.answer(NotificationAccess.blocked);
+    await asked;
+    expect(controller.state.data.access, NotificationAccess.blocked);
 
-    await controller.ask();
-
-    expect(controller.state.data, NotificationAccess.blocked);
-    expect(controller.state.isAskable, isFalse);
-    expect(controller.state.isMissing, isTrue);
-  });
-
-  test('once the prompt no longer asks, an ask opens the settings', () async {
-    port.state = NotificationAccess.blocked;
-    await controller.read();
-
-    await controller.ask();
-
-    expect(port.requests, 0);
+    await controller.allow();
+    expect(port.prompts, hasLength(1));
     expect(port.settingsOpened, 1);
   });
 
-  test('a burst of asks shows one prompt', () async {
-    await controller.read();
-    port.prompt = Completer<void>();
-
-    final asks = [for (var i = 0; i < 4; i++) controller.ask()];
-    await pumpEventQueue();
-    expect(controller.state.isProcessing, isTrue);
-    expect(controller.state.isAskable, isTrue, reason: 'as it was meanwhile');
-    port.prompt!.complete();
-    await Future.wait(asks);
-
-    expect(port.requests, 1);
-  });
-
-  test('a call that fails leaves what was known, and may be tried '
-      'again', () async {
-    await controller.read();
-    final failure = StateError('no channel');
-    port.failure = failure;
-
-    await controller.ask();
-
+  test('settings the platform cannot open fail with its error, the access '
+      'as last read', () async {
+    await make(NotificationAccess.blocked);
+    final error = StateError('no settings');
+    port.settingsError = error;
+    await controller.openSettings();
     expect(
       controller.state,
       isA<NotificationAccessState$Failed>().having(
-        (state) => state.error,
+        (s) => s.error,
         'error',
-        same(failure),
+        same(error),
       ),
     );
-    expect(controller.state.data, NotificationAccess.askable);
+    expect(controller.state.data.access, NotificationAccess.blocked);
 
-    port.failure = null;
-    await controller.ask();
-    expect(controller.state.data, NotificationAccess.granted);
+    port.settingsError = null;
+    await controller.openSettings();
+    expect(controller.state, isA<NotificationAccessState$Idle>());
+    expect(port.settingsOpened, 2);
   });
 
-  test('back from the system settings the access is read again', () async {
-    port.state = NotificationAccess.blocked;
-    controller.followLifecycle();
-    await controller.read();
-
+  test('a burst asks once, and opens nothing beside the prompt', () async {
+    await make(NotificationAccess.askable);
+    final asked = controller.allow();
+    await controller.allow();
     await controller.openSettings();
-    port.state = NotificationAccess.granted;
-    binding
-      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
-      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await pumpEventQueue();
+    expect(port.prompts, hasLength(1));
+    expect(port.settingsOpened, 0);
+    port.answer(NotificationAccess.granted);
+    await asked;
+  });
 
-    expect(port.settingsOpened, 1);
-    expect(controller.state.data, NotificationAccess.granted);
+  test('read again when the app comes back, and not once disposed', () async {
+    await make(NotificationAccess.blocked);
+    port.state = NotificationAccess.granted;
+    controller.didChangeAppLifecycleState(AppLifecycleState.inactive);
+    await pumpEventQueue();
+    expect(controller.state.data.access, NotificationAccess.blocked);
+    controller.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await pumpEventQueue();
+    expect(controller.state.data.access, NotificationAccess.granted);
+
+    final own = NotificationAccessController(port)..dispose();
+    expect(binding.removeObserver(own), isFalse);
   });
 }

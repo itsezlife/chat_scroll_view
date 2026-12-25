@@ -16,14 +16,18 @@ import 'package:flutter/material.dart';
 import 'package:listen/listen.dart' as listen;
 import 'package:share_plus/share_plus.dart';
 
+/// The name the chat screen still opens [DiagnosticsPage] by; it goes when
+/// that screen's rework takes the new one.
+typedef JournalPage = DiagnosticsPage;
+
 /// The Logs screen: the journal's records under a filter of level, category
 /// and correlation ids, newest first, with pause, details and export.
 ///
 /// Opened from a chat with [capabilities], it shows the chat's capabilities
 /// at the top, so a log of a denial reads beside the rights that caused it.
-class JournalPage extends StatefulWidget {
+class DiagnosticsPage extends StatefulWidget {
   /// The screen over [journal], starting at [filter] (everything when null).
-  const JournalPage({
+  const DiagnosticsPage({
     required this.journal,
     this.filter,
     this.capabilities,
@@ -53,7 +57,7 @@ class JournalPage extends StatefulWidget {
   }) => AppPageRoute<void>(
     overChat: true,
     builder: (_) => ChromeTextRoot(
-      child: JournalPage(
+      child: DiagnosticsPage(
         journal: journal,
         filter: filter,
         capabilities: capabilities,
@@ -79,10 +83,10 @@ class JournalPage extends StatefulWidget {
       );
 
   @override
-  State<JournalPage> createState() => _JournalPageState();
+  State<DiagnosticsPage> createState() => _DiagnosticsPageState();
 }
 
-class _JournalPageState extends State<JournalPage> {
+class _DiagnosticsPageState extends State<DiagnosticsPage> {
   late final JournalViewController _controller = JournalViewController(
     journal: widget.journal,
     share: widget.share,
@@ -159,35 +163,30 @@ class _JournalPageState extends State<JournalPage> {
           style: base.copyWith(fontSize: 20, fontWeight: FontWeight.w600),
         ),
         actions: [
+          ValueListenableBuilder(
+            valueListenable: _controller.paused,
+            builder: (context, paused, _) => IconButton(
+              tooltip: paused
+                  ? context.l10n.logsResume
+                  : context.l10n.logsPause,
+              onPressed: paused ? _showNew : _controller.pause,
+              icon: Icon(paused ? Icons.play_arrow : Icons.pause),
+            ),
+          ),
           ListenableBuilder(
-            listenable: _controller,
-            builder: (context, _) => Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  tooltip: _controller.isPaused
-                      ? context.l10n.logsResume
-                      : context.l10n.logsPause,
-                  onPressed: _controller.isPaused
-                      ? _showNew
-                      : _controller.pause,
-                  icon: Icon(
-                    _controller.isPaused ? Icons.play_arrow : Icons.pause,
-                  ),
-                ),
-                Builder(
-                  builder: (buttonContext) => IconButton(
-                    key: const ValueKey('journal-export'),
-                    tooltip: context.l10n.logsExport,
-                    onPressed:
-                        _controller.isExporting ||
-                            _controller.snapshot.visible.isEmpty
-                        ? null
-                        : () => _export(buttonContext),
-                    icon: const Icon(Icons.ios_share),
-                  ),
-                ),
-              ],
+            listenable: Listenable.merge([
+              _controller.exporting,
+              _controller.view,
+            ]),
+            builder: (buttonContext, _) => IconButton(
+              key: const ValueKey('journal-export'),
+              tooltip: context.l10n.logsExport,
+              onPressed:
+                  _controller.isExporting ||
+                      _controller.snapshot.visible.isEmpty
+                  ? null
+                  : () => _export(buttonContext),
+              icon: const Icon(Icons.ios_share),
             ),
           ),
         ],
@@ -203,9 +202,9 @@ class _JournalPageState extends State<JournalPage> {
           if (widget.capabilities case final capabilities?)
             _CapabilitiesHeader(capabilities: capabilities),
           _IdFilterBar(controller: _controller),
-          ListenableBuilder(
-            listenable: _controller,
-            builder: (context, _) => Column(
+          ValueListenableBuilder(
+            valueListenable: _controller.view,
+            builder: (context, _, _) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _LevelFilterBar(controller: _controller),
@@ -214,10 +213,10 @@ class _JournalPageState extends State<JournalPage> {
             ),
           ),
           Expanded(
-            child: ListenableBuilder(
-              listenable: _controller,
-              builder: (context, _) {
-                final snapshot = _controller.snapshot;
+            child: ValueListenableBuilder(
+              valueListenable: _controller.view,
+              builder: (context, view, _) {
+                final snapshot = view.snapshot;
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -400,13 +399,12 @@ class _IdFilterBarState extends State<_IdFilterBar> {
               ),
             ],
           ),
-          ListenableBuilder(
-            listenable: widget.controller,
-            builder: (context, _) => Wrap(
+          ValueListenableBuilder(
+            valueListenable: widget.controller.view,
+            builder: (context, view, _) => Wrap(
               spacing: 8,
               children: [
-                for (final MapEntry(:key, :value)
-                    in widget.controller.filter.ids.entries)
+                for (final MapEntry(:key, :value) in view.filter.ids.entries)
                   InputChip(
                     label: Text('${key.name}=$value', style: base),
                     onDeleted: () => widget.controller.filterById(key, ''),
@@ -510,15 +508,15 @@ class _NewRecordsButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: controller,
-    builder: (context, _) => AnimatedSwitcher(
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: controller.newRecords,
+    builder: (context, held, _) => AnimatedSwitcher(
       duration: Durations.short4,
       transitionBuilder: (child, animation) => ScaleTransition(
         scale: animation,
         child: FadeTransition(opacity: animation, child: child),
       ),
-      child: switch (controller.newCount) {
+      child: switch (held) {
         0 => const SizedBox.shrink(),
         final count => FilledButton.icon(
           key: const ValueKey('journal-new'),

@@ -112,8 +112,10 @@ class SettingsHeaderTextButton extends StatelessWidget {
     return Semantics(
       button: true,
       enabled: onPressed != null,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: ChromeInk(
+        color: ChromeButtonInks.pressOf(palette),
+        hoverColor: ChromeButtonInks.hoverOf(palette),
+        borderRadius: BorderRadius.circular(GlassHeaderMetrics.pillHeight / 2),
         onTap: onPressed,
         child: GlassHeaderPill(
           child: Padding(

@@ -7,6 +7,7 @@ import 'package:chat_scroll_view_example/src/common/router/app_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_port.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notification_settings_store.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/model/notification_access.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_rows.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
@@ -88,21 +89,17 @@ class NotificationSettingsSections extends StatefulWidget {
 
 class _NotificationSettingsSectionsState
     extends State<NotificationSettingsSections> {
-  // Null where the platform asks for nothing.
-  late final NotificationAccessController? _access = switch (widget.access) {
-    final access? => NotificationAccessController(access),
-    null => null,
-  };
+  late final NotificationAccessController? _access;
 
   NotificationSettingsStore get _store => widget.store;
 
   @override
   void initState() {
     super.initState();
-    if (_access case final access?) {
-      access.followLifecycle();
-      unawaited(access.read());
-    }
+    _access = switch (widget.access) {
+      final port? => NotificationAccessController(port),
+      null => null,
+    };
   }
 
   @override
@@ -133,21 +130,19 @@ class _NotificationSettingsSectionsState
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([_store.settings, _access]),
-    builder: (context, _) {
-      final settings = _store.settings.value;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _kinds(settings),
-          _inApp(settings),
-          _badge(settings),
-          _other(),
-        ],
+  Widget build(BuildContext context) =>
+      ValueListenableBuilder<NotificationSettings>(
+        valueListenable: _store.settings,
+        builder: (context, settings, _) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _kinds(settings),
+            _inApp(settings),
+            _badge(settings),
+            _other(),
+          ],
+        ),
       );
-    },
-  );
 
   Widget _kinds(NotificationSettings settings) {
     final now = DateTime.now();
@@ -155,15 +150,7 @@ class _NotificationSettingsSectionsState
       title: context.l10n.notifyChatsSection,
       footer: context.l10n.notifyChatsHint,
       rows: [
-        if (_access case final access? when access.state.isMissing)
-          SettingsRow(
-            key: NotificationSettingsSections.permissionKey,
-            title: context.l10n.notifyAllow,
-            detail: access.state.isAskable
-                ? context.l10n.notifyNotAllowedYet
-                : context.l10n.notifyTurnedOff,
-            onTap: () => unawaited(access.ask()),
-          ),
+        if (_access case final access?) _permission(access),
         for (final kind in ChatKind.values)
           _KindRow(
             key: NotificationSettingsSections.kindKey(kind),
@@ -184,6 +171,23 @@ class _NotificationSettingsSectionsState
       ],
     );
   }
+
+  // The permission's row, while the platform does not give it.
+  Widget _permission(NotificationAccessController access) =>
+      ValueListenableBuilder(
+        valueListenable: access.select((state) => state.data.access),
+        builder: (context, state, _) => switch (state) {
+          final state? when !state.shows => SettingsRow(
+            key: NotificationSettingsSections.permissionKey,
+            title: context.l10n.notifyAllow,
+            detail: state == NotificationAccess.askable
+                ? context.l10n.notifyNotAllowedYet
+                : context.l10n.notifyTurnedOff,
+            onTap: () => unawaited(access.allow()),
+          ),
+          _ => const SizedBox.shrink(),
+        },
+      );
 
   Widget _inApp(NotificationSettings settings) {
     final inApp = settings.inApp;
