@@ -64,7 +64,7 @@ import 'package:chat_scroll_view_example/src/feature/outbox/data/local_id_store.
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outbox_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/packs_composition.dart';
-import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/demo_wallpaper.dart';
+import 'package:chat_scroll_view_example/src/feature/wallpaper/data/demo_wallpaper.dart';
 import 'package:chat_ui/chat_ui.dart' show NotificationStringsWords;
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart'

@@ -22,6 +22,7 @@ import 'package:chat_scroll_view_example/src/feature/initialization/model/depend
 import 'package:chat_scroll_view_example/src/feature/message/widget/demo_markdown_theme.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/widget/notification_prompt_gate.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page.dart';
+import 'package:chat_scroll_view_example/src/feature/wallpaper/data/demo_wallpaper.dart';
 import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/demo_wallpaper.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatIdentityScope, InAppNoticeHost;
 import 'package:chrome_foundation/chrome_foundation.dart'
