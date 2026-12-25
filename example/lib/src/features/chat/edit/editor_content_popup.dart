@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/editor_content_pages.dart';
-import 'package:chat_scroll_view_example/src/features/chat/input/chat_input_set.dart';
+import 'package:chat_scroll_view_example/src/features/chat/input/floating_panel.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeTextRoot;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -78,55 +78,37 @@ class EditorContentPopup extends StatefulWidget {
 }
 
 class _EditorContentPopupState extends State<EditorContentPopup> {
-  static const AnchoredPopupStyle _style = ChatInputSet.popupStyle;
-
-  final AnchoredPopupStrategy _popup = AnchoredPopupStrategy(style: _style);
-  EditorContentPages? _pages;
-  PanelPresentationController? _presentation;
+  FloatingPanel? _panel;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final presentation = _presentation ??= _open();
-    final width = MediaQuery.widthOf(context);
-    // As low as a popup is at the least: the picture stays in sight.
-    presentation.updateWindow(
-      PanelWindow(width: width, height: PanelPresentationPolicy.popupMinHeight),
-    );
+    (_panel ??= _open()).keepLow(MediaQuery.widthOf(context));
   }
 
-  PanelPresentationController _open() {
-    final pages = _pages = EditorContentPages(
+  FloatingPanel _open() {
+    final pages = EditorContentPages(
       dependencies: widget.dependencies,
       kind: widget.kind,
       view: View.of(context),
       onPicked: _pick,
     );
-    final presentation = PanelPresentationController(
-      shell: pages.shell,
-      policy: const PanelPresentationPolicy.desktop(),
-      strategies: [_popup],
-    );
-    final Rect(:center, :top, :bottom) = widget.anchor;
-    // Its end edge goes to the anchor's, less the gap: it is centred by that.
-    final half = _style.width / 2 + _style.edgeGap;
-    presentation.anchor(
-      Rect.fromLTRB(center.dx - half, top, center.dx + half, bottom),
-    );
-    presentation.state.addListener(_follow);
+    final panel = FloatingPanel(shell: pages.shell, release: pages.dispose)
+      ..centreOver(widget.anchor);
+    panel.presentation.state.addListener(_follow);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) presentation.toggle();
+      if (mounted) panel.presentation.toggle();
     });
-    return presentation;
+    return panel;
   }
 
   void _pick(ContentPicked picked) {
     widget.onDone(picked);
-    _presentation?.hide();
+    _panel?.presentation.hide();
   }
 
   void _follow() {
-    switch (_presentation?.state.value) {
+    switch (_panel?.presentation.state.value) {
       case PanelVisibility$Hiding():
         widget.onDone(null);
       case PanelVisibility$Hidden():
@@ -138,23 +120,15 @@ class _EditorContentPopupState extends State<EditorContentPopup> {
     }
   }
 
-  // The pages' own search goes first, then the popup.
   void _escape() {
     widget.dependencies.previews.dismiss();
-    switch (_pages?.shell) {
-      case final shell? when shell.search.value.isOpen:
-        shell.closeSearch();
-      case _:
-        _presentation?.hide();
-    }
+    _panel?.back();
   }
 
   @override
   void dispose() {
-    _presentation?.state.removeListener(_follow);
-    _presentation?.dispose();
-    _popup.dispose();
-    _pages?.dispose();
+    _panel?.presentation.state.removeListener(_follow);
+    _panel?.dispose();
     super.dispose();
   }
 
@@ -163,8 +137,8 @@ class _EditorContentPopupState extends State<EditorContentPopup> {
     bindings: {const SingleActivator(LogicalKeyboardKey.escape): _escape},
     child: Focus(
       autofocus: true,
-      child: switch (_presentation) {
-        final presentation? => PanelPresentationView(controller: presentation),
+      child: switch (_panel) {
+        final panel? => PanelPresentationView(controller: panel.presentation),
         null => const SizedBox.shrink(),
       },
     ),

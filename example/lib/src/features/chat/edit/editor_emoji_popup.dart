@@ -3,14 +3,11 @@ import 'dart:ui' show FlutterView;
 
 import 'package:chat_scroll_view_example/src/common/widgets/listen_value_builder.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
-import 'package:chat_scroll_view_example/src/features/chat/edit/editor_sheet_preferences.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/editor_text_emoji.dart';
-import 'package:chat_scroll_view_example/src/features/chat/input/chat_input_set.dart';
-import 'package:chat_scroll_view_example/src/features/chat/input/emoji_panel_page.dart';
+import 'package:chat_scroll_view_example/src/features/chat/input/floating_panel.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeTextRoot;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:glyph_atlas/glyph_atlas.dart';
 import 'package:mpx_editor/mpx_editor.dart';
 import 'package:panel_presentation/panel_presentation.dart';
 import 'package:panel_shell/panel_shell.dart';
@@ -30,7 +27,8 @@ final class EditorEmojiPopup implements EditorTextEmoji {
 
   final ValueNotifier<bool> _isOpen = ValueNotifier(false);
   final ValueNotifier<double> _extent = ValueNotifier(0);
-  final ValueNotifier<_PopupParts?> _parts = ValueNotifier(null);
+  final ValueNotifier<FloatingPanel?> _panel = ValueNotifier(null);
+  StreamSubscription<PanelEvent>? _events;
   EntitiesController? _text;
   FlutterView? _view;
   Size _size = Size.zero;
@@ -46,7 +44,7 @@ final class EditorEmojiPopup implements EditorTextEmoji {
 
   /// The popup's shell; null until it first opened.
   @visibleForTesting
-  PanelShellController? get shell => _parts.value?.shell;
+  PanelShellController? get shell => _panel.value?.shell;
 
   @override
   void open(EntitiesController text, {Rect? anchor}) {
@@ -55,36 +53,38 @@ final class EditorEmojiPopup implements EditorTextEmoji {
     _text = text;
     // Asked for by no button, it is over the middle of the bottom edge.
     _anchor = anchor ?? Rect.fromLTWH(_size.width / 2, _size.height, 0, 0);
-    final parts = _parts.value ??= _PopupParts(this, view);
-    parts
-      ..window(_size.width)
-      ..over(_anchor)
+    (_panel.value ??= _make(view))
+      ..keepLow(_size.width)
+      ..centreOver(_anchor)
       ..presentation.show();
   }
 
   @override
   void close({required bool toKeyboard}) {
-    final parts = _parts.value;
+    final panel = _panel.value;
     // The editor takes keys given back to the text for the end of this.
-    if (_isDisposed || _isGivingKeys || parts == null) return;
+    if (_isDisposed || _isGivingKeys || panel == null) return;
     dependencies.previews.dismiss();
-    // The pages' own search goes first, then the popup.
-    if (!toKeyboard && parts.shell.search.value.isOpen) {
-      parts.shell.closeSearch();
-    } else {
-      parts.presentation.hide();
-    }
+    toKeyboard ? panel.presentation.hide() : panel.back();
+  }
+
+  FloatingPanel _make(FlutterView view) {
+    final panel = FloatingPanel.emoji(dependencies, view: view);
+    panel.presentation.state.addListener(_follow);
+    panel.shell.search.addListener(_follow);
+    _events = panel.shell.events.listen(_onEvent);
+    return panel;
   }
 
   void _follow() {
-    final parts = _parts.value;
-    if (_isDisposed || parts == null) return;
-    _isOpen.value = switch (parts.presentation.state.value) {
+    final panel = _panel.value;
+    if (_isDisposed || panel == null) return;
+    _isOpen.value = switch (panel.presentation.state.value) {
       PanelVisibility$Showing() || PanelVisibility$Shown() => true,
       PanelVisibility$Hiding() || PanelVisibility$Hidden() => false,
     };
     // The search had the keys; the text has them again without it.
-    if (_isOpen.value && parts.shell.search.value.isOpen) {
+    if (_isOpen.value && panel.shell.search.value.isOpen) {
       _text?.hideKeyboard();
     } else {
       _isGivingKeys = true;
@@ -104,13 +104,13 @@ final class EditorEmojiPopup implements EditorTextEmoji {
     _view = view;
     if (_size == size) return;
     _size = size;
-    final parts = _parts.value;
-    if (parts == null) return;
+    final panel = _panel.value;
+    if (panel == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_isDisposed) return;
-      parts
+      panel
         ..presentation.hide()
-        ..window(size.width);
+        ..keepLow(size.width);
     });
   }
 
@@ -121,89 +121,15 @@ final class EditorEmojiPopup implements EditorTextEmoji {
   void dispose() {
     if (_isDisposed) return;
     _isDisposed = true;
-    _parts.value?.dispose();
-    _parts.dispose();
+    if (_panel.value case final panel?) {
+      panel.shell.search.removeListener(_follow);
+      panel.presentation.state.removeListener(_follow);
+      unawaited(_events?.cancel());
+      panel.dispose();
+    }
+    _panel.dispose();
     _isOpen.dispose();
     _extent.dispose();
-  }
-}
-
-/// What the popup is made of: the chat's popup with its emoji page alone.
-final class _PopupParts {
-  factory _PopupParts(EditorEmojiPopup popup, FlutterView view) {
-    final dependencies = popup.dependencies;
-    final frames = SchedulerBakeFrameSource(view: view);
-    final shell = PanelShellController(
-      pages: [
-        EmojiPanelPage.of(
-          dependencies: dependencies,
-          frames: frames,
-          deferChrome: () => true,
-        ),
-      ],
-      preferences: EditorSheetPreferences(dependencies.preferences),
-    );
-    final strategy = AnchoredPopupStrategy(style: _style);
-    return _PopupParts._(
-      popup: popup,
-      frames: frames,
-      shell: shell,
-      strategy: strategy,
-      presentation: PanelPresentationController(
-        shell: shell,
-        policy: const PanelPresentationPolicy.desktop(),
-        strategies: [strategy],
-      ),
-    );
-  }
-
-  _PopupParts._({
-    required this.popup,
-    required this.frames,
-    required this.shell,
-    required this.strategy,
-    required this.presentation,
-  }) {
-    presentation.state.addListener(popup._follow);
-    shell.search.addListener(popup._follow);
-    _events = shell.events.listen(popup._onEvent);
-  }
-
-  static const AnchoredPopupStyle _style = ChatInputSet.popupStyle;
-
-  final EditorEmojiPopup popup;
-  final SchedulerBakeFrameSource frames;
-  final PanelShellController shell;
-  final AnchoredPopupStrategy strategy;
-  final PanelPresentationController presentation;
-  late final StreamSubscription<PanelEvent> _events;
-
-  // As low as a popup is at the least: the picture stays in sight.
-  void window(double width) => presentation.updateWindow(
-    PanelWindow(width: width, height: PanelPresentationPolicy.popupMinHeight),
-  );
-
-  // Its end edge goes to the anchor's, less the gap: it is centred by that.
-  void over(Rect button) {
-    final half = _style.width / 2 + _style.edgeGap;
-    presentation.anchor(
-      Rect.fromLTRB(
-        button.center.dx - half,
-        button.top,
-        button.center.dx + half,
-        button.bottom,
-      ),
-    );
-  }
-
-  void dispose() {
-    shell.search.removeListener(popup._follow);
-    presentation.state.removeListener(popup._follow);
-    unawaited(_events.cancel());
-    presentation.dispose();
-    strategy.dispose();
-    shell.dispose();
-    frames.dispose();
   }
 }
 
@@ -224,9 +150,9 @@ class _PopupPlaceState extends State<_PopupPlace> {
   }
 
   @override
-  Widget build(BuildContext context) => ListenValueBuilder<_PopupParts?>(
-    listenable: widget.popup._parts,
-    builder: (context, parts) => parts == null
+  Widget build(BuildContext context) => ListenValueBuilder<FloatingPanel?>(
+    listenable: widget.popup._panel,
+    builder: (context, panel) => panel == null
         ? const SizedBox.shrink()
         : ListenValueBuilder<bool>(
             listenable: widget.popup._isOpen,
@@ -235,7 +161,7 @@ class _PopupPlaceState extends State<_PopupPlace> {
                 Positioned.fill(
                   child: ChromeTextRoot(
                     child: PanelPresentationView(
-                      controller: parts.presentation,
+                      controller: panel.presentation,
                     ),
                   ),
                 ),
@@ -245,7 +171,7 @@ class _PopupPlaceState extends State<_PopupPlace> {
                   rect: widget.popup._anchor,
                   child: IgnorePointer(
                     child: AnchoredPopupExemptRegion(
-                      strategy: parts.strategy,
+                      strategy: panel.strategy,
                       child: const SizedBox.expand(),
                     ),
                   ),

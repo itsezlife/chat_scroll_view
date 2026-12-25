@@ -147,7 +147,7 @@ void main() {
               tokens: look.press.copyWith(hoverFill: plate),
               child: EditorPress(
                 label: 'Квадрат',
-                fills: true,
+                shape: const EditorPressShape.row(),
                 onPressed: () {},
                 child: const SizedBox(
                   width: 60,

@@ -5,14 +5,11 @@ import 'package:attach_sheet/attach_sheet.dart' show AttachCaptionPopup;
 import 'package:chat_composer/chat_composer.dart' show ComposerController;
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/animated_emoji_pack.dart';
-import 'package:chat_scroll_view_example/src/features/chat/edit/editor_sheet_preferences.dart';
-import 'package:chat_scroll_view_example/src/features/chat/input/chat_input_set.dart';
-import 'package:chat_scroll_view_example/src/features/chat/input/emoji_panel_page.dart';
+import 'package:chat_scroll_view_example/src/features/chat/input/floating_panel.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeTextRoot;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:glyph_atlas/glyph_atlas.dart';
 import 'package:panel_presentation/panel_presentation.dart';
 import 'package:panel_shell/panel_shell.dart';
 
@@ -24,46 +21,23 @@ final class BoxEmojiPopup implements AttachCaptionPopup {
     required Dependencies dependencies,
     required ComposerController caption,
     required FlutterView view,
-  }) {
-    final frames = SchedulerBakeFrameSource(view: view);
-    final shell = PanelShellController(
-      pages: [
-        EmojiPanelPage.of(
-          dependencies: dependencies,
-          frames: frames,
-          deferChrome: () => true,
-        ),
-      ],
-      preferences: EditorSheetPreferences(dependencies.preferences),
-    );
-    final popup = AnchoredPopupStrategy(
-      style: ChatInputSet.popupStyle,
+  }) => BoxEmojiPopup._(
+    dependencies: dependencies,
+    caption: caption,
+    panel: FloatingPanel.emoji(
+      dependencies,
+      view: view,
       composerFocus: caption.focusNode,
-    );
-    return BoxEmojiPopup._(
-      dependencies: dependencies,
-      caption: caption,
-      frames: frames,
-      shell: shell,
-      popup: popup,
-      presentation: PanelPresentationController(
-        shell: shell,
-        policy: const PanelPresentationPolicy.desktop(),
-        strategies: [popup],
-      ),
-    );
-  }
+    ),
+  );
 
   BoxEmojiPopup._({
     required this.dependencies,
     required this.caption,
-    required this.frames,
-    required this.shell,
-    required this.popup,
-    required this.presentation,
-  }) {
+    required FloatingPanel panel,
+  }) : _panel = panel {
     _events = shell.events.listen(_onEvent);
-    presentation.state.addListener(_follow);
+    _presentation.state.addListener(_follow);
     caption.text.addListener(_place);
   }
 
@@ -73,18 +47,13 @@ final class BoxEmojiPopup implements AttachCaptionPopup {
   /// The caption it types into.
   final ComposerController caption;
 
+  final FloatingPanel _panel;
+
   /// The emoji page's shell.
   @visibleForTesting
-  final PanelShellController shell;
+  PanelShellController get shell => _panel.shell;
 
-  /// Where the popup is and whether it is shown.
-  final PanelPresentationController presentation;
-
-  /// When the glyphs are baked.
-  final SchedulerBakeFrameSource frames;
-
-  /// The rules of the popup.
-  final AnchoredPopupStrategy popup;
+  PanelPresentationController get _presentation => _panel.presentation;
 
   late final StreamSubscription<PanelEvent> _events;
   final GlobalKey _button = GlobalKey();
@@ -94,24 +63,19 @@ final class BoxEmojiPopup implements AttachCaptionPopup {
   @override
   ValueListenable<bool> get isOpen => _isOpen;
 
-  void _follow() => _isOpen.value = switch (presentation.state.value) {
+  void _follow() => _isOpen.value = switch (_presentation.state.value) {
     PanelVisibility$Showing() || PanelVisibility$Shown() => true,
     _ => false,
   };
 
   @override
-  void toggle() => presentation.toggle();
+  void toggle() => _presentation.toggle();
 
   @override
   bool close() {
     dependencies.previews.dismiss();
     if (!_isOpen.value) return false;
-    // The page's own search goes first, then the popup.
-    if (shell.search.value.isOpen) {
-      shell.closeSearch();
-    } else {
-      presentation.hide();
-    }
+    _panel.back();
     return true;
   }
 
@@ -120,7 +84,7 @@ final class BoxEmojiPopup implements AttachCaptionPopup {
     if (_isDisposed) return;
     if (_button.currentContext?.findRenderObject() case final RenderBox box
         when box.attached && box.hasSize) {
-      presentation.anchor(box.localToGlobal(Offset.zero) & box.size);
+      _presentation.anchor(box.localToGlobal(Offset.zero) & box.size);
     }
   });
 
@@ -150,8 +114,8 @@ final class BoxEmojiPopup implements AttachCaptionPopup {
     _place();
     return AnchoredPopupToggleRegion(
       key: _button,
-      strategy: popup,
-      controller: presentation,
+      strategy: _panel.strategy,
+      controller: _presentation,
       child: button,
     );
   }
@@ -160,9 +124,9 @@ final class BoxEmojiPopup implements AttachCaptionPopup {
   Widget wrapPage(BuildContext context, Widget page) {
     final size = MediaQuery.sizeOf(context);
     final window = PanelWindow(width: size.width, height: size.height);
-    if (presentation.window.value != window) {
+    if (_presentation.window.value != window) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!_isDisposed) presentation.updateWindow(window);
+        if (!_isDisposed) _presentation.updateWindow(window);
       });
       _place();
     }
@@ -171,7 +135,7 @@ final class BoxEmojiPopup implements AttachCaptionPopup {
         Positioned.fill(child: page),
         Positioned.fill(
           child: ChromeTextRoot(
-            child: PanelPresentationView(controller: presentation),
+            child: PanelPresentationView(controller: _presentation),
           ),
         ),
       ],
@@ -183,12 +147,9 @@ final class BoxEmojiPopup implements AttachCaptionPopup {
     if (_isDisposed) return;
     _isDisposed = true;
     caption.text.removeListener(_place);
-    presentation.state.removeListener(_follow);
+    _presentation.state.removeListener(_follow);
     unawaited(_events.cancel());
-    presentation.dispose();
-    popup.dispose();
-    shell.dispose();
-    frames.dispose();
+    _panel.dispose();
     _isOpen.dispose();
   }
 }
