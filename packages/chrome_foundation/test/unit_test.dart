@@ -41,6 +41,7 @@ import 'icons/chrome_stroke_glyph_test.dart' as chrome_stroke_glyph_test;
 import 'icons/lucide_font_test.dart' as lucide_font_test;
 import 'keyboard/surface_keyboard_test.dart' as surface_keyboard_test;
 import 'listenable/listenable_bridge_test.dart' as listenable_bridge_test;
+import 'menu/chrome_back_claim_test.dart' as chrome_back_claim_test;
 import 'menu/chrome_menu_body_test.dart' as chrome_menu_body_test;
 import 'menu/chrome_menu_fit_test.dart' as chrome_menu_fit_test;
 import 'menu/chrome_menu_gesture_test.dart' as chrome_menu_gesture_test;
@@ -165,6 +166,7 @@ void main() {
   group('menu/chrome_menu_body_test.dart', chrome_menu_body_test.main);
   group('menu/chrome_menu_fit_test.dart', chrome_menu_fit_test.main);
   group('menu/chrome_menu_gesture_test.dart', chrome_menu_gesture_test.main);
+  group('menu/chrome_back_claim_test.dart', chrome_back_claim_test.main);
   group('menu/chrome_menu_replace_test.dart', chrome_menu_replace_test.main);
   group('menu/chrome_menu_rows_test.dart', chrome_menu_rows_test.main);
   group(

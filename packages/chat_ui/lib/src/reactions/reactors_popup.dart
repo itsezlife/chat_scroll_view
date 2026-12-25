@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show
+        ChatPreImeBackClaim,
         ReactionChipMetrics,
         ReactionChipPolicy$Desktop,
         ReactionChipPolicy$Mobile;
@@ -120,12 +121,20 @@ abstract final class ReactorsPopup {
       ),
       entries: entries(expected),
     );
-    if (backdrop != null) {
-      void follow() {
-        if (handle.phase.value case ChromeMenuPhase$Closing()) backdrop.close();
+    // A panel under the popup claims the platform's back before the keyboard
+    // does: the popup is over it.
+    final back = ChatPreImeBackClaim.push(() async {
+      handle.close();
+      return true;
+    });
+    handle.phase.addListener(() {
+      if (handle.phase.value case ChromeMenuPhase$Closing()) {
+        back.pop();
+        backdrop?.close();
       }
-
-      handle.phase.addListener(follow);
+    });
+    unawaited(handle.closed.then((_) => back.pop()));
+    if (backdrop != null) {
       unawaited(
         handle.closed.then((_) {
           // A page over the chat took the popup away at once.

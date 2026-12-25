@@ -5,7 +5,7 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart'
-    show ReactionMessageKind;
+    show ChatPreImeBackBinding, ChatPreImeBackClaim, ReactionMessageKind;
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
@@ -13,6 +13,7 @@ import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'reaction_support.dart';
@@ -275,6 +276,31 @@ void main() {
     );
 
     testWidgets(
+      'a back claimed before the keyboard closes the popup, the next goes to '
+      'the panel under it',
+      (tester) async {
+        addTearDown(ChatPreImeBackBinding.debugReset);
+        var panel = 0;
+        ChatPreImeBackClaim.push(() async {
+          panel++;
+          return true;
+        });
+        await open(tester);
+        await tester.pumpAndSettle();
+        expect(await ChatPreImeBackBinding.handleNativeBack(), isTrue);
+        expect(panel, 0);
+        await tester.pump(const Duration(milliseconds: 40));
+        expect(find.byType(ReactorsList), findsOneWidget);
+        expect(await ChatPreImeBackBinding.handleNativeBack(), isTrue);
+        expect(panel, 1);
+        await tester.pumpAndSettle();
+        expect(find.byType(ReactorsList), findsNothing);
+        expect(large(), findsNothing);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+
+    testWidgets(
       'a burst of long presses and presses outside leaves nothing up',
       (tester) async {
         await open(tester);
@@ -319,6 +345,19 @@ void main() {
         expect(tester.getRect(find.byType(ReactorsList)).top, at.bottom + 2);
       },
       variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+
+    testWidgets(
+      'Escape closes it, and the page under it stays',
+      (tester) async {
+        await open(tester);
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.byType(ReactorsList), findsNothing);
+        expect(find.byType(ReactionChips), findsOneWidget);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
     );
 
     testWidgets(

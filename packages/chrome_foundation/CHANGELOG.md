@@ -6,6 +6,10 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Fixed (back over a page that steps back by itself)
+
+- `ChromeBackClaim`: the back a chrome menu or a peek takes from the page under it. A page whose own `PopScope` acts asks `ChromeBackClaim.isHeldOn` first; it acted on the same press, and left with the menu still open. A menu gives the back up as it starts to close.
+
 ### Added (reaction chips)
 
 - `ReactionChipTokens`: the colours of the chips under a message, a group of

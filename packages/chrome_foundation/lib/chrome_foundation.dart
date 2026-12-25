@@ -44,6 +44,7 @@ export 'src/icons/morph/chrome_play_pause_glyph.dart';
 export 'src/icons/morph/chrome_search_glyph.dart';
 export 'src/keyboard/surface_keyboard.dart';
 export 'src/listenable/listenable_bridge.dart';
+export 'src/menu/chrome_back_claim.dart';
 export 'src/menu/chrome_menu.dart';
 export 'src/menu/chrome_menu_body.dart';
 export 'src/menu/chrome_menu_entry.dart';

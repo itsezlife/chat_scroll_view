@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- `ReactorsPopup` takes a back claimed before the keyboard too, over an open panel.
 - A reaction's flight lands on the chip's picture in place and size, and a custom emoji goes on in the chip from the moment of its animation it landed with; it jumped by a fifth and to another frame. An activation always plays from its first frame.
 - `ReactionThrow`: the copies a phone throws around a chip, `burst` (twelve small ones, the default) or `spread` (seven large ones), set by `ReactionFlightPolicy.mobile(thrown:)`, which takes the place of `landing`.
 - `ReactionPicker` opened by a pull goes back into the strip at rest: its control grows back as the disc, not as the pull had it stretched.

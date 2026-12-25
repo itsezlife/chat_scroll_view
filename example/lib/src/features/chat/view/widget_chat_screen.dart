@@ -2386,6 +2386,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         canPop: _previewing.value,
         onPopInvokedWithResult: (didPop, result) {
           if (didPop || _previewing.value) return;
+          // A popup, a menu or a peek over the chat closes itself.
+          if (ChromeBackClaim.isHeldOn(ModalRoute.of(this.context))) return;
           _runBack(ChatBackTrigger.system);
         },
         // The user's message corners (the settings), as they move.

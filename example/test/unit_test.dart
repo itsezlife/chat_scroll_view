@@ -109,6 +109,7 @@ import 'features/chat/chat_message_preview_test.dart'
 import 'features/chat/chat_messages_copy_format_test.dart'
     as chat_messages_copy_format_test;
 import 'features/chat/chat_open_window_test.dart' as chat_open_window_test;
+import 'features/chat/chat_overlay_back_test.dart' as chat_overlay_back_test;
 import 'features/chat/chat_pack_sheets_test.dart' as chat_pack_sheets_test;
 import 'features/chat/chat_pack_targets_test.dart' as chat_pack_targets_test;
 import 'features/chat/chat_reading_position_test.dart'
@@ -1079,6 +1080,10 @@ void main() {
   group(
     'features/chat/chat_header_screen_test.dart',
     chat_header_screen_test.main,
+  );
+  group(
+    'features/chat/chat_overlay_back_test.dart',
+    chat_overlay_back_test.main,
   );
   group('features/chat/large_emoji_test.dart', large_emoji_test.main);
   group(
