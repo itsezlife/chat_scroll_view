@@ -84,6 +84,8 @@ import 'spec/action_descriptor_test.dart' as action_descriptor_test;
 import 'spec/composer_header_test.dart' as composer_header_test;
 import 'text/composer_text_controller_atoms_test.dart'
     as composer_text_controller_atoms_test;
+import 'text/composer_text_controller_blocks_test.dart'
+    as composer_text_controller_blocks_test;
 import 'text/composer_text_controller_composition_test.dart'
     as composer_text_controller_composition_test;
 import 'text/composer_text_controller_continuation_test.dart'
@@ -289,6 +291,10 @@ void main() {
   group(
     'text/composer_text_controller_atoms_test.dart',
     composer_text_controller_atoms_test.main,
+  );
+  group(
+    'text/composer_text_controller_blocks_test.dart',
+    composer_text_controller_blocks_test.main,
   );
   group(
     'text/composer_text_controller_composition_test.dart',

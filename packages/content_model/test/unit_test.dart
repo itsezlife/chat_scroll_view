@@ -25,6 +25,7 @@ import 'link_preview/link_preview_resolver_test.dart'
     as link_preview_resolver_test;
 import 'link_preview/link_preview_test.dart' as link_preview_test;
 import 'link_preview/link_preview_wire_test.dart' as link_preview_wire_test;
+import 'markdown/markdown_blocks_test.dart' as markdown_blocks_test;
 import 'markdown/markdown_codec_test.dart' as markdown_codec_test;
 import 'markdown/markdown_decode_test.dart' as markdown_decode_test;
 import 'markdown/markdown_encode_test.dart' as markdown_encode_test;
@@ -125,6 +126,7 @@ void main() {
     'link_preview/link_preview_wire_test.dart',
     link_preview_wire_test.main,
   );
+  group('markdown/markdown_blocks_test.dart', markdown_blocks_test.main);
   group('markdown/markdown_codec_test.dart', markdown_codec_test.main);
   group('markdown/markdown_decode_test.dart', markdown_decode_test.main);
   group('markdown/markdown_encode_test.dart', markdown_encode_test.main);
