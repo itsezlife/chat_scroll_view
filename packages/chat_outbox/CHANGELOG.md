@@ -6,6 +6,25 @@ this package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (one chat's binding)
+
+- `OutboxChatBinding<M, E>`: one chat's `ChatDataSource` bound to the
+  outbox, its edits, its action log, its receipts and its clock. It builds
+  and settles the outgoing rows, shows pending edits and hides rows under a
+  pending delete, places the server's messages without a twin, restores the
+  chat after a restart, and answers what a row shows (`deliveryOf`,
+  `isSendingAt`, `isFailedAt`, `appearanceAt`). Headless; an open screen
+  listens (`addSendPhaseListener`, `addDeniedListener`,
+  `addEditSettledListener`, `addReadElsewhereListener`,
+  `addHistoryStaleListener`) and gives its capabilities through
+  `followCapabilities`.
+- Its seams: `OutboxRowAdapter`, `OutboxNumbering` (`server`, `local`),
+  `OutboxHistory` with `OutboxStoredMessage`, and `OutboxIdStore`; and
+  `OutboxStagedSend` for `sendInTurn`.
+- `OutboxOp.storedPlaced`, `historyReadFailed`, `idsReadFailed` and
+  `idsWriteFailed`.
+- `testing.dart`: `OutboxHistory$Fake` and `OutboxIdStore$Fake`.
+
 ### Added (a folder's pinned order)
 
 - `PendingActionKind.pinnedOrder` and `ChatAction.pinnedOrder(folder,
