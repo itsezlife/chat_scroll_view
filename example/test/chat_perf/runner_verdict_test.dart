@@ -1,11 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../integration_test/chat_perf/ime_comparability.dart';
-import '../../integration_test/chat_perf/keyboard_ramp.dart';
-import '../../integration_test/chat_perf/metrics.dart';
-import '../../integration_test/chat_perf/report_document.dart';
 import '../../tool/chat_perf/baseline.dart';
 import '../../tool/chat_perf/verdict.dart';
+import '../support/perf_library.dart' hide judge;
 
 Metric _share(double v, {MetricRole role = MetricRole.headline}) =>
     Metric(v, kind: MetricKind.share, role: role);
