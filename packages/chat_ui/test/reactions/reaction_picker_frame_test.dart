@@ -1,0 +1,187 @@
+/// The picker's frames between the strip and the open picker, and the cells'
+/// cascade.
+///
+/// **Seam:** [ReactionPickerFrame] and [ReactionPickerCascade], plain values
+/// of the progress and the time. The numbers are worked out by hand for a
+/// strip 304 by 48 at (50, 200) and the picker open 300 square at (52, 114.375):
+/// the first slot's picture 29 in the middle of (58, 206, 36, 36), its cell's
+/// 30.75 round (75.125, 224).
+library;
+
+import 'package:chat_scroll_view/chat_scroll_view.dart'
+    show ChatMessageMenuStripSlots;
+import 'package:chat_ui/src/reactions/reaction_picker_frame.dart';
+import 'package:chat_ui/src/reactions/reaction_picker_layout.dart';
+import 'package:content_model/content_model.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const _layout = ReactionPickerLayout$Mobile();
+const _strip = Rect.fromLTWH(50, 200, 304, 48);
+final _reactions = [
+  for (var i = 0; i < 8; i++) Reaction.emoji(String.fromCharCode(0x1F600 + i)),
+];
+const _unknown = Reaction.emoji('🫥');
+const _room = ReactionPickerRoom(
+  strip: _strip,
+  screen: Size(400, 800),
+  padding: EdgeInsets.zero,
+  count: 8,
+  packs: true,
+);
+
+Rect _slot(int index) => Rect.fromLTWH(58.0 + 36 * index, 206, 36, 36);
+
+ReactionPickerPath _path({Reaction? extra}) => ReactionPickerPath(
+  layout: _layout,
+  room: _room,
+  from: ChatMessageMenuStripSlots(
+    strip: _strip,
+    slots: {
+      for (var i = 0; i < 7; i++) _reactions[i]: _slot(i),
+      ?extra: _slot(7),
+    },
+    control: (slot: _slot(7), picture: (_) => const SizedBox()),
+  ),
+  reactions: _reactions,
+  chosen: {_reactions[1]},
+);
+
+Matcher _near(double value) => moreOrLessEquals(value, epsilon: 0.01);
+
+void main() {
+  test('open, the picker is over the strip, its first row on the line', () {
+    final open = _path().open;
+    expect(open.size, const Size(300, 300));
+    expect(open.left, _strip.left + 2);
+    // The tabs (36), the field's row (52), 3.5 and half a row.
+    expect(open.top, _near(224 - 36 - 52 - 3.5 - 18.125));
+  });
+
+  for (final (p, left, top, right, bottom, radius, alpha)
+      in <(double, double, double, double, double, double, double)>[
+        (0, 50, 200, 354, 248, 24, 1),
+        (0.25, 50.5, 178.59, 353.5, 289.59, 20, 0.75),
+        (0.5, 51, 157.19, 353, 331.19, 16, 0.5),
+        (0.75, 51.5, 135.78, 352.5, 372.78, 12, 0.25),
+        (1, 52, 114.375, 352, 414.375, 8, 0),
+      ]) {
+    test('at $p the surface, its corners and what goes', () {
+      final frame = _path(extra: _unknown).at(p, cascades: true);
+      expect(frame.surface.left, _near(left));
+      expect(frame.surface.top, _near(top));
+      expect(frame.surface.right, _near(right));
+      expect(frame.surface.bottom, _near(bottom));
+      expect(frame.radius, _near(radius));
+      // The control: fades and shrinks, and keeps to the end of the surface.
+      final control = frame.control!;
+      expect(control.alpha, _near(alpha));
+      expect(control.scale, _near(alpha));
+      expect(control.rect.left, _near(_slot(7).left + right - 354));
+      expect(control.rect.top, 206);
+      // A picture with no cell stays and fades.
+      final (rect: gone, alpha: goneAlpha, mark: _, markRadius: _) =
+          frame.pictures[_unknown]!;
+      expect(gone.center, _slot(7).center);
+      expect(goneAlpha, _near(alpha));
+    });
+  }
+
+  for (final (p, x, side, scale) in <(double, double, double, double)>[
+    (0, 76, 29, 0.9431),
+    (0.25, 75.78, 29.4375, 0.9573),
+    (0.5, 75.56, 29.875, 0.9715),
+    (0.75, 75.34, 30.3125, 0.9858),
+    (1, 75.125, 30.75, 1),
+  ]) {
+    test('at $p a picture is on its way to its cell, and the page with it', () {
+      final frame = _path().at(p, cascades: true);
+      final picture = frame.pictures[_reactions.first]!;
+      expect(picture.rect.center.dx, _near(x));
+      expect(picture.rect.center.dy, _near(224));
+      expect(picture.rect.width, _near(side));
+      expect(picture.alpha, 1);
+      expect(picture.mark, isNull);
+      expect(frame.pageScale, _near(scale));
+      expect(frame.pageAlpha, 1);
+      // A page whose cells cascade comes down only, not across.
+      expect(frame.pageOffset.dx, 0);
+
+      final fading = _path().at(p, cascades: false);
+      expect(fading.pageAlpha, p);
+      // The picture's cell is where the picture is.
+      const cell = Offset(75.125 - 30.75 / 2, 224 - 30.75 / 2);
+      expect(fading.pagePivot.dx, _near(cell.dx));
+      expect(
+        (cell + fading.pageOffset - picture.rect.topLeft).distance,
+        lessThan(.01),
+      );
+    });
+  }
+
+  test("the user's own keeps its mark: a disc that squares to the cell", () {
+    final at0 = _path().at(0, cascades: true).pictures[_reactions[1]]!;
+    expect(at0.mark!.width, _near(34));
+    expect(at0.markRadius, _near(17));
+    final half = _path().at(0.5, cascades: true).pictures[_reactions[1]]!;
+    // Half way between 34 and 34.25 over the scale, times the scale.
+    expect(half.mark!.width, _near(34.64));
+    final at1 = _path().at(1, cascades: true).pictures[_reactions[1]]!;
+    expect(at1.mark!.width, _near(34.25));
+    expect(at1.markRadius, _near(4 * 30.75 / 29));
+  });
+
+  test('past the end it goes on: the surface overshoots, nothing that faded '
+      'comes back', () {
+    final frame = _path().at(1.02, cascades: true);
+    expect(frame.surface.height, _near(48 + 252 * 1.02));
+    expect(frame.control!.alpha, 0);
+    expect(frame.pageAlpha, 1);
+  });
+
+  group('the cascade', () {
+    // Rows from the first: 224 + 36.25 a row; the surface's end is at
+    // 248 + 166.375 p, on an overshoot of tension 0.5.
+    final cascade = ReactionPickerCascade(_path());
+    double at(int row, int ms) =>
+        cascade.scaleAt(224 + 36.25 * row, Duration(milliseconds: ms));
+
+    test('starts each row as the surface reaches its middle', () {
+      // p = 1 + u²(1.5u + 0.5), u = t - 1, passes 0.0736, 0.2915, 0.5094 and
+      // 0.7273 at 10, 42, 82 and 135 ms.
+      for (final (row, start) in [
+        (0, 1),
+        (1, 10),
+        (2, 42),
+        (3, 82),
+        (4, 135),
+      ]) {
+        expect(at(row, start - 2), 0, reason: '$row');
+        expect(
+          cascade.startOf(224 + 36.25 * row)!.inMilliseconds,
+          closeTo(start, 2),
+          reason: '$row',
+        );
+        // It overshoots, then is itself.
+        expect(at(row, start + 210), greaterThan(1));
+        expect(at(row, start + 353), 1);
+      }
+    });
+
+    test('a quarter, half and three quarters into its own time', () {
+      final start = cascade.startOf(224 + 36.25 * 2)!;
+      double after(double part) =>
+          cascade.scaleAt(224 + 36.25 * 2, start + _layout.cascade! * part);
+      // 1 + u²(2u + 1), u = t - 1.
+      expect(after(0.25), _near(0.71875));
+      expect(after(0.5), _near(1));
+      expect(after(0.75), _near(1.03125));
+    });
+
+    test('what the surface never reached is there once it is over', () {
+      expect(cascade.scaleAt(700, const Duration(milliseconds: 790)), 0);
+      expect(cascade.scaleAt(700, cascade.total), 1);
+      expect(cascade.total, const Duration(milliseconds: 800));
+    });
+  });
+}

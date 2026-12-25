@@ -10,10 +10,10 @@ import 'package:flutter/widgets.dart';
 /// | | Sheet | Popup |
 /// | --- | --- | --- |
 /// | slot | 36 × 48 | 32 × 32 |
-/// | picture | 34 | 26 |
+/// | picture | 29 | 26 |
 /// | press feedback, a circle of radius | 17 | 16 |
 /// | the control's | 14 | 16 |
-/// | before the first slot and after the last | 8, 0 beside a control | 7 |
+/// | before the first slot and after the last | 8 | 7 |
 /// | between slots | 2, 0 beside a control | 0 |
 /// | height | 48 | 40 |
 /// | past the card, start / end | 24 / 40 | 21 / 39 |
@@ -87,7 +87,8 @@ sealed class ChatMessageMenuStripLayout {
   /// A slot.
   final Size slot;
 
-  /// The side of the picture in a slot.
+  /// The side of the picture in a slot: artwork that fills its box, so what
+  /// is around it is the slot's.
   final double picture;
 
   /// The room between the strip's edge and its slots.
@@ -144,7 +145,7 @@ final class ChatMessageMenuStripLayout$Sheet
   /// The strip at the end of a phone's menu.
   const ChatMessageMenuStripLayout$Sheet({
     super.slot = const Size(36, 48),
-    super.picture = 34,
+    super.picture = 29,
     super.padding = const EdgeInsets.symmetric(horizontal: 8),
     super.spacing = 2,
     super.gap = 10,
@@ -155,11 +156,12 @@ final class ChatMessageMenuStripLayout$Sheet
     super.controlDisc = 30,
     this.pull = const ChatMessageMenuStripPull(),
     this.mostShown = 7,
-    this.controlPadding = EdgeInsets.zero,
+    this.shownPitch = 34,
+    this.controlPadding = const EdgeInsets.symmetric(horizontal: 8),
     this.controlSpacing = 0,
-    this.controlLeadRoom = 44,
+    this.controlLeadRoom = 12,
     this.cardShiftPart = 0.25,
-    this.leastOverhang = 60,
+    this.leastOverhang = 44,
   }) : _expands = false,
        super._(hoverScale: 1);
 
@@ -167,6 +169,7 @@ final class ChatMessageMenuStripLayout$Sheet
     ChatMessageMenuStripLayout$Sheet of,
   ) : pull = of.pull,
       mostShown = of.mostShown,
+      shownPitch = of.shownPitch,
       controlPadding = of.controlPadding,
       controlSpacing = of.controlSpacing,
       controlLeadRoom = of.controlLeadRoom,
@@ -195,6 +198,10 @@ final class ChatMessageMenuStripLayout$Sheet
   /// The most reactions beside the control.
   final int mostShown;
 
+  /// How much of the screen's width each reaction beside the control counts
+  /// for, after the control's slot.
+  final double shownPitch;
+
   /// [padding] of a strip that ends in the control.
   final EdgeInsets controlPadding;
 
@@ -218,7 +225,7 @@ final class ChatMessageMenuStripLayout$Sheet
 
   @override
   int shownBesideControl(int count, {required double width}) =>
-      math.min(count, ((width - slot.width) ~/ picture).clamp(1, mostShown));
+      math.min(count, ((width - slot.width) ~/ shownPitch).clamp(1, mostShown));
 
   @override
   bool get fillsMenu => false;

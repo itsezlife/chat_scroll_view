@@ -233,6 +233,10 @@ abstract class CatalogPagePolicy {
     PanelArrangement arrangement = PanelArrangement.touch,
   }) => null;
 
+  /// How many cells the section shows until the user opens it, the last of
+  /// them saying how many more there are; null shows them all, the default.
+  int? foldOf(Collection collection) => null;
+
   /// The box the section's content is drawn in, or null for what each cell's
   /// facts say.
   CatalogContentBox? contentBoxOf(Collection collection) => null;

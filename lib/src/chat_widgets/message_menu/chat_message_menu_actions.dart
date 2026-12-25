@@ -61,6 +61,7 @@ class ChatMessageMenuCard extends StatelessWidget {
         context,
         ChatMessageMenuSurface.card(
           cornerRadius: ChatScrollTheme.menuOf(context).cardRadius ?? 12,
+          shown: ChatMessageMenuFade.of(context),
         ),
         // The rows' ink layer: a host surface is not a Material.
         Material(type: MaterialType.transparency, child: rows),

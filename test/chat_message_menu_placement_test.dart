@@ -16,6 +16,20 @@ void main() {
     expect(placement.menuOrigin.dy, 210);
   });
 
+  test('a tall menu is up by 240 less its height, 48 and the 8 under its card, '
+      'its end 64 over the screen at the lowest', () {
+    double top(double tap) => ChatMessageMenuPlacement.compute(
+      screenSize: const Size(400, 800),
+      keyboardHeight: 0,
+      messageRect: const Rect.fromLTWH(100, 200, 180, 40),
+      menuSize: const Size(200, 300),
+      tapGlobal: Offset(250, tap),
+    ).menuOrigin.dy;
+
+    expect(top(400), 400 + 240 - 300 - 48 - 8);
+    expect(top(790), 800 - 64 - 300);
+  });
+
   test('placement keeps the menu above the keyboard inset', () {
     final placement = ChatMessageMenuPlacement.compute(
       screenSize: const Size(400, 800),

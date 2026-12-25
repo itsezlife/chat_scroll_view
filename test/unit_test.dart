@@ -42,6 +42,8 @@ import 'chat_list/chat_swipe_action_test.dart'
     as chat_list_chat_swipe_action_test;
 import 'chat_message_menu_placement_test.dart'
     as chat_message_menu_placement_test;
+import 'chat_message_menu_strip_frame_test.dart'
+    as chat_message_menu_strip_frame_test;
 import 'chat_mutations_test.dart' as chat_mutations_test;
 import 'chat_pre_ime_back_test.dart' as chat_pre_ime_back_test;
 import 'chat_range_fetch_test.dart' as chat_range_fetch_test;
@@ -296,6 +298,10 @@ void main() {
   group(
     'chat_message_menu_placement_test.dart',
     chat_message_menu_placement_test.main,
+  );
+  group(
+    'chat_message_menu_strip_frame_test.dart',
+    chat_message_menu_strip_frame_test.main,
   );
   group('chat_mutations_test.dart', chat_mutations_test.main);
   group('chat_pre_ime_back_test.dart', chat_pre_ime_back_test.main);

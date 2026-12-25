@@ -11,6 +11,7 @@ import 'package:panel_catalog/src/model/catalog_glyph_box.dart'
     show CatalogContentBox;
 import 'package:panel_catalog/src/model/catalog_leaf.dart';
 import 'package:panel_catalog/src/model/catalog_leaf_lock.dart';
+import 'package:panel_catalog/src/model/catalog_leaf_more.dart';
 import 'package:panel_catalog/src/model/catalog_section_action.dart';
 import 'package:panel_catalog/src/viewport/catalog_glyph_sprite_batch.dart';
 import 'package:panel_catalog/src/viewport/catalog_leaf_binding_pool.dart';
@@ -668,6 +669,16 @@ final class CatalogLeafPainter {
       );
     }
 
+    if (slot.leaf.more case final more?) {
+      CatalogLeafMore.paint(
+        canvas,
+        cellRect,
+        more,
+        title: theme.sectionHeaderStyle,
+        scale: pressScale,
+      );
+      return;
+    }
     switch (mark) {
       case CatalogLeafMark.away:
         return;

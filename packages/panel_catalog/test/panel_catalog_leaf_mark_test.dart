@@ -5,6 +5,7 @@
 /// what it asks a recording canvas to draw, its semantics and its taps.
 library;
 
+import 'package:content_model/content_model.dart' show ContentKey;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:panel_catalog/panel_catalog.dart';
@@ -67,6 +68,27 @@ void main() {
         .paint(TestRecordingPaintingContext(canvas), Offset.zero);
     return canvas;
   }
+
+  testWidgets('a cell for the rest of a fold is a pill that says how many', (
+    tester,
+  ) async {
+    await paintOf(tester, const [CatalogLeafMark.none]);
+    snapshots.replaceSections([
+      const CatalogSection(
+        id: 'a',
+        title: 'Title',
+        leaves: [CatalogLeaf.more(12, key: ContentKey.document('hidden'))],
+      ),
+    ]);
+    await tester.pump();
+    final canvas = RecordingCanvas();
+    tester
+        .renderObject<RenderPanelCatalog>(find.byType(PanelCatalogViewport))
+        .paint(TestRecordingPaintingContext(canvas), Offset.zero);
+    // The title and the count.
+    expect(canvas.paragraphs, 2);
+    expect(canvas.rrects.single.rrect.blRadiusX, 11);
+  });
 
   testWidgets('a chosen cell has a box 1 inside it, of radius 4', (
     tester,

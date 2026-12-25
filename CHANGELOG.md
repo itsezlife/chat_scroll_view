@@ -1,6 +1,17 @@
 ## Unreleased
 
 ### Message reactions
+- **CHANGED**: a phone's strip draws what `ChatMessageMenuStripFrame` says for
+  the pull: 8 in at either end, pictures painted 29, an even pitch that
+  shrinks evenly, the next picture growing from a dot, the control's disc
+  growing with the surface. `ChatMessageMenuStripPull` has `slotRoom`,
+  `nextInset` and `nextRoom` in place of `endInset`.
+- **CHANGED (breaking)**: a menu with a `surfaceBuilder` has it fade its own
+  surfaces: `ChatMessageMenuSurface.shown` is how opaque one is, on every
+  frame (a phone's card goes as the full picker comes). The menu puts no
+  opacity over a host's glass any more. `ChatMessageMenuFade` says it to a
+  menu builder's own cards.
+- **FIXED**: a tall sheet menu stood 8 too low.
 - **CHANGED (breaking)**: the message menu's strip takes `Reaction`s
   (`content_model`) in place of strings: `ChatMessageMenu.show`,
   `ChatMessageMenuPresentConfig`, `ChatMessageMenuSlots` and

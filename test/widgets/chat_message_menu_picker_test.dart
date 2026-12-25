@@ -108,10 +108,10 @@ void main() {
       expect(_emoji(6), findsOneWidget);
       expect(_emoji(7), findsNothing);
       expect(_expand, findsOneWidget);
-      // Eight slots of 36.
+      // Eight slots of 36, 8 in at either end.
       expect(
         tester.getSize(find.byType(ChatMessageMenuReactions)),
-        const Size(288, 48),
+        const Size(304, 48),
       );
     });
 
@@ -162,11 +162,11 @@ void main() {
       expect(slots!.slots.keys, _set.take(7));
       expect(
         slots!.slots[_set.first],
-        Rect.fromLTWH(strip.left, strip.top, 36, 48),
+        Rect.fromLTWH(strip.left + 8, strip.top, 36, 48),
       );
       expect(
         slots!.control!.slot,
-        Rect.fromLTWH(strip.left + 252, strip.top, 36, 48),
+        Rect.fromLTWH(strip.left + 260, strip.top, 36, 48),
       );
       expect(slots!.atRest, same(slots));
       await tester.pump(const Duration(milliseconds: 300));
@@ -239,15 +239,25 @@ void main() {
         await tester.pump();
 
         expect(_emoji(0).evaluate(), isNotEmpty);
-        expect(tester.getCenter(_emoji(0)).dx, closeTo(rest.left + 18, 0.5));
-        // The seventh from 216 by 216 / 286 of 46; the eighth's picture, 34
-        // wide, from 248 by 248 / 286 of 32; the control stays.
-        expect(tester.getCenter(_emoji(6)).dx, closeTo(rest.left + 199.3, 0.5));
+        expect(tester.getCenter(_emoji(0)).dx, closeTo(rest.left + 24.7, 0.5));
+        // The seventh from 224 by 224 / 286 of 46; the eighth from 250 by
+        // 258 / 284 of 34; the control stays.
+        expect(
+          tester.getCenter(_emoji(6)).dx,
+          closeTo(rest.left + 205.97, 0.5),
+        );
         expect(
           tester.getCenter(_emoji(7)).dx,
-          closeTo(rest.left + 220.25 + 17, 0.5),
+          closeTo(rest.left + 219.11 + 18, 0.5),
         );
-        expect(disc().center, Offset(rest.left + 270, rest.center.dy));
+        for (final i in [0, 3, 6, 7]) {
+          expect(
+            tester.getCenter(_emoji(i)).dy,
+            closeTo(rest.center.dy, 0.5),
+            reason: 'one line, in the middle of a strip that grew',
+          );
+        }
+        expect(disc().center, Offset(rest.left + 278, rest.center.dy));
         expect(disc().size, const Size(30, 42));
         expect(material(), rest.inflate(6).intersect(material()));
         expect(material().height, 60);
@@ -258,12 +268,12 @@ void main() {
         final held = slots!;
         expect(held.strip.height, 60);
         expect(held.slots.keys, _set.take(8));
-        expect(held.slots[_set[6]]!.left, closeTo(rest.left + 181.3, 0.5));
+        expect(held.slots[_set[6]]!.left, closeTo(rest.left + 187.97, 0.5));
         expect(held.atRest.strip, rest);
         expect(held.atRest.slots.keys, _set.take(7));
         expect(
           held.atRest.slots[_set[6]]!.left,
-          closeTo(rest.left + 216, 0.01),
+          closeTo(rest.left + 224, 0.01),
         );
         await tester.pump(const Duration(milliseconds: 300));
       });
@@ -352,6 +362,7 @@ void main() {
       bool Function()? onBack,
       Widget Function(BuildContext context, Widget session)? rootBuilder,
       ChatMessageMenuStripLayout? stripLayout,
+      ChatMessageMenuSurfaceBuilder? surfaceBuilder,
       bool expand = true,
     }) async {
       results = [];
@@ -370,6 +381,7 @@ void main() {
                   reactions: _set,
                   rootBuilder: rootBuilder,
                   stripLayout: stripLayout,
+                  surfaceBuilder: surfaceBuilder,
                   items: const [
                     ChatMessageMenuItem(
                       id: 'edit',
@@ -411,13 +423,13 @@ void main() {
       await open(tester, expand: false);
       final over = tester.getRect(strip);
       final under = tester.getRect(card);
-      expect(over.size, const Size(288, 48));
+      expect(over.size, const Size(304, 48));
       expect(under.width, 200);
       expect(under.top - over.bottom, 10);
-      // The menu's box, 336 wide, ends 20 before the press: the strip 4
-      // before that, the card 24 and (336 - 200) / 4 from its start.
+      // The menu's box, 320 wide, ends 20 before the press: the strip 4
+      // before that, the card 24 and (320 - 200) / 4 from its start.
       expect(over.right, 500 - 20 - 4);
-      expect(under.left, 500 - 20 - 336 + 24 + 34);
+      expect(under.left, 500 - 20 - 320 + 24 + 30);
     });
 
     testWidgets('what is under a strip that is pulled goes down with its '
@@ -447,7 +459,7 @@ void main() {
         ),
       );
       final over = tester.getRect(strip);
-      expect(over.size, const Size(240, 52));
+      expect(over.size, const Size(256, 52));
       expect(tester.getRect(card).top - over.bottom, 14);
     });
 
@@ -478,6 +490,47 @@ void main() {
       expect(_emoji(0).hitTestable(), findsNothing);
       expect(find.text('Edit').hitTestable(), findsNothing);
       expect(backs, 1, reason: 'one picker');
+    });
+
+    testWidgets("the menu under a phone's fades as the picker comes, a host's "
+        'surface by itself: nothing over it is let through', (tester) async {
+      double? card;
+      final faded = find.ancestor(
+        of: find.text('Edit'),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Opacity && widget.opacity < 1,
+        ),
+      );
+      await open(tester);
+      picker!.progress.value = 0.25;
+      await tester.pump();
+      expect(tester.widget<Opacity>(faded).opacity, 0.75);
+
+      await tester.pumpWidget(const SizedBox());
+      await open(
+        tester,
+        surfaceBuilder: (context, surface, child) => ValueListenableBuilder(
+          valueListenable: surface.shown,
+          child: child,
+          builder: (context, shown, child) {
+            if (surface is ChatMessageMenuSurface$Card) card = shown;
+            return child!;
+          },
+        ),
+      );
+      expect(card, 1);
+      for (final (progress, shown) in [(0.25, 0.75), (1.02, 0.0)]) {
+        picker!.progress.value = progress;
+        await tester.pump();
+        expect(card, shown);
+        expect(faded, findsNothing);
+      }
+      picker!
+        ..entered()
+        ..close()
+        ..hidden();
+      await tester.pump();
+      expect(card, 1);
     });
 
     testWidgets('a choice is the result of the menu, with where it was and '

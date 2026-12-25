@@ -10,6 +10,13 @@ is pre-1.0.
   action sit in the middle of their bands.
 - A `chosen` cell's content is 0.84 of its own size (was 0.95).
 
+### Added (cells that come in, folds)
+
+- `PanelCatalogViewport.leafScale` (`CatalogLeafScale`): how large the host
+  has each cell drawn now, by where it is.
+- `CatalogLeaf.more`: the cell that stands for the rest of a folded section, a
+  pill with how many there are.
+
 ### Added (a mark on a cell)
 
 - `CatalogLeaf.mark` (`CatalogLeafMark`): what the host says of a cell beyond

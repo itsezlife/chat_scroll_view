@@ -135,6 +135,13 @@ final class CatalogPageModel {
     return null;
   }
 
+  /// Shows all of the folded section [sectionId].
+  void unfold(String sectionId) {
+    if (_disposed) return;
+    _builder.unfold(sectionId);
+    _republish();
+  }
+
   // --- Replaceable inputs ---------------------------------------------------
 
   /// The source of the browsed collections.

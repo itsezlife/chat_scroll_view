@@ -122,6 +122,7 @@ class CatalogPage extends StatefulWidget {
     this.padding = EdgeInsets.zero,
     this.sectionNearExtent,
     this.searchDebounce = DebouncedSearch.defaultDebounce,
+    this.leafScale,
     super.key,
   });
 
@@ -166,6 +167,10 @@ class CatalogPage extends StatefulWidget {
 
   /// How long typing pauses before a search runs.
   final Duration searchDebounce;
+
+  /// How large each cell is drawn, for a page that comes in cell by cell; null
+  /// draws every cell at its own size.
+  final CatalogLeafScale? leafScale;
 
   @override
   State<CatalogPage> createState() => _CatalogPageState();
@@ -331,6 +336,7 @@ class _CatalogPageState extends State<CatalogPage>
 
   @override
   void dispose() {
+    _$unfolding?.cancel();
     _releaseBottomExtent();
     _disposed = true;
     unawaited(_catalogEvents.cancel());
@@ -601,7 +607,18 @@ class _CatalogPageState extends State<CatalogPage>
 
   // --- Interaction ----------------------------------------------------------
 
+  // A press right after one that opened a fold would choose what came under
+  // the pointer.
+  Timer? _$unfolding;
+  static const Duration _unfoldGuard = Duration(milliseconds: 300);
+
   void _onTap(CatalogLeafHit hit) {
+    if (_$unfolding?.isActive ?? false) return;
+    if (hit.leaf.more != null) {
+      _$unfolding = Timer(_unfoldGuard, () {});
+      _model.unfold(hit.sectionId);
+      return;
+    }
     final collection = _model.collectionOf(hit.sectionId);
     if (collection == null) return;
     final pick = widget.policy.pickOf(
@@ -620,6 +637,7 @@ class _CatalogPageState extends State<CatalogPage>
   }
 
   bool _longPressEligible(CatalogLeafHit hit) {
+    if (hit.leaf.more != null) return false;
     final collection = _model.collectionOf(hit.sectionId);
     return collection != null && widget.policy.hasLongPress(hit, collection);
   }
@@ -684,6 +702,7 @@ class _CatalogPageState extends State<CatalogPage>
 
   void _onSecondaryTap(CatalogLeafHit hit, Offset globalPosition) {
     _tooltip.hide();
+    if (hit.leaf.more != null) return;
     final collection = _model.collectionOf(hit.sectionId);
     if (collection == null) return;
     final entries = widget.policy.menuOf(
@@ -719,8 +738,11 @@ class _CatalogPageState extends State<CatalogPage>
 
   String? _tooltipTextOf(CatalogLeafHit hit) =>
       switch (_model.collectionOf(hit.sectionId)) {
-        final collection? => widget.policy.tooltipOf(hit, collection),
-        null => null,
+        final collection? when hit.leaf.more == null => widget.policy.tooltipOf(
+          hit,
+          collection,
+        ),
+        _ => null,
       };
 
   void _onSectionAction(String sectionId, String actionId) {
@@ -831,6 +853,7 @@ class _CatalogPageState extends State<CatalogPage>
                               onLeafLongPressEnd: _onLongPressEnd,
                               pinnedLeaf: _pinned,
                               leafPreview: _mark.value,
+                              leafScale: widget.leafScale,
                               onSectionAction: _onSectionAction,
                             ),
                           ),

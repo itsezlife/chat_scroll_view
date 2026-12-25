@@ -5,6 +5,7 @@ import 'package:chat_scroll_view/src/chat_widgets/chat_scroll_theme.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_actions.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_picker.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_slots.dart';
+import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_strip_frame.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_strip_layout.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_strip_pull.dart';
 import 'package:content_model/content_model.dart'
@@ -109,14 +110,12 @@ class _ChatMessageMenuReactionsState extends State<ChatMessageMenuReactions>
     vsync: this,
   )..addListener(_onPulled);
 
-  // The shown slots, by reaction, the control's, and the one a pull brings
-  // out.
+  // A pointer's shown slots, by reaction, and its control's.
   final Map<Reaction, GlobalKey> _slotKeys = {};
   final GlobalKey _controlKey = GlobalKey();
-  final GlobalKey _nextKey = GlobalKey();
-  Reaction? _next;
 
-  ChatMessageMenuExpandBuilder? get _control => widget.expandBuilder;
+  // What a phone's strip that expands shows, as built last.
+  _Shown? _shown;
 
   @override
   void didChangeDependencies() {
@@ -142,77 +141,59 @@ class _ChatMessageMenuReactionsState extends State<ChatMessageMenuReactions>
   ChatMessageMenuStripSlots? _slotsNow() {
     final box = context.findRenderObject();
     if (box is! RenderBox) return null;
-    final strip = _globalRectOf(box);
-    final slots = {
-      for (final MapEntry(:key, :value) in _slotKeys.entries)
-        if (value.currentContext?.findRenderObject() case final RenderBox slot)
-          key: _globalRectOf(slot),
-    };
-    final pull = _pull.value;
     final layout = widget.layout.expanding;
-    final control = switch ((
-      _controlKey.currentContext?.findRenderObject(),
-      _control,
-    )) {
-      (final RenderBox slot, final builder?) => (
-        slot: _globalRectOf(slot),
-        picture: (BuildContext context) => builder(
-          context,
-          ChatMessageMenuExpandSlot(
-            layout: layout,
-            pull: AlwaysStoppedAnimation(pull),
-            onExpand: () {},
-          ),
-        ),
-      ),
-      _ => null,
-    };
-    final how = layout.pull;
-    if (how == null || pull == 0) {
-      return ChatMessageMenuStripSlots(
-        strip: strip,
-        slots: slots,
-        control: control,
-      );
-    }
-    final grown = how.grownBy(pull);
-    final next = _nextKey.currentContext?.findRenderObject();
-    return ChatMessageMenuStripSlots(
-      strip: Rect.fromLTRB(
-        strip.left,
-        strip.top - grown,
-        strip.right,
-        strip.bottom + grown,
-      ),
-      slots: {
-        ...slots,
-        if ((_next, next) case (final reaction?, final RenderBox slot))
-          reaction: _globalRectOf(slot),
-      },
-      control: control,
-      atRest: ChatMessageMenuStripSlots(
-        strip: strip,
-        slots: {
-          for (final (index, MapEntry(:key, :value)) in slots.entries.indexed)
-            key: value.shift(
-              Offset(
-                _startSign *
-                    how.shiftOf(
-                      _startOf(index, layout),
-                      width: strip.width,
-                      pull: pull,
-                    ),
-                0,
+    final pull = _pull.value;
+    ChatMessageMenuStripControl? controlAt(Rect slot) =>
+        switch (widget.expandBuilder) {
+          final builder? => (
+            slot: slot,
+            picture: (context) => builder(
+              context,
+              ChatMessageMenuExpandSlot(
+                layout: layout,
+                pull: AlwaysStoppedAnimation(pull),
+                onExpand: () {},
               ),
             ),
+          ),
+          null => null,
+        };
+
+    if (_shown case final shown?) {
+      final place = box.getTransformTo(null);
+      Rect global(Rect rect) => MatrixUtils.transformRect(place, rect);
+      ChatMessageMenuStripSlots slotsAt(
+        ChatMessageMenuStripFrame frame, {
+        ChatMessageMenuStripSlots? atRest,
+      }) => ChatMessageMenuStripSlots(
+        strip: global(frame.surface),
+        slots: {
+          for (final (i, slot) in frame.slots.indexed)
+            shown.reactions[i]: global(slot),
+          if ((shown.next, frame.next) case (final next?, final slot?))
+            next: global(slot),
         },
-        control: control,
-      ),
+        control: controlAt(global(frame.control)),
+        atRest: atRest,
+      );
+
+      final rest = slotsAt(shown.frameAt(0));
+      return pull == 0 ? rest : slotsAt(shown.frameAt(pull), atRest: rest);
+    }
+    return ChatMessageMenuStripSlots(
+      strip: _globalRectOf(box),
+      slots: {
+        for (final MapEntry(:key, :value) in _slotKeys.entries)
+          if (value.currentContext?.findRenderObject()
+              case final RenderBox slot)
+            key: _globalRectOf(slot),
+      },
+      control: switch (_controlKey.currentContext?.findRenderObject()) {
+        final RenderBox slot => controlAt(_globalRectOf(slot)),
+        _ => null,
+      },
     );
   }
-
-  static double _startOf(int index, ChatMessageMenuStripLayout layout) =>
-      layout.padding.left + index * (layout.slot.width + layout.spacing);
 
   // Which way the strip runs across the screen.
   double get _startSign => switch (Directionality.of(context)) {
@@ -265,25 +246,22 @@ class _ChatMessageMenuReactionsState extends State<ChatMessageMenuReactions>
     super.dispose();
   }
 
-  // The first [shown] of [reactions] and the control at the end.
-  Widget _expanding(
-    List<Reaction> reactions,
-    int shown,
-    ChatMessageMenuStripLayout layout,
-    Widget Function(int index) slotOf, {
-    Widget Function(Widget control)? controlFrame,
-  }) {
+  Widget _controlOf(ChatMessageMenuStripLayout layout) {
     final slot = ChatMessageMenuExpandSlot(
       layout: layout,
       pull: _pull,
       onExpand: _expand,
     );
-    final Widget control = KeyedSubtree(
-      key: _controlKey,
-      child: Builder(
-        builder: (context) => widget.expandBuilder!(context, slot),
-      ),
-    );
+    return Builder(builder: (context) => widget.expandBuilder!(context, slot));
+  }
+
+  // A pointer's: the first [shown] of [reactions] and the control at the end.
+  Widget _expanding(
+    List<Reaction> reactions,
+    int shown,
+    ChatMessageMenuStripLayout layout,
+    Widget Function(int index) slotOf,
+  ) {
     final shownNow = reactions.take(shown).toList();
     _slotKeys
       ..removeWhere((reaction, _) => !shownNow.contains(reaction))
@@ -296,78 +274,47 @@ class _ChatMessageMenuReactionsState extends State<ChatMessageMenuReactions>
       child: Row(
         children: [
           for (var i = 0; i < shown; i++) slotOf(i),
-          if (layout.fillsMenu) const Spacer(),
-          controlFrame?.call(control) ?? control,
+          const Spacer(),
+          KeyedSubtree(key: _controlKey, child: _controlOf(layout)),
         ],
       ),
     );
   }
 
-  // A phone's strip, which follows a pull: its slots make room and the next
-  // reaction comes out beside the control.
+  // A phone's, which follows a pull: everything is where its frame says.
   Widget _pulled(
-    List<Reaction> reactions,
-    int shown,
-    ChatMessageMenuStripLayout layout,
+    _Shown shown,
     ChatMessageMenuStripPull how,
     Widget Function(int index, double width) slotOf,
     Widget Function(int index, double width, Widget child) appearing,
   ) {
-    final width = layout.widthFor(shown + 1);
-    final sign = _startSign;
-    _next = shown < reactions.length ? reactions[shown] : null;
+    final layout = shown.layout;
+    final width = shown.frameAt(0).size.width;
+    final count = shown.reactions.length;
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onHorizontalDragStart: (_) => _pull.stop(),
       onHorizontalDragUpdate: (details) => _onPull(details, how),
       onHorizontalDragEnd: (_) => _onPullEnd(how, lifted: true),
       onHorizontalDragCancel: () => _onPullEnd(how, lifted: false),
-      child: Stack(
-        clipBehavior: Clip.none,
+      child: CustomMultiChildLayout(
+        delegate: _StripFrameDelegate(shown, _pull),
         children: [
-          _expanding(
-            reactions,
-            shown,
-            layout,
-            (index) => AnimatedBuilder(
-              animation: _pull,
-              child: slotOf(index, width),
-              builder: (context, child) => Transform.translate(
-                offset: Offset(
-                  -sign *
-                      how.shiftOf(
-                        _startOf(index, layout),
-                        width: width,
-                        pull: _pull.value,
-                      ),
-                  0,
-                ),
-                child: child,
-              ),
-            ),
-            controlFrame: (control) => appearing(shown, width, control),
-          ),
-          if (_next case final next?)
-            AnimatedBuilder(
-              animation: _pull,
-              // Made anew for each pull: it comes in as a slot does.
-              builder: (context, _) => _pull.value <= 0
-                  ? const SizedBox.shrink()
-                  : PositionedDirectional(
-                      // Its picture is where the pull says, the slot around.
-                      start:
-                          how.nextStart(
-                            _startOf(shown - 1, layout),
-                            width: width,
-                            pull: _pull.value,
-                          ) -
-                          (layout.slot.width - layout.picture) / 2,
-                      top: 0,
-                      child: IgnorePointer(
+          for (final (i, reaction) in shown.reactions.indexed)
+            LayoutId(key: ValueKey(reaction), id: i, child: slotOf(i, width)),
+          if (shown.next case final next?)
+            LayoutId(
+              id: _StripFrameDelegate.next,
+              child: AnimatedBuilder(
+                animation: _pull,
+                // Made anew for each pull: it comes in as a slot does.
+                builder: (context, _) => _pull.value <= 0
+                    ? const SizedBox.shrink()
+                    : IgnorePointer(
                         child: ExcludeSemantics(
                           child: Transform.scale(
-                            scale: how.nextScale(_pull.value),
+                            scale: shown.frameAt(_pull.value).nextScale,
                             child: _ReactionSlot(
-                              key: _nextKey,
                               reaction: next,
                               chosen: widget.chosen.contains(next),
                               frame: (child) => child,
@@ -378,8 +325,12 @@ class _ChatMessageMenuReactionsState extends State<ChatMessageMenuReactions>
                           ),
                         ),
                       ),
-                    ),
+              ),
             ),
+          LayoutId(
+            id: _StripFrameDelegate.control,
+            child: appearing(count, width, _controlOf(layout)),
+          ),
         ],
       ),
     );
@@ -504,64 +455,62 @@ class _ChatMessageMenuReactionsState extends State<ChatMessageMenuReactions>
         onSelect: _onSelect,
       ),
     );
-    final Widget content;
-    if (expands) {
-      final room = math.max<double>(0, MediaQuery.widthOf(context) - 12);
-      content = switch (layout) {
-        ChatMessageMenuStripLayout$Sheet() => switch (layout.shownBesideControl(
+    _shown = null;
+    if (!expands) {
+      return _surface(
+        context,
+        radius: radius,
+        content: _scrolling(context, reactions, layout, slotOf),
+      );
+    }
+    switch (layout) {
+      case ChatMessageMenuStripLayout$Sheet(:final pull):
+        final count = layout.shownBesideControl(
           reactions.length,
           width: MediaQuery.widthOf(context),
-        )) {
-          final shown => SizedBox(
-            width: math.min(layout.widthFor(shown + 1), room),
-            height: layout.height,
-            child: _pulled(
-              reactions,
-              shown,
-              layout,
-              layout.pull,
-              slotOf,
-              appearing,
-            ),
+        );
+        final shown = _shown = _Shown(
+          layout: layout,
+          reactions: reactions.take(count).toList(growable: false),
+          next: reactions.elementAtOrNull(count),
+          direction: Directionality.of(context),
+        );
+        return _StripBox(
+          pull: _pull,
+          shown: shown,
+          child: _surface(
+            context,
+            radius: radius,
+            content: _pulled(shown, pull, slotOf, appearing),
           ),
-        },
-        ChatMessageMenuStripLayout$Popup(:final shownAtRest) => _FillsMenu(
-          size: Size(
-            math.min(
-              layout.widthFor(math.min(reactions.length + 1, shownAtRest)),
-              room,
-            ),
-            layout.height,
-          ),
-          child: LayoutBuilder(
-            builder: (context, constraints) => _expanding(
-              reactions,
-              layout.shownBesideControl(
-                reactions.length,
-                width: constraints.maxWidth,
-              ),
-              layout,
-              (index) => slotOf(index, constraints.maxWidth),
-            ),
-          ),
-        ),
-      };
-    } else {
-      content = _scrolling(context, reactions, layout, slotOf);
-    }
-    return switch (layout.pull) {
-      final how? when expands => _Grown(
-        pull: _pull,
-        how: how,
-        // The slots keep their height in the middle of a strip that grows.
-        child: _surface(
+        );
+      case ChatMessageMenuStripLayout$Popup(:final shownAtRest):
+        final room = math.max<double>(0, MediaQuery.widthOf(context) - 12);
+        return _surface(
           context,
           radius: radius,
-          content: Align(widthFactor: 1, heightFactor: 1, child: content),
-        ),
-      ),
-      _ => _surface(context, radius: radius, content: content),
-    };
+          content: _FillsMenu(
+            size: Size(
+              math.min(
+                layout.widthFor(math.min(reactions.length + 1, shownAtRest)),
+                room,
+              ),
+              layout.height,
+            ),
+            child: LayoutBuilder(
+              builder: (context, constraints) => _expanding(
+                reactions,
+                layout.shownBesideControl(
+                  reactions.length,
+                  width: constraints.maxWidth,
+                ),
+                layout,
+                (index) => slotOf(index, constraints.maxWidth),
+              ),
+            ),
+          ),
+        );
+    }
   }
 
   Widget _surface(
@@ -607,35 +556,121 @@ class _ChatMessageMenuReactionsState extends State<ChatMessageMenuReactions>
   }
 }
 
-/// A strip's surface, [child], grown above and below by a pull; what lays the
-/// strip out sees its own height.
-class _Grown extends SingleChildRenderObjectWidget {
-  const _Grown({required this.pull, required this.how, required super.child});
+/// What a phone's strip that expands shows.
+@immutable
+final class _Shown {
+  const _Shown({
+    required this.layout,
+    required this.reactions,
+    required this.next,
+    required this.direction,
+  });
+
+  final ChatMessageMenuStripLayout layout;
+
+  /// Those with a slot at rest.
+  final List<Reaction> reactions;
+
+  /// The one a pull brings out.
+  final Reaction? next;
+
+  final TextDirection direction;
+
+  ChatMessageMenuStripFrame frameAt(double pull) {
+    final frame = ChatMessageMenuStripFrame.of(
+      layout,
+      shown: reactions.length,
+      pull: pull,
+      hasNext: next != null,
+    );
+    return switch (direction) {
+      TextDirection.ltr => frame,
+      TextDirection.rtl => frame.mirrored,
+    };
+  }
+
+  bool sameFramesAs(_Shown other) =>
+      other.layout == layout &&
+      other.reactions.length == reactions.length &&
+      (other.next == null) == (next == null) &&
+      other.direction == direction;
+}
+
+/// Puts a strip's slots where its frame has them, in its surface.
+class _StripFrameDelegate extends MultiChildLayoutDelegate {
+  _StripFrameDelegate(this.shown, this.pull) : super(relayout: pull);
+
+  /// The reaction a pull brings out.
+  static const Object next = 'next';
+
+  /// The control.
+  static const Object control = 'control';
+
+  final _Shown shown;
+  final ValueListenable<double> pull;
+
+  @override
+  void performLayout(Size size) {
+    final frame = shown.frameAt(pull.value);
+    void place(Object id, Rect? slot) {
+      if (!hasChild(id)) return;
+      if (slot == null) {
+        layoutChild(id, BoxConstraints.tight(Size.zero));
+        positionChild(id, Offset.zero);
+        return;
+      }
+      layoutChild(id, BoxConstraints.tight(slot.size));
+      positionChild(id, slot.topLeft - frame.surface.topLeft);
+    }
+
+    for (final (i, slot) in frame.slots.indexed) {
+      place(i, slot);
+    }
+    place(next, frame.next);
+    place(control, frame.control);
+  }
+
+  @override
+  bool shouldRelayout(_StripFrameDelegate oldDelegate) =>
+      !identical(oldDelegate.pull, pull) ||
+      !oldDelegate.shown.sameFramesAs(shown);
+}
+
+/// The box of a phone's strip: what lays it out sees it as it is at rest, and
+/// its surface, [child], has the rect of the frame.
+class _StripBox extends SingleChildRenderObjectWidget {
+  const _StripBox({
+    required this.pull,
+    required this.shown,
+    required super.child,
+  });
 
   final ValueListenable<double> pull;
-  final ChatMessageMenuStripPull how;
+  final _Shown shown;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderGrown(pull, how);
+      _RenderStripBox(pull, shown);
 
   @override
-  void updateRenderObject(BuildContext context, _RenderGrown renderObject) {
-    renderObject.how = how;
+  void updateRenderObject(BuildContext context, _RenderStripBox renderObject) {
+    renderObject.shown = shown;
   }
 }
 
-class _RenderGrown extends RenderShiftedBox {
-  _RenderGrown(this._pull, this._how) : super(null);
+class _RenderStripBox extends RenderShiftedBox {
+  _RenderStripBox(this._pull, this._shown) : super(null);
 
   final ValueListenable<double> _pull;
 
-  ChatMessageMenuStripPull _how;
-  set how(ChatMessageMenuStripPull value) {
-    if (value == _how) return;
-    _how = value;
-    markNeedsLayout();
+  _Shown _shown;
+  set shown(_Shown value) {
+    final same = value.sameFramesAs(_shown);
+    _shown = value;
+    if (!same) markNeedsLayout();
   }
+
+  Size get _rest => _shown.frameAt(0).size;
 
   @override
   void attach(PipelineOwner owner) {
@@ -650,21 +685,29 @@ class _RenderGrown extends RenderShiftedBox {
   }
 
   @override
+  double computeMinIntrinsicWidth(double height) => _rest.width;
+
+  @override
+  double computeMaxIntrinsicWidth(double height) => _rest.width;
+
+  @override
+  double computeMinIntrinsicHeight(double width) => _rest.height;
+
+  @override
+  double computeMaxIntrinsicHeight(double width) => _rest.height;
+
+  @override
   Size computeDryLayout(BoxConstraints constraints) =>
-      child?.getDryLayout(constraints) ?? constraints.smallest;
+      constraints.constrain(_rest);
 
   @override
   void performLayout() {
+    size = constraints.constrain(_rest);
     final child = this.child;
-    if (child == null) {
-      size = constraints.smallest;
-      return;
-    }
-    final own = child.getDryLayout(constraints);
-    final grown = _how.grownBy(_pull.value);
-    child.layout(BoxConstraints.tight(Size(own.width, own.height + grown * 2)));
-    size = own;
-    (child.parentData! as BoxParentData).offset = Offset(0, -grown);
+    if (child == null) return;
+    final surface = _shown.frameAt(_pull.value).surface;
+    child.layout(BoxConstraints.tight(surface.size));
+    (child.parentData! as BoxParentData).offset = surface.topLeft;
   }
 }
 
