@@ -12,6 +12,7 @@ import 'package:chat_composer/src/menu/composer_spell_checker.dart';
 import 'package:chat_composer/src/menu/selection_menu_items.dart';
 import 'package:chat_composer/src/shortcuts/composer_intents.dart';
 import 'package:chat_composer/src/spec/composer_spec.dart';
+import 'package:chat_composer/src/view/composer_island_style.dart';
 import 'package:chat_composer/src/view/composer_metrics.dart';
 import 'package:chat_composer/src/view/list_gutter_painter.dart';
 import 'package:chat_composer/src/view/list_gutter_semantics.dart';
@@ -668,9 +669,9 @@ class _ComposerFieldState extends State<ComposerField> {
     final TextStyle? ownStyle;
     final InputDecoration decoration;
     switch (layout) {
-      case ComposerFieldLayout$Island():
-        const lineHeight = ComposerMetrics.fieldLineHeight;
-        const fontSize = ComposerMetrics.fieldFontSize;
+      case ComposerFieldLayout$Island(:final style):
+        final lineHeight = style.lineHeight;
+        final fontSize = style.fontSize;
         fieldStyle = TextStyle(
           color: composer.text,
           fontSize: fontSize,
@@ -731,8 +732,8 @@ class _ComposerFieldState extends State<ComposerField> {
               },
               contentPadding: EdgeInsetsDirectional.only(
                 start: widget.startInset,
-                top: ComposerMetrics.fieldTopPad,
-                bottom: ComposerMetrics.fieldBottomPad,
+                top: style.topPad,
+                bottom: style.bottomPad,
                 end: ComposerMetrics.fieldEndPad,
               ),
               // The pads are the island's metrics, exact on every platform:
@@ -852,10 +853,8 @@ class _ComposerFieldState extends State<ComposerField> {
         // The island's row: as tall as the island at least, padded to the
         // action slots through the decoration, its height reported for the
         // row's animation.
-        ComposerFieldLayout$Island() => ConstrainedBox(
-          constraints: const BoxConstraints(
-            minHeight: ComposerMetrics.islandHeight,
-          ),
+        ComposerFieldLayout$Island(:final style) => ConstrainedBox(
+          constraints: BoxConstraints(minHeight: style.height),
           child: input,
         ),
         // A form lays the field out itself, through the decoration.
@@ -889,9 +888,11 @@ sealed class ComposerFieldLayout {
     required this.textCapitalization,
   });
 
-  /// The chat island's: one to `ComposerMetrics.fieldMaxLines` lines in the
-  /// composer's own style and hint, the height reported to the controller.
-  const factory ComposerFieldLayout.island() = ComposerFieldLayout$Island;
+  /// The island's: one to [ComposerIslandStyle.maxLines] lines in the
+  /// composer's own colours and hint, by the island's measures, the height
+  /// reported to the controller.
+  const factory ComposerFieldLayout.island([ComposerIslandStyle style]) =
+      ComposerFieldLayout$Island;
 
   /// A host form's: its [decoration] (label, hint, helper, error, counter,
   /// border), text style and line limits.
@@ -920,14 +921,20 @@ sealed class ComposerFieldLayout {
 
 /// The chat island's layout; see [ComposerFieldLayout.island].
 final class ComposerFieldLayout$Island extends ComposerFieldLayout {
-  /// The island's layout.
-  const ComposerFieldLayout$Island()
+  /// The layout of an island of [style].
+  const ComposerFieldLayout$Island([this.style = const ComposerIslandStyle()])
     : super._(
         minLines: 1,
-        maxLines: ComposerMetrics.fieldMaxLines,
+        maxLines: null,
         textInputAction: TextInputAction.newline,
         textCapitalization: TextCapitalization.sentences,
       );
+
+  /// The island's measures.
+  final ComposerIslandStyle style;
+
+  @override
+  int get maxLines => style.maxLines;
 }
 
 /// A host form's layout; see [ComposerFieldLayout.form].

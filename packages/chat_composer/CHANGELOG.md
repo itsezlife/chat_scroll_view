@@ -6,6 +6,15 @@ is pre-1.0.
 
 ## [Unreleased]
 
+### Added (an island by the host's measures)
+
+- `ComposerIslandStyle` (`ComposerView.island`): the island's height, radius,
+  side gap, text size, pads and most lines, for a field outside the chat (a
+  caption). The defaults are the chat's own.
+- `ComposerView.trailing`: the host's widget at the row's end, inside the
+  island.
+- `ComposerFieldLayout.island` takes the style.
+
 ### Changed (change signals are Flutter foundation's)
 
 - **Breaking:** `listen` is no longer a dependency; every signal the
