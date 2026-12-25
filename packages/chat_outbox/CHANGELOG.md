@@ -23,7 +23,8 @@ this package is pre-1.0.
   `OutboxStagedSend` for `sendInTurn`.
 - `OutboxChatBinding.delivery` can be set, for a host that learns the kind
   of chat after it made the binding; `sendInTurn`'s `atBottom` may answer
-  null when no list is open by a message's turn.
+  null when no list is open by a message's turn; `deliver` places a message
+  at once when no restore is under way.
 - `OutboxOp.storedPlaced`, `historyReadFailed`, `idsReadFailed` and
   `idsWriteFailed`.
 - `testing.dart`: `OutboxHistory$Fake` and `OutboxIdStore$Fake`.
