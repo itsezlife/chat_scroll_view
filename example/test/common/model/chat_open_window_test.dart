@@ -254,8 +254,8 @@ void main() {
       tester,
     ) async {
       addTearDown(rootBundle.clear);
-      // Started in the widget test's fake async: the manifest is decoded on
-      // another isolate, and that answer is never delivered here.
+      // Started in the widget test's fake async, whose answer is never
+      // delivered here.
       unawaited(CommentsAssets.readManifest());
 
       final manifest = await tester.runAsync(
