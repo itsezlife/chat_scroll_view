@@ -257,7 +257,7 @@ appear for a chat that only has a cursor).
 ## Amendment (2026-12-01): the app-owned database
 
 The cache's tables move into the host's own database, which the example
-owns (`example/lib/src/common/database/`), shaped after a reference app the
+owns (`example/lib/src/common/storage/`), shaped after a reference app the
 maintainer chose (an SQL-first drift database with a key-value table and an
 app migrator).
 

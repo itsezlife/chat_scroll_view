@@ -279,7 +279,7 @@ row). `readOutbox(maxId)` marks every own message up to it read.
 
 **Amendment (2026-12-08, S9).** The backend on the engine, as built:
 
-- `BackendSyncSource` (example, `features/chat/sync/backend/`) is the
+- `BackendSyncSource` (example, `backend/supabase/`) is the
   Supabase `SyncSource`: DTOs decoded by generated, checked code
   (`json_serializable`; a missing field or a wrong type throws, keys added
   later are ignored), one DTO for a log row from `get_difference` and from

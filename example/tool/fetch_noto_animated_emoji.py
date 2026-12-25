@@ -16,7 +16,7 @@ Usage (from the example directory; needs Pillow):
     python3 tool/fetch_noto_animated_emoji.py
 
 The emoji are listed in EMOJI below, in the order the pack shows them. The
-Dart side (lib/src/features/chat/data/animated_emoji_pack.dart) lists the
+Dart side (lib/src/feature/packs/data/animated_emoji_pack.dart) lists the
 same code points; a file this script writes and the pack does not list is
 never shown.
 """
