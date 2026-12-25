@@ -7,13 +7,12 @@ import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_open_state.dart'
     show ChatOpenMissed;
-import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_reading_position.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_messages.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/controller/unread_boundary_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_center_band_store.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_open_position.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/account_notifications.dart';
+import 'package:chat_ui/chat_ui.dart';
 import 'package:content_model/content_model.dart' show ChatSummary;
 import 'package:flutter/foundation.dart';
 
@@ -83,7 +82,7 @@ final class ChatSession$Reading {
         ? teardowns.own<ChatReadingPositionKeeper>(
             ChatReadingPositionKeeper(
               store: store,
-              chatId: chat.chatId,
+              chatKey: chat.chatId,
               saved: chat.centerBand,
               centerBand: scroll.centerBand,
               isAtTail: scroll.isAtTail,
@@ -173,8 +172,8 @@ final class ChatSession$Reading {
     unawaited(
       _scroll.animateTo(
         fromId,
-        alignment: ChatOpenPosition.unreadBoundaryAlignment,
-        pixelOffset: ChatOpenPosition.unreadBoundaryPixelOffset,
+        alignment: UnreadBoundaryController.rowAlignment,
+        pixelOffset: UnreadBoundaryController.rowPixelOffset,
         highlight: false,
       ),
     );

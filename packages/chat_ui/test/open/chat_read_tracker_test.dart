@@ -271,6 +271,22 @@ void main() {
       expect(none.unseenFromId, isNull);
     });
 
+    test('told while the chat was opening is asked for after it', () {
+      final source = TestChatSource(100);
+      addTearDown(source.dispose);
+      final boundary = rig.boundaryOf(source);
+      baseline.value = 40;
+      tracker
+        ..open(source, boundary: boundary)
+        ..lookForUnread();
+      expect(boundary.unseenFromId, 41);
+
+      tracker.close();
+      boundary.clear();
+      tracker.lookForUnread();
+      expect(boundary.unseenFromId, isNull, reason: 'closed');
+    });
+
     test('is not heard after the close', () {
       final source = TestChatSource(100);
       addTearDown(source.dispose);

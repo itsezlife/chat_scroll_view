@@ -7,13 +7,12 @@ import 'package:chat_scroll_view/src/chat_scroll/chat_sender_run_layout.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_reading_position.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/controller/unread_boundary_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_center_band_store.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_open_position_resolver.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_open_position.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/unread_boundary_sender_run_layout.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/scroll_to_bottom_button.dart';
+import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
@@ -702,7 +701,7 @@ void main() {
         final separatorTop = tester.getTopLeft(find.text('unread')).dy;
         expect(
           separatorTop,
-          bandTop(tester) + ChatOpenPosition.unreadBoundaryPixelOffset,
+          bandTop(tester) + UnreadBoundaryController.rowPixelOffset,
         );
         expect(
           tester.getTopLeft(find.text('msg-${lastRead + 1}')).dy,
@@ -745,10 +744,7 @@ void main() {
 
       final bandTop = tester.getTopLeft(find.byType(ChatScrollView)).dy;
       final separatorTop = tester.getTopLeft(find.text('unread')).dy;
-      expect(
-        separatorTop,
-        bandTop + ChatOpenPosition.unreadBoundaryPixelOffset,
-      );
+      expect(separatorTop, bandTop + UnreadBoundaryController.rowPixelOffset);
       expect(
         tester.getTopLeft(find.text('msg-${lastRead + 1}')).dy,
         separatorTop + 32,
@@ -1554,8 +1550,8 @@ void main() {
               if (fromId == null) return false;
               controller.animateTo(
                 fromId,
-                alignment: ChatOpenPosition.unreadBoundaryAlignment,
-                pixelOffset: ChatOpenPosition.unreadBoundaryPixelOffset,
+                alignment: UnreadBoundaryController.rowAlignment,
+                pixelOffset: UnreadBoundaryController.rowPixelOffset,
                 highlight: false,
               );
               return true;
@@ -1590,7 +1586,7 @@ void main() {
           await _pumpOpenSettled(tester);
           return ChatReadingPositionKeeper(
             store: ChatCenterBandStore(storage),
-            chatId: const ChatId('comments'),
+            chatKey: const ChatId('comments'),
             saved: await ChatCenterBandStore(
               storage,
             ).read(const ChatId('comments')),
@@ -1707,8 +1703,8 @@ void main() {
         final fresh = await _openAtMessage(ds, storedLastRead: lastRead);
         expect(fresh.unreadBoundary, firstUnread);
         expect(fresh.anchor, firstUnread);
-        expect(fresh.alignment, ChatOpenPosition.unreadBoundaryAlignment);
-        expect(fresh.pixelOffset, ChatOpenPosition.unreadBoundaryPixelOffset);
+        expect(fresh.alignment, UnreadBoundaryController.rowAlignment);
+        expect(fresh.pixelOffset, UnreadBoundaryController.rowPixelOffset);
       });
 
       testWidgets('reopening restores the Center Band; the separator paints '
@@ -1759,8 +1755,7 @@ void main() {
         await pumpNavigation(tester);
 
         final bandTop = tester.getTopLeft(find.byType(ChatScrollView)).dy;
-        final separatorTop =
-            bandTop + ChatOpenPosition.unreadBoundaryPixelOffset;
+        final separatorTop = bandTop + UnreadBoundaryController.rowPixelOffset;
         expect(tester.getTopLeft(find.text('unread')).dy, separatorTop);
         expect(
           tester.getTopLeft(find.text('msg-$firstUnread')).dy,
@@ -1795,7 +1790,7 @@ void main() {
         expect(boundary.value, firstUnread);
         expect(
           tester.getTopLeft(find.text('unread')).dy,
-          bandTop + ChatOpenPosition.unreadBoundaryPixelOffset,
+          bandTop + UnreadBoundaryController.rowPixelOffset,
         );
         expect(boundary.separatorSeen, isTrue);
         expect(controller.isAtTail.value, isFalse);

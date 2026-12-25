@@ -64,10 +64,8 @@
 /// (`EmojiInteractionBatcher`).
 library;
 
-// Kept out of the exports while a host still declares types of the same names:
-// src/back/chat_back_policy.dart, src/open/chat_reading_position.dart,
-// src/open/unread_boundary_controller.dart.
 export 'src/back/chat_back_ladder.dart';
+export 'src/back/chat_back_policy.dart';
 export 'src/chat_list/chat_avatar.dart';
 export 'src/chat_list/chat_delete_dialog.dart';
 export 'src/chat_list/chat_identity_scope.dart';
@@ -118,8 +116,10 @@ export 'src/notice/notification_strings_words.dart';
 export 'src/open/chat_preview.dart';
 export 'src/open/chat_read_gate.dart';
 export 'src/open/chat_read_tracker.dart';
+export 'src/open/chat_reading_position.dart';
 export 'src/open/held_open.dart';
 export 'src/open/held_open_policy.dart';
+export 'src/open/unread_boundary_controller.dart';
 export 'src/page_down/page_down_controller.dart';
 export 'src/page_down/page_down_read_policy.dart';
 export 'src/page_down/page_down_state.dart';
