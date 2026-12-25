@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:chat_composer/chat_composer.dart'
     show LinkPreviewDismissalState;
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/storage/chat_records.dart';
 import 'package:content_model/content_model.dart';
 import 'package:meta/meta.dart';
@@ -18,10 +19,10 @@ enum ChatDraftOp implements DiagnosticOp {
 /// carry, the message being edited when the composer was in edit mode, and
 /// the link preview fields.
 @immutable
-final class ChatDraft {
+final class ComposerDraft {
   /// A draft of [markdown], for editing message [editing] when it is not
   /// null, with the link preview fields of [linkPreview].
-  const ChatDraft({
+  const ComposerDraft({
     required this.markdown,
     this.editing,
     this.linkPreview = ChatLinkPreviewDraft.empty,
@@ -39,7 +40,7 @@ final class ChatDraft {
 
   @override
   bool operator ==(Object other) =>
-      other is ChatDraft &&
+      other is ComposerDraft &&
       other.markdown == markdown &&
       other.editing == editing &&
       other.linkPreview == linkPreview;
@@ -48,7 +49,8 @@ final class ChatDraft {
   int get hashCode => Object.hash(markdown, editing, linkPreview);
 
   @override
-  String toString() => 'ChatDraft(editing: $editing, ${markdown.length} chars)';
+  String toString() =>
+      'ComposerDraft(editing: $editing, ${markdown.length} chars)';
 }
 
 /// The link preview fields of a draft: the options, the message's
@@ -89,13 +91,13 @@ final class ChatLinkPreviewDraft {
 }
 
 /// Hears a chat's draft as it is written: null when it was removed.
-typedef ChatDraftListener = void Function(String chatId, ChatDraft? draft);
+typedef ChatDraftListener = void Function(ChatId chatId, ComposerDraft? draft);
 
-/// Drafts of the chats, one [ChatDraft] per chat id, kept on the device
+/// Drafts of the chats, one [ComposerDraft] per chat id, kept on the device
 /// across launches ([ChatRecords]).
 ///
 /// One record per chat, so a crash cannot leave the text of one edit beside
-/// the id of another; [ChatDraftCodec] describes it. A record of version 1
+/// the id of another; [ComposerDraftCodec] describes it. A record of version 1
 /// (the edited message's id on the first line, the markdown after it) reads
 /// as a draft of that text alone; there is no migration.
 final class ChatDraftStore {
@@ -131,14 +133,14 @@ final class ChatDraftStore {
   ///
   /// Throws an [ArgumentError] for a [chatId] outside the key-value name
   /// alphabet.
-  Future<ChatDraft?> read(String chatId) async {
+  Future<ComposerDraft?> read(ChatId chatId) async {
     final stored = await _records.read(chatId);
     try {
       return switch (stored) {
         StoredValue(version: legacyVersion, :final value) =>
           const _LegacyDecoder().convert(value),
         StoredValue(version: version, :final value) =>
-          const ChatDraftCodec().decode(value),
+          const ComposerDraftCodec().decode(value),
         _ => null,
       };
     } on FormatException {
@@ -159,10 +161,10 @@ final class ChatDraftStore {
   /// [read] sees the write as soon as this is called, and the write
   /// listeners hear it; the returned future completes when it reaches the
   /// platform store.
-  Future<void> write(String chatId, ChatDraft? draft) {
+  Future<void> write(ChatId chatId, ComposerDraft? draft) {
     final written = _records.write(chatId, switch (draft) {
       final draft? => StoredValue(
-        const ChatDraftCodec().encode(draft),
+        const ComposerDraftCodec().encode(draft),
         version: version,
       ),
       null => null,
@@ -174,7 +176,7 @@ final class ChatDraftStore {
   }
 }
 
-/// A [ChatDraft] ↔ the text a [ChatDraftStore] keeps.
+/// A [ComposerDraft] ↔ the text a [ChatDraftStore] keeps.
 ///
 /// ## Format
 ///
@@ -194,15 +196,15 @@ final class ChatDraftStore {
 /// Decoding takes a text that is no object (a plain or JSON string, a
 /// number) as a draft of that text alone, and throws a [FormatException]
 /// for an object without a body.
-final class ChatDraftCodec extends Codec<ChatDraft, String> {
+final class ComposerDraftCodec extends Codec<ComposerDraft, String> {
   /// The codec.
-  const ChatDraftCodec();
+  const ComposerDraftCodec();
 
   @override
-  Converter<ChatDraft, String> get encoder => const _Encoder();
+  Converter<ComposerDraft, String> get encoder => const _Encoder();
 
   @override
-  Converter<String, ChatDraft> get decoder => const _Decoder();
+  Converter<String, ComposerDraft> get decoder => const _Decoder();
 }
 
 abstract final class _Key {
@@ -211,12 +213,12 @@ abstract final class _Key {
   static const String dismissal = 'dismissal';
 }
 
-final class _Encoder extends Converter<ChatDraft, String> {
+final class _Encoder extends Converter<ComposerDraft, String> {
   const _Encoder();
 
   @override
-  String convert(ChatDraft input) {
-    final ChatDraft(:markdown, :editing, :linkPreview) = input;
+  String convert(ComposerDraft input) {
+    final ComposerDraft(:markdown, :editing, :linkPreview) = input;
     final record = <String, Object?>{
       _Key.body: markdown,
       _Key.editing: ?editing,
@@ -236,27 +238,27 @@ final class _Encoder extends Converter<ChatDraft, String> {
   }
 }
 
-final class _Decoder extends Converter<String, ChatDraft> {
+final class _Decoder extends Converter<String, ComposerDraft> {
   const _Decoder();
 
   @override
-  ChatDraft convert(String input) {
+  ComposerDraft convert(String input) {
     final Object? json;
     try {
       json = jsonDecode(input);
     } on FormatException {
       // A plain string is a draft of that text.
-      return ChatDraft(markdown: input);
+      return ComposerDraft(markdown: input);
     }
     return switch (json) {
       final Map<String, Object?> record => _draftOf(record),
-      final String body => ChatDraft(markdown: body),
+      final String body => ComposerDraft(markdown: body),
       // JSON that is no record (a number, a list) is still text.
-      _ => ChatDraft(markdown: input),
+      _ => ComposerDraft(markdown: input),
     };
   }
 
-  static ChatDraft _draftOf(Map<String, Object?> record) => ChatDraft(
+  static ComposerDraft _draftOf(Map<String, Object?> record) => ComposerDraft(
     markdown: switch (record[_Key.body]) {
       final String body => body,
       // The record holds what the user typed: never quoted in the error.
@@ -275,16 +277,19 @@ final class _Decoder extends Converter<String, ChatDraft> {
 }
 
 // A record of [ChatDraftStore.legacyVersion]; null for one that is not.
-final class _LegacyDecoder extends Converter<String, ChatDraft?> {
+final class _LegacyDecoder extends Converter<String, ComposerDraft?> {
   const _LegacyDecoder();
 
   @override
-  ChatDraft? convert(String input) {
+  ComposerDraft? convert(String input) {
     final split = input.indexOf('\n');
     if (split < 0) return null;
     final header = input.substring(0, split);
     final editing = header.isEmpty ? null : int.tryParse(header);
     if (header.isNotEmpty && editing == null) return null;
-    return ChatDraft(markdown: input.substring(split + 1), editing: editing);
+    return ComposerDraft(
+      markdown: input.substring(split + 1),
+      editing: editing,
+    );
   }
 }

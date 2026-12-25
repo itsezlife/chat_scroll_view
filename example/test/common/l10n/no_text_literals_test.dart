@@ -37,7 +37,7 @@ final RegExp _import = RegExp(r'^\s*(import|export|part|library)\b');
 
 // The demo chats' names and closing messages are fixtures: what a server
 // would send, in the language it was written in.
-final RegExp _demoChat = RegExp(r'ChatListEntry\([^()]*\)');
+final RegExp _demoChat = RegExp(r'ChatListEntry\((?:[^()]|\([^()]*\))*\)');
 
 /// Literals that read as words and are none of the app's texts, by the file
 /// they are in.
@@ -48,14 +48,6 @@ const Map<String, Set<String>> _allowed = {
     "'абвгдеёжзийклмнопрстуфхцчшщъыьэюя АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ '",
   },
   // The names of the demo's senders.
-  'chat/widget/chat_screen.dart': {"'Hixie'"},
-  'composer/widget/chat_draft_preview_bubble.dart': {"'Hixie'"},
-  'message/widget/message_bubble.dart': {
-    "'Hixie'",
-    "'AlexV525'",
-    "'ColdPaleLight'",
-  },
-  'outbox/controller/app_outbox.dart': {"'Hixie'"},
   'settings/widget/settings_page.dart': {"'Ada'", "'Hixie'"},
   // A line measured for its height.
   'message/widget/emoji_message/emoji_header_panel.dart': {"'Ag'"},

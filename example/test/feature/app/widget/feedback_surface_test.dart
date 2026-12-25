@@ -29,6 +29,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.d
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_surface_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
@@ -38,11 +39,10 @@ import 'package:chat_scroll_view_example/src/feature/packs/widget/chat_confirm_b
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
-import 'package:content_model/content_model.dart' as model show RichText;
-import 'package:content_model/content_model.dart' hide RichText;
+import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart'
     show FakeRichClipboard, RecordingDiagnostics;
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
@@ -93,7 +93,7 @@ void main() {
     rights = ChatCapabilitiesHost.forRights(
       DemoChatRights.banned,
       messageLength: AppConfig.defaultMessageLengthMax,
-      chatId: 'chat-1',
+      chatId: const ChatId('chat-1'),
       bulletins: surfaces,
       strings: () => ChatDenialStrings.of(TestL10n.en),
       hintBulletins: true,
@@ -355,7 +355,7 @@ void main() {
       home,
       value: DraftLinkPart(options: LinkPreviewOptions(url: url)),
       page: LinkPreviewState.loaded(LinkPreview(url: url, title: 'A story')),
-      text: const model.RichText.plain('Read this'),
+      text: const RichText.plain('Read this'),
       links: [url],
     );
     await tester.pumpAndSettle();

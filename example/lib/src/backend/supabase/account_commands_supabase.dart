@@ -1,4 +1,4 @@
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show
         ChatFilterWrite,
@@ -8,8 +8,8 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatFilterWrite$PinnedOrder,
         ChatFilterWrite$Save;
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart'
     show
         CachedChatId,
@@ -50,7 +50,7 @@ final class AccountCommands$Supabase implements AccountCommands {
   final BackendTransport _transport;
 
   @override
-  Future<AccountCommandOutcome>? chatState(String chatId, ChatAction action) {
+  Future<AccountCommandOutcome>? chatState(ChatId chatId, ChatAction action) {
     // A folder's order is put under the folder's id, not a chat's.
     if (action case ChatAction$PinnedOrder(:final folder, :final chats)) {
       final ids = [for (final chat in chats) ?_idOf(chat)];
@@ -138,7 +138,7 @@ final class AccountCommands$Supabase implements AccountCommands {
   };
 
   @override
-  Future<AccountCommandOutcome> draft(String chatId, RichText? text) async =>
+  Future<AccountCommandOutcome> draft(ChatId chatId, RichText? text) async =>
       switch (_idOf(chatId)) {
         final chat? => await _call('save_draft', {
           'p_chat_id': chat,
@@ -156,8 +156,7 @@ final class AccountCommands$Supabase implements AccountCommands {
       AccountCommandOutcome.refused(AccountCommandOutcome.unknownChat);
 
   // The app names every chat by its cache key (`backend.<id>`).
-  static int? _idOf(String chat) =>
-      BackendChatDataSource.chatIdOfCache(CachedChatId(chat));
+  static int? _idOf(String chat) => ChatId(chat).backendId;
 
   static int? _mutedUntilOf(ChatMute mute) => switch (mute.until) {
     final until? => until.millisecondsSinceEpoch ~/ 1000,

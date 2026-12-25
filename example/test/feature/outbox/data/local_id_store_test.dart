@@ -1,3 +1,4 @@
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/local_id_store.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -6,10 +7,18 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('a chat keeps its local ids by server id across a new store', () async {
     final storage = FakeKeyValueStore();
-    await DemoLocalIdStore(storage).write('c 1', {20: 21, 21: 22});
+    await DemoLocalIdStore(
+      storage,
+    ).write(const ChatId('c 1'), {20: 21, 21: 22});
 
-    expect(await DemoLocalIdStore(storage).read('c 1'), {20: 21, 21: 22});
-    expect(await DemoLocalIdStore(storage).read('other'), isEmpty);
+    expect(await DemoLocalIdStore(storage).read(const ChatId('c 1')), {
+      20: 21,
+      21: 22,
+    });
+    expect(
+      await DemoLocalIdStore(storage).read(const ChatId('other')),
+      isEmpty,
+    );
   });
 
   test('a value of another version, or one that does not decode, reads as '
@@ -26,8 +35,8 @@ void main() {
       const StoredValue('nope', version: DemoLocalIdStore.version),
     );
 
-    expect(await DemoLocalIdStore(storage).read('c1'), isEmpty);
-    expect(await DemoLocalIdStore(storage).read('c2'), isEmpty);
+    expect(await DemoLocalIdStore(storage).read(const ChatId('c1')), isEmpty);
+    expect(await DemoLocalIdStore(storage).read(const ChatId('c2')), isEmpty);
   });
 
   test('the codec names what it cannot read', () {

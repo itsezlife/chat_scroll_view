@@ -3,7 +3,8 @@ import 'package:attach_model/testing.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/sent_documents.dart';
 import 'package:content_assets/content_assets.dart';
-import 'package:content_model/content_model.dart' as content;
+import 'package:content_model/content_model.dart'
+    show ContentDescriptor, MediaForm, RichText;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
@@ -14,7 +15,7 @@ SendPlan$Ready _plan(
   String caption = '',
 }) =>
     planSend(
-          SendRequest(items: items, caption: content.RichText.plain(caption)),
+          SendRequest(items: items, caption: RichText.plain(caption)),
           policy,
           const AttachLimits(),
         )
@@ -71,7 +72,7 @@ void main() {
   group('with the host\'s sent documents', () {
     test('a file from disk is sent as a document row, which the host then '
         'knows and serves in place', () async {
-      final known = <content.ContentDescriptor>[];
+      final known = <ContentDescriptor>[];
       final documents = SentDocuments(know: known.add);
       const drawing = AttachItem(
         id: AttachItemId('d1'),
@@ -94,7 +95,7 @@ void main() {
       expect(document.name, 'plan.svg');
       expect(document.byteSize, 900);
       expect(known.single.key, document.key);
-      expect(known.single.mediaForm, content.MediaForm.vectorImage);
+      expect(known.single.mediaForm, MediaForm.vectorImage);
       final route = documents.route(FakeFetcher());
       expect(route.needsDownload(document.key.mediaKey), isFalse);
       final fetched = await route.fetch(
@@ -139,7 +140,7 @@ void main() {
       expect(ChatAttachMessages.captionOf(album.sends.single), 'both');
       expect(
         ChatAttachMessages.captionOf(
-          const PlannedSend.text(content.RichText.plain('words')),
+          const PlannedSend.text(RichText.plain('words')),
         ),
         'words',
       );

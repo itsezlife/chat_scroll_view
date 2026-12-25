@@ -1,4 +1,5 @@
 import 'package:bulletins/bulletins.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_file_actions.dart';
 import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
 import 'package:content_model/content_model.dart';
@@ -49,7 +50,7 @@ void main() {
 
   ChatFileActions actionsOf({bool share = true}) {
     final actions = ChatFileActions(
-      chatId: 'c',
+      chatId: const ChatId('c'),
       opener: opener,
       bulletins: surfaces,
       strings: () => ChatFileStrings.of(TestL10n.en),

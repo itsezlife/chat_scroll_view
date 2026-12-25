@@ -65,6 +65,7 @@ import 'common/l10n/app_language_test.dart' as app_language_test;
 import 'common/l10n/arb_keys_test.dart' as arb_keys_test;
 import 'common/l10n/chrome_strings_l10n_test.dart' as chrome_strings_l10n_test;
 import 'common/l10n/no_text_literals_test.dart' as no_text_literals_test;
+import 'common/model/chat_id_test.dart' as chat_id_test;
 import 'common/model/chat_message_markdown_test.dart'
     as chat_message_markdown_test;
 import 'common/platform/cache_directory_test.dart' as cache_directory_test;
@@ -165,6 +166,7 @@ import 'feature/chat/widget/menu_padding_sites_test.dart'
     as menu_padding_sites_test;
 import 'feature/chat/widget/outgoing_status_screen_test.dart'
     as outgoing_status_screen_test;
+import 'feature/chat/widget/own_message_test.dart' as own_message_test;
 import 'feature/chat/widget/unread_separator_test.dart'
     as unread_separator_test;
 import 'feature/chat_list/data/chat_list_filter_writes_test.dart'
@@ -1015,6 +1017,7 @@ void main() {
     'feature/chat/widget/bulk_media_send_test.dart',
     bulk_media_send_test.main,
   );
+  group('feature/chat/widget/own_message_test.dart', own_message_test.main);
   group(
     'feature/chat/widget/chat_outbox_screen_test.dart',
     chat_outbox_screen_test.main,
@@ -1035,6 +1038,7 @@ void main() {
     'feature/media_stack/data/capture_media_test.dart',
     capture_media_test.main,
   );
+  group('common/model/chat_id_test.dart', chat_id_test.main);
   group(
     'common/model/chat_message_markdown_test.dart',
     chat_message_markdown_test.main,

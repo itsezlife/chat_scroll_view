@@ -1,7 +1,7 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
-import 'package:content_model/content_model.dart' as model;
+import 'package:content_model/content_model.dart' show RichText;
 import 'package:meta/meta.dart';
 
 /// One message of a copy of selected messages: who sent it, when, and the
@@ -75,22 +75,22 @@ sealed class ChatMessagesCopyFormat {
 
   /// [messages], in the order given, as one rich text. A message with no body
   /// is left out with its header.
-  model.RichText compose(List<ChatCopiedMessage> messages) {
+  RichText compose(List<ChatCopiedMessage> messages) {
     final kept = [
       for (final message in messages)
         if (message.markdown.isNotEmpty) message,
     ];
-    var out = model.RichText.empty;
-    void append(model.RichText text) {
+    var out = RichText.empty;
+    void append(RichText text) {
       if (text.isEmpty) return;
       out = out.insert(out.length, text);
     }
 
     ChatCopiedMessage? previous;
     for (final message in kept) {
-      if (previous != null) append(model.RichText.plain(separator));
+      if (previous != null) append(RichText.plain(separator));
       if (kept.length > 1) {
-        append(model.RichText.plain(header(message, previous: previous)));
+        append(RichText.plain(header(message, previous: previous)));
       }
       append(ChatBodyMarkdown.decode(message.markdown));
       previous = message;

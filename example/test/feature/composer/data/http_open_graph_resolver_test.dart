@@ -3,6 +3,7 @@
 /// reported.
 library;
 
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_link_preview.dart'
     show ChatLinkPreviewOp;
 import 'package:chat_scroll_view_example/src/feature/composer/data/http_open_graph_resolver.dart';
@@ -65,7 +66,10 @@ Future<LinkPreviewState> _ended(LinkPreviewRequest request) async {
 void main() {
   LinkPreviewResolverContract.run(
     () async => LinkPreviewResolverHarness(
-      resolver: HttpOpenGraphResolver(client: _client(), chatId: 'chat-1'),
+      resolver: HttpOpenGraphResolver(
+        client: _client(),
+        chatId: const ChatId('chat-1'),
+      ),
       withPage: [_withPage],
       withoutPage: [_plain, _empty],
       settle: pumpEventQueue,
@@ -114,7 +118,10 @@ void main() {
   test('tries the candidates in order and reports a failed fetch by its host '
       'only', () async {
     final diagnostics = RecordingDiagnostics.install();
-    final resolver = HttpOpenGraphResolver(client: _client(), chatId: 'c-9');
+    final resolver = HttpOpenGraphResolver(
+      client: _client(),
+      chatId: const ChatId('c-9'),
+    );
 
     final state = await _ended(resolver.resolve([_broken, _withPage]));
 

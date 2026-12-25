@@ -12,11 +12,13 @@ import 'package:chat_outbox/chat_outbox.dart' show ChatAction, EditTarget;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_commands_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/sync_source_supabase.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,15 +30,15 @@ import '../support/fake_backend_server.dart';
 typedef _Rig = ({
   AccountCommands commands,
   SyncSource source,
-  CachedChatId group,
-  CachedChatId other,
-  CachedChatId direct,
+  ChatId group,
+  ChatId other,
+  ChatId direct,
   void Function({required bool reachable}) reach,
 });
 
 Future<_Rig> _fake() async {
   final server = DemoChatServer(peerDelay: Duration.zero);
-  DemoSyncChat chat(String id, ChatKind kind, {UserId? peer}) => DemoSyncChat(
+  DemoSyncChat chat(ChatId id, ChatKind kind, {UserId? peer}) => DemoSyncChat(
     id: id,
     title: id,
     kind: kind,
@@ -47,12 +49,12 @@ Future<_Rig> _fake() async {
   final log = await DemoUpdateLog.load(
     server: server,
     chats: [
-      chat('team', ChatKind.group),
-      chat('club', ChatKind.group),
-      chat('ada', ChatKind.direct, peer: const UserId(7)),
+      chat(const ChatId('team'), ChatKind.group),
+      chat(const ChatId('club'), ChatKind.group),
+      chat(const ChatId('ada'), ChatKind.direct, peer: const UserId(7)),
     ],
-    user: 'Me',
     latency: Duration.zero,
+    self: AccountSession$Fake.me,
   );
   addTearDown(() {
     log.dispose();
@@ -68,9 +70,9 @@ Future<_Rig> _fake() async {
       contactLatency: Duration.zero,
     ),
     source: log,
-    group: const CachedChatId('team'),
-    other: const CachedChatId('club'),
-    direct: const CachedChatId('ada'),
+    group: const ChatId('team'),
+    other: const ChatId('club'),
+    direct: const ChatId('ada'),
     reach: ({required bool reachable}) => up = reachable,
   );
 }
@@ -86,9 +88,9 @@ Future<_Rig> _supabase() async {
   return (
     commands: AccountCommands$Supabase(server),
     source: source,
-    group: const CachedChatId('backend.1'),
-    other: const CachedChatId('backend.2'),
-    direct: const CachedChatId('backend.3'),
+    group: const ChatId('backend.1'),
+    other: const ChatId('backend.2'),
+    direct: const ChatId('backend.3'),
     reach: ({required bool reachable}) => server.reachable = reachable,
   );
 }
@@ -110,7 +112,7 @@ void main() {
     final rig = await _fake();
     rig.reach(reachable: false);
     expect(
-      await rig.commands.draft(rig.group.value, const RichText.plain('Hi')),
+      await rig.commands.draft(rig.group, const RichText.plain('Hi')),
       _done,
     );
     final [group] = await rig.source.chatsById([rig.group]);
@@ -122,7 +124,7 @@ void main() {
     final rig = await _supabase();
     rig.reach(reachable: false);
     expect(
-      await rig.commands.draft(rig.group.value, const RichText.plain('Hi')),
+      await rig.commands.draft(rig.group, const RichText.plain('Hi')),
       _unreachable,
     );
   });
@@ -149,7 +151,7 @@ void main() {
       server.refuse['pin_chat'] = 'pinned_limit';
       expect(
         await commands.chatState(
-          'backend.1',
+          const ChatId('backend.1'),
           const ChatAction.pinChat(pinned: true),
         ),
         const AccountCommandOutcome.refused('pinned_limit'),
@@ -159,12 +161,18 @@ void main() {
     test('a read mark is the server\'s own call; a chat of another source is '
         'not taken', () async {
       expect(
-        await commands.chatState('backend.1', const ChatAction.readMark(9)),
+        await commands.chatState(
+          const ChatId('backend.1'),
+          const ChatAction.readMark(9),
+        ),
         _done,
       );
       _expectLast(server, 'read_history', {'p_chat_id': 1, 'p_max_id': 9});
       expect(
-        commands.chatState('ada', const ChatAction.markUnread(unread: true)),
+        commands.chatState(
+          const ChatId('ada'),
+          const ChatAction.markUnread(unread: true),
+        ),
         isNull,
       );
     });
@@ -176,7 +184,7 @@ void main() {
         (const ChatMute.off(), null),
       ];
       for (final (mute, seconds) in rows) {
-        commands.chatState('backend.1', ChatAction.mute(mute));
+        commands.chatState(const ChatId('backend.1'), ChatAction.mute(mute));
         _expectLast(server, 'update_chat_settings', {
           'p_chat_id': 1,
           'p_settings': {'muted_until': seconds},
@@ -191,8 +199,8 @@ void main() {
         title: 'Work',
         kinds: ChatFilterKinds.groups | ChatFilterKinds.bots,
         excludeRead: true,
-        always: const [CachedChatId('backend.1'), CachedChatId('ada')],
-        pinned: const [CachedChatId('backend.2')],
+        always: const [ChatId('backend.1'), ChatId('ada')],
+        pinned: const [ChatId('backend.2')],
       );
       expect(await commands.filter(ChatFilterWrite.save(work)), _done);
       expect(server.calls.last.$1, 'save_chat_filter');
@@ -224,18 +232,14 @@ void main() {
           },
         ),
         (
-          const ChatFilterWrite.pin(
-            _filter,
-            CachedChatId('backend.3'),
-            pinned: true,
-          ),
+          const ChatFilterWrite.pin(_filter, ChatId('backend.3'), pinned: true),
           'pin_in_filter',
           {'p_filter': 4, 'p_chat_id': 3, 'p_pinned': true},
         ),
         (
           const ChatFilterWrite.pinnedOrder(_filter, [
-            CachedChatId('backend.3'),
-            CachedChatId('backend.1'),
+            ChatId('backend.3'),
+            ChatId('backend.1'),
           ]),
           'reorder_filter_pinned',
           {
@@ -259,16 +263,12 @@ void main() {
         );
         expect(
           await commands.filter(
-            const ChatFilterWrite.pin(
-              _filter,
-              CachedChatId('ada'),
-              pinned: true,
-            ),
+            const ChatFilterWrite.pin(_filter, ChatId('ada'), pinned: true),
           ),
           foreign,
         );
         expect(
-          await commands.draft('ada', const RichText.plain('Hi')),
+          await commands.draft(const ChatId('ada'), const RichText.plain('Hi')),
           foreign,
         );
         expect(server.calls.length, before);
@@ -290,10 +290,10 @@ void _contract(Future<_Rig> Function() make) {
   late _Rig rig;
   setUp(() async => rig = await make());
 
-  Future<ChatSummary?> chatOf(CachedChatId id) async =>
+  Future<ChatSummary?> chatOf(ChatId id) async =>
       (await rig.source.chatsById([id])).firstOrNull;
-  Future<AccountCommandOutcome?> act(CachedChatId chat, ChatAction action) =>
-      rig.commands.chatState(chat.value, action) ?? Future.value();
+  Future<AccountCommandOutcome?> act(ChatId chat, ChatAction action) =>
+      rig.commands.chatState(chat, action) ?? Future.value();
 
   test('a mark unread shows on the chat, and comes off', () async {
     expect(
@@ -333,11 +333,8 @@ void _contract(Future<_Rig> Function() make) {
     // A folder's order is logged under the folder's id, no chat's.
     expect(
       await rig.commands.chatState(
-        'pinned-order-0',
-        ChatAction.pinnedOrder(ChatFolder.main, [
-          rig.group.value,
-          rig.other.value,
-        ]),
+        const ChatId('pinned-order-0'),
+        ChatAction.pinnedOrder(ChatFolder.main, [rig.group, rig.other]),
       ),
       _done,
     );
@@ -366,7 +363,7 @@ void _contract(Future<_Rig> Function() make) {
   test('a message\'s own action is not the account\'s to take', () {
     expect(
       rig.commands.chatState(
-        rig.group.value,
+        rig.group,
         const ChatAction.delete(EditTarget.sent(3), forEveryone: true),
       ),
       isNull,
@@ -404,7 +401,7 @@ void _contract(Future<_Rig> Function() make) {
   });
 
   test('a draft shows on the chat; a blank one clears it', () async {
-    final id = rig.group.value;
+    final id = rig.group;
     expect(
       await rig.commands.draft(id, const RichText.plain('Half a thought')),
       _done,

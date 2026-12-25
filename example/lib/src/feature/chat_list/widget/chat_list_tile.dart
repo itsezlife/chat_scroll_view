@@ -1,7 +1,7 @@
-import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatAvatar;
-import 'package:content_model/content_model.dart' as model show ChatKind;
-import 'package:content_model/content_model.dart' show ChatSummary;
+import 'package:content_model/content_model.dart' show ChatKind, ChatSummary;
 import 'package:flutter/material.dart';
 
 /// One chat of a list without account sync: its avatar and title.
@@ -42,29 +42,29 @@ final class ChatListEntry {
   const ChatListEntry({
     required this.id,
     required this.title,
-    this.kind = ChatKind.standard,
+    this.kind = ChatDeliveryKind.standard,
   });
 
   /// The chat of [summary]; [saved] says it is the user's own saved chat,
   /// which a summary lists as a direct one.
   factory ChatListEntry.ofSummary(ChatSummary summary, {required bool saved}) =>
       ChatListEntry(
-        id: summary.chat.value,
+        id: ChatId.ofAccount(summary.chat),
         title: summary.title,
         kind: switch (summary.kind) {
-          _ when saved => ChatKind.savedMessages,
-          model.ChatKind.direct => ChatKind.privateChat,
-          model.ChatKind.group => ChatKind.group,
-          model.ChatKind.channel => ChatKind.channel,
+          _ when saved => ChatDeliveryKind.savedMessages,
+          ChatKind.direct => ChatDeliveryKind.privateChat,
+          ChatKind.group => ChatDeliveryKind.group,
+          ChatKind.channel => ChatDeliveryKind.channel,
         },
       );
 
   /// The chat's id, on its diagnostics events.
-  final String id;
+  final ChatId id;
 
   /// The chat's name.
   final String title;
 
   /// The class of the conversation the row opens.
-  final ChatKind kind;
+  final ChatDeliveryKind kind;
 }

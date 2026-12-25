@@ -1,7 +1,9 @@
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' as outbox show ChatId;
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:content_model/content_model.dart'
     show CachedChatId, MessageChangesSource;
@@ -23,14 +25,14 @@ final class ChatHistoryRemote$Fake implements ChatHistoryRemote {
     required int fromId,
     required int toId,
   }) async => [
-    for (final message in _server.history(chat.value))
+    for (final message in _server.history(ChatId.ofAccount(chat)))
       if (message.id >= fromId && message.id <= toId)
         DemoOutbox.rowOfServer(message),
   ];
 
   @override
   Future<int?> newestId(CachedChatId chat) async =>
-      _server.history(chat.value).lastOrNull?.id;
+      _server.history(ChatId.ofAccount(chat)).lastOrNull?.id;
 
   @override
   MessageChangesSource? get changes => null;
@@ -45,16 +47,17 @@ final class OutboxHistory$Fake implements OutboxHistory {
   final DemoChatServer _server;
 
   @override
-  Future<List<OutboxStoredMessage>> messagesOf(ChatId chatId) async => [
-    for (final message in _server.history('$chatId')) _stored(message),
+  Future<List<OutboxStoredMessage>> messagesOf(outbox.ChatId chatId) async => [
+    for (final message in _server.history(ChatId.ofOutbox(chatId)))
+      _stored(message),
   ];
 
   @override
   Future<List<OutboxStoredMessage>> messagesAt(
-    ChatId chatId,
+    outbox.ChatId chatId,
     Set<int> serverIds,
   ) async => [
-    for (final message in _server.history('$chatId'))
+    for (final message in _server.history(ChatId.ofOutbox(chatId)))
       if (serverIds.contains(message.id)) _stored(message),
   ];
 

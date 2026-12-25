@@ -1,3 +1,4 @@
+import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_documents.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
@@ -60,6 +61,7 @@ final class DemoMediaMessage {
     return UserChatMessage(
       id: id,
       sender: sender,
+      senderId: AccountSession$Fake.idOf(sender),
       createdAt: time,
       updatedAt: time,
       // Receive fallback — once, when the message model is made (ADR 017).

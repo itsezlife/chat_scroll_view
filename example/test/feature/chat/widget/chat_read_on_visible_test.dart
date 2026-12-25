@@ -12,6 +12,7 @@ import 'dart:async';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatListLocalChange$ReadUpTo, ChatListLocalSlot, ChatScrollView;
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
@@ -30,8 +31,8 @@ import '../../../support/test_dependencies.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const chatId = 'ada';
-  const chat = CachedChatId(chatId);
+  const chatId = ChatId('ada');
+  const chat = chatId;
   const posted = 30;
 
   late Dependencies dependencies;

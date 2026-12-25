@@ -63,6 +63,7 @@ void main() {
       await tester.pumpWidget(
         _box(
           child: DemoMessageBubble(
+            isOutgoing: false,
             message: _msg(sender: 'aliceR', content: 'hey, how are you?'),
           ),
         ),
@@ -78,6 +79,7 @@ void main() {
       await tester.pumpWidget(
         _box(
           child: DemoMessageBubble(
+            isOutgoing: true,
             message: _msg(
               sender: 'Hixie',
               content: 'sounds good — merging now',
@@ -183,6 +185,7 @@ void main() {
       await tester.pumpWidget(
         _box(
           child: DemoMessageBubble(
+            isOutgoing: false,
             message: _msg(sender: 'aliceR', content: 'one more thought…'),
             runLayout: const MessageRunLayout(
               isFirstInSenderRun: false,
