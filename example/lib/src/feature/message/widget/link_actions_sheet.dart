@@ -1,7 +1,7 @@
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_sheet.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/model/link_activation_labels.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/link_activation.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/link_activation_labels.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';

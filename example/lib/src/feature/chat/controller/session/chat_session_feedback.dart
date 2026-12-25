@@ -10,8 +10,8 @@ import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/android_clipboard_toast.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/model/link_activation_labels.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/link_activation.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/link_activation_labels.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/widget/chat_pack_sheets.dart';
 import 'package:content_model/content_model.dart'
     show AppliedEdit, LibraryLimits;
