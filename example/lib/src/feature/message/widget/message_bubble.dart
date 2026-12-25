@@ -6,6 +6,7 @@ import 'package:chat_scroll_view_example/src/feature/lab/controller/scroll_lab.d
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_tokens.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/demo_emoji_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/demo_markdown_theme.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/document_embed.dart';
@@ -16,6 +17,7 @@ import 'package:chat_scroll_view_example/src/feature/message/widget/failed_badge
 import 'package:chat_scroll_view_example/src/feature/message/widget/media_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_row_frame.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/row_entrance.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
@@ -114,13 +116,6 @@ bool _isOutgoing(String sender) => _teamMembers.contains(sender);
 /// Whether a message from [sender] is drawn as outgoing.
 bool isDemoOutgoing(String sender) => _isOutgoing(sender);
 
-/// The body text style of an outgoing or incoming bubble.
-TextStyle demoBubbleTextStyle({required bool outgoing}) => TextStyle(
-  color: outgoing ? _kOutgoingText : _kIncomingText,
-  fontSize: 15,
-  height: 1.35,
-);
-
 /// The markdown theme of an outgoing or incoming bubble body under
 /// [context]: one instance per app theme, side and text style, as the
 /// engine keeps a body's laid-out text only while its theme is the same
@@ -130,41 +125,19 @@ MarkdownThemeData demoBubbleMarkdownTheme(
   required bool outgoing,
   TextStyle? textStyle,
 }) {
-  final style = textStyle ?? demoBubbleTextStyle(outgoing: outgoing);
+  final bubble = MessageTokensScope.of(context).bubble(outgoing: outgoing);
+  final style = textStyle ?? bubble.bodyStyle;
   final base = MarkdownTheme.maybeOf(context) ?? demoDarkMarkdownTheme(context);
-  return (_bubbleThemes[base] ??= {})[(outgoing, style)] ??= base.copyWith(
+  return (_bubbleThemes[base] ??= {})[(
+    style,
+    bubble.link,
+    bubble.mention,
+  )] ??= base.copyWith(
     textStyle: style,
-    // On the outgoing bubble the blue of a link would vanish.
-    linkColor: outgoing ? const Color(0xFFBBDEFB) : null,
-    mentionColor: outgoing ? const Color(0xFFBBDEFB) : null,
+    linkColor: bubble.link,
+    mentionColor: bubble.mention,
   );
 }
-
-const List<Color> _senderColors = <Color>[
-  Color(0xFF42A5F5),
-  Color(0xFF66BB6A),
-  Color(0xFFEF5350),
-  Color(0xFFAB47BC),
-  Color(0xFFFF7043),
-  Color(0xFF26C6DA),
-  Color(0xFFFFCA28),
-  Color(0xFFEC407A),
-  Color(0xFF8D6E63),
-  Color(0xFF78909C),
-];
-
-Color _colorForSender(String sender) =>
-    _senderColors[sender.hashCode.abs() % _senderColors.length];
-
-// --- Palette --------------------------------------------------------------
-
-const Color _kOutgoingBg = Color(0xFF0B81F6);
-const Color _kOutgoingSelectedBg = Color(0xFF1D68B2);
-const Color _kIncomingBg = Color(0xFF2A2A2C);
-const Color _kIncomingSelectedBg = Color(0xFF2B5278);
-const Color _kOutgoingText = Color(0xFFFFFFFF);
-const Color _kIncomingText = Color(0xFFE6E7EB);
-const Color _kShimmer = Color(0xFF2C2C2E);
 
 // --- Bubble ---------------------------------------------------------------
 
@@ -296,6 +269,7 @@ class DemoMessageBubble extends StatelessWidget {
     final markdown = message.markdownBody;
     final outgoing = _isOutgoing(message.sender);
     final layout = _layoutOf(context);
+    final tokens = MessageTokensScope.of(context);
     final isFirstInRun = runLayout.isFirstInSenderRun;
     final isLastInRun = runLayout.isLastInSenderRun;
 
@@ -317,6 +291,7 @@ class DemoMessageBubble extends StatelessWidget {
           sender: isFirstInRun ? message.sender : null,
           edited: edited,
           layout: layout,
+          tokens: tokens,
           delivery: delivery,
           errorBadge: errorBadge,
         ),
@@ -348,6 +323,7 @@ class DemoMessageBubble extends StatelessWidget {
         isOutgoing: outgoing,
         runLayout: runLayout,
         theme: layout,
+        tokens: tokens,
         selection: selection,
         embedResolver: host?.embedResolver,
         scrollLab: host?.scrollLab ?? false,
@@ -393,7 +369,7 @@ class DemoMessageBubble extends StatelessWidget {
           ? MessageAvatar(
               sender: message.sender,
               size: layout.avatarSize,
-              color: _colorForSender(message.sender),
+              color: tokens.senderColor(message.sender),
               onTap: switch (onAvatarTap) {
                 final tap? => () => tap(message.sender),
                 null => null,
@@ -416,10 +392,12 @@ extension on DemoMessageBubble {
     required String? sender,
     required bool edited,
     required ChatMessageThemeData layout,
+    required MessageTokens tokens,
     required DemoDelivery? delivery,
     required DemoErrorBadgeStyle errorBadge,
   }) {
-    final textStyle = demoBubbleTextStyle(outgoing: outgoing);
+    final colors = tokens.bubble(outgoing: outgoing);
+    final textStyle = colors.bodyStyle;
     final body = markdown?.markdown ?? '';
     return DemoMediaBubble(
       messageId: message.id,
@@ -433,10 +411,8 @@ extension on DemoMessageBubble {
       createdAt: message.createdAt,
       edited: edited,
       isOutgoing: outgoing,
-      color: outgoing ? _kOutgoingBg : _kIncomingBg,
-      metaColor: outgoing
-          ? _kOutgoingText.withValues(alpha: 0.78)
-          : _kIncomingText.withValues(alpha: 0.55),
+      color: colors.fill,
+      metaColor: colors.meta,
       textStyle: textStyle,
       borderRadius: ChatBubbleMetrics.bubbleBorderRadius(
         theme: layout,
@@ -471,7 +447,7 @@ extension on DemoMessageBubble {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: ChromeTypography.of(context).copyWith(
-            color: _colorForSender(name),
+            color: tokens.senderColor(name),
             fontWeight: FontWeight.w600,
             fontSize: 13,
             height: 1.15,
@@ -499,6 +475,7 @@ class _Bubble extends StatelessWidget {
     required this.isOutgoing,
     required this.runLayout,
     required this.theme,
+    required this.tokens,
     required this.scrollLab,
     this.markdown,
     this.selection,
@@ -547,6 +524,9 @@ class _Bubble extends StatelessWidget {
   /// Layout + bubble chrome tokens from [ChatScrollTheme.messageOf].
   final ChatMessageThemeData theme;
 
+  /// The colours and gaps the bubble is drawn with.
+  final MessageTokens tokens;
+
   /// When set, content is [_RegisteredChatMdBody]; otherwise plain [Text].
   final ChatSelectionController? selection;
 
@@ -562,17 +542,14 @@ class _Bubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = isOutgoing ? _kOutgoingBg : _kIncomingBg;
-    final metaColor = isOutgoing
-        ? _kOutgoingText.withValues(alpha: 0.78)
-        : _kIncomingText.withValues(alpha: 0.55);
+    final colors = tokens.bubble(outgoing: isOutgoing);
     final radius = ChatBubbleMetrics.bubbleBorderRadius(
       theme: theme,
       outgoing: isOutgoing,
       run: runLayout,
     );
     final padding = ChatBubbleMetrics.bubbleContentPadding(theme: theme);
-    final textStyle = demoBubbleTextStyle(outgoing: isOutgoing);
+    final textStyle = colors.bodyStyle;
     final body = switch ((selection, markdown)) {
       (final controller?, final md?) => _RegisteredChatMdBody(
         selection: controller,
@@ -611,8 +588,7 @@ class _Bubble extends StatelessWidget {
         messageId: messageId,
         shape: RoundedRectangleBorder(borderRadius: radius),
         child: _bubbleChrome(
-          bg: bg,
-          metaColor: metaColor,
+          colors: colors,
           radius: radius,
           padding: padding,
           body: body,
@@ -621,8 +597,7 @@ class _Bubble extends StatelessWidget {
         ),
       ),
       null => _bubbleChrome(
-        bg: bg,
-        metaColor: metaColor,
+        colors: colors,
         radius: radius,
         padding: padding,
         body: body,
@@ -633,8 +608,7 @@ class _Bubble extends StatelessWidget {
   }
 
   Widget _bubbleChrome({
-    required Color bg,
-    required Color metaColor,
+    required MessageBubbleTokens colors,
     required BorderRadiusGeometry radius,
     required EdgeInsetsGeometry padding,
     required Widget body,
@@ -644,19 +618,17 @@ class _Bubble extends StatelessWidget {
     contentIdentity: content,
     outgoing: isOutgoing,
     edited: edited,
-    color: bg,
-    selectedColor: isOutgoing ? _kOutgoingSelectedBg : _kIncomingSelectedBg,
+    color: colors.fill,
+    selectedColor: colors.selectedFill,
     borderRadius: radius,
     padding: padding,
-    spacing: 8,
-    boxShadow: const <BoxShadow>[
-      BoxShadow(color: Color(0x33000000), blurRadius: 4, offset: Offset(0, 1)),
-    ],
+    spacing: tokens.metaGap,
+    boxShadow: tokens.bubbleShadow,
     header: switch (sender) {
       final name? when name.isNotEmpty => Padding(
-        padding: const EdgeInsets.only(bottom: 3),
+        padding: EdgeInsets.only(bottom: tokens.senderGap),
         child: ChatTapHighlight(
-          color: _colorForSender(name),
+          color: tokens.senderColor(name),
           onTap: switch (onSenderTap) {
             final c? => () => c(name),
             null => null,
@@ -664,7 +636,7 @@ class _Bubble extends StatelessWidget {
           child: Text(
             name,
             style: TextStyle(
-              color: _colorForSender(name),
+              color: tokens.senderColor(name),
               fontWeight: FontWeight.w600,
               fontSize: 13,
               height: 1.15,
@@ -681,7 +653,7 @@ class _Bubble extends StatelessWidget {
       final time = ChatMessageTapBarrier(
         child: DemoDeliveryMeta(
           createdAt: createdAt,
-          color: metaColor,
+          color: colors.meta,
           delivery: delivery,
           edited: edited,
           editedOpacity: editedOpacity,
@@ -743,12 +715,13 @@ class _RegisteredChatMdBody extends StatefulWidget {
   State<_RegisteredChatMdBody> createState() => _RegisteredChatMdBodyState();
 }
 
-/// The bubble themes over each app theme, one per side and text style: the
+/// The bubble themes over each app theme, one per text style, link and
+/// mention colour (so one per side of each set of tokens): the
 /// engine keeps a body's laid-out text only while its theme is the same
 /// instance, and a theme made per build laid every rebuilt or returning
 /// bubble out again.
-final Expando<Map<(bool, TextStyle), MarkdownThemeData>> _bubbleThemes =
-    Expando<Map<(bool, TextStyle), MarkdownThemeData>>('demo bubble themes');
+final Expando<Map<(TextStyle, Color?, Color?), MarkdownThemeData>>
+_bubbleThemes = Expando('demo bubble themes');
 
 class _RegisteredChatMdBodyState extends State<_RegisteredChatMdBody> {
   Object? _token;
@@ -851,6 +824,7 @@ class DemoShimmerBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final layout = _layoutOf(context);
+    final tokens = MessageTokensScope.of(context).placeholder;
     return LayoutBuilder(
       builder: (context, constraints) => Align(
         alignment: layout.columnAlignment(
@@ -870,8 +844,8 @@ class DemoShimmerBubble extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: <Widget>[
                 DecoratedBox(
-                  decoration: const BoxDecoration(
-                    color: _kShimmer,
+                  decoration: BoxDecoration(
+                    color: tokens.skeleton,
                     shape: BoxShape.circle,
                   ),
                   child: SizedBox(
@@ -880,17 +854,15 @@ class DemoShimmerBubble extends StatelessWidget {
                   ),
                 ),
                 SizedBox(width: layout.avatarGap),
-                const DecoratedBox(
+                DecoratedBox(
                   decoration: BoxDecoration(
-                    color: _kShimmer,
-                    borderRadius: BorderRadius.only(
-                      topLeft: Radius.circular(4),
-                      topRight: Radius.circular(16),
-                      bottomLeft: Radius.circular(16),
-                      bottomRight: Radius.circular(16),
-                    ),
+                    color: tokens.skeleton,
+                    borderRadius: BorderRadius.circular(tokens.skeletonRadius)
+                        .copyWith(
+                          topLeft: Radius.circular(tokens.skeletonPinnedRadius),
+                        ),
                   ),
-                  child: SizedBox(width: 240, height: 52),
+                  child: const SizedBox(width: 240, height: 52),
                 ),
               ],
             ),
@@ -934,6 +906,7 @@ class DemoChunkErrorTile extends StatelessWidget {
         ? 'Failed to load messages $firstId–$lastId (attempt $attempt)'
         : 'Failed to load messages $firstId–$lastId';
     final layout = _layoutOf(context);
+    final tokens = MessageTokensScope.of(context).placeholder;
     return LayoutBuilder(
       builder: (context, constraints) => Align(
         alignment: Alignment.center,
@@ -950,33 +923,30 @@ class DemoChunkErrorTile extends StatelessWidget {
             ),
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: const Color(0xFF3A2A2A),
-                border: Border.all(color: const Color(0xFF6B3A3A)),
-                borderRadius: BorderRadius.circular(12),
+                color: tokens.errorFill,
+                border: Border.all(color: tokens.errorBorder),
+                borderRadius: BorderRadius.circular(tokens.errorRadius),
               ),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+                padding: tokens.errorPadding,
                 child: Row(
                   children: <Widget>[
-                    const Icon(
+                    Icon(
                       Icons.error_outline_rounded,
                       size: 20,
-                      color: Color(0xFFE57373),
+                      color: tokens.errorAccent,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         label,
-                        style: const TextStyle(
-                          color: Color(0xFFE6E7EB),
-                          fontSize: 13,
-                        ),
+                        style: TextStyle(color: tokens.errorText, fontSize: 13),
                       ),
                     ),
                     TextButton(
                       onPressed: onRetry,
                       style: TextButton.styleFrom(
-                        foregroundColor: const Color(0xFFE57373),
+                        foregroundColor: tokens.errorAccent,
                         visualDensity: VisualDensity.compact,
                       ),
                       child: const Text('Retry'),
@@ -1001,28 +971,31 @@ class DemoEmptyState extends StatelessWidget {
   const DemoEmptyState({super.key});
 
   @override
-  Widget build(BuildContext context) => const Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        Icon(Icons.forum_outlined, size: 48, color: Color(0xFF6E7280)),
-        SizedBox(height: 12),
-        Text(
-          'No messages yet',
-          style: TextStyle(
-            color: Color(0xFFE6E7EB),
-            fontSize: 16,
-            fontWeight: FontWeight.w500,
+  Widget build(BuildContext context) {
+    final tokens = MessageTokensScope.of(context).placeholder;
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(Icons.forum_outlined, size: 48, color: tokens.emptyIcon),
+          const SizedBox(height: 12),
+          Text(
+            'No messages yet',
+            style: TextStyle(
+              color: tokens.emptyTitle,
+              fontSize: 16,
+              fontWeight: FontWeight.w500,
+            ),
           ),
-        ),
-        SizedBox(height: 4),
-        Text(
-          'Start the conversation below.',
-          style: TextStyle(color: Color(0xFF8E94A2), fontSize: 13),
-        ),
-      ],
-    ),
-  );
+          const SizedBox(height: 4),
+          Text(
+            'Start the conversation below.',
+            style: TextStyle(color: tokens.emptyHint, fontSize: 13),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 // --- Initial loading skeleton --------------------------------------------
@@ -1036,23 +1009,25 @@ class DemoInitialSkeleton extends StatelessWidget {
   const DemoInitialSkeleton({super.key});
 
   @override
-  Widget build(BuildContext context) => const Column(
+  Widget build(BuildContext context) => Column(
     children: <Widget>[
-      SizedBox(height: 24),
-      DemoShimmerBubble(),
-      DemoShimmerBubble(),
-      DemoShimmerBubble(),
-      DemoShimmerBubble(),
-      SizedBox(height: 24),
+      const SizedBox(height: 24),
+      const DemoShimmerBubble(),
+      const DemoShimmerBubble(),
+      const DemoShimmerBubble(),
+      const DemoShimmerBubble(),
+      const SizedBox(height: 24),
       SizedBox(
         width: 22,
         height: 22,
         child: CircularProgressIndicator(
           strokeWidth: 2,
-          valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF8E94A2)),
+          valueColor: AlwaysStoppedAnimation<Color>(
+            MessageTokensScope.of(context).placeholder.spinner,
+          ),
         ),
       ),
-      SizedBox(height: 32),
+      const SizedBox(height: 32),
     ],
   );
 }

@@ -1,10 +1,13 @@
 import 'package:bulletins/bulletins.dart' show BulletinSurfaces;
 import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/common/theme/app_theme.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_surface_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/demo_media_loading_style.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/scroll_lab.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_tokens.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:flutter/material.dart' show Theme;
@@ -45,9 +48,13 @@ class _AppChromeState extends State<AppChrome> {
   // without a context shows.
   final BulletinSurfaces _surfaces = BulletinSurfaces();
 
+  static final MessageTokens _messageTokens = MessageTokens.fromPalette(
+    AppTheme.palette,
+  );
+
   @override
   Widget build(BuildContext context) => ChromeThemeScope(
-    palette: const ChromePalette.dark(),
+    palette: AppTheme.palette,
     // The selection menu is a Material card: it takes its fill, text and
     // divider from the app's colour scheme. The dark palette's separator is a
     // 12% black, which is invisible on a dark card.
@@ -99,7 +106,12 @@ class _AppChromeState extends State<AppChrome> {
                   child: ChromeInputClassScope(
                     child: ChatSurfaceBulletins.scope(
                       surfaces: _surfaces,
-                      child: ChromeTextRoot(child: widget.child),
+                      // The message rows' look: other tokens here restyle
+                      // them all, a scope of its own restyles one chat.
+                      child: MessageTokensScope(
+                        tokens: _messageTokens,
+                        child: ChromeTextRoot(child: widget.child),
+                      ),
                     ),
                   ),
                 ),

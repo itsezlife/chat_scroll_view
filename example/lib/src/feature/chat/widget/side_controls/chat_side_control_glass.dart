@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:chat_scroll_view_example/src/feature/chat/model/side_control_tokens.dart';
 import 'package:flutter/material.dart';
 
 /// Frosted circle with optional Y-flipped chevron (search-up).
@@ -72,7 +73,7 @@ class ChatSideControlGlass extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: glassColor.withValues(alpha: 0.72),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+            border: Border.all(color: SideControlTokens.edge),
           ),
           child: SizedBox(
             width: size,

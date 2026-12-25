@@ -1,13 +1,16 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_tokens.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ChromeInputClass, ChromeWidthClass;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:message_media/message_media.dart' show MessageMediaPlatform;
 
 /// Where a failed message's error badge goes.
 enum DemoErrorBadgePlacement {
@@ -27,8 +30,10 @@ enum DemoErrorBadgePlacement {
 /// | --- | --- | --- | --- |
 /// | badge | a 14 px red square, 1 px corners, white "!" | a 22 px red circle, white "!" | a 16 px red circle, white "!" |
 /// | where | in the time, in place of the checks | beside the bubble, 2 px off its trailing edge, level with its bottom | in the time |
-/// | red | `#DB3535` | `#FF3B30` (light), `#EB5545` (dark) | `#E53935` |
 /// | press area | 24 px | the badge | 24 px |
+///
+/// The red and the mark's colour are the message tokens'
+/// ([FailedBadgeTokens]), by [family].
 ///
 /// Every platform has a badge. A tap on it opens the message menu on a
 /// phone; a click on the desktop's opens nothing, and the message's menu is
@@ -40,12 +45,11 @@ final class DemoErrorBadgeStyle {
   /// A look of the given values.
   const DemoErrorBadgeStyle({
     required this.placement,
+    this.family = MessageMediaPlatform.android,
     this.size = 14,
     this.hitSize = 24,
     this.cornerRadius = 1,
     this.glyphSize = 12,
-    this.lightColor = const Color(0xFFDB3535),
-    this.darkColor = const Color(0xFFDB3535),
     this.gap = 0,
     this.opensMenu = true,
   });
@@ -58,12 +62,11 @@ final class DemoErrorBadgeStyle {
   const DemoErrorBadgeStyle.ios()
     : this(
         placement: DemoErrorBadgePlacement.besideBubble,
+        family: MessageMediaPlatform.ios,
         size: 22,
         hitSize: 22,
         cornerRadius: 11,
         glyphSize: 16,
-        lightColor: const Color(0xFFFF3B30),
-        darkColor: const Color(0xFFEB5545),
         gap: 2,
       );
 
@@ -71,10 +74,9 @@ final class DemoErrorBadgeStyle {
   const DemoErrorBadgeStyle.desktop()
     : this(
         placement: DemoErrorBadgePlacement.time,
+        family: MessageMediaPlatform.desktop,
         size: 16,
         cornerRadius: 8,
-        lightColor: const Color(0xFFE53935),
-        darkColor: const Color(0xFFE53935),
         opensMenu: false,
       );
 
@@ -98,6 +100,9 @@ final class DemoErrorBadgeStyle {
   /// Where the badge goes.
   final DemoErrorBadgePlacement placement;
 
+  /// Whose red the badge takes from the message tokens.
+  final MessageMediaPlatform family;
+
   /// The drawn badge's side.
   final double size;
 
@@ -112,12 +117,6 @@ final class DemoErrorBadgeStyle {
   /// The "!" glyph's size.
   final double glyphSize;
 
-  /// The badge's red in a light theme.
-  final Color lightColor;
-
-  /// The badge's red in a dark theme.
-  final Color darkColor;
-
   /// The space between the bubble and a badge [besideBubble].
   final double gap;
 
@@ -126,34 +125,26 @@ final class DemoErrorBadgeStyle {
   /// press does; this follows it for the look.
   final bool opensMenu;
 
-  /// The badge's red under [brightness].
-  Color color(Brightness brightness) => switch (brightness) {
-    Brightness.light => lightColor,
-    Brightness.dark => darkColor,
-  };
-
   @override
   bool operator ==(Object other) =>
       other is DemoErrorBadgeStyle &&
       other.placement == placement &&
+      other.family == family &&
       other.size == size &&
       other.hitSize == hitSize &&
       other.cornerRadius == cornerRadius &&
       other.glyphSize == glyphSize &&
-      other.lightColor == lightColor &&
-      other.darkColor == darkColor &&
       other.gap == gap &&
       other.opensMenu == opensMenu;
 
   @override
   int get hashCode => Object.hash(
     placement,
+    family,
     size,
     hitSize,
     cornerRadius,
     glyphSize,
-    lightColor,
-    darkColor,
     gap,
     opensMenu,
   );
@@ -528,7 +519,8 @@ class _DemoErrorBadgeState extends State<DemoErrorBadge>
   @override
   Widget build(BuildContext context) {
     final style = widget.style;
-    final red = style.color(Theme.of(context).brightness);
+    final tokens = MessageTokensScope.of(context).failed;
+    final red = tokens.fill.of(style.family);
     return Semantics(
       container: true,
       hint: DemoOutgoingStrings.retryHint,
@@ -561,7 +553,7 @@ class _DemoErrorBadgeState extends State<DemoErrorBadge>
                   child: Icon(
                     Icons.priority_high_rounded,
                     size: style.glyphSize,
-                    color: const Color(0xFFFFFFFF),
+                    color: tokens.mark,
                   ),
                 ),
               ),
