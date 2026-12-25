@@ -2585,6 +2585,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Чтобы переместить папку, удерживайте её за ручку. В том же порядке идут вкладки над списком чатов.';
 
   @override
+  String get foldersNotChanged =>
+      'Не удалось изменить папки. Попробуйте ещё раз.';
+
+  @override
   String get folderCreate => 'Создать папку';
 
   @override

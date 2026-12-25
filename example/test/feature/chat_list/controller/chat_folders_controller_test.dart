@@ -16,18 +16,7 @@ import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_folder
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-final class _Answering implements AccountCommands {
-  _Answering(this.outcome);
-
-  final AccountCommandOutcome outcome;
-
-  @override
-  Future<AccountCommandOutcome> filter(ChatFilterWrite write) async => outcome;
-
-  @override
-  Object? noSuchMethod(Invocation invocation) =>
-      throw UnsupportedError('Only the filters are written here');
-}
+import '../../../support/chat_list_rig.dart';
 
 ChatFilter _folder(int id) => ChatFilter(
   id: ChatFilterId(id),
@@ -36,6 +25,9 @@ ChatFilter _folder(int id) => ChatFilter(
 );
 
 void main() {
+  late ChatListFilterWrites writes;
+  final server = AccountCommands$Answering();
+
   (FakeChatListCommands, ChatFoldersController) make({
     List<int> folders = const [2, 3, 4],
     ChatListActionPolicy policy = const ChatListActionPolicy(),
@@ -49,6 +41,7 @@ void main() {
     final controller = ChatFoldersController(
       data: commands.data,
       commands: commands,
+      writes: writes = ChatListFilterWrites(server, commands.local),
     );
     addTearDown(controller.dispose);
     return (commands, controller);
@@ -104,15 +97,18 @@ void main() {
     AccountCommandOutcome.refused('forbidden'),
     AccountCommandOutcome.unreachable(),
   ]) {
-    test('a delete the server answers $outcome comes back', () async {
+    test('a delete the server answers $outcome comes back, and the state '
+        'names the answer', () async {
       final (commands, controller) = make();
+      server.outcome = outcome;
       await controller.delete(const ChatFilterId(3));
       expect(shown(controller), [2, 4]);
-      await ChatListFilterWrites(
-        _Answering(outcome),
-        commands.local,
-      ).write(commands.filterWrites.single);
+      await writes.write(commands.filterWrites.single);
       expect(shown(controller), [2, 3, 4]);
+      expect(
+        controller.state,
+        isA<ChatFoldersState$Failed>().having((s) => s.error, 'error', outcome),
+      );
     });
   }
 

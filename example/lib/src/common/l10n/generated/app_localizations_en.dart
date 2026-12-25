@@ -2625,6 +2625,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Hold a folder by its handle to move it. The order is the tabs\' order over the chat list.';
 
   @override
+  String get foldersNotChanged => 'Couldn\'t change the folders. Try again.';
+
+  @override
   String get folderCreate => 'Create folder';
 
   @override

@@ -9,7 +9,9 @@ import 'dart:async';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view/testing.dart';
+import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_filter_writes.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_folders_page.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
@@ -17,6 +19,7 @@ import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/chat_list_rig.dart';
 import '../../../support/test_l10n.dart';
 
 final _folder = ChatFilter(
@@ -27,6 +30,8 @@ final _folder = ChatFilter(
 
 void main() {
   late FakeChatListCommands commands;
+  late ChatListFilterWrites writes;
+  late AccountCommands$Answering server;
 
   Future<void> pumpPage(
     WidgetTester tester, {
@@ -38,6 +43,8 @@ void main() {
       policy: policy,
     );
     addTearDown(commands.fakeData.dispose);
+    server = AccountCommands$Answering();
+    writes = ChatListFilterWrites(server, commands.local);
     final navigator = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
       MaterialApp(
@@ -53,7 +60,11 @@ void main() {
     );
     unawaited(
       navigator.currentState!.push(
-        ChatFoldersPage.route(data: commands.data, commands: commands),
+        ChatFoldersPage.route(
+          data: commands.data,
+          commands: commands,
+          writes: writes,
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -113,6 +124,31 @@ void main() {
         of: find.byType(ChatFoldersPage),
         matching: find.textContaining(
           TestL10n.chrome.chatList.folders.folderLimit,
+          findRichText: true,
+        ),
+      ),
+      findsOneWidget,
+    );
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+  });
+
+  testWidgets('a folder the server did not take goes again, and the page '
+      'says so', (tester) async {
+    await pumpPage(tester);
+    server.outcome = const AccountCommandOutcome.unreachable();
+    entry(tester, ChatFoldersPage.createKey, 'preset-unread')();
+    await tester.pump();
+    expect(commands.data.filters.all, hasLength(2));
+
+    await writes.write(commands.filterWrites.single);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(commands.data.filters.all, [_folder]);
+    expect(
+      find.descendant(
+        of: find.byType(ChatFoldersPage),
+        matching: find.textContaining(
+          TestL10n.en.foldersNotChanged,
           findRichText: true,
         ),
       ),

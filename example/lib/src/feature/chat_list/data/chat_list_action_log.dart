@@ -47,8 +47,8 @@ final class ChatListActionLog {
       actions.put(ChatId.ofAccount(chat), actionOf(write));
 
   /// Takes [summary]'s unread mark off when the list shows one, as a chat
-  /// opened from outside the list does: at once on [local], then in the
-  /// log.
+  /// does that opens, from its row or from outside the list: at once on
+  /// [local], then in the log.
   void clearUnreadMark(ChatSummary summary, ChatListLocalChanges local) {
     final chat = summary.chat;
     // What the list shows: the user's unconfirmed change over the account's.

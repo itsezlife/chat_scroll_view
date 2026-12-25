@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
-import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_tile.dart';
+import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_entry.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/chat_open_requests.dart';
 import 'package:chat_ui/chat_ui.dart' show HeldOpen;
 import 'package:content_model/content_model.dart' show CachedChatId;
