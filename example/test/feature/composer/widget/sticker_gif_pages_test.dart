@@ -2,7 +2,7 @@
 /// tap on each does. They list real content only: the local sticker corpus
 /// and Giphy, never the bundled demo packs.
 ///
-/// **Seam:** the chat's `ChatInputSet` under the input harness with the app's
+/// **Seam:** the chat's `ComposerSession` under the input harness with the app's
 /// dependencies, the panel opened and a page selected by the shell, a cell
 /// tapped through its semantics; observed through what the chat is told to
 /// send, the recents and the panel.

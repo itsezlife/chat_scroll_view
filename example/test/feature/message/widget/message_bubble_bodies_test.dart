@@ -1,5 +1,5 @@
 /// The example's message widget through the real host path: a
-/// [DemoMessageBubble] in a [ChatScrollView], over a real asset cache with a
+/// [MessageBubble] in a [ChatScrollView], over a real asset cache with a
 /// fake producer, taps arbitrated by the viewport's selection pointer.
 ///
 /// The engine's own behaviour (hit kinds, spoiler reveal, the layouts) is
@@ -18,6 +18,7 @@ import 'package:chat_scroll_view_example/src/feature/message/model/message_body_
 import 'package:chat_scroll_view_example/src/feature/message/model/reference_media_sizes.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
@@ -81,7 +82,7 @@ void main() {
   late FakeAssetProducer producer;
   late ContentAssetScope scope;
   late ValueNotifier<LargeEmojiPolicy> policy;
-  late ChatBodyHost host;
+  late MessageBodyContext host;
   final interactions = <ChatSelectionInteraction>[];
 
   setUp(() {
@@ -89,7 +90,12 @@ void main() {
     producer = FakeAssetProducer();
     scope = ContentAssetScope.withMedia(producer: producer);
     policy = ValueNotifier(const LargeEmojiPolicy(enabled: true));
-    host = ChatBodyHost(assets: scope, policy: policy);
+    host = MessageBodyContext(
+      documents: BundledDocuments.document,
+      stickerFor: AnimatedEmojiPack.stickerFor,
+      assets: scope,
+      policy: policy,
+    );
     interactions.clear();
   });
   tearDown(() {
@@ -126,7 +132,7 @@ void main() {
     WidgetTester tester,
     ChatSelectionController selection,
     List<UserChatMessage> messages, {
-    ChatBodyHost? bodies,
+    MessageBodyContext? bodies,
     TextDirection direction = TextDirection.ltr,
   }) async {
     tester.view
@@ -152,12 +158,9 @@ void main() {
               controller: controller,
               selectionController: selection,
               messageBuilder: (context, id, message, status, runLayout) =>
-                  buildDemoMessage(
-                    context,
-                    id,
+                  MessageBubble.orSkeleton(
                     message,
-                    status,
-                    runLayout,
+                    runLayout: runLayout,
                     isOutgoing: false,
                     selection: selection,
                     host: bodies ?? host,
@@ -409,7 +412,9 @@ void main() {
         'its own proportion kept', (tester) async {
       const sticker = ContentKey.document('sticker');
       const gif = ContentKey.document('giphy:abc');
-      final own = ChatBodyHost(
+      final own = MessageBodyContext(
+        documents: BundledDocuments.document,
+        stickerFor: AnimatedEmojiPack.stickerFor,
         assets: scope,
         policy: policy,
         mediaSizes: const ReferenceMediaSizes.mobile(),

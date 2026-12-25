@@ -8,8 +8,10 @@ import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizat
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_tokens.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/demo_emoji_message.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/lottie_sticker_pack.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
@@ -27,7 +29,12 @@ void main() {
     final scope = ContentAssetScope.withMedia(producer: producer);
     final policy = ValueNotifier(const LargeEmojiPolicy(enabled: true));
     final selection = ChatSelectionController();
-    final host = ChatBodyHost(assets: scope, policy: policy);
+    final host = MessageBodyContext(
+      documents: BundledDocuments.document,
+      stickerFor: AnimatedEmojiPack.stickerFor,
+      assets: scope,
+      policy: policy,
+    );
     addTearDown(() {
       selection.dispose();
       policy.dispose();
@@ -49,7 +56,7 @@ void main() {
             MessageTokensScope(tokens: MessageTokens.dark, child: child!),
 
         home: Scaffold(
-          body: DemoEmojiMessage(
+          body: EmojiMessage(
             messageId: 1,
             emojiOnly: emojiOnly,
             selection: selection,

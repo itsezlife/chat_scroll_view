@@ -4,9 +4,9 @@
 /// time over the media and answers inside the media's own hit order; an
 /// item dropped by its cross leaves the bubble.
 ///
-/// **Seam:** `DemoMessageBubble` rows of a mounted `ChatScrollView` over a
+/// **Seam:** `MessageBubble` rows of a mounted `ChatScrollView` over a
 /// chat bound to a `AppOutbox` (fake transfers, the fake server), with a
-/// body host carrying a `ChatMediaHost`; observed through the widget tree
+/// body host carrying a `MessageMediaBinding`; observed through the widget tree
 /// and the selection facade's hit resolution.
 library;
 
@@ -23,15 +23,17 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/delivery_mark_motion.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/failed_badge.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/media_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/message_delivery_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/widget/delivery_mark_motion.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
@@ -100,14 +102,20 @@ void main() {
   }) async {
     bound = demo.chat(chat);
     await tester.runAsync(() => bound.bind(source).restore());
-    final media = ChatMediaHost(
+    final media = MessageMediaBinding(
       chatId: chat,
       resolver: FakeLinkPreviewResolver(),
       policy: policy,
       onOpenViewer: (context, request, items) => opened.add(request),
     );
     addTearDown(media.dispose);
-    final host = ChatBodyHost(assets: scope, policy: emoji, media: media);
+    final host = MessageBodyContext(
+      documents: BundledDocuments.document,
+      stickerFor: AnimatedEmojiPack.stickerFor,
+      assets: scope,
+      policy: emoji,
+      media: media,
+    );
     selection = ChatSelectionController(chatId: chat);
     final controller = ChatScrollController();
     addTearDown(selection.dispose);
@@ -135,7 +143,7 @@ void main() {
                 selectionController: selection,
                 messageBuilder: (context, id, message, status, runLayout) =>
                     switch (message) {
-                      final message? => DemoMessageBubble(
+                      final message? => MessageBubble(
                         isOutgoing: message.isFrom(AccountSession$Fake.me.id),
                         message: message,
                         selection: selection,
@@ -234,7 +242,7 @@ void main() {
           .sendState,
       MediaSendState.failed,
     );
-    final badge = find.byType(DemoErrorBadge);
+    final badge = find.byType(FailedBadge);
     expect(badge, findsOneWidget);
     final media = tester.getRect(find.byType(MessageMediaView));
     expect(media.contains(tester.getCenter(badge)), isTrue);
@@ -278,10 +286,10 @@ void main() {
       await settle(tester);
 
       expect(bound.binding.isFailedAt(sent.id), isTrue);
-      final badge = find.byType(DemoErrorBadge);
+      final badge = find.byType(FailedBadge);
       expect(badge, findsOneWidget);
       // The bubble's row: the bubble and the badge beside it.
-      final row = find.byType(DemoMediaBubble);
+      final row = find.byType(MediaBubble);
       final bubble = tester.getRect(
         find.descendant(
           of: row,

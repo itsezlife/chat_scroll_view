@@ -18,6 +18,9 @@ import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart'
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/address_link_preview_resolver.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/chat_outgoing_message.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/composer_actions.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/composer_chat.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/composer_link_previews.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_bottom_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -86,10 +89,14 @@ final class InputRig {
   final List<AppliedEdit> libraryEdits = <AppliedEdit>[];
 
   /// The set under test, once the first frame is built.
-  late ChatInputSet set;
+  late ComposerSession set;
 
   /// The screen's bulletins, mounted over the stack as the chat mounts its.
   late BulletinController bulletins;
+
+  late ChatId _chatId;
+  ChatDataSource? _chatMessages;
+  ComposerDrafts? _drafts;
 
   final GlobalKey _island = GlobalKey();
   final GlobalKey _space = GlobalKey();
@@ -103,7 +110,8 @@ final class InputRig {
   /// (none: everything allowed). The strip opens the draft options of
   /// [draftOptionsPolicy] (the platform's), drawing the live preview with
   /// [draftBubble] (none: the set's stand-in). [navigatorObservers] go on
-  /// the app's navigator (the app's keyboard observer, for one).
+  /// the app's navigator (the app's keyboard observer, for one). The chat
+  /// is [chatId] with [messages], its unsent text kept in [drafts].
   static Future<InputRig> pump(
     WidgetTester tester, {
     required Dependencies dependencies,
@@ -120,6 +128,9 @@ final class InputRig {
     DraftOptionsPolicy? draftOptionsPolicy,
     DraftOptionsBubbleBuilder? draftBubble,
     List<NavigatorObserver> navigatorObservers = const [],
+    ChatId chatId = const ChatId('rig-chat'),
+    ChatDataSource? messages,
+    ComposerDrafts? drafts,
   }) async {
     final rig =
         InputRig._(
@@ -132,7 +143,10 @@ final class InputRig {
           .._linkPreviewDismissal = linkPreviewDismissal
           .._capabilities = capabilities
           .._draftOptionsPolicy = draftOptionsPolicy
-          .._draftBubble = draftBubble;
+          .._draftBubble = draftBubble
+          .._chatId = chatId
+          .._chatMessages = messages
+          .._drafts = drafts;
     addTearDown(() async {
       rig.selection.dispose();
       await rig.keyboard.dispose();
@@ -227,7 +241,7 @@ class _Screen extends StatefulWidget {
 }
 
 class _ScreenState extends State<_Screen> {
-  ChatInputSet? _input;
+  ComposerSession? _input;
 
   late final BulletinController _bulletins = _rig.bulletins =
       BulletinController();
@@ -241,42 +255,50 @@ class _ScreenState extends State<_Screen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final input = _input ??= _rig.set = ChatInputSet(
-      dependencies: _rig.dependencies,
+    final input = _input ??= _rig.set = ComposerSession(
+      dependencies: _rig.dependencies.composer,
       view: View.of(context),
-      send: (message) async {
-        if (_rig._failSends?.call() ?? false) throw Exception('network');
-        _rig.sent.add(message.body);
-        _rig.messages.add(message);
-      },
-      edit: (id, body) async => _rig.edited.add('$id:$body'),
-      confirmClearRecents: (kind) async {
-        _rig.clearAsked.add(kind);
-        return _rig.clearAnswer?.future ?? Future.value(true);
-      },
-      onPastedMedia: (media) async {
-        _rig.pastedMedia.add(media);
-        return true;
-      },
-      onPackRequested: (id) {
-        _rig.packsAsked.add(id);
-        final sheet = Completer<void>();
-        _rig.packSheets.add(sheet);
-        return sheet.future;
-      },
-      onLibraryEdited: _rig.libraryEdits.add,
-      selection: _rig.selection,
       keyboard: _rig.keyboard,
       policy: widget.policy,
       messageLengthLimit: widget.messageLengthLimit,
-      chatId: const ChatId('rig-chat'),
-      linkPreviewResolver:
-          _rig._linkPreviewResolver ?? const AddressLinkPreviewResolver(),
-      linkPreviewDismissal: _rig._linkPreviewDismissal,
-      capabilities: _rig._capabilities,
-      draftOptionsPolicy: _rig._draftOptionsPolicy,
-      draftBubble: _rig._draftBubble,
-      draftOptionsClock: const _TestClock(),
+      chat: ComposerChat(
+        id: _rig._chatId,
+        messages: _rig._chatMessages,
+        drafts: _rig._drafts,
+        selection: _rig.selection,
+        capabilities: _rig._capabilities,
+      ),
+      actions: ComposerActions(
+        send: (message) async {
+          if (_rig._failSends?.call() ?? false) throw Exception('network');
+          _rig.sent.add(message.body);
+          _rig.messages.add(message);
+        },
+        edit: (id, body) async => _rig.edited.add('$id:$body'),
+        confirmClearRecents: (kind) async {
+          _rig.clearAsked.add(kind);
+          return _rig.clearAnswer?.future ?? Future.value(true);
+        },
+        sendPastedMedia: (media) async {
+          _rig.pastedMedia.add(media);
+          return true;
+        },
+        openPack: (id) {
+          _rig.packsAsked.add(id);
+          final sheet = Completer<void>();
+          _rig.packSheets.add(sheet);
+          return sheet.future;
+        },
+        libraryEdited: _rig.libraryEdits.add,
+      ),
+      linkPreviews: ComposerLinkPreviews(
+        resolver:
+            _rig._linkPreviewResolver ?? const AddressLinkPreviewResolver(),
+        dismissal: _rig._linkPreviewDismissal,
+        optionsPolicy: _rig._draftOptionsPolicy,
+        optionsBubble: _rig._draftBubble,
+        optionsClock: const _TestClock(),
+      ),
     );
     _obstruction ??= input.insets.bottomPadding.map(
       (bottom) => EdgeInsets.only(bottom: bottom),

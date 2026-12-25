@@ -53,7 +53,7 @@ void main() {
             child: Scaffold(
               body: Align(
                 alignment: Alignment.bottomCenter,
-                child: DemoMessageBubble(
+                child: MessageBubble(
                   isOutgoing: true,
                   message: source.getMessage(message.position)!,
                   selection: selection,
@@ -73,8 +73,8 @@ void main() {
     ) async {
       await pumpFailed(tester, direction);
 
-      final time = tester.getRect(find.byType(DemoMessageMeta));
-      final badge = tester.getRect(find.byType(DemoErrorBadge));
+      final time = tester.getRect(find.byType(MessageMeta));
+      final badge = tester.getRect(find.byType(FailedBadge));
       switch (direction) {
         case TextDirection.ltr:
           expect(badge.left, greaterThanOrEqualTo(time.right));

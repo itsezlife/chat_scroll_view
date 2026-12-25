@@ -4,6 +4,8 @@ import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_p
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/document_embed.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:flutter/material.dart';
@@ -41,11 +43,16 @@ void main() {
           body: Center(
             child: SizedBox(
               width: 400,
-              child: DemoMessageBubble(
+              child: MessageBubble(
                 isOutgoing: false,
                 message: message,
                 selection: ChatSelectionController(),
-                host: ChatBodyHost(assets: scope, policy: policy),
+                host: MessageBodyContext(
+                  documents: BundledDocuments.document,
+                  stickerFor: AnimatedEmojiPack.stickerFor,
+                  assets: scope,
+                  policy: policy,
+                ),
               ),
             ),
           ),
@@ -78,7 +85,7 @@ void main() {
         lessThanOrEqualTo(box.top),
         reason: body,
       );
-      final bubble = tester.getRect(find.byType(DemoMessageBubble));
+      final bubble = tester.getRect(find.byType(MessageBubble));
       expect(bubble.top, lessThanOrEqualTo(box.top));
       expect(bubble.bottom, greaterThanOrEqualTo(box.bottom));
     }

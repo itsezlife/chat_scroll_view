@@ -10,8 +10,11 @@ import 'package:bulletins/bulletins.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatSelectionPolicy;
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/composer_actions.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/composer_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
@@ -37,7 +40,6 @@ import '../../../support/disposal_watch.dart';
 import '../../../support/fake_soft_keyboard.dart';
 import '../../../support/input_harness.dart';
 import '../../../support/test_dependencies.dart';
-
 import '../../../support/test_l10n.dart';
 
 const _thumbsUp = '\u{1F44D}';
@@ -1989,12 +1991,15 @@ void main() {
 
         // The last thing the set does is read the soft keyboard.
         expect(
-          () => ChatInputSet(
-            dependencies: dependencies,
+          () => ComposerSession(
+            dependencies: dependencies.composer,
             view: tester.view,
-            send: (_) async {},
-            edit: (_, _) async {},
-            confirmClearRecents: (_) async => false,
+            chat: const ComposerChat(id: ChatId('chat')),
+            actions: ComposerActions(
+              send: (_) async {},
+              edit: (_, _) async {},
+              confirmClearRecents: (_) async => false,
+            ),
             keyboard: _BrokenKeyboard(),
             policy: _mobile,
           ),

@@ -1,11 +1,13 @@
 import 'dart:ui';
 
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/showcase_bodies.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/chat_document.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/document_embed.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/demo_documents.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier;
@@ -178,8 +180,8 @@ void main() {
   group('the demo\'s documents', () {
     test('are bundled, so a preview draws from bytes already here, and '
         'the SVG one is a vector image', () {
-      final diagram = DemoDocuments.document('diagram')!;
-      final notes = DemoDocuments.document('notes')!;
+      final diagram = BundledDocuments.document('diagram')!;
+      final notes = BundledDocuments.document('notes')!;
 
       expect(BundledPacks.of(diagram.key)?.assetPath, isNotNull);
       expect(
@@ -187,7 +189,7 @@ void main() {
         MediaForm.vectorImage,
       );
       expect(SvgDocumentPreview.isSvg(name: notes.name), isFalse);
-      expect(DemoDocuments.document('missing'), isNull);
+      expect(BundledDocuments.document('missing'), isNull);
     });
 
     test('the showcase sends them as rows', () {
@@ -202,7 +204,9 @@ void main() {
       'picture, from the bundle, with nothing downloaded', (tester) async {
     final dependencies = (await tester.runAsync(createTestDependencies))!;
     addTearDown(dependencies.dispose);
-    final host = ChatBodyHost(
+    final host = MessageBodyContext(
+      documents: BundledDocuments.document,
+      stickerFor: AnimatedEmojiPack.stickerFor,
       assets: dependencies.assets,
       policy: ValueNotifier(const LargeEmojiPolicy(enabled: true)),
     );

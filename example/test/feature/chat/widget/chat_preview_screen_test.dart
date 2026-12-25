@@ -23,7 +23,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_top_fade.d
 import 'package:chat_scroll_view_example/src/feature/chat/widget/scroll_to_bottom_button.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/demo_markdown_theme.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_markdown_theme.dart';
 import 'package:chat_ui/chat_ui.dart'
     show ChatPreviewController, ChatPreviewScope;
 import 'package:chrome_foundation/chrome_foundation.dart'
@@ -58,7 +58,7 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) => AppChrome(
             dependencies: dependencies,
-            child: DemoMarkdownTheme(child: DemoChatTheme(child: child!)),
+            child: MessageMarkdownTheme(child: DemoChatTheme(child: child!)),
           ),
           home: ChatPreviewScope(
             controller: preview,

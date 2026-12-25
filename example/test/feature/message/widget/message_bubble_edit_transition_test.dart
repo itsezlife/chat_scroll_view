@@ -9,7 +9,7 @@ Widget _meta({required bool edited, required double editedOpacity}) =>
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
         body: Center(
-          child: DemoMessageMeta(
+          child: MessageMeta(
             createdAt: DateTime.utc(2024, 1, 1, 12),
             color: Colors.white70,
             delivery: null,
@@ -23,30 +23,28 @@ Widget _meta({required bool edited, required double editedOpacity}) =>
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('DemoMessageMeta shows edited when opacity > 0', (tester) async {
+  testWidgets('MessageMeta shows edited when opacity > 0', (tester) async {
     final semantics = tester.ensureSemantics();
     await tester.pumpWidget(_meta(edited: true, editedOpacity: 1));
-    final time = DemoMessageMeta.formatTime(DateTime.utc(2024, 1, 1, 12));
+    final time = MessageMeta.formatTime(DateTime.utc(2024, 1, 1, 12));
     expect(find.bySemanticsLabel('edited $time'), findsOneWidget);
     semantics.dispose();
   });
 
-  testWidgets('DemoMessageMeta reserves edited width at opacity 0', (
-    tester,
-  ) async {
+  testWidgets('MessageMeta reserves edited width at opacity 0', (tester) async {
     final semantics = tester.ensureSemantics();
     await tester.pumpWidget(_meta(edited: true, editedOpacity: 1));
-    final shown = tester.getSize(find.byType(DemoMessageMeta));
+    final shown = tester.getSize(find.byType(MessageMeta));
 
     await tester.pumpWidget(_meta(edited: true, editedOpacity: 0));
     // Width stays reserved while the label fades; unseen, it is not read.
-    expect(tester.getSize(find.byType(DemoMessageMeta)), shown);
-    final time = DemoMessageMeta.formatTime(DateTime.utc(2024, 1, 1, 12));
+    expect(tester.getSize(find.byType(MessageMeta)), shown);
+    final time = MessageMeta.formatTime(DateTime.utc(2024, 1, 1, 12));
     expect(find.bySemanticsLabel(time), findsOneWidget);
 
     await tester.pumpWidget(_meta(edited: false, editedOpacity: 0));
     expect(
-      tester.getSize(find.byType(DemoMessageMeta)).width,
+      tester.getSize(find.byType(MessageMeta)).width,
       lessThan(shown.width),
     );
     semantics.dispose();

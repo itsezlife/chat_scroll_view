@@ -9,6 +9,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_seeds.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/mention_directory_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/notify_settings_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/presence_source_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
@@ -16,6 +17,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart'
     show BundledMessages;
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/push_devices.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:content_model/content_model.dart';
@@ -185,6 +187,9 @@ final class AccountBackend$Fake implements AccountBackend {
 
   @override
   final AccountChats chats;
+
+  @override
+  MentionDirectory get mentions => const MentionDirectory$Fake();
 
   bool _$disposed = false;
 

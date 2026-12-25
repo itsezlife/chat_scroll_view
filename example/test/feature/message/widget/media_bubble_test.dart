@@ -1,8 +1,8 @@
 /// The demo's media messages in a chat list: their items and cards render
 /// through the message media bubble, and a tap on each reaches the host.
 ///
-/// **Seam:** `DemoMessageBubble` rows of a mounted `ChatScrollView` whose
-/// body host carries a `ChatMediaHost` with recording callbacks, over a
+/// **Seam:** `MessageBubble` rows of a mounted `ChatScrollView` whose
+/// body host carries a `MessageMediaBinding` with recording callbacks, over a
 /// `ContentAssetScope` with a `FakeAssetProducer`; a received preview
 /// without a page is looked up through a `FakeLinkPreviewResolver`.
 library;
@@ -19,6 +19,8 @@ import 'package:chat_scroll_view_example/src/feature/message/model/message_media
 import 'package:chat_scroll_view_example/src/feature/message/widget/media_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/demo_photos.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
@@ -77,7 +79,7 @@ void main() {
     addTearDown(state.dispose);
   });
 
-  Future<ChatMediaHost> pump(
+  Future<MessageMediaBinding> pump(
     WidgetTester tester,
     List<DemoMediaMessage> messages, {
     String sender = 'Alice',
@@ -85,7 +87,7 @@ void main() {
     MessageMediaPolicy policy = const MessageMediaPolicy.android(),
     double width = 420,
   }) async {
-    final media = ChatMediaHost(
+    final media = MessageMediaBinding(
       chatId: const ChatId('chat-1'),
       resolver: resolver,
       policy: policy,
@@ -93,7 +95,13 @@ void main() {
       onLinkPreview: (id, part, page) => cards.add((id, part)),
     );
     addTearDown(media.dispose);
-    final host = ChatBodyHost(assets: scope, policy: emoji, media: media);
+    final host = MessageBodyContext(
+      documents: BundledDocuments.document,
+      stickerFor: AnimatedEmojiPack.stickerFor,
+      assets: scope,
+      policy: emoji,
+      media: media,
+    );
     final selection = ChatSelectionController(chatId: 'chat-1');
     final controller = ChatScrollController()..jumpTo(messages.length - 1);
     final source = _Source([
@@ -126,7 +134,7 @@ void main() {
                 selectionController: selection,
                 messageBuilder: (context, id, message, status, runLayout) =>
                     switch (message) {
-                      final message? => DemoMessageBubble(
+                      final message? => MessageBubble(
                         isOutgoing:
                             message.sender == 'gnprice' ||
                             message.sender == 'Hixie',
@@ -166,7 +174,7 @@ void main() {
       ),
     ]);
 
-    expect(find.byType(DemoMediaBubble), findsOneWidget);
+    expect(find.byType(MediaBubble), findsOneWidget);
     expect(find.byType(MessageMediaBubbleLayout), findsOneWidget);
     for (final id in ['0.0', '0.1', '0.2']) {
       expect(cellOf(id), findsOneWidget, reason: id);
@@ -206,7 +214,7 @@ void main() {
         .widget<FadeTransition>(
           find
               .ancestor(
-                of: find.byType(DemoMessageMeta),
+                of: find.byType(MessageMeta),
                 matching: find.byType(FadeTransition),
               )
               .first,
@@ -334,7 +342,7 @@ void main() {
         isLastInSenderRun: false,
       ),
     );
-    final bubble = tester.widget<DemoMediaBubble>(find.byType(DemoMediaBubble));
+    final bubble = tester.widget<MediaBubble>(find.byType(MediaBubble));
     expect(bubble.isOutgoing, isTrue);
     final outline = bubble.borderRadius;
     // The bubble's group pins its right corners (the sender's side).
@@ -373,7 +381,7 @@ void main() {
     await pump(tester, [
       const DemoMediaMessage(parts: [file]),
     ], sender: 'gnprice');
-    final bubble = tester.widget<DemoMediaBubble>(find.byType(DemoMediaBubble));
+    final bubble = tester.widget<MediaBubble>(find.byType(MediaBubble));
     expect(bubble.isOutgoing, isTrue);
     expect(discOf('0.0').color, bubble.textStyle.color);
     expect(discOf('0.0').iconColor, bubble.color);
@@ -419,7 +427,7 @@ void main() {
         final bubble = tester.getRect(
           find
               .descendant(
-                of: find.byType(DemoMediaBubble),
+                of: find.byType(MediaBubble),
                 matching: find.byType(DecoratedBox),
               )
               .first,

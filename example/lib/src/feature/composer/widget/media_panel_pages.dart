@@ -1,14 +1,14 @@
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/giphy_client.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:panel_pages/panel_pages.dart';
 import 'package:panel_shell/panel_shell.dart';
 
-/// The GIF page and the stickers page of the panel, wired to the app's
-/// [Dependencies]: the one place that says how this host composes
+/// The GIF page and the stickers page of the panel, over what the panel
+/// lists: the one place that says how this host composes
 /// `panel_pages`' [GifPage] and [StickersPage].
 ///
-/// Both list what the dependencies publish (the recent ones, then the local
+/// Both list what [MediaPanelContent] publishes (the recent ones, then the local
 /// sticker corpus or Giphy's clips) and draw through the app's asset cache, so a clip or sticker plays
 /// by the same pause policies as the chat's. A tap reports a pick, which the
 /// chat's input set turns into a sent message.
@@ -36,8 +36,8 @@ abstract final class MediaPanelPages {
   /// search and shows Giphy's attribution; without, it declares nothing: no
   /// search, no strip, no actions, so the bottom bar shows the type tabs
   /// alone over it.
-  static PanelPage gif({required Dependencies dependencies}) {
-    final search = dependencies.gifSearch;
+  static PanelPage gif({required MediaPanelContent content}) {
+    final search = content.gifSearch;
     return PanelPage(
       id: gifId,
       tab: const PanelTab(icon: ChromeIconId.gif, labelKey: gifId),
@@ -46,33 +46,31 @@ abstract final class MediaPanelPages {
           : GifPage.searchCapabilities,
       builder: (context, host) => GifPage(
         host: host,
-        source: dependencies.gifPageSource,
-        assets: dependencies.assets,
+        source: content.gifs,
+        assets: content.assets,
         searchSource: search,
-        searchSuggestions: dependencies.gifSuggestions,
-        attribution: dependencies.giphy == null
-            ? null
-            : GiphyClient.attribution,
-        previews: dependencies.previews,
+        searchSuggestions: content.gifSuggestions,
+        attribution: search == null ? null : GiphyClient.attribution,
+        previews: content.previews,
       ),
     );
   }
 
   /// The stickers [PanelPage]: a strip of packs over the catalogue.
-  static PanelPage stickers({required Dependencies dependencies}) => PanelPage(
+  static PanelPage stickers({required MediaPanelContent content}) => PanelPage(
     id: stickersId,
     tab: const PanelTab(icon: ChromeIconId.stickers, labelKey: stickersId),
     capabilities: StickersPagePolicy.pageCapabilities,
     builder: (context, host) {
       // The same controller the page obtains.
-      dependencies.mediaTrace.followCatalog(
+      content.trace.followCatalog(
         () => host.controllers.obtain(host.pageId, CatalogPageController.new),
       );
       return StickersPage(
         host: host,
-        source: dependencies.stickerPageSource,
-        assets: dependencies.assets,
-        previews: dependencies.previews,
+        source: content.stickers,
+        assets: content.assets,
+        previews: content.previews,
       );
     },
   );

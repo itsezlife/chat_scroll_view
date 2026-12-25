@@ -6,15 +6,16 @@ import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizat
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_dialogs.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_viewer_stage.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/widget/pasted_media_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_view.dart'
     show JournalFilter;
 import 'package:chat_scroll_view_example/src/feature/diagnostics/widget/diagnostics_page.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_save_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/widget/save_progress_dialog.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/link_actions_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/widget/source_lost_prompt.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/widget/chat_confirm_box.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/widget/chat_pack_sheets.dart';
@@ -116,7 +117,7 @@ final class ChatSurfaces$Screen implements ChatSurfaces {
   @override
   Future<bool> confirmPastedMedia(List<PastedMedia> media) async =>
       switch (_context()) {
-        final context? => await showPastedMediaSheet(context, media),
+        final context? => await PastedMediaSheet.show(context, media),
         null => false,
       };
 
@@ -132,7 +133,7 @@ final class ChatSurfaces$Screen implements ChatSurfaces {
     if (_context() case final context?) {
       await ChatPackSheets.open(
         context,
-        dependencies: _dependencies,
+        content: _dependencies.panel.packs,
         bulletins: bulletins,
         pack: pack,
         kind: kind,
@@ -153,7 +154,7 @@ final class ChatSurfaces$Screen implements ChatSurfaces {
     if (_context() case final context?) {
       await ChatPackSheets.openEmojiPacks(
         context,
-        dependencies: _dependencies,
+        content: _dependencies.panel.packs,
         bulletins: bulletins,
         packs: packs,
         onPick: onPick,
@@ -171,7 +172,7 @@ final class ChatSurfaces$Screen implements ChatSurfaces {
   }) {
     if (_context() case final context?) {
       unawaited(
-        showLinkActionsSheet(
+        LinkActionsSheet.show(
           context,
           title: title,
           url: url,

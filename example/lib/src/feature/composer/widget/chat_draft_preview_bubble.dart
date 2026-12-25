@@ -20,7 +20,7 @@ import 'package:flutter/gestures.dart' show PointerHoverEvent;
 import 'package:flutter/widgets.dart';
 
 /// The draft options' live preview: the draft drawn as the chat draws a
-/// message it sent, by the chat's own bubble ([DemoMessageBubble]) over the
+/// message it sent, by the chat's own bubble ([MessageBubble]) over the
 /// chat's [bodies], so the card follows the chat's media policy and an
 /// option change moves on its media transition.
 ///
@@ -52,7 +52,7 @@ class ChatDraftPreviewBubble extends StatefulWidget {
   final DraftOptionsPreview preview;
 
   /// The chat's message bodies and media.
-  final ChatBodyHost bodies;
+  final MessageBodyContext bodies;
 
   /// Who the draft is drawn as sent by.
   final String sender;
@@ -199,7 +199,7 @@ class _ChatDraftPreviewBubbleState extends State<ChatDraftPreviewBubble> {
         child: IgnorePointer(
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
-            child: DemoMessageBubble(
+            child: MessageBubble(
               message: _message(),
               isOutgoing: true,
               selection: _selection,

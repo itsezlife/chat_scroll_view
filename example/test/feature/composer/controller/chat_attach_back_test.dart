@@ -80,7 +80,7 @@ void main() {
     addTearDown(panel.pop);
 
     final attach = ChatAttach(
-      dependencies: dependencies,
+      dependencies: dependencies.attach,
       composer: composer,
       l10n: () => TestL10n.en,
       bulletins: BulletinSurfaces()..register(bulletins),

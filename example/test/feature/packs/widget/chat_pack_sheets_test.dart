@@ -306,7 +306,7 @@ void main() {
 
       ChatPackSheets.open(
         home,
-        dependencies: dependencies,
+        content: dependencies.panel.packs,
         bulletins: bulletins,
         pack: pack,
         kind: PackKind.emoji,
@@ -343,7 +343,7 @@ void main() {
 
       ChatPackSheets.open(
         home,
-        dependencies: dependencies,
+        content: dependencies.panel.packs,
         bulletins: bulletins,
         pack: pack,
         kind: PackKind.emoji,
@@ -395,7 +395,7 @@ void main() {
       var closed = false;
       ChatPackSheets.open(
         home,
-        dependencies: dependencies,
+        content: dependencies.panel.packs,
         bulletins: bulletins,
         pack: pack,
         kind: PackKind.emoji,
@@ -434,7 +434,7 @@ void main() {
       var closed = false;
       ChatPackSheets.open(
         home,
-        dependencies: dependencies,
+        content: dependencies.panel.packs,
         bulletins: bulletins,
         pack: pack,
         kind: PackKind.emoji,
@@ -483,7 +483,7 @@ void main() {
 
       ChatPackSheets.open(
         home,
-        dependencies: dependencies,
+        content: dependencies.panel.packs,
         bulletins: bulletins,
         pack: pack,
         kind: PackKind.emoji,
@@ -512,7 +512,7 @@ void main() {
 
       ChatPackSheets.open(
         home,
-        dependencies: dependencies,
+        content: dependencies.panel.packs,
         bulletins: bulletins,
         pack: pack,
         kind: PackKind.emoji,
@@ -542,7 +542,7 @@ void main() {
 
       ChatPackSheets.open(
         home,
-        dependencies: dependencies,
+        content: dependencies.panel.packs,
         bulletins: bulletins,
         pack: pack,
         kind: PackKind.stickers,
@@ -568,7 +568,7 @@ void main() {
 
       ChatPackSheets.open(
         home,
-        dependencies: dependencies,
+        content: dependencies.panel.packs,
         bulletins: bulletins,
         pack: pack,
         kind: PackKind.emoji,
@@ -589,7 +589,7 @@ void main() {
 
       ChatPackSheets.openEmojiPacks(
         home,
-        dependencies: dependencies,
+        content: dependencies.panel.packs,
         bulletins: bulletins,
         packs: packs,
         platform: const AppPlatformPolicy.android(),
@@ -611,7 +611,7 @@ void main() {
 
       ChatPackSheets.open(
         home,
-        dependencies: dependencies,
+        content: dependencies.panel.packs,
         bulletins: bulletins,
         pack: AnimatedEmojiPack.packId,
         kind: PackKind.emoji,
@@ -631,7 +631,7 @@ void main() {
 
       ChatPackSheets.open(
         home,
-        dependencies: dependencies,
+        content: dependencies.panel.packs,
         bulletins: bulletins,
         pack: AnimatedEmojiPack.packId,
         kind: PackKind.emoji,
@@ -673,7 +673,7 @@ void main() {
 
       ChatPackSheets.open(
         home,
-        dependencies: dependencies,
+        content: dependencies.panel.packs,
         bulletins: bulletins,
         pack: AnimatedEmojiPack.packId,
         kind: PackKind.emoji,
@@ -699,7 +699,7 @@ void main() {
 
       ChatPackSheets.open(
         home,
-        dependencies: dependencies,
+        content: dependencies.panel.packs,
         bulletins: bulletins,
         pack: AnimatedEmojiPack.packId,
         kind: PackKind.emoji,
@@ -797,7 +797,7 @@ void main() {
 
       ChatPackSheets.open(
         home,
-        dependencies: dependencies,
+        content: dependencies.panel.packs,
         bulletins: bulletins,
         pack: const PackId('nope'),
         kind: PackKind.stickers,

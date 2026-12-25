@@ -189,7 +189,7 @@ class _ChatLayoutState extends State<_ChatLayout> {
     super.didChangeDependencies();
     _session = ChatScope.of(context);
     // The scope gave the composer the window: the panel may stand elsewhere
-    // for a new one ([ChatInputSet.panelInKeyboardPlace]), so the layout
+    // for a new one ([ComposerSession.panelInKeyboardPlace]), so the layout
     // follows the window too.
     MediaQuery.sizeOf(context);
     MediaQuery.viewPaddingOf(context);
@@ -209,7 +209,7 @@ class _ChatLayoutState extends State<_ChatLayout> {
     super.dispose();
   }
 
-  ChatInputSet get _input => _session.composer.input;
+  ComposerSession get _input => _session.composer.input;
 
   ChatSelectionController get _selection => _session.viewport.selection;
 
@@ -262,12 +262,9 @@ class _ChatLayoutState extends State<_ChatLayout> {
     valueListenable: _previewing,
     builder: (context, previewing, row) =>
         IgnorePointer(ignoring: previewing, child: row),
-    child: buildDemoMessage(
-      context,
-      id,
+    child: MessageBubble.orSkeleton(
       message,
-      status,
-      runLayout,
+      runLayout: runLayout,
       isOutgoing: message != null && _session.messages.isSelf(message),
       selection: _selection,
       host: _session.bodies.host,
@@ -286,19 +283,18 @@ class _ChatLayoutState extends State<_ChatLayout> {
   Widget _buildChunkError(
     BuildContext context,
     ChatChunkErrorDetails details,
-  ) => DemoChunkErrorTile(
+  ) => ChunkErrorTile(
     firstId: details.firstId,
     lastId: details.lastId,
     attempt: details.attempt,
     onRetry: details.retry,
   );
 
-  Widget _buildEmpty(BuildContext context) => const DemoEmptyState();
+  Widget _buildEmpty(BuildContext context) => const ChatEmptyState();
 
   Widget _buildUnreadSeparator(BuildContext context) => const UnreadSeparator();
 
-  Widget _buildInitialSkeleton(BuildContext context) =>
-      const DemoInitialSkeleton();
+  Widget _buildInitialSkeleton(BuildContext context) => const ChatSkeleton();
 
   @override
   Widget build(BuildContext context) {
@@ -537,7 +533,7 @@ class _ChatLayoutState extends State<_ChatLayout> {
                             reverse: true,
                             preserveExternalFocus: true,
                             // A fresh outgoing row appears as its platform does.
-                            child: DemoRowAppearanceScope(
+                            child: RowEntranceScope(
                               atBottom: () =>
                                   _session.viewport.scroll.isAtTail.value,
                               // The list alone, under the bars: the part a

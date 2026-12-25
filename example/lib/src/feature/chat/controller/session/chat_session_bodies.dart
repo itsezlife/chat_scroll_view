@@ -11,7 +11,6 @@ import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_p
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/document_embed.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/demo_documents.dart';
 import 'package:chat_ui/chat_ui.dart'
     show EmojiInteractionBatch, EmojiInteractionBatcher, EmojiInteractionSink;
 import 'package:content_model/content_model.dart' show ContentKey;
@@ -63,7 +62,7 @@ final class ChatSession$Bodies {
       EmojiInteractionBatcher(_EmojiInteractionSink$NotBuilt(feedback)),
       (interactions) => interactions.dispose(),
     );
-    host = ChatBodyHost(
+    host = MessageBodyContext(
       assets: dependencies.assets,
       policy: emojiPolicy,
       describe: dependencies.describe,
@@ -71,8 +70,10 @@ final class ChatSession$Bodies {
       downloadContext: kind.downloadContext,
       stages: _$stages,
       documents: (id) =>
-          DemoDocuments.document(id) ?? dependencies.sentDocuments.document(id),
+          dependencies.backend.chats.documentOf(id) ??
+          dependencies.sentDocuments.document(id),
       documentStyle: _$documentStyle,
+      stickerFor: AnimatedEmojiPack.stickerFor,
       media: media.host,
       plainText: dependencies.tuning.plainText,
       trace: dependencies.mediaTrace,
@@ -87,7 +88,7 @@ final class ChatSession$Bodies {
   final ChatSession$Rights _rights;
 
   /// What the message bodies take from the chat.
-  late final ChatBodyHost host;
+  late final MessageBodyContext host;
 
   // How the chat's embeds draw an outline preview and its document rows are
   // set: told, as the bodies paint on a canvas with no context to resolve

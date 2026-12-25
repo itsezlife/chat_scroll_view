@@ -8,7 +8,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_mes
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/showcase_bodies.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/demo_documents.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/lottie_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/static_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/video_sticker_pack.dart';
@@ -98,7 +98,7 @@ void main() {
       // Between the text bodies and the documents at the end.
       final emoji = messages.sublist(
         10,
-        messages.length - DemoDocuments.all.length,
+        messages.length - BundledDocuments.all.length,
       );
       expect(
         [for (final message in emoji) message.emojiOnly?.items.length],
@@ -118,14 +118,14 @@ void main() {
 
     test('ends with each demo document, sent as a document row', () {
       final documents = messages.skip(
-        messages.length - DemoDocuments.all.length,
+        messages.length - BundledDocuments.all.length,
       );
 
       expect(
         [for (final message in documents) message.content],
         [
-          for (final document in DemoDocuments.all)
-            ChatBodyMarkdown.received(DemoDocuments.bodyOf(document.id)),
+          for (final document in BundledDocuments.all)
+            ChatBodyMarkdown.received(BundledDocuments.bodyOf(document.id)),
         ],
       );
       expect(documents.every((message) => message.emojiOnly == null), isTrue);

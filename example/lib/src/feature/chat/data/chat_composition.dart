@@ -5,7 +5,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/data/chat_center_band_
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_history.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_opening.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_repository.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/data/chat_draft_store.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:content_model/content_model.dart'
     show MessageCache, MessageCatchUp, SyncEngine;
@@ -19,7 +19,7 @@ abstract final class ChatComposition {
     required MessageCache cache,
     required AppOutbox outbox,
     required ChatCenterBandStore centerBands,
-    required ChatDraftStore drafts,
+    required DraftStore drafts,
     required AccountSync? sync,
   }) => ChatRepository$Account(
     opening: opening(
@@ -67,7 +67,7 @@ abstract final class ChatComposition {
     required AccountSession session,
     required AppOutbox outbox,
     required ChatCenterBandStore centerBands,
-    required ChatDraftStore drafts,
+    required DraftStore drafts,
     required AccountSync? sync,
   }) => ChatOpening(
     outbox: outbox,

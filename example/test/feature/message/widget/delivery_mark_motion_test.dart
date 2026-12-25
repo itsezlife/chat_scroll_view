@@ -7,17 +7,17 @@
 ///
 /// **Seam:** a `DeliveryMeta` pumped with one delivery and then
 /// another, on the test's fake clock; observed through the `DeliveryMarkMotion`
-/// its `DemoMessageMeta` paints from (the transition and the clock's turns)
+/// its `MessageMeta` paints from (the transition and the clock's turns)
 /// and through the policy's values.
 library;
 
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/delivery_mark_motion.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/row_entrance.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/widget/delivery_mark_motion.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,7 +37,7 @@ void main() {
       home: MediaQuery(
         data: MediaQueryData(disableAnimations: reduceMotion),
         child: Center(
-          child: DemoRowEntering(
+          child: RowEntering(
             entering: entering,
             child: DeliveryMeta(
               createdAt: at,
@@ -52,7 +52,7 @@ void main() {
   );
 
   DeliveryMarkMotion motionOf(WidgetTester tester) =>
-      tester.widget<DemoMessageMeta>(find.byType(DemoMessageMeta)).motion!;
+      tester.widget<MessageMeta>(find.byType(MessageMeta)).motion!;
 
   group('policy', () {
     test('Android: a 150 ms cross-fade from half size, a 220 ms slide', () {

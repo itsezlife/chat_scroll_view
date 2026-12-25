@@ -1,4 +1,4 @@
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart' show Collection;
 import 'package:emoji_data/emoji_data.dart';
@@ -6,7 +6,7 @@ import 'package:glyph_atlas/glyph_atlas.dart';
 import 'package:panel_pages/panel_pages.dart';
 import 'package:panel_shell/panel_shell.dart';
 
-/// The emoji page of the panel, wired to the app's [Dependencies]: the one
+/// The emoji page of the panel, over what the panel lists: the one
 /// place that says how this host composes `panel_pages`' [EmojiPage].
 ///
 /// The chat's input set and the on-device acceptance harness both mount this
@@ -21,7 +21,7 @@ abstract final class EmojiPanelPage {
   /// whether to spread its first frame over several (the panel grows into a
   /// free slot) or mount it at once (it replaces what is on screen).
   static PanelPage of({
-    required Dependencies dependencies,
+    required EmojiPanelContent content,
     required BakeFrameSource frames,
     required bool Function() deferChrome,
   }) => PanelPage(
@@ -31,12 +31,12 @@ abstract final class EmojiPanelPage {
     builder: (context, host) => EmojiPage(
       host: host,
       // The catalogue, then the pack of animated emoji after its categories.
-      source: dependencies.emojiPageSource,
-      searchSource: dependencies.emojiSearch,
-      preferences: dependencies.preferences,
-      entryOf: dependencies.emojiSource.entryOf,
-      assets: dependencies.assets,
-      previews: dependencies.previews,
+      source: content.collections,
+      searchSource: content.search,
+      preferences: content.preferences,
+      entryOf: content.emoji.entryOf,
+      assets: content.assets,
+      previews: content.previews,
       atlasHostFactory:
           ({
             required devicePixelRatio,
@@ -54,24 +54,24 @@ abstract final class EmojiPanelPage {
             // of the app scrolls: a strip or a page composed during a sticker
             // scroll took that scroll's frames (ADR 022, glyph bake holds).
             glyphsShown: shown,
-            scrolling: dependencies.scrolling,
-            memoryPressure: dependencies.memoryPressure,
-            persistence: switch (dependencies.glyphCache) {
+            scrolling: content.scrolling,
+            memoryPressure: content.memoryPressure,
+            persistence: switch (content.glyphCache) {
               final cache? => GlyphAtlasPersistence(
                 cache: cache,
-                artVersion: dependencies.glyphArtVersion,
+                artVersion: content.glyphArtVersion,
                 devicePixelRatio: devicePixelRatio,
               ),
               null => null,
             },
-            observer: dependencies.glyphBakeObserver,
+            observer: content.glyphBakeObserver,
           ),
       // The unfiltered plan: a glyph the probe hides stays planned, so a
       // verdict never re-bakes a page (ADR 006).
       planner: (collections) => planGlyphs(
         collections,
-        catalog: dependencies.catalog,
-        emojiSource: dependencies.emojiSource,
+        catalog: content.catalog,
+        emojiSource: content.emoji,
       ),
       deferChrome: deferChrome(),
     ),

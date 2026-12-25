@@ -2,6 +2,7 @@ import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/chat_document.dart';
 import 'package:content_model/content_model.dart'
     show CachedChatId, ChatSummary;
 
@@ -25,6 +26,10 @@ final class AccountChats$Supabase implements AccountChats {
   // The server has no saved chat yet.
   @override
   bool isSaved(CachedChatId chat) => false;
+
+  // A message of the server carries its files as media, none by an id.
+  @override
+  ChatDocument? documentOf(String id) => null;
 
   /// The longest file the server takes: 2000 MB.
   static const int fileSizeLimit = 2000 * 1024 * 1024;

@@ -1,14 +1,17 @@
 /// The composer's unsent text surviving a chat being left and opened again.
 ///
-/// Drives the real [ChatInputSet] over an in-memory [KeyValueStore]; leaving
+/// Drives the real [ComposerSession] over an in-memory [KeyValueStore]; leaving
 /// a chat is the screen being replaced, opening it is a new rig over the same
 /// storage.
 library;
 
+import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatDataSource;
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_link_preview.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/data/chat_draft_store.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store_stored.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/composer_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:content_model/content_model.dart';
@@ -27,9 +30,22 @@ const _debounce = Duration(seconds: 1);
 late FakeKeyValueStore _storage;
 late Dependencies _services;
 
-Future<InputRig> _open(WidgetTester tester) async {
-  final rig = await InputRig.pump(tester, dependencies: _services);
-  await rig.set.bindDrafts(_services.drafts, _chat);
+Future<InputRig> _open(
+  WidgetTester tester, {
+  ChatId chat = _chat,
+  ChatDataSource? messages,
+}) async {
+  final rig = await InputRig.pump(
+    tester,
+    dependencies: _services,
+    chatId: chat,
+    messages: messages,
+    // As a chat opens: its draft is read before its composer is made.
+    drafts: ComposerDrafts(
+      store: _services.drafts,
+      saved: await _services.drafts.read(chat),
+    ),
+  );
   await tester.pump();
   return rig;
 }
@@ -43,10 +59,10 @@ Future<void> _leave(WidgetTester tester) async {
 // The drafts' records: the boot writes others (the shipped packs' seed).
 Map<String, StoredValue> _drafts() => {
   for (final MapEntry(:key, :value) in _storage.entries.entries)
-    if (key.startsWith('${ChatDraftStore.namespace}:')) key: value,
+    if (key.startsWith('${DraftStore$Stored.namespace}:')) key: value,
 };
 
-Future<ComposerDraft?> _stored() => ChatDraftStore(_storage).read(_chat);
+Future<ComposerDraft?> _stored() => DraftStore$Stored(_storage).read(_chat);
 
 RichText get _loud =>
     RichText('make it loud', const [Entity(8, 4, EntityKind.bold)]);
@@ -202,10 +218,9 @@ void main() {
     testWidgets('the message being edited deleted ends the edit, empties the '
         'composer and leaves no edit draft', (tester) async {
       await boot(tester);
-      final rig = await _open(tester);
       final messages = GeneratedChatDataSource(messageCount: 40);
       addTearDown(messages.dispose);
-      rig.set.bindMessages(messages);
+      final rig = await _open(tester, messages: messages);
       rig.set.beginEdit(17, 'make it **loud**');
       await tester.pump(_debounce);
 
@@ -221,21 +236,19 @@ void main() {
       expect(_drafts(), isEmpty);
     });
 
-    testWidgets('text typed before the stored draft was read wins over it', (
-      tester,
-    ) async {
+    testWidgets('a restored draft is there from the first frame, and is not '
+        'written back unchanged', (tester) async {
       await boot(tester);
-      await ChatDraftStore(
+      await DraftStore$Stored(
         _storage,
       ).write(_chat, const ComposerDraft(markdown: 'old'));
-      final rig = await InputRig.pump(tester, dependencies: _services);
-      rig.set.composer.insertText('new');
+      final written = _storage.writeCount;
 
-      await rig.set.bindDrafts(_services.drafts, _chat);
+      final rig = await _open(tester);
+      expect(rig.set.composer.text.text, 'old');
       await tester.pump(_debounce);
 
-      expect(rig.set.composer.text.text, 'new');
-      expect(await _stored(), const ComposerDraft(markdown: 'new'));
+      expect(_storage.writeCount, written);
     });
 
     testWidgets('a store that fails does not break the composer', (
@@ -259,9 +272,7 @@ void main() {
       rig.set.composer.insertText('for chat one');
       await _leave(tester);
 
-      final other = await InputRig.pump(tester, dependencies: _services);
-      await other.set.bindDrafts(_services.drafts, const ChatId('comments'));
-      await tester.pump();
+      final other = await _open(tester, chat: const ChatId('comments'));
 
       expect(other.set.composer.text.text, isEmpty);
     });

@@ -4,50 +4,53 @@ import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
 
-/// Asks for a link's URL in the shape of a "Create Link" dialog: one URL
-/// field, prefilled and selected, and a Paste
-/// chip over the field while it holds nothing worth keeping.
-///
-/// Completes with the trimmed URL, or null when the user cancelled or left the
-/// field blank.
-///
-/// - [currentUrl] is the target of the link being edited; the field starts
-///   with it and the title says "edit". Without it the field starts with the
-///   clipboard's text ([clipboardText], selected, so typing replaces it) or
-///   with `http://`.
-/// - [clipboardText] is read once, before the dialog opens: the field's first
-///   frame already holds what it will hold. A clipboard that fails reads as
-///   empty, and the dialog still opens.
-Future<String?> showLinkUrlDialog(
-  BuildContext context, {
-  required Future<String?> Function() clipboardText,
-  String? currentUrl,
-}) async {
-  final clipboard = await _readClipboard(clipboardText);
-  if (!context.mounted) return null;
-  return ChromeAlert.open<String>(
-    context,
-    barrierLabel: ChromeStringsScope.of(context).panel.cancelAction,
-    builder: (context) =>
-        _LinkUrlDialog(currentUrl: currentUrl, clipboard: clipboard),
-  );
-}
-
-Future<String?> _readClipboard(Future<String?> Function() read) async {
-  try {
-    final text = await read();
-    return text == null || text.trim().isEmpty ? null : text;
-  } on Object catch (error, stackTrace) {
-    // No clipboard is no Paste chip, not a dialog that never opens.
-    FlutterError.reportError(
-      FlutterErrorDetails(
-        exception: error,
-        stack: stackTrace,
-        library: 'chat_scroll_view_example',
-        context: ErrorDescription('while reading the clipboard for a link'),
-      ),
+/// The dialog a composer asks for a link's URL with.
+abstract final class LinkUrlDialog {
+  /// Asks for a link's URL in the shape of a "Create Link" dialog: one URL
+  /// field, prefilled and selected, and a Paste
+  /// chip over the field while it holds nothing worth keeping.
+  ///
+  /// Completes with the trimmed URL, or null when the user cancelled or left the
+  /// field blank.
+  ///
+  /// - [currentUrl] is the target of the link being edited; the field starts
+  ///   with it and the title says "edit". Without it the field starts with the
+  ///   clipboard's text ([clipboardText], selected, so typing replaces it) or
+  ///   with `http://`.
+  /// - [clipboardText] is read once, before the dialog opens: the field's first
+  ///   frame already holds what it will hold. A clipboard that fails reads as
+  ///   empty, and the dialog still opens.
+  static Future<String?> show(
+    BuildContext context, {
+    required Future<String?> Function() clipboardText,
+    String? currentUrl,
+  }) async {
+    final clipboard = await _readClipboard(clipboardText);
+    if (!context.mounted) return null;
+    return ChromeAlert.open<String>(
+      context,
+      barrierLabel: ChromeStringsScope.of(context).panel.cancelAction,
+      builder: (context) =>
+          _LinkUrlDialog(currentUrl: currentUrl, clipboard: clipboard),
     );
-    return null;
+  }
+
+  static Future<String?> _readClipboard(Future<String?> Function() read) async {
+    try {
+      final text = await read();
+      return text == null || text.trim().isEmpty ? null : text;
+    } on Object catch (error, stackTrace) {
+      // No clipboard is no Paste chip, not a dialog that never opens.
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stackTrace,
+          library: 'chat_scroll_view_example',
+          context: ErrorDescription('while reading the clipboard for a link'),
+        ),
+      );
+      return null;
+    }
   }
 }
 

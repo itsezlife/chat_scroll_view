@@ -54,7 +54,7 @@ final class RealChatHost implements PerfHost {
       ),
     );
     final deadline = DateTime.now().add(const Duration(seconds: 30));
-    while (find.byType(DemoMessageBubble).evaluate().isEmpty) {
+    while (find.byType(MessageBubble).evaluate().isEmpty) {
       if (DateTime.now().isAfter(deadline)) {
         fail('chat screen showed no message within 30 s');
       }

@@ -1,19 +1,11 @@
 import 'dart:async';
-import 'dart:developer' as dev;
 import 'dart:ui' show FlutterView;
 
 import 'package:attach_sheet/attach_sheet.dart' show AttachLog;
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
-    show
-        ChatDataSource,
-        ChatMutation,
-        ChatPreImeBackClaim,
-        ChatSelectionController,
-        RemoveBatchMutation;
-import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
-import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+    show ChatMutation, ChatPreImeBackClaim, RemoveBatchMutation;
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_panel_availability.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_viewport_insets.dart';
@@ -27,19 +19,22 @@ import 'package:chat_scroll_view_example/src/feature/composer/controller/compose
 import 'package:chat_scroll_view_example/src/feature/composer/controller/ime_sample_feed.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/panel_playback_hold.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/panel_texture_warmer.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/data/address_link_preview_resolver.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/data/chat_directory.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/data/chat_draft_store.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/chat_outgoing_message.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/composer_actions.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/composer_chat.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/composer_dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/composer_link_previews.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_panel_tokens.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/emoji_panel_page.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/link_url_dialog.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/media_panel_pages.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_editability.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
@@ -50,17 +45,6 @@ import 'package:listen/listen.dart' as listen;
 import 'package:message_media/message_media.dart' show MessageMediaPolicy;
 import 'package:panel_presentation/panel_presentation.dart';
 import 'package:panel_shell/panel_shell.dart';
-
-/// What the screen does with what the input set produces: a message's body
-/// and, from the composer, its link preview fields.
-typedef ChatBodySender = Future<void> Function(ChatOutgoingMessage message);
-
-/// Saves the edited [body] of message [id].
-typedef ChatBodyEditor = Future<void> Function(int id, String body);
-
-/// Asks the user whether to clear the recent content of [kind]; true when
-/// they agreed.
-typedef ClearRecentsConfirm = Future<bool> Function(SemanticKind kind);
 
 /// The message being edited: what the composer's header names.
 @immutable
@@ -99,7 +83,7 @@ final class ChatEditTarget {
 }
 
 /// The per-chat controller set: everything one chat screen creates, wires to
-/// the app's [Dependencies] and disposes with the screen.
+/// the app's [ComposerDependencies] and disposes with the screen.
 ///
 /// | Created here | Role |
 /// | --- | --- |
@@ -110,7 +94,7 @@ final class ChatEditTarget {
 /// | [insets] | the aggregation into what the viewport reserves |
 ///
 /// The creator disposes: [dispose] frees all of the above in the reverse of
-/// the order they were made, and leaves [Dependencies] as it found it. The
+/// the order they were made, and leaves [ComposerDependencies] as it found it. The
 /// shell disposes the page controllers it holds, among them the glyph atlas
 /// host of the emoji page.
 ///
@@ -120,11 +104,12 @@ final class ChatEditTarget {
 ///   inline content reference in the composer and one `RecentsStore.record`;
 ///   a picked sticker is sent and put first in the content library's recent
 ///   stickers, a picked GIF sent and saved (ADR 044); backspace edits the
-///   composer; clearing recents asks [confirmClearRecents] first. What a pack
+///   composer; clearing recents asks [ComposerActions.confirmClearRecents]
+///   first. What a pack
 ///   sheet picks comes back through [pickContent], and what its preview
 ///   copies through [copyContent].
 /// - **Pasted media.** An image or file pasted into the composer, or an
-///   image a keyboard inserts, goes to `onPastedMedia` to send, and no text
+///   image a keyboard inserts, goes to [ComposerActions.sendPastedMedia] to send, and no text
 ///   goes in; when it is not sent, the text that came with it does.
 /// - **Menu actions.** A right-click menu of the recents asks for a copy
 ///   (the emoji's text goes to the clipboard) and for one emoji to be
@@ -137,9 +122,10 @@ final class ChatEditTarget {
 ///   resolve, detects URLs, names and tags, and encodes ([submit]); an edit
 ///   loads with the detected entities stripped ([beginEdit]); a text over
 ///   [messageLengthLimit] is refused, never cut. An edit whose message is
-///   deleted ends, its text with it ([bindMessages]).
-/// - **Drafts.** [bindDrafts] restores the chat's unsent text, edit mode
-///   included, and keeps it saved while the user types.
+///   deleted ends, its text with it ([ComposerChat.messages]).
+/// - **Drafts.** The set is made with the chat's unsent text in it
+///   ([ComposerChat.drafts]), edit mode included, and keeps it saved while
+///   the user types.
 /// - **Soft keyboard.** While a keyboard-replacement panel is on screen the
 ///   composer declares no soft keyboard; every other time it does. A raised
 ///   keyboard is asked to lower when the panel takes its place, and is asked
@@ -153,52 +139,27 @@ final class ChatEditTarget {
 ///   ([chatPlaybackHeld]); see `PanelPlaybackHold`.
 /// - **Back.** While the panel is on screen the set holds a pre-IME back claim
 ///   so back closes search, then the panel.
-final class ChatInputSet {
-  /// Creates the set for one chat screen.
+final class ComposerSession {
+  /// Creates the set for one chat screen: everything [chat] is known by is
+  /// given here, and nothing is bound later.
   ///
   /// [view] is the screen's view (the atlas bakes on its frames), [keyboard]
-  /// the soft keyboard's readings and commands. [send] and [edit] take the
-  /// markdown body of a message. [policy] defaults to the one of the platform.
-  /// [selection] is the chat's: back clears it before it closes the panel.
-  /// [capabilities] are the chat's rights, read by the composer, whose
-  /// denials go to [capabilityFeedback] under [chatId]; with them the
-  /// message length is the capabilities' unless [messageLengthLimit] names
-  /// one, and the sticker and GIF pages follow them, their attempts going to
-  /// [panelFeedback] (the composer's feedback when null). Link previews
-  /// are looked up through [linkPreviewResolver] (the address alone by
-  /// default), dismissed under [linkPreviewDismissal] (the platform's
-  /// policy by default), and a tap on the strip goes to [onLinkPreviewOpen],
-  /// or else opens the [draftOptions] (of [draftOptionsPolicy], the
-  /// platform's by default), whose live preview [draftBubble] draws and
-  /// whose size row follows [mediaPolicy]'s size rule, on [draftOptionsClock].
-  factory ChatInputSet({
-    required Dependencies dependencies,
+  /// the soft keyboard's readings and commands. [actions] carry out what the
+  /// user does. [policy] defaults to the one of the platform. The message
+  /// length is [messageLengthLimit] where given, else that of the chat's
+  /// capabilities. A link in the text is previewed as [linkPreviews] say.
+  factory ComposerSession({
+    required ComposerDependencies dependencies,
     required FlutterView view,
-    required ChatBodySender send,
-    required ChatBodyEditor edit,
-    required ClearRecentsConfirm confirmClearRecents,
+    required ComposerChat chat,
+    required ComposerActions actions,
     SoftKeyboardPort keyboard = const PlatformSoftKeyboard(),
     PanelPresentationPolicy? policy,
-    ChatSelectionController? selection,
-    Future<bool> Function(List<PastedMedia> media)? onPastedMedia,
-    Future<void> Function(PackId id)? onPackRequested,
-    ValueChanged<LibraryPackEdit>? onPackEditRequested,
-    ValueChanged<AppliedEdit>? onLibraryEdited,
     int? messageLengthLimit,
-    listen.ValueListenable<ChatCapabilities>? capabilities,
-    CapabilityFeedback capabilityFeedback = CapabilityFeedback.none,
-    CapabilityFeedback? panelFeedback,
-    ChatId? chatId,
-    ComposerPanelActionResolver? accessAction,
-    LinkPreviewResolver linkPreviewResolver =
-        const AddressLinkPreviewResolver(),
-    LinkPreviewDismissalPolicy? linkPreviewDismissal,
-    ComposerLinkPreviewOpen? onLinkPreviewOpen,
-    DraftOptionsPolicy? draftOptionsPolicy,
-    DraftOptionsBubbleBuilder? draftBubble,
-    MessageMediaPolicy? mediaPolicy,
-    ComposerClock draftOptionsClock = ComposerClock.system,
+    ComposerLinkPreviews linkPreviews = const ComposerLinkPreviews(),
   }) {
+    final panel = dependencies.panel;
+    final PanelContent(:emoji, :media) = panel;
     // What has been made so far, to free in reverse if a later step throws
     // (a constructor assertion, a keyboard that cannot be read): a half-built
     // set has no handle for anyone to dispose.
@@ -209,7 +170,7 @@ final class ChatInputSet {
     }
 
     try {
-      late final ChatInputSet set;
+      late final ComposerSession set;
       final ime = owned(ImeInput(), (ime) => ime.dispose());
       final window = owned(
         ValueNotifier<PanelWindow>(const PanelWindow(width: 0, height: 0)),
@@ -217,9 +178,7 @@ final class ChatInputSet {
       );
       final text = owned(
         ComposerTextController(
-          inlineContentBuilder: ContentViewSpans.builder(
-            scope: dependencies.assets,
-          ),
+          inlineContentBuilder: ContentViewSpans.builder(scope: emoji.assets),
         ),
         (text) => text.dispose(),
       );
@@ -227,12 +186,12 @@ final class ChatInputSet {
         ComposerController(
           text: text,
           clipboard: dependencies.clipboard,
-          onPastedMedia: onPastedMedia,
-          queryKinds: ChatDirectory.queryKinds,
+          onPastedMedia: actions.sendPastedMedia,
+          queryKinds: dependencies.mentions.queryKinds,
           onPaste: (paste) => set._onPaste(paste),
-          confirmMention: ChatDirectory.knowsUser,
-          capabilityFeedback: capabilityFeedback,
-          chatId: chatId,
+          confirmMention: dependencies.mentions.knowsUser,
+          capabilityFeedback: chat.feedback,
+          chatId: chat.id,
         ),
         (composer) => composer.dispose(),
       );
@@ -266,7 +225,7 @@ final class ChatInputSet {
         PanelShellController(
           pages: [
             EmojiPanelPage.of(
-              dependencies: dependencies,
+              content: emoji,
               frames: frames,
               // The panel that grows into a free slot mounts while nothing
               // else moves; the one that replaces the keyboard is on screen
@@ -276,21 +235,21 @@ final class ChatInputSet {
                   !keyboardStrategy.keyboardIsUp,
             ),
             // Type tabs in the order of the panel: emoji, GIFs, stickers.
-            MediaPanelPages.gif(dependencies: dependencies),
-            MediaPanelPages.stickers(dependencies: dependencies),
+            MediaPanelPages.gif(content: media),
+            MediaPanelPages.stickers(content: media),
           ],
-          preferences: dependencies.preferences,
+          preferences: emoji.preferences,
         ),
         (shell) => shell.dispose(),
       );
       // The sticker and GIF pages take the chat's denied form.
-      final pageAvailability = switch (capabilities) {
+      final pageAvailability = switch (chat.capabilities) {
         final capabilities? => owned(
           ChatPanelAvailability(
             shell: shell,
             capabilities: capabilities,
-            feedback: panelFeedback ?? capabilityFeedback,
-            chatId: chatId,
+            feedback: chat.panelFeedback ?? chat.feedback,
+            chatId: chat.id,
             stickersPageId: MediaPanelPages.stickersId,
             gifPageId: MediaPanelPages.gifId,
           ),
@@ -301,10 +260,10 @@ final class ChatInputSet {
       // The texture pool creates nothing while the panel's page moves, and
       // is warmed for the page that plays when it opens (ADR 043, "Pool").
       final stopScrollReport = owned(
-        dependencies.scrolling.followPanel(shell),
+        emoji.scrolling.followPanel(shell),
         (stop) => stop(),
       );
-      final textureWarmer = switch (dependencies.assets.textures) {
+      final textureWarmer = switch (emoji.assets.textures) {
         final pool? => owned(
           PanelTextureWarmer(
             shell: shell,
@@ -321,19 +280,16 @@ final class ChatInputSet {
           policy: policy,
           strategies: [keyboardStrategy, popup, docked],
           window: window.value,
-          preferences: dependencies.preferences,
+          preferences: emoji.preferences,
           dockWidths: dependencies.dockWidths,
         ),
         (presentation) => presentation.dispose(),
       );
-      owned(
-        dependencies.mediaTrace.followPanel(presentation.state),
-        (stop) => stop(),
-      );
+      owned(media.trace.followPanel(presentation.state), (stop) => stop());
       final playbackHold = owned(
         PanelPlaybackHold(
           presentation: presentation.state,
-          clock: dependencies.assets.clock,
+          clock: emoji.assets.clock,
           keyboardIsUp: () => keyboardStrategy.keyboardIsUp,
         ),
         (hold) => hold.dispose(),
@@ -345,20 +301,14 @@ final class ChatInputSet {
         ),
         (insets) => insets.dispose(),
       );
-      return set = ChatInputSet._(
+      return set = ComposerSession._(
         dependencies: dependencies,
         frames: frames,
         keyboardPort: keyboard,
-        send: send,
-        edit: edit,
-        confirmClearRecents: confirmClearRecents,
-        onPackRequested: onPackRequested,
-        onPackEditRequested: onPackEditRequested,
-        onLibraryEdited: onLibraryEdited,
-        selection: selection,
+        chat: chat,
+        actions: actions,
         messageLengthLimit: messageLengthLimit,
-        capabilities: capabilities,
-        accessAction: accessAction,
+        linkPreviews: linkPreviews,
         ime: ime,
         window: window,
         text: text,
@@ -373,19 +323,6 @@ final class ChatInputSet {
         presentation: presentation,
         playbackHold: playbackHold,
         insets: insets,
-        chatId: chatId,
-        linkPreviewResolver: linkPreviewResolver,
-        linkPreviewDismissal:
-            linkPreviewDismissal ??
-            LinkPreviewDismissalPolicy.forPlatform(
-              defaultTargetPlatform,
-              isWeb: kIsWeb,
-            ),
-        onLinkPreviewOpen: onLinkPreviewOpen,
-        draftOptionsPolicy: draftOptionsPolicy,
-        draftBubble: draftBubble,
-        mediaPolicy: mediaPolicy ?? MessageMediaPolicy.platform(),
-        draftOptionsClock: draftOptionsClock,
       );
     } on Object {
       for (final undo in unwind.reversed) {
@@ -395,20 +332,14 @@ final class ChatInputSet {
     }
   }
 
-  ChatInputSet._({
-    required this.dependencies,
+  ComposerSession._({
+    required ComposerDependencies dependencies,
     required SchedulerBakeFrameSource frames,
     required SoftKeyboardPort keyboardPort,
-    required ChatBodySender send,
-    required ChatBodyEditor edit,
-    required ClearRecentsConfirm confirmClearRecents,
-    required Future<void> Function(PackId id)? onPackRequested,
-    required ValueChanged<LibraryPackEdit>? onPackEditRequested,
-    required ValueChanged<AppliedEdit>? onLibraryEdited,
-    required ChatSelectionController? selection,
+    required ComposerChat chat,
+    required ComposerActions actions,
     required int? messageLengthLimit,
-    required this.capabilities,
-    required this.accessAction,
+    required ComposerLinkPreviews linkPreviews,
     required this.ime,
     required ValueNotifier<PanelWindow> window,
     required ComposerTextController text,
@@ -423,45 +354,39 @@ final class ChatInputSet {
     required this.presentation,
     required PanelPlaybackHold playbackHold,
     required this.insets,
-    required ChatId? chatId,
-    required LinkPreviewResolver linkPreviewResolver,
-    required LinkPreviewDismissalPolicy linkPreviewDismissal,
-    required this.onLinkPreviewOpen,
-    required DraftOptionsPolicy? draftOptionsPolicy,
-    required DraftOptionsBubbleBuilder? draftBubble,
-    required MessageMediaPolicy mediaPolicy,
-    required ComposerClock draftOptionsClock,
-  }) : _messageLengthLimit = messageLengthLimit,
+  }) : _dependencies = dependencies,
+       _chat = chat,
+       _actions = actions,
+       _messageLengthLimit = messageLengthLimit,
        _pageAvailability = pageAvailability,
        _frames = frames,
        _playbackHold = playbackHold,
        _stopScrollReport = stopScrollReport,
        _textureWarmer = textureWarmer,
        _keyboardPort = keyboardPort,
-       _send = send,
-       _edit = edit,
-       _confirmClearRecents = confirmClearRecents,
-       _onPackRequested = onPackRequested,
-       _onPackEditRequested = onPackEditRequested,
-       _onLibraryEdited = onLibraryEdited,
-       _selection = selection,
+       onLinkPreviewOpen = linkPreviews.onOpen,
        _window = window,
        _text = text,
        linkPreview = ChatLinkPreview(
          text: text,
-         resolver: linkPreviewResolver,
-         policy: linkPreviewDismissal,
-         correlation: () => ChatCorrelation(chatId: chatId),
-         capabilities: capabilities,
+         resolver: linkPreviews.resolver,
+         policy:
+             linkPreviews.dismissal ??
+             LinkPreviewDismissalPolicy.forPlatform(
+               defaultTargetPlatform,
+               isWeb: kIsWeb,
+             ),
+         correlation: () => ChatCorrelation(chatId: chat.id),
+         capabilities: chat.capabilities,
        ) {
     draftOptions = ChatDraftOptions(
       linkPreview: linkPreview,
       composer: composer,
-      mediaPolicy: mediaPolicy,
-      bubbleBuilder: draftBubble,
-      policy: draftOptionsPolicy,
-      correlation: () => ChatCorrelation(chatId: chatId),
-      clock: draftOptionsClock,
+      mediaPolicy: linkPreviews.mediaPolicy ?? MessageMediaPolicy.platform(),
+      bubbleBuilder: linkPreviews.optionsBubble,
+      policy: linkPreviews.optionsPolicy,
+      correlation: () => ChatCorrelation(chatId: chat.id),
+      clock: linkPreviews.optionsClock,
     );
     ImeSampleFeed? feed;
     StreamSubscription<PanelEvent>? panelEvents;
@@ -490,13 +415,19 @@ final class ChatInputSet {
       presentation.state.addListener(_onPresentationState);
       _onPresentationState();
       composer.text.addListener(_onComposerText);
+      // Before the draft, whose edit may be of a message with a caption.
+      chat.messages?.addMutationListener(_onMessages);
+      if (chat.drafts case final drafts?) _keepDrafts(drafts);
     } on Object {
       // The factory frees what it passed in; the rest is this object's.
+      _draftSync?.dispose();
+      chat.messages?.removeMutationListener(_onMessages);
       feed?.dispose();
       unawaited(panelEvents?.cancel());
       shell.autoHideHolds.removeListener(_onPanelHolds);
       shell.search.removeListener(_onSearchState);
       _autoHideHold?.release();
+      _backClaim?.pop();
       presentation.state.removeListener(_onPresentationState);
       composer.text.removeListener(_onComposerText);
       dock?.dispose();
@@ -517,13 +448,19 @@ final class ChatInputSet {
     );
   }
 
-  /// The app's dependencies this set is wired to.
-  final Dependencies dependencies;
+  final ComposerDependencies _dependencies;
+  final ComposerChat _chat;
+  final ComposerActions _actions;
+
+  PanelContent get _panel => _dependencies.panel;
+
+  /// Who and what the composer's suggestion panels offer.
+  MentionDirectory get mentions => _dependencies.mentions;
 
   /// The most code points of plain text a message may have now, or null for
   /// no limit: the one the set was made with, else the [capabilities]'
   /// `limits.messageLength`, read live. Unit and rules: see
-  /// [AppConfig.messageLengthMax].
+  /// `AppConfig.messageLengthMax`.
   int? get messageLengthLimit =>
       _messageLengthLimit ?? capabilities?.value.limits.messageLength;
   final int? _messageLengthLimit;
@@ -535,10 +472,11 @@ final class ChatInputSet {
 
   /// The chat's capabilities, which the composer view is given; null for a
   /// composer that allows everything.
-  final listen.ValueListenable<ChatCapabilities>? capabilities;
+  listen.ValueListenable<ChatCapabilities>? get capabilities =>
+      _chat.capabilities;
 
   /// The action on the composer's default write-access panels.
-  final ComposerPanelActionResolver? accessAction;
+  ComposerPanelActionResolver? get accessAction => _chat.accessAction;
 
   /// The single port the soft keyboard's readings enter the presentation by.
   final ImeInput ime;
@@ -583,7 +521,7 @@ final class ChatInputSet {
   final PanelPlaybackHold _playbackHold;
 
   /// Whether the chat's playback is held because a popup panel or a pack
-  /// sheet is over it; the chat's embeds follow it (`ChatBodyHost.held`).
+  /// sheet is over it; the chat's embeds follow it (`MessageBodyContext.held`).
   ValueListenable<bool> get chatPlaybackHeld => _playbackHold.chatHeld;
 
   /// Holds the chat's playback until the claim is released: the host claims
@@ -599,21 +537,6 @@ final class ChatInputSet {
   /// Warms the texture pool for the page that plays; null without a pool.
   final PanelTextureWarmer? _textureWarmer;
   final SoftKeyboardPort _keyboardPort;
-  final ChatBodySender _send;
-  final ChatBodyEditor _edit;
-  final ClearRecentsConfirm _confirmClearRecents;
-
-  // Where "View pack" goes: the host's pack sheet, once there is one. The
-  // future completes when the sheet has closed.
-  final Future<void> Function(PackId id)? _onPackRequested;
-  final ValueChanged<LibraryPackEdit>? _onPackEditRequested;
-
-  // Where an edit the user asked for (a favourite, a saved GIF, a recent
-  // forgotten) is reported once the library took it: the host's bulletin.
-  final ValueChanged<AppliedEdit>? _onLibraryEdited;
-
-  // The chat's selection, which back clears before the panel.
-  final ChatSelectionController? _selection;
   final ValueNotifier<PanelWindow> _window;
   final ComposerTextController _text;
 
@@ -631,15 +554,23 @@ final class ChatInputSet {
   late StreamSubscription<PanelEvent> _panelEvents;
   late final KeyboardPanelDock _dock;
   late final ComposerKeyboardIntentHost _keyboardIntent;
-  ChatPreImeBackClaim? _backClaim;
-  PanelAutoHideHold? _autoHideHold;
-  var _wasVisible = false;
-  late final SurfaceKeyboardHold _focusHold;
-  var _disposed = false;
-  var _searchWantedFocus = false;
-  ChatDraftSync? _draftSync;
   Timer? _offerTimer;
-  var _bindingDrafts = false;
+  ChatDraftSync? _draftSync;
+  late final SurfaceKeyboardHold _focusHold;
+
+  // Whether the panel is on screen, as the last presentation state said: it
+  // is while the set holds its back claim, which back then takes first. The
+  // two never differ, so the claim is the state.
+  ChatPreImeBackClaim? _backClaim;
+
+  // The modes below are independent of it and of each other. The hold is up
+  // while a page of the panel holds; search may want the focus of a panel in
+  // any phase; a surface over the chat owns the keyboard with the panel in
+  // its place or away.
+  PanelAutoHideHold? _autoHideHold;
+  var _searchWantedFocus = false;
+  var _surfaceOwnsKeyboard = false;
+  var _disposed = false;
 
   // --- State ----------------------------------------------------------------
 
@@ -766,7 +697,7 @@ final class ChatInputSet {
   /// The composer takes focus with the caret at the end of the text, and on a
   /// touch platform the soft keyboard rises (see [_raiseKeyboardForEdit]).
   /// Only a user's own edit does this: a draft that restores into edit mode
-  /// ([bindDrafts]) leaves focus and the keyboard as they are.
+  /// ([ComposerChat.drafts]) leaves focus and the keyboard as they are.
   ///
   /// Does nothing for a body that is a sticker or a GIF
   /// ([MessageEditability]): this is the one door every way into edit mode
@@ -812,68 +743,25 @@ final class ChatInputSet {
     });
   }
 
-  /// Keeps the composer's unsent text in [store] under [chatId], and puts the
-  /// draft stored there back in the composer.
-  ///
-  /// The draft is restored only if the composer is still empty and not
-  /// editing by the time it is read: text the user typed meanwhile wins and
-  /// replaces the stored draft. A draft that was an edit restores into edit
-  /// mode for the same message. From here on every change is saved after a
-  /// pause (see [ChatDraftSync]), a send clears the record, and [dispose]
-  /// saves what is pending. Call it once, when the chat is known.
-  Future<void> bindDrafts(ChatDraftStore store, ChatId chatId) async {
-    if (_disposed || _bindingDrafts) return;
-    _bindingDrafts = true;
-    ComposerDraft? stored;
-    try {
-      stored = await store.read(chatId);
-    } on Object catch (error, stackTrace) {
-      // No draft is better than no composer: carry on empty.
-      dev.log(
-        'Reading the draft failed',
-        name: 'chat_draft',
-        error: error,
-        stackTrace: stackTrace,
-      );
-    }
-    keepDraft(store, chatId, saved: stored);
-  }
-
-  /// As [bindDrafts], with the draft [store] holds of [chatId] already read:
-  /// [saved], null for none.
-  void keepDraft(
-    ChatDraftStore store,
-    ChatId chatId, {
-    required ComposerDraft? saved,
-  }) {
-    if (_disposed || _draftSync != null) return;
-    _bindingDrafts = true;
-    if (saved != null && composer.richText.isEmpty && _editing.value == null) {
-      _restoreDraft(saved);
-    }
+  // Puts the saved draft back in the composer (a draft that was an edit, into
+  // edit mode for the same message) and keeps the chat's record from here on:
+  // every change is saved after a pause (see [ChatDraftSync]), a send clears
+  // the record, and [dispose] saves what is pending.
+  void _keepDrafts(ComposerDrafts drafts) {
+    if (drafts.saved case final saved?) _restoreDraft(saved);
     _draftSync = ChatDraftSync(
-      store: store,
-      chatId: chatId,
+      store: drafts.store,
+      chatId: _chat.id,
       composer: composer,
       editing: _editing,
       editingId: () => _editing.value?.id,
       linkPreview: linkPreview,
-      saved: saved,
+      saved: drafts.saved,
     );
   }
 
-  /// Follows the messages of [source]: when the message being edited is
-  /// deleted there (by the user, or by a change that arrives), the edit ends
-  /// and the composer is emptied, as [cancelEdit] does. A source bound
-  /// earlier is let go; [dispose] lets go of the last.
-  void bindMessages(ChatDataSource source) {
-    if (_disposed || identical(source, _messages)) return;
-    _messages?.removeMutationListener(_onMessages);
-    _messages = source..addMutationListener(_onMessages);
-  }
-
-  ChatDataSource? _messages;
-
+  // The message being edited was deleted (by the user, or by a change that
+  // arrived): the edit ends and the composer empties, as [cancelEdit] does.
   void _onMessages(ChatMutation mutation) {
     if (mutation case RemoveBatchMutation(
       :final ids,
@@ -896,7 +784,7 @@ final class ChatInputSet {
       _editing.value = ChatEditTarget(
         id: id,
         preview: text.plain,
-        caption: switch (_messages?.getMessage(id)) {
+        caption: switch (_chat.messages?.getMessage(id)) {
           final message? => MessageEditability.editsCaption(message),
           null => false,
         },
@@ -937,9 +825,9 @@ final class ChatInputSet {
     _busy.value = true;
     try {
       if (target != null) {
-        await _edit(target.id, body);
+        await _actions.edit(target.id, body);
       } else {
-        await _send(
+        await _actions.send(
           ChatOutgoingMessage(
             body: body,
             linkPreview: linkPreview.outgoing,
@@ -1002,11 +890,11 @@ final class ChatInputSet {
 
   /// The dialog the composer asks for a link's URL with (`ComposerSpec.linkPrompt`):
   /// the Create / Edit Link shape, with the clipboard's text offered.
-  ComposerLinkPrompt get linkPrompt => linkPromptOver(dependencies.clipboard);
+  ComposerLinkPrompt get linkPrompt => linkPromptOver(_dependencies.clipboard);
 
   /// [linkPrompt] over [clipboard], for a field that has no input set.
   static ComposerLinkPrompt linkPromptOver(RichClipboard clipboard) =>
-      (context, currentUrl) => showLinkUrlDialog(
+      (context, currentUrl) => LinkUrlDialog.show(
         context,
         currentUrl: currentUrl,
         clipboardText: () async => (await clipboard.read())?.plain,
@@ -1100,8 +988,6 @@ final class ChatInputSet {
     _imeFeed.paused = value;
   }
 
-  bool _surfaceOwnsKeyboard = false;
-
   // Lowers the keyboard for the chat, saying why; never while a surface over
   // the chat owns it.
   Future<void> _hideKeyboard(String why) async {
@@ -1147,8 +1033,8 @@ final class ChatInputSet {
   Future<bool> handleBack() async {
     if (_disposed) return false;
     // A content preview over the panel goes first, menu and all.
-    if (dependencies.previews.dismiss()) return true;
-    if (_selection case final selection?) {
+    if (_panel.packs.previews.dismiss()) return true;
+    if (_chat.selection case final selection?) {
       if (selection.isTextSelectionActive) {
         selection.clearTextSelection();
         return true;
@@ -1209,11 +1095,13 @@ final class ChatInputSet {
       // behind Undo). A favourite, a saved GIF, a recent sticker forgotten:
       // the library takes the edit at once, with no undo window (no
       // bulletin is offered for these), and the open panel shows it.
-      case LibraryEditRequested(edit: final LibraryPackEdit edit)
-          when _onPackEditRequested != null:
-        _onPackEditRequested(edit);
       case LibraryEditRequested(:final edit):
-        _edited(dependencies.libraryShown.apply(edit));
+        switch ((edit, _actions.editPack)) {
+          case (final LibraryPackEdit edit, final editPack?):
+            editPack(edit);
+          case _:
+            _edited(_panel.packs.libraryShown.apply(edit));
+        }
       case PackRequested(:final id):
         _openPack(id);
       case SearchClosed():
@@ -1241,8 +1129,8 @@ final class ChatInputSet {
   /// into the composer it is the same custom emoji.
   void copyContent(ContentKey key) {
     if (_disposed) return;
-    if (_textOf(key) case final text?) {
-      unawaited(dependencies.clipboard.write(ChatCopy.content(key, text)));
+    if (AnimatedEmojiPack.textOf(key) case final text?) {
+      unawaited(_dependencies.clipboard.write(ChatCopy.content(key, text)));
     }
   }
 
@@ -1254,7 +1142,7 @@ final class ChatInputSet {
     unawaited(HapticFeedback.selectionClick());
     // By the content: this host inserts what it can read as text, a
     // unicode emoji or an animated emoji of its pack.
-    if (_textOf(key) case final alternativeText?) {
+    if (AnimatedEmojiPack.textOf(key) case final alternativeText?) {
       composer.insertContent(
         InlineContentRef(key: key, alternativeText: alternativeText),
       );
@@ -1262,7 +1150,7 @@ final class ChatInputSet {
     // A sticker or a GIF is not text: tapping it sends it, and the panel
     // stays open and the composer as it is (sending a sticker or GIF adds it
     // to the recents and leaves the panel up).
-    if (StickerMessageBody.ofKey(key, describe: dependencies.describe)
+    if (StickerMessageBody.ofKey(key, describe: _panel.describe)
         case final body?) {
       unawaited(_sendPicked(body));
     }
@@ -1282,11 +1170,11 @@ final class ChatInputSet {
   }) {
     switch (kind) {
       case SemanticKind.sticker:
-        dependencies.libraryShown.record(LibraryEdit.addRecentSticker(key));
+        _panel.packs.libraryShown.record(LibraryEdit.addRecentSticker(key));
       case SemanticKind.gif:
-        dependencies.libraryShown.record(LibraryEdit.saveGif(key));
+        _panel.packs.libraryShown.record(LibraryEdit.saveGif(key));
       default:
-        unawaited(dependencies.recents.record(key, kind: kind, source: source));
+        unawaited(_panel.recents.record(key, kind: kind, source: source));
     }
   }
 
@@ -1297,26 +1185,26 @@ final class ChatInputSet {
     switch (kind) {
       case SemanticKind.sticker:
         _edited(
-          dependencies.libraryShown.apply(LibraryEdit.removeRecentSticker(key)),
+          _panel.packs.libraryShown.apply(LibraryEdit.removeRecentSticker(key)),
         );
       case SemanticKind.gif:
-        _edited(dependencies.libraryShown.apply(LibraryEdit.unsaveGif(key)));
+        _edited(_panel.packs.libraryShown.apply(LibraryEdit.unsaveGif(key)));
       default:
-        unawaited(dependencies.recentsShown.remove(key, kind: kind));
+        unawaited(_panel.recentsShown.remove(key, kind: kind));
     }
   }
 
-  // Reports an edit the library took. Not `_onLibraryEdited?.call(apply())`:
+  // Reports an edit the library took. Not `_actions.libraryEdited?.call(apply())`:
   // a null-aware call skips its argument, and with no listener the edit
   // would not be made at all.
-  void _edited(AppliedEdit applied) => _onLibraryEdited?.call(applied);
+  void _edited(AppliedEdit applied) => _actions.libraryEdited?.call(applied);
 
   // Sends the body of a picked sticker or GIF. The chat screen has already
   // told the user why a send failed (its sender shows the reason and rethrows),
   // so a failure is reported to the framework, not shown twice, and not lost.
   Future<void> _sendPicked(String body) async {
     try {
-      await _send(ChatOutgoingMessage(body: body));
+      await _actions.send(ChatOutgoingMessage(body: body));
     } on Object catch (error, stack) {
       FlutterError.reportError(
         FlutterErrorDetails(
@@ -1328,14 +1216,6 @@ final class ChatInputSet {
       );
     }
   }
-
-  // The text [key] reads as where it cannot be drawn: a unicode emoji itself,
-  // an animated emoji the emoji it animates; null for content this host does
-  // not insert.
-  static String? _textOf(ContentKey key) => switch (key) {
-    ContentKey$Unicode(:final sequence) => sequence,
-    _ => AnimatedEmojiPack.of(key)?.sequence,
-  };
 
   // One hold on the presentation for any number of the pages' holds: it goes
   // up with the first and down with the last.
@@ -1353,7 +1233,7 @@ final class ChatInputSet {
   // pointer does; once it closes with the pointer away, the presentation's
   // after-hold delay runs before the panel hides.
   void _openPack(PackId id) {
-    final open = _onPackRequested;
+    final open = _actions.openPack;
     if (open == null) return;
     final hold = presentation.holdAutoHide();
     unawaited(open(id).whenComplete(hold.release));
@@ -1365,7 +1245,7 @@ final class ChatInputSet {
     final hold = presentation.holdAutoHide();
     final bool confirmed;
     try {
-      confirmed = await _confirmClearRecents(kind);
+      confirmed = await _actions.confirmClearRecents(kind);
     } finally {
       hold.release();
     }
@@ -1373,8 +1253,8 @@ final class ChatInputSet {
     // The library has no edit that clears a list: one removal per key, each
     // leaving the panel's view at once.
     final inLibrary = switch (kind) {
-      SemanticKind.sticker => dependencies.library.recentStickers.value,
-      SemanticKind.gif => dependencies.library.savedGifs.value,
+      SemanticKind.sticker => _panel.packs.library.recentStickers.value,
+      SemanticKind.gif => _panel.packs.library.savedGifs.value,
       _ => null,
     };
     if (inLibrary case final keys?) {
@@ -1385,37 +1265,37 @@ final class ChatInputSet {
     }
     // Through the view too: what the user asked to forget is not listed a
     // moment longer.
-    await dependencies.recentsShown.clear(kind: kind);
+    await _panel.recentsShown.clear(kind: kind);
   }
 
   void _onPresentationState() {
-    final state = presentation.state.value;
-    // The panel shows the recents as of the moment it opens: what was picked
-    // in the last session is listed now, not while the user picks.
-    final opened = !_wasVisible && state.isVisible;
-    if (opened) _commitShownLists();
-    _wasVisible = state.isVisible;
     // (The dock holds the field's keyboard back while the panel is in its
     // place, and lowers a raised one.)
-    if (state.isVisible) {
-      _backClaim ??= ChatPreImeBackClaim.push(handleBack);
-    } else {
-      _backClaim?.pop();
-      _backClaim = null;
+    switch ((_backClaim, presentation.state.value.isVisible)) {
+      case (null, true):
+        // The panel shows the recents as of the moment it opens: what was
+        // picked in the last session is listed now, not while the user picks.
+        _commitShownLists();
+        _backClaim = ChatPreImeBackClaim.push(handleBack);
+      case (final claim?, false):
+        claim.pop();
+        _backClaim = null;
+      case (null, false) || (_?, true):
+        break;
     }
   }
 
   // Lets the panel's lists catch up with what was picked: the emoji recents
   // and the library's lists.
   void _commitShownLists() {
-    dependencies.recentsShown.commit();
-    dependencies.libraryShown.commit();
+    _panel.recentsShown.commit();
+    _panel.packs.libraryShown.commit();
   }
 
   // --- Lifecycle ------------------------------------------------------------
 
   /// Frees everything this set created, in the reverse of the order it made
-  /// it. Idempotent. [Dependencies] is left as it was.
+  /// it. Idempotent. The app's own objects are left as they were.
   void dispose() {
     if (_disposed) return;
     // Before the flag: it saves what the user typed last.
@@ -1423,8 +1303,7 @@ final class ChatInputSet {
     _draftSync = null;
     _disposed = true;
     _focusHold.release();
-    _messages?.removeMutationListener(_onMessages);
-    _messages = null;
+    _chat.messages?.removeMutationListener(_onMessages);
     _backClaim?.pop();
     _backClaim = null;
     _imeFeed.dispose();

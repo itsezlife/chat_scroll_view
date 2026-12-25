@@ -32,16 +32,16 @@ const double _kSelectedOverlayAlpha = 0.45;
 /// ([EmojiChrome.layout]) in one box.
 ///
 /// A message that is a sticker or a GIF of its own takes the sticker layout at
-/// the size of the host's media size policy (`ChatBodyHost.mediaOf`,
-/// `ChatBodyHost.mediaSizes`).
+/// the size of the host's media size policy (`MessageBodyContext.mediaOf`,
+/// `MessageBodyContext.mediaSizes`).
 ///
 /// The host decides what the viewport does not: how the sticker plays
-/// (`ChatBodyHost.playbackFor`) and what the open chat already played
-/// (`ChatBodyHost.plays`, the body's ledger), and whether the row is shown to
+/// (`MessageBodyContext.playbackFor`) and what the open chat already played
+/// (`MessageBodyContext.plays`, the body's ledger), and whether the row is shown to
 /// the user (the ticker mode of the subtree: a covered route turns it off).
-class DemoEmojiMessage extends StatefulWidget {
+class EmojiMessage extends StatefulWidget {
   /// Shows [emojiOnly] as the body of message [messageId].
-  const DemoEmojiMessage({
+  const EmojiMessage({
     required this.messageId,
     required this.emojiOnly,
     required this.selection,
@@ -70,7 +70,7 @@ class DemoEmojiMessage extends StatefulWidget {
   final ChatSelectionController selection;
 
   /// The chat screen's seams to the asset cache and its sticker decisions.
-  final ChatBodyHost host;
+  final MessageBodyContext host;
 
   /// Send time, for the pill.
   final DateTime createdAt;
@@ -108,14 +108,14 @@ class DemoEmojiMessage extends StatefulWidget {
 
   /// The average colour of the chat's wallpaper, which the service colour of
   /// the pill and the headers derives from; null takes
-  /// [EmojiServiceTokens.wallpaper]. The demo has no wallpaper.
+  /// [EmojiServiceTokens.wallpaper]. This chat has no wallpaper.
   final Color? wallpaper;
 
   @override
-  State<DemoEmojiMessage> createState() => _DemoEmojiMessageState();
+  State<EmojiMessage> createState() => _EmojiMessageState();
 }
 
-class _DemoEmojiMessageState extends State<DemoEmojiMessage> {
+class _EmojiMessageState extends State<EmojiMessage> {
   /// A primary mouse click on the pill, which the pill's tap barrier keeps from
   /// the viewport: on desktop, a click on the date: select the
   /// message when nothing is selected, toggle it in message selection. The
@@ -178,12 +178,12 @@ class _DemoEmojiMessageState extends State<DemoEmojiMessage> {
         final hasHeader = widget.header != null && !isSticker;
         final bare = geometry(0, hasHeader: hasHeader);
 
-        final time = emojiMetaTime(
+        final time = EmojiMetaPill.timeLabel(
           widget.createdAt,
           edited: widget.edited,
           l10n: context.l10n,
         );
-        final metrics = measureEmojiMeta(
+        final metrics = EmojiMetaPill.measure(
           chrome: chrome,
           time: time,
           views: widget.views,
@@ -312,7 +312,7 @@ class _DemoEmojiMessageState extends State<DemoEmojiMessage> {
           messageId: widget.messageId,
           // The menu's scrim lights what the message paints, part by part,
           // not a bubble around the lot.
-          shape: emojiSurfaceParts(
+          shape: EmojiSurfaceParts.of(
             chrome: chrome,
             art: body.content.shift(bodyRect.topLeft),
             pill: showsMeta ? pillRect : null,

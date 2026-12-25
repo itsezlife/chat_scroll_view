@@ -21,9 +21,9 @@ import 'package:chat_scroll_view_example/src/feature/chat/model/chat_session_env
 import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/document_embed.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart'
+import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart'
     show DeliveryGlyph;
+import 'package:chat_scroll_view_example/src/feature/message/widget/document_embed.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ChromePalette, ComposerTokens;
 import 'package:flutter/widgets.dart';

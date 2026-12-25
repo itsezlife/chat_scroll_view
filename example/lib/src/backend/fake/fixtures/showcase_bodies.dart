@@ -1,7 +1,7 @@
 import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_pack_source.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/demo_documents.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/lottie_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/static_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/video_sticker_pack.dart';
@@ -66,8 +66,8 @@ abstract final class ShowcaseBodies {
     '\u{1F44D}\n\n\u{1F44D} \u{1F44D}',
     // Documents: an SVG one shows its drawing (its bytes are here), any
     // other keeps its file icon.
-    DemoDocuments.bodyOf('diagram'),
-    DemoDocuments.bodyOf('notes'),
+    BundledDocuments.bodyOf('diagram'),
+    BundledDocuments.bodyOf('notes'),
   ]);
 
   // `![name](document:id)` of a [sticker] of either pack: what picking it in

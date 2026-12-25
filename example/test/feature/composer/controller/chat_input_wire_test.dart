@@ -1,7 +1,7 @@
 /// The composer's text crossing the wire contract: what a send carries, what
 /// the budget refuses, which mentions survive, and what an edit loads.
 ///
-/// Drives the real [ChatInputSet] and its composer; the markdown is checked
+/// Drives the real [ComposerSession] and its composer; the markdown is checked
 /// by decoding it back, so a dialect drift shows here.
 library;
 
