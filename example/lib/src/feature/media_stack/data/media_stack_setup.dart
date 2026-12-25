@@ -1,7 +1,7 @@
-import 'package:chat_scroll_view_example/src/app/lottie_playback.dart';
-import 'package:chat_scroll_view_example/src/app/video_playback.dart';
-import 'package:chat_scroll_view_example/src/common/constant/demo_config.dart';
-import 'package:chat_scroll_view_example/src/common/lab_media_trace.dart';
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/controller/lab_media_trace.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/data/lottie_playback.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/data/video_playback.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http_bytes_cache/http_bytes_cache.dart';
 import 'package:mpx/mpx.dart';

@@ -2,16 +2,16 @@ import 'dart:async';
 
 import 'package:attach_sheet/attach_sheet.dart'
     show AttachVideoFiles, IntakeItems;
-import 'package:chat_scroll_view_example/src/app/environment_specific/library_players.dart';
-import 'package:chat_scroll_view_example/src/common/capture_media.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
-import 'package:chat_scroll_view_example/src/features/chat/data/bundled_packs.dart';
-import 'package:chat_scroll_view_example/src/features/chat/data/corpus_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/features/chat/data/giphy_content.dart';
-import 'package:chat_scroll_view_example/src/features/chat/data/sent_documents.dart';
-import 'package:chat_scroll_view_example/src/features/chat/edit/created_stickers.dart';
-import 'package:chat_scroll_view_example/src/features/chat/edit/kept_edits.dart';
-import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/data/created_stickers.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/data/kept_edits.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/data/capture_media.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/platform/library_players.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/sent_documents.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/giphy_content.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';

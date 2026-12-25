@@ -85,18 +85,18 @@ the user removes stays removed, and a pack shipped later (a corpus folder, or
 the demo packs on an install from before them) is installed on the next run. A tap on a pack's title opens its pack sheet (a bottom sheet
 on a phone, a centred box on desktop); Add and Remove change the panel at
 once, and a removal shows a bulletin with Undo for 2750 ms
-(`lib/src/features/chat/input/chat_pack_sheets.dart`). In a sticker sheet a
+(`lib/src/feature/packs/widget/chat_pack_sheets.dart`). In a sticker sheet a
 tap or a hold opens the content preview, whose Send sends the sticker; in an
 emoji sheet a tap inserts the emoji.
 
-The chat opens the sheets too (`lib/src/features/chat/utils/chat_pack_targets.dart`):
+The chat opens the sheets too (`lib/src/feature/packs/data/chat_pack_targets.dart`):
 a tap on a sticker message opens its pack's sticker sheet, whose stickers send
 to the chat; a tap on a custom emoji, in text or alone, opens its pack's emoji
 sheet, which shows a tapped emoji of the text large above it. The lone thumbs-up keeps its replay and interaction, and a GIF, a clip
 or a sticker of no pack opens nothing. The menu of a message with custom
 emoji ends with "This message contains emoji from ... pack." (one pack, by
 its title) or "... from N Packs." (several, each once), which opens one emoji
-sheet of them all (`lib/src/features/chat/utils/message_emoji_packs.dart`).
+sheet of them all (`lib/src/feature/message_menu/widget/message_emoji_packs.dart`).
 
 The bundled demo packs (Lottie, static and video stickers, MP4 clips and
 GIFs) are not installed and so are on no panel page: they stay in the app for the showcase
@@ -104,7 +104,7 @@ chat, which shows every one of them, and one already among the recents, the
 favourites or the saved GIFs stays listed there. Tapping a sticker or GIF sends it as a message
 and leaves the panel open; a sent sticker or GIF cannot be edited. Wiring:
 `lib/src/feature/packs/data/packs_setup.dart` (the page sources) and
-`lib/src/features/chat/input/media_panel_pages.dart`.
+`lib/src/feature/composer/widget/media_panel_pages.dart`.
 
 ## Giphy GIFs on the GIF page
 
