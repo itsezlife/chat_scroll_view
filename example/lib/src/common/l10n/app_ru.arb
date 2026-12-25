@@ -1426,5 +1426,186 @@
         "type": "String"
       }
     }
-  }
+  },
+  "actionBack": "Назад",
+  "actionSearch": "Поиск",
+  "actionClear": "Очистить",
+  "actionCancel": "Отмена",
+  "actionSend": "Отправить",
+  "actionRetry": "Повторить",
+  "actionCopy": "Копировать",
+  "actionDelete": "Удалить",
+  "actionEdit": "Изменить",
+  "actionSelectText": "Выбрать текст",
+  "actionPaste": "Вставить",
+  "actionMoreOptions": "Ещё",
+  "actionCloseMenu": "Закрыть меню",
+  "actionClearSelection": "Снять выделение",
+  "actionCloseSearch": "Закрыть поиск",
+  "actionSearchDown": "Следующий результат",
+  "actionSearchUp": "Предыдущий результат",
+  "pageSettings": "Настройки",
+  "pageDebugTools": "Инструменты отладки",
+  "linkOpen": "{kind, select, mention{Открыть профиль} username{Открыть профиль} hashtag{Искать хештег} web{Открыть ссылку} other{Открыть}}",
+  "@linkOpen": {
+    "description": "The row that opens a link held down.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "linkCopy": "{kind, select, mention{Копировать упоминание} username{Копировать упоминание} hashtag{Копировать хештег} other{Копировать ссылку}}",
+  "@linkCopy": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "linkNotice": "{kind, select, web{Открываем: {target}} mention{Упоминание: {target}} username{Имя пользователя: {target}} hashtag{Хештег: {target}} other{Ссылка: {target}}}",
+  "@linkNotice": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeUserProfile": "Профиль: {name}",
+  "@noticeUserProfile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeUserProfileOf": "Профиль: {name} (id {id})",
+  "@noticeUserProfileOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeResolvingUsername": "Ищем пользователя: {name}",
+  "@noticeResolvingUsername": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeSearchHashtag": "Поиск: #{tag}",
+  "@noticeSearchHashtag": {
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeFileNameCopied": "Имя файла скопировано",
+  "pastedMediaTitle": "{count, plural, one{Отправить {count} объект} few{Отправить {count} объекта} other{Отправить {count} объектов}}",
+  "@pastedMediaTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pastedMediaImage": "изображение",
+  "chatFallbackTitle": "Чат",
+  "@chatFallbackTitle": {
+    "description": "The name of a chat opened without one."
+  },
+  "chatMessagesSelected": "{count, plural, one{{count} сообщение} few{{count} сообщения} other{{count} сообщений}}",
+  "@chatMessagesSelected": {
+    "description": "The selection's count in the header.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatSubscribers": "{count, plural, one{{count} подписчик} few{{count} подписчика} other{{count} подписчиков}}",
+  "@chatSubscribers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatSearchPlace": "{place} из {count}",
+  "@chatSearchPlace": {
+    "placeholders": {
+      "place": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatSearchEmpty": "Ничего не найдено",
+  "messageEdited": "изменено",
+  "messageEditedAt": "изменено {time}",
+  "@messageEditedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "messageForwardedFrom": "Переслано от",
+  "messageNumber": "Сообщение №{id}",
+  "@messageNumber": {
+    "placeholders": {
+      "id": {
+        "type": "int"
+      }
+    }
+  },
+  "messagesEmptyTitle": "Сообщений пока нет",
+  "messagesEmptyHint": "Начните разговор ниже.",
+  "messagesFailed": "Не удалось загрузить сообщения {first}–{last}",
+  "@messagesFailed": {
+    "placeholders": {
+      "first": {
+        "type": "int"
+      },
+      "last": {
+        "type": "int"
+      }
+    }
+  },
+  "messagesFailedAgain": "Не удалось загрузить сообщения {first}–{last} (попытка {attempt})",
+  "@messagesFailedAgain": {
+    "placeholders": {
+      "first": {
+        "type": "int"
+      },
+      "last": {
+        "type": "int"
+      },
+      "attempt": {
+        "type": "int"
+      }
+    }
+  },
+  "backendUnavailable": "Сервер недоступен",
+  "backendConfigured": "Настроен Supabase: {url}",
+  "@backendConfigured": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "backendStartLocally": "Запустите локально:\n  ./scripts/dev.sh\n  или:\n  supabase start\n  supabase db reset\n  supabase functions serve",
+  "appStartFailed": "Не удалось запустить приложение"
 }

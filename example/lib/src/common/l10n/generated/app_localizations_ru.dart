@@ -2293,4 +2293,216 @@ class AppLocalizationsRu extends AppLocalizations {
     });
     return 'Пока не сделано: $_temp0';
   }
+
+  @override
+  String get actionBack => 'Назад';
+
+  @override
+  String get actionSearch => 'Поиск';
+
+  @override
+  String get actionClear => 'Очистить';
+
+  @override
+  String get actionCancel => 'Отмена';
+
+  @override
+  String get actionSend => 'Отправить';
+
+  @override
+  String get actionRetry => 'Повторить';
+
+  @override
+  String get actionCopy => 'Копировать';
+
+  @override
+  String get actionDelete => 'Удалить';
+
+  @override
+  String get actionEdit => 'Изменить';
+
+  @override
+  String get actionSelectText => 'Выбрать текст';
+
+  @override
+  String get actionPaste => 'Вставить';
+
+  @override
+  String get actionMoreOptions => 'Ещё';
+
+  @override
+  String get actionCloseMenu => 'Закрыть меню';
+
+  @override
+  String get actionClearSelection => 'Снять выделение';
+
+  @override
+  String get actionCloseSearch => 'Закрыть поиск';
+
+  @override
+  String get actionSearchDown => 'Следующий результат';
+
+  @override
+  String get actionSearchUp => 'Предыдущий результат';
+
+  @override
+  String get pageSettings => 'Настройки';
+
+  @override
+  String get pageDebugTools => 'Инструменты отладки';
+
+  @override
+  String linkOpen(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'mention': 'Открыть профиль',
+      'username': 'Открыть профиль',
+      'hashtag': 'Искать хештег',
+      'web': 'Открыть ссылку',
+      'other': 'Открыть',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String linkCopy(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'mention': 'Копировать упоминание',
+      'username': 'Копировать упоминание',
+      'hashtag': 'Копировать хештег',
+      'other': 'Копировать ссылку',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String linkNotice(String kind, String target) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'web': 'Открываем: $target',
+      'mention': 'Упоминание: $target',
+      'username': 'Имя пользователя: $target',
+      'hashtag': 'Хештег: $target',
+      'other': 'Ссылка: $target',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String noticeUserProfile(String name) {
+    return 'Профиль: $name';
+  }
+
+  @override
+  String noticeUserProfileOf(String name, String id) {
+    return 'Профиль: $name (id $id)';
+  }
+
+  @override
+  String noticeResolvingUsername(String name) {
+    return 'Ищем пользователя: $name';
+  }
+
+  @override
+  String noticeSearchHashtag(String tag) {
+    return 'Поиск: #$tag';
+  }
+
+  @override
+  String get noticeFileNameCopied => 'Имя файла скопировано';
+
+  @override
+  String pastedMediaTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Отправить $count объектов',
+      few: 'Отправить $count объекта',
+      one: 'Отправить $count объект',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pastedMediaImage => 'изображение';
+
+  @override
+  String get chatFallbackTitle => 'Чат';
+
+  @override
+  String chatMessagesSelected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count сообщений',
+      few: '$count сообщения',
+      one: '$count сообщение',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatSubscribers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count подписчиков',
+      few: '$count подписчика',
+      one: '$count подписчик',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatSearchPlace(int place, int count) {
+    return '$place из $count';
+  }
+
+  @override
+  String get chatSearchEmpty => 'Ничего не найдено';
+
+  @override
+  String get messageEdited => 'изменено';
+
+  @override
+  String messageEditedAt(String time) {
+    return 'изменено $time';
+  }
+
+  @override
+  String get messageForwardedFrom => 'Переслано от';
+
+  @override
+  String messageNumber(int id) {
+    return 'Сообщение №$id';
+  }
+
+  @override
+  String get messagesEmptyTitle => 'Сообщений пока нет';
+
+  @override
+  String get messagesEmptyHint => 'Начните разговор ниже.';
+
+  @override
+  String messagesFailed(int first, int last) {
+    return 'Не удалось загрузить сообщения $first–$last';
+  }
+
+  @override
+  String messagesFailedAgain(int first, int last, int attempt) {
+    return 'Не удалось загрузить сообщения $first–$last (попытка $attempt)';
+  }
+
+  @override
+  String get backendUnavailable => 'Сервер недоступен';
+
+  @override
+  String backendConfigured(String url) {
+    return 'Настроен Supabase: $url';
+  }
+
+  @override
+  String get backendStartLocally =>
+      'Запустите локально:\n  ./scripts/dev.sh\n  или:\n  supabase start\n  supabase db reset\n  supabase functions serve';
+
+  @override
+  String get appStartFailed => 'Не удалось запустить приложение';
 }

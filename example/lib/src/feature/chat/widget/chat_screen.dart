@@ -44,6 +44,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/data/chat_open_window.
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_back_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_copy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_messages_copy_format.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/link_activation_labels.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/unread_boundary_sender_run_layout.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_dialogs.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
@@ -182,7 +183,7 @@ class WidgetChatScreen extends StatefulWidget {
     this.softKeyboard = const PlatformSoftKeyboard(),
     this.presentationPolicy,
     this.kind = ChatKind.standard,
-    this.title = 'Chat',
+    this.title,
     this.chatId = 'chat',
     this.rights,
     this.attachPicker,
@@ -222,8 +223,9 @@ class WidgetChatScreen extends StatefulWidget {
   /// context ([ChatKind.downloadContext]).
   final ChatKind kind;
 
-  /// The chat's name: where attached media go (the picker viewer's title).
-  final String title;
+  /// The chat's name: where attached media go (the picker viewer's title);
+  /// the app's word for a chat when null.
+  final String? title;
 
   /// The chat's id: every capabilities event of the chat carries it.
   final String chatId;
@@ -490,7 +492,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     bulletins: _surfaces,
     send: _sendInChat,
     sendPlanned: _sendPlanned,
-    chatTitle: widget.title,
+    chatTitle: _title,
     capabilities: _rights.attach,
     yieldKeyboard: _input.yieldKeyboardToPanel,
     returnKeyboard: _input.handOffToKeyboard,
@@ -504,6 +506,9 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// words after a wait, when the screen's context may be gone.
   AppLocalizations get _l10n => _l10nOrNull!;
   AppLocalizations? _l10nOrNull;
+
+  // What the header calls the chat.
+  String get _title => widget.title ?? _l10n.chatFallbackTitle;
 
   /// The app's live surfaces (`AppChrome`'s), or the screen's own where it
   /// is mounted without the app's chrome: feedback raised without a context
@@ -674,6 +679,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     // a new root reaches the rows already in the chat.
     final documentStyle = const DocumentRowStyle().withText(
       DefaultTextStyle.of(context).style,
+      l10n: _l10n,
     );
     if (_documentStyle case final notifier?) {
       notifier.value = documentStyle;
@@ -866,11 +872,11 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       // The host decides what a mention means: a resolved one opens the user it
       // names; a username was only typed, so it is looked up by name first.
       case ChatResolvedMentionActivated(:final id, :final name):
-        _showNotice('User Profile: $name (id $id)');
+        _showNotice(_l10n.noticeUserProfileOf(name, id));
       case ChatUsernameMentionActivated(:final name):
-        _showNotice('Resolving username: $name');
+        _showNotice(_l10n.noticeResolvingUsername(name));
       case ChatHashtagActivated(:final tag):
-        _showNotice('Search: #$tag');
+        _showNotice(_l10n.noticeSearchHashtag(tag));
       // A custom emoji in the text opens its pack's emoji sheet. A long press
       // is the message's.
       // The tapped emoji shows above the sheet.
@@ -958,14 +964,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
 
   void _onLinkTap(int messageId, String title, String url) {
     if (!mounted) return;
-    final label = switch (LinkActivation.fromUrl(url)) {
-      WebLinkActivation(:final uri) => 'Opening: $uri',
-      MentionLinkActivation(:final id) => 'Mention: $id',
-      UsernameLinkActivation(:final name) => 'Username: $name',
-      HashtagLinkActivation(:final tag) => 'Hashtag: $tag',
-      OtherLinkActivation(:final url) => 'Link: $url',
-    };
-    _showNotice(label);
+    _showNotice(LinkActivation.fromUrl(url).notice(_l10n));
   }
 
   void _onLinkLongPress(int messageId, String title, String url) {
@@ -1216,20 +1215,20 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         unawaited(
           widget.dependencies.clipboard.write(model.RichText.plain(name)),
         );
-        _showNotice('File name copied');
+        _showNotice(_l10n.noticeFileNameCopied);
       case (MediaItemAction.share, _) when !item.kind.isPicture:
         unawaited(_files.share(messageId, item));
       case (MediaItemAction.showInFolder, _):
+        unawaited(_files.reveal(messageId, item));
       case (MediaItemAction.copyImage, _):
         _showNotBuilt(NotBuilt.copyImage);
-        unawaited(_files.reveal(messageId, item));
       case _:
         _showNotBuilt(NotBuilt.share);
     }
   }
 
   void _onAvatarTap(String sender) {
-    _showNotice('User Profile: $sender');
+    _showNotice(_l10n.noticeUserProfile(sender));
   }
 
   @override
@@ -2650,14 +2649,14 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
               ),
               builder: (context, searchOpen, _) => previewing
                   ? ChatHeader.preview(
-                      title: widget.title,
+                      title: _title,
                       subtitle: _headerSubtitle,
                       subtitleBuilder: _presenceSubtitle(),
                       status: widget.dependencies.connection.status,
                       chat: widget.chatId,
                     )
                   : ChatHeader(
-                      title: widget.title,
+                      title: _title,
                       subtitle: _headerSubtitle,
                       subtitleBuilder: _presenceSubtitle(),
                       status: widget.dependencies.connection.status,
@@ -2744,10 +2743,12 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// What the header says under the chat's name while online: the demo has
   /// no presence or member counts of its own, so a line of its [ChatKind].
   String? get _headerSubtitle => switch (widget.kind) {
-    ChatKind.privateChat => 'last seen recently',
+    ChatKind.privateChat => _l10n.presenceLastSeenRecently,
     ChatKind.savedMessages => null,
-    ChatKind.group => '${DemoPresence.membersOf(widget.chatId)} members',
-    ChatKind.channel => '${widget.chatId.length * 113 + 9} subscribers',
+    ChatKind.group => _l10n.presenceMembers(
+      DemoPresence.membersOf(widget.chatId),
+    ),
+    ChatKind.channel => _l10n.chatSubscribers(widget.chatId.length * 113 + 9),
   };
 
   /// The header's subtitle over the account's presence: a send action, the
@@ -2788,13 +2789,13 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         ChromeMenuEntry.action(
           id: 'debug',
           icon: const Icon(Icons.bug_report_outlined),
-          label: 'Debug tools',
+          label: _l10n.pageDebugTools,
           onSelected: () => unawaited(_openDebugTools()),
         ),
       ChromeMenuEntry.action(
         id: 'settings',
         icon: const ChromeIcon(ChromeIconId.settings),
-        label: 'Settings',
+        label: _l10n.pageSettings,
         onSelected: () => unawaited(
           Navigator.of(context).push(
             SettingsPage.route(
@@ -2819,14 +2820,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     final dependencies = widget.dependencies;
     return [
       if (kDebugMode && _outboxChat != null)
-        ChatDebugTool(
-          id: ChatDebugToolId.fakeServer,
-          icon: Icons.dns_outlined,
-          title: 'Fake server',
-          description:
-              "Script the server's next answer in this chat: a peer's "
-              'message, a conflict, a reject or denial, a failed edit or '
-              'delete.',
+        ChatDebugTool.fakeServer(
           open: () => DemoServerScriptSheet.show(
             context,
             server: dependencies.outbox.server,
@@ -2837,13 +2831,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         true,
         final actions?,
       ))
-        ChatDebugTool(
-          id: ChatDebugToolId.outbox,
-          icon: Icons.outbox_outlined,
-          title: 'Outbox',
-          description:
-              "The chat's outgoing messages, their jobs and logs; fail or "
-              'slow the upload transport.',
+        ChatDebugTool.outbox(
           open: () => Navigator.of(context).push(
             OutboxDebugPanel.route(
               outbox: dependencies.outbox,
@@ -2856,13 +2844,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           ),
         ),
       if (dependencies.demoPresence case final presence?)
-        ChatDebugTool(
-          id: ChatDebugToolId.presence,
-          icon: Icons.person_pin_circle_outlined,
-          title: 'Presence',
-          description:
-              'Peers type, upload, choose stickers, come online and leave; '
-              "the user's own heartbeat and actions as the server heard them.",
+        ChatDebugTool.presence(
           open: () => PresenceDebugSheet.show(
             context,
             presence: presence,
@@ -2870,23 +2852,11 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           ),
         ),
       if (dependencies.accountSync?.log case final log?)
-        ChatDebugTool(
-          id: ChatDebugToolId.reaction,
-          icon: Icons.favorite_border,
-          title: 'React to my last message',
-          description:
-              "A peer reacts to your message: the chat's row in the list "
-              'shows the reaction heart until the chat is opened again.',
+        ChatDebugTool.reaction(
           open: () async => log.addUnreadReaction(widget.chatId),
         ),
       if (kDebugMode)
-        ChatDebugTool(
-          id: ChatDebugToolId.chatRights,
-          icon: Icons.admin_panel_settings_outlined,
-          title: 'Chat rights',
-          description:
-              'Switch what you may do here: member, read only, banned, '
-              'slow mode.',
+        ChatDebugTool.chatRights(
           open: () =>
               CapabilitiesSwitcherSheet.show(context, switcher: _switcher),
         ),
@@ -2894,14 +2864,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         final notifications?,
         final log?,
       ))
-        ChatDebugTool(
-          id: ChatDebugToolId.notifications,
-          icon: Icons.notifications_none_outlined,
-          title: 'Notifications',
-          description:
-              'A peer writes in 5 s, a read or delete on another device, a '
-              'mute elsewhere, a mention in a muted chat, a simulated push; '
-              'the notices on show.',
+        ChatDebugTool.notifications(
           open: () => NotificationsDebugSheet.show(
             context,
             notifications: notifications,
@@ -2911,12 +2874,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           ),
         ),
       if (dependencies.saveDebug case final saveDebug?)
-        ChatDebugTool(
-          id: ChatDebugToolId.saves,
-          icon: Icons.save_alt_outlined,
-          title: 'Saves',
-          description:
-              'Saves to the device: their jobs, permission and failures.',
+        ChatDebugTool.saves(
           open: () => Navigator.of(
             context,
           ).push(SaveDebugPanel.route(actions: saveDebug)),

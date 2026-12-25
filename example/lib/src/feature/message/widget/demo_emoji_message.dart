@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_header_panel.dart';
@@ -173,7 +174,11 @@ class _DemoEmojiMessageState extends State<DemoEmojiMessage> {
         final hasHeader = widget.header != null && !isSticker;
         final bare = geometry(0, hasHeader: hasHeader);
 
-        final time = emojiMetaTime(widget.createdAt, edited: widget.edited);
+        final time = emojiMetaTime(
+          widget.createdAt,
+          edited: widget.edited,
+          l10n: context.l10n,
+        );
         final metrics = measureEmojiMeta(
           chrome: chrome,
           time: time,
@@ -209,6 +214,7 @@ class _DemoEmojiMessageState extends State<DemoEmojiMessage> {
             : EmojiHeaderMeasure.of(
                 headerData,
                 chrome,
+                forwardedLabel: context.l10n.messageForwardedFrom,
                 // A line may take what the row leaves, less the panel's own
                 // padding; above the text it takes the row.
                 maxLine: headerAbove

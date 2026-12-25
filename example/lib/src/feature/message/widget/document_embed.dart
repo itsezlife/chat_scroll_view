@@ -1,9 +1,11 @@
 import 'dart:ui' as ui;
 
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:mpx_core/mpx_core.dart';
 
 /// What the host knows about a document sent in a message: its content key,
@@ -51,6 +53,7 @@ final class DocumentRowStyle {
   /// Creates a style; the defaults are the reference's metrics.
   const DocumentRowStyle({
     this.text = const TextStyle(),
+    this.l10n,
     this.width = 240,
     this.thumbnailExtent = 86,
     this.thumbnailTextGap = 10,
@@ -69,6 +72,9 @@ final class DocumentRowStyle {
 
   /// The text every line starts from.
   final TextStyle text;
+
+  /// The language of the size line; English when null.
+  final AppLocalizations? l10n;
 
   /// How wide the row is.
   final double width;
@@ -112,29 +118,32 @@ final class DocumentRowStyle {
   /// The thumbnail's corners on the text's side.
   final double innerRadius;
 
-  /// This style over [text].
-  DocumentRowStyle withText(TextStyle text) => DocumentRowStyle(
-    text: text,
-    width: width,
-    thumbnailExtent: thumbnailExtent,
-    thumbnailTextGap: thumbnailTextGap,
-    thumbnailTitleTop: thumbnailTitleTop,
-    thumbnailInfoGap: thumbnailInfoGap,
-    iconExtent: iconExtent,
-    iconRowHeight: iconRowHeight,
-    iconTextLeft: iconTextLeft,
-    iconTitleTop: iconTitleTop,
-    iconInfoTop: iconInfoTop,
-    nameSize: nameSize,
-    infoSize: infoSize,
-    outerRadius: outerRadius,
-    innerRadius: innerRadius,
-  );
+  /// This style over [text], in [l10n]'s language.
+  DocumentRowStyle withText(TextStyle text, {AppLocalizations? l10n}) =>
+      DocumentRowStyle(
+        text: text,
+        l10n: l10n ?? this.l10n,
+        width: width,
+        thumbnailExtent: thumbnailExtent,
+        thumbnailTextGap: thumbnailTextGap,
+        thumbnailTitleTop: thumbnailTitleTop,
+        thumbnailInfoGap: thumbnailInfoGap,
+        iconExtent: iconExtent,
+        iconRowHeight: iconRowHeight,
+        iconTextLeft: iconTextLeft,
+        iconTitleTop: iconTitleTop,
+        iconInfoTop: iconInfoTop,
+        nameSize: nameSize,
+        infoSize: infoSize,
+        outerRadius: outerRadius,
+        innerRadius: innerRadius,
+      );
 
   @override
   bool operator ==(Object other) =>
       other is DocumentRowStyle &&
       other.text == text &&
+      other.l10n == l10n &&
       other.width == width &&
       other.thumbnailExtent == thumbnailExtent &&
       other.thumbnailTextGap == thumbnailTextGap &&
@@ -153,6 +162,7 @@ final class DocumentRowStyle {
   @override
   int get hashCode => Object.hash(
     text,
+    l10n,
     width,
     thumbnailExtent,
     thumbnailTextGap,
@@ -359,18 +369,27 @@ final class DocumentEmbed implements InlineEmbed {
       ellipsis: '…',
     )..layout(maxWidth: width);
     _size = TextPainter(
-      text: TextSpan(text: _sizeLabel(document.byteSize), style: info),
+      text: TextSpan(
+        text: _sizeLabel(document.byteSize, style.l10n),
+        style: info,
+      ),
       textDirection: ui.TextDirection.ltr,
       maxLines: 1,
     )..layout(maxWidth: width);
   }
 
-  static String _sizeLabel(int? bytes) => switch (bytes) {
-    null => '',
-    < 1024 => '$bytes B',
-    < 1024 * 1024 => '${(bytes / 1024).round()} KB',
-    _ => '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB',
-  };
+  static String _sizeLabel(int? bytes, AppLocalizations? language) {
+    final l10n = language ?? lookupAppLocalizations(const ui.Locale('en'));
+    return switch (bytes) {
+      null => '',
+      < 1024 => l10n.byteSize('b', '$bytes'),
+      < 1024 * 1024 => l10n.byteSize('kb', '${(bytes / 1024).round()}'),
+      _ => l10n.byteSize(
+        'mb',
+        NumberFormat('0.0', l10n.localeName).format(bytes / (1024 * 1024)),
+      ),
+    };
+  }
 
   @override
   void addListener(VoidCallback listener) => _preview?.addListener(listener);

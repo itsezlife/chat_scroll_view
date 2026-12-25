@@ -137,28 +137,28 @@ final class ChatSelectionActions extends ChangeNotifier
       if ((onEdit, mayEdit) case (final onEdit?, true))
         ChatHeaderAction(
           id: editId,
-          label: 'Edit',
+          label: l10n().actionEdit,
           icon: const ChromeIcon(ChromeIconId.edit),
           onPressed: onEdit,
         ),
       if ((onSelectText, count) case (final onSelectText?, 1))
         ChatHeaderAction(
           id: selectTextId,
-          label: 'Select text',
+          label: l10n().actionSelectText,
           icon: const ChromeIcon(ChromeIconId.selectText),
           onPressed: onSelectText,
         ),
       if ((onCopy, mayCopy) case (final onCopy?, true))
         ChatHeaderAction(
           id: copyId,
-          label: 'Copy',
+          label: l10n().actionCopy,
           icon: const ChromeIcon(ChromeIconId.copy),
           onPressed: onCopy,
         ),
       if (onDelete case final onDelete?)
         ChatHeaderAction(
           id: deleteId,
-          label: 'Delete',
+          label: l10n().actionDelete,
           icon: const ChromeIcon(ChromeIconId.delete),
           onPressed: onDelete,
         ),

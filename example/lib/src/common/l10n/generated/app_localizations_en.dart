@@ -2336,4 +2336,213 @@ class AppLocalizationsEn extends AppLocalizations {
     });
     return 'Not built yet: $_temp0';
   }
+
+  @override
+  String get actionBack => 'Back';
+
+  @override
+  String get actionSearch => 'Search';
+
+  @override
+  String get actionClear => 'Clear';
+
+  @override
+  String get actionCancel => 'Cancel';
+
+  @override
+  String get actionSend => 'Send';
+
+  @override
+  String get actionRetry => 'Retry';
+
+  @override
+  String get actionCopy => 'Copy';
+
+  @override
+  String get actionDelete => 'Delete';
+
+  @override
+  String get actionEdit => 'Edit';
+
+  @override
+  String get actionSelectText => 'Select text';
+
+  @override
+  String get actionPaste => 'Paste';
+
+  @override
+  String get actionMoreOptions => 'More options';
+
+  @override
+  String get actionCloseMenu => 'Close menu';
+
+  @override
+  String get actionClearSelection => 'Clear selection';
+
+  @override
+  String get actionCloseSearch => 'Close search';
+
+  @override
+  String get actionSearchDown => 'Search down';
+
+  @override
+  String get actionSearchUp => 'Search up';
+
+  @override
+  String get pageSettings => 'Settings';
+
+  @override
+  String get pageDebugTools => 'Debug tools';
+
+  @override
+  String linkOpen(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'mention': 'Open profile',
+      'username': 'Open profile',
+      'hashtag': 'Search hashtag',
+      'web': 'Open link',
+      'other': 'Open',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String linkCopy(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'mention': 'Copy mention',
+      'username': 'Copy mention',
+      'hashtag': 'Copy hashtag',
+      'other': 'Copy link URL',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String linkNotice(String kind, String target) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'web': 'Opening: $target',
+      'mention': 'Mention: $target',
+      'username': 'Username: $target',
+      'hashtag': 'Hashtag: $target',
+      'other': 'Link: $target',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String noticeUserProfile(String name) {
+    return 'User Profile: $name';
+  }
+
+  @override
+  String noticeUserProfileOf(String name, String id) {
+    return 'User Profile: $name (id $id)';
+  }
+
+  @override
+  String noticeResolvingUsername(String name) {
+    return 'Resolving username: $name';
+  }
+
+  @override
+  String noticeSearchHashtag(String tag) {
+    return 'Search: #$tag';
+  }
+
+  @override
+  String get noticeFileNameCopied => 'File name copied';
+
+  @override
+  String pastedMediaTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Send $count items',
+      one: 'Send 1 item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pastedMediaImage => 'image';
+
+  @override
+  String get chatFallbackTitle => 'Chat';
+
+  @override
+  String chatMessagesSelected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count messages',
+      one: '1 message',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatSubscribers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count subscribers',
+      one: '1 subscriber',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatSearchPlace(int place, int count) {
+    return '$place of $count';
+  }
+
+  @override
+  String get chatSearchEmpty => 'No results';
+
+  @override
+  String get messageEdited => 'edited';
+
+  @override
+  String messageEditedAt(String time) {
+    return 'edited $time';
+  }
+
+  @override
+  String get messageForwardedFrom => 'Forwarded from';
+
+  @override
+  String messageNumber(int id) {
+    return 'Message #$id';
+  }
+
+  @override
+  String get messagesEmptyTitle => 'No messages yet';
+
+  @override
+  String get messagesEmptyHint => 'Start the conversation below.';
+
+  @override
+  String messagesFailed(int first, int last) {
+    return 'Failed to load messages $first–$last';
+  }
+
+  @override
+  String messagesFailedAgain(int first, int last, int attempt) {
+    return 'Failed to load messages $first–$last (attempt $attempt)';
+  }
+
+  @override
+  String get backendUnavailable => 'Backend unavailable';
+
+  @override
+  String backendConfigured(String url) {
+    return 'Configured Supabase: $url';
+  }
+
+  @override
+  String get backendStartLocally =>
+      'Start locally:\n  ./scripts/dev.sh\n  or:\n  supabase start\n  supabase db reset\n  supabase functions serve';
+
+  @override
+  String get appStartFailed => 'The app could not start';
 }

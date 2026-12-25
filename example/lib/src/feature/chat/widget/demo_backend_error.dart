@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:flutter/material.dart';
 
 /// Shown when the demo cannot reach the local Supabase stack.
@@ -32,19 +33,19 @@ class DemoBackendError extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               Text(
-                'Backend unavailable',
+                context.l10n.backendUnavailable,
                 style: Theme.of(context).textTheme.headlineSmall,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 12),
               Text(
-                'Configured Supabase: ${DemoConfig.supabaseUrl}',
+                context.l10n.backendConfigured(DemoConfig.supabaseUrl),
                 style: Theme.of(context).textTheme.bodySmall,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
               Text(
-                'Start locally:\n  ./scripts/dev.sh\n  or:\n  supabase start\n  supabase db reset\n  supabase functions serve',
+                context.l10n.backendStartLocally,
                 style: Theme.of(context).textTheme.bodySmall,
                 textAlign: TextAlign.center,
               ),
@@ -58,7 +59,7 @@ class DemoBackendError extends StatelessWidget {
               FilledButton.icon(
                 onPressed: onRetry,
                 icon: const Icon(Icons.refresh),
-                label: const Text('Retry'),
+                label: Text(context.l10n.actionRetry),
               ),
             ],
           ),

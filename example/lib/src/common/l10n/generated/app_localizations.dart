@@ -3241,6 +3241,282 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Пока не сделано: {feature, select, forward{пересылка} reply{ответ} pin{закрепление} delete{удаление отсюда} react{реакции} share{отправка в другое приложение} copyImage{копирование изображения} voice{голосовые сообщения} downloads{открытие Загрузок} pageInPlace{открытие страницы на месте} pastedMedia{отправка вставленных медиа} emojiEffect{отправка эффекта эмодзи собеседнику} other{это}}'**
   String notBuilt(String feature);
+
+  /// No description provided for @actionBack.
+  ///
+  /// In ru, this message translates to:
+  /// **'Назад'**
+  String get actionBack;
+
+  /// No description provided for @actionSearch.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поиск'**
+  String get actionSearch;
+
+  /// No description provided for @actionClear.
+  ///
+  /// In ru, this message translates to:
+  /// **'Очистить'**
+  String get actionClear;
+
+  /// No description provided for @actionCancel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отмена'**
+  String get actionCancel;
+
+  /// No description provided for @actionSend.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отправить'**
+  String get actionSend;
+
+  /// No description provided for @actionRetry.
+  ///
+  /// In ru, this message translates to:
+  /// **'Повторить'**
+  String get actionRetry;
+
+  /// No description provided for @actionCopy.
+  ///
+  /// In ru, this message translates to:
+  /// **'Копировать'**
+  String get actionCopy;
+
+  /// No description provided for @actionDelete.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить'**
+  String get actionDelete;
+
+  /// No description provided for @actionEdit.
+  ///
+  /// In ru, this message translates to:
+  /// **'Изменить'**
+  String get actionEdit;
+
+  /// No description provided for @actionSelectText.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрать текст'**
+  String get actionSelectText;
+
+  /// No description provided for @actionPaste.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вставить'**
+  String get actionPaste;
+
+  /// No description provided for @actionMoreOptions.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ещё'**
+  String get actionMoreOptions;
+
+  /// No description provided for @actionCloseMenu.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закрыть меню'**
+  String get actionCloseMenu;
+
+  /// No description provided for @actionClearSelection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Снять выделение'**
+  String get actionClearSelection;
+
+  /// No description provided for @actionCloseSearch.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закрыть поиск'**
+  String get actionCloseSearch;
+
+  /// No description provided for @actionSearchDown.
+  ///
+  /// In ru, this message translates to:
+  /// **'Следующий результат'**
+  String get actionSearchDown;
+
+  /// No description provided for @actionSearchUp.
+  ///
+  /// In ru, this message translates to:
+  /// **'Предыдущий результат'**
+  String get actionSearchUp;
+
+  /// No description provided for @pageSettings.
+  ///
+  /// In ru, this message translates to:
+  /// **'Настройки'**
+  String get pageSettings;
+
+  /// No description provided for @pageDebugTools.
+  ///
+  /// In ru, this message translates to:
+  /// **'Инструменты отладки'**
+  String get pageDebugTools;
+
+  /// The row that opens a link held down.
+  ///
+  /// In ru, this message translates to:
+  /// **'{kind, select, mention{Открыть профиль} username{Открыть профиль} hashtag{Искать хештег} web{Открыть ссылку} other{Открыть}}'**
+  String linkOpen(String kind);
+
+  /// No description provided for @linkCopy.
+  ///
+  /// In ru, this message translates to:
+  /// **'{kind, select, mention{Копировать упоминание} username{Копировать упоминание} hashtag{Копировать хештег} other{Копировать ссылку}}'**
+  String linkCopy(String kind);
+
+  /// No description provided for @linkNotice.
+  ///
+  /// In ru, this message translates to:
+  /// **'{kind, select, web{Открываем: {target}} mention{Упоминание: {target}} username{Имя пользователя: {target}} hashtag{Хештег: {target}} other{Ссылка: {target}}}'**
+  String linkNotice(String kind, String target);
+
+  /// No description provided for @noticeUserProfile.
+  ///
+  /// In ru, this message translates to:
+  /// **'Профиль: {name}'**
+  String noticeUserProfile(String name);
+
+  /// No description provided for @noticeUserProfileOf.
+  ///
+  /// In ru, this message translates to:
+  /// **'Профиль: {name} (id {id})'**
+  String noticeUserProfileOf(String name, String id);
+
+  /// No description provided for @noticeResolvingUsername.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ищем пользователя: {name}'**
+  String noticeResolvingUsername(String name);
+
+  /// No description provided for @noticeSearchHashtag.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поиск: #{tag}'**
+  String noticeSearchHashtag(String tag);
+
+  /// No description provided for @noticeFileNameCopied.
+  ///
+  /// In ru, this message translates to:
+  /// **'Имя файла скопировано'**
+  String get noticeFileNameCopied;
+
+  /// No description provided for @pastedMediaTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, one{Отправить {count} объект} few{Отправить {count} объекта} other{Отправить {count} объектов}}'**
+  String pastedMediaTitle(int count);
+
+  /// No description provided for @pastedMediaImage.
+  ///
+  /// In ru, this message translates to:
+  /// **'изображение'**
+  String get pastedMediaImage;
+
+  /// The name of a chat opened without one.
+  ///
+  /// In ru, this message translates to:
+  /// **'Чат'**
+  String get chatFallbackTitle;
+
+  /// The selection's count in the header.
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, one{{count} сообщение} few{{count} сообщения} other{{count} сообщений}}'**
+  String chatMessagesSelected(int count);
+
+  /// No description provided for @chatSubscribers.
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, one{{count} подписчик} few{{count} подписчика} other{{count} подписчиков}}'**
+  String chatSubscribers(int count);
+
+  /// No description provided for @chatSearchPlace.
+  ///
+  /// In ru, this message translates to:
+  /// **'{place} из {count}'**
+  String chatSearchPlace(int place, int count);
+
+  /// No description provided for @chatSearchEmpty.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ничего не найдено'**
+  String get chatSearchEmpty;
+
+  /// No description provided for @messageEdited.
+  ///
+  /// In ru, this message translates to:
+  /// **'изменено'**
+  String get messageEdited;
+
+  /// No description provided for @messageEditedAt.
+  ///
+  /// In ru, this message translates to:
+  /// **'изменено {time}'**
+  String messageEditedAt(String time);
+
+  /// No description provided for @messageForwardedFrom.
+  ///
+  /// In ru, this message translates to:
+  /// **'Переслано от'**
+  String get messageForwardedFrom;
+
+  /// No description provided for @messageNumber.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сообщение №{id}'**
+  String messageNumber(int id);
+
+  /// No description provided for @messagesEmptyTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сообщений пока нет'**
+  String get messagesEmptyTitle;
+
+  /// No description provided for @messagesEmptyHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Начните разговор ниже.'**
+  String get messagesEmptyHint;
+
+  /// No description provided for @messagesFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось загрузить сообщения {first}–{last}'**
+  String messagesFailed(int first, int last);
+
+  /// No description provided for @messagesFailedAgain.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось загрузить сообщения {first}–{last} (попытка {attempt})'**
+  String messagesFailedAgain(int first, int last, int attempt);
+
+  /// No description provided for @backendUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сервер недоступен'**
+  String get backendUnavailable;
+
+  /// No description provided for @backendConfigured.
+  ///
+  /// In ru, this message translates to:
+  /// **'Настроен Supabase: {url}'**
+  String backendConfigured(String url);
+
+  /// No description provided for @backendStartLocally.
+  ///
+  /// In ru, this message translates to:
+  /// **'Запустите локально:\n  ./scripts/dev.sh\n  или:\n  supabase start\n  supabase db reset\n  supabase functions serve'**
+  String get backendStartLocally;
+
+  /// No description provided for @appStartFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось запустить приложение'**
+  String get appStartFailed;
 }
 
 class _AppLocalizationsDelegate

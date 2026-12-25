@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/widgets.dart';
 
 /// The ids of the chat's debug tools, for their rows' keys.
@@ -39,6 +40,69 @@ final class ChatDebugTool {
     required this.description,
     required this.open,
   });
+
+  /// The fake server's scripts, opened by [open].
+  const ChatDebugTool.fakeServer({required this.open})
+    : id = ChatDebugToolId.fakeServer,
+      icon = Icons.dns_outlined,
+      title = 'Fake server',
+      description =
+          "Script the server's next answer in this chat: a peer's "
+          'message, a conflict, a reject or denial, a failed edit or '
+          'delete.';
+
+  /// The outbox's debug panel, opened by [open].
+  const ChatDebugTool.outbox({required this.open})
+    : id = ChatDebugToolId.outbox,
+      icon = Icons.outbox_outlined,
+      title = 'Outbox',
+      description =
+          "The chat's outgoing messages, their jobs and logs; fail or "
+          'slow the upload transport.';
+
+  /// The demo presence's drives, opened by [open].
+  const ChatDebugTool.presence({required this.open})
+    : id = ChatDebugToolId.presence,
+      icon = Icons.person_pin_circle_outlined,
+      title = 'Presence',
+      description =
+          'Peers type, upload, choose stickers, come online and leave; '
+          "the user's own heartbeat and actions as the server heard them.";
+
+  /// A peer's reaction to the user's message, opened by [open].
+  const ChatDebugTool.reaction({required this.open})
+    : id = ChatDebugToolId.reaction,
+      icon = Icons.favorite_border,
+      title = 'React to my last message',
+      description =
+          "A peer reacts to your message: the chat's row in the list "
+          'shows the reaction heart until the chat is opened again.';
+
+  /// The chat rights switcher, opened by [open].
+  const ChatDebugTool.chatRights({required this.open})
+    : id = ChatDebugToolId.chatRights,
+      icon = Icons.admin_panel_settings_outlined,
+      title = 'Chat rights',
+      description =
+          'Switch what you may do here: member, read only, banned, '
+          'slow mode.';
+
+  /// The demo notifications' drives, opened by [open].
+  const ChatDebugTool.notifications({required this.open})
+    : id = ChatDebugToolId.notifications,
+      icon = Icons.notifications_none_outlined,
+      title = 'Notifications',
+      description =
+          'A peer writes in 5 s, a read or delete on another device, a '
+          'mute elsewhere, a mention in a muted chat, a simulated push; '
+          'the notices on show.';
+
+  /// The saves' debug panel, opened by [open].
+  const ChatDebugTool.saves({required this.open})
+    : id = ChatDebugToolId.saves,
+      icon = Icons.save_alt_outlined,
+      title = 'Saves',
+      description = 'Saves to the device: their jobs, permission and failures.';
 
   /// The tool's name for a test ([ChatDebugSheet.toolKey]).
   final String id;

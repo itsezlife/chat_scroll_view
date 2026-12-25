@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/demo_emoji_message.dart';
@@ -89,43 +90,51 @@ void main() {
     await tester.pumpWidget(
       MediaQuery(
         data: MediaQueryData.fromView(tester.view),
-        child: Directionality(
-          textDirection: direction,
-          child: DefaultTextStyle(
-            style: const TextStyle(color: Color(0xFFE0E0E0)),
-            child: Align(
-              alignment: Alignment.topLeft,
-              child: RepaintBoundary(
-                key: const ValueKey('shot'),
-                child: ColoredBox(
-                  color: const Color(0xFF121215),
-                  child: Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: SizedBox(
-                      width: 300,
-                      child: Align(
-                        alignment: mirrors
-                            ? (outgoing
-                                  ? AlignmentDirectional.topEnd
-                                  : AlignmentDirectional.topStart)
-                            : (outgoing
-                                  ? Alignment.topRight
-                                  : Alignment.topLeft),
-                        heightFactor: 1,
-                        child: DemoEmojiMessage(
-                          messageId: 1,
-                          emojiOnly: emojiOnly,
-                          selection: selection,
-                          host: host,
-                          createdAt: DateTime(2026, 1, 1, 9, 5),
-                          isOutgoing: outgoing,
-                          policy: platform,
-                          // Desktop shows an incoming time while the pointer
-                          // is on the row.
-                          hovered:
-                              platform is ChatEmojiPolicy$Desktop && !outgoing,
-                          header: decorated ? _reply : null,
-                          reactions: decorated ? _reactions : const [],
+        child: Localizations(
+          locale: const Locale('en'),
+          delegates: const [
+            AppLocalizations.delegate,
+            DefaultWidgetsLocalizations.delegate,
+          ],
+          child: Directionality(
+            textDirection: direction,
+            child: DefaultTextStyle(
+              style: const TextStyle(color: Color(0xFFE0E0E0)),
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: RepaintBoundary(
+                  key: const ValueKey('shot'),
+                  child: ColoredBox(
+                    color: const Color(0xFF121215),
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: SizedBox(
+                        width: 300,
+                        child: Align(
+                          alignment: mirrors
+                              ? (outgoing
+                                    ? AlignmentDirectional.topEnd
+                                    : AlignmentDirectional.topStart)
+                              : (outgoing
+                                    ? Alignment.topRight
+                                    : Alignment.topLeft),
+                          heightFactor: 1,
+                          child: DemoEmojiMessage(
+                            messageId: 1,
+                            emojiOnly: emojiOnly,
+                            selection: selection,
+                            host: host,
+                            createdAt: DateTime(2026, 1, 1, 9, 5),
+                            isOutgoing: outgoing,
+                            policy: platform,
+                            // Desktop shows an incoming time while the pointer
+                            // is on the row.
+                            hovered:
+                                platform is ChatEmojiPolicy$Desktop &&
+                                !outgoing,
+                            header: decorated ? _reply : null,
+                            reactions: decorated ? _reactions : const [],
+                          ),
                         ),
                       ),
                     ),

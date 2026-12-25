@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/scroll_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
@@ -292,7 +293,7 @@ class DemoMessageBubble extends StatelessWidget {
     bool hovered = false,
     DemoDelivery? delivery,
   }) {
-    final content = message.text ?? 'Message #${message.id}';
+    final content = message.text ?? context.l10n.messageNumber(message.id);
     // Prefer the host pre-parsed AST — parsing belongs at ingest, not mount.
     final markdown = message.markdownBody;
     final outgoing = _isOutgoing(message.sender);
@@ -923,8 +924,8 @@ class DemoChunkErrorTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = attempt > 1
-        ? 'Failed to load messages $firstId–$lastId (attempt $attempt)'
-        : 'Failed to load messages $firstId–$lastId';
+        ? context.l10n.messagesFailedAgain(firstId, lastId, attempt)
+        : context.l10n.messagesFailed(firstId, lastId);
     final layout = _layoutOf(context);
     return LayoutBuilder(
       builder: (context, constraints) => Align(
@@ -971,7 +972,7 @@ class DemoChunkErrorTile extends StatelessWidget {
                         foregroundColor: const Color(0xFFE57373),
                         visualDensity: VisualDensity.compact,
                       ),
-                      child: const Text('Retry'),
+                      child: Text(context.l10n.actionRetry),
                     ),
                   ],
                 ),
@@ -993,24 +994,24 @@ class DemoEmptyState extends StatelessWidget {
   const DemoEmptyState({super.key});
 
   @override
-  Widget build(BuildContext context) => const Center(
+  Widget build(BuildContext context) => Center(
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        Icon(Icons.forum_outlined, size: 48, color: Color(0xFF6E7280)),
-        SizedBox(height: 12),
+        const Icon(Icons.forum_outlined, size: 48, color: Color(0xFF6E7280)),
+        const SizedBox(height: 12),
         Text(
-          'No messages yet',
-          style: TextStyle(
+          context.l10n.messagesEmptyTitle,
+          style: const TextStyle(
             color: Color(0xFFE6E7EB),
             fontSize: 16,
             fontWeight: FontWeight.w500,
           ),
         ),
-        SizedBox(height: 4),
+        const SizedBox(height: 4),
         Text(
-          'Start the conversation below.',
-          style: TextStyle(color: Color(0xFF8E94A2), fontSize: 13),
+          context.l10n.messagesEmptyHint,
+          style: const TextStyle(color: Color(0xFF8E94A2), fontSize: 13),
         ),
       ],
     ),

@@ -1,5 +1,6 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatMessageTapBarrier;
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_glyphs.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_service_colors.dart';
@@ -8,10 +9,15 @@ import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/widgets.dart';
 
 /// The time string of the pill: `09:05`, or `edited 09:05` for an edited
-/// message. The edited mark is not a separate element on any platform: it is
-/// part of the one string, so it counts in the pill's width.
-String emojiMetaTime(DateTime createdAt, {required bool edited}) => edited
-    ? 'edited ${DemoMessageMeta.formatTime(createdAt)}'
+/// message, in [l10n]'s language. The edited mark is not a separate element
+/// on any platform: it is part of the one string, so it counts in the pill's
+/// width.
+String emojiMetaTime(
+  DateTime createdAt, {
+  required bool edited,
+  required AppLocalizations l10n,
+}) => edited
+    ? l10n.messageEditedAt(DemoMessageMeta.formatTime(createdAt))
     : DemoMessageMeta.formatTime(createdAt);
 
 /// The compact count of views: `999`, `1.2K`, `3.4M`.

@@ -291,7 +291,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
   Widget _chat(
     BuildContext context, {
     ChatKind kind = ChatKind.standard,
-    String title = 'Chat',
+    String? title,
     String? chatId,
     DemoChatRights? rights,
   }) => ViewerBackdropZoom(
