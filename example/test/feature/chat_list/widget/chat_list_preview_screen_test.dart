@@ -13,6 +13,7 @@ import 'dart:math' as math;
 
 import 'package:chat_composer/chat_composer.dart' show ComposerView;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatScrollView;
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_viewport_insets.dart';
@@ -56,7 +57,7 @@ void main() {
     addTearDown(dependencies.dispose);
     await tester.pumpWidget(
       dependencies.inject(
-        ChatDemoApp(start: DemoStart.chatList, softKeyboard: keyboard),
+        ChatDemoApp(start: StartDestination.chatList, softKeyboard: keyboard),
       ),
     );
     await tester.runAsync(

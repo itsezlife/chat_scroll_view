@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/frame_counter_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/lab_net.dart';
@@ -33,18 +32,16 @@ import 'package:l/l.dart';
 /// pipeline, for the showcase chat and the recents, but no page lists them.
 abstract final class PacksSetup {
   /// The local corpus of Lottie stickers, found in the app bundle and in the
-  /// `CHAT_CORPUS_DIR` directory the build was given;
+  /// pack folders of [directory], when the build names one;
   /// [CorpusStickerPack.none] when there is none.
-  static Future<CorpusStickerPack> corpus() => CorpusStickerPack.load(
-    bundle: rootBundle,
-    directory: CorpusStickerPack.directoryDefine,
-  );
+  static Future<CorpusStickerPack> corpus({required String directory}) =>
+      CorpusStickerPack.load(bundle: rootBundle, directory: directory);
 
   /// Giphy's content over [bytes], or null without an [apiKey] (the GIF page
   /// then lists the saved GIFs alone).
   ///
   /// [client] is the transport, closed by [teardowns] only if it is made
-  /// here. The scroll lab records and replays Giphy's answers with its
+  /// here. With [scrollLab] the lab records and replays Giphy's answers with its
   /// pointer tape: every request of the Giphy code, API and media, goes
   /// through the one client. The returned bytes client is the one the store
   /// fetches files through.
@@ -53,6 +50,7 @@ abstract final class PacksSetup {
     required http.Client? client,
     required IBytesStore bytes,
     required TeardownStack teardowns,
+    required bool scrollLab,
   }) {
     if (apiKey.isEmpty) {
       l.i(
@@ -69,13 +67,13 @@ abstract final class PacksSetup {
           (client) async => client.close(),
           what: 'Giphy\'s HTTP client',
         );
-    final labNet = DemoConfig.scrollLab ? LabNet.instance : null;
+    final labNet = scrollLab ? LabNet.instance : null;
     final transport = labNet == null ? live : LabNetClient(live, labNet);
     // Stills and clips are fetched through mpx's fetch adapter over the
     // bytes store, whose HTTP client sends through the same transport. The
     // store sits under the transport, not over it: a file it holds is no
     // request, so the lab's tape neither records nor replays it (lab builds
-    // turn the disk off, see DemoConfig.diskCache). A file the store does not
+    // turn the disk off, see AppConfig.diskCache). A file the store does not
     // hold downloads in parts, several in flight, at the default part size
     // and count; a store without files (memory, the web) fetches whole.
     final bytesClient = teardowns.ownAsync<HttpBytesClient>(
@@ -107,6 +105,9 @@ abstract final class PacksSetup {
   /// gets them on its next run): [seed] remembers which. A pack not shipped
   /// this way shows Add in its sheet. Every installed pack is looked up now,
   /// so the panel's first open finds them loaded.
+  ///
+  /// [frameCounterGifs] lists the lab's frame counter clips first on the
+  /// GIF page.
   static Future<PanelSources> panel({
     required TeardownStack teardowns,
     required ContentLibrary library,
@@ -114,6 +115,7 @@ abstract final class PacksSetup {
     required CorpusStickerPack corpus,
     required GiphyContent? giphy,
     required CollectionSource emojiSource,
+    required bool frameCounterGifs,
   }) async {
     // What a key is, for the recents: the bundled packs, the corpus and the
     // Giphy clips this session listed.
@@ -216,7 +218,7 @@ abstract final class PacksSetup {
       ),
       null => null,
     };
-    final frameCounters = DemoConfig.frameCounterGifs
+    final frameCounters = frameCounterGifs
         ? teardowns.own(FrameCounterPack.source(), (source) => source.dispose())
         : null;
     final gifPageSource = teardowns.own(

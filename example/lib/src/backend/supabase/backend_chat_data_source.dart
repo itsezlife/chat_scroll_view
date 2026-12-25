@@ -6,7 +6,6 @@ import 'dart:math' as math;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_backend_transport.dart';
-import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_message_cache_codec.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_open_window.dart';
@@ -65,18 +64,18 @@ class BackendChatDataSource extends ChatDataSource
   /// its own client.
   ///
   /// [transport] makes the calls as the signed-in user ([markRead]'s
-  /// `read_history`); a Supabase transport over [client] unless given.
+  /// `read_history`).
   BackendChatDataSource({
     required SupabaseClient client,
-    this.chatId = DemoConfig.demoChatId,
+    required this.chatId,
+    required BackendTransport transport,
     this.userId = 1,
     this.requestTimeout = const Duration(seconds: 10),
     EdgeFunctionInvoker? invokeOverride,
-    BackendTransport? transport,
     String? writeTag,
   }) : _client = client,
        _invokeOverride = invokeOverride,
-       _transport = transport ?? SupabaseBackendTransport.demo(client),
+       _transport = transport,
        writeTag = writeTag ?? _newWriteTag();
 
   /// Creates a new [BackendChatDataSource] instance for testing.
@@ -90,7 +89,9 @@ class BackendChatDataSource extends ChatDataSource
     client: _placeholderClient,
     chatId: chatId,
     invokeOverride: invoke,
-    transport: transport,
+    transport:
+        transport ??
+        SupabaseBackendTransport(_placeholderClient, health: Uri(), apiKey: ''),
     writeTag: writeTag,
   );
 
@@ -109,16 +110,16 @@ class BackendChatDataSource extends ChatDataSource
   /// connect; a refusal after it is logged, as a resync's.
   static Future<BackendChatDataSource> connect({
     required SupabaseClient client,
-    int? chatId,
+    required int chatId,
+    required BackendTransport transport,
     int userId = 1,
     MessageCache? cache,
     SyncEngine? sync,
     MessageCatchUp? catchUp,
-    BackendTransport? transport,
     Duration openDeadline = ChatOpenWindow.deadline,
   }) => BackendChatDataSource(
     client: client,
-    chatId: chatId ?? DemoConfig.demoChatId,
+    chatId: chatId,
     userId: userId,
     transport: transport,
   )._connect(cache, sync, catchUp, openDeadline);

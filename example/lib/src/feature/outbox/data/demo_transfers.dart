@@ -45,17 +45,9 @@ abstract final class DemoTransfers {
     preparation: preparation,
   );
 
-  /// The development upload server, from
-  /// `--dart-define=CHAT_UPLOAD_SERVER=http://<host>:8090` (the transfer
+  /// The id of the transport to the development upload server (the transfer
   /// package's `tool/upload_server.dart`, run on a computer on the same
-  /// network); null without one.
-  static Uri? get devServer =>
-      switch (const String.fromEnvironment('CHAT_UPLOAD_SERVER')) {
-        '' => null,
-        final url => Uri.parse(url),
-      };
-
-  /// The id of the transport to [devServer].
+  /// network).
   static const String devServerTransportId = 'devServer';
 
   /// The engine's upload transports: [demo] alone, or, with a [devServer],

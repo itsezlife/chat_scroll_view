@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/lab_media_trace.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/scroll_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/platform/video_playback.dart'
@@ -37,7 +36,17 @@ final class VideoPlayback {
   /// without, a picture larger than it decodes), turned as the clip shows.
   final Decoder? fallback;
 
-  /// The platform's [VideoPlaybackStarter]: the native library behind
+  /// The platform's [VideoPlaybackStarter] of a build: with [scrollLab] the
+  /// playback reports its uploads and leases to the lab.
+  static VideoPlaybackStarter starter({required bool scrollLab}) =>
+      ({required clock, required memoryPressure, textures}) => start(
+        clock: clock,
+        memoryPressure: memoryPressure,
+        textures: textures,
+        scrollLab: scrollLab,
+      );
+
+  /// Starts the platform's decoder: the native library behind
   /// `dart:ffi` where there is one, the browser's own `<video>` element behind
   /// `dart:js_interop` on the web.
   ///
@@ -48,10 +57,12 @@ final class VideoPlayback {
     required PlaybackClock clock,
     required Listenable memoryPressure,
     FrameTexturePool? textures,
+    bool scrollLab = false,
   }) => environment_specific.$startVideoPlayback(
     clock: clock,
     memoryPressure: memoryPressure,
     textures: textures,
+    scrollLab: scrollLab,
   );
 
   /// Starts the video decoder over an engine from [engineFactory], or answers
@@ -74,6 +85,7 @@ final class VideoPlayback {
     FrameTexturePool? textures,
     TextureFrameWriter? Function(VideoEngine engine)? textureWriter,
     Decoder? fallback,
+    bool scrollLab = false,
   }) async {
     final VideoEngine engine;
     try {
@@ -88,7 +100,7 @@ final class VideoPlayback {
       engine: engine,
       atlas: VideoFrameAtlas.create(
         memoryPressure: memoryPressure,
-        uploadTrace: DemoConfig.scrollLab ? LabMediaTrace.traceUpload : null,
+        uploadTrace: scrollLab ? LabMediaTrace.traceUpload : null,
       ),
       clock: clock,
       maxAdvancing: ScrollLab.videoCap.value,
@@ -101,7 +113,7 @@ final class VideoPlayback {
     void applyTextures() =>
         scheduler.texturesEnabled = ScrollLab.textures.value;
     ScrollLab.videoCap.addListener(applyCap);
-    if (DemoConfig.scrollLab) {
+    if (scrollLab) {
       LabMediaTrace.schedulers['video'] = scheduler.leasePlaces;
     }
     ScrollLab.textures.addListener(applyTextures);

@@ -204,7 +204,7 @@ void main() {
         tester,
         dependencies: await _services(tester),
       );
-      final text = _heavy(DemoConfig.messageLengthMax);
+      final text = _heavy(AppConfig.defaultMessageLengthMax);
       rig.set.composer.restore(text);
 
       await rig.set.submit();
@@ -221,7 +221,7 @@ void main() {
         tester,
         dependencies: await _services(tester),
       );
-      final text = _heavy(DemoConfig.messageLengthMax + 1);
+      final text = _heavy(AppConfig.defaultMessageLengthMax + 1);
       rig.set.composer.restore(text);
 
       await rig.set.submit();
@@ -260,8 +260,8 @@ void main() {
         dependencies: await _services(tester),
       );
 
-      expect(rig.set.messageLengthLimit, DemoConfig.messageLengthMax);
-      expect(DemoConfig.messageLengthMax, 4096);
+      expect(rig.set.messageLengthLimit, AppConfig.defaultMessageLengthMax);
+      expect(AppConfig.defaultMessageLengthMax, 4096);
     });
   });
 

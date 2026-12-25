@@ -1,5 +1,4 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/chat_received_link_preview.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/failed_badge.dart';
@@ -162,7 +161,7 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
     _received = ChatReceivedLinkPreview.read(
       widget.payload,
       body: RichTextMarkdown.decode(widget.body),
-      resolveWithoutField: DemoConfig.resolveHistoryLinkPreviews,
+      resolveWithoutField: widget.host.resolveHistoryLinkPreviews,
       scrollId: '${widget.messageId}',
     );
     if (_received case ChatReceivedLinkPreview$Resolve(:final candidates)) {

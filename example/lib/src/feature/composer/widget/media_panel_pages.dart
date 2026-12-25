@@ -1,4 +1,3 @@
-import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/scroll_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/giphy_client.dart';
@@ -66,7 +65,7 @@ abstract final class MediaPanelPages {
     tab: const PanelTab(icon: ChromeIconId.stickers, labelKey: stickersId),
     capabilities: StickersPagePolicy.pageCapabilities,
     builder: (context, host) {
-      if (DemoConfig.scrollLab) {
+      if (dependencies.config.lab.scrollLab) {
         // The same controller the page obtains, so the lab marks its offset.
         ScrollLab.watchCatalog(
           host.controllers.obtain(host.pageId, CatalogPageController.new),

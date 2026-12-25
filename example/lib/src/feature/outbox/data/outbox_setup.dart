@@ -49,7 +49,8 @@ abstract final class OutboxSetup {
   /// journal is the outbox's only store, not a cache. [network] is the
   /// device's connectivity, fed to the engine as it changes; the debug
   /// panel's network cut, made here, is fed beside it and gates every
-  /// request to the dev upload server.
+  /// request to [uploadServer], the dev upload server uploads go to when
+  /// the build names one.
   static Future<OutboxParts> open({
     required TeardownStack teardowns,
     required KeyValueStore storage,
@@ -61,10 +62,11 @@ abstract final class OutboxSetup {
     required ValueListenable<NetworkClass> network,
     required OutboxTransfers? transfers,
     required String? directory,
+    required Uri? uploadServer,
   }) async {
     final networkCut = teardowns.own(DemoNetworkCut(), (cut) => cut.dispose());
     final uploadTransport = DemoUploadTransport();
-    final devServer = transfers == null ? DemoTransfers.devServer : null;
+    final devServer = transfers == null ? uploadServer : null;
     final devServerClient = switch (devServer) {
       null => null,
       _ => teardowns.ownAsync(

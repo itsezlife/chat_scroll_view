@@ -1,5 +1,4 @@
 import 'package:bulletins/bulletins.dart' show BulletinSurfaces;
-import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_surface_bulletins.dart';
@@ -77,7 +76,8 @@ class _AppChromeState extends State<AppChrome> {
             quality: ScrollLab.liquid.value
                 ? GlassQuality.fullLiquid
                 : GlassQuality.frosted,
-            liteMode: DemoConfig.glassLite || !ScrollLab.glass.value,
+            liteMode:
+                widget.dependencies.config.glassLite || !ScrollLab.glass.value,
             child: child!,
           ),
           child: EmojiTabIconScope(
