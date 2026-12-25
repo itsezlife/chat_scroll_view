@@ -6,6 +6,8 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- A back with a menu over the sheet (the send menu, the overflow menu, the
+  albums) closes the menu alone; it closed the sheet too.
 - The attach sheet's route opts out of the chrome sheet's default pull
   (`draggable: false`): the sheet's own drag moves it, and no second owner
   translates it under the same finger.

@@ -556,6 +556,8 @@ final class PeekSession<S extends Object> {
 
   void _startClose() {
     _stopTimers();
+    // On its way out it takes no input: the next back is the page's.
+    _claim?.release();
     if (!frame.menuOutlastsClose) _$menuGone = true;
     _tellClosing();
     _scrim?.close();

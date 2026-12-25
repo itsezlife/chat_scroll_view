@@ -430,6 +430,38 @@ void main() {
       expect(rig.closed, isTrue);
     });
 
+    testWidgets('Back closes a menu over the sheet alone; two in a row close '
+        'it, then the sheet', (tester) async {
+      final rig = await SheetRig.open(
+        tester,
+        policy: const AttachSheetPolicy.android(),
+      );
+      void open() => unawaited(
+        AttachMenu.show(
+          tester.element(find.byKey(const ValueKey('attach-sheet'))),
+          anchor: const Rect.fromLTWH(340, 700, 48, 48),
+          entries: [
+            AttachMenuEntry(id: 'a', label: 'Row', onSelected: (_) async {}),
+          ],
+        ),
+      );
+      open();
+      await tester.pumpAndSettle();
+      expect(find.text('Row'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Row'), findsNothing);
+      expect(rig.closed, isFalse);
+
+      open();
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Row'), findsNothing);
+      expect(rig.closed, isTrue);
+    });
+
     testWidgets('Back asks too', (tester) async {
       final rig = await SheetRig.open(tester, policy: policy);
       rig.selection.toggle(AttachItems.photo('p'));

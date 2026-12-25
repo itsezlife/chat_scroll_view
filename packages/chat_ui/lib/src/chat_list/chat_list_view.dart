@@ -1428,7 +1428,11 @@ class _ChatListViewState extends State<ChatListView>
     return PopScope<Object?>(
       canPop: !_controller.selecting,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _controller.back();
+        // A menu or a peek over the list closes itself.
+        if (didPop || ChromeBackClaim.isHeldOn(ModalRoute.of(this.context))) {
+          return;
+        }
+        _controller.back();
       },
       child: Stack(
         children: [

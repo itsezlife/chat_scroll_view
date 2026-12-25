@@ -1049,7 +1049,11 @@ class _ChatListScreenState extends State<ChatListScreen>
     return PopScope<Object?>(
       canPop: _canPop,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _onBack();
+        // A menu or a peek over the list closes itself.
+        if (didPop || ChromeBackClaim.isHeldOn(ModalRoute.of(this.context))) {
+          return;
+        }
+        _onBack();
       },
       child: Scaffold(
         // The list's own notices (a delete's Undo, a mute), over the list.

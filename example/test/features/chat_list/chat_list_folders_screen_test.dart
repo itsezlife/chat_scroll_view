@@ -124,6 +124,91 @@ void main() {
     expect(find.byType(ChatListScreen), findsOneWidget);
   });
 
+  Future<void> openPersonal(WidgetTester tester) async {
+    await pumpList(tester);
+    await tester.tap(tab(_personal));
+    await _settle(tester);
+    expect(pagesOf(tester).current, _personal);
+  }
+
+  Future<void> back(WidgetTester tester) async {
+    await tester.binding.handlePopRoute();
+    await _settle(tester);
+  }
+
+  testWidgets("a tab's menu on another folder takes the back alone; two in "
+      'a row close it, then go to "All chats"', (tester) async {
+    await openPersonal(tester);
+    await tester.longPress(tab(_personal));
+    await _settle(tester);
+    expect(find.byType(ChromeMenuRow), findsWidgets);
+    await back(tester);
+    expect(find.byType(ChromeMenuRow), findsNothing);
+    expect(pagesOf(tester).current, _personal);
+
+    await tester.longPress(tab(_personal));
+    await _settle(tester);
+    expect(find.byType(ChromeMenuRow), findsWidgets);
+    await tester.binding.handlePopRoute();
+    expect(pagesOf(tester).current, _personal);
+    await back(tester);
+    expect(find.byType(ChromeMenuRow), findsNothing);
+    expect(pagesOf(tester).current, ChatListScope.main);
+  });
+
+  testWidgets("the header's menu while selecting on another folder: a back "
+      'closes it, the next ends the selection, the next changes the folder', (
+    tester,
+  ) async {
+    await openPersonal(tester);
+    await tester.longPress(row('ada'));
+    await _settle(tester);
+    expect(pagesOf(tester).controller.selecting, isTrue);
+    await tester.tap(find.byKey(ChatListScreen.actionKey('more')));
+    await _settle(tester);
+    expect(find.byType(ChromeMenuRow), findsWidgets);
+
+    await back(tester);
+    expect(find.byType(ChromeMenuRow), findsNothing);
+    expect(pagesOf(tester).controller.selecting, isTrue);
+    await back(tester);
+    expect(pagesOf(tester).controller.selecting, isFalse);
+    expect(pagesOf(tester).current, _personal);
+    await back(tester);
+    expect(pagesOf(tester).current, ChatListScope.main);
+  });
+
+  testWidgets('a chat preview on another folder: a back closes the card '
+      'alone, the next goes to "All chats"', (tester) async {
+    // Taller than wide: the card stays after the lift, with its menu.
+    tester.view
+      ..physicalSize = const Size(400, 860)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await openPersonal(tester);
+    final rect = tester.getRect(row('ada'));
+    final gesture = await tester.startGesture(
+      Offset(rect.left + 30, rect.center.dy),
+    );
+    await tester.pump(PeekTiming.rowHold);
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+    await _settle(tester);
+    await gesture.up();
+    await _settle(tester);
+    expect(dependencies.previews.isOpen.value, isTrue);
+
+    await tester.binding.handlePopRoute();
+    expect(dependencies.previews.isOpen.value, isFalse);
+    expect(pagesOf(tester).current, _personal);
+    await _settle(tester);
+    expect(pagesOf(tester).current, _personal);
+    await back(tester);
+    expect(pagesOf(tester).current, ChatListScope.main);
+  });
+
   testWidgets('a swipe pages (change folder, the default with folders)', (
     tester,
   ) async {

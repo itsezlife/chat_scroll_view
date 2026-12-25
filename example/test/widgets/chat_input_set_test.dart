@@ -9,7 +9,7 @@ import 'dart:ui' show Tristate;
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
-    show ChatSelectionPolicy;
+    show ChatPreImeBackBinding, ChatSelectionPolicy;
 import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/common/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
@@ -1655,12 +1655,14 @@ void main() {
       );
       await tester.pump();
 
-      expect(await rig.set.handleBack(), isTrue);
+      // The platform's back before the keyboard, as the panel claims it.
+      expect(await ChatPreImeBackBinding.handleNativeBack(), isTrue);
       expect(rig.dependencies.previews.isOpen.value, isFalse);
       expect(rig.set.isPanelVisible, isTrue);
-      await tester.pump(ContentPreviewSession.showDuration);
-      await tester.pump(const Duration(milliseconds: 16));
-      await tester.pump();
+      // A second in a row, the preview still on its way out, is the panel's.
+      expect(await ChatPreImeBackBinding.handleNativeBack(), isTrue);
+      await rig.settle(tester);
+      expect(_state(rig), isA<PanelVisibility$Hidden>());
     });
   });
 

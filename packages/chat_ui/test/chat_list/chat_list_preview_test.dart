@@ -304,6 +304,26 @@ void main() {
       }
     }
 
+    testWidgets('over a list that selects, a back closes the card alone; the '
+        'next ends the selection', (tester) async {
+      final rig = await pump(tester);
+      final gesture = await hold(tester, avatarOf(tester, 1));
+      await gesture.up();
+      await settle(tester);
+      rig.controller.hold(chat(2));
+      await tester.pump();
+      expect(rig.controller.selecting, isTrue);
+
+      await tester.binding.handlePopRoute();
+      expect(site.peeks.isOpen.value, isFalse);
+      expect(rig.controller.selecting, isTrue);
+      // In a row: the card is still on its way out.
+      await tester.binding.handlePopRoute();
+      expect(rig.controller.selecting, isFalse);
+      await settle(tester);
+      expect(find.text('Screen of Chat 1: 0'), findsNothing);
+    });
+
     testWidgets('a long press on the avatar shows the chat in a card with '
         'its menu; the lift keeps it; nothing is selected', (tester) async {
       final rig = await pump(tester);
