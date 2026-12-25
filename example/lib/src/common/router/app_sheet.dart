@@ -1,3 +1,4 @@
+import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -29,20 +30,24 @@ class AppSheet extends StatelessWidget {
   static const double maxWidth = 640;
 
   /// Pushes the sheet [builder] builds over [context]'s navigator;
-  /// completes with what the sheet pops, once it has gone.
+  /// completes with what the sheet pops, once it has gone. A page opens one
+  /// sheet at a time ([AppNavigator.open]): null at once for a second.
   static Future<T?> show<T>(
     BuildContext context, {
     required WidgetBuilder builder,
     RouteSettings? settings,
-  }) => ChromeSheetRoute.show<T>(
+  }) => AppNavigator.open(
     context,
-    opening: const ChromeSheetOpening.slide(
-      open: openDuration,
-      close: closeDuration,
+    () => ChromeSheetRoute.show<T>(
+      context,
+      opening: const ChromeSheetOpening.slide(
+        open: openDuration,
+        close: closeDuration,
+      ),
+      barrierColor: Colors.black54,
+      settings: settings,
+      builder: (context) => AppSheet(child: Builder(builder: builder)),
     ),
-    barrierColor: Colors.black54,
-    settings: settings,
-    builder: (context) => AppSheet(child: Builder(builder: builder)),
   );
 
   @override
