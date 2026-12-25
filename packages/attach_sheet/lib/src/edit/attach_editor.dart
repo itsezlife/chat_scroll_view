@@ -66,7 +66,8 @@ final class AttachEditor {
   ///
   /// [skin] carries the host's words and look; without one the editor has the
   /// preset of the platform it opens on. [slots] has the host's content; the
-  /// rest is the editor's own (`PickerEditor`).
+  /// rest is the editor's own (`PickerEditor`). A text starts as [textLook]
+  /// says; without one, as the preset does, in the colour the last text had.
   AttachEditor({
     required this.selection,
     required AttachEditFiles files,
@@ -85,7 +86,7 @@ final class AttachEditor {
     EditPolicy Function(EditPolicy preset)? policy,
     EntityPicture? entityPicture,
     EditorMemory? memory,
-    EntityTextLook textLook = const EntityTextLook(),
+    EntityTextLook? textLook,
   }) {
     final results = <MediaKey, EditResult>{};
     for (final item in selection.items) {

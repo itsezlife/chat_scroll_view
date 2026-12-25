@@ -14,6 +14,7 @@ import 'package:attach_sheet/attach_sheet.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_editor/mpx_editor.dart';
 import 'package:mpx_library/testing.dart';
 import 'package:mpx_ui/mpx_ui.dart';
 
@@ -209,6 +210,41 @@ void main() {
     expect(d.selection.items.single.isEdited, isTrue);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('home')), findsOneWidget);
+  });
+
+  testWidgets('a new text is as large as the policy has it', (tester) async {
+    final d = await AttachEditDriver.create(tester);
+    final sizes = <double>[];
+    for (final (policy, entities) in [
+      (EditPolicy.$Android, EntitiesPolicy.$Android),
+      (EditPolicy.$Desktop, EntitiesPolicy.$Desktop),
+    ]) {
+      final editor = d.editor();
+      expect(
+        editor.picker.enter(
+          _photo,
+          EditTool.brush,
+          page: d.page,
+          policy: policy,
+        ),
+        isTrue,
+      );
+      await d.until(() => d.isInTool(editor), without: editor);
+      final session = d.surfaceOf(editor).session;
+      session.entities.addText();
+      final text = session.entities.selected! as EditEntity$Text;
+      expect(
+        text.size,
+        closeTo(entities.textSizesOn(session.entities.source).first, 1e-5),
+      );
+      sizes.add(text.size);
+      d.surfaceOf(editor).cancel();
+      await d.until(
+        () => editor.picker.state.value is PickerEditState$Idle,
+        without: editor,
+      );
+    }
+    expect(sizes.last, lessThan(sizes.first * .7));
   });
 }
 

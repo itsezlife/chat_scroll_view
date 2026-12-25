@@ -8,6 +8,9 @@ package is pre-1.0.
 
 ### Fixed
 
+- `AttachEditor` without a `textLook` starts a text as the platform's policy
+  has it, smaller on desktops. It gave every platform the phone's size.
+
 - While a box prepares a send no drop cards come over it, and files that arrive
   then, dropped, promised, pasted or picked, are told to
   `ConfirmBoxController.onDropRefused` (`DropRefusal.notHere`). They were lost
