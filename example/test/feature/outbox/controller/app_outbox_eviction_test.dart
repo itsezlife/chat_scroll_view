@@ -91,9 +91,9 @@ void main() {
     );
   }
 
-  UserChatMessage? rowIn(List<IChatMessage> rows, int id) =>
+  ChatMessage$User? rowIn(List<IChatMessage> rows, int id) =>
       switch (rows.where((row) => row.id == id).singleOrNull) {
-        final UserChatMessage message => message,
+        final ChatMessage$User message => message,
         _ => null,
       };
 
@@ -180,7 +180,7 @@ void main() {
     addTearDown(restarted.dispose);
     await restarted.chat(chat).bind(next).restore();
     expect(
-      (next.getMessage(history) as UserChatMessage?)?.content,
+      (next.getMessage(history) as ChatMessage$User?)?.content,
       contains('before the restart'),
     );
 

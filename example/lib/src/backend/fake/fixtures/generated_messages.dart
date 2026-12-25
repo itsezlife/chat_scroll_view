@@ -72,7 +72,7 @@ final class GeneratedMessages {
   final DateTime baseTime;
 
   /// The message [id], one of `0..count-1`.
-  UserChatMessage message(int id) {
+  ChatMessage$User message(int id) {
     final rng = Random(seed ^ (id * 0x9E3779B9));
     final time = baseTime.add(Duration(minutes: id));
     final plain = switch (style) {
@@ -86,7 +86,7 @@ final class GeneratedMessages {
     final sender =
         senders[(style == GeneratedMessageStyle.sizeMix ? id ~/ 5 : id) %
             senders.length];
-    return UserChatMessage(
+    return ChatMessage$User(
       id: id,
       sender: sender,
       senderId: AccountSession$Fake.idOf(sender),

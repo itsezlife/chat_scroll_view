@@ -17,7 +17,7 @@ abstract final class ChatMessagePreview {
     IChatMessage message, {
     required DescribeContent describe,
   }) => switch (message) {
-    SystemChatMessage(:final content) => MessagePreview.of(
+    ChatMessage$System(:final content) => MessagePreview.of(
       ChatBodyMarkdown.decode(content),
       service: true,
     ),

@@ -144,7 +144,7 @@ void _contract(String name, _Rig Function() make) {
       );
       expect(range.messages.map((row) => row.id), [at - 1, at + 1]);
       expect(
-        (range.messages.last as UserChatMessage).body.text,
+        (range.messages.last as ChatMessage$User).body.text,
         'As it is now',
       );
     });

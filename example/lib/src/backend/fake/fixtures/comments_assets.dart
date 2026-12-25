@@ -151,7 +151,7 @@ final class CommentsAssets {
     return <IChatMessage>[
       for (final item
           in (jsonDecode(raw) as List<Object?>).cast<Map<String, Object?>>())
-        UserChatMessage(
+        ChatMessage$User(
           id: item['id']! as int,
           sender: item['sender']! as String,
           senderId: AccountSession$Fake.idOf(item['sender']! as String),

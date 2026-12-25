@@ -5,7 +5,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:content_model/content_model.dart'
     show CachedMessage, MediaItem, MediaItemCodec, UserId;
 
-/// A chat message ([UserChatMessage], [SystemChatMessage]) to the row the
+/// A chat message ([ChatMessage$User], [ChatMessage$System]) to the row the
 /// device's message cache keeps, and back.
 ///
 /// The row's own fields carry the id, the sender and the two times; the
@@ -20,10 +20,10 @@ import 'package:content_model/content_model.dart'
 /// | `v` | the format version, `3` |
 /// | `kind` | `user` or `system` |
 /// | `content` | the markdown body, a string |
-/// | `senderId` | [UserChatMessage.senderId], a whole number; left out when unknown |
+/// | `senderId` | [ChatMessage$User.senderId], a whole number; left out when unknown |
 /// | `protected` | `true` for a protected message; left out otherwise |
-/// | `payload` | [UserChatMessage.payload], an object; left out when empty |
-/// | `media` | [UserChatMessage.media], a list of objects in [MediaItemCodec]'s form (ids, kinds, sizes, durations, file names and sizes, the small preview); left out when empty |
+/// | `payload` | [ChatMessage$User.payload], an object; left out when empty |
+/// | `media` | [ChatMessage$User.media], a list of objects in [MediaItemCodec]'s form (ids, kinds, sizes, durations, file names and sizes, the small preview); left out when empty |
 ///
 /// ## Versions
 ///
@@ -52,7 +52,7 @@ final class ChatMessageCacheCodec extends Codec<IChatMessage, CachedMessage> {
   /// The format without the sender's id; still read.
   static const int _v2 = 2;
 
-  /// The sender's id in [row] ([UserChatMessage.senderId]), without
+  /// The sender's id in [row] ([ChatMessage$User.senderId]), without
   /// decoding its body's text.
   static UserId? senderIdOf(CachedMessage row) =>
       _Decoder._senderId(_Decoder._bodyOf(row));
@@ -91,7 +91,7 @@ final class _Encoder extends Converter<IChatMessage, CachedMessage> {
     createdAt: input.createdAt,
     updatedAt: input.updatedAt,
     body: jsonEncode(switch (input) {
-      UserChatMessage(
+      ChatMessage$User(
         :final content,
         :final senderId,
         :final isProtected,
@@ -108,7 +108,7 @@ final class _Encoder extends Converter<IChatMessage, CachedMessage> {
           if (media.isNotEmpty)
             _Key.media: [for (final item in media) _$media.encode(item)],
         },
-      SystemChatMessage(:final content) => {
+      ChatMessage$System(:final content) => {
         _Key.version: ChatMessageCacheCodec.version,
         _Key.kind: _Kind.system,
         _Key.content: content,
@@ -179,7 +179,7 @@ final class _Decoder extends Converter<CachedMessage, IChatMessage> {
       ),
     };
     return switch (body[_Key.kind]) {
-      _Kind.user => UserChatMessage(
+      _Kind.user => ChatMessage$User(
         id: input.id,
         sender: input.sender,
         createdAt: input.createdAt,
@@ -204,7 +204,7 @@ final class _Decoder extends Converter<CachedMessage, IChatMessage> {
             ? const []
             : _media(body[_Key.media]),
       ),
-      _Kind.system => SystemChatMessage(
+      _Kind.system => ChatMessage$System(
         id: input.id,
         sender: input.sender,
         createdAt: input.createdAt,

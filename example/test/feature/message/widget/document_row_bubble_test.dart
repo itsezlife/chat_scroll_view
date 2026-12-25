@@ -26,7 +26,7 @@ void main() {
   });
 
   Future<void> pump(WidgetTester tester, String body) async {
-    final message = UserChatMessage.preParsed(
+    final message = ChatMessage$User.preParsed(
       id: 7,
       sender: 'alice',
       createdAt: DateTime.utc(2026),

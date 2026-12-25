@@ -88,9 +88,9 @@ void main() {
 
     tearDown(() => source.dispose());
 
-    UserChatMessage? read(List<IChatMessage> messages, int id) =>
+    ChatMessage$User? read(List<IChatMessage> messages, int id) =>
         switch (messages.where((message) => message.id == id).firstOrNull) {
-          final UserChatMessage message => message,
+          final ChatMessage$User message => message,
           _ => null,
         };
 

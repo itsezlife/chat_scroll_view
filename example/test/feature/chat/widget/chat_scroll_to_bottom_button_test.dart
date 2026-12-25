@@ -19,7 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/page_down_rig.dart';
 
-IChatMessage _msg(int i) => UserChatMessage(
+IChatMessage _msg(int i) => ChatMessage$User(
   id: i,
   sender: 'User',
   createdAt: DateTime(2026),
@@ -27,7 +27,7 @@ IChatMessage _msg(int i) => UserChatMessage(
   content: 'content $i',
 );
 
-IChatMessage _longMsg(int i) => UserChatMessage(
+IChatMessage _longMsg(int i) => ChatMessage$User(
   id: i,
   sender: 'Hixie',
   createdAt: DateTime(2026, 1, i),

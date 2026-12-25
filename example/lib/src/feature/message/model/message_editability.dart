@@ -33,7 +33,7 @@ abstract final class MessageEditability {
   }) =>
       delivery == MessageMenuDelivery.sent &&
       switch (message) {
-        UserChatMessage(:final emojiOnly) => !_isStickerOrGif(
+        ChatMessage$User(:final emojiOnly) => !_isStickerOrGif(
           emojiOnly,
           describe,
         ),

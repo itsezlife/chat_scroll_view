@@ -76,7 +76,7 @@ void main() {
       id <= (source.newestKnownId ?? -1) + 4;
       id++
     )
-      if (source.getMessage(id) case UserChatMessage(
+      if (source.getMessage(id) case ChatMessage$User(
         :final content,
       ) when content == text)
         id,

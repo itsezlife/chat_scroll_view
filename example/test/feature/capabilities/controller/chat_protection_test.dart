@@ -29,7 +29,7 @@ class _Source extends ChatDataSource {
   _Source() {
     upsertMessages(<IChatMessage>[
       for (final id in [1, 2, 3])
-        UserChatMessage(
+        ChatMessage$User(
           id: id,
           sender: 'User',
           createdAt: DateTime(2026),

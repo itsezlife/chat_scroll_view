@@ -515,21 +515,23 @@ class _CornersPreview extends StatelessWidget {
 
   static final DateTime _at = DateTime.utc(2026, 1, 1, 9, 41);
 
-  static UserChatMessage _incomingOf(AppLocalizations l10n) => UserChatMessage(
-    id: -1,
-    sender: 'Ada',
-    createdAt: _at,
-    updatedAt: _at,
-    content: l10n.settingsCornersQuestion,
-  );
+  static ChatMessage$User _incomingOf(AppLocalizations l10n) =>
+      ChatMessage$User(
+        id: -1,
+        sender: 'Ada',
+        createdAt: _at,
+        updatedAt: _at,
+        content: l10n.settingsCornersQuestion,
+      );
 
-  static UserChatMessage _outgoingOf(AppLocalizations l10n) => UserChatMessage(
-    id: -2,
-    sender: 'Hixie',
-    createdAt: _at,
-    updatedAt: _at,
-    content: l10n.settingsCornersAnswer,
-  );
+  static ChatMessage$User _outgoingOf(AppLocalizations l10n) =>
+      ChatMessage$User(
+        id: -2,
+        sender: 'Hixie',
+        createdAt: _at,
+        updatedAt: _at,
+        content: l10n.settingsCornersAnswer,
+      );
 
   final double radius;
 

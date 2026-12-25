@@ -238,7 +238,7 @@ void main() {
   });
 }
 
-UserChatMessage _row(int id, String text) => UserChatMessage(
+ChatMessage$User _row(int id, String text) => ChatMessage$User(
   id: id,
   sender: 'You',
   createdAt: DateTime.utc(2026),
@@ -246,7 +246,7 @@ UserChatMessage _row(int id, String text) => UserChatMessage(
   content: text,
 );
 
-String _textOf(IChatMessage row) => (row as UserChatMessage).body.text;
+String _textOf(IChatMessage row) => (row as ChatMessage$User).body.text;
 
 Future<void> _settle() =>
     Future<void>.delayed(const Duration(milliseconds: 60));

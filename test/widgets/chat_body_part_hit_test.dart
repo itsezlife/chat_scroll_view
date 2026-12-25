@@ -59,7 +59,7 @@ const _menuHit = ChatInlineHit.bodyPart(
   rect: _rect,
 );
 
-IChatMessage _msg(int id) => UserChatMessage(
+IChatMessage _msg(int id) => ChatMessage$User(
   id: id,
   sender: 'User',
   createdAt: DateTime(2026),

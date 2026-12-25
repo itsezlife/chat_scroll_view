@@ -19,7 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 final _user = AccountSession$Fake.me.name;
 const _shipped = 10;
 
-UserChatMessage _shippedNewest(String sender, String body) => UserChatMessage(
+ChatMessage$User _shippedNewest(String sender, String body) => ChatMessage$User(
   id: _shipped - 1,
   sender: sender,
   createdAt: DateTime.utc(2025),

@@ -172,7 +172,7 @@ class _Archive extends ChatDataSource implements ChatMessageArchive {
     final at = DateTime(2026);
     for (var id = 0; id < count; id++) {
       upsertMessage(
-        UserChatMessage(
+        ChatMessage$User(
           id: id,
           sender: 'Ada',
           createdAt: at,

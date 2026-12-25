@@ -34,7 +34,7 @@ final _video = MediaItem(
 class _Source extends ChatDataSource {
   _Source() {
     upsertMessages(<IChatMessage>[
-      UserChatMessage(
+      ChatMessage$User(
         id: 1,
         sender: 'User',
         createdAt: DateTime(2026),

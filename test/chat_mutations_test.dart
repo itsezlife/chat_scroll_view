@@ -5,7 +5,7 @@ import 'package:chat_scroll_view/src/chat_widgets/chat_data_source_ext.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'chat_message.dart';
 
-IChatMessage _msg(int id, {String content = 'm'}) => UserChatMessage(
+IChatMessage _msg(int id, {String content = 'm'}) => ChatMessage$User(
   id: id,
   sender: 'u',
   createdAt: DateTime(2026),
@@ -183,7 +183,7 @@ void main() {
         expect(mutation.ids, <int>[10, 11, 12]);
         expect(mutation.operationId, isNonZero);
         expect(dataChanges, 4);
-        expect((ds.getMessage(11)! as UserChatMessage).content, 'e11');
+        expect((ds.getMessage(11)! as ChatMessage$User).content, 'e11');
       },
     );
 

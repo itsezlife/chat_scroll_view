@@ -130,6 +130,9 @@ void main() {
     );
     addTearDown(source.dispose);
     final messages = await source.messagesBetween(0, 1);
-    expect(messages.map((m) => (m as UserChatMessage).content), ['one', 'two']);
+    expect(messages.map((m) => (m as ChatMessage$User).content), [
+      'one',
+      'two',
+    ]);
   });
 }

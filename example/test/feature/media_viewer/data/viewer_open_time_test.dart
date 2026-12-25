@@ -121,7 +121,7 @@ void main() {
         (await tester.runAsync(
               () => source.messagesBetween(album, album),
             ))!.single
-            as UserChatMessage;
+            as ChatMessage$User;
     final items = message.media;
 
     late BuildContext context;

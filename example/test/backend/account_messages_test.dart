@@ -88,7 +88,7 @@ Future<_Rig> _supabase() async {
     chat: const ChatId.ofBackend(1),
     user: 'user1',
     textOf: (CachedMessage message) =>
-        (const ChatMessageCacheCodec().decode(message) as UserChatMessage)
+        (const ChatMessageCacheCodec().decode(message) as ChatMessage$User)
             .content,
     reach: ({required bool reachable}) => server.reachable = reachable,
     refuseNext: (_Call call) =>

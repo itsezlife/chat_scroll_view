@@ -125,8 +125,8 @@ void main() {
     ]);
     for (final (index, text) in ['one', 'two', 'three'].indexed) {
       final row = bound.source!.getMessage(newest + 1 + index);
-      expect(row, isA<UserChatMessage>());
-      expect((row! as UserChatMessage).content, text);
+      expect(row, isA<ChatMessage$User>());
+      expect((row! as ChatMessage$User).content, text);
       expect(bound.binding.deliveryOf(row.id), isNot(DeliveryMark.clock));
     }
   });

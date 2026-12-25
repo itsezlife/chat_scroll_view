@@ -47,7 +47,7 @@ void main() {
   late MessageMenuSession menu;
 
   List<MediaItem> mediaOf(int id) => switch (source.getMessage(id)) {
-    UserChatMessage(:final media) => media,
+    ChatMessage$User(:final media) => media,
     _ => const [],
   };
 
@@ -213,7 +213,7 @@ void main() {
 
     expect(transfers.cancelled, [job]);
     expect(transfers.removedItems, isEmpty);
-    expect(source.getMessage(sent.id), isNot(isA<UserChatMessage>()));
+    expect(source.getMessage(sent.id), isNot(isA<ChatMessage$User>()));
     await tester.runAsync(demo.dispose);
   }, variant: _android);
 }

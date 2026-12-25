@@ -34,7 +34,7 @@ const _peer = UserId(DemoSyncChat.firstPeer);
 const _direct = ChatId('ada');
 const _group = ChatId('design');
 
-UserChatMessage _newest(String body) => UserChatMessage(
+ChatMessage$User _newest(String body) => ChatMessage$User(
   id: 9,
   sender: 'Ada',
   createdAt: DateTime.utc(2025),

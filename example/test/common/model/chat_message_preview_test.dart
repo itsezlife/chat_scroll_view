@@ -56,7 +56,7 @@ void main() {
 
   test('a system message is a service line', () {
     final preview = ChatMessagePreview.of(
-      SystemChatMessage(
+      ChatMessage$System(
         id: 1,
         sender: '',
         createdAt: DateTime.utc(2026),
@@ -70,7 +70,7 @@ void main() {
 
   test("a message of several files reads as its first file's name, and "
       'its thumb carries the descriptor the row draws from', () {
-    final files = UserChatMessage(
+    final files = ChatMessage$User(
       id: 2,
       sender: 'Ann',
       createdAt: DateTime.utc(2026),

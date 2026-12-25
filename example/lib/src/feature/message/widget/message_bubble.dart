@@ -322,7 +322,7 @@ extension on MessageBubble {
       messageId: message.id,
       items: message.media,
       payload: switch (message) {
-        UserChatMessage(:final payload) => payload,
+        ChatMessage$User(:final payload) => payload,
         _ => const {},
       },
       body: body,

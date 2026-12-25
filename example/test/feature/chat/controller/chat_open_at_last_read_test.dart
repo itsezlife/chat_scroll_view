@@ -26,7 +26,7 @@ import '../../../support/page_down_rig.dart';
 
 const _selfSender = 'Me';
 
-IChatMessage _msg(int i, {bool self = false}) => UserChatMessage(
+IChatMessage _msg(int i, {bool self = false}) => ChatMessage$User(
   id: i,
   sender: self ? _selfSender : 'User',
   createdAt: DateTime(2026),

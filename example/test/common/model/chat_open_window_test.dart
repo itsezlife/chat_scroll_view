@@ -41,8 +41,8 @@ final class _Window implements ChatOpenWindowSource {
   }
 }
 
-UserChatMessage _photoMessage(int id, List<DemoPhoto> photos) =>
-    UserChatMessage(
+ChatMessage$User _photoMessage(int id, List<DemoPhoto> photos) =>
+    ChatMessage$User(
       id: id,
       sender: 'a',
       createdAt: DateTime(2026),

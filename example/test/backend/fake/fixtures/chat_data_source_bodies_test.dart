@@ -41,7 +41,7 @@ void main() {
 
   group('GeneratedChatDataSource showcase', () {
     late GeneratedChatDataSource ds;
-    late List<UserChatMessage> messages;
+    late List<ChatMessage$User> messages;
 
     setUp(() async {
       final count = ShowcaseBodies.all.length;
@@ -51,12 +51,12 @@ void main() {
       );
       messages = [
         for (final message in await ds.fetchRange(fromId: 0, toId: count - 1))
-          message as UserChatMessage,
+          message as ChatMessage$User,
       ];
     });
     tearDown(() => ds.dispose());
 
-    Iterable<EntityKind> kinds(UserChatMessage message) =>
+    Iterable<EntityKind> kinds(ChatMessage$User message) =>
         ChatBodyMarkdown.decode(message.content).entities.map((e) => e.kind);
 
     test('serves each body in turn', () {

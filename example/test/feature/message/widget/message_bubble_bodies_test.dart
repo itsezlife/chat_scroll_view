@@ -49,12 +49,12 @@ class _LoadedSource extends ChatDataSource {
   }) async => const <IChatMessage>[];
 }
 
-UserChatMessage _message(
+ChatMessage$User _message(
   int id,
   String content, {
   String sender = 'alice',
   bool hasMedia = false,
-}) => UserChatMessage(
+}) => ChatMessage$User(
   id: id,
   sender: sender,
   createdAt: DateTime(2026, 1, 1, 12, 30),
@@ -131,7 +131,7 @@ void main() {
   Future<void> pump(
     WidgetTester tester,
     ChatSelectionController selection,
-    List<UserChatMessage> messages, {
+    List<ChatMessage$User> messages, {
     MessageBodyContext? bodies,
     TextDirection direction = TextDirection.ltr,
   }) async {

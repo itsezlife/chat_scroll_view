@@ -82,7 +82,7 @@ void main() {
     test('a photo sent at the tail is the newest picture', () async {
       final id = source.nextInsertId;
       source.insertMessage(
-        UserChatMessage(
+        ChatMessage$User(
           id: id,
           sender: 'Ada',
           createdAt: DateTime(2026),

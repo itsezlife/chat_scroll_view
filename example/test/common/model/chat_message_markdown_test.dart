@@ -5,9 +5,9 @@ import 'package:flutter_md/flutter_md.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('UserChatMessage markdown body', () {
+  group('ChatMessage\$User markdown body', () {
     test('parses markdown once at construction', () {
-      final message = UserChatMessage(
+      final message = ChatMessage$User(
         id: 1,
         sender: 'alice',
         createdAt: DateTime.utc(2026),
@@ -23,7 +23,7 @@ void main() {
 
     test('preParsed keeps the supplied Markdown instance', () {
       final parsed = Markdown.fromString('hello **world**');
-      final message = UserChatMessage.preParsed(
+      final message = ChatMessage$User.preParsed(
         id: 2,
         sender: 'bob',
         createdAt: DateTime.utc(2026),
@@ -36,9 +36,9 @@ void main() {
     });
   });
 
-  group('UserChatMessage emoji-only classification', () {
-    UserChatMessage message(String content, {bool hasMedia = false}) =>
-        UserChatMessage(
+  group('ChatMessage\$User emoji-only classification', () {
+    ChatMessage$User message(String content, {bool hasMedia = false}) =>
+        ChatMessage$User(
           id: 1,
           sender: 'alice',
           createdAt: DateTime.utc(2026),
@@ -89,7 +89,7 @@ void main() {
     });
 
     test('a pre-parsed body is classified too', () {
-      final preParsed = UserChatMessage.preParsed(
+      final preParsed = ChatMessage$User.preParsed(
         id: 2,
         sender: 'bob',
         createdAt: DateTime.utc(2026),

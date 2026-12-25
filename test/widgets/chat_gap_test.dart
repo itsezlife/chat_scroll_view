@@ -15,7 +15,7 @@ import '../chat_message.dart';
 // Helpers
 // ---------------------------------------------------------------------------
 
-IChatMessage _msg(int id) => UserChatMessage(
+IChatMessage _msg(int id) => ChatMessage$User(
   id: id,
   sender: 'User',
   createdAt: DateTime(2026),

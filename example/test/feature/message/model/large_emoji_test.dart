@@ -13,8 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 const _stickersDenied = Capability.denied(DenialReason.restricted());
 
-UserChatMessage _message(String content, {bool hasMedia = false}) =>
-    UserChatMessage(
+ChatMessage$User _message(String content, {bool hasMedia = false}) =>
+    ChatMessage$User(
       id: 1,
       sender: 'alice',
       createdAt: DateTime.utc(2026),

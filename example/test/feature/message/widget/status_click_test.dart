@@ -57,7 +57,7 @@ const _incoming = 'Ann';
 const _outgoing = 'Hixie';
 
 IChatMessage _message(int id, {String content = 'hello', String? sender}) =>
-    UserChatMessage(
+    ChatMessage$User(
       id: id,
       sender: sender ?? _incoming,
       createdAt: _time,

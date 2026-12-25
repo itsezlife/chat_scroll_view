@@ -86,10 +86,11 @@ final class MessageMenuLookup {
     null => null,
   };
 
-  MessageLinkPreview? _previewOf(int messageId) => switch (_source.getMessage(
-    messageId,
-  )) {
-    UserChatMessage(:final payload) => LinkPreviewWire.readLinkPreview(payload),
-    _ => null,
-  };
+  MessageLinkPreview? _previewOf(int messageId) =>
+      switch (_source.getMessage(messageId)) {
+        ChatMessage$User(:final payload) => LinkPreviewWire.readLinkPreview(
+          payload,
+        ),
+        _ => null,
+      };
 }

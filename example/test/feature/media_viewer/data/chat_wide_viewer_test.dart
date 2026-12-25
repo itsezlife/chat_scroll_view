@@ -68,7 +68,7 @@ final class _Source extends ChatDataSource implements ChatMessageArchive {
 DemoMediaPart _photo(DemoPhoto photo) =>
     (descriptor: photo.descriptor, kind: null, spoiler: false);
 
-UserChatMessage _message(
+ChatMessage$User _message(
   int id,
   String sender,
   DemoMediaMessage media, {
@@ -79,7 +79,7 @@ UserChatMessage _message(
     sender: sender,
     time: DateTime.utc(2026, 1, 1, 12, id),
   );
-  return UserChatMessage.preParsed(
+  return ChatMessage$User.preParsed(
     id: message.id,
     sender: message.sender,
     createdAt: message.createdAt,

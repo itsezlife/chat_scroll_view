@@ -47,7 +47,7 @@ final class DemoMediaMessage {
   /// The demo issues each item's `MediaItemId` from the message id and the
   /// item's place (`<id>.<n>`), unique in the chat as the ids are; a link
   /// preview's media takes `MediaItemId.linkPreviewOf` in the layout.
-  UserChatMessage toMessage({
+  ChatMessage$User toMessage({
     required int id,
     required String sender,
     required DateTime time,
@@ -58,7 +58,7 @@ final class DemoMediaMessage {
       linkPreview: linkPreview,
       invertMedia: invertMedia,
     );
-    return UserChatMessage(
+    return ChatMessage$User(
       id: id,
       sender: sender,
       senderId: AccountSession$Fake.idOf(sender),

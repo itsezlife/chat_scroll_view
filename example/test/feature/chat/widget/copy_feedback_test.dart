@@ -44,7 +44,7 @@ class _TwoMessages extends ChatDataSource {
   _TwoMessages() {
     upsertMessages(<IChatMessage>[
       for (final (id, text) in [(1, 'first'), (2, 'second')])
-        UserChatMessage(
+        ChatMessage$User(
           id: id,
           sender: 'User',
           createdAt: DateTime(2026, 1, 1, 12, id),
@@ -483,7 +483,10 @@ void main() {
       WidgetTester tester,
       ChatSelectionController selection,
     ) async {
-      source.editMessage(source.getMessage(8)! as UserChatMessage, '`snippet`');
+      source.editMessage(
+        source.getMessage(8)! as ChatMessage$User,
+        '`snippet`',
+      );
       await tester.pump(const Duration(milliseconds: 300));
       final surface = selection.surfaceFor(8)!;
       final at = (surface as RenderBox).localToGlobal(

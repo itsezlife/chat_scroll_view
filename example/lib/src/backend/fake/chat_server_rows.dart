@@ -20,9 +20,9 @@ final class ChatServerRows {
   final OutgoingMediaRegistry _media;
 
   /// [message]'s row. An item the codec cannot read is left out.
-  UserChatMessage rowOf(DemoServerMessage message) {
+  ChatMessage$User rowOf(DemoServerMessage message) {
     final at = message.sentAt.toLocal();
-    return UserChatMessage(
+    return ChatMessage$User(
       id: message.id,
       sender: message.sender,
       senderId: message.senderId,

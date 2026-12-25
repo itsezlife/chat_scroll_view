@@ -61,7 +61,7 @@ void main() {
   void arrive({required String sender, required UserId? senderId}) {
     final now = DateTime.now();
     source.insertMessage(
-      UserChatMessage(
+      ChatMessage$User(
         id: source.nextInsertId,
         sender: sender,
         senderId: senderId,

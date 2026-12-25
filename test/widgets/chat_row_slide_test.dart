@@ -20,7 +20,7 @@ const double _freshHeight = 400;
 const int _history = 20;
 const Duration _slideDuration = Duration(milliseconds: 320);
 
-IChatMessage _msg(int id) => UserChatMessage(
+IChatMessage _msg(int id) => ChatMessage$User(
   id: id,
   sender: id == _history ? 'me' : 'peer',
   createdAt: DateTime(2026),

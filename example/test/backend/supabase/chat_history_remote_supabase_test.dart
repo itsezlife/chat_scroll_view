@@ -169,7 +169,7 @@ void main() {
         [true, false, true, false],
       );
       expect([for (final m in messages) m.isFrom(null)], everyElement(isFalse));
-      expect((messages.last as UserChatMessage).senderId, const UserId(2));
+      expect((messages.last as ChatMessage$User).senderId, const UserId(2));
     });
 
     test('terminal oldest boundary sets reachedOldest', () async {

@@ -60,8 +60,8 @@ void main() {
     rejections = 0;
   });
 
-  UserChatMessage rowAt(GeneratedChatDataSource of, int id) =>
-      of.getMessage(id)! as UserChatMessage;
+  ChatMessage$User rowAt(GeneratedChatDataSource of, int id) =>
+      of.getMessage(id)! as ChatMessage$User;
 
   String storedBody(int id) =>
       server.history(chat).singleWhere((message) => message.id == id).body;

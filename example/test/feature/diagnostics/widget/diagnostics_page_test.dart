@@ -530,7 +530,7 @@ void main() {
 class _OneMessageSource extends ChatDataSource {
   _OneMessageSource() {
     upsertMessages(<IChatMessage>[
-      UserChatMessage(
+      ChatMessage$User(
         id: 1,
         sender: 'User',
         createdAt: DateTime(2026),

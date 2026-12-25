@@ -43,7 +43,7 @@ class _Source extends ChatDataSource {
   _Source(Map<int, List<MediaItem>> media) {
     upsertMessages(<IChatMessage>[
       for (final MapEntry(key: id, value: items) in media.entries)
-        UserChatMessage(
+        ChatMessage$User(
           id: id,
           sender: 'User',
           createdAt: DateTime(2026),

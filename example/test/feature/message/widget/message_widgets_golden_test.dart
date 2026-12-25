@@ -16,12 +16,12 @@ import 'package:golden_baseline/golden_baseline.dart';
 // Baselines are the CI runner's (golden_baseline); regenerate with
 // `scripts/goldens --update`.
 
-UserChatMessage _msg({
+ChatMessage$User _msg({
   required String sender,
   required String content,
   int id = 0,
   DateTime? when,
-}) => UserChatMessage(
+}) => ChatMessage$User(
   id: id,
   sender: sender,
   createdAt: when ?? DateTime(2026, 5, 29, 14, 15),

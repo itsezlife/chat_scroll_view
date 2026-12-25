@@ -133,14 +133,14 @@ class GeneratedChatDataSource extends ChatDataSource
   /// Stores [content] as given: it is the body the composer sent.
   /// [payload] is the rest of what it sent (its link preview and
   /// `invertMedia`), kept as a received message carries it.
-  UserChatMessage sendMessage({
+  ChatMessage$User sendMessage({
     required String sender,
     required String content,
     Map<String, Object?> payload = const {},
   }) {
     final id = nextInsertId;
     final now = DateTime.now();
-    final message = UserChatMessage(
+    final message = ChatMessage$User(
       id: id,
       sender: sender,
       senderId: AccountSession$Fake.idOf(sender),
@@ -157,9 +157,9 @@ class GeneratedChatDataSource extends ChatDataSource
   ///
   /// Stores [newContent] as given, like [sendMessage]; the message keeps its
   /// media and payload.
-  void editMessage(UserChatMessage message, String newContent) {
+  void editMessage(ChatMessage$User message, String newContent) {
     updateMessage(
-      UserChatMessage(
+      ChatMessage$User(
         id: message.id,
         sender: message.sender,
         senderId: message.senderId,

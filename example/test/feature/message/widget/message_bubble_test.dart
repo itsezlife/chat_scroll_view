@@ -45,7 +45,7 @@ void main() {
             body: RowEntranceScope(
               atBottom: () => true,
               builder: (context, _) => MessageBubble(
-                message: UserChatMessage(
+                message: ChatMessage$User(
                   id: 7,
                   sender: 'Ada',
                   createdAt: at,

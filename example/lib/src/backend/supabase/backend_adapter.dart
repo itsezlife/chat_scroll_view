@@ -252,7 +252,7 @@ final class BackendAdapter {
   // --- Messages ------------------------------------------------------------
 
   /// The row a chat shows of a message.
-  static UserChatMessage rowOf(BackendMessageDto dto) => UserChatMessage(
+  static ChatMessage$User rowOf(BackendMessageDto dto) => ChatMessage$User(
     id: dto.id,
     sender:
         dto.extra?.legacySender ?? AccountSession$Supabase.nameOf(dto.senderId),
@@ -277,7 +277,7 @@ final class BackendAdapter {
   /// The rows of a range of a chat's history. A message the server keeps as
   /// a tombstone is left out: an id missing from a range is a delete, as
   /// [changesOf] tells it.
-  static List<UserChatMessage> rowsOf(BackendMessagesDto dto) => [
+  static List<ChatMessage$User> rowsOf(BackendMessagesDto dto) => [
     for (final message in dto.messages)
       if (!_isTombstone(message)) rowOf(message),
   ];

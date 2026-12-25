@@ -123,7 +123,7 @@ class _ChatDraftPreviewBubbleState extends State<ChatDraftPreviewBubble> {
     super.dispose();
   }
 
-  UserChatMessage _message() {
+  ChatMessage$User _message() {
     final preview = widget.preview;
     final linkPreview = switch (preview.page) {
       LinkPreviewState$Loaded(:final page) => MessageLinkPreview(
@@ -137,7 +137,7 @@ class _ChatDraftPreviewBubbleState extends State<ChatDraftPreviewBubble> {
       linkPreview: linkPreview,
       invertMedia: preview.part.invertMedia,
     );
-    return UserChatMessage(
+    return ChatMessage$User(
       id: ChatDraftPreviewBubble.messageId,
       sender: widget.sender,
       createdAt: _sentAt,

@@ -110,14 +110,15 @@ final class ChatSeed$Comments implements ChatSeed {
     required String? closingSender,
     List<String> bodies = const [],
   }) {
-    UserChatMessage text(int id, String sender, String body) => UserChatMessage(
-      id: id,
-      sender: sender,
-      senderId: AccountSession$Fake.idOf(sender),
-      createdAt: at,
-      updatedAt: at,
-      content: ChatBodyMarkdown.received(body),
-    );
+    ChatMessage$User text(int id, String sender, String body) =>
+        ChatMessage$User(
+          id: id,
+          sender: sender,
+          senderId: AccountSession$Fake.idOf(sender),
+          createdAt: at,
+          updatedAt: at,
+          content: ChatBodyMarkdown.received(body),
+        );
     final mediaFrom = from + bodies.length;
     final closingFrom = mediaFrom + media.length;
     return [

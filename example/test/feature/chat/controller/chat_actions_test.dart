@@ -56,12 +56,12 @@ final _file = MediaItem(
 
 class _Source extends ChatDataSource {
   _Source() {
-    UserChatMessage message(
+    ChatMessage$User message(
       int id,
       String content, {
       bool isProtected = false,
       List<MediaItem> media = const [],
-    }) => UserChatMessage(
+    }) => ChatMessage$User(
       id: id,
       sender: 'User',
       createdAt: DateTime(2026),
@@ -165,8 +165,8 @@ void main() {
       (await rig.clipboard.read())?.plain;
 
   // The newest row: what was sent last.
-  UserChatMessage newest() =>
-      source.getMessage(source.newestKnownId!)! as UserChatMessage;
+  ChatMessage$User newest() =>
+      source.getMessage(source.newestKnownId!)! as ChatMessage$User;
 
   group('send', () {
     test('shows the row at once and tells who listens, once each', () async {
@@ -222,7 +222,7 @@ void main() {
         'none without one', () async {
       final rig = start();
       await rig.bound.binding.restore();
-      Future<UserChatMessage> send(PlannedSend planned) async {
+      Future<ChatMessage$User> send(PlannedSend planned) async {
         final outcome = await rig.actions.sendPlanned(
           [planned],
           prepared: const {},
@@ -327,7 +327,7 @@ void main() {
       await pumpEventQueue();
 
       expect(rig.transfers.cancelled, hasLength(1));
-      expect(source.getMessage(id), isNot(isA<UserChatMessage>()));
+      expect(source.getMessage(id), isNot(isA<ChatMessage$User>()));
     });
 
     test('loses the one item whose sending is cancelled', () async {
@@ -369,7 +369,7 @@ void main() {
       await pumpEventQueue();
 
       expect(rig.transfers.cancelled, hasLength(1));
-      expect(source.getMessage(id), isNot(isA<UserChatMessage>()));
+      expect(source.getMessage(id), isNot(isA<ChatMessage$User>()));
     });
   });
 
@@ -417,7 +417,7 @@ void main() {
       await rig.bound.binding.restore();
 
       expect(await rig.actions.edit(_text, 'changed'), _isQuiet);
-      expect((source.getMessage(_text)! as UserChatMessage).text, 'changed');
+      expect((source.getMessage(_text)! as ChatMessage$User).text, 'changed');
       await pumpEventQueue();
     });
   });
@@ -431,9 +431,9 @@ void main() {
         ..toggle(_album);
 
       expect(rig.actions.deleteSelected(), _isQuiet);
-      expect(source.getMessage(_text), isNot(isA<UserChatMessage>()));
-      expect(source.getMessage(_album), isNot(isA<UserChatMessage>()));
-      expect(source.getMessage(_sticker), isA<UserChatMessage>());
+      expect(source.getMessage(_text), isNot(isA<ChatMessage$User>()));
+      expect(source.getMessage(_album), isNot(isA<ChatMessage$User>()));
+      expect(source.getMessage(_sticker), isA<ChatMessage$User>());
       expect(rig.selection.isSelectionMode, isFalse);
       await pumpEventQueue();
     });
@@ -444,7 +444,7 @@ void main() {
       await rig.bound.binding.restore();
 
       expect(rig.actions.deleteItem(_protectedAlbum, _photo), _isQuiet);
-      final left = source.getMessage(_protectedAlbum)! as UserChatMessage;
+      final left = source.getMessage(_protectedAlbum)! as ChatMessage$User;
       expect(left.media, [_file]);
       expect(left.text, 'kept');
       expect(left.isProtected, isTrue);
@@ -455,7 +455,10 @@ void main() {
       );
 
       rig.actions.deleteItem(_protectedAlbum, _file);
-      expect(source.getMessage(_protectedAlbum), isNot(isA<UserChatMessage>()));
+      expect(
+        source.getMessage(_protectedAlbum),
+        isNot(isA<ChatMessage$User>()),
+      );
       await pumpEventQueue();
     });
 
@@ -867,8 +870,11 @@ void main() {
     }
     expect(heard, 0);
     expect(source.newestKnownId, newestId);
-    expect(source.getMessage(_text), isA<UserChatMessage>());
-    expect((source.getMessage(_album)! as UserChatMessage).media, hasLength(2));
+    expect(source.getMessage(_text), isA<ChatMessage$User>());
+    expect(
+      (source.getMessage(_album)! as ChatMessage$User).media,
+      hasLength(2),
+    );
     expect(await rig.clipboard.read(), isNull);
     expect(rig.saver.contentBatches, isEmpty);
     expect(rig.library.savedGifs.value, isEmpty);

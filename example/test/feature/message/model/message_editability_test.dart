@@ -17,7 +17,7 @@ import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.da
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-UserChatMessage _message(String content) => UserChatMessage(
+ChatMessage$User _message(String content) => ChatMessage$User(
   id: 1,
   sender: 'me',
   createdAt: DateTime(2026),
@@ -169,7 +169,7 @@ void main() {
     test('leaves the rest to the chat: a system message is text', () {
       expect(
         MessageEditability.canEdit(
-          SystemChatMessage(
+          ChatMessage$System(
             id: 2,
             sender: 'system',
             createdAt: DateTime(2026),
@@ -206,7 +206,7 @@ void main() {
     test(
       'a message with media items edits a caption, which may be cleared',
       () {
-        final photo = UserChatMessage(
+        final photo = ChatMessage$User(
           id: 1,
           sender: 'me',
           createdAt: DateTime(2026),
@@ -228,7 +228,7 @@ void main() {
 
     test('text alone, a link preview included, keeps some text', () {
       expect(MessageEditability.editsCaption(_message('hello')), isFalse);
-      final preview = UserChatMessage(
+      final preview = ChatMessage$User(
         id: 1,
         sender: 'me',
         createdAt: DateTime(2026),

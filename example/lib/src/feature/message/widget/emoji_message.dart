@@ -63,7 +63,7 @@ class EmojiMessage extends StatefulWidget {
   /// The message this is the body of.
   final int messageId;
 
-  /// The emoji of the message (`UserChatMessage.emojiOnly`).
+  /// The emoji of the message (`ChatMessage$User.emojiOnly`).
   final EmojiOnly emojiOnly;
 
   /// The selection facade the body registers with.

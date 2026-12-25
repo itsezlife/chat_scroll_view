@@ -69,7 +69,7 @@ void main() {
 
   String bodyAtOf(GeneratedChatDataSource of, int id) =>
       switch (of.getMessage(id)) {
-        final UserChatMessage message => message.content,
+        final ChatMessage$User message => message.content,
         _ => '',
       };
 
@@ -128,7 +128,8 @@ void main() {
   test('a sent message is the session\'s user\'s, on its way and once sent, '
       'whatever the outbox does to its row', () async {
     const me = AccountSession$Fake.me;
-    UserChatMessage rowAt(int id) => source.getMessage(id)! as UserChatMessage;
+    ChatMessage$User rowAt(int id) =>
+        source.getMessage(id)! as ChatMessage$User;
     final bound = await openChat();
     server.script(chat, DemoServerScript.peer);
     bound.sendPlanned(
@@ -590,7 +591,7 @@ void main() {
 
   group('media rows', () {
     List<MediaItem> mediaAt(int id) => switch (source.getMessage(id)) {
-      final UserChatMessage message => message.media,
+      final ChatMessage$User message => message.media,
       _ => const [],
     };
 

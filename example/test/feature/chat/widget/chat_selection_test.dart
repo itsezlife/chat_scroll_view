@@ -42,7 +42,7 @@ class _PreloadedDataSource extends ChatDataSource {
   }) async => const <IChatMessage>[];
 }
 
-IChatMessage _msg(int i) => UserChatMessage(
+IChatMessage _msg(int i) => ChatMessage$User(
   id: i,
   sender: 'User',
   createdAt: DateTime(2026),

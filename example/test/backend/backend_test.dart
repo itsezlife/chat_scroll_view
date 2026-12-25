@@ -229,7 +229,7 @@ void main() {
   test('who wrote a message is told by the server', () async {
     CachedMessage row(String sender, {UserId? senderId}) =>
         const ChatMessageCacheCodec().encode(
-          UserChatMessage(
+          ChatMessage$User(
             id: 1,
             sender: sender,
             senderId: senderId,

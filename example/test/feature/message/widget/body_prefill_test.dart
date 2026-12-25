@@ -39,7 +39,7 @@ void main() {
   // Long enough to wrap: a body laid out at another width has another height.
   final messages = [
     for (var id = 1; id <= 80; id++)
-      UserChatMessage(
+      ChatMessage$User(
         id: id,
         // Both sides: their bodies get different widths.
         sender: id.isEven ? 'Hixie' : 'alice',

@@ -27,7 +27,7 @@ import '../../../support/test_l10n.dart';
 class _OneMessageSource extends ChatDataSource {
   _OneMessageSource({String content = 'hello'}) {
     upsertMessages(<IChatMessage>[
-      UserChatMessage(
+      ChatMessage$User(
         id: 1,
         sender: 'User',
         createdAt: DateTime(2026),
