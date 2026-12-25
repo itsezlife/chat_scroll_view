@@ -86,6 +86,8 @@ import 'feature/account/controller/backend_account_sync_test.dart'
     as backend_account_sync_test;
 import 'feature/account/controller/connection_status_test.dart'
     as connection_status_test;
+import 'feature/app/controller/chat_open_router_test.dart'
+    as chat_open_router_test;
 import 'feature/app/controller/frame_rate_boost_test.dart'
     as frame_rate_boost_test;
 import 'feature/app/controller/overlay_pause_observer_test.dart'
@@ -722,6 +724,10 @@ void main() {
   group(
     'feature/notifications/controller/notification_prompt_test.dart',
     notification_prompt_test.main,
+  );
+  group(
+    'feature/app/controller/chat_open_router_test.dart',
+    chat_open_router_test.main,
   );
   group(
     'feature/app/controller/overlay_pause_observer_test.dart',

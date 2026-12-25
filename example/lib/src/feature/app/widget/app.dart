@@ -11,6 +11,7 @@ import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_surface_keyboard.dart';
 import 'package:chat_scroll_view_example/src/common/theme/app_theme.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
+import 'package:chat_scroll_view_example/src/feature/app/controller/chat_open_router.dart';
 import 'package:chat_scroll_view_example/src/feature/app/controller/overlay_pause_observer.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/demo_chat_theme.dart';
@@ -31,7 +32,9 @@ import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/demo_wallp
 import 'package:chat_ui/chat_ui.dart' show ChatIdentityScope, InAppNoticeHost;
 import 'package:chrome_foundation/chrome_foundation.dart'
     show BackdropSnapshotSource, GlassSource, SurfaceKeyboardObserver;
-import 'package:content_model/content_model.dart' show ChatFolder;
+import 'package:collection/collection.dart';
+import 'package:content_model/content_model.dart'
+    show CachedChatId, ChatFolder, ChatSummary;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:mpx_ui/mpx_ui.dart'
@@ -105,9 +108,34 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
   // app, as the playback observer.
   late final SurfaceKeyboardObserver _keyboard = AppSurfaceKeyboard.observer();
 
+  final GlobalKey<NavigatorState> _navigator = GlobalKey<NavigatorState>();
+
+  // The chat list's commands, and the unread mark a chat opened from a
+  // notification takes off.
+  late final ChatListActionLog _actionLog = ChatListActionLog(
+    actions: _dependencies.outbox.actions,
+    addSettledListener: _dependencies.outbox.addActionSettledListener,
+    removeSettledListener: _dependencies.outbox.removeActionSettledListener,
+  );
+
+  // A tapped notification or banner opens its chat as a row does.
+  late final ChatOpenRouter _chatOpens = ChatOpenRouter(
+    navigator: () => _navigator.currentState,
+    entryOf: _entryOf,
+    onOpen: _onChatOpened,
+    chat: _chatOf,
+  );
+
   @override
   void initState() {
     super.initState();
+    // Over the chat list alone: a run that starts in one chat opens no
+    // other. After the first frame, when the navigator is there to push on.
+    if (widget.start == StartDestination.chatList) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _chatOpens.follow(_dependencies.chatOpens);
+      });
+    }
     // While the first page shows, not in the frame the first composer mounts
     // in: the query blocks the UI thread on Android.
     WidgetsBinding.instance.addPostFrameCallback(
@@ -117,6 +145,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
 
   @override
   void dispose() {
+    _chatOpens.dispose();
     _overlays.dispose();
     super.dispose();
   }
@@ -167,6 +196,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
       );
       return _dependencies.lab?.overlay?.call(identified) ?? identified;
     },
+    navigatorKey: _navigator,
     navigatorObservers: [_overlays, _keyboard],
     debugShowCheckedModeBanner: false,
     showPerformanceOverlay: false,
@@ -195,17 +225,10 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
           accountCommands: _dependencies.accountSync == null
               ? null
               : _dependencies.backend.commands,
-          actionLog: ChatListActionLog(
-            actions: _dependencies.outbox.actions,
-            addSettledListener: _dependencies.outbox.addActionSettledListener,
-            removeSettledListener:
-                _dependencies.outbox.removeActionSettledListener,
-          ),
+          actionLog: _actionLog,
           // One peek at a time across the app, under its one blur
           // setting: the panel's content preview and the chat preview.
           peeks: _dependencies.previews,
-          // A tapped notification or banner opens its chat as a row does.
-          opens: _dependencies.chatOpens,
           // The browser asks for its permission only from a click.
           notificationSuggestion: kIsWeb
               ? _dependencies.notificationAccess
@@ -231,13 +254,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
             notificationSettings: _dependencies.notificationSettings,
             notificationAccess: _dependencies.notificationAccess,
           ),
-          chat: (context, entry) => _chat(
-            context,
-            kind: entry.kind,
-            title: entry.title,
-            chatId: entry.id,
-            rights: DemoChatRights.ofChat(entry.id, kind: entry.kind),
-          ),
+          chat: _chatOf,
         ),
       },
     ),
@@ -263,6 +280,39 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
           saved: _dependencies.backend.chats.isSaved(summary.chat),
         ),
   ];
+
+  ChatSummary? _summaryOf(CachedChatId chat) => _dependencies
+      .accountSync
+      ?.chatList
+      .value
+      .firstWhereOrNull((summary) => summary.chat == chat);
+
+  // What opens [chat]: the account's, else a bundled row's.
+  ChatListEntry? _entryOf(CachedChatId chat) => switch (_summaryOf(chat)) {
+    final summary? => ChatListEntry.ofSummary(
+      summary,
+      saved: _dependencies.backend.chats.isSaved(chat),
+    ),
+    null => _bundledEntries.firstWhereOrNull((entry) => entry.id == chat.value),
+  };
+
+  // Opened, a chat marked unread is not any more.
+  void _onChatOpened(CachedChatId chat) {
+    if ((_summaryOf(chat), _dependencies.accountSync) case (
+      final summary?,
+      final sync?,
+    )) {
+      _actionLog.clearUnreadMark(summary, sync.localChanges);
+    }
+  }
+
+  Widget _chatOf(BuildContext context, ChatListEntry entry) => _chat(
+    context,
+    kind: entry.kind,
+    title: entry.title,
+    chatId: entry.id,
+    rights: DemoChatRights.ofChat(entry.id, kind: entry.kind),
+  );
 
   // Where a chat reads its messages: the backend's own source of it, kept
   // current by account sync.

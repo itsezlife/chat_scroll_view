@@ -353,8 +353,8 @@ class Dependencies {
   /// there is none to ask.
   late final NotificationAccessPort? notificationAccess;
 
-  /// Chats a tapped notification or banner opens; the chat list opens
-  /// them as a row does.
+  /// Chats a tapped notification or banner opens; the app's router opens
+  /// them as a row does (`ChatOpenRouter`).
   final ChatOpenRequests chatOpens = ChatOpenRequests();
 
   /// The notification settings (per kind of chat on the server, in-app and
