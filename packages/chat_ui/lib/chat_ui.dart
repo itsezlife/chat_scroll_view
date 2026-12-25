@@ -56,6 +56,12 @@
 /// The chat list's actions on whole chats ask before a delete
 /// (`ChatDeleteDialog`, per kind of chat) and offer the mute durations
 /// (`ChatMuteChoices`).
+///
+/// An open chat's rules come without widgets, each over a seam the host
+/// fills: what was read (`ChatReadTracker`), the page-down control
+/// (`PageDownController`), the back (`ChatBackLadder`), the header's modes
+/// (`ChatHeaderController`) and the taps on a large emoji
+/// (`EmojiInteractionBatcher`).
 library;
 
 // Kept out of the exports while a host still declares types of the same names:
