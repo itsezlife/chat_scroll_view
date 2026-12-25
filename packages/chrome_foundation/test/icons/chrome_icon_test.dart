@@ -279,7 +279,7 @@ void main() {
       0.5,
     ),
     ('strokes', const ChromeIconPainter.stroke(LucideGlyphs.smile), 1.0),
-    ('a callback', ChromeIconPainter.paint(_fill), 1.0),
+    ('a callback', const ChromeIconPainter.paint(_fill), 1.0),
   ]) {
     test('$name is drawn on a canvas, in its box', () {
       final canvas = TestRecordingCanvas();
