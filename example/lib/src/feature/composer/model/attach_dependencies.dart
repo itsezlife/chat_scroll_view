@@ -1,6 +1,5 @@
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart'
     show DeviceLibrary;
-import 'package:chat_scroll_view_example/src/feature/outbox/data/sent_documents.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show ValueListenable, immutable;
@@ -17,7 +16,6 @@ final class AttachDependencies {
     required this.library,
     required this.captures,
     required this.saver,
-    required this.documents,
     required this.options,
     required this.samplesGlass,
     required this.emoji,
@@ -33,9 +31,6 @@ final class AttachDependencies {
 
   /// Saves a sent shot to the gallery.
   final MediaSaver saver;
-
-  /// Registers what is sent as a document.
-  final SentDocuments documents;
 
   /// Keeps the user's send options.
   final KeyValueStore options;

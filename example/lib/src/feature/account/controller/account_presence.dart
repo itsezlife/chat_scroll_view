@@ -165,9 +165,6 @@ final class AccountPresence {
     _ => null,
   };
 
-  /// The kind of [chat] as the list knows it; null while unknown.
-  ChatKind? kindOf(CachedChatId chat) => _summaryOf(chat)?.kind;
-
   /// The user does [kind] in [chat] now; nothing while the app is hidden
   /// (a panel left open behind it is not the user acting).
   void userActed(CachedChatId chat, SendActionKind kind) {

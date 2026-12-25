@@ -220,7 +220,7 @@ Migrations are applied by the user, never by an agent.
 | account_cache_drift | `chat_summaries.contact` / `.bot`, `chat_filters` (in the cache group: a failed step drops it with the rest) |
 | root | `ChatListScope` (`folder`, `filter`, `main`, `archive`, `select`); `ChatFilterCounter(countMuted:).count(scope, chats, filters:)`; `ChatListDataSource.filters`, `chatsOf(scope)`, `addFiltersListener`; `ChatListController.scope`, `showScope`, `addScopeListener`, `ChatListBackStep.allChats`; `ChatListCommands.saveFilter`, `deleteFilter`, `reorderFilters`, `addToFilter`, `removeFromFilter`, and `setPinned` / `reorderPinned` with `scope:`; `ChatFilterWrite`; `ChatListLocalChanges.putFilters` / `settleFilters` / `applyFilters`; `ChatListActionPolicy.filterLimit` / `filterChatLimit` |
 | chat_ui | `ChatListView` shows the controller's scope (the archive row only on the main list) |
-| example | `BackendAdapter.filtersOf`, `SyncSource$Supabase.filters` (`get_chat_filters`), `AccountCommands$Supabase.filter` (the five RPCs); `DemoUpdateLog` filters (`demoFilters`, "Personal" and "Unread", appended as a `filters` update on a first run), contacts (`setContact`), the bot chat "Helper Bot"; `AccountCommands.filter`, settled by `ChatListFilterWrites`, `ChatListDependencies.accountCommands`; the app database at version 4 |
+| example | `BackendAdapter.filtersOf`, `SyncSource$Supabase.filters` (`get_chat_filters`), `AccountCommands$Supabase.filter` (the five RPCs); `SyncSource$Fake` filters (`demoFilters`, "Personal" and "Unread", appended as a `filters` update on a first run), contacts (`setContact`), the bot chat "Helper Bot"; `AccountCommands.filter`, settled by `ChatListFilterWrites`, `ChatListDependencies.accountCommands`; the app database at version 4 |
 
 How the tabs (L10) and the pager (L11) use it:
 
@@ -248,7 +248,7 @@ How the tabs (L10) and the pager (L11) use it:
   form checks it first.
 - **Demo**: `ChatFilterKinds.contacts` and `.bots` already sort the demo's
   chats (Ada and the saved chat are contacts, "Helper Bot" is a bot); a
-  contact is added or removed by `DemoUpdateLog.setContact`, by
+  contact is added or removed by `SyncSource$Fake.setContact`, by
   `add_contact` / `remove_contact` on the backend.
 
 Filter notes (deviations and choices):

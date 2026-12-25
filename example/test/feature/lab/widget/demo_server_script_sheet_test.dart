@@ -9,9 +9,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   const chat = ChatId('c1');
-  late DemoChatServer server;
+  late ChatServer$Fake server;
 
-  setUp(() => server = DemoChatServer()..open(chat, nextId: 0));
+  setUp(() => server = ChatServer$Fake()..open(chat, nextId: 0));
   tearDown(() => server.dispose());
 
   Future<void> open(

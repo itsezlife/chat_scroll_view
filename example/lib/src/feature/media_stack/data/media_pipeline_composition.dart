@@ -4,7 +4,6 @@ import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/capture_media.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/platform/library_players.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/sent_documents.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_pack_source.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
@@ -25,7 +24,7 @@ import 'package:mpx_player/mpx_player.dart' show PlayerPool;
 ///
 /// The fetcher is a chain, each link taking its own keys and handing the
 /// rest on: the user's outgoing media, the device library, the camera's
-/// captures, the sent documents, then Giphy, the corpus and the bundle.
+/// captures, then Giphy, the corpus and the bundle.
 abstract final class MediaPipelineComposition {
   /// Composes the pipeline over [decoders] and the stores, and registers
   /// what it makes on [teardowns].
@@ -35,12 +34,7 @@ abstract final class MediaPipelineComposition {
   /// the bundled packs and of [corpus] is told to the pipeline now, so it
   /// needs no content resolver for them. [extra] is content of the app bundle
   /// beside the packs, known and fetched as theirs is.
-  static ({
-    AssetPipeline pipeline,
-    SentDocuments sentDocuments,
-    OutgoingMedia outgoingMedia,
-  })
-  compose({
+  static ({AssetPipeline pipeline, OutgoingMedia outgoingMedia}) compose({
     required TeardownStack teardowns,
     required DeviceLibrary deviceLibrary,
     required IBytesStore bytes,
@@ -59,16 +53,7 @@ abstract final class MediaPipelineComposition {
           (client) => client.close(),
           what: 'the captures\' HTTP client',
         );
-    // The files the user sends as documents: known to the pipeline below
-    // once sent, and read where they are.
     late final AssetPipeline pipeline;
-    final sentDocuments = SentDocuments(
-      know: (descriptor) {
-        if (descriptor.mediaDescriptor case final media?) {
-          pipeline.know(media);
-        }
-      },
-    );
     // The user's outgoing media, before the server has it: its keys are the
     // outbox's items', and its pictures come from where each was picked (the
     // library, a capture, a file), through the routes below.
@@ -89,9 +74,7 @@ abstract final class MediaPipelineComposition {
             CaptureMedia.fetcher(
               store: bytes,
               client: captureClient,
-              otherwise: sentDocuments.route(
-                _contentFetcher(giphy, corpus, rootBundle, extra),
-              ),
+              otherwise: _contentFetcher(giphy, corpus, rootBundle, extra),
             ),
           ),
         ),
@@ -119,11 +102,7 @@ abstract final class MediaPipelineComposition {
       know(item.descriptor);
     }
     corpus.descriptors.forEach(know);
-    return (
-      pipeline: pipeline,
-      sentDocuments: sentDocuments,
-      outgoingMedia: outgoingMedia,
-    );
+    return (pipeline: pipeline, outgoingMedia: outgoingMedia);
   }
 
   static ContentFetcher _contentFetcher(
@@ -167,9 +146,6 @@ final class DeviceLibrary {
     _$made = true;
     return _$library;
   }
-
-  /// The library if it was made, without making it.
-  MediaLibrary? get made => _$library;
 
   /// The players the viewers play videos on: the [library]'s videos (each
   /// read in place), the camera's captures and the chat's clips; null

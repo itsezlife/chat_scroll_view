@@ -24,7 +24,7 @@ void main() {
   const chat = ChatId('c1');
 
   Future<void> pumpFailed(WidgetTester tester, TextDirection direction) async {
-    final server = DemoChatServer(peerDelay: Duration.zero);
+    final server = ChatServer$Fake(peerDelay: Duration.zero);
     final demo = TestOutbox.over(
       FakeOutboxTransfers(),
       server: server,

@@ -1,15 +1,5 @@
 part of 'scroll_to_bottom_button.dart';
 
-/// Test seam — present when chrome intends to be shown.
-const Key chatScrollToBottomVisibleKey = ValueKey<String>(
-  'scroll_to_bottom_visible',
-);
-
-/// Test seam — present when chrome intends to be hidden.
-const Key chatScrollToBottomHiddenKey = ValueKey<String>(
-  'scroll_to_bottom_hidden',
-);
-
 /// Round scroll-to-bottom control: frosted circle, optional unread badge,
 /// show/hide (opacity + scale + slide), press scale with overshoot release.
 class _ScrollToBottomFab extends StatefulWidget {
@@ -144,8 +134,8 @@ class _ScrollToBottomFabState extends State<_ScrollToBottomFab>
     final chromeVisible = widget.chromeVisible ?? widget.visible;
     return KeyedSubtree(
       key: chromeVisible
-          ? chatScrollToBottomVisibleKey
-          : chatScrollToBottomHiddenKey,
+          ? ChatScrollToBottomButton.visibleKey
+          : ChatScrollToBottomButton.hiddenKey,
       child: AnimatedBuilder(
         animation: Listenable.merge([_visibility, _press]),
         builder: (context, child) {

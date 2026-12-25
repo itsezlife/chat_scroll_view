@@ -171,10 +171,10 @@ typedef _InitializationStep =
 // in full.
 final Map<String, _InitializationStep> _processSteps =
     <String, _InitializationStep>{
-      'Route errors to the log': (_, _) => logEveryError(),
+      'Route errors to the log': (_, _) => ErrorLog.install(),
       // Before anything that notifies exists: the packages leave the policy
       // to the host.
-      'Report listener errors': (_, _) => reportListenerErrors(),
+      'Report listener errors': (_, _) => ListenerErrors.install(),
       'Observe controllers': (_, _) {
         Controller.observer = const ControllerObserver();
       },
@@ -184,7 +184,7 @@ final Map<String, _InitializationStep> _processSteps =
         // app's (message menus, the composer's, the panel's) unless the app
         // takes it over.
         if (kIsWeb) unawaited(BrowserContextMenu.disableContextMenu());
-        bindExamplePreImeBack(
+        ExamplePreImeBackNative.bind(
           onBack: () => dependencies.lab.onPreImeBack?.call(),
         );
       },
@@ -368,7 +368,7 @@ _dependencySteps = <String, _InitializationStep>{
     // the fake backend's own state, read beside the app's stores.
     final (stores, chatServer) = await (
       AppStores.load(storage, context.teardowns),
-      DemoChatServer.load(
+      ChatServer$Fake.load(
         storage,
         readDelay: context.environment.peerReadDelay,
       ).then(
@@ -467,7 +467,6 @@ _dependencySteps = <String, _InitializationStep>{
       centerBands: context.stores.centerBands,
       drafts: context.stores.drafts,
       messages: context.stores.messages,
-      sentDocuments: media.sentDocuments,
     );
     context
       ..outgoingMedia = media.outgoingMedia
@@ -776,8 +775,8 @@ _dependencySteps = <String, _InitializationStep>{
   // What is not local downloads through the engine's tracked transfers
   // before it is copied out. What the device holds outside the engine's
   // cache is read where it is: the user's outgoing items from the files
-  // they went out as (else their sources), the sent documents from their
-  // files, the bundled content from the bundle.
+  // they went out as (else their sources), the bundled content from the
+  // bundle.
   'Start the saver': (dependencies, context) {
     final tracked = switch (context.transfers?.tracked) {
       final engine? => ChatSaveWiring.withLocal(
@@ -786,7 +785,6 @@ _dependencySteps = <String, _InitializationStep>{
           // What an own item went out as before what it was picked as.
           context.sentFiles,
           context.outgoingMedia,
-          dependencies.chatStores.sentDocuments,
           ChatSaveWiring.bundled(
             bundle: rootBundle,
             pathOf: (key) => BundledPacks.of(

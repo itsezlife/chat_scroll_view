@@ -25,6 +25,12 @@ class ChatScrollToBottomButton extends StatelessWidget {
     super.key,
   });
 
+  /// Key present while the button is meant to be shown, for a test to find.
+  static const Key visibleKey = ValueKey<String>('scroll_to_bottom_visible');
+
+  /// Key present while the button is meant to be hidden, for a test to find.
+  static const Key hiddenKey = ValueKey<String>('scroll_to_bottom_hidden');
+
   /// The page-down of the open chat.
   final PageDownController controller;
 

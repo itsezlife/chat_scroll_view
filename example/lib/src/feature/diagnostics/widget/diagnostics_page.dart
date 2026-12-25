@@ -16,10 +16,6 @@ import 'package:flutter/material.dart';
 import 'package:listen/listen.dart' as listen;
 import 'package:share_plus/share_plus.dart';
 
-/// The name the chat screen still opens [DiagnosticsPage] by; it goes when
-/// that screen's rework takes the new one.
-typedef JournalPage = DiagnosticsPage;
-
 /// The Logs screen: the journal's records under a filter of level, category
 /// and correlation ids, newest first, with pause, details and export.
 ///

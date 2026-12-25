@@ -43,8 +43,8 @@ final class ExamplePreImeBackNative implements ChatPreImeBackNative {
     }
     throw MissingPluginException(call.method);
   }
-}
 
-/// Assigns [ChatPreImeBackBinding.native] for this example.
-void bindExamplePreImeBack({void Function()? onBack}) =>
-    ChatPreImeBackBinding.native = ExamplePreImeBackNative(onBack: onBack);
+  /// Makes the app's adapter the one [ChatPreImeBackBinding] drives.
+  static void bind({void Function()? onBack}) =>
+      ChatPreImeBackBinding.native = ExamplePreImeBackNative(onBack: onBack);
+}

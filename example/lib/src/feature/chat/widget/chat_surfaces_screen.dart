@@ -248,7 +248,7 @@ final class ChatSurfaces$Screen implements ChatSurfaces {
       unawaited(
         AppNavigator.push(
           context,
-          JournalPage.route(
+          DiagnosticsPage.route(
             journal: _journal,
             filter: filter,
             capabilities: capabilities,

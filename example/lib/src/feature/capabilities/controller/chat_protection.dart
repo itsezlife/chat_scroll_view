@@ -40,11 +40,11 @@ enum ChatProtectionOp implements DiagnosticOp {
 ///
 /// Created and disposed with the chat screen.
 final class ChatProtectionHost {
-  /// Protection of [chatId]'s [capabilities] over [selection]; [feedback]
+  /// Protection of [chatId], as `capabilities` says, over [selection]; [feedback]
   /// reports attempts.
   ChatProtectionHost({
     required this.chatId,
-    required this.capabilities,
+    required listen.ValueListenable<ChatCapabilities> capabilities,
     required this.feedback,
     required this.selection,
     required this.messageProtected,
@@ -59,9 +59,6 @@ final class ChatProtectionHost {
   /// The chat's id, on every event.
   final ChatId chatId;
 
-  /// The chat's capabilities.
-  final listen.ValueListenable<ChatCapabilities> capabilities;
-
   /// Where an attempt is reported.
   final CapabilityFeedback feedback;
 
@@ -75,7 +72,7 @@ final class ChatProtectionHost {
   final Future<bool> Function({required bool secure}) setSecure;
 
   static Future<bool> _setSecureWindow({required bool secure}) =>
-      setSecureWindow(secure: secure);
+      SecureWindow.set(secure: secure);
 
   final listen.ValueListenable<ChatProtection> _protection;
 

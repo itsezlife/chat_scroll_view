@@ -221,9 +221,6 @@ final class DeliveryMarkMotion extends ChangeNotifier {
   ({DeliveryMarkMotionKind kind, DeliveryGlyph? from, DeliveryGlyph? to})?
   _$moving;
 
-  /// The status the pill shows.
-  DeliveryGlyph? get delivery => _$delivery;
-
   /// The change in motion, or null at rest.
   DeliveryMarkTransition? get transition => switch (_$moving) {
     (:final kind, :final from, :final to) => DeliveryMarkTransition(

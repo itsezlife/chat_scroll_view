@@ -2,7 +2,7 @@
 /// rights, the one signal with its diagnostics, the denial feedback that
 /// becomes a bulletin, slow mode's sends and the lift of an unlockable ban.
 ///
-/// **Seams:** [DemoChatRights.resolve] and [ChatCapabilitiesHost] (its
+/// **Seams:** [DemoChatRights.resolve] and [ChatCapabilitiesBinding] (its
 /// `capabilities`, `feedback`, `send`, `accessAction`), with a
 /// [BulletinController] standing for the screen's bulletin host.
 library;
@@ -139,8 +139,8 @@ void main() {
     late DateTime now;
     late List<Bulletin> shown;
 
-    ChatCapabilitiesHost host(DemoChatRights rights, {bool hint = true}) {
-      final made = ChatCapabilitiesHost(
+    ChatCapabilitiesBinding host(DemoChatRights rights, {bool hint = true}) {
+      final made = ChatCapabilitiesBinding(
         initial: rights.resolve(
           now,
           messageLength: AppConfig.defaultMessageLengthMax,

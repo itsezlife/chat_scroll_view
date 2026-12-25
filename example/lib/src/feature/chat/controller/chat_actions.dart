@@ -81,7 +81,7 @@ interface class ChatActions {
     required ChatDataSource source,
     required OutboxChat outbox,
     required this.delivery,
-    required ChatCapabilitiesHost rights,
+    required ChatCapabilitiesBinding rights,
     required ChatProtectionHost protection,
     required ChatMediaSaves saves,
     required ChatFileActions files,
@@ -106,7 +106,7 @@ interface class ChatActions {
 
   final ChatDataSource _source;
   final OutboxChat _outbox;
-  final ChatCapabilitiesHost _rights;
+  final ChatCapabilitiesBinding _rights;
   final ChatProtectionHost _protection;
   final ChatMediaSaves _saves;
   final ChatFileActions _files;

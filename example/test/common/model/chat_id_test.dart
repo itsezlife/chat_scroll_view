@@ -71,14 +71,14 @@ void main() {
     });
 
     test('the in-process server', () async {
-      final server = await DemoChatServer.load(storage);
+      final server = await ChatServer$Fake.load(storage);
       server
         ..open(ada, nextId: 5)
         ..postPeer(ada);
       await pumpEventQueue();
 
       expect(storage.entries['demo_server:chats']?.value, contains('"ada":{'));
-      final next = await DemoChatServer.load(storage);
+      final next = await ChatServer$Fake.load(storage);
       expect(next.history(ada).single.id, 5);
     });
   });

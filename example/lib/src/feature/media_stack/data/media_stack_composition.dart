@@ -236,7 +236,7 @@ abstract final class MediaStackComposition {
     required String artVersion,
     required bool diskCache,
   }) {
-    final wiring = wireSystemEmojiGlyphProbe(glyphs: glyphs, store: storage);
+    final wiring = EmojiGlyphProbe.wireSystem(glyphs: glyphs, store: storage);
     final probe = teardowns.own(wiring.probe, (probe) => probe.dispose());
     final kept = cache();
     final webPass = kIsWeb

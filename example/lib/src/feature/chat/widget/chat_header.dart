@@ -86,7 +86,6 @@ class ChatHeader extends StatefulWidget {
     this.menu = const [],
     this.onMenuOpenChanged,
     this.selectionCapHits,
-    this.onTitleTap,
     this.underStatusBar = true,
     super.key,
   }) : preview = false;
@@ -105,7 +104,6 @@ class ChatHeader extends StatefulWidget {
     super.key,
   }) : preview = true,
        controller = null,
-       onTitleTap = null,
        onBack = null,
        backInChat = false,
        onSearch = null,
@@ -199,9 +197,6 @@ class ChatHeader extends StatefulWidget {
 
   /// Each tick is a selection that could not grow: the count shakes.
   final ValueListenable<int>? selectionCapHits;
-
-  /// A tap on the avatar and the title in the chat mode; none when null.
-  final VoidCallback? onTitleTap;
 
   /// Whether the bar sits under the status bar (its top inset added).
   final bool underStatusBar;
@@ -443,10 +438,11 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
                 // as it lifts, held or moved, and is not the title's.
                 child: PeekExpandsOnLift(
                   enabled: widget.preview,
-                  child: GestureDetector(
+                  // Opaque: the gaps around the title are the pill's too, so
+                  // a press on one is not the messages' below it.
+                  child: Listener(
                     key: ChatHeader.titleKey,
                     behavior: HitTestBehavior.opaque,
-                    onTap: widget.onTitleTap,
                     child: _ChatTitle(
                       title: widget.title,
                       subtitle: widget.subtitle,
@@ -503,7 +499,7 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
       child: switch (widget.selectionCapHits) {
         final hits? => CapHitShake(
           hits: hits,
-          onHit: playSelectionCapHaptic,
+          onHit: SelectionCapHaptic.play,
           child: count,
         ),
         null => count,

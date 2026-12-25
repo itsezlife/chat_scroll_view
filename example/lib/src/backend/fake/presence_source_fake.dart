@@ -53,13 +53,11 @@ final class DemoPeer {
 /// listener hears it resubscribed and asks the statuses again. Requests
 /// take [latency] and throw [PresenceUnreachable] while the server cannot
 /// be reached.
-final class DemoPresence implements PresenceRemote {
-  /// The presence of [log]'s chats for [self], reachable while
-  /// [reachable] says so.
-  DemoPresence({
-    required DemoUpdateLog log,
-    required this.self,
-    DemoChatServer? server,
+final class PresenceSource$Fake implements PresenceRemote {
+  /// The presence of [log]'s chats, reachable while [reachable] says so.
+  PresenceSource$Fake({
+    required SyncSource$Fake log,
+    ChatServer$Fake? server,
     foundation.ValueListenable<bool>? reachable,
     this.latency = const Duration(milliseconds: 150),
     this.grant = const Duration(seconds: 70),
@@ -106,17 +104,14 @@ final class DemoPresence implements PresenceRemote {
   static Duration typingLeadOf(int length) =>
       Duration(milliseconds: (length * 40).clamp(1500, 4000));
 
-  /// The signed-in user.
-  final UserId self;
-
   /// How long each request takes.
   final Duration latency;
 
   /// How long one heartbeat of the user keeps them online on the server.
   final Duration grant;
 
-  final DemoUpdateLog _log;
-  final DemoChatServer? _server;
+  final SyncSource$Fake _log;
+  final ChatServer$Fake? _server;
   final foundation.ValueListenable<bool>? _reachable;
   final DateTime Function() _now;
 
@@ -319,10 +314,6 @@ final class DemoPresence implements PresenceRemote {
   /// [user] leaves, last seen [ago] (now by default).
   void peerOffline(UserId user, {Duration ago = Duration.zero}) =>
       _setStatus(user, UserStatus.offline(_now().subtract(ago)));
-
-  /// The status the server keeps of [user]; null for a user it does not
-  /// know.
-  UserStatus? statusOf(UserId user) => _$status[user];
 
   void _setStatus(UserId user, UserStatus status) {
     _$status[user] = status;

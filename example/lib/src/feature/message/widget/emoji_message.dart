@@ -376,7 +376,6 @@ class _EmojiMessageState extends State<EmojiMessage> {
                   Positioned.fromRect(
                     rect: reactionsRect,
                     child: EmojiReactionsRow(
-                      chrome: chrome,
                       colors: colors,
                       reactions: widget.reactions,
                     ),

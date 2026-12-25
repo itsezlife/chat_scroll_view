@@ -3,7 +3,7 @@
 /// follows the app's lifecycle, the composer's typing is throttled, and the
 /// last seen privacy changes what the peers see.
 ///
-/// **Seam:** `DemoPresence` over an in-memory `DemoChatServer` and its
+/// **Seam:** `PresenceSource$Fake` over an in-memory `ChatServer$Fake` and its
 /// update log, read through `Presence` / `AccountPresence`, on a clock the
 /// test moves with the fake timers.
 library;
@@ -49,8 +49,8 @@ final class _Rig {
 
   static Future<_Rig> create() async {
     clock = DateTime(2026, 6, 1, 12);
-    final server = DemoChatServer(peerDelay: Duration.zero);
-    final log = await DemoUpdateLog.load(
+    final server = ChatServer$Fake(peerDelay: Duration.zero);
+    final log = await SyncSource$Fake.load(
       server: server,
       chats: [
         DemoSyncChat(
@@ -73,18 +73,17 @@ final class _Rig {
       latency: Duration.zero,
       self: AccountSession$Fake.me,
     );
-    final demo = DemoPresence(
+    final demo = PresenceSource$Fake(
       log: log,
-      self: AccountSession$Fake.me.id,
       latency: Duration.zero,
       now: () => clock,
     );
     return _Rig._(server, log, demo);
   }
 
-  final DemoChatServer server;
-  final DemoUpdateLog log;
-  final DemoPresence demo;
+  final ChatServer$Fake server;
+  final SyncSource$Fake log;
+  final PresenceSource$Fake demo;
   AccountPresence? _account;
 
   ChatSummary summaryOf(CachedChatId chat) => ChatSummary(
@@ -193,7 +192,10 @@ void main() {
     await tester.pump();
     expect(activity.value.actions.single.kind, SendActionKind.typing);
     expect(rig.server.isOpen(_direct), isFalse);
-    await _advance(tester, DemoPresence.typingLeadOf('A short reply'.length));
+    await _advance(
+      tester,
+      PresenceSource$Fake.typingLeadOf('A short reply'.length),
+    );
     expect(rig.server.history(_direct).single.body, 'A short reply');
     // The host hears every committed incoming message.
     account.presence.heardMessage(
@@ -202,7 +204,7 @@ void main() {
         _direct,
         CachedMessage(
           id: 1,
-          sender: DemoChatServer.peerName,
+          sender: ChatServer$Fake.peerName,
           createdAt: DateTime.utc(2026),
           updatedAt: DateTime.utc(2026),
           body: '',
@@ -241,7 +243,7 @@ void main() {
     rig.demo.peersStop(_group);
     await tester.pump();
 
-    rig.demo.peerOnline(DemoPresence.groupPeers[1].user);
+    rig.demo.peerOnline(PresenceSource$Fake.groupPeers[1].user);
     // The count is asked again at the preset's poll: Anna, Boris and the
     // user, online since a second after the start.
     await _advance(tester, PresencePolicy.android.groupOnlinePoll);

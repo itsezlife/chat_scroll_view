@@ -39,7 +39,7 @@ void main() {
 
   ChatDebugTools toolsOf(Dependencies dependencies) {
     const chatId = ChatId('chat');
-    final rights = ChatCapabilitiesHost(
+    final rights = ChatCapabilitiesBinding(
       chatId: chatId,
       initial: const ChatCapabilities(),
       bulletins: BulletinSurfaces(),

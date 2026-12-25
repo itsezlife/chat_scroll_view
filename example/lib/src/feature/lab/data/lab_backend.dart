@@ -26,16 +26,16 @@ final class LabBackend {
   };
 
   /// The server itself.
-  DemoChatServer? get server => _fake?.server;
+  ChatServer$Fake? get server => _fake?.server;
 
   /// The account's update log, while account sync follows it.
-  DemoUpdateLog? get log => switch (_account) {
+  SyncSource$Fake? get log => switch (_account) {
     Account$Synced() => _fake?.log,
     Account$Unsynced() => null,
   };
 
   /// The peers' presence, while the app shows presence.
-  DemoPresence? get presence => switch (_account) {
+  PresenceSource$Fake? get presence => switch (_account) {
     Account$Synced(presence: _?) => _fake?.presence,
     _ => null,
   };

@@ -76,7 +76,7 @@ class _OneMessage extends ChatDataSource {
 
 void main() {
   late BulletinController chat;
-  late ChatCapabilitiesHost rights;
+  late ChatCapabilitiesBinding rights;
   late BuildContext home;
   late BulletinSurfaces surfaces;
 
@@ -91,7 +91,7 @@ void main() {
     addTearDown(chat.dispose);
     // The app's stack and surface layer, as `AppChrome` puts them.
     surfaces = BulletinSurfaces();
-    rights = ChatCapabilitiesHost(
+    rights = ChatCapabilitiesBinding(
       initial: DemoChatRights.banned.resolve(
         DateTime.now(),
         messageLength: AppConfig.defaultMessageLengthMax,

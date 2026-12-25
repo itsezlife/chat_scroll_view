@@ -17,14 +17,12 @@ enum GeneratedMessageStyle {
   /// spoilers, mentions, hashtags and the emoji-only layouts.
   showcase,
 
-  /// Runs of [sizeMixRun] messages, each run one size mix in turn: one-line
-  /// only, medium only, one-line with medium, one-line with long, medium
-  /// with long. Scrolling crosses every density of rows on screen.
+  /// Runs of [GeneratedMessages.sizeMixRun] messages, each run one size mix
+  /// in turn: one-line only, medium only, one-line with medium, one-line with
+  /// long, medium with long. Scrolling crosses every density of rows on
+  /// screen.
   sizeMix,
 }
-
-/// Messages per run of one size mix in [GeneratedMessageStyle.sizeMix].
-const sizeMixRun = 60;
 
 /// Synthetic messages, ids `0..count-1`, made on demand: the same id is
 /// always the same message for a given [seed].
@@ -42,6 +40,9 @@ final class GeneratedMessages {
     DateTime? baseTime,
   }) : showcase = showcase ?? ShowcaseBodies.all,
        baseTime = baseTime ?? DateTime(2026, 1, 1);
+
+  /// Messages per run of one size mix in [GeneratedMessageStyle.sizeMix].
+  static const int sizeMixRun = 60;
 
   /// Who the messages are from unless told.
   static const List<String> defaultSenders = [
@@ -205,7 +206,7 @@ String _pick(Random rng, List<String> phrases) =>
 
 String _sizeMixContent(Random rng, int id) {
   final half = rng.nextBool();
-  return switch ((id ~/ sizeMixRun) % 5) {
+  return switch ((id ~/ GeneratedMessages.sizeMixRun) % 5) {
     0 => _pick(rng, _shortPhrases),
     1 => _pick(rng, _mediumPhrases),
     2 => _pick(rng, half ? _shortPhrases : _mediumPhrases),

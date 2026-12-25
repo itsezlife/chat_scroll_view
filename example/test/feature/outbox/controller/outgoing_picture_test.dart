@@ -71,7 +71,7 @@ void main() {
     scope = ContentAssetScope.withMedia(producer: pipeline, tracked: tracked);
     demo = TestOutbox.over(
       FakeOutboxTransfers(),
-      server: DemoChatServer(peerDelay: Duration.zero),
+      server: ChatServer$Fake(peerDelay: Duration.zero),
       media: media,
       latency: AccountMessages$Fake.defaultLatency,
     );

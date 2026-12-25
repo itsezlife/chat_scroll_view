@@ -58,7 +58,7 @@ void main() {
   late ValueNotifier<LargeEmojiPolicy> emoji;
   late MessageMediaState state;
   late FakeOutboxTransfers transfers;
-  late DemoChatServer server;
+  late ChatServer$Fake server;
   late AppOutbox demo;
   late GeneratedChatDataSource source;
   late OutboxChat bound;
@@ -76,7 +76,7 @@ void main() {
     emoji = ValueNotifier(const LargeEmojiPolicy(enabled: true));
     state = MessageMediaState();
     transfers = FakeOutboxTransfers();
-    server = DemoChatServer(peerDelay: Duration.zero);
+    server = ChatServer$Fake(peerDelay: Duration.zero);
     demo = TestOutbox.over(
       transfers,
       server: server,

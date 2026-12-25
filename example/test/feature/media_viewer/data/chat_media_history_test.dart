@@ -4,7 +4,7 @@
 ///
 /// **Seam:** `ScanningChatMediaHistory` over the demo's `CommentsDataSource`
 /// and `GeneratedChatDataSource` (both `ChatMessageArchive`s), with
-/// `ChatMediaEntries.of`; `searchAllMessageIds` over the same sources.
+/// `ChatMediaEntries.of`; `ChatMessageSearch.allIds` over the same sources.
 library;
 
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_data_source.dart';
@@ -121,7 +121,7 @@ void main() {
       );
       addTearDown(source.dispose);
 
-      final hits = await searchAllMessageIds(
+      final hits = await ChatMessageSearch.allIds(
         source,
         'Message 555:',
         isCancelled: () => false,

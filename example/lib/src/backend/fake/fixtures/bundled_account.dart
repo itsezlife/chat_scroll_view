@@ -9,7 +9,7 @@ import 'package:content_model/content_model.dart';
 import 'package:meta/meta.dart';
 
 /// What the in-process server's account starts with. Its archive and unread
-/// marks go in once per store ([DemoUpdateLog.load]).
+/// marks go in once per store ([SyncSource$Fake.load]).
 typedef FakeAccountSeed = ({
   List<DemoSyncChat> chats,
   Map<ChatId, ChatDraft> drafts,

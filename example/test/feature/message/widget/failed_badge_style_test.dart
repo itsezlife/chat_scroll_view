@@ -208,7 +208,7 @@ void main() {
       double textScale = 1,
       String? fontFamily,
     }) async {
-      final server = DemoChatServer(peerDelay: Duration.zero);
+      final server = ChatServer$Fake(peerDelay: Duration.zero);
       final demo = TestOutbox.over(
         FakeOutboxTransfers(),
         server: server,

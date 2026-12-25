@@ -81,7 +81,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         dependencies.inject(
-          ChatDemoApp(
+          App(
             softKeyboard: keyboard,
             chats: ChatRepository$Lab(
               dependencies.chat,
@@ -140,7 +140,10 @@ void main() {
         elapsed += frame;
         requestsAt.add(transfers.requests.length);
         if (!controller.isAtTail.value) offTail.add(elapsed);
-        if (find.byKey(chatScrollToBottomVisibleKey).evaluate().isNotEmpty) {
+        if (find
+            .byKey(ChatScrollToBottomButton.visibleKey)
+            .evaluate()
+            .isNotEmpty) {
           pageDown.add(elapsed);
         }
         for (final id in ids) {

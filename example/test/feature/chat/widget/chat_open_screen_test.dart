@@ -110,7 +110,7 @@ void main() {
   }
 
   Future<void> show(WidgetTester tester) => tester.pumpWidget(
-    dependencies.inject(ChatDemoApp(softKeyboard: keyboard, chats: chats)),
+    dependencies.inject(App(softKeyboard: keyboard, chats: chats)),
   );
 
   Future<void> settle(WidgetTester tester) async {
@@ -252,7 +252,7 @@ void main() {
     final failing = _FailingKeyboard();
     addTearDown(failing.dispose);
     await tester.pumpWidget(
-      dependencies.inject(ChatDemoApp(softKeyboard: failing, chats: chats)),
+      dependencies.inject(App(softKeyboard: failing, chats: chats)),
     );
     await settle(tester);
     expect(tester.takeException(), isStateError);

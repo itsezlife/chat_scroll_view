@@ -53,7 +53,7 @@ Future<void> $initializeApp({
       l.i('App initialized');
       onSuccess?.call(dependencies);
     });
-    run(dependencies.inject(ChatDemoApp.configured(dependencies.config)));
+    run(dependencies.inject(App.configured(dependencies.config)));
   } on TimeoutException catch (error, stackTrace) {
     final timeoutError = TimeoutException(
       'Initialization timed out after ${error.duration?.inSeconds ?? 0}s '

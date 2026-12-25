@@ -28,7 +28,7 @@ void main() {
   const url = 'https://example.com/private/path';
 
   late RecordingDiagnostics diagnostics;
-  late DemoChatServer server;
+  late ChatServer$Fake server;
   late AppOutbox demo;
   late OutboxChat bound;
   late _FakeEngine engine;
@@ -39,7 +39,7 @@ void main() {
 
   setUp(() {
     diagnostics = RecordingDiagnostics.install();
-    server = DemoChatServer(peerDelay: Duration.zero);
+    server = ChatServer$Fake(peerDelay: Duration.zero);
     demo = TestOutbox.over(
       FakeOutboxTransfers(),
       server: server,

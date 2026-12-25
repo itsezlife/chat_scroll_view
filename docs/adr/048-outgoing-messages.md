@@ -320,7 +320,7 @@ to it.
 | Policy | `DeliveryMark.of(status, chat:, isRead:)` in `chat_outbox`, with `DeliveryChat` (`peer`, `group`, `self`, `bot`, `channel`): `none`, `clock`, `sent`, `read`, `failed`. It takes no message kind. |
 | Rules | Sending: `clock` in every chat. Failed: `failed`. Cancelled: `none`. Sent: `read` once `isRead` in a `peer` or `group` chat, else `sent`; `read` at once in `self` (Android and desktop force it; iOS leaves it to the server's read point) and `bot`; `none` on a channel post (views stand there). |
 | Host | `isRead` is the server's read point, owned by the host; a message the chat holds from the server is `sent`. Scheduled messages (one check, never read) are out of scope until the chat has them. |
-| Demo | The example's chat kinds map to `DeliveryChat` (a Saved Messages chat added); its server reads what the user sent after `DemoChatServer.peerReadDelay`. Before, an emoji-only, sticker or GIF message always showed two checks and every other message one. |
+| Demo | The example's chat kinds map to `DeliveryChat` (a Saved Messages chat added); its server reads what the user sent after `ChatServer$Fake.peerReadDelay`. Before, an emoji-only, sticker or GIF message always showed two checks and every other message one. |
 
 ## Amendment (2026-12-01, proposed): a send the network loses keeps sending
 

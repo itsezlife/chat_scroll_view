@@ -105,10 +105,15 @@ void main() {
       isNot(isA<EditableText>()),
     );
 
-    final title = tester.widget<GestureDetector>(
-      find.byKey(ChatHeader.titleKey),
+    expect(
+      find.descendant(
+        of: find.byKey(ChatHeader.titleKey),
+        matching: find.byType(GestureDetector),
+        matchRoot: true,
+      ),
+      findsNothing,
+      reason: 'the title takes no tap: the card expands on it',
     );
-    expect(title.onTap, isNull, reason: 'the card expands on it');
     expect(
       find.ancestor(
         of: find.byKey(ChatHeader.titleKey),

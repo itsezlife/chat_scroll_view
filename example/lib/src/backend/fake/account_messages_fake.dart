@@ -29,7 +29,7 @@ final class AccountMessages$Fake implements AccountMessages {
   /// shows. [commands] takes the chat list's commands; without them such an
   /// action is refused. [ids] keeps the device's row ids across a restart.
   factory AccountMessages$Fake(
-    DemoChatServer server, {
+    ChatServer$Fake server, {
     required ChatServerRows rows,
     required bool Function() cut,
     Duration latency = defaultLatency,
@@ -63,7 +63,7 @@ final class AccountMessages$Fake implements AccountMessages {
   /// long enough for its clock to show.
   static const Duration defaultLatency = Duration(milliseconds: 700);
 
-  final DemoChatServer _server;
+  final ChatServer$Fake _server;
   final ChatServerRows _rows;
 
   @override
@@ -99,7 +99,7 @@ final class AccountMessages$Fake implements AccountMessages {
 final class OpenChatRemote$Fake implements OpenChatRemote {
   const OpenChatRemote$Fake._(this._server, this._rows, this._chatId);
 
-  final DemoChatServer _server;
+  final ChatServer$Fake _server;
   final ChatServerRows _rows;
   final ChatId _chatId;
 
@@ -137,7 +137,7 @@ final class OutgoingMessageSender$Fake
     implements OutgoingMessageSender<OutgoingPayload> {
   const OutgoingMessageSender$Fake._(this._server, this._rows, this._away);
 
-  final DemoChatServer _server;
+  final ChatServer$Fake _server;
   final ChatServerRows _rows;
   final bool Function() _away;
 
@@ -207,7 +207,7 @@ final class OutgoingMessageSender$Fake
 final class OutgoingEditSender$Fake implements OutgoingEditSender<MessageEdit> {
   const OutgoingEditSender$Fake._(this._server, this._away, this._latency);
 
-  final DemoChatServer _server;
+  final ChatServer$Fake _server;
   final bool Function() _away;
   final Duration _latency;
 
@@ -248,7 +248,7 @@ final class ChatActionSender$Fake implements ChatActionSender {
     this._commands,
   );
 
-  final DemoChatServer _server;
+  final ChatServer$Fake _server;
   final bool Function() _away;
   final Duration _latency;
   final AccountCommands? _commands;
@@ -285,7 +285,7 @@ final class ChatActionSender$Fake implements ChatActionSender {
 extension on EditTarget {
   // The id the message is stored at; null for one sent that never was, or is
   // gone.
-  int? idOn(DemoChatServer server, ChatId chatId) => switch (this) {
+  int? idOn(ChatServer$Fake server, ChatId chatId) => switch (this) {
     EditTarget$Sent(:final serverMessageId) => serverMessageId,
     EditTarget$Outgoing(:final clientMessageId) => server.idOfClientMessage(
       chatId,

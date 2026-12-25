@@ -54,7 +54,7 @@ void main() {
     transfers = FakeOutboxTransfers();
     demo = TestOutbox.over(
       transfers,
-      server: DemoChatServer(peerDelay: Duration.zero),
+      server: ChatServer$Fake(peerDelay: Duration.zero),
       latency: AccountMessages$Fake.defaultLatency,
     );
     source = GeneratedChatDataSource(messageCount: 3);

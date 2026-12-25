@@ -33,7 +33,7 @@ final class ChatHistoryRemote$Fake implements ChatHistoryRemote {
     this.pageLatency = const Duration(milliseconds: 120),
   });
 
-  final DemoChatServer _server;
+  final ChatServer$Fake _server;
   final ChatServerRows _rows;
   final ChatSeeds _seeds;
 
@@ -129,7 +129,7 @@ final class OutboxHistory$Fake implements OutboxHistory {
   /// The messages the server stores, as the rows read them.
   const OutboxHistory$Fake(this._server, this._rows);
 
-  final DemoChatServer _server;
+  final ChatServer$Fake _server;
   final ChatServerRows _rows;
 
   @override

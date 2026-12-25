@@ -39,7 +39,7 @@ void main() {
   test('in process, what was sent is the chat\'s end only where the server '
       'numbers the rows', () async {
     for (final withSent in [false, true]) {
-      final server = DemoChatServer();
+      final server = ChatServer$Fake();
       final rig = _inProcess(withSent: withSent, server: server);
       final sent = server.postPeer(const ChatId('ada'), body: 'New');
       expect(sent.id, rig.newest + 1);
@@ -183,10 +183,10 @@ void _contract(String name, _Rig Function() make) {
   });
 }
 
-_Rig _inProcess({required bool withSent, DemoChatServer? server}) {
+_Rig _inProcess({required bool withSent, ChatServer$Fake? server}) {
   const chat = ChatId('ada');
   const newest = 5999;
-  final demo = (server ?? DemoChatServer())..open(chat, nextId: newest + 1);
+  final demo = (server ?? ChatServer$Fake())..open(chat, nextId: newest + 1);
   return (
     remote: ChatHistoryRemote$Fake(
       demo,

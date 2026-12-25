@@ -1,7 +1,7 @@
 /// The demo server's update log: the account sync contract, one update per
 /// server change, the server's counters, and the live feed lost and back.
 ///
-/// **Seam:** `DemoUpdateLog` over an in-memory `DemoChatServer`, observed
+/// **Seam:** `SyncSource$Fake` over an in-memory `ChatServer$Fake`, observed
 /// through `SyncSource` and its live feed.
 library;
 
@@ -44,12 +44,12 @@ final _directory = [
   ),
 ];
 
-Future<(DemoChatServer, DemoUpdateLog)> _logOver({
+Future<(ChatServer$Fake, SyncSource$Fake)> _logOver({
   ValueListenable<bool>? reachable,
   KeyValueStore? store,
 }) async {
-  final server = DemoChatServer(peerDelay: Duration.zero);
-  final log = await DemoUpdateLog.load(
+  final server = ChatServer$Fake(peerDelay: Duration.zero);
+  final log = await SyncSource$Fake.load(
     server: server,
     chats: _directory,
     reachable: reachable,
@@ -80,7 +80,7 @@ void main() {
         <
           ({
             String change,
-            void Function(DemoChatServer, DemoUpdateLog) act,
+            void Function(ChatServer$Fake, SyncSource$Fake) act,
             Type update,
           })
         >[
@@ -282,7 +282,7 @@ void main() {
       first.postPeer(const ChatId('ada'), body: 'two');
       await pumpEventQueue();
 
-      final second = await DemoUpdateLog.load(
+      final second = await SyncSource$Fake.load(
         server: server,
         chats: _directory,
         store: store,
@@ -355,7 +355,7 @@ void main() {
       expect([for (final s in summaries) s.pinnedRank], [0, 1]);
       expect(summaries.first.muted, isTrue);
 
-      final second = await DemoUpdateLog.load(
+      final second = await SyncSource$Fake.load(
         server: server,
         chats: _directory,
         store: store,
@@ -370,7 +370,7 @@ void main() {
 
   group('the chat list\'s commands', () {
     Future<List<SyncUpdate>> updatesOf(
-      DemoUpdateLog log,
+      SyncSource$Fake log,
       void Function() act,
     ) async {
       final heard = <SyncUpdate>[];
@@ -404,7 +404,7 @@ void main() {
       expect(summaries.first.markedUnread, isTrue);
       expect(summaries.last.folder, ChatFolder.archive);
 
-      final second = await DemoUpdateLog.load(
+      final second = await SyncSource$Fake.load(
         server: server,
         chats: _directory,
         store: store,
@@ -418,10 +418,10 @@ void main() {
 
     test('the seed goes in once: a later unarchive outlives the run', () async {
       final store = FakeKeyValueStore();
-      final server = DemoChatServer(peerDelay: Duration.zero);
+      final server = ChatServer$Fake(peerDelay: Duration.zero);
       addTearDown(server.dispose);
-      Future<DemoUpdateLog> load() async {
-        final log = await DemoUpdateLog.load(
+      Future<SyncSource$Fake> load() async {
+        final log = await SyncSource$Fake.load(
           server: server,
           chats: _directory,
           store: store,
@@ -451,7 +451,7 @@ void main() {
       log.setMuted(const ChatId('ada'), muted: true);
       await pumpEventQueue();
       final before = log.pts;
-      final seeded = await DemoUpdateLog.load(
+      final seeded = await SyncSource$Fake.load(
         server: server,
         chats: _directory,
         store: store,
@@ -547,18 +547,18 @@ void main() {
         'the log; a kept run with its own', () async {
       final store = FakeKeyValueStore();
       final (server, first) = await _logOver(store: store);
-      expect(first.chatFilters, DemoUpdateLog.demoFilters);
-      expect(await first.filters(), DemoUpdateLog.demoFilters);
+      expect(first.chatFilters, SyncSource$Fake.demoFilters);
+      expect(await first.filters(), SyncSource$Fake.demoFilters);
       final difference = await first.difference(
         SyncState(pts: 0, date: DateTime.utc(2026)),
       );
       expect((difference as Difference$Complete).updates, [
-        SyncUpdate.filters(DemoUpdateLog.demoFilters),
+        SyncUpdate.filters(SyncSource$Fake.demoFilters),
       ]);
 
       first.deleteFilter(const ChatFilterId(3));
       await pumpEventQueue();
-      final second = await DemoUpdateLog.load(
+      final second = await SyncSource$Fake.load(
         server: server,
         chats: _directory,
         store: store,

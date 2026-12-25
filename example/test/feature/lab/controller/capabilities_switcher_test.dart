@@ -2,7 +2,7 @@
 /// burst of flips is one, and a flip reaches the composer and the picker as
 /// the backend's change would.
 ///
-/// **Seams:** [CapabilitiesSwitcher] over a [ChatCapabilitiesHost]; the
+/// **Seams:** [CapabilitiesSwitcher] over a [ChatCapabilitiesBinding]; the
 /// composer as [ComposerView] given the host's signal and feedback; the
 /// picker as an [AttachCapabilityGate] over the host's `attach`; the sheet as
 /// [CapabilitiesSwitcherSheet.show] pushes it.
@@ -33,7 +33,7 @@ final _start = DateTime(2026, 11, 27, 12);
 
 void main() {
   late BulletinController bulletins;
-  late ChatCapabilitiesHost host;
+  late ChatCapabilitiesBinding host;
   late DateTime now;
   late CapabilitiesSwitcher switcher;
 
@@ -41,7 +41,7 @@ void main() {
     RecordingDiagnostics.install();
     now = _start;
     bulletins = BulletinController();
-    host = ChatCapabilitiesHost(
+    host = ChatCapabilitiesBinding(
       initial: DemoChatRights.member.resolve(
         now,
         messageLength: AppConfig.defaultMessageLengthMax,

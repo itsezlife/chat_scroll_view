@@ -102,7 +102,7 @@ void main() {
   });
 }
 
-/// The real [ChatDemoApp] on generated messages, started from clean storage.
+/// The real [App] on generated messages, started from clean storage.
 final class _ChatHarness {
   _ChatHarness._(this._tester, this._services);
 
@@ -128,7 +128,7 @@ final class _ChatHarness {
 
     await tester.pumpWidget(
       dependencies.inject(
-        ChatDemoApp(
+        App(
           chats: ChatRepository$Lab(
             dependencies.chat,
             source: () async =>

@@ -8,7 +8,7 @@ final class NotifySettingsServer$Fake implements NotifySettingsServer {
   /// The settings [log] keeps.
   const NotifySettingsServer$Fake(this._log);
 
-  final DemoUpdateLog _log;
+  final SyncSource$Fake _log;
 
   @override
   Future<AccountNotifySettings> get() async => _log.notifySettings;

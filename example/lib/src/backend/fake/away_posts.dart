@@ -22,7 +22,7 @@ final class AwayPosts {
     _lifecycle = AppLifecycleListener(onHide: _onHide, onShow: _onShow);
   }
 
-  final DemoUpdateLog _log;
+  final SyncSource$Fake _log;
 
   /// How long after the hide the peer starts posting.
   final Duration delay;

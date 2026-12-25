@@ -31,7 +31,7 @@ final class AccountCommands$Fake implements AccountCommands {
   });
 
   /// The account's update log.
-  final DemoUpdateLog log;
+  final SyncSource$Fake log;
 
   /// Whether the server cannot be reached now.
   final bool Function() cut;

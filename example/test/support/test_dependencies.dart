@@ -201,7 +201,7 @@ Future<VideoPlayback?> _noVideo({
 /// [Dependencies].
 extension TestServer on Dependencies {
   /// The account's update log, which a test posts to as the server would.
-  DemoUpdateLog get serverLog => (account.backend as AccountBackend$Fake).log;
+  SyncSource$Fake get serverLog => (account.backend as AccountBackend$Fake).log;
 
   /// The account's sync; the test asked for one (`accountSync: true`).
   AccountSync get accountSync => (account as Account$Synced).sync;

@@ -4,14 +4,6 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_md/flutter_md.dart';
 
-/// The reply of plain mode: markup stays literal, `[Nn]` becomes a mark.
-const streamingDemoPlainReply = '''
-# not a heading, *not italic*, **not bold**, _not either_
-
-Candidates: [N1] and [N12] fit the brief.
-Last line.
-''';
-
 final _markHook = ChatInlineHook(
   pattern: RegExp(r'\[N\d+\]'),
   build: (match, start) => MD$Span(
@@ -26,23 +18,6 @@ final _markHook = ChatInlineHook(
     },
   ),
 );
-
-/// The reply the demo streams, a few characters at a time.
-const streamingDemoReply = '''
-# Streaming into a row
-
-The row's message object never changes while this text grows: the tile
-listens to a **ChatStreamingBodyController**, and the viewport only relayouts.
-
-- deltas are coalesced to one update per frame
-- the text stays selectable while it streams
-- `settle` swaps in the final text, then the host runs one `updateMessage`
-
-```dart
-controller.append(delta);
-controller.settle(finalText);
-```
-''';
 
 /// A demo chat row: one fixed object per id, whoever speaks.
 @immutable
@@ -98,11 +73,36 @@ class StreamingDemoDataSource extends ChatDataSource {
   }) async => const <IChatMessage>[];
 }
 
-/// Streams [streamingDemoReply] into a row on Send, then settles it with one
+/// Streams [reply] into a row on Send, then settles it with one
 /// `updateMessage`.
 class StreamingScreen extends StatefulWidget {
   /// Creates the screen.
   const StreamingScreen({super.key});
+
+  /// The reply of plain mode: markup stays literal, `[Nn]` becomes a mark.
+  static const String plainReply = '''
+# not a heading, *not italic*, **not bold**, _not either_
+
+Candidates: [N1] and [N12] fit the brief.
+Last line.
+''';
+
+  /// The reply the demo streams, a few characters at a time.
+  static const String reply = '''
+# Streaming into a row
+
+The row's message object never changes while this text grows: the tile
+listens to a **ChatStreamingBodyController**, and the viewport only relayouts.
+
+- deltas are coalesced to one update per frame
+- the text stays selectable while it streams
+- `settle` swaps in the final text, then the host runs one `updateMessage`
+
+```dart
+controller.append(delta);
+controller.settle(finalText);
+```
+''';
 
   @override
   State<StreamingScreen> createState() => StreamingScreenState();
@@ -131,7 +131,8 @@ class StreamingScreenState extends State<StreamingScreen> {
   /// Whether the next reply streams in plain mode with the `[Nn]` hook.
   bool plain = false;
 
-  String get _reply => plain ? streamingDemoPlainReply : streamingDemoReply;
+  String get _reply =>
+      plain ? StreamingScreen.plainReply : StreamingScreen.reply;
 
   /// Whether a reply is streaming.
   bool get busy => _timer != null;

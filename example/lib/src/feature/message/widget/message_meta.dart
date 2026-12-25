@@ -231,14 +231,6 @@ class MetaOnBodyLine extends SingleChildRenderObjectWidget {
     required TextScaler bodyScaler,
   }) => _measuresOf(context, bodyStyle, bodyScaler).timeBelowBodyBaseline;
 
-  /// How far below its last baseline a body line in [bodyStyle] ends under
-  /// [bodyScaler], with the style's line height.
-  static double bodyLineBelowBaseline(
-    BuildContext context, {
-    required TextStyle bodyStyle,
-    required TextScaler bodyScaler,
-  }) => _measuresOf(context, bodyStyle, bodyScaler).bodyLineBelowBaseline;
-
   static _OnBodyLineMeasures _measuresOf(
     BuildContext context,
     TextStyle bodyStyle,

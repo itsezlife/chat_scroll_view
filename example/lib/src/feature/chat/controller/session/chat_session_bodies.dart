@@ -70,9 +70,7 @@ final class ChatSession$Bodies {
       held: held,
       downloadContext: kind.downloadContext,
       stages: _$stages,
-      documents: (id) =>
-          dependencies.account.backend.chats.documentOf(id) ??
-          dependencies.stores.sentDocuments.document(id),
+      documents: dependencies.account.backend.chats.documentOf,
       documentStyle: _$documentStyle,
       stickerFor: AnimatedEmojiPack.stickerFor,
       media: media.host,

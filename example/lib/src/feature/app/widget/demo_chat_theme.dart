@@ -33,16 +33,16 @@ abstract final class DemoChatThemes {
     bubbleMaxWidth: 560,
     columnPlacement: ChatMessageColumnPlacement.center,
   );
+
+  /// Picks a [ChatScrollThemeData] for [width] using Material size classes.
+  static ChatScrollThemeData forWidth(double width) {
+    if (width >= _kExpandedWidth) return expanded;
+    if (width >= _kMediumWidth) return medium;
+    return compact;
+  }
 }
 
-/// Picks a [ChatScrollThemeData] for [width] using Material size classes.
-ChatScrollThemeData demoScrollThemeForWidth(double width) {
-  if (width >= _kExpandedWidth) return DemoChatThemes.expanded;
-  if (width >= _kMediumWidth) return DemoChatThemes.medium;
-  return DemoChatThemes.compact;
-}
-
-/// Applies [demoScrollThemeForWidth] from [MediaQuery.sizeOf].
+/// Applies [DemoChatThemes.forWidth] from [MediaQuery.sizeOf].
 ///
 /// Place **below** `MaterialApp` so [MediaQuery] is in scope. Rebuilds only
 /// when the window size changes; the inherited [ChatScrollThemeData] is a
@@ -56,7 +56,7 @@ class DemoChatTheme extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ChatScrollTheme(
-    data: demoScrollThemeForWidth(MediaQuery.widthOf(context)),
+    data: DemoChatThemes.forWidth(MediaQuery.widthOf(context)),
     child: child,
   );
 }

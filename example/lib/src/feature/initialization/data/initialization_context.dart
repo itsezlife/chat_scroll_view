@@ -126,7 +126,7 @@ final class InitializationContext {
   late final LoadedStores stores;
 
   /// The demo server's chats, loaded with the stores and read by the outbox.
-  late final DemoChatServer chatServer;
+  late final ChatServer$Fake chatServer;
 
   /// The local corpus of Lottie stickers; [CorpusStickerPack.none] when the
   /// build has none.

@@ -15,14 +15,6 @@ enum LastSeenPrivacy {
 
   const LastSeenPrivacy(this.value);
 
-  /// The choice told as [value]; an unknown one is [everybody].
-  factory LastSeenPrivacy.fromValue(String? value) {
-    for (final privacy in values) {
-      if (privacy.value == value) return privacy;
-    }
-    return everybody;
-  }
-
   /// The wire form.
   final String value;
 

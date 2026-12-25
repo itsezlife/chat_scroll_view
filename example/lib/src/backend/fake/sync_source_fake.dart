@@ -49,7 +49,7 @@ final class DemoSyncChat {
   final UserId? peer;
 
   /// Whether the direct chat's other user starts as a contact (the saved
-  /// chat is one); [DemoUpdateLog.setContact] changes it.
+  /// chat is one); [SyncSource$Fake.setContact] changes it.
   final bool contact;
 
   /// Whether the direct chat's other user is a bot.
@@ -67,7 +67,7 @@ final class DemoSyncChat {
 }
 
 /// The demo server's side of account sync: one user's update log, written
-/// from every change the in-process [DemoChatServer] makes, with its live
+/// from every change the in-process [ChatServer$Fake] makes, with its live
 /// feed and its chat list ([SyncSource]).
 ///
 /// ## The log
@@ -121,9 +121,9 @@ final class DemoSyncChat {
 ///
 /// Requests take [latency] (so Updating shows) and throw [SyncUnreachable]
 /// while the server cannot be reached.
-final class DemoUpdateLog implements SyncSource {
-  DemoUpdateLog._({
-    required DemoChatServer server,
+final class SyncSource$Fake implements SyncSource {
+  SyncSource$Fake._({
+    required ChatServer$Fake server,
     required List<DemoSyncChat> chats,
     required this.self,
     required foundation.ValueListenable<bool>? reachable,
@@ -179,8 +179,8 @@ final class DemoUpdateLog implements SyncSource {
   /// kept from before the seed gets it on its next load, each seeded chat's
   /// summary then in the log so a device that already follows it hears of
   /// them; the user's later changes to them are kept as any others.
-  static Future<DemoUpdateLog> load({
-    required DemoChatServer server,
+  static Future<SyncSource$Fake> load({
+    required ChatServer$Fake server,
     required List<DemoSyncChat> chats,
     required SelfUser self,
     foundation.ValueListenable<bool>? reachable,
@@ -267,7 +267,7 @@ final class DemoUpdateLog implements SyncSource {
     final seeds = seeded ? const <ChatId>{} : {...seedArchived, ...seedUnread};
     archived.addAll(seeds.intersection(seedArchived));
     markedUnread.addAll(seeds.intersection(seedUnread));
-    final log = DemoUpdateLog._(
+    final log = SyncSource$Fake._(
       server: server,
       chats: chats,
       self: self,
@@ -345,7 +345,7 @@ final class DemoUpdateLog implements SyncSource {
   /// How many updates one difference lists before it answers a slice.
   static const int sliceLimit = 100;
 
-  final DemoChatServer _server;
+  final ChatServer$Fake _server;
   final Map<ChatId, DemoSyncChat> _chats;
   final foundation.ValueListenable<bool>? _reachable;
   final KeyValueStore? _store;
@@ -1095,9 +1095,9 @@ abstract final class _DemoFilterJson {
           excludeMuted: excludeMuted,
           excludeRead: excludeRead,
           excludeArchived: excludeArchived,
-          always: DemoUpdateLog._idsIn(always),
-          never: DemoUpdateLog._idsIn(never),
-          pinned: DemoUpdateLog._idsIn(pinned),
+          always: SyncSource$Fake._idsIn(always),
+          never: SyncSource$Fake._idsIn(never),
+          pinned: SyncSource$Fake._idsIn(pinned),
         ),
   ]);
 }

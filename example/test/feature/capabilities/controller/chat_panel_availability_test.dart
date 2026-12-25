@@ -4,7 +4,7 @@
 /// an attempt from the panel.
 ///
 /// **Seams:** [ChatPanelAvailability] over a [PanelShellController] of fake
-/// pages and a [ChatCapabilitiesHost] flipped by its [CapabilitiesSwitcher];
+/// pages and a [ChatCapabilitiesBinding] flipped by its [CapabilitiesSwitcher];
 /// the recorded diagnostics; the shell as [PanelShell] draws it.
 library;
 
@@ -30,7 +30,7 @@ final _start = DateTime(2026, 11, 27, 12);
 void main() {
   late RecordingDiagnostics diagnostics;
   late BulletinController bulletins;
-  late ChatCapabilitiesHost host;
+  late ChatCapabilitiesBinding host;
   late CapabilitiesSwitcher switcher;
   late PanelShellController shell;
   late ChatPanelAvailability availability;
@@ -51,7 +51,7 @@ void main() {
   setUp(() {
     diagnostics = RecordingDiagnostics.install();
     bulletins = BulletinController();
-    host = ChatCapabilitiesHost(
+    host = ChatCapabilitiesBinding(
       initial: DemoChatRights.member.resolve(
         _start,
         messageLength: AppConfig.defaultMessageLengthMax,

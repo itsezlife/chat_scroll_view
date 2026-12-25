@@ -35,7 +35,9 @@ final class ChatSession$Feedback {
       ..add(bulletins.dispose)
       ..add(() => _$isClosed = true);
     unawaited(
-      systemConfirmsCopy().then((confirms) => _$systemConfirmsCopy = confirms),
+      AndroidClipboardToast.confirmsCopy().then(
+        (confirms) => _$systemConfirmsCopy = confirms,
+      ),
     );
   }
 

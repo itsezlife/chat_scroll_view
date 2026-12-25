@@ -32,7 +32,7 @@ void main() {
       StackTrace.fromString('#0      $name (package:x/x.dart:1:1)\n');
 
   test('each framework error is written whole, the second too', () {
-    logEveryError();
+    ErrorLog.install();
     for (final name in ['first', 'second']) {
       FlutterError.onError!(
         FlutterErrorDetails(
@@ -50,7 +50,7 @@ void main() {
 
   test('an error no zone caught, and one the app reports at the top, are '
       'written with their stacks', () {
-    logEveryError();
+    ErrorLog.install();
     expect(
       PlatformDispatcher.instance.onError!(
         StateError('platform boom'),
@@ -58,7 +58,7 @@ void main() {
       ),
       isTrue,
     );
-    reportTopLevelError(StateError('zone boom'), stackOf('zoneBody'));
+    ErrorLog.report(StateError('zone boom'), stackOf('zoneBody'));
     final text = lines.join('\n');
     expect(text, contains('platform boom'));
     expect(text, contains('#0      platformCallback'));

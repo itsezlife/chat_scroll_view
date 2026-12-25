@@ -46,7 +46,7 @@ final class InitializationEnvironment {
     this.databaseDirectory = database_platform.$databaseDirectory,
     this.keyValueStore,
     this.assetLoader,
-    this.glyphCache = createExampleEmojiGlyphCache,
+    this.glyphCache = EmojiGlyphCache.open,
     this.languages = const <String>['ru', 'en'],
     this.clipboard = const SystemRichClipboard(),
     this.startLottie,
@@ -55,7 +55,7 @@ final class InitializationEnvironment {
     this.corpus,
     this.deviceSignals,
     this.outboxTransfers,
-    this.peerReadDelay = DemoChatServer.peerReadDelay,
+    this.peerReadDelay = ChatServer$Fake.peerReadDelay,
     this.openSupabase = SupabaseProject.open,
     this.accountSync = true,
     this.presence = true,
@@ -113,7 +113,7 @@ final class InitializationEnvironment {
   final EmojiAssetLoader? assetLoader;
 
   /// Where baked emoji pages are kept between launches (see
-  /// `createExampleEmojiGlyphCache`); in memory with
+  /// `EmojiGlyphCache.open`); in memory with
   /// [AppConfig.diskCache] off.
   final GlyphCacheSource glyphCache;
 
@@ -149,7 +149,7 @@ final class InitializationEnvironment {
 
   /// How long after the user's message is stored the demo server's peer
   /// reads it (the second check); null leaves it unread, for a test that
-  /// reads it on purpose (`DemoChatServer.markRead`).
+  /// reads it on purpose (`ChatServer$Fake.markRead`).
   final Duration? peerReadDelay;
 
   /// Opens the Supabase project where [config] names that backend; a test
