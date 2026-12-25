@@ -67,6 +67,80 @@ void main() {
     Entity(4, 4, EntityKind.link('https://a.b')),
   ]);
 
+  group('headings and the rule, when the host offers them', () {
+    final article = {
+      ...ComposerFormattingOption.standard,
+      ComposerFormattingOption.heading1,
+      ComposerFormattingOption.heading2,
+      ComposerFormattingOption.heading3,
+      ComposerFormattingOption.horizontalRule,
+    };
+
+    test('are left out of the chat sets', () {
+      select(plain, 4, 7);
+      for (final options in [
+        ComposerFormattingOption.standard,
+        ComposerFormattingOption.all,
+      ]) {
+        expect(
+          kinds(options: options),
+          isNot(contains(SelectionMenuItemKind.heading1)),
+        );
+        expect(
+          kinds(options: options),
+          isNot(contains(SelectionMenuItemKind.horizontalRule)),
+        );
+      }
+    });
+
+    test('come before the quote and the rule after the code block', () {
+      select(plain, 4, 7);
+      expect(
+        kinds(options: article),
+        containsAllInOrder([
+          SelectionMenuItemKind.spoiler,
+          SelectionMenuItemKind.heading1,
+          SelectionMenuItemKind.heading2,
+          SelectionMenuItemKind.heading3,
+          SelectionMenuItemKind.quote,
+          SelectionMenuItemKind.codeBlock,
+          SelectionMenuItemKind.horizontalRule,
+          SelectionMenuItemKind.createLink,
+        ]),
+      );
+    });
+
+    test('a heading item toggles the level and shows it selected', () {
+      select(plain, 4, 7);
+      final heading = item(SelectionMenuItemKind.heading2, options: article);
+      expect(heading.label, 'Heading 2');
+      expect(heading.selected, isFalse);
+
+      heading.onSelected();
+      expect(text.richText.entities, [
+        const Entity(0, 13, EntityKind.heading(level: 2)),
+      ]);
+      expect(
+        item(SelectionMenuItemKind.heading2, options: article).selected,
+        isTrue,
+      );
+      expect(
+        item(SelectionMenuItemKind.heading1, options: article).selected,
+        isFalse,
+      );
+    });
+
+    test('the rule item inserts a raw block', () {
+      select(plain, 4, 7);
+      final rule = item(SelectionMenuItemKind.horizontalRule, options: article);
+      expect(rule.label, 'Horizontal rule');
+      expect(rule.enabled, isTrue);
+
+      rule.onSelected();
+      expect(text.richText.plain, 'one two three\n\n---\n');
+    });
+  });
+
   group('over a plain selection', () {
     setUp(() => select(plain, 4, 7));
 

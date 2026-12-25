@@ -57,6 +57,47 @@ abstract final class MarkdownDecoder {
         }
         continue;
       }
+      if (_isThematicBreak(lines[i])) {
+        startUnit();
+        final offset = plain.length;
+        plain.write(lines[i]);
+        entities.add(
+          Entity(offset, lines[i].length, const EntityKind.rawBlock()),
+        );
+        i++;
+        continue;
+      }
+      if (_isTableAt(lines, i)) {
+        var end = i;
+        while (end < lines.length && lines[end].trim().isNotEmpty) {
+          end++;
+        }
+        startUnit();
+        final offset = plain.length;
+        plain.write(lines.sublist(i, end).join('\n'));
+        entities.add(
+          Entity(offset, plain.length - offset, const EntityKind.rawBlock()),
+        );
+        i = end;
+        continue;
+      }
+      if (_headingLine(lines[i]) case final heading?) {
+        startUnit();
+        final lineStart = plain.length;
+        writeInline(heading.text);
+        // A heading with no text holds nothing to mark: it is an empty line.
+        if (plain.length > lineStart) {
+          entities.add(
+            Entity(
+              lineStart,
+              plain.length - lineStart,
+              EntityKind.heading(level: heading.level),
+            ),
+          );
+        }
+        i++;
+        continue;
+      }
       if (_listLine(lines[i]) case final marker?) {
         startUnit();
         final itemStart = plain.length;
@@ -121,6 +162,46 @@ bool _closes(String line, int ticks) {
   return trimmed.length >= ticks &&
       trimmed.codeUnits.every((unit) => unit == 0x60);
 }
+
+// --- Headings, thematic breaks and tables ---
+
+/// An ATX heading line: up to three spaces, one to six `#`, then a space or
+/// the end of the line. [text] is what follows the one space after the marker,
+/// without a closing sequence of `#` (CommonMark's `# title ##`).
+({int level, String text})? _headingLine(String line) {
+  final match = _headingPattern.firstMatch(line);
+  if (match == null) return null;
+  var text = match.group(2) ?? '';
+  if (_onlyHashes.hasMatch(text)) {
+    text = '';
+  } else {
+    text = text.replaceFirst(_closingHashes, '');
+  }
+  return (level: match.group(1)!.length, text: text);
+}
+
+final RegExp _headingPattern = RegExp(r'^ {0,3}(#{1,6})(?:[ \t](.*))?$');
+final RegExp _onlyHashes = RegExp(r'^[ \t]*#+[ \t]*$');
+final RegExp _closingHashes = RegExp(r'[ \t]+#+[ \t]*$');
+
+/// `---`, `***` or `___`, three or more, spaces between allowed.
+bool _isThematicBreak(String line) => _thematicBreak.hasMatch(line);
+
+final RegExp _thematicBreak = RegExp(
+  r'^ {0,3}(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$',
+);
+
+/// Whether a GFM table starts at `lines[index]`: a header row with a pipe,
+/// then a delimiter row (`| --- | :-: |`).
+bool _isTableAt(List<String> lines, int index) =>
+    index + 1 < lines.length &&
+    lines[index].contains('|') &&
+    lines[index + 1].contains('|') &&
+    _tableDelimiter.hasMatch(lines[index + 1]);
+
+final RegExp _tableDelimiter = RegExp(
+  r'^ {0,3}\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$',
+);
 
 // --- Lists ---
 
