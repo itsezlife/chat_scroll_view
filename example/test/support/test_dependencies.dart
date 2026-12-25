@@ -1,12 +1,12 @@
 import 'package:chat_outbox/testing.dart';
-import 'package:chat_scroll_view_example/src/app/lottie_playback.dart';
-import 'package:chat_scroll_view_example/src/app/video_playback.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/initialization_environment.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/initialize_dependencies.dart';
-import 'package:chat_scroll_view_example/src/features/chat/data/corpus_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring.dart';
-import 'package:chat_scroll_view_example/src/features/notifications/platform_notifications.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/data/initialize_dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_wiring.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/data/lottie_playback.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/data/video_playback.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/data/platform_notifications.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
 import 'package:content_model/content_model.dart'
     show KeyValueStore, NoticeStrings, NotificationPolicy, RichClipboard;
 import 'package:content_model/testing.dart';

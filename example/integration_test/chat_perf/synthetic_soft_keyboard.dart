@@ -6,7 +6,7 @@ library;
 
 import 'dart:async';
 
-import 'package:chat_scroll_view_example/src/common/soft_keyboard_port.dart';
+import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 
 /// A soft keyboard the suite moves: heights in logical pixels, written by the
 /// scenario one value per frame.

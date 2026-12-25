@@ -1,9 +1,9 @@
-import 'package:chat_scroll_view_example/src/app/app_chrome.dart';
-import 'package:chat_scroll_view_example/src/common/widgets/listen_value_builder.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/initialization_environment.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/initialize_dependencies.dart';
-import 'package:chat_scroll_view_example/src/features/chat/input/emoji_panel_page.dart';
+import 'package:chat_scroll_view_example/src/common/widget/listen_value_builder.dart';
+import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/widget/emoji_panel_page.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/data/initialize_dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:chat_scroll_view_example/src/common/soft_keyboard_port.dart';
+import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 
 /// A soft keyboard a test moves by hand and whose commands it can count.
 final class FakeSoftKeyboard implements SoftKeyboardPort {

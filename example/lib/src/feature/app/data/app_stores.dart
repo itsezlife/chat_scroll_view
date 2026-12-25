@@ -1,14 +1,14 @@
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
-import 'package:chat_scroll_view_example/src/features/chat/data/chat_center_band_store.dart';
-import 'package:chat_scroll_view_example/src/features/chat/data/chat_draft_store.dart';
-import 'package:chat_scroll_view_example/src/features/chat/data/large_emoji_setting.dart';
-import 'package:chat_scroll_view_example/src/features/chat/data/message_corner_setting.dart';
-import 'package:chat_scroll_view_example/src/features/chat/data/shipped_packs_seed.dart';
-import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
-import 'package:chat_scroll_view_example/src/features/chat_list/data/archive_hidden_setting.dart';
-import 'package:chat_scroll_view_example/src/features/chat_list/data/archive_hint_setting.dart';
-import 'package:chat_scroll_view_example/src/features/chat_list/data/swipe_action_setting.dart';
-import 'package:chat_scroll_view_example/src/features/presence/last_seen_privacy.dart';
+import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/data/chat_center_band_store.dart';
+import 'package:chat_scroll_view_example/src/feature/chat_list/data/archive_hidden_setting.dart';
+import 'package:chat_scroll_view_example/src/feature/chat_list/data/archive_hint_setting.dart';
+import 'package:chat_scroll_view_example/src/feature/chat_list/data/swipe_action_setting.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/chat_draft_store.dart';
+import 'package:chat_scroll_view_example/src/feature/message/data/large_emoji_setting.dart';
+import 'package:chat_scroll_view_example/src/feature/message/data/message_corner_setting.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/shipped_packs_seed.dart';
 import 'package:content_model/content_model.dart';
 import 'package:panel_presentation/panel_presentation.dart';
 

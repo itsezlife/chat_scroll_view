@@ -15,7 +15,7 @@ library;
 
 import 'dart:ui' as ui;
 
-import 'package:chat_scroll_view_example/src/app/overlay_pause_observer.dart';
+import 'package:chat_scroll_view_example/src/feature/app/controller/overlay_pause_observer.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
