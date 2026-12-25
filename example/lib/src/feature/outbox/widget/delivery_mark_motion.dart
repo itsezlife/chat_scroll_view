@@ -341,9 +341,9 @@ final class DeliveryMarkMotion extends ChangeNotifier {
 ///
 /// A skin over [DeliveryMarkMotion]: it owns the tickers, hands each status
 /// it is built with to the motion, and lets [DemoMessageMeta] paint it.
-class DemoDeliveryMeta extends StatefulWidget {
+class DeliveryMeta extends StatefulWidget {
   /// The meta of a message sent at [createdAt], its status [delivery].
-  const DemoDeliveryMeta({
+  const DeliveryMeta({
     required this.createdAt,
     required this.color,
     required this.delivery,
@@ -373,10 +373,10 @@ class DemoDeliveryMeta extends StatefulWidget {
   final DeliveryMarkMotionPolicy? policy;
 
   @override
-  State<DemoDeliveryMeta> createState() => _DemoDeliveryMetaState();
+  State<DeliveryMeta> createState() => _DeliveryMetaState();
 }
 
-class _DemoDeliveryMetaState extends State<DemoDeliveryMeta>
+class _DeliveryMetaState extends State<DeliveryMeta>
     with TickerProviderStateMixin {
   late final DeliveryMarkMotion _motion = DeliveryMarkMotion(
     vsync: this,
@@ -391,7 +391,7 @@ class _DemoDeliveryMetaState extends State<DemoDeliveryMeta>
   }
 
   @override
-  void didUpdateWidget(DemoDeliveryMeta oldWidget) {
+  void didUpdateWidget(DeliveryMeta oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.delivery != widget.delivery) _follow();
   }

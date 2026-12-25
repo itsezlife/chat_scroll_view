@@ -613,7 +613,7 @@ class _Bubble extends StatelessWidget {
     // neither a toggle of the row nor a message tap.
     metaBuilder: (context, editedOpacity) {
       final time = ChatMessageTapBarrier(
-        child: DemoDeliveryMeta(
+        child: DeliveryMeta(
           createdAt: createdAt,
           color: colors.meta,
           delivery: delivery,

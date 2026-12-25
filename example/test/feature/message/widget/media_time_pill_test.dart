@@ -13,7 +13,7 @@
 /// | corners | 8 | 9 | half the height |
 ///
 /// **Seam:** `DemoMediaBubble` over a `ContentAssetScope` with a
-/// `FakeAssetProducer`, its time pill found around its `DemoDeliveryMeta`.
+/// `FakeAssetProducer`, its time pill found around its `DeliveryMeta`.
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
@@ -143,7 +143,7 @@ void main() {
           );
           await tester.pump(const Duration(seconds: 1));
 
-          final meta = find.byType(DemoDeliveryMeta);
+          final meta = find.byType(DeliveryMeta);
           final pill = find
               .ancestor(of: meta, matching: find.byType(DecoratedBox))
               .first;

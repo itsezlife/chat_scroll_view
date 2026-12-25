@@ -27,7 +27,7 @@ import 'package:message_media/message_media.dart';
 /// (`MediaLayoutInput.captionWidth`).
 ///
 /// The user's own message shows its [delivery] in the time pill, moving
-/// between statuses as the platform does (`DemoDeliveryMeta`), and the
+/// between statuses as the platform does (`DeliveryMeta`), and the
 /// media its send state: an upload's ring and cross while sending, no
 /// status control once failed. A failed message's error badge sits where
 /// its platform puts it ([errorBadge]: beside the time, or beside the
@@ -339,7 +339,7 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
         ),
       );
       final layout = _layoutOf(input);
-      final time = DemoDeliveryMeta(
+      final time = DeliveryMeta(
         createdAt: widget.createdAt,
         color: widget.metaColor,
         delivery: widget.delivery,
@@ -541,7 +541,7 @@ class _TimePill extends StatelessWidget {
             // own.
             child: switch ((
               ChatMessageTapBarrier(
-                child: DemoDeliveryMeta(
+                child: DeliveryMeta(
                   createdAt: createdAt,
                   color: tokens.foreground,
                   delivery: delivery,

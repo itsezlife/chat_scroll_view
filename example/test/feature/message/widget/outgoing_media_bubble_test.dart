@@ -202,10 +202,10 @@ void main() {
     );
     expect(
       tester
-          .widget<DemoDeliveryMeta>(
+          .widget<DeliveryMeta>(
             find.descendant(
               of: find.byType(MessageMediaBubbleLayout),
-              matching: find.byType(DemoDeliveryMeta),
+              matching: find.byType(DeliveryMeta),
             ),
           )
           .delivery,

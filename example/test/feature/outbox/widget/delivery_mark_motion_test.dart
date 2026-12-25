@@ -5,7 +5,7 @@
 /// 6 s and its hand every second while sending and pops a check from 1.3×
 /// in 0.1 s; desktop swaps the glyph; reduce motion jumps to the end.
 ///
-/// **Seam:** a `DemoDeliveryMeta` pumped with one delivery and then
+/// **Seam:** a `DeliveryMeta` pumped with one delivery and then
 /// another, on the test's fake clock; observed through the `DeliveryMarkMotion`
 /// its `DemoMessageMeta` paints from (the transition and the clock's turns)
 /// and through the policy's values.
@@ -39,7 +39,7 @@ void main() {
         child: Center(
           child: DemoRowEntering(
             entering: entering,
-            child: DemoDeliveryMeta(
+            child: DeliveryMeta(
               createdAt: at,
               color: Colors.white,
               delivery: delivery,
