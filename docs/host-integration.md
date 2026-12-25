@@ -110,7 +110,7 @@ notification stops at that listener, the others are never called, and the
 notifier is left mid-dispatch. Set it once at startup to report and not
 rethrow, so one faulty listener cannot starve the rest or interrupt the code
 that changed the state. The demo host routes it to
-`FlutterError.reportError` (`reportListenerErrors`, installed by an
+`FlutterError.reportError` (`ListenerErrors.install`, installed by an
 initialization step of the app's start).
 The same hook receives the debug assertions `package:listen` adds for a
 notifier used after `dispose`. Typed events (the panel event, scroll events)

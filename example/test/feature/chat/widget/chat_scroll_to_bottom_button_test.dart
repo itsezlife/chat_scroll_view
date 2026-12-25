@@ -413,7 +413,7 @@ String _expectedPillLabel(int count) =>
     count == 1 ? '1 new message' : '$count new messages';
 
 bool _fabVisible(WidgetTester tester) =>
-    find.byKey(chatScrollToBottomVisibleKey).evaluate().isNotEmpty;
+    find.byKey(ChatScrollToBottomButton.visibleKey).evaluate().isNotEmpty;
 
 Finder _fabTapTarget() =>
     find.byKey(const ValueKey<String>('scroll_to_bottom'));

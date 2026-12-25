@@ -499,7 +499,7 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
       child: switch (widget.selectionCapHits) {
         final hits? => CapHitShake(
           hits: hits,
-          onHit: playSelectionCapHaptic,
+          onHit: SelectionCapHaptic.play,
           child: count,
         ),
         null => count,

@@ -458,7 +458,7 @@ class SettingsPage extends StatelessWidget {
         onTap: () => unawaited(
           AppNavigator.open(
             context,
-            () => showNotesDialog(context, clipboard: groups.clipboard),
+            () => NotesDialog.show(context, clipboard: groups.clipboard),
           ),
         ),
       ),

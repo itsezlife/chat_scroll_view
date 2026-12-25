@@ -72,7 +72,7 @@ final class ChatProtectionHost {
   final Future<bool> Function({required bool secure}) setSecure;
 
   static Future<bool> _setSecureWindow({required bool secure}) =>
-      setSecureWindow(secure: secure);
+      SecureWindow.set(secure: secure);
 
   final listen.ValueListenable<ChatProtection> _protection;
 

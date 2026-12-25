@@ -51,7 +51,7 @@ void main() {
         ),
       ),
     );
-    unawaited(showNotesDialog(context, clipboard: dependencies.clipboard));
+    unawaited(NotesDialog.show(context, clipboard: dependencies.clipboard));
     await tester.pumpAndSettle();
     expect(find.byType(ChromeBox), findsOneWidget);
     expect(find.byType(Dialog), findsNothing);

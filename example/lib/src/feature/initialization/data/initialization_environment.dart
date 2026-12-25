@@ -46,7 +46,7 @@ final class InitializationEnvironment {
     this.databaseDirectory = database_platform.$databaseDirectory,
     this.keyValueStore,
     this.assetLoader,
-    this.glyphCache = createExampleEmojiGlyphCache,
+    this.glyphCache = EmojiGlyphCache.open,
     this.languages = const <String>['ru', 'en'],
     this.clipboard = const SystemRichClipboard(),
     this.startLottie,
@@ -113,7 +113,7 @@ final class InitializationEnvironment {
   final EmojiAssetLoader? assetLoader;
 
   /// Where baked emoji pages are kept between launches (see
-  /// `createExampleEmojiGlyphCache`); in memory with
+  /// `EmojiGlyphCache.open`); in memory with
   /// [AppConfig.diskCache] off.
   final GlyphCacheSource glyphCache;
 

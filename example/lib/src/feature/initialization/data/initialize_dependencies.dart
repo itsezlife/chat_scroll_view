@@ -171,10 +171,10 @@ typedef _InitializationStep =
 // in full.
 final Map<String, _InitializationStep> _processSteps =
     <String, _InitializationStep>{
-      'Route errors to the log': (_, _) => logEveryError(),
+      'Route errors to the log': (_, _) => ErrorLog.install(),
       // Before anything that notifies exists: the packages leave the policy
       // to the host.
-      'Report listener errors': (_, _) => reportListenerErrors(),
+      'Report listener errors': (_, _) => ListenerErrors.install(),
       'Observe controllers': (_, _) {
         Controller.observer = const ControllerObserver();
       },
@@ -184,7 +184,7 @@ final Map<String, _InitializationStep> _processSteps =
         // app's (message menus, the composer's, the panel's) unless the app
         // takes it over.
         if (kIsWeb) unawaited(BrowserContextMenu.disableContextMenu());
-        bindExamplePreImeBack(
+        ExamplePreImeBackNative.bind(
           onBack: () => dependencies.lab.onPreImeBack?.call(),
         );
       },

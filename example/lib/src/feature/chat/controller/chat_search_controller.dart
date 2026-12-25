@@ -68,7 +68,7 @@ final class ChatSearchController extends StateController<ChatSearchState> {
 
   Future<void> _runSearch(String query, int generation) async {
     setState(ChatSearchState.searching(query: query));
-    final hits = await searchAllMessageIds(
+    final hits = await ChatMessageSearch.allIds(
       _dataSource,
       query,
       isCancelled: () => generation != _searchGeneration,

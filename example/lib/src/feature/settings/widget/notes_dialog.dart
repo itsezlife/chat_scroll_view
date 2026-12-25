@@ -5,31 +5,33 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart' show RichClipboard;
 import 'package:flutter/material.dart';
 
-/// Shows the demo's notes field.
+/// The notes field.
 ///
 /// The chat's composer keeps lists off, as a chat does; this is the one field
-/// of the demo that edits them (`ComposerTextController(lists: true)`): typed
+/// of the app that edits them (`ComposerTextController(lists: true)`): typed
 /// `- `, `* ` and `1. ` markers, Enter, Backspace and Tab in an item, and the
 /// Bullet and Numbered items of the selection menu.
-Future<void> showNotesDialog(
-  BuildContext context, {
-  required RichClipboard clipboard,
-}) => ChromeAlert.open<void>(
-  context,
-  barrierLabel: ChromeStringsScope.of(context).panel.cancelAction,
-  builder: (context) => _NotesDialog(clipboard: clipboard),
-);
+class NotesDialog extends StatefulWidget {
+  const NotesDialog._({required this.clipboard});
 
-class _NotesDialog extends StatefulWidget {
-  const _NotesDialog({required this.clipboard});
-
+  /// What the field pastes from and copies to.
   final RichClipboard clipboard;
 
+  /// Shows the field over [context]'s page; done once it is closed.
+  static Future<void> show(
+    BuildContext context, {
+    required RichClipboard clipboard,
+  }) => ChromeAlert.open<void>(
+    context,
+    barrierLabel: ChromeStringsScope.of(context).panel.cancelAction,
+    builder: (context) => NotesDialog._(clipboard: clipboard),
+  );
+
   @override
-  State<_NotesDialog> createState() => _NotesDialogState();
+  State<NotesDialog> createState() => _NotesDialogState();
 }
 
-class _NotesDialogState extends State<_NotesDialog> {
+class _NotesDialogState extends State<NotesDialog> {
   late final ComposerController _composer = ComposerController(
     text: ComposerTextController(lists: true),
     clipboard: widget.clipboard,

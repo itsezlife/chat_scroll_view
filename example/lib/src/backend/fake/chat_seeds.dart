@@ -95,7 +95,7 @@ final class ChatSeeds {
   // Runs of one-line, medium and long messages in every mix.
   static ChatSeed _sizeMix() => ChatSeed$Generated(
     GeneratedMessages(
-      count: sizeMixRun * 5 * 20,
+      count: GeneratedMessages.sizeMixRun * 5 * 20,
       style: GeneratedMessageStyle.sizeMix,
     ),
   );
