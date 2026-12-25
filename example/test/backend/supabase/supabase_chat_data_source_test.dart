@@ -1,5 +1,6 @@
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -112,6 +113,51 @@ void main() {
       expect(source.reachedNewest, isTrue);
 
       source.dispose();
+    });
+
+    test('a message says who sent it: the server\'s user, and of a row filed '
+        'under one user for many authors, only the demo user\'s own', () async {
+      Map<String, Object?> row(int id, int sender, [String? author]) => {
+        'id': id,
+        'chat_id': 1,
+        'sender_id': sender,
+        'created_at': 1583108356,
+        'updated_at': 1583108356,
+        'kind': 0,
+        'flags': 0,
+        'reply_to_id': null,
+        'content': 'x',
+        'rich_content': null,
+        'extra': {'legacy_sender': ?author},
+      };
+      final source = BackendChatDataSource.forTest(
+        invoke: (name, _) async => {
+          'messages': [
+            row(1, 1, 'Hixie'),
+            row(2, 1, 'alice'),
+            row(3, 1),
+            row(4, 2),
+          ],
+          'has_more': false,
+          'has_older': false,
+          'has_newer': false,
+          'oldest_id': 1,
+          'newest_id': 4,
+          'requested_from': 1,
+          'requested_to': 64,
+        },
+      );
+      addTearDown(source.dispose);
+
+      final messages = await source.fetchRange(fromId: 1, toId: 64);
+
+      const me = UserId(1);
+      expect(
+        [for (final m in messages) m.isFrom(me)],
+        [true, false, true, false],
+      );
+      expect([for (final m in messages) m.isFrom(null)], everyElement(isFalse));
+      expect((messages.last as UserChatMessage).senderId, const UserId(2));
     });
 
     test('terminal oldest boundary sets reachedOldest', () async {

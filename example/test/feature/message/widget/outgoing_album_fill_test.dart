@@ -14,8 +14,10 @@ import 'dart:ui' as ui;
 import 'package:attach_model/attach_model.dart';
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
@@ -142,6 +144,7 @@ void main() {
           transfers: FakeOutboxTransfers(),
           server: DemoChatServer(peerDelay: Duration.zero),
           media: media,
+          session: const AccountSession$Fake(),
         );
         final bound = demo.chat(chat);
         final source = GeneratedChatDataSource(messageCount: 3);
@@ -179,6 +182,9 @@ void main() {
                     messageBuilder: (context, id, message, status, runLayout) =>
                         switch (message) {
                           final message? => DemoMessageBubble(
+                            isOutgoing: message.isFrom(
+                              AccountSession$Fake.me.id,
+                            ),
                             message: message,
                             selection: selection,
                             host: body,

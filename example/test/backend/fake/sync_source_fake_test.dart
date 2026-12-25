@@ -5,6 +5,7 @@
 /// through `SyncSource` and its live feed.
 library;
 
+import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
@@ -13,7 +14,7 @@ import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const _user = 'Me';
+final _user = AccountSession$Fake.me.name;
 const _shipped = 10;
 
 UserChatMessage _shippedNewest(String sender, String body) => UserChatMessage(
@@ -50,10 +51,10 @@ Future<(DemoChatServer, DemoUpdateLog)> _logOver({
   final log = await DemoUpdateLog.load(
     server: server,
     chats: _directory,
-    user: _user,
     reachable: reachable,
     store: store,
     latency: Duration.zero,
+    self: AccountSession$Fake.me,
   );
   addTearDown(() {
     log.dispose();
@@ -213,7 +214,7 @@ void main() {
       final before = await log.state();
 
       await server.send(
-        const DemoServerSend(
+        DemoServerSend(
           chatId: 'ada',
           clientMessageId: 'c1',
           sender: _user,
@@ -280,9 +281,9 @@ void main() {
       final second = await DemoUpdateLog.load(
         server: server,
         chats: _directory,
-        user: _user,
         store: store,
         latency: Duration.zero,
+        self: AccountSession$Fake.me,
       );
       addTearDown(second.dispose);
 
@@ -353,9 +354,9 @@ void main() {
       final second = await DemoUpdateLog.load(
         server: server,
         chats: _directory,
-        user: _user,
         store: store,
         latency: Duration.zero,
+        self: AccountSession$Fake.me,
       );
       addTearDown(second.dispose);
       expect(second.isPinned('grace'), isTrue);
@@ -402,9 +403,9 @@ void main() {
       final second = await DemoUpdateLog.load(
         server: server,
         chats: _directory,
-        user: _user,
         store: store,
         latency: Duration.zero,
+        self: AccountSession$Fake.me,
       );
       addTearDown(second.dispose);
       expect(second.isMarkedUnread('ada'), isTrue);
@@ -419,11 +420,11 @@ void main() {
         final log = await DemoUpdateLog.load(
           server: server,
           chats: _directory,
-          user: _user,
           store: store,
           latency: Duration.zero,
           seedArchived: const {'grace'},
           seedUnread: const {'grace'},
+          self: AccountSession$Fake.me,
         );
         addTearDown(log.dispose);
         return log;
@@ -449,10 +450,10 @@ void main() {
       final seeded = await DemoUpdateLog.load(
         server: server,
         chats: _directory,
-        user: _user,
         store: store,
         latency: Duration.zero,
         seedArchived: const {'grace'},
+        self: AccountSession$Fake.me,
       );
       addTearDown(seeded.dispose);
       expect(seeded.isArchived('grace'), isTrue);
@@ -556,9 +557,9 @@ void main() {
       final second = await DemoUpdateLog.load(
         server: server,
         chats: _directory,
-        user: _user,
         store: store,
         latency: Duration.zero,
+        self: AccountSession$Fake.me,
       );
       addTearDown(second.dispose);
       expect(second.chatFilters.ids, [const ChatFilterId(2)]);

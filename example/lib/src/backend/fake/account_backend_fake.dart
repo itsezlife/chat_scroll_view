@@ -1,6 +1,7 @@
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_chats_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_commands_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_history_remote_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/notify_settings_server_fake.dart';
@@ -40,13 +41,12 @@ final class AccountBackend$Fake implements AccountBackend {
   ///
   /// [link] is the server's on the connection status and [reachable] the
   /// same as a listenable; [cut] says at a command's own time that nothing
-  /// gets through. [user] is the name the user's messages go out under, and
-  /// [commandLatency] how long a chat list command takes. The chats open with
+  /// gets through. [commandLatency] is how long a chat list command
+  /// takes. The chats open with
   /// [bundledMessages], a showcase with [showcaseClips] among its bodies.
   static Future<AccountBackend$Fake> open({
     required DemoChatServer server,
     required FakeAccountSeed seed,
-    required String user,
     required TransportLink link,
     required ValueListenable<bool> reachable,
     required bool Function() cut,
@@ -59,7 +59,7 @@ final class AccountBackend$Fake implements AccountBackend {
     final log = await DemoUpdateLog.load(
       server: server,
       chats: seed.chats,
-      user: user,
+      self: AccountSession$Fake.me,
       drafts: seed.drafts,
       seedArchived: seed.archived,
       seedUnread: seed.unread,
@@ -78,7 +78,7 @@ final class AccountBackend$Fake implements AccountBackend {
       messages: messages,
       chats: AccountChats$Fake(
         messages: bundledMessages,
-        user: user,
+        user: AccountSession$Fake.me.name,
         showcaseClips: showcaseClips,
       ),
       reachable: reachable,
@@ -111,7 +111,7 @@ final class AccountBackend$Fake implements AccountBackend {
   DemoPresence get presence => _$presence ??= DemoPresence(
     log: log,
     server: server,
-    self: DemoPresence.user,
+    self: AccountSession$Fake.me.id,
     reachable: _reachable,
   );
 
@@ -152,24 +152,4 @@ final class AccountBackend$Fake implements AccountBackend {
     _$presence?.dispose();
     log.dispose();
   }
-}
-
-/// The in-process server's one user, signed in from the start.
-///
-/// Ticket 13 makes the session a real one for both servers.
-final class AccountSession$Fake implements AccountSession {
-  /// The user's session.
-  const AccountSession$Fake();
-
-  @override
-  String get account => 'demo';
-
-  @override
-  UserId get user => DemoPresence.user;
-
-  @override
-  Future<UserId?> storedUser() async => null;
-
-  @override
-  Future<UserId> signIn() async => user;
 }

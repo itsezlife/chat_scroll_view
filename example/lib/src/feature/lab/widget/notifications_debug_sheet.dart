@@ -75,7 +75,7 @@ class NotificationsDebugSheet extends StatelessWidget {
     if (!server.isOpen(chatId)) return null;
     final incoming = server
         .history(chatId)
-        .where((message) => message.sender != log.user);
+        .where((message) => message.senderId != log.self.id);
     return incoming.isEmpty ? null : incoming.last;
   }
 

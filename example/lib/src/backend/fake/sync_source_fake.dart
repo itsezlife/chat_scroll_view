@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/model/self_user.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_message_preview.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notify_settings_codec.dart';
 import 'package:content_model/content_model.dart';
@@ -122,7 +124,7 @@ final class DemoUpdateLog implements SyncSource {
   DemoUpdateLog._({
     required DemoChatServer server,
     required List<DemoSyncChat> chats,
-    required this.user,
+    required this.self,
     required foundation.ValueListenable<bool>? reachable,
     required KeyValueStore? store,
     required this.latency,
@@ -165,7 +167,7 @@ final class DemoUpdateLog implements SyncSource {
     }
   }
 
-  /// A log over [server] for [user], listing [chats], whose cursor, read
+  /// A log over [server] for [self], listing [chats], whose cursor, read
   /// marks, pins and mutes [store] keeps (none kept without one). A chat
   /// the server has not opened yet opens with its counter after its shipped
   /// history. [drafts] are the user's unsent drafts as the device kept them,
@@ -179,7 +181,7 @@ final class DemoUpdateLog implements SyncSource {
   static Future<DemoUpdateLog> load({
     required DemoChatServer server,
     required List<DemoSyncChat> chats,
-    required String user,
+    required SelfUser self,
     foundation.ValueListenable<bool>? reachable,
     KeyValueStore? store,
     Map<String, ChatDraft> drafts = const {},
@@ -267,7 +269,7 @@ final class DemoUpdateLog implements SyncSource {
     final log = DemoUpdateLog._(
       server: server,
       chats: chats,
-      user: user,
+      self: self,
       reachable: reachable,
       store: store,
       latency: latency,
@@ -345,7 +347,7 @@ final class DemoUpdateLog implements SyncSource {
   final DateTime Function() _now;
 
   /// The user the log is of: their messages are outgoing.
-  final String user;
+  final SelfUser self;
 
   /// How long each request takes.
   final Duration latency;
@@ -697,7 +699,7 @@ final class DemoUpdateLog implements SyncSource {
   }
 
   SyncUpdate _newMessage(String chatId, DemoServerMessage message) {
-    final outgoing = message.sender == user;
+    final outgoing = message.senderId == self.id;
     _$tops[chatId] = message.id;
     // A message the user sent was the draft: the server clears it (the
     // chat list's patch clears it too).
@@ -878,7 +880,7 @@ final class DemoUpdateLog implements SyncSource {
     };
     return _server
         .history(chatId)
-        .where((message) => message.sender != user && message.id > mark)
+        .where((message) => message.senderId != self.id && message.id > mark)
         .length;
   }
 
@@ -902,7 +904,7 @@ final class DemoUpdateLog implements SyncSource {
           sender: message.sender,
           date: message.sentAt,
           preview: _previewOf(message),
-          outgoing: message.sender == user,
+          outgoing: message.senderId == self.id,
         ),
         null => switch (chat.newest) {
           final newest? when shippedShown => ChatTopMessage(
@@ -910,7 +912,7 @@ final class DemoUpdateLog implements SyncSource {
             sender: newest.sender,
             date: chat.date,
             preview: ChatMessagePreview.of(newest),
-            outgoing: newest.sender == user,
+            outgoing: newest.isFrom(self.id),
           ),
           _ => null,
         },

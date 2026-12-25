@@ -5,6 +5,7 @@ library;
 
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/failed_badge.dart';
@@ -20,7 +21,11 @@ void main() {
 
   Future<void> pumpFailed(WidgetTester tester, TextDirection direction) async {
     final server = DemoChatServer(peerDelay: Duration.zero);
-    final demo = DemoOutbox(transfers: FakeOutboxTransfers(), server: server);
+    final demo = DemoOutbox(
+      transfers: FakeOutboxTransfers(),
+      server: server,
+      session: const AccountSession$Fake(),
+    );
     addTearDown(demo.dispose);
     final source = GeneratedChatDataSource(messageCount: 0);
     final bound = demo.chat(chat);
@@ -43,6 +48,7 @@ void main() {
               body: Align(
                 alignment: Alignment.bottomCenter,
                 child: DemoMessageBubble(
+                  isOutgoing: true,
                   message: source.getMessage(message.position)!,
                   selection: selection,
                   outbox: bound,

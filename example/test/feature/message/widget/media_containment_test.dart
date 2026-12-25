@@ -103,6 +103,7 @@ void main() {
                 messageBuilder: (context, id, message, status, runLayout) =>
                     switch (message) {
                       final message? => DemoMessageBubble(
+                        isOutgoing: message.sender == 'Hixie',
                         message: message,
                         selection: selection,
                         host: host,

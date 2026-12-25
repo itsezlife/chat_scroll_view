@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 Widget _bubble(String sender) => MaterialApp(
   home: Scaffold(
     body: DemoMessageBubble(
+      isOutgoing: sender == 'Hixie',
       message: UserChatMessage(
         id: 1,
         sender: sender,

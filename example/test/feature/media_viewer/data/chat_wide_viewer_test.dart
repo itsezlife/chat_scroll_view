@@ -224,6 +224,7 @@ void main() {
                   messageBuilder: (context, id, message, status, runLayout) =>
                       switch (message) {
                         final message? => DemoMessageBubble(
+                          isOutgoing: false,
                           message: message,
                           selection: selection,
                           host: host,

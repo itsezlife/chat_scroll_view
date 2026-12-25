@@ -10,6 +10,7 @@ import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatDataSource, IChatMessage;
 import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_chunk.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
@@ -35,7 +36,11 @@ void main() {
   setUp(() {
     transfers = FakeOutboxTransfers();
     server = DemoChatServer(peerDelay: Duration.zero);
-    demo = DemoOutbox(transfers: transfers, server: server, sender: 'Hixie');
+    demo = DemoOutbox(
+      transfers: transfers,
+      server: server,
+      session: const AccountSession$Fake(),
+    );
     source = GeneratedChatDataSource(messageCount: history);
   });
 
@@ -151,9 +156,9 @@ void main() {
     demo = DemoOutbox(
       transfers: transfers,
       server: server,
-      sender: 'Hixie',
       positions: OutgoingPositionStore(storage),
       localIds: DemoLocalIdStore(storage),
+      session: const AccountSession$Fake(),
     );
     final bound = await openChat();
     bound.sendText('before the restart');
@@ -164,9 +169,9 @@ void main() {
     final restarted = DemoOutbox(
       transfers: transfers,
       server: server,
-      sender: 'Hixie',
       positions: OutgoingPositionStore(storage),
       localIds: DemoLocalIdStore(storage),
+      session: const AccountSession$Fake(),
     );
     addTearDown(restarted.dispose);
     await restarted.chat(chat).attach(next);

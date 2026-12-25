@@ -1,6 +1,6 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:content_model/content_model.dart'
-    show EmojiOnly, EmojiOnlyText, LinkPreviewWire, MediaItem;
+    show EmojiOnly, EmojiOnlyText, LinkPreviewWire, MediaItem, UserId;
 import 'package:content_model/markdown.dart' show RichTextMarkdown;
 import 'package:meta/meta.dart';
 
@@ -77,6 +77,7 @@ class UserChatMessage extends ChatMessage {
     required super.createdAt,
     required super.updatedAt,
     required String content,
+    this.senderId,
     bool hasMedia = false,
     this.isProtected = false,
     List<MediaItem> media = const [],
@@ -94,6 +95,7 @@ class UserChatMessage extends ChatMessage {
     required super.createdAt,
     required super.updatedAt,
     required this.body,
+    this.senderId,
     bool hasMedia = false,
     this.isProtected = false,
     List<MediaItem> media = const [],
@@ -102,6 +104,13 @@ class UserChatMessage extends ChatMessage {
        media = List.unmodifiable(media),
        payload = Map.unmodifiable(payload),
        hasMedia = hasMedia || _carriesMedia(media, payload);
+
+  /// Who wrote the message, as its server knows them; null where the server
+  /// does not say (an imported message, a row the device kept before ids).
+  ///
+  /// A copy of a message carries it on: whether the message is the user's
+  /// own ([ChatMessageExtension.isFrom]) is read from it alone.
+  final UserId? senderId;
 
   /// Pre-parsed markdown AST for paint and selection registration.
   final Markdown body;
@@ -172,6 +181,19 @@ extension ChatMessageExtension on IChatMessage {
     SystemChatMessage(:final content) => content,
     _ => null,
   };
+
+  /// Who wrote the message ([UserChatMessage.senderId]); null for nobody
+  /// known.
+  UserId? get senderId => switch (this) {
+    UserChatMessage(:final senderId) => senderId,
+    _ => null,
+  };
+
+  /// Whether the message is the own message of [user], the account's
+  /// signed-in one: the one answer its row's side, the follow of the tail and
+  /// the unread count share. Never for a message of nobody known, nor before
+  /// the user is.
+  bool isFrom(UserId? user) => user != null && senderId == user;
 
   /// The emoji of the message when its text is nothing but emoji, else null.
   EmojiOnly? get emojiOnly => switch (this) {

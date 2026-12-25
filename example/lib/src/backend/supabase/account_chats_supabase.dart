@@ -47,7 +47,7 @@ final class AccountChats$Supabase implements AccountChats {
         chatId:
             BackendChatDataSource.chatIdOfCache(CachedChatId(chatId)) ??
             startChatId,
-        userId: (await _session.signIn()).value,
+        userId: (await _session.signIn()).id.value,
         cache: _cache,
         sync: sync,
         catchUp: catchUp,

@@ -12,6 +12,7 @@ library;
 
 import 'package:chat_outbox/chat_outbox.dart' show ChatAction, ChatId;
 import 'package:chat_outbox/testing.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/sync_source_supabase.dart';
@@ -43,7 +44,10 @@ void main() {
       session: BackendSession(transport: server, store: FakeKeyValueStore()),
     );
     store = FakeSyncStore();
-    demo = DemoOutbox(transfers: FakeOutboxTransfers());
+    demo = DemoOutbox(
+      transfers: FakeOutboxTransfers(),
+      session: const AccountSession$Fake(),
+    );
     // A phone's policy that pauses at once in the background.
     sync = AccountSync(
       source: source,

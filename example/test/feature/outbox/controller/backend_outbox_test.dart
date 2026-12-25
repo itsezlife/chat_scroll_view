@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
@@ -37,7 +38,10 @@ void main() {
       transports: [FakeUploadTransport()],
       online: online,
     );
-    demo = DemoOutbox(transfers: OutboxTransfers.of(transfers));
+    demo = DemoOutbox(
+      transfers: OutboxTransfers.of(transfers),
+      session: const AccountSession$Fake(),
+    );
   }
 
   setUp(() async {

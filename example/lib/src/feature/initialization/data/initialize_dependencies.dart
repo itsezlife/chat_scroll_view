@@ -8,6 +8,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatListLocalChange;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_backend_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_history_remote_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_data_source.dart';
@@ -632,7 +633,6 @@ _dependencySteps = <String, _InitializationStep>{
           store: context.environment.accountSync
               ? dependencies.keyValueStore
               : null,
-          user: DemoOutbox.defaultSender,
           link: dependencies.connection.serverLink,
           reachable: dependencies.connection.serverReachable,
           cut: () =>
@@ -666,6 +666,7 @@ _dependencySteps = <String, _InitializationStep>{
     final outbox = await OutboxSetup.open(
       teardowns: context.teardowns,
       storage: dependencies.keyValueStore,
+      session: dependencies.backend.session,
       server: context.chatServer,
       uploads: dependencies.backend.uploads,
       networkCut: context.networkCut,
@@ -714,7 +715,7 @@ _dependencySteps = <String, _InitializationStep>{
     await AccountCacheOwner.claim(
       dependencies.keyValueStore,
       store,
-      AccountCacheOwner(backend.session.account, user: storedUser?.value),
+      AccountCacheOwner(backend.session.account, user: storedUser?.id.value),
     );
     // The user's own media in the chats' newest messages comes from where it
     // was picked: told again now, the chat list's thumbs of it draw and warm
@@ -782,7 +783,7 @@ _dependencySteps = <String, _InitializationStep>{
             sync,
             // The user's own actions never come back to them; before the
             // first join the id is unknown and nothing is the user's.
-            self: backend.session.user ?? storedUser ?? const UserId(-1),
+            self: backend.session.user?.id ?? const UserId(-1),
           )
         : null;
     if (context.environment.presence) {
@@ -1159,7 +1160,7 @@ Future<FakeAccountSeed> _bundledAccount(
   // log lists how many messages and the newest, which the row previews, as
   // the chat that opens ends with it.
   final manifest = await CommentsDataSource.readManifest();
-  const user = DemoOutbox.defaultSender;
+  final user = AccountSession$Fake.me.name;
   final now = DateTime.now().toUtc();
   final chats = <DemoSyncChat>[];
   final drafts = <String, summary.ChatDraft>{};

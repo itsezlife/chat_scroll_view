@@ -158,6 +158,7 @@ import 'feature/chat/widget/menu_padding_sites_test.dart'
     as menu_padding_sites_test;
 import 'feature/chat/widget/outgoing_status_screen_test.dart'
     as outgoing_status_screen_test;
+import 'feature/chat/widget/own_message_test.dart' as own_message_test;
 import 'feature/chat/widget/unread_separator_test.dart'
     as unread_separator_test;
 import 'feature/chat_list/data/chat_list_filter_writes_test.dart'
@@ -1002,6 +1003,7 @@ void main() {
     'feature/chat/widget/bulk_media_send_test.dart',
     bulk_media_send_test.main,
   );
+  group('feature/chat/widget/own_message_test.dart', own_message_test.main);
   group(
     'feature/chat/widget/chat_outbox_screen_test.dart',
     chat_outbox_screen_test.main,

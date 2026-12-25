@@ -6,6 +6,7 @@ import 'package:attach_model/testing.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_outbox/testing.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
@@ -32,8 +33,11 @@ void main() {
   late DemoOutbox demo;
   late GeneratedChatDataSource source;
 
-  DemoOutbox outboxOver(FakeOutboxTransfers transfers) =>
-      DemoOutbox(transfers: transfers, server: server, sender: 'Hixie');
+  DemoOutbox outboxOver(FakeOutboxTransfers transfers) => DemoOutbox(
+    transfers: transfers,
+    server: server,
+    session: const AccountSession$Fake(),
+  );
 
   Future<DemoOutboxChat> openChat({DemoOutbox? over}) async {
     final bound = (over ?? demo).chat(chat);
@@ -93,6 +97,34 @@ void main() {
     expect(bodyAt(history), contains('hello'));
     expect(source.newestKnownId, history, reason: 'the echo added no twin');
     expect(server.nextIdOf(chat), history + 1);
+  });
+
+  test('a sent message is the session\'s user\'s, on its way and once sent, '
+      'whatever the outbox does to its row', () async {
+    const me = AccountSession$Fake.me;
+    UserChatMessage rowAt(int id) => source.getMessage(id)! as UserChatMessage;
+    final bound = await openChat();
+    server.script(chat, DemoServerScript.peer);
+    bound.sendPlanned(
+      [PlannedSend.single(AttachItems.photo('p1'), form: SendForm.media)],
+      bodies: ['photo'],
+      prepared: {const AttachItemId('p1'): prepared('/p1.jpg')},
+    );
+    expect(rowAt(history).senderId, me.id);
+    await pumpEventQueue();
+
+    // The peer's took the id; the row moved below it.
+    expect(rowAt(history).isFrom(me.id), isFalse);
+    expect(rowAt(history + 1).senderId, me.id);
+    expect(rowAt(history + 1).sender, me.name);
+
+    transfers.setState(
+      transfers.jobs.single.id,
+      const PublishJobState.publishing(),
+    );
+    await pumpEventQueue();
+    expect(source.identityOf!(rowAt(history + 1)), isNull, reason: 'sent');
+    expect(rowAt(history + 1).senderId, me.id);
   });
 
   test('a sent message reads as sent at the date the server stored it, not '
@@ -285,9 +317,9 @@ void main() {
       demo = DemoOutbox(
         transfers: transfers,
         server: server,
-        sender: 'Hixie',
         positions: OutgoingPositionStore(storage),
         localIds: DemoLocalIdStore(storage),
+        session: const AccountSession$Fake(),
       );
       final bound = await openChat();
       final failed = await failedPhoto(bound);
@@ -301,9 +333,9 @@ void main() {
       final restarted = DemoOutbox(
         transfers: transfers,
         server: server,
-        sender: 'Hixie',
         positions: OutgoingPositionStore(storage),
         localIds: DemoLocalIdStore(storage),
+        session: const AccountSession$Fake(),
       );
       addTearDown(restarted.dispose);
       await restarted.chat(chat).attach(history2);
@@ -665,8 +697,8 @@ void main() {
       demo = DemoOutbox(
         transfers: FakeOutboxTransfers(),
         server: server,
-        sender: 'Hixie',
         media: media,
+        session: const AccountSession$Fake(),
       )..knowServerMedia(server.history(chat));
 
       final keys = [for (final item in message.items) item.localKey.mediaKey];

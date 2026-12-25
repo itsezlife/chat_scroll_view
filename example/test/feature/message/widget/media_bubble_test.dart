@@ -122,6 +122,9 @@ void main() {
                 messageBuilder: (context, id, message, status, runLayout) =>
                     switch (message) {
                       final message? => DemoMessageBubble(
+                        isOutgoing:
+                            message.sender == 'gnprice' ||
+                            message.sender == 'Hixie',
                         message: message,
                         runLayout: run ?? runLayout,
                         selection: selection,

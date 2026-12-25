@@ -4,6 +4,7 @@ import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
 import 'package:attach_sheet/attach_sheet.dart';
 import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
@@ -45,6 +46,7 @@ void main() {
     demo = DemoOutbox(
       transfers: OutboxTransfers.of(transfers),
       server: DemoChatServer(peerDelay: Duration.zero),
+      session: const AccountSession$Fake(),
     );
   });
 

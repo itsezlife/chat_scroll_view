@@ -12,6 +12,7 @@ import 'package:chat_outbox/chat_outbox.dart' show ChatAction, EditTarget;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_commands_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
@@ -51,8 +52,8 @@ Future<_Rig> _fake() async {
       chat('club', ChatKind.group),
       chat('ada', ChatKind.direct, peer: const UserId(7)),
     ],
-    user: 'Me',
     latency: Duration.zero,
+    self: AccountSession$Fake.me,
   );
   addTearDown(() {
     log.dispose();

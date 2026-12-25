@@ -9,6 +9,7 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatListRow;
+import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/presence_source_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
@@ -67,12 +68,12 @@ final class _Rig {
           date: DateTime.utc(2026),
         ),
       ],
-      user: 'Me',
       latency: Duration.zero,
+      self: AccountSession$Fake.me,
     );
     final demo = DemoPresence(
       log: log,
-      self: DemoPresence.user,
+      self: AccountSession$Fake.me.id,
       latency: Duration.zero,
       now: () => clock,
     );
@@ -93,7 +94,7 @@ final class _Rig {
 
   AccountPresence account() => _account ??= AccountPresence(
     source: demo,
-    self: DemoPresence.user,
+    self: AccountSession$Fake.me.id,
     policy: PresencePolicy.android,
     summaryOf: summaryOf,
     senderOf: demo.userOf,
@@ -195,7 +196,16 @@ void main() {
     // The host hears every committed incoming message.
     account.presence.heardMessage(
       _direct,
-      rig.demo.userOf(_direct, DemoChatServer.peerName)!,
+      rig.demo.userOf(
+        _direct,
+        CachedMessage(
+          id: 1,
+          sender: DemoChatServer.peerName,
+          createdAt: DateTime.utc(2026),
+          updatedAt: DateTime.utc(2026),
+          body: '',
+        ),
+      )!,
     );
     expect(activity.value.isEmpty, isTrue);
     await rig.finish(tester);

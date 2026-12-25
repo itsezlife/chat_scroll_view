@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:content_model/content_model.dart'
-    show CachedMessage, MediaItem, MediaItemCodec;
+    show CachedMessage, MediaItem, MediaItemCodec, UserId;
 
 /// A chat message ([UserChatMessage], [SystemChatMessage]) to the row the
 /// device's message cache keeps, and back.
@@ -17,9 +17,10 @@ import 'package:content_model/content_model.dart'
 ///
 /// | Key | Value |
 /// |---|---|
-/// | `v` | the format version, `2` |
+/// | `v` | the format version, `3` |
 /// | `kind` | `user` or `system` |
 /// | `content` | the markdown body, a string |
+/// | `senderId` | [UserChatMessage.senderId], a whole number; left out when unknown |
 /// | `protected` | `true` for a protected message; left out otherwise |
 /// | `payload` | [UserChatMessage.payload], an object; left out when empty |
 /// | `media` | [UserChatMessage.media], a list of objects in [MediaItemCodec]'s form (ids, kinds, sizes, durations, file names and sizes, the small preview); left out when empty |
@@ -30,9 +31,11 @@ import 'package:content_model/content_model.dart'
 /// |---|---|
 /// | 1 | the first form; no media (a message with media was not cached) |
 /// | 2 | `media` |
+/// | 3 | `senderId` |
 ///
 /// Writes the current version and reads every earlier one: a row a build
-/// before media wrote still serves its span. A body of an unknown version,
+/// before media wrote still serves its span, and one from before the
+/// sender's id is nobody known's until the server freshens it. A body of an unknown version,
 /// missing a field or holding a value of the wrong type throws a
 /// [FormatException] naming the field; the cache then sends its span to
 /// the server again.
@@ -41,10 +44,18 @@ final class ChatMessageCacheCodec extends Codec<IChatMessage, CachedMessage> {
   const ChatMessageCacheCodec();
 
   /// The body format [ChatMessageCacheCodec] writes.
-  static const int version = 2;
+  static const int version = 3;
 
   /// The first body format, without media; still read.
   static const int _v1 = 1;
+
+  /// The format without the sender's id; still read.
+  static const int _v2 = 2;
+
+  /// The sender's id in [row] ([UserChatMessage.senderId]), without
+  /// decoding its body's text.
+  static UserId? senderIdOf(CachedMessage row) =>
+      _Decoder._senderId(_Decoder._bodyOf(row));
 
   @override
   Converter<IChatMessage, CachedMessage> get encoder => const _Encoder();
@@ -57,6 +68,7 @@ abstract final class _Key {
   static const String version = 'v';
   static const String kind = 'kind';
   static const String content = 'content';
+  static const String senderId = 'senderId';
   static const String protected = 'protected';
   static const String payload = 'payload';
   static const String media = 'media';
@@ -81,6 +93,7 @@ final class _Encoder extends Converter<IChatMessage, CachedMessage> {
     body: jsonEncode(switch (input) {
       UserChatMessage(
         :final content,
+        :final senderId,
         :final isProtected,
         :final payload,
         :final media,
@@ -89,6 +102,7 @@ final class _Encoder extends Converter<IChatMessage, CachedMessage> {
           _Key.version: ChatMessageCacheCodec.version,
           _Key.kind: _Kind.user,
           _Key.content: content,
+          if (senderId != null) _Key.senderId: senderId.value,
           if (isProtected) _Key.protected: true,
           if (payload.isNotEmpty) _Key.payload: payload,
           if (media.isNotEmpty)
@@ -125,14 +139,28 @@ final class _Decoder extends Converter<CachedMessage, IChatMessage> {
     ),
   };
 
+  static Map<String, Object?> _bodyOf(CachedMessage row) => switch (jsonDecode(
+    row.body,
+  )) {
+    final Map<String, Object?> body => body,
+    _ => throw const FormatException('Cached message body is not an object'),
+  };
+
+  static UserId? _senderId(Map<String, Object?> body) =>
+      switch (body[_Key.senderId]) {
+        null => null,
+        final int id => UserId(id),
+        _ => throw const FormatException(
+          'Cached message field "${_Key.senderId}" is not a whole number',
+        ),
+      };
+
   @override
   IChatMessage convert(CachedMessage input) {
-    final body = switch (jsonDecode(input.body)) {
-      final Map<String, Object?> body => body,
-      _ => throw const FormatException('Cached message body is not an object'),
-    };
+    final body = _bodyOf(input);
     final version = switch (body[_Key.version]) {
       final int v when v == ChatMessageCacheCodec._v1 => v,
+      final int v when v == ChatMessageCacheCodec._v2 => v,
       final int v when v == ChatMessageCacheCodec.version => v,
       null => throw const FormatException(
         'Cached message field "${_Key.version}" is missing',
@@ -157,6 +185,7 @@ final class _Decoder extends Converter<CachedMessage, IChatMessage> {
         createdAt: input.createdAt,
         updatedAt: input.updatedAt,
         content: content,
+        senderId: _senderId(body),
         isProtected: switch (body[_Key.protected]) {
           null => false,
           final bool protected => protected,

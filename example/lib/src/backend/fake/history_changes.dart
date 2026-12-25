@@ -276,6 +276,7 @@ final class HistoryChanges {
       final body? => UserChatMessage(
         id: message.id,
         sender: message.sender,
+        senderId: message.senderId,
         createdAt: message.createdAt,
         updatedAt: editedAt,
         content: body,
@@ -286,6 +287,7 @@ final class HistoryChanges {
       null => UserChatMessage.preParsed(
         id: message.id,
         sender: message.sender,
+        senderId: message.senderId,
         createdAt: message.createdAt,
         updatedAt: editedAt,
         body: message.body,

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
@@ -98,9 +99,6 @@ final class DemoPresence implements PresenceRemote {
     DemoPeer(UserId(DemoSyncChat.firstPeer + 501), 'Boris'),
     DemoPeer(UserId(DemoSyncChat.firstPeer + 502), 'Clara'),
   ];
-
-  /// The demo account's own user: no peer shares its id.
-  static const UserId user = UserId(1);
 
   /// How many members the demo group [chatId] has (the header's count).
   static int membersOf(String chatId) => chatId.length * 7 + 3;
@@ -247,12 +245,12 @@ final class DemoPresence implements PresenceRemote {
   /// The peers who act in [chatId], in order; empty for nobody.
   List<DemoPeer> peersOf(String chatId) => _$peers[chatId] ?? const [];
 
-  /// The user a message of [chatId] by [sender] (the demo server's one peer
-  /// name) came from: the direct chat's peer, or the group typer who posted
-  /// last; null for the user's own and for nobody known.
+  /// The user [message] of [chat] came from: the user themselves, the direct
+  /// chat's peer, or the group typer who posted last (the server's peers all
+  /// post under one name); null for nobody known.
   @override
-  UserId? userOf(CachedChatId chat, String sender) {
-    if (sender == _log.user) return null;
+  UserId? userOf(CachedChatId chat, CachedMessage message) {
+    if (AccountSession$Fake.idOf(message.sender) case final own?) return own;
     final peers = peersOf(chat.value);
     if (peers.isEmpty) return null;
     return _$lastPoster[chat.value] ??

@@ -43,6 +43,7 @@ import 'package:flutter_md/flutter_md.dart';
 ///
 /// When [selection] is set, the body registers with [ChatSelectionController]
 /// and mounts [MarkdownWidget] with engine-owned markdown text selection.
+/// [isOutgoing] says the message is the user's own.
 /// [host] connects the bodies to the chat screen's asset cache: with it the
 /// markdown body paints inline embeds and an emoji-only message gets
 /// [DemoEmojiMessage]; without it every image shows its alt text.
@@ -52,6 +53,7 @@ Widget buildDemoMessage(
   IChatMessage? message,
   ChatMessageStatus status,
   MessageRunLayout runLayout, {
+  required bool isOutgoing,
   ChatSelectionController? selection,
   ChatBodyHost? host,
   DemoOutboxChat? outbox,
@@ -61,6 +63,7 @@ Widget buildDemoMessage(
   if (message == null) return const DemoShimmerBubble();
   return DemoMessageBubble(
     message: message,
+    isOutgoing: isOutgoing,
     runLayout: runLayout,
     selection: selection,
     host: host,
@@ -72,49 +75,6 @@ Widget buildDemoMessage(
 
 ChatMessageThemeData _layoutOf(BuildContext context) =>
     ChatScrollTheme.messageOf(context);
-
-/// Senders treated as "team members" — right-aligned, distinct bubble color.
-/// In a real chat this would be "is the current user" — the team list just
-/// gives the demo two visually-distinct columns to compare.
-const Set<String> _teamMembers = {
-  'Hixie',
-  'justinmc',
-  'jonahwilliams',
-  'chunhtai',
-  'tvolkert',
-  'goderbauer',
-  'zanderso',
-  'liyuqian',
-  'aam',
-  'gspencergoog',
-  'mit-mit',
-  'xster',
-  'AlexV525',
-  'maheshj01',
-  'darshankawar',
-  'gaaclarke',
-  'knopp',
-  'mraleph',
-  'jmagman',
-  'danagbemava-nc',
-  'huycozy',
-  'slightfoot',
-  'guidezpl',
-  'pedromassango',
-  'abarth',
-  'gnprice',
-  'cbracken',
-  'exaby73',
-  'loic-sharma',
-  'nt4f04uNd',
-  'jason-simmons',
-  'ColdPaleLight',
-};
-
-bool _isOutgoing(String sender) => _teamMembers.contains(sender);
-
-/// Whether a message from [sender] is drawn as outgoing.
-bool isDemoOutgoing(String sender) => _isOutgoing(sender);
 
 /// The markdown theme of an outgoing or incoming bubble body under
 /// [context]: one instance per app theme, side and text style, as the
@@ -159,6 +119,7 @@ class DemoMessageBubble extends StatelessWidget {
   /// Renders [message] as an incoming or outgoing bubble row.
   const DemoMessageBubble({
     required this.message,
+    required this.isOutgoing,
     this.runLayout = const MessageRunLayout(
       isFirstInSenderRun: true,
       isLastInSenderRun: true,
@@ -177,8 +138,13 @@ class DemoMessageBubble extends StatelessWidget {
   /// own message shows two checks.
   final DemoOutboxChat? outbox;
 
-  /// Message to display — drives sender alignment and bubble styling.
+  /// Message to display.
   final IChatMessage message;
+
+  /// Whether the message is the user's own
+  /// ([ChatMessageExtension.isFrom]): it drives the row's side, the
+  /// bubble's styling and the delivery mark.
+  final bool isOutgoing;
 
   /// Sender-run position from the viewport — do not recompute from neighbors.
   final MessageRunLayout runLayout;
@@ -207,7 +173,7 @@ class DemoMessageBubble extends StatelessWidget {
     // The pill of the user's own message follows its status, which may
     // change while the row stays as it is; a fresh one appears as its
     // platform does.
-    if (outbox case final outbox? when _isOutgoing(message.sender)) {
+    if (outbox case final outbox? when isOutgoing) {
       return DemoOutgoingRowAppearance(
         outbox: outbox,
         messageId: message.id,
@@ -218,10 +184,7 @@ class DemoMessageBubble extends StatelessWidget {
         ),
       );
     }
-    return _build(
-      context,
-      _isOutgoing(message.sender) ? DemoDelivery.read : null,
-    );
+    return _build(context, isOutgoing ? DemoDelivery.read : null);
   }
 
   Widget _build(BuildContext context, DemoDelivery? delivery) {
@@ -267,7 +230,7 @@ class DemoMessageBubble extends StatelessWidget {
     final content = message.text ?? 'Message #${message.id}';
     // Prefer the host pre-parsed AST — parsing belongs at ingest, not mount.
     final markdown = message.markdownBody;
-    final outgoing = _isOutgoing(message.sender);
+    final outgoing = isOutgoing;
     final layout = _layoutOf(context);
     final tokens = MessageTokensScope.of(context);
     final isFirstInRun = runLayout.isFirstInSenderRun;

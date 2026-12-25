@@ -87,6 +87,7 @@ void main() {
               controller: controller,
               dataSource: dataSource,
               selection: selection,
+              isOutgoing: (message) => message.sender == 'Hixie',
               child: ChatScrollView(
                 dataSource: dataSource,
                 controller: controller,
@@ -98,6 +99,7 @@ void main() {
                       message,
                       status,
                       runLayout,
+                      isOutgoing: message?.sender == 'Hixie',
                       selection: selection,
                     ),
               ),

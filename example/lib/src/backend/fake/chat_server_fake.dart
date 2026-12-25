@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
 import 'package:collection/collection.dart' show DeepCollectionEquality;
 import 'package:content_model/content_model.dart';
@@ -77,6 +78,9 @@ final class DemoServerMessage {
 
   /// Who sent it.
   final String sender;
+
+  /// Who [sender] is; null for nobody known.
+  UserId? get senderId => AccountSession$Fake.idOf(sender);
 
   /// The markdown body.
   final String body;

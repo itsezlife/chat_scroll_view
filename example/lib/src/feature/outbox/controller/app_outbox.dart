@@ -6,6 +6,7 @@ import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
+import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
@@ -75,6 +76,7 @@ final class DemoOutbox {
   /// server stored it at.
   DemoOutbox({
     required OutboxTransfers transfers,
+    required AccountSession session,
     DemoChatServer? server,
     DemoOutgoingMedia? media,
     OutgoingAppearancePolicy? appearance,
@@ -83,9 +85,9 @@ final class DemoOutbox {
     ValueListenable<NetworkClass>? network,
     ValueListenable<bool>? networkCut,
     this.editLatency = defaultEditLatency,
-    this.sender = defaultSender,
     OutgoingClock? clock,
-  }) : clock = clock ?? OutgoingClock(),
+  }) : _session = session,
+       clock = clock ?? OutgoingClock(),
        server = server ?? DemoChatServer(),
        media = media ?? DemoOutgoingMedia(),
        _localIds = localIds,
@@ -204,11 +206,14 @@ final class DemoOutbox {
   /// The outgoing items' keys and where their pictures come from.
   final DemoOutgoingMedia media;
 
-  /// The demo's signed-in user: who [sender] is unless given.
-  static const String defaultSender = 'Hixie';
+  final AccountSession _session;
 
-  /// The user the demo sends as.
-  final String sender;
+  /// Who every message of the outbox is from: the account's user.
+  UserId? get senderId => _session.user?.id;
+
+  /// The name the user's messages go out under; empty before the user is
+  /// known.
+  String get sender => _session.user?.name ?? '';
 
   final DemoLocalIdStore? _localIds;
 
@@ -303,6 +308,7 @@ final class DemoOutbox {
     return UserChatMessage(
       id: id ?? message.id,
       sender: message.sender,
+      senderId: message.senderId,
       createdAt: at,
       updatedAt: message.editedAt?.toLocal() ?? at,
       content: message.body,
@@ -1372,6 +1378,7 @@ final class DemoOutboxChat {
     final edited = UserChatMessage(
       id: row.id,
       sender: row.sender,
+      senderId: row.senderId,
       createdAt: row.createdAt,
       updatedAt: updatedAt,
       content: content.body,
@@ -1518,6 +1525,7 @@ final class DemoOutboxChat {
         UserChatMessage.preParsed(
           id: message.id,
           sender: message.sender,
+          senderId: message.senderId,
           createdAt: message.createdAt,
           updatedAt: DateTime.now(),
           body: message.body,
@@ -1669,6 +1677,7 @@ final class DemoOutboxChat {
     final row = UserChatMessage(
       id: message.position,
       sender: payload.sender,
+      senderId: _owner.senderId,
       createdAt: at,
       updatedAt: at,
       content: payload.body,
@@ -1707,6 +1716,7 @@ final class DemoOutboxChat {
     final row = UserChatMessage(
       id: message.position,
       sender: _owner.sender,
+      senderId: _owner.senderId,
       createdAt: now,
       updatedAt: now,
       content: '…',
@@ -1740,6 +1750,7 @@ final class DemoOutboxChat {
     final confirmed = UserChatMessage(
       id: sent.position,
       sender: payload.sender,
+      senderId: _owner.senderId,
       createdAt: sentAt,
       updatedAt: sentAt,
       content: payload.body,
@@ -1793,6 +1804,7 @@ final class DemoOutboxChat {
         final moved = UserChatMessage.preParsed(
           id: row.id,
           sender: row.sender,
+          senderId: row.senderId,
           createdAt: at,
           updatedAt: at,
           body: row.body,
@@ -1836,6 +1848,7 @@ final class DemoOutboxChat {
       final updated = UserChatMessage.preParsed(
         id: row.id,
         sender: row.sender,
+        senderId: row.senderId,
         createdAt: row.createdAt,
         updatedAt: row.updatedAt,
         body: row.body,

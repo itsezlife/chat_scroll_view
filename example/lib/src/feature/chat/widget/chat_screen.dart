@@ -642,7 +642,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       draftBubble: (context, preview) => ChatDraftPreviewBubble(
         preview: preview,
         bodies: _bodies,
-        sender: _demoSender,
+        sender: widget.dependencies.backend.session.user?.name ?? '',
         chatId: _rights.chatId,
       ),
     );
@@ -1718,11 +1718,10 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     return true;
   }
 
-  static const String _demoSender = 'Hixie';
-
-  /// Demo "signed-in user" — same predicate for viewport follow-tail and FAB.
-  static bool _isSelfMessage(IChatMessage message) =>
-      message.sender == _demoSender;
+  /// Whether [message] is the user's own: what the row's side, the follow of
+  /// the tail and the unread count all ask.
+  bool _isSelfMessage(IChatMessage message) =>
+      message.isFrom(widget.dependencies.backend.session.user?.id);
 
   /// The demo chat: the bundled comments, then the media messages as the
   /// newest.
@@ -1834,6 +1833,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         UserChatMessage.preParsed(
           id: message.id,
           sender: message.sender,
+          senderId: message.senderId,
           createdAt: message.createdAt,
           updatedAt: DateTime.now(),
           body: message.body,
@@ -1858,6 +1858,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         UserChatMessage(
           id: message.id,
           sender: message.sender,
+          senderId: message.senderId,
           createdAt: message.createdAt,
           updatedAt: DateTime.now(),
           content: text,
@@ -1947,6 +1948,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       message,
       status,
       runLayout,
+      isOutgoing: message != null && _isSelfMessage(message),
       selection: _selection,
       host: _bodies,
       outbox: _outboxChat,
@@ -2446,6 +2448,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
                     controller: _controller,
                     dataSource: _dataSource!,
                     selection: _selection,
+                    isOutgoing: _isSelfMessage,
                     embedResolver: _bodies.embedResolver,
                     child: MessageMediaStateScope(
                       state: _mediaState,

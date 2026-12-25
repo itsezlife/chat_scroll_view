@@ -100,6 +100,7 @@ void main() {
                 child: ChatDraftPreviewBubble(
                   preview: preview,
                   bodies: bodies,
+                  sender: 'Hixie',
                   chatId: 'chat-1',
                 ),
               ),
