@@ -220,6 +220,18 @@ extension type const ChromeIconId._(String value) {
   /// in its place.
   static const ChromeIconId previous = ChromeIconId('previous');
 
+  /// Look at something before acting on it, such as the selected items.
+  static const ChromeIconId preview = ChromeIconId('preview');
+
+  /// Open in another app.
+  static const ChromeIconId openExternal = ChromeIconId('openExternal');
+
+  /// Take a group apart, such as an album into messages of its own.
+  static const ChromeIconId ungroup = ChromeIconId('ungroup');
+
+  /// The higher quality of a picture or a video.
+  static const ChromeIconId highQuality = ChromeIconId('highQuality');
+
   /// Every id the stock registry paints.
   static const List<ChromeIconId> stockIds = [
     emoji,
@@ -289,6 +301,10 @@ extension type const ChromeIconId._(String value) {
     spoiler,
     next,
     previous,
+    preview,
+    openExternal,
+    ungroup,
+    highQuality,
   ];
 
   /// The stock ids painted as filled outlines rather than font glyphs:

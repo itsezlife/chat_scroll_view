@@ -168,6 +168,20 @@ abstract final class LucideIcons {
     fontPackage: 'chrome_foundation',
   );
 
+  /// Lucide `external-link`.
+  static const IconData externalLink = IconData(
+    0xe0b9,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `eye`.
+  static const IconData eye = IconData(
+    0xe0ba,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
   /// Lucide `file`.
   static const IconData file = IconData(
     0xe0c0,
@@ -220,6 +234,13 @@ abstract final class LucideIcons {
   /// Lucide `image-plus`.
   static const IconData imagePlus = IconData(
     0xe1f7,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `image-up`.
+  static const IconData imageUp = IconData(
+    0xe5cb,
     fontFamily: 'Lucide',
     fontPackage: 'chrome_foundation',
   );
@@ -437,6 +458,13 @@ abstract final class LucideIcons {
   /// Lucide `trash-2`.
   static const IconData trash2 = IconData(
     0xe18e,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `ungroup`.
+  static const IconData ungroup = IconData(
+    0xe467,
     fontFamily: 'Lucide',
     fontPackage: 'chrome_foundation',
   );

@@ -27,7 +27,7 @@ under the ISC License:
 
 Of the icons used here, `arrow-left`, `at-sign`, `camera`, `check`,
 `chevron-left`, `chevron-right`, `circle`, `clock`, `code`, `copy`,
-`download`, `file`, `film`, `image`, `link`, `lock`, `minimize-2`, `music`,
+`download`, `external-link`, `file`, `film`, `image`, `link`, `lock`, `minimize-2`, `music`,
 `refresh-cw`, `save`, `search`, `share`, `smile`, `star`, `trash-2`,
 `volume-x`, `x`, `circle-check`
 (Feather's `check-circle`), `circle-x` (Feather's `x-circle`) and

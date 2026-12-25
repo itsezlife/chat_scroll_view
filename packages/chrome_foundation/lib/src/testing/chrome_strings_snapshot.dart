@@ -221,6 +221,7 @@ abstract final class ChromeStringsSnapshot {
       'attach.sendWhenOnline': attach.sendWhenOnline,
       'attach.captionAbove': attach.captionAbove,
       'attach.captionBelow': attach.captionBelow,
+      'attach.showPreview': attach.showPreview,
       'attach.openExternal': attach.openExternal,
       'attach.sendAsFile': attach.sendAsFile,
       'attach.sendAsFiles': attach.sendAsFiles,

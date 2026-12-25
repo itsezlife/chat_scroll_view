@@ -6,6 +6,19 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (the attach overflow menu)
+
+- Stock icon ids `preview`, `openExternal`, `ungroup` and `highQuality` (the
+  Lucide glyphs `eye`, `external-link`, `ungroup`, `image-up`); the bundled
+  font is subset again with them.
+- `AttachStrings.showPreview` (required).
+- `ChromeMenuStyle.detailDrop`: how far a row's detail stands below its label.
+- `ChromePillButton.scale`: how the button shrinks under a press.
+
+### Removed
+
+- `AttachStrings.libraryGif`: no cell carries a GIF badge.
+
 ### Added (the failed library read)
 
 - `AttachStrings.libraryFailed` and `libraryRetry` (required): the words and

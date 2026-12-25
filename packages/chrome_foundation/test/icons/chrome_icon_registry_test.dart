@@ -52,6 +52,10 @@ void main() {
       ChromeIconId.spoiler: LucideIcons.sparkles,
       ChromeIconId.next: LucideIcons.chevronRight,
       ChromeIconId.previous: LucideIcons.chevronLeft,
+      ChromeIconId.preview: LucideIcons.eye,
+      ChromeIconId.openExternal: LucideIcons.externalLink,
+      ChromeIconId.ungroup: LucideIcons.ungroup,
+      ChromeIconId.highQuality: LucideIcons.imageUp,
     };
     for (final MapEntry(key: id, value: icon) in expected.entries) {
       expect(ChromeIconId.stockIds, contains(id), reason: id.value);

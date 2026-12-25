@@ -219,6 +219,7 @@ final ChromeStrings demoChromeStrings = ChromeStrings(
     sendWhenOnline: 'Отправить, когда будет в сети',
     captionAbove: 'Подпись сверху',
     captionBelow: 'Подпись снизу',
+    showPreview: 'Показать предпросмотр',
     openExternal: 'Открыть во внешнем приложении',
     sendAsFile: 'Отправить как файл',
     sendAsFiles: 'Отправить как файлы',

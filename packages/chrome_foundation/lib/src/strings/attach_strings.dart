@@ -28,6 +28,7 @@ final class AttachStrings {
     required this.sendWhenOnline,
     required this.captionAbove,
     required this.captionBelow,
+    required this.showPreview,
     required this.openExternal,
     required this.sendAsFile,
     required this.sendAsFiles,
@@ -167,6 +168,9 @@ final class AttachStrings {
 
   /// The menu entry that moves the caption below the media.
   final String captionBelow;
+
+  /// The overflow entry that shows the selected items as they will arrive.
+  final String showPreview;
 
   /// The overflow entry that opens the system picker.
   final String openExternal;

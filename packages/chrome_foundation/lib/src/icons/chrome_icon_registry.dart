@@ -101,6 +101,10 @@ final class ChromeIconRegistry {
     ChromeIconId.spoiler: ChromeIconPainter.font(LucideIcons.sparkles),
     ChromeIconId.next: ChromeIconPainter.font(LucideIcons.chevronRight),
     ChromeIconId.previous: ChromeIconPainter.font(LucideIcons.chevronLeft),
+    ChromeIconId.preview: ChromeIconPainter.font(LucideIcons.eye),
+    ChromeIconId.openExternal: ChromeIconPainter.font(LucideIcons.externalLink),
+    ChromeIconId.ungroup: ChromeIconPainter.font(LucideIcons.ungroup),
+    ChromeIconId.highQuality: ChromeIconPainter.font(LucideIcons.imageUp),
     // Filled marks Lucide has no glyph for; they cross-fade, never morph.
     ChromeIconId.pinned: ChromeIconPainter.paint(ChromePinnedGlyph.paint),
     ChromeIconId.reorder: ChromeIconPainter.paint(ChromeReorderGlyph.paint),
