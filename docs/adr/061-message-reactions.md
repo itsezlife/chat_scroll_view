@@ -491,6 +491,7 @@ Where this stays apart from the client, on purpose:
 | Right to left the chip is mirrored | It is not | The app's direction |
 | A press shows an ink besides the give | The give alone | Every control has press feedback |
 | A flight lands as large as the chip's picture, 24 for a custom emoji, and the effect is around its middle | Lands 20 wide at the corner of the 24, the effect 2 off the middle | It jumped by a fifth as the chip took over |
+| The user's own reaction keeps its disc as it fades in over a picker closed from a scrolled grid | The disc is there only once the strip is | The strip draws it at the hand-over |
 | By default a phone's chip swells its picture (`ReactionActivationMotion.swell`) | Plays the content in a box twice the still | The maintainer's choice; the client's is `.framed()` |
 | By default a set emoji throws a burst of twelve copies (`ReactionThrow.burst`) | Seven large copies for every reaction | The maintainer's choice; the client's is `ReactionThrow.spread` |
 

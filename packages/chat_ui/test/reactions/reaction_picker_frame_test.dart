@@ -38,7 +38,11 @@ Rect _slot(int index) => Rect.fromLTWH(58.0 + 36 * index, 206, 36, 36);
 ChatMessageMenuStripControl _control({required double pull}) =>
     (slot: _slot(7), pull: pull, picture: (_, _) => const SizedBox());
 
-ReactionPickerPath _path({Reaction? extra}) => ReactionPickerPath(
+ReactionPickerPath _path({
+  Reaction? extra,
+  double scroll = 0,
+  bool results = false,
+}) => ReactionPickerPath(
   layout: _layout,
   room: _room,
   from: ChatMessageMenuStripSlots(
@@ -51,6 +55,8 @@ ReactionPickerPath _path({Reaction? extra}) => ReactionPickerPath(
   ),
   reactions: _reactions,
   chosen: {_reactions[1]},
+  scroll: scroll,
+  results: results,
 );
 
 Matcher _near(double value) => moreOrLessEquals(value, epsilon: 0.01);
@@ -85,10 +91,11 @@ void main() {
       expect(control.scale, _near(alpha));
       expect(control.rect.left, _near(_slot(7).left + right - 354));
       expect(control.rect.top, 206);
-      // A picture with no cell stays and fades.
+      // A picture with no cell goes with the surface's corner and fades.
       final (rect: gone, alpha: goneAlpha, mark: _, markRadius: _) =
           frame.pictures[_unknown]!;
-      expect(gone.center, _slot(7).center);
+      expect(gone.center.dx, _near(_slot(7).center.dx + left - 50));
+      expect(gone.center.dy, _near(224 + top - 200));
       expect(goneAlpha, _near(alpha));
     });
   }
@@ -135,6 +142,69 @@ void main() {
     final at1 = _path().at(1, cascades: true).pictures[_reactions[1]]!;
     expect(at1.mark!.width, _near(34.25));
     expect(at1.markRadius, _near(4 * 30.75 / 29));
+  });
+
+  // Scrolled by 120 the first row ends at 122.125, over the grid's top at
+  // 150.375.
+  for (final (p, top) in <(double, double)>[
+    (0, 200),
+    (0.25, 178.594),
+    (0.5, 157.1875),
+    (0.75, 135.781),
+    (1, 114.375),
+  ]) {
+    test('at $p a page scrolled past the first row stays where it is and '
+        'fades, the pictures come in on the surface', () {
+      final frame = _path(scroll: 120).at(p, cascades: false);
+      expect(frame.surface.top, _near(top));
+      expect(frame.pageOffset, Offset.zero);
+      expect(frame.pageScale, 1);
+      expect(frame.pageAlpha, p);
+      expect(frame.picturesTop, _near(top + 36 * p));
+      for (var i = 0; i < 7; i++) {
+        final (:rect, :alpha, :mark, markRadius: _) =
+            frame.pictures[_reactions[i]]!;
+        expect(alpha, _near(1 - p));
+        expect(rect.center.dx, _near(76 + 36 * i + 2 * p));
+        expect(rect.center.dy, _near(24 + top));
+        // The user's own has its disc all the way: the strip's has one.
+        expect(mark?.center, i == 1 ? rect.center : null);
+        expect(mark?.width, i == 1 ? 34 : null);
+      }
+    });
+  }
+
+  test('scrolled with some of the first row in view, the pictures go back from '
+      'where their cells are, and the page with them', () {
+    // The first row's middle is at 224 - 80, its end at 162.125.
+    final open = _path(scroll: 80).at(1, cascades: false);
+    expect(open.pageOffset, Offset.zero);
+    expect(open.pictures[_reactions.first]!.rect.center.dy, _near(144));
+    expect(open.pictures[_reactions.first]!.alpha, 1);
+    // The top of the strip's picture, 209.5, less the cell's, 128.625.
+    final half = _path(scroll: 80).at(0.5, cascades: false);
+    expect(half.pageOffset.dy, _near(80.875 / 2));
+    expect(half.pictures[_reactions.first]!.rect.center.dy, _near(184));
+    final strip = _path(scroll: 80).at(0, cascades: false);
+    expect(strip.pageOffset.dy, _near(80.875));
+    expect(strip.pictures[_reactions.first]!.rect.center.dy, _near(224));
+  });
+
+  test('a row goes with its cells until none of it is under the tabs', () {
+    // 91.5 + 36.25 - 36 of it to scroll.
+    double moved(double scroll) =>
+        _path(scroll: scroll).at(0, cascades: false).pageOffset.dy;
+    expect(moved(91.7), greaterThan(90));
+    expect(moved(91.8), 0);
+  });
+
+  test("under a search's results the pictures fade in too", () {
+    final path = _path(results: true);
+    for (final p in [0.0, 0.25, 0.5, 0.75, 1.0]) {
+      final frame = path.at(p, cascades: false);
+      expect(frame.pictures[_reactions.first]!.alpha, _near(1 - p));
+      expect(frame.pictures[_reactions[1]]!.alpha, _near(1 - p));
+    }
   });
 
   test('a strip that was pulled open gives its control back as the disc it is '

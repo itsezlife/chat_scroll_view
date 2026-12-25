@@ -23,6 +23,7 @@ final class ReactionPickerPolicy extends CatalogPagePolicy {
     this.search = true,
     this.chosen = const {},
     this.away = const {},
+    this.inStrip = const {},
     this.resultOf,
     this.tabScale,
   });
@@ -51,9 +52,12 @@ final class ReactionPickerPolicy extends CatalogPagePolicy {
   /// The user's own reactions of the message.
   final Set<Reaction> chosen;
 
-  /// The reactions whose picture is elsewhere: in the strip it grows from, or
-  /// on its way to the message.
+  /// The reactions whose picture is on its way to the message.
   final Set<Reaction> away;
+
+  /// The reactions whose picture is between the strip and its cell among the
+  /// first ones; the same reaction in a section further down is in its place.
+  final Set<Reaction> inStrip;
 
   /// What choosing a reaction would do; one it denies is locked. Null locks
   /// none.
@@ -205,7 +209,11 @@ final class ReactionPickerPolicy extends CatalogPagePolicy {
   CatalogLeaf leafOf(CollectionItem item, Collection collection) {
     final reaction = Reaction.ofKey(item.key);
     final mark = switch (reaction) {
-      _ when away.contains(reaction) => CatalogLeafMark.away,
+      _
+          when away.contains(reaction) ||
+              (collection.id == ReactionCollections.first &&
+                  inStrip.contains(reaction)) =>
+        CatalogLeafMark.away,
       _ when denialOf(reaction) != null => CatalogLeafMark.locked,
       _ when chosen.contains(reaction) => CatalogLeafMark.chosen,
       _ => CatalogLeafMark.none,
