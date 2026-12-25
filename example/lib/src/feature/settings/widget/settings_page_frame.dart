@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:bulletins/bulletins.dart' show BulletinSurface;
+import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/widget/glass_header.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart' show Material, MaterialType;
@@ -37,8 +40,6 @@ class SettingsPageFrame extends StatefulWidget {
 }
 
 class _SettingsPageFrameState extends State<SettingsPageFrame> {
-  final HeaderTapGuard _guard = HeaderTapGuard();
-
   @override
   Widget build(BuildContext context) {
     final palette = ChromeThemeScope.paletteOf(context);
@@ -72,10 +73,7 @@ class _SettingsPageFrameState extends State<SettingsPageFrame> {
                   child: GlassHeaderBar(
                     leading: GlassHeaderButton.back(
                       key: widget.backKey,
-                      onPressed: () => _guard.run(
-                        () => Navigator.of(context).maybePop(),
-                        leaves: true,
-                      ),
+                      onPressed: () => unawaited(AppNavigator.back(context)),
                     ),
                     title: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 20),

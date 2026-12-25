@@ -38,6 +38,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         SyncChatListDataSource;
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/common/widget/glass_header.dart';
@@ -449,9 +450,6 @@ class _ChatListScreenState extends State<ChatListScreen>
   /// The chats this list opens, one at a time.
   final HeldOpen _opens = HeldOpen();
 
-  /// One page from the header at a time.
-  final HeaderTapGuard _guard = HeaderTapGuard();
-
   /// The header's band, shadow, selection and edit mode over time.
   late final ChatListHeaderMotion _header = ChatListHeaderMotion(vsync: this);
 
@@ -481,10 +479,6 @@ class _ChatListScreenState extends State<ChatListScreen>
   /// The commands on whole chats; null without an action log.
   ChatListCommands? _commands;
   void Function()? _stopSettling;
-
-  /// A command asking its question (a delete, a mute's duration): the
-  /// selection's actions do nothing more until it is answered.
-  bool _asking = false;
 
   /// The list's own peeks when the app gives none.
   PeekController? _ownPeeks;
@@ -552,9 +546,11 @@ class _ChatListScreenState extends State<ChatListScreen>
         onAction: _onPreviewAction,
         onExpand: (summary, screen) async {
           _commands?.clearUnreadMark(summary.chat);
-          await Navigator.of(
-            context,
-          ).push(AppPageRoute<void>.expanded(builder: (_) => screen));
+          // The card is the page already: nothing may drop it.
+          await AppNavigator.raise(
+            Navigator.of(context),
+            AppPageRoute<void>.expanded(builder: (_) => screen),
+          );
         },
       );
       widget.swipeAction?.action.addListener(_onSwipeAction);
@@ -760,7 +756,8 @@ class _ChatListScreenState extends State<ChatListScreen>
   // Opens the archive as a page of its own over the same chats and
   // commands; an unarchive that emptied it shows its Undo here.
   Future<void> _openArchive() async {
-    final unarchived = await Navigator.of(context).push(
+    final unarchived = await AppNavigator.push(
+      context,
       AppPageRoute<Set<CachedChatId>>(
         settings: const RouteSettings(name: 'archive'),
         builder: (context) => ChatListScreen(
@@ -1220,12 +1217,11 @@ class _ChatListScreenState extends State<ChatListScreen>
       final id? => data.filters.byId(id),
       null => null,
     };
-    _guard.run(
-      () => Navigator.of(context).push(switch (filter) {
-        final filter? => AppPageRoute<void>(
-          settings: const RouteSettings(name: 'folder-name'),
-          builder: (context) =>
-              ChatFolderNamePage(filter: filter, commands: commands),
+    unawaited(
+      AppNavigator.push(context, switch (filter) {
+        final filter? => ChatFolderNamePage.route(
+          filter: filter,
+          commands: commands,
         ),
         null => _foldersRoute(data, commands),
       }),
@@ -1531,7 +1527,6 @@ class _ChatListScreenState extends State<ChatListScreen>
     ChatListController controller,
     ChatListActions actions,
   ) async {
-    if (_asking) return;
     final strings = ChromeStringsScope.chatListOf(context).actions;
     final chats = {...controller.selected};
     final bulletins = BulletinScope.of(context);
@@ -1539,9 +1534,10 @@ class _ChatListScreenState extends State<ChatListScreen>
     if (!actions.mute) {
       mute = const ChatMute.off();
     } else if (chats.length == 1) {
-      _asking = true;
-      final picked = await ChatMuteChoices.show(context);
-      _asking = false;
+      final picked = await AppNavigator.open(
+        context,
+        () => ChatMuteChoices.show(context),
+      );
       if (picked == null || !mounted) return;
       mute = picked;
     } else {
@@ -1655,15 +1651,16 @@ class _ChatListScreenState extends State<ChatListScreen>
     List<ChatSummary> summaries, {
     VoidCallback? onConfirmed,
   }) async {
-    if (_asking || summaries.isEmpty) return;
+    if (summaries.isEmpty) return;
     final strings = ChromeStringsScope.chatListOf(context).actions;
     final bulletins = BulletinScope.of(context);
-    _asking = true;
-    final answer = await ChatDeleteDialog.show(
+    final answer = await AppNavigator.open(
       context,
-      ChatDeletePrompt.of(summaries, isSaved: _policy.isSaved),
+      () => ChatDeleteDialog.show(
+        context,
+        ChatDeletePrompt.of(summaries, isSaved: _policy.isSaved),
+      ),
     );
-    _asking = false;
     if (answer == null || !mounted) return;
     onConfirmed?.call();
     final deletions = [
@@ -1777,10 +1774,7 @@ class _ChatListScreenState extends State<ChatListScreen>
                 label: 'Back',
                 icon: const HeaderBackArrow(),
                 extent: ChatListHeaderMetrics.backExtent,
-                onPressed: () => _guard.run(
-                  () => Navigator.of(context).maybePop(),
-                  leaves: true,
-                ),
+                onPressed: () => unawaited(AppNavigator.back(context)),
               )
             : null,
         title: ChatListTitleTap(
@@ -1815,8 +1809,8 @@ class _ChatListScreenState extends State<ChatListScreen>
               label: strings.header.settings,
               icon: const ChromeIcon(ChromeIconId.settings),
               shown: header.cells,
-              onPressed: () => _guard.run(
-                () => Navigator.of(context).push(settings(_settingsLinks())),
+              onPressed: () => unawaited(
+                AppNavigator.push(context, settings(_settingsLinks())),
               ),
             ),
           // The overflow is the bar's last cell.

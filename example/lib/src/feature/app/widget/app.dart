@@ -117,9 +117,9 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
   late final PlaybackOverlayPauseObserver _overlays =
       PlaybackOverlayPauseObserver(
         _dependencies.activity,
-        // The chat list pushes the chat as a AppPageRoute: that page is the
-        // chat, not an overlay laid over it.
-        isChat: (route) => route is AppPageRoute<dynamic>,
+        // The chat list pushes the chat as an AppPageRoute: that page is the
+        // chat, not an overlay laid over it, unless it says it is one.
+        isChat: (route) => route is AppPageRoute<dynamic> && !route.overChat,
       );
 
   // Closes the keyboard for every surface opened on the navigator; one per

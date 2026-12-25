@@ -20,16 +20,24 @@ import 'package:flutter/cupertino.dart';
 class AppPageRoute<T> extends PageRoute<T>
     with CupertinoRouteTransitionMixin<T>, HeldOpenRoute<T> {
   /// Slides [builder]'s page in.
-  AppPageRoute({required this.builder, super.settings}) : expanded = false;
+  ///
+  /// [overChat] for a page that opens over a chat and stops its animations.
+  AppPageRoute({required this.builder, this.overChat = false, super.settings})
+    : expanded = false;
 
   /// The page of a chat preview opened fully: the card already fills the
   /// window, so it comes in with no transition (and still slides out on
   /// back).
   AppPageRoute.expanded({required this.builder, super.settings})
-    : expanded = true;
+    : expanded = true,
+      overChat = false;
 
   /// Whether the page came from a preview, with no push transition.
   final bool expanded;
+
+  /// Whether the page is laid over a chat, whose animations stand still
+  /// while it is open; a chat and the pages around the list are not.
+  final bool overChat;
 
   /// Builds the page.
   final WidgetBuilder builder;

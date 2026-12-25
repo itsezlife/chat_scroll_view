@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_view.dart';
@@ -115,7 +117,8 @@ class OutboxDebugPanel extends StatefulWidget {
     required DiagnosticsJournal journal,
     DemoUploadTransport? transport,
     AccountSync? accountSync,
-  }) => MaterialPageRoute<void>(
+  }) => AppPageRoute<void>(
+    overChat: true,
     settings: const RouteSettings(name: 'outbox/debug'),
     builder: (_) => ChromeTextRoot(
       child: OutboxDebugPanel(
@@ -165,7 +168,8 @@ class _OutboxDebugPanelState extends State<OutboxDebugPanel> {
   }
 
   void _openLogs(String clientMessageId) => unawaited(
-    Navigator.of(context).push(
+    AppNavigator.push(
+      context,
       JournalPage.route(
         journal: widget.journal,
         filter: JournalFilter.ofOutgoing(clientMessageId),
@@ -222,9 +226,10 @@ class _OutboxDebugPanelState extends State<OutboxDebugPanel> {
             tooltip: 'Logs',
             icon: const Icon(Icons.article_outlined),
             onPressed: () => unawaited(
-              Navigator.of(
+              AppNavigator.push(
                 context,
-              ).push(JournalPage.route(journal: widget.journal)),
+                JournalPage.route(journal: widget.journal),
+              ),
             ),
           ),
         ],
