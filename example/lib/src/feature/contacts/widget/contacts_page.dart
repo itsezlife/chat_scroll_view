@@ -92,13 +92,14 @@ class _ContactsSection extends StatelessWidget {
   }
 
   Future<void> _remove(BuildContext context, ChatSummary chat) async {
+    final l10n = context.l10n;
     final confirmed = await AppNavigator.open(
       context,
       () => ChromeAlert.show(
         context,
-        title: context.l10n.contactsRemoveTitle,
-        message: context.l10n.contactsRemoveQuestion(chat.title),
-        confirm: context.l10n.actionRemove,
+        title: l10n.contactsRemoveTitle,
+        message: l10n.contactsRemoveQuestion(chat.title),
+        confirm: l10n.actionRemove,
         cancel: ChromeStringsScope.chatListOf(context).actions.cancel,
       ),
     );

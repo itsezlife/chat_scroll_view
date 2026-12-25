@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
+import 'package:chat_scroll_view_example/src/common/theme/app_sheet_tokens.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -44,7 +45,7 @@ class AppSheet extends StatelessWidget {
         open: openDuration,
         close: closeDuration,
       ),
-      barrierColor: Colors.black54,
+      barrierColor: AppSheetTokens.barrier,
       settings: settings,
       builder: (context) => AppSheet(child: Builder(builder: builder)),
     ),

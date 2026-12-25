@@ -815,9 +815,10 @@ class ChunkErrorTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final label = attempt > 1
-        ? context.l10n.messagesFailedAgain(firstId, lastId, attempt)
-        : context.l10n.messagesFailed(firstId, lastId);
+        ? l10n.messagesFailedAgain(firstId, lastId, attempt)
+        : l10n.messagesFailed(firstId, lastId);
     final layout = _layoutOf(context);
     final tokens = MessageTokensScope.of(context).placeholder;
     return LayoutBuilder(
@@ -860,7 +861,7 @@ class ChunkErrorTile extends StatelessWidget {
                       onPressed: onRetry,
                       color: tokens.errorAccent,
                       density: VisualDensity.compact,
-                      label: context.l10n.actionRetry,
+                      label: l10n.actionRetry,
                     ),
                   ],
                 ),

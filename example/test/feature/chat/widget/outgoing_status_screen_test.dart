@@ -136,7 +136,7 @@ void main() {
     expect(deliveryOf(tester, 'on its way'), DeliveryGlyph.sending);
     expect(
       tester.getSemantics(metaOf('on its way')).label,
-      contains(TestL10n.en.deliverySending),
+      contains(TestL10n.en.deliveryStatus('sending')),
     );
 
     await settle(tester);
@@ -149,7 +149,7 @@ void main() {
     expect(deliveryOf(tester, 'on its way'), DeliveryGlyph.sent);
     expect(
       tester.getSemantics(metaOf('on its way')).label,
-      contains(TestL10n.en.deliverySent),
+      contains(TestL10n.en.deliveryStatus('sent')),
     );
 
     LabBackend(dependencies.account).server!.markRead(chat, history);
@@ -212,7 +212,7 @@ void main() {
     expect(deliveryOf(tester, 'not this time'), DeliveryGlyph.notSent);
     expect(
       tester.getSemantics(metaOf('not this time')).label,
-      contains(TestL10n.en.deliveryNotSent),
+      contains(TestL10n.en.deliveryStatus('notSent')),
     );
     final badge = tester.getSemantics(badgeOf('not this time'));
     expect(badge.hint, TestL10n.en.deliveryRetryHint);
@@ -373,7 +373,10 @@ void main() {
         for (final announcement in tester.takeAnnouncements())
           announcement.message,
       ],
-      [TestL10n.en.deliverySending, TestL10n.en.deliverySent],
+      [
+        TestL10n.en.deliveryStatus('sending'),
+        TestL10n.en.deliveryStatus('sent'),
+      ],
     );
   });
 }

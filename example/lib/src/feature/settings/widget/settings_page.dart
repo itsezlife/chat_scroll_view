@@ -156,69 +156,70 @@ class SettingsPage extends StatelessWidget {
     ],
   );
 
-  Widget _messagesSection(
-    BuildContext context,
-    MessageSettingsGroup messages,
-  ) => SettingsSection(
-    title: context.l10n.settingsMessagesSection,
-    footer: context.l10n.settingsMessagesHint,
-    rows: [
-      ValueListenableBuilder<int>(
-        valueListenable: messages.corners.value,
-        builder: (context, corners, _) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _CornersPreview(key: previewKey, radius: corners.toDouble()),
-            SettingsRow(title: context.l10n.settingsCorners),
-            SettingsSliderRow(
-              key: cornersKey,
-              value: corners.toDouble(),
-              min: MessageSettings.minCorners.toDouble(),
-              max: MessageSettings.maxCorners.toDouble(),
-              semanticLabel: context.l10n.settingsCorners,
-              onChanged: (value) =>
-                  unawaited(messages.corners.set(value.round())),
-            ),
-          ],
-        ),
-      ),
-      ValueListenableBuilder<bool>(
-        valueListenable: messages.largeEmoji.value,
-        builder: (context, enabled, _) => SettingsSwitchRow(
-          key: largeEmojiKey,
-          title: context.l10n.settingsLargeEmoji,
-          value: enabled,
-          onChanged: (value) => unawaited(messages.largeEmoji.set(value)),
-        ),
-      ),
-      // Only the desktop family (and the web) caps how many regular emoji
-      // are enlarged; elsewhere a cap would be a control that does nothing.
-      if (ChatEmojiPolicy.forPlatform() case ChatEmojiPolicy$Desktop())
+  Widget _messagesSection(BuildContext context, MessageSettingsGroup messages) {
+    final l10n = context.l10n;
+    return SettingsSection(
+      title: l10n.settingsMessagesSection,
+      footer: l10n.settingsMessagesHint,
+      rows: [
         ValueListenableBuilder<int>(
-          valueListenable: messages.largeEmojiDesktopLimit.value,
-          builder: (context, limit, _) => Column(
+          valueListenable: messages.corners.value,
+          builder: (context, corners, _) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SettingsRow(
-                title: context.l10n.settingsEnlargeUpTo,
-                detail: context.l10n.settingsEnlargeUpToDetail,
-              ),
-              SettingsChoiceRow<int>(
-                choices: MessageSettings.largeEmojiDesktopLimitChoices,
-                selected: limit,
-                labelOf: (choice) => '$choice',
-                onSelected: (choice) =>
-                    unawaited(messages.largeEmojiDesktopLimit.set(choice)),
+              _CornersPreview(key: previewKey, radius: corners.toDouble()),
+              SettingsRow(title: l10n.settingsCorners),
+              SettingsSliderRow(
+                key: cornersKey,
+                value: corners.toDouble(),
+                min: MessageSettings.minCorners.toDouble(),
+                max: MessageSettings.maxCorners.toDouble(),
+                semanticLabel: l10n.settingsCorners,
+                onChanged: (value) =>
+                    unawaited(messages.corners.set(value.round())),
               ),
             ],
           ),
         ),
-    ],
-  );
+        ValueListenableBuilder<bool>(
+          valueListenable: messages.largeEmoji.value,
+          builder: (context, enabled, _) => SettingsSwitchRow(
+            key: largeEmojiKey,
+            title: l10n.settingsLargeEmoji,
+            value: enabled,
+            onChanged: (value) => unawaited(messages.largeEmoji.set(value)),
+          ),
+        ),
+        // Only the desktop family (and the web) caps how many regular emoji
+        // are enlarged; elsewhere a cap would be a control that does nothing.
+        if (ChatEmojiPolicy.forPlatform() case ChatEmojiPolicy$Desktop())
+          ValueListenableBuilder<int>(
+            valueListenable: messages.largeEmojiDesktopLimit.value,
+            builder: (context, limit, _) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SettingsRow(
+                  title: l10n.settingsEnlargeUpTo,
+                  detail: l10n.settingsEnlargeUpToDetail,
+                ),
+                SettingsChoiceRow<int>(
+                  choices: MessageSettings.largeEmojiDesktopLimitChoices,
+                  selected: limit,
+                  labelOf: (choice) => '$choice',
+                  onSelected: (choice) =>
+                      unawaited(messages.largeEmojiDesktopLimit.set(choice)),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
 
   // The chat list's one swipe action, with a preview; none where rows do
   // not swipe.
   Widget? _chatListSection(BuildContext context, ChatListSettingsGroup group) {
+    final l10n = context.l10n;
     final setting = group.swipeAction;
     final policy = ChatListSwipePolicy.forPlatform(
       defaultTargetPlatform,
@@ -233,10 +234,8 @@ class SettingsPage extends StatelessWidget {
         final action = chosen ?? policy.defaultAction(filters: group.folders);
         final on = action != ChatSwipeAction.none;
         return SettingsSection(
-          title: context.l10n.settingsChatListSection,
-          footer: policy.offByDefault
-              ? context.l10n.settingsQuickActionHint
-              : null,
+          title: l10n.settingsChatListSection,
+          footer: policy.offByDefault ? l10n.settingsQuickActionHint : null,
           rows: [
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -255,7 +254,7 @@ class SettingsPage extends StatelessWidget {
             if (policy.offByDefault)
               SettingsSwitchRow(
                 key: quickActionKey,
-                title: context.l10n.settingsQuickAction,
+                title: l10n.settingsQuickAction,
                 value: on,
                 onChanged: (value) => unawaited(
                   setting.set(
@@ -374,23 +373,24 @@ class SettingsPage extends StatelessWidget {
   // The chat list's folders and the contacts their kinds read; none
   // without either page.
   Widget? _foldersSection(BuildContext context, ChatListSettingsGroup group) {
+    final l10n = context.l10n;
     final folders = group.foldersPage;
     final contacts = group.contactsPage;
     if (folders == null && contacts == null) return null;
     return SettingsSection(
-      title: context.l10n.pageFolders,
-      footer: context.l10n.settingsFoldersHint,
+      title: l10n.pageFolders,
+      footer: l10n.settingsFoldersHint,
       rows: [
         if (folders != null)
           SettingsRow(
             key: foldersKey,
-            title: context.l10n.settingsChatFolders,
+            title: l10n.settingsChatFolders,
             onTap: () => unawaited(AppNavigator.push(context, folders())),
           ),
         if (contacts != null)
           SettingsRow(
             key: contactsKey,
-            title: context.l10n.pageContacts,
+            title: l10n.pageContacts,
             onTap: () => unawaited(AppNavigator.push(context, contacts())),
           ),
       ],
@@ -400,34 +400,33 @@ class SettingsPage extends StatelessWidget {
   Widget _privacySection(
     BuildContext context,
     StoredSetting<LastSeenPrivacy> setting,
-  ) => SettingsSection(
-    title: context.l10n.settingsPrivacySection,
-    footer: context.l10n.settingsPrivacyHint,
-    rows: [
-      ValueListenableBuilder<LastSeenPrivacy>(
-        valueListenable: setting.value,
-        builder: (context, privacy, _) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SettingsRow(
-              title: context.l10n.presenceLastSeenPrivacyTitle,
-              detail: context.l10n.settingsLastSeenDetail,
-            ),
-            SettingsChoiceRow<LastSeenPrivacy>(
-              choices: LastSeenPrivacy.values,
-              selected: privacy,
-              labelOf: (choice) => switch (choice) {
-                LastSeenPrivacy.everybody =>
-                  context.l10n.presenceLastSeenEverybody,
-                LastSeenPrivacy.nobody => context.l10n.presenceLastSeenNobody,
-              },
-              onSelected: (choice) => unawaited(setting.set(choice)),
-            ),
-          ],
+  ) {
+    final l10n = context.l10n;
+    return SettingsSection(
+      title: l10n.settingsPrivacySection,
+      footer: l10n.settingsPrivacyHint,
+      rows: [
+        ValueListenableBuilder<LastSeenPrivacy>(
+          valueListenable: setting.value,
+          builder: (context, privacy, _) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SettingsRow(
+                title: l10n.presenceLastSeenPrivacyTitle,
+                detail: l10n.settingsLastSeenDetail,
+              ),
+              SettingsChoiceRow<LastSeenPrivacy>(
+                choices: LastSeenPrivacy.values,
+                selected: privacy,
+                labelOf: (choice) => l10n.presenceLastSeenAudience(choice.name),
+                onSelected: (choice) => unawaited(setting.set(choice)),
+              ),
+            ],
+          ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 
   Widget _languageSection(
     BuildContext context,
@@ -447,44 +446,49 @@ class SettingsPage extends StatelessWidget {
     ],
   );
 
-  Widget _demosSection(BuildContext context) => SettingsSection(
-    title: context.l10n.settingsDemosSection,
-    rows: [
-      SettingsRow(
-        key: notesKey,
-        icon: Icons.checklist_rounded,
-        title: context.l10n.pageNotes,
-        detail: context.l10n.settingsNotesDetail,
-        onTap: () => unawaited(
-          AppNavigator.open(
-            context,
-            () => NotesDialog.show(context, clipboard: groups.clipboard),
+  Widget _demosSection(BuildContext context) {
+    final l10n = context.l10n;
+    return SettingsSection(
+      title: l10n.settingsDemosSection,
+      rows: [
+        SettingsRow(
+          key: notesKey,
+          icon: Icons.checklist_rounded,
+          title: l10n.pageNotes,
+          detail: l10n.settingsNotesDetail,
+          onTap: () => unawaited(
+            AppNavigator.open(
+              context,
+              () => NotesDialog.show(context, clipboard: groups.clipboard),
+            ),
           ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 
-  Widget _dataSection(BuildContext context, DataSettingsGroup data) =>
-      SettingsSection(
-        title: context.l10n.settingsDataSection,
-        rows: [
-          if (data.journal case final journal?)
-            SettingsRow(
-              key: logsKey,
-              icon: Icons.receipt_long_outlined,
-              title: context.l10n.pageLogs,
-              detail: context.l10n.settingsLogsDetail,
-              onTap: () => unawaited(
-                AppNavigator.push(
-                  context,
-                  DiagnosticsPage.route(journal: journal),
-                ),
+  Widget _dataSection(BuildContext context, DataSettingsGroup data) {
+    final l10n = context.l10n;
+    return SettingsSection(
+      title: l10n.settingsDataSection,
+      rows: [
+        if (data.journal case final journal?)
+          SettingsRow(
+            key: logsKey,
+            icon: Icons.receipt_long_outlined,
+            title: l10n.pageLogs,
+            detail: l10n.settingsLogsDetail,
+            onTap: () => unawaited(
+              AppNavigator.push(
+                context,
+                DiagnosticsPage.route(journal: journal),
               ),
             ),
-          if (data.clearMessageCache != null) _clearCacheRow(context),
-        ],
-      );
+          ),
+        if (data.clearMessageCache != null) _clearCacheRow(context),
+      ],
+    );
+  }
 
   Widget _clearCacheRow(BuildContext context) {
     final controller = context.controllerOf<CacheClearController>();

@@ -333,6 +333,7 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
   );
 
   Widget _bar(BuildContext context) {
+    final l10n = context.l10n;
     final ChatHeaderState(:mode, :selecting, :searchOpen) = _state;
     final s = _searchFactor;
     final a = _selectionFactor;
@@ -363,10 +364,9 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
                     child: GlassHeaderButton(
                       key: ChatHeader.backKey,
                       label: switch (mode) {
-                        ChatHeaderMode.selection =>
-                          context.l10n.actionClearSelection,
-                        ChatHeaderMode.search => context.l10n.actionCloseSearch,
-                        ChatHeaderMode.chat => context.l10n.actionBack,
+                        ChatHeaderMode.selection => l10n.actionClearSelection,
+                        ChatHeaderMode.search => l10n.actionCloseSearch,
+                        ChatHeaderMode.chat => l10n.actionBack,
                       },
                       lone: true,
                       icon: AnimatedChromeGlyph(
