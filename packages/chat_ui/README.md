@@ -132,3 +132,40 @@ HeldOpenScope.ready(context);
 
 `HeldOpenPolicy` holds the table. A route mixing in `HeldOpenRoute` but
 pushed another way (a deep link, a restored route) opens at once.
+
+## An open chat without its widgets
+
+The rules of an open chat's screen, each a plain Dart type over the host's
+seam: a skin draws the state and calls the methods.
+
+| Type | Role | Host's seam |
+| --- | --- | --- |
+| `UnreadBoundaryController` | Where the unread messages start in one open: the row the "unread" line goes above, and where the list opens to show it. | the chat's data source and scroll controller |
+| `ChatReadingPositionKeeper` | Keeps where the reader stood in a chat, for its next open. | `ChatReadingPositionStore` |
+| `ChatReadTracker` | Tells the server what was read: the user's own newest and the incoming messages up to the baseline, while `ChatReadGate` says the chat can be seen. | `ChatReadSink` |
+| `PageDownController` | The page-down control: when it shows, its unread badge, which rows count as read (`PageDownReadPolicy`), a press. | `PageDownViewport` |
+| `ChatBackLadder` | One back closes one layer of the chat, the innermost first, then leaves (`ChatBackPolicy`). | `ChatBackSurfaces` |
+| `ChatHeaderController` | The header's modes (chat, search, selection), the selection it still draws as it fades out, one action at a time (`HeaderTapGuard`). | — |
+| `EmojiInteractionBatcher` | Taps on a message's large emoji, sent to the other user in batches of a second at most. | `EmojiInteractionSink` |
+
+```dart
+final pageDown = PageDownController(
+  viewport: PageDownViewport.of(scrollController),
+  dataSource: source,
+  baseline: baseline, // shared with the ChatReadTracker
+  reading: readGate,
+);
+
+ValueListenableBuilder(
+  valueListenable: pageDown,
+  builder: (context, state, _) => MyButton(
+    visible: state.isShown,
+    count: state.count,
+    onTap: pageDown.press,
+  ),
+);
+```
+
+`testing.dart` has a fake for each seam (`PageDownViewport$Fake`,
+`ChatReadSink$Fake`, `ChatBackSurfaces$Fake`, …), hand-run frames
+(`PageDownFrames$Fake`) and `ChatHeaderRecorder`.

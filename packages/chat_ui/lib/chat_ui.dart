@@ -56,8 +56,18 @@
 /// The chat list's actions on whole chats ask before a delete
 /// (`ChatDeleteDialog`, per kind of chat) and offer the mute durations
 /// (`ChatMuteChoices`).
+///
+/// An open chat's rules come without widgets, each over a seam the host
+/// fills: what was read (`ChatReadTracker`), the page-down control
+/// (`PageDownController`), the back (`ChatBackLadder`), the header's modes
+/// (`ChatHeaderController`) and the taps on a large emoji
+/// (`EmojiInteractionBatcher`).
 library;
 
+// Kept out of the exports while a host still declares types of the same names:
+// src/back/chat_back_policy.dart, src/open/chat_reading_position.dart,
+// src/open/unread_boundary_controller.dart.
+export 'src/back/chat_back_ladder.dart';
 export 'src/chat_list/chat_avatar.dart';
 export 'src/chat_list/chat_delete_dialog.dart';
 export 'src/chat_list/chat_identity_scope.dart';
@@ -86,6 +96,10 @@ export 'src/chat_list/chat_list_swipe_cell.dart';
 export 'src/chat_list/chat_list_view.dart';
 export 'src/chat_list/chat_mute_choices.dart';
 export 'src/connection/connection_status_line.dart';
+export 'src/header/chat_header_controller.dart';
+export 'src/header/chat_header_state.dart';
+export 'src/header/header_tap_guard.dart';
+export 'src/interaction/emoji_interaction_batcher.dart';
 export 'src/media_viewer/chat_media_gallery.dart';
 export 'src/media_viewer/chat_media_gallery_state.dart';
 export 'src/media_viewer/chat_media_history.dart';
@@ -103,8 +117,13 @@ export 'src/notice/in_app_notice_host.dart';
 export 'src/notice/notification_strings_words.dart';
 export 'src/open/chat_preview.dart';
 export 'src/open/chat_read_gate.dart';
+export 'src/open/chat_read_tracker.dart';
 export 'src/open/held_open.dart';
 export 'src/open/held_open_policy.dart';
+export 'src/page_down/page_down_controller.dart';
+export 'src/page_down/page_down_read_policy.dart';
+export 'src/page_down/page_down_state.dart';
+export 'src/page_down/page_down_viewport.dart';
 export 'src/presence/chat_activity_text.dart';
 export 'src/presence/chat_status_subtitle.dart';
 export 'src/presence/presence_strings_wording.dart';
