@@ -1598,15 +1598,8 @@
     }
   },
   "backendUnavailable": "Сервер недоступен",
-  "backendConfigured": "Настроен Supabase: {url}",
-  "@backendConfigured": {
-    "placeholders": {
-      "url": {
-        "type": "String"
-      }
-    }
-  },
-  "backendStartLocally": "Запустите локально:\n  ./scripts/dev.sh\n  или:\n  supabase start\n  supabase db reset\n  supabase functions serve",
+  "chatOpenFailed": "Не удалось открыть чат",
+  "chatOpenFailedHint": "Проверьте подключение и попробуйте ещё раз.",
   "appStartFailed": "Не удалось запустить приложение",
   "actionSave": "Сохранить",
   "actionClose": "Закрыть",

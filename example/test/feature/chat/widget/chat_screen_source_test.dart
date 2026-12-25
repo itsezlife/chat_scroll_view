@@ -12,8 +12,8 @@ import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_open_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_history.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_open_failed_page.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
@@ -77,7 +77,7 @@ void main() {
   testWidgets('shows the generated messages without a backend', (tester) async {
     await pumpApp(tester);
 
-    expect(find.byType(DemoBackendError), findsNothing);
+    expect(find.byType(ChatOpenFailedPage), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.byType(ChatScrollView), findsOneWidget);
     expect(find.byType(DemoMessageBubble), findsWidgets);
@@ -205,7 +205,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.byType(CircularProgressIndicator), findsNothing);
 
-    await tester.pump(WidgetChatScreen.spinnerGrace);
+    await tester.pump(ChatOpenController.spinnerGrace);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
     read.complete(source);

@@ -5,6 +5,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_accou
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_open_failed_page.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
@@ -104,6 +105,23 @@ void main() {
     read.complete(GeneratedChatDataSource(messageCount: 200));
     await settle(tester);
     expect(find.byType(DemoMessageBubble), findsWidgets);
+  });
+
+  testWidgets('a chat that fails to open within the hold slides in with its '
+      'error page at once', (tester) async {
+    await pumpList(tester, () async => throw StateError('refused'));
+
+    await tester.tap(SyncedChatList.row(BundledAccount.chats.first.id));
+    await tester.pump();
+    var held = Duration.zero;
+    const frame = Duration(milliseconds: 4);
+    while (openProgress(tester) == 0) {
+      expect(held, lessThan(HeldOpenPolicy.timeout));
+      await tester.pump(frame);
+      held += frame;
+    }
+    expect(find.byType(ChatOpenFailedPage), findsOneWidget);
+    await settle(tester);
   });
 
   testWidgets('a burst of taps on a row opens the chat once', (tester) async {

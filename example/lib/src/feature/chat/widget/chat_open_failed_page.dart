@@ -1,73 +1,70 @@
+import 'package:chat_scroll_view_example/src/backend/backend.dart'
+    show ChatHistoryUnreachable;
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:flutter/material.dart';
 
-/// Shown when the demo cannot reach the local Supabase stack.
-class DemoBackendError extends StatelessWidget {
-  /// Full-screen error when the demo cannot reach the local Supabase stack.
-  const DemoBackendError({
-    required this.message,
-    required this.supabaseUrl,
+/// Shown in a chat's place when it could not be read.
+class ChatOpenFailedPage extends StatelessWidget {
+  /// The page for [error], which [onRetry] tries past.
+  const ChatOpenFailedPage({
+    required this.error,
     required this.onRetry,
+    this.hints,
     super.key,
   });
 
-  /// Human-readable failure detail (connection error, auth, etc.).
-  final String message;
+  /// What kept the chat from being read; never shown as it is.
+  final Object error;
 
-  /// The address the app tried.
-  final String supabaseUrl;
-
-  /// Re-runs backend initialization — typically reloads the data source.
+  /// Opens the chat again.
   final VoidCallback onRetry;
 
+  /// What a developer reads of the failure; null in a shipped build.
+  final Widget? hints;
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: <Widget>[
-              Icon(
-                Icons.cloud_off,
-                size: 64,
-                color: Theme.of(context).colorScheme.error,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                context.l10n.backendUnavailable,
-                style: Theme.of(context).textTheme.headlineSmall,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                context.l10n.backendConfigured(supabaseUrl),
-                style: Theme.of(context).textTheme.bodySmall,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                context.l10n.backendStartLocally,
-                style: Theme.of(context).textTheme.bodySmall,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                message,
-                style: Theme.of(context).textTheme.bodyMedium,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 24),
-              FilledButton.icon(
-                onPressed: onRetry,
-                icon: const Icon(Icons.refresh),
-                label: Text(context.l10n.actionRetry),
-              ),
-            ],
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                Icon(Icons.cloud_off, size: 64, color: theme.colorScheme.error),
+                const SizedBox(height: 16),
+                Text(
+                  switch (error) {
+                    ChatHistoryUnreachable() => l10n.backendUnavailable,
+                    _ => l10n.chatOpenFailed,
+                  },
+                  style: theme.textTheme.headlineSmall,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  l10n.chatOpenFailedHint,
+                  style: theme.textTheme.bodyMedium,
+                  textAlign: TextAlign.center,
+                ),
+                if (hints case final hints?) ...[
+                  const SizedBox(height: 8),
+                  hints,
+                ],
+                const SizedBox(height: 24),
+                FilledButton.icon(
+                  onPressed: onRetry,
+                  icon: const Icon(Icons.refresh),
+                  label: Text(l10n.actionRetry),
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

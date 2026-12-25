@@ -2495,13 +2495,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get backendUnavailable => 'Сервер недоступен';
 
   @override
-  String backendConfigured(String url) {
-    return 'Настроен Supabase: $url';
-  }
+  String get chatOpenFailed => 'Не удалось открыть чат';
 
   @override
-  String get backendStartLocally =>
-      'Запустите локально:\n  ./scripts/dev.sh\n  или:\n  supabase start\n  supabase db reset\n  supabase functions serve';
+  String get chatOpenFailedHint =>
+      'Проверьте подключение и попробуйте ещё раз.';
 
   @override
   String get appStartFailed => 'Не удалось запустить приложение';

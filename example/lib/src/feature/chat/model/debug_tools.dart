@@ -45,6 +45,10 @@ abstract interface class ChatDebugTools {
   /// Shows [tools] over the chat of [context]; the chosen one opens there.
   Future<void> show(BuildContext context);
 
+  /// What a developer reads of [error], which kept the chat from opening, on
+  /// the page that says it did not.
+  Widget openFailure(Object error);
+
   /// The chat's list, as it was made.
   void followScroll(ChatScrollController controller);
 
