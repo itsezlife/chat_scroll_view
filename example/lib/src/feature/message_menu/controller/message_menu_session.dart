@@ -136,7 +136,7 @@ abstract final class MessageMenuCatalog {
     '🎉',
   ];
 
-  /// The id of [entry]'s row; null for [MessageMenuEntry.media], which the
+  /// The id of [entry]; null for [MessageMenuEntry.media], which the
   /// per-item rows fill ([MessageMenuMediaRows]).
   static String? idOf(MessageMenuEntry entry) => switch (entry) {
     MessageMenuEntry.retry => MessageMenuActionId.retry,
@@ -166,11 +166,14 @@ abstract final class MessageMenuCatalog {
     MessageMenuEntry.select => MessageMenuActionId.select,
     MessageMenuEntry.selectUpTo => MessageMenuActionId.selectUpTo,
     MessageMenuEntry.clearSelection => MessageMenuActionId.clearSelection,
+    MessageMenuEntry.logs => MessageMenuActionId.messageLogs,
+    MessageMenuEntry.emojiPacks => MessageMenuActionId.emojiPacks,
   };
 
   /// The row of [entry] under [policy] in [l10n]'s language, [content] the
   /// message's sticker (whose pack row reads by whether it is installed);
-  /// null for [MessageMenuEntry.media].
+  /// null for [MessageMenuEntry.media] and [MessageMenuEntry.emojiPacks], which
+  /// are drawn on their own.
   static ChatMessageMenuItem? rowOf(
     MessageMenuEntry entry,
     MessageMenuPolicy policy, {
@@ -178,7 +181,7 @@ abstract final class MessageMenuCatalog {
     MessageMenuContent? content,
   }) {
     final id = idOf(entry);
-    if (id == null) return null;
+    if (id == null || entry == MessageMenuEntry.emojiPacks) return null;
     final (label, icon) = _lookOf(entry, policy, content);
     return ChatMessageMenuItem(id: id, label: label.text(l10n), icon: icon);
   }
@@ -252,9 +255,8 @@ abstract final class MessageMenuCatalog {
       },
       MessageMenuIcons.of(ChromeIconId.gif),
     ),
-    MessageMenuEntry.media => throw StateError(
-      'The media entry has rows of its own',
-    ),
+    MessageMenuEntry.media ||
+    MessageMenuEntry.emojiPacks => throw StateError('$entry has no plain row'),
     MessageMenuEntry.edit => (
       MessageMenuLabel.edit,
       MessageMenuIcons.of(ChromeIconId.edit),
@@ -311,6 +313,10 @@ abstract final class MessageMenuCatalog {
     MessageMenuEntry.clearSelection => (
       MessageMenuLabel.clearSelection,
       MessageMenuIcons.of(ChromeIconId.deselect),
+    ),
+    MessageMenuEntry.logs => (
+      MessageMenuLabel.messageLogs,
+      MessageMenuIcons.of(ChromeIconId.log),
     ),
   };
 

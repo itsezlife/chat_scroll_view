@@ -1,12 +1,14 @@
-/// The message menu's entries, cell by cell: one case per cell of the
-/// decision table (state × where the press landed × platform × rights),
-/// each asserting the ordered entries and whether the reaction row shows.
+/// The message menu's entries: the whole table of a press on the bubble
+/// (every message state under every right on every platform), then one case
+/// per cell of what the point of the press, an inline hit and the selections
+/// change, each asserting the ordered entries and whether the reaction row
+/// shows; then the entries a host adds with data of its own.
 ///
-/// Before them, the triggers table: what each gesture at each point does on
+/// With them, the triggers table: what each gesture at each point does on
 /// each platform (the menu, a selection, or nothing), one case per cell.
 ///
 /// **Seam:** `MessageMenuPolicy.outcomeOf` and `MessageMenuPolicy.answer`,
-/// pure Dart; every trigger of the chat's message menu asks them.
+/// pure Dart: no widget is pumped and no platform is read.
 library;
 
 import 'package:chat_capabilities/chat_capabilities.dart';
@@ -1083,6 +1085,535 @@ final List<_Cell> _cells = [
   ),
 ];
 
+// --- The whole table ---------------------------------------------------------
+
+/// The state of the message under the press.
+enum _State {
+  ownText(_ownText),
+  peerText(_peerText),
+  ownMedia(_ownCaptioned),
+  sticker(_sticker),
+  gif(_gif),
+  editPending(_editPending),
+  sendingText(_sendingText),
+  sendingMedia(_sendingCaptioned),
+  failedText(_failedText),
+  failedMedia(
+    MessageMenuSubject(
+      delivery: MessageMenuDelivery.failed,
+      hasText: true,
+      hasMedia: true,
+    ),
+  );
+
+  const _State(this.subject);
+
+  final MessageMenuSubject subject;
+}
+
+/// What the user may do in the chat, and with its messages.
+enum _Rights {
+  open(WriteAccess.canWrite(), protects: false),
+  readOnly(WriteAccess.readOnly(), protects: false),
+  protected(WriteAccess.canWrite(), protects: true),
+  readOnlyProtected(WriteAccess.readOnly(), protects: true);
+
+  const _Rights(this.writeAccess, {required this.protects});
+
+  final WriteAccess writeAccess;
+  final bool protects;
+}
+
+/// The answer to a press on the bubble, for every state of the message under
+/// every right on every platform: the entries in their order by name, a
+/// leading `+` for the reaction row, nothing for no menu. What the point of
+/// the press, an inline hit and the selections change is the cells' below.
+typedef _Row = (
+  _State state,
+  _Rights rights, {
+  String android,
+  String iOS,
+  String desktop,
+  String webTouch,
+  String webMouse,
+});
+
+const List<_Row> _table = [
+  (
+    _State.ownText,
+    _Rights.open,
+    android: '+ reply copy forward pin edit delete',
+    iOS: '+ reply copy edit pin forward delete select',
+    desktop: '+ reply edit pin copy forward delete select',
+    webTouch: '+ reply edit copy pin forward select delete',
+    webMouse: '+ reply edit copy pin forward select delete',
+  ),
+  (
+    _State.ownText,
+    _Rights.readOnly,
+    android: '+ copy forward pin edit delete',
+    iOS: '+ copy edit pin forward delete select',
+    desktop: '+ reply edit pin copy forward delete select',
+    webTouch: '+ reply edit copy pin forward select delete',
+    webMouse: '+ reply edit copy pin forward select delete',
+  ),
+  (
+    _State.ownText,
+    _Rights.protected,
+    android: '+ reply pin edit delete',
+    iOS: '+ reply edit pin delete select',
+    desktop: '+ reply edit pin delete select',
+    webTouch: '+ reply edit pin select delete',
+    webMouse: '+ reply edit pin select delete',
+  ),
+  (
+    _State.ownText,
+    _Rights.readOnlyProtected,
+    android: '+ pin edit delete',
+    iOS: '+ edit pin delete select',
+    desktop: '+ edit pin delete select',
+    webTouch: '+ edit pin select delete',
+    webMouse: '+ edit pin select delete',
+  ),
+  (
+    _State.peerText,
+    _Rights.open,
+    android: '+ reply copy forward pin delete',
+    iOS: '+ reply copy pin forward delete select',
+    desktop: '+ reply pin copy forward delete select',
+    webTouch: '+ reply copy pin forward select delete',
+    webMouse: '+ reply copy pin forward select delete',
+  ),
+  (
+    _State.peerText,
+    _Rights.readOnly,
+    android: '+ copy forward pin delete',
+    iOS: '+ copy pin forward delete select',
+    desktop: '+ reply pin copy forward delete select',
+    webTouch: '+ reply copy pin forward select delete',
+    webMouse: '+ reply copy pin forward select delete',
+  ),
+  (
+    _State.peerText,
+    _Rights.protected,
+    android: '+ reply pin delete',
+    iOS: '+ reply pin delete select',
+    desktop: '+ reply pin delete select',
+    webTouch: '+ reply pin select delete',
+    webMouse: '+ reply pin select delete',
+  ),
+  (
+    _State.peerText,
+    _Rights.readOnlyProtected,
+    android: '+ pin delete',
+    iOS: '+ pin delete select',
+    desktop: '+ pin delete select',
+    webTouch: '+ pin select delete',
+    webMouse: '+ pin select delete',
+  ),
+  (
+    _State.ownMedia,
+    _Rights.open,
+    android: '+ reply copy media forward pin edit delete',
+    iOS: '+ reply copy media edit pin forward delete select',
+    desktop: '+ reply edit pin copy forward delete select',
+    webTouch: '+ reply edit copy pin media forward select delete',
+    webMouse: '+ reply edit copy pin media forward select delete',
+  ),
+  (
+    _State.ownMedia,
+    _Rights.readOnly,
+    android: '+ copy media forward pin edit delete',
+    iOS: '+ copy media edit pin forward delete select',
+    desktop: '+ reply edit pin copy forward delete select',
+    webTouch: '+ reply edit copy pin media forward select delete',
+    webMouse: '+ reply edit copy pin media forward select delete',
+  ),
+  (
+    _State.ownMedia,
+    _Rights.protected,
+    android: '+ reply media pin edit delete',
+    iOS: '+ reply media edit pin delete select',
+    desktop: '+ reply edit pin delete select',
+    webTouch: '+ reply edit pin media select delete',
+    webMouse: '+ reply edit pin media select delete',
+  ),
+  (
+    _State.ownMedia,
+    _Rights.readOnlyProtected,
+    android: '+ media pin edit delete',
+    iOS: '+ media edit pin delete select',
+    desktop: '+ edit pin delete select',
+    webTouch: '+ edit pin media select delete',
+    webMouse: '+ edit pin media select delete',
+  ),
+  (
+    _State.sticker,
+    _Rights.open,
+    android: '+ reply viewPack addFavourite forward pin delete',
+    iOS: '+ addFavourite reply pin viewPack forward delete select',
+    desktop: '+ reply pin viewPack addFavourite forward delete select',
+    webTouch: '+ reply addFavourite pin forward select delete',
+    webMouse: '+ reply addFavourite pin forward select delete',
+  ),
+  (
+    _State.sticker,
+    _Rights.readOnly,
+    android: '+ viewPack addFavourite forward pin delete',
+    iOS: '+ addFavourite pin viewPack forward delete select',
+    desktop: '+ reply pin viewPack addFavourite forward delete select',
+    webTouch: '+ reply addFavourite pin forward select delete',
+    webMouse: '+ reply addFavourite pin forward select delete',
+  ),
+  (
+    _State.sticker,
+    _Rights.protected,
+    android: '+ reply viewPack addFavourite pin delete',
+    iOS: '+ addFavourite reply pin viewPack delete select',
+    desktop: '+ reply pin viewPack addFavourite delete select',
+    webTouch: '+ reply addFavourite pin select delete',
+    webMouse: '+ reply addFavourite pin select delete',
+  ),
+  (
+    _State.sticker,
+    _Rights.readOnlyProtected,
+    android: '+ viewPack addFavourite pin delete',
+    iOS: '+ addFavourite pin viewPack delete select',
+    desktop: '+ pin viewPack addFavourite delete select',
+    webTouch: '+ addFavourite pin select delete',
+    webMouse: '+ addFavourite pin select delete',
+  ),
+  (
+    _State.gif,
+    _Rights.open,
+    android: '+ reply saveGif forward pin delete',
+    iOS: '+ reply pin saveGif forward delete select',
+    desktop: '+ reply pin saveGif forward delete select',
+    webTouch: '+ reply saveGif pin forward select delete',
+    webMouse: '+ reply saveGif pin forward select delete',
+  ),
+  (
+    _State.gif,
+    _Rights.readOnly,
+    android: '+ saveGif forward pin delete',
+    iOS: '+ pin saveGif forward delete select',
+    desktop: '+ reply pin saveGif forward delete select',
+    webTouch: '+ reply saveGif pin forward select delete',
+    webMouse: '+ reply saveGif pin forward select delete',
+  ),
+  (
+    _State.gif,
+    _Rights.protected,
+    android: '+ reply pin delete',
+    iOS: '+ reply pin delete select',
+    desktop: '+ reply pin delete select',
+    webTouch: '+ reply pin select delete',
+    webMouse: '+ reply pin select delete',
+  ),
+  (
+    _State.gif,
+    _Rights.readOnlyProtected,
+    android: '+ pin delete',
+    iOS: '+ pin delete select',
+    desktop: '+ pin delete select',
+    webTouch: '+ pin select delete',
+    webMouse: '+ pin select delete',
+  ),
+  (
+    _State.editPending,
+    _Rights.open,
+    android: 'copy cancelEditing',
+    iOS: '+ reply copy edit pin forward cancelEditing select',
+    desktop: '+ reply edit pin copy forward cancelEditing select',
+    webTouch: '+ reply edit copy pin forward select cancelEditing',
+    webMouse: '+ reply edit copy pin forward select cancelEditing',
+  ),
+  (
+    _State.editPending,
+    _Rights.readOnly,
+    android: 'copy cancelEditing',
+    iOS: '+ copy edit pin forward cancelEditing select',
+    desktop: '+ reply edit pin copy forward cancelEditing select',
+    webTouch: '+ reply edit copy pin forward select cancelEditing',
+    webMouse: '+ reply edit copy pin forward select cancelEditing',
+  ),
+  (
+    _State.editPending,
+    _Rights.protected,
+    android: 'cancelEditing',
+    iOS: '+ reply edit pin cancelEditing select',
+    desktop: '+ reply edit pin cancelEditing select',
+    webTouch: '+ reply edit pin select cancelEditing',
+    webMouse: '+ reply edit pin select cancelEditing',
+  ),
+  (
+    _State.editPending,
+    _Rights.readOnlyProtected,
+    android: 'cancelEditing',
+    iOS: '+ edit pin cancelEditing select',
+    desktop: '+ edit pin cancelEditing select',
+    webTouch: '+ edit pin select cancelEditing',
+    webMouse: '+ edit pin select cancelEditing',
+  ),
+  (
+    _State.sendingText,
+    _Rights.open,
+    android: 'copy cancelSending',
+    iOS: 'copy cancelSending select',
+    desktop: 'copy deleteUnsent',
+    webTouch: 'copy',
+    webMouse: 'copy',
+  ),
+  (
+    _State.sendingText,
+    _Rights.readOnly,
+    android: 'copy cancelSending',
+    iOS: 'copy cancelSending select',
+    desktop: 'copy deleteUnsent',
+    webTouch: 'copy',
+    webMouse: 'copy',
+  ),
+  (
+    _State.sendingText,
+    _Rights.protected,
+    android: 'cancelSending',
+    iOS: 'cancelSending select',
+    desktop: 'deleteUnsent',
+    webTouch: '',
+    webMouse: '',
+  ),
+  (
+    _State.sendingText,
+    _Rights.readOnlyProtected,
+    android: 'cancelSending',
+    iOS: 'cancelSending select',
+    desktop: 'deleteUnsent',
+    webTouch: '',
+    webMouse: '',
+  ),
+  (
+    _State.sendingMedia,
+    _Rights.open,
+    android: 'copy cancelSending',
+    iOS: 'copy cancelSending select',
+    desktop: 'copy cancelSending',
+    webTouch: 'copy',
+    webMouse: 'copy',
+  ),
+  (
+    _State.sendingMedia,
+    _Rights.readOnly,
+    android: 'copy cancelSending',
+    iOS: 'copy cancelSending select',
+    desktop: 'copy cancelSending',
+    webTouch: 'copy',
+    webMouse: 'copy',
+  ),
+  (
+    _State.sendingMedia,
+    _Rights.protected,
+    android: 'cancelSending',
+    iOS: 'cancelSending select',
+    desktop: 'cancelSending',
+    webTouch: '',
+    webMouse: '',
+  ),
+  (
+    _State.sendingMedia,
+    _Rights.readOnlyProtected,
+    android: 'cancelSending',
+    iOS: 'cancelSending select',
+    desktop: 'cancelSending',
+    webTouch: '',
+    webMouse: '',
+  ),
+  (
+    _State.failedText,
+    _Rights.open,
+    android: 'retry copy deleteUnsent',
+    iOS: 'copy deleteUnsent select',
+    desktop: 'copy deleteUnsent',
+    webTouch: 'copy deleteUnsent',
+    webMouse: 'copy deleteUnsent',
+  ),
+  (
+    _State.failedText,
+    _Rights.readOnly,
+    android: 'retry copy deleteUnsent',
+    iOS: 'copy deleteUnsent select',
+    desktop: 'copy deleteUnsent',
+    webTouch: 'copy deleteUnsent',
+    webMouse: 'copy deleteUnsent',
+  ),
+  (
+    _State.failedText,
+    _Rights.protected,
+    android: 'retry deleteUnsent',
+    iOS: 'deleteUnsent select',
+    desktop: 'deleteUnsent',
+    webTouch: 'deleteUnsent',
+    webMouse: 'deleteUnsent',
+  ),
+  (
+    _State.failedText,
+    _Rights.readOnlyProtected,
+    android: 'retry deleteUnsent',
+    iOS: 'deleteUnsent select',
+    desktop: 'deleteUnsent',
+    webTouch: 'deleteUnsent',
+    webMouse: 'deleteUnsent',
+  ),
+  (
+    _State.failedMedia,
+    _Rights.open,
+    android: 'retry deleteUnsent',
+    iOS: 'copy deleteUnsent select',
+    desktop: 'copy deleteUnsent',
+    webTouch: 'copy deleteUnsent',
+    webMouse: 'copy deleteUnsent',
+  ),
+  (
+    _State.failedMedia,
+    _Rights.readOnly,
+    android: 'retry deleteUnsent',
+    iOS: 'copy deleteUnsent select',
+    desktop: 'copy deleteUnsent',
+    webTouch: 'copy deleteUnsent',
+    webMouse: 'copy deleteUnsent',
+  ),
+  (
+    _State.failedMedia,
+    _Rights.protected,
+    android: 'retry deleteUnsent',
+    iOS: 'deleteUnsent select',
+    desktop: 'deleteUnsent',
+    webTouch: 'deleteUnsent',
+    webMouse: 'deleteUnsent',
+  ),
+  (
+    _State.failedMedia,
+    _Rights.readOnlyProtected,
+    android: 'retry deleteUnsent',
+    iOS: 'deleteUnsent select',
+    desktop: 'deleteUnsent',
+    webTouch: 'deleteUnsent',
+    webMouse: 'deleteUnsent',
+  ),
+];
+
+/// An answer in the table's words.
+String _said(MessageMenuAnswer answer) => [
+  if (answer.reactions) '+',
+  for (final entry in answer.entries) entry.name,
+].join(' ');
+
+/// The entries a host adds with its own data, after the message's own: its
+/// log of the message, then the packs of the message's custom emoji. `true`
+/// where the menu has the packs' entry.
+final List<
+  (String, MessageMenuPolicy, MessageMenuQuery, {bool logs, bool packs})
+>
+_hostEntries = [
+  for (final (name, policy) in const [
+    ('Android', _android),
+    ('iOS', _iOS),
+    ('desktop', _desktop),
+    ('web touch', _webTouch),
+    ('web mouse', _webMouse),
+  ]) ...[
+    ('$name, sent', policy, _hosted(), logs: true, packs: true),
+    (
+      '$name, an edit on its way',
+      policy,
+      _hosted(editPending: true),
+      logs: true,
+      packs: true,
+    ),
+    // The server does not have the message: its packs wait.
+    (
+      '$name, sending',
+      policy,
+      _hosted(delivery: MessageMenuDelivery.sending),
+      logs: true,
+      packs: false,
+    ),
+    (
+      '$name, failed',
+      policy,
+      _hosted(delivery: MessageMenuDelivery.failed),
+      logs: true,
+      packs: false,
+    ),
+    // Over a selection the menu is the selection's.
+    (
+      '$name, selected',
+      policy,
+      _hosted(selection: MessageMenuSelection.pressedSelected),
+      logs: false,
+      packs: false,
+    ),
+    (
+      '$name, not selected',
+      policy,
+      _hosted(selection: MessageMenuSelection.pressedNotSelected),
+      logs: false,
+      packs: false,
+    ),
+    // Beside the bubble under the pointer's selection policy the packs go;
+    // under the touch one they stay.
+    (
+      '$name, beside, selecting by pointer',
+      policy,
+      _hosted(point: _beside, selectsByPointer: true),
+      logs: true,
+      packs: false,
+    ),
+    (
+      '$name, beside, selecting by touch',
+      policy,
+      _hosted(point: _beside),
+      logs: true,
+      packs: true,
+    ),
+  ],
+  // No menu gets no entry of the host's either.
+  (
+    'web touch, a link',
+    _webTouch,
+    _hosted(hit: MessageMenuInlineHit.link),
+    logs: false,
+    packs: false,
+  ),
+  (
+    'desktop, beside a message on its way',
+    _desktop,
+    _hosted(delivery: MessageMenuDelivery.sending, point: _beside),
+    logs: false,
+    packs: false,
+  ),
+];
+
+MessageMenuQuery _hosted({
+  MessageMenuDelivery delivery = MessageMenuDelivery.sent,
+  bool editPending = false,
+  MessageMenuPoint point = MessageMenuPoint.bubble,
+  MessageMenuInlineHit hit = MessageMenuInlineHit.none,
+  MessageMenuSelection selection = MessageMenuSelection.none,
+  bool selectsByPointer = false,
+}) => MessageMenuQuery(
+  subject: MessageMenuSubject(
+    delivery: delivery,
+    hasText: true,
+    editPending: editPending,
+    hasEmojiPacks: true,
+  ),
+  point: point,
+  hit: hit,
+  selection: selection,
+  selectsByPointer: selectsByPointer,
+  hasLogs: true,
+);
+
 // --- Triggers ---------------------------------------------------------------
 
 typedef _G = MessageMenuGesture;
@@ -1191,6 +1722,68 @@ final List<_Trigger> _triggers = [
 ];
 
 void main() {
+  test('the table has every state under every right, once', () {
+    expect(
+      [for (final row in _table) (row.$1, row.$2)],
+      [
+        for (final state in _State.values)
+          for (final rights in _Rights.values) (state, rights),
+      ],
+    );
+  });
+
+  for (final row in _table) {
+    test('${row.$1.name}, ${row.$2.name}', () {
+      final query = _q(
+        row.$1.subject,
+        writeAccess: row.$2.writeAccess,
+        protection: row.$2.protects ? _protected : ProtectionFlags.none,
+      );
+      expect(
+        (
+          android: _said(_android.answer(query)),
+          iOS: _said(_iOS.answer(query)),
+          desktop: _said(_desktop.answer(query)),
+          webTouch: _said(_webTouch.answer(query)),
+          webMouse: _said(_webMouse.answer(query)),
+        ),
+        (
+          android: row.android,
+          iOS: row.iOS,
+          desktop: row.desktop,
+          webTouch: row.webTouch,
+          webMouse: row.webMouse,
+        ),
+      );
+    });
+  }
+
+  for (final (id, policy, query, :logs, :packs) in _hostEntries) {
+    test("the host's entries: $id", () {
+      final entries = policy.answer(query).entries;
+      expect(
+        [
+          for (final entry in entries)
+            if (entry case _E.logs || _E.emojiPacks) entry,
+        ],
+        [if (logs) _E.logs, if (packs) _E.emojiPacks],
+      );
+      // After every entry of the message's own.
+      expect(entries.skipWhile((e) => e != _E.logs && e != _E.emojiPacks), [
+        if (logs) _E.logs,
+        if (packs) _E.emojiPacks,
+      ]);
+    });
+  }
+
+  test('a host with neither a log nor packs gets neither entry', () {
+    expect(_android.answer(_q(_ownText)).entries, isNot(contains(_E.logs)));
+    expect(
+      _android.answer(_q(_ownText)).entries,
+      isNot(contains(_E.emojiPacks)),
+    );
+  });
+
   for (final (id, policy, gesture, query, outcome) in _triggers) {
     test('$id: ${gesture.name}', () {
       expect(policy.outcomeOf(gesture, query), outcome, reason: id);
