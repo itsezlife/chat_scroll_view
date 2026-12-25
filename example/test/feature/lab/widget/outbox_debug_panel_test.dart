@@ -32,7 +32,7 @@ void main() {
   late ChatServer$Fake server;
   late AppOutbox demo;
   late OutboxChat bound;
-  late _FakeEngine engine;
+  late _TransferDebugHooks$Fake engine;
   late int exits;
   late OutboxDebugActions actions;
   late DiagnosticsJournal journal;
@@ -46,7 +46,7 @@ void main() {
       server: server,
       latency: AccountMessages$Fake.defaultLatency,
     );
-    engine = _FakeEngine();
+    engine = _TransferDebugHooks$Fake();
     exits = 0;
     actions = OutboxDebugActions(engine: engine, exit: () => exits++);
     journal = DiagnosticsJournal.memory();
@@ -306,7 +306,7 @@ String _counter(WidgetTester tester, String name) => tester
     )
     .data!;
 
-final class _FakeEngine implements TransferDebugHooks {
+final class _TransferDebugHooks$Fake implements TransferDebugHooks {
   final List<bool> cuts = [];
   int interruptions = 0;
   int partsInFlight = 0;

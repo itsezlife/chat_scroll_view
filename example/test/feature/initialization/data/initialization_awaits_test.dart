@@ -19,7 +19,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_library/testing.dart';
 
-import '../../../support/fake_backend_server.dart';
+import '../../../support/backend_server_fake.dart';
 import '../../../support/test_dependencies.dart';
 
 /// What a run asked, and the one answer it is kept waiting for.
@@ -218,7 +218,7 @@ void main() {
   });
 
   test('over Supabase nothing of the in-process server is read', () async {
-    final world = _World(null, FakeBackendServer().project);
+    final world = _World(null, BackendServer$Fake().project);
     final dependencies = await world.run();
 
     final asked = {for (final asked in world.asked.values) ...asked};

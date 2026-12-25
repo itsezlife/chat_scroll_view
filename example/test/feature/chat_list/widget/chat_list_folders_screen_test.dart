@@ -26,7 +26,7 @@ import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/test_dependencies.dart';
 
 const _personal = ChatListScope.filter(ChatFilterId(2));
@@ -38,7 +38,7 @@ void main() {
   late Dependencies dependencies;
 
   Future<void> pumpList(WidgetTester tester) async {
-    final keyboard = FakeSoftKeyboard();
+    final keyboard = SoftKeyboardPort$Fake();
     addTearDown(keyboard.dispose);
     dependencies = (await tester.runAsync(
       () => createTestDependencies(accountSync: true),

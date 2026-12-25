@@ -36,8 +36,8 @@ import 'package:panel_shell/panel_shell.dart';
 
 import '../../../support/chat_actions_fake.dart';
 import '../../../support/disposal_watch.dart';
-import '../../../support/fake_soft_keyboard.dart';
 import '../../../support/input_harness.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/test_composer.dart';
 import '../../../support/test_l10n.dart';
 
@@ -116,7 +116,7 @@ void main() {
         ..viewPadding = const FakeViewPadding(bottom: 34);
       addTearDown(tester.view.resetPadding);
       addTearDown(tester.view.resetViewPadding);
-      final keyboard = FakeSoftKeyboard()
+      final keyboard = SoftKeyboardPort$Fake()
         ..heightsIncludeSafeArea = includesSafeArea;
       return InputRig.pump(
         tester,

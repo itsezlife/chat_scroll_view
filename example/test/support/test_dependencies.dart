@@ -67,7 +67,7 @@ const AppConfig testConfig = AppConfig(
 /// of a test's own names its messages itself.
 ///
 /// Over the Supabase backend the project is [supabase] (an in-memory server's,
-/// `FakeBackendServer.project`): a test opens no client of its own.
+/// `BackendServer$Fake.project`): a test opens no client of its own.
 ///
 /// The outbox makes its jobs through [outboxTransfers] (a new fake unless
 /// given), so a test scripts the jobs' states and no engine journals on

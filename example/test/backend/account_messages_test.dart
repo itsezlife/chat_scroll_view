@@ -39,8 +39,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_transfer/mpx_transfer.dart' show PublishItemRefs;
 
+import '../support/backend_server_fake.dart';
 import '../support/backend_transport_fake.dart';
-import '../support/fake_backend_server.dart';
 
 /// One backend under the contract: a chat with [newest] messages stored, and
 /// the server's switches.
@@ -68,7 +68,7 @@ typedef _Rig = ({
 enum _Call { send, edit, delete }
 
 Future<_Rig> _supabase() async {
-  final server = FakeBackendServer();
+  final server = BackendServer$Fake();
   final joined = BackendSession(
     client: server.client,
     store: FakeKeyValueStore(),

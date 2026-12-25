@@ -8,7 +8,7 @@ import 'package:chrome_foundation/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_notification_access.dart';
+import '../../../support/notification_access_port_fake.dart';
 
 void main() {
   late NotificationAccessPort$Fake access;

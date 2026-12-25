@@ -24,7 +24,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:panel_pages/panel_pages.dart';
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/test_dependencies.dart';
 import '../../../support/test_l10n.dart';
 
@@ -45,10 +45,10 @@ void main() {
 
   late Dependencies dependencies;
   late GeneratedChatDataSource source;
-  late FakeSoftKeyboard keyboard;
+  late SoftKeyboardPort$Fake keyboard;
 
   setUp(() {
-    keyboard = FakeSoftKeyboard();
+    keyboard = SoftKeyboardPort$Fake();
     source = GeneratedChatDataSource(
       messageCount: ShowcaseBodies.all.length,
       style: GeneratedMessageStyle.showcase,

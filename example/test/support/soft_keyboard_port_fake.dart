@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 
 /// A soft keyboard a test moves by hand and whose commands it can count.
-final class FakeSoftKeyboard implements SoftKeyboardPort {
+final class SoftKeyboardPort$Fake implements SoftKeyboardPort {
   final StreamController<double> _heights = StreamController<double>.broadcast(
     sync: true,
   );

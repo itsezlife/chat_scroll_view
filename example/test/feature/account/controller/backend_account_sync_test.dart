@@ -6,7 +6,7 @@
 /// owner: a cache filled from another log is dropped.
 ///
 /// **Seam:** `AccountSync` over `SyncSource$Supabase` (over the in-memory
-/// `FakeBackendServer`) and the fake account cache, with the demo outbox;
+/// `BackendServer$Fake`) and the fake account cache, with the demo outbox;
 /// the app's visibility through the test binding's lifecycle.
 library;
 
@@ -27,21 +27,21 @@ import 'package:content_model/testing.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_backend_server.dart';
+import '../../../support/backend_server_fake.dart';
 
 const _demo = ChatId('backend.1');
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late FakeBackendServer server;
+  late BackendServer$Fake server;
   late SyncSource$Supabase source;
   late FakeSyncStore store;
   late AppOutbox demo;
   late AccountSync sync;
 
   setUp(() async {
-    server = FakeBackendServer();
+    server = BackendServer$Fake();
     source = SyncSource$Supabase(
       client: server.client,
       session: BackendSession(

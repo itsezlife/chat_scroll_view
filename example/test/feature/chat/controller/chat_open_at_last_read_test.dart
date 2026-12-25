@@ -37,7 +37,7 @@ IChatMessage _msg(int i, {bool self = false}) => ChatMessage$User(
 bool _isSelf(IChatMessage message) => message.sender == _selfSender;
 
 /// Stands in for the backend's "read on another client" signal.
-class _FakeReadElsewhere extends ChangeNotifier {
+class _ReadElsewhere extends ChangeNotifier {
   void fire() => notifyListeners();
 }
 
@@ -763,7 +763,7 @@ void main() {
       const count = 151;
       const lastRead = 50;
       const boundaryId = lastRead + 1;
-      late _FakeReadElsewhere readElsewhere;
+      late _ReadElsewhere readElsewhere;
 
       Future<
         ({
@@ -783,7 +783,7 @@ void main() {
             tailFitFraction: position.tailFitFraction,
             pixelOffset: position.pixelOffset,
           );
-        readElsewhere = _FakeReadElsewhere();
+        readElsewhere = _ReadElsewhere();
         final boundary = UnreadBoundaryController(
           dataSource: ds,
           controller: controller,
@@ -1054,7 +1054,7 @@ void main() {
       const count = 151;
       const boundaryId = 51;
 
-      late _FakeReadElsewhere readElsewhere;
+      late _ReadElsewhere readElsewhere;
 
       ({
         _PreloadedDataSource ds,
@@ -1072,7 +1072,7 @@ void main() {
           selfIds: selfIds,
         );
         final controller = ChatScrollController();
-        readElsewhere = _FakeReadElsewhere();
+        readElsewhere = _ReadElsewhere();
         final boundary = UnreadBoundaryController(
           dataSource: ds,
           controller: controller,

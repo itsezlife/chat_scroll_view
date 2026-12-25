@@ -19,7 +19,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:panel_shell/panel_shell.dart';
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/test_composer.dart';
 
 const double _safe = 34;
@@ -59,7 +59,7 @@ final class _Rig {
 
   final WidgetTester tester;
   final TestComposer dependencies;
-  final FakeSoftKeyboard keyboard;
+  final SoftKeyboardPort$Fake keyboard;
   final ComposerController caption;
   final ChatCaptionDock dock;
 
@@ -79,7 +79,7 @@ final class _Rig {
       ..padding = const FakeViewPadding(bottom: _safe * 3)
       ..viewPadding = const FakeViewPadding(bottom: _safe * 3);
     addTearDown(tester.view.reset);
-    final keyboard = FakeSoftKeyboard();
+    final keyboard = SoftKeyboardPort$Fake();
     addTearDown(keyboard.dispose);
     final caption = ComposerController();
     addTearDown(caption.dispose);

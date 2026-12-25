@@ -29,7 +29,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/test_dependencies.dart';
 
 void main() {
@@ -38,12 +38,12 @@ void main() {
   const chat = ChatId('chat');
   const history = 200;
 
-  late FakeSoftKeyboard keyboard;
+  late SoftKeyboardPort$Fake keyboard;
   late FakeOutboxTransfers transfers;
   late GeneratedChatDataSource source;
 
   setUp(() {
-    keyboard = FakeSoftKeyboard();
+    keyboard = SoftKeyboardPort$Fake();
     transfers = FakeOutboxTransfers();
     source = GeneratedChatDataSource(messageCount: history);
   });

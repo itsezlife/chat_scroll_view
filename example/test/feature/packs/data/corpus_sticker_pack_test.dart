@@ -19,8 +19,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 
 /// An asset bundle holding [files] and the manifest that lists them.
-final class _FakeBundle extends CachingAssetBundle {
-  _FakeBundle(Map<String, String> files)
+final class _AssetBundle$Fake extends CachingAssetBundle {
+  _AssetBundle$Fake(Map<String, String> files)
     : _files = {for (final e in files.entries) e.key: utf8.encode(e.value)};
 
   final Map<String, List<int>> _files;
@@ -61,7 +61,7 @@ void main() {
     test('each sticker names its folder\'s pack, which the corpus serves '
         'by id as the collection the page lists', () async {
       final corpus = await CorpusStickerPack.load(
-        bundle: _FakeBundle({
+        bundle: _AssetBundle$Fake({
           '$_dir/duck--1.json': '{}',
           '$_dir/duck--0.json': '{}',
           '$_dir/utya--0.tgs': 'x',
@@ -90,7 +90,7 @@ void main() {
       'makes one pack per prefix, the prefix as its title, in name order',
       () async {
         final pack = await CorpusStickerPack.load(
-          bundle: _FakeBundle({
+          bundle: _AssetBundle$Fake({
             '$_dir/duck--1.json': '{"a":1}',
             '$_dir/baby_yoda--0.json': '{"a":2}',
             '$_dir/duck--0.json': '{"a":3}',
@@ -110,7 +110,7 @@ void main() {
       'takes compressed stickers (.tgs) like plain ones, by file name',
       () async {
         final pack = await CorpusStickerPack.load(
-          bundle: _FakeBundle({
+          bundle: _AssetBundle$Fake({
             '$_dir/utya--1.tgs': 'x',
             '$_dir/utya--0.tgs': 'y',
             '$_dir/duck--0.json': '{}',
@@ -125,7 +125,7 @@ void main() {
     test('takes still stickers (.webp), described as a still, not a vector '
         'animation', () async {
       final pack = await CorpusStickerPack.load(
-        bundle: _FakeBundle({
+        bundle: _AssetBundle$Fake({
           '$_dir/hookah--0.webp': 'x',
           '$_dir/duck--0.tgs': 'y',
         }),
@@ -146,7 +146,7 @@ void main() {
       'takes video stickers (.webm), described as an animated video',
       () async {
         final pack = await CorpusStickerPack.load(
-          bundle: _FakeBundle({'$_dir/clip--0.webm': 'x'}),
+          bundle: _AssetBundle$Fake({'$_dir/clip--0.webm': 'x'}),
         );
 
         final sticker = pack.packs.single.stickers.single;
@@ -159,7 +159,7 @@ void main() {
       'ignores the folder README, the git rules and anything not a pack file',
       () async {
         final pack = await CorpusStickerPack.load(
-          bundle: _FakeBundle({
+          bundle: _AssetBundle$Fake({
             '$_dir/README.md': 'x',
             '$_dir/.gitignore': 'x',
             '$_dir/loose.json': '{}',
@@ -178,7 +178,7 @@ void main() {
       'lists no pack when the bundle holds none, as in a checkout without the files',
       () async {
         final pack = await CorpusStickerPack.load(
-          bundle: _FakeBundle({'$_dir/README.md': 'x'}),
+          bundle: _AssetBundle$Fake({'$_dir/README.md': 'x'}),
         );
 
         expect(pack.isEmpty, isTrue);
@@ -214,7 +214,7 @@ void main() {
       File('${dir.path}/utya/0.tgs').writeAsBytesSync([0x1f, 0x8b]);
 
       final pack = await CorpusStickerPack.load(
-        bundle: _FakeBundle({}),
+        bundle: _AssetBundle$Fake({}),
         directory: dir.path,
       );
 
@@ -224,7 +224,7 @@ void main() {
 
     test('makes one pack per folder with Lottie files', () async {
       final pack = await CorpusStickerPack.load(
-        bundle: _FakeBundle({}),
+        bundle: _AssetBundle$Fake({}),
         directory: dir.path,
       );
 
@@ -234,7 +234,7 @@ void main() {
 
     test('lists nothing for a directory that is not there', () async {
       final pack = await CorpusStickerPack.load(
-        bundle: _FakeBundle({}),
+        bundle: _AssetBundle$Fake({}),
         directory: '${dir.path}/absent',
       );
 
@@ -243,7 +243,7 @@ void main() {
 
     test('lists nothing for an empty define', () async {
       final pack = await CorpusStickerPack.load(
-        bundle: _FakeBundle({}),
+        bundle: _AssetBundle$Fake({}),
         directory: '',
       );
 
@@ -254,7 +254,7 @@ void main() {
       'takes the folder over a pack of the same name in the bundle',
       () async {
         final pack = await CorpusStickerPack.load(
-          bundle: _FakeBundle({'$_dir/fox--0.json': '{"from":"bundle"}'}),
+          bundle: _AssetBundle$Fake({'$_dir/fox--0.json': '{"from":"bundle"}'}),
           directory: dir.path,
         );
 
@@ -272,7 +272,7 @@ void main() {
 
     setUp(() async {
       pack = await CorpusStickerPack.load(
-        bundle: _FakeBundle({
+        bundle: _AssetBundle$Fake({
           '$_dir/duck--0.json': '{"v":"duck0"}',
           '$_dir/duck--1.json': '{"v":"duck1"}',
         }),

@@ -14,7 +14,7 @@ import 'package:content_model/content_model.dart' show CachedChatId;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/synced_chat_list.dart';
 import '../../../support/test_dependencies.dart';
 
@@ -24,9 +24,9 @@ import '../../../support/test_dependencies.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late FakeSoftKeyboard keyboard;
+  late SoftKeyboardPort$Fake keyboard;
 
-  setUp(() => keyboard = FakeSoftKeyboard());
+  setUp(() => keyboard = SoftKeyboardPort$Fake());
   tearDown(() async => keyboard.dispose());
 
   Future<void> pumpList(

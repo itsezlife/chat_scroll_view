@@ -19,7 +19,7 @@ import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubb
 import 'package:content_model/content_model.dart' show UserId;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/test_dependencies.dart';
 
 void main() {
@@ -37,7 +37,7 @@ void main() {
 
   Future<void> pumpAwayFromTail(WidgetTester tester) async {
     source = GeneratedChatDataSource(messageCount: history);
-    final keyboard = FakeSoftKeyboard();
+    final keyboard = SoftKeyboardPort$Fake();
     addTearDown(keyboard.dispose);
     final dependencies = (await tester.runAsync(createTestDependencies))!;
     addTearDown(dependencies.dispose);

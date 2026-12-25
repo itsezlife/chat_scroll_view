@@ -3,7 +3,7 @@
 /// over reads connecting, and the probe finds the server again.
 ///
 /// **Seam:** `BackendTransport$Observed` over the in-memory
-/// `FakeBackendServer` (and a transport that answers busy), feeding a
+/// `BackendServer$Fake` (and a transport that answers busy), feeding a
 /// `TransportLink` on a `ConnectionMonitor`; probes on fake time.
 library;
 
@@ -13,18 +13,18 @@ import 'package:content_model/content_model.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/backend_server_fake.dart';
 import '../../support/backend_transport_fake.dart';
-import '../../support/fake_backend_server.dart';
 
 void main() {
-  late FakeBackendServer server;
+  late BackendServer$Fake server;
   late ConnectionMonitor monitor;
   late TransportLink link;
   late BackendTransport$Observed transport;
 
   // Runs [body] on fake time over a server answering and a link up.
   void run(void Function(FakeAsync async) body) => fakeAsync((async) {
-    server = FakeBackendServer();
+    server = BackendServer$Fake();
     monitor = ConnectionMonitor();
     link = TransportLink(monitor, reachable: true, probe: server.probe);
     transport = BackendTransport$Observed(server, link: link);

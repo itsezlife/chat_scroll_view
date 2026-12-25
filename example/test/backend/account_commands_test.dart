@@ -4,7 +4,7 @@
 ///
 /// **Seam:** `AccountCommands`, the contract over `AccountCommands$Fake`
 /// (a `SyncSource$Fake`) and `AccountCommands$Supabase` (the in-memory
-/// `FakeBackendServer`), read back through each one's `SyncSource`; then the
+/// `BackendServer$Fake`), read back through each one's `SyncSource`; then the
 /// Supabase one's calls.
 library;
 
@@ -24,7 +24,7 @@ import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../support/fake_backend_server.dart';
+import '../support/backend_server_fake.dart';
 
 /// One backend under the contract: a group and a direct chat whose other
 /// user is not a contact yet, and a switch that cuts the server.
@@ -80,7 +80,7 @@ Future<_Rig> _fake() async {
 }
 
 Future<_Rig> _supabase() async {
-  final server = FakeBackendServer();
+  final server = BackendServer$Fake();
   final source = SyncSource$Supabase(
     client: server.client,
     session: BackendSession(client: server.client, store: FakeKeyValueStore()),
@@ -133,11 +133,11 @@ void main() {
   });
 
   group(r'AccountCommands$Supabase:', () {
-    late FakeBackendServer server;
+    late BackendServer$Fake server;
     late AccountCommands$Supabase commands;
 
     setUp(() async {
-      server = FakeBackendServer();
+      server = BackendServer$Fake();
       await BackendSession(
         client: server.client,
         store: FakeKeyValueStore(),
@@ -283,7 +283,7 @@ void main() {
 }
 
 void _expectLast(
-  FakeBackendServer server,
+  BackendServer$Fake server,
   String function,
   Map<String, Object?> params,
 ) {

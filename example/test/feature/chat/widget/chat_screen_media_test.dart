@@ -19,7 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 import 'package:mpx_ui/mpx_ui.dart' show MediaViewer;
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/synced_chat_list.dart';
 import '../../../support/test_dependencies.dart';
 
@@ -69,9 +69,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late Dependencies dependencies;
-  late FakeSoftKeyboard keyboard;
+  late SoftKeyboardPort$Fake keyboard;
 
-  setUp(() => keyboard = FakeSoftKeyboard());
+  setUp(() => keyboard = SoftKeyboardPort$Fake());
   tearDown(() => keyboard.dispose());
 
   Future<void> settle(WidgetTester tester) async {

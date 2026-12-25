@@ -30,7 +30,7 @@ import 'package:mpx_core/mpx_core.dart';
 import 'package:panel_catalog/panel_catalog.dart';
 
 import '../../../support/backend_transport_fake.dart';
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/synced_chat_list.dart';
 import '../../../support/test_dependencies.dart';
 import '../../../support/test_history.dart';
@@ -46,10 +46,10 @@ void main() {
 
   late Dependencies dependencies;
   late GeneratedChatDataSource source;
-  late FakeSoftKeyboard keyboard;
+  late SoftKeyboardPort$Fake keyboard;
 
   setUp(() async {
-    keyboard = FakeSoftKeyboard();
+    keyboard = SoftKeyboardPort$Fake();
     source = GeneratedChatDataSource(messageCount: 200);
   });
 
@@ -318,7 +318,7 @@ void main() {
       await tester.pumpWidget(
         dependencies.inject(
           App(
-            softKeyboard: FakeSoftKeyboard(),
+            softKeyboard: SoftKeyboardPort$Fake(),
             chats: ChatRepository$Lab(
               dependencies.chat,
               source: () async => source = await connect(invoke),
@@ -487,7 +487,7 @@ void main() {
       await tester.pumpWidget(
         dependencies.inject(
           App(
-            softKeyboard: FakeSoftKeyboard(),
+            softKeyboard: SoftKeyboardPort$Fake(),
             chats: ChatRepository$Lab(
               dependencies.chat,
               source: () async =>

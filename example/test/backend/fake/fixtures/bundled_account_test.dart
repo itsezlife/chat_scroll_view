@@ -15,7 +15,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_backend_server.dart';
+import '../../../support/backend_server_fake.dart';
 import '../../../support/test_dependencies.dart';
 
 void main() {
@@ -116,7 +116,7 @@ void main() {
 
     final supabase = await createTestDependencies(
       config: const AppConfig(backend: AppBackend.supabase, backendChatId: 2),
-      supabase: FakeBackendServer().project,
+      supabase: BackendServer$Fake().project,
     );
     addTearDown(supabase.dispose);
     expect(supabase.account.backend.chats.bundled, isEmpty);
@@ -132,7 +132,7 @@ void main() {
     addTearDown(fake.dispose);
     final supabase = await createTestDependencies(
       config: const AppConfig(backend: AppBackend.supabase, backendChatId: 2),
-      supabase: FakeBackendServer().project,
+      supabase: BackendServer$Fake().project,
     );
     addTearDown(supabase.dispose);
     final now = DateTime.utc(2026);

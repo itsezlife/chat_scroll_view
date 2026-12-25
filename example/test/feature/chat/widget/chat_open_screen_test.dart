@@ -26,7 +26,7 @@ import 'package:chat_scroll_view_example/src/feature/lab/data/lab_backend.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/test_dependencies.dart';
 import '../../../support/test_l10n.dart';
 
@@ -57,7 +57,7 @@ final class _GatedChats implements ChatRepository {
 
 /// A keyboard that cannot be read while [isBroken].
 final class _FailingKeyboard implements SoftKeyboardPort {
-  final FakeSoftKeyboard _keyboard = FakeSoftKeyboard();
+  final SoftKeyboardPort$Fake _keyboard = SoftKeyboardPort$Fake();
   bool isBroken = true;
 
   @override
@@ -86,10 +86,10 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late Dependencies dependencies;
-  late FakeSoftKeyboard keyboard;
+  late SoftKeyboardPort$Fake keyboard;
   late _GatedChats chats;
 
-  setUp(() => keyboard = FakeSoftKeyboard());
+  setUp(() => keyboard = SoftKeyboardPort$Fake());
   tearDown(() async => keyboard.dispose());
 
   Future<void> prepare(

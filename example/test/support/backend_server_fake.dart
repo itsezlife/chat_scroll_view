@@ -15,9 +15,9 @@ import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.d
 /// 2 (a group of both) and 3 (direct, 1 and 2). [reachable] off makes every
 /// call throw [BackendFailure$Unreachable]; [refuse] makes the next calls of a
 /// function throw [BackendFailure$Refused]; [answers] replaces a function's answer.
-final class FakeBackendServer implements BackendTransport {
+final class BackendServer$Fake implements BackendTransport {
   /// The seeded server, the clock at [now].
-  FakeBackendServer({DateTime? now})
+  BackendServer$Fake({DateTime? now})
     : _now = now ?? DateTime.utc(2026, 12, 8, 10);
 
   /// The server as a Supabase project the app opens.

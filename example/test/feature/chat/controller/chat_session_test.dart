@@ -31,7 +31,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart' show MediaLoadingStyle;
 
 import '../../../support/disposal_watch.dart';
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/test_dependencies.dart';
 import '../../../support/test_l10n.dart';
 
@@ -67,7 +67,7 @@ void main() {
 
   late Dependencies dependencies;
   late OpenedChat opened;
-  late FakeSoftKeyboard keyboard;
+  late SoftKeyboardPort$Fake keyboard;
   late ChatReader reader;
   late _Groups groups;
 
@@ -78,7 +78,7 @@ void main() {
       dependencies.chat,
       source: () async => source,
     ).open(_chat);
-    keyboard = FakeSoftKeyboard();
+    keyboard = SoftKeyboardPort$Fake();
     reader = ChatReader(
       chatId: _chat,
       account: dependencies.account,

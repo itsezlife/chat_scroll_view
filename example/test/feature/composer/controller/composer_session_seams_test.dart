@@ -20,7 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/chat_actions_fake.dart';
 import '../../../support/draft_store_fake.dart';
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/test_composer.dart';
 
 const _chat = ChatId('chat');
@@ -82,7 +82,7 @@ void main() {
   }) async {
     final app = (await tester.runAsync(TestComposer.open))!;
     addTearDown(app.dispose);
-    final keyboard = FakeSoftKeyboard();
+    final keyboard = SoftKeyboardPort$Fake();
     addTearDown(keyboard.dispose);
     if (saved != null) drafts.drafts[_chat] = saved;
     return ComposerSession(
