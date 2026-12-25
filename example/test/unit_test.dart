@@ -6,11 +6,6 @@
 /// that changes global state restores it.
 library;
 
-import 'common/theme/app_theme_test.dart' as app_theme_test;
-import 'common/theme/colour_literals_test.dart' as colour_literals_test;
-import 'feature/message/model/message_tokens_test.dart' as message_tokens_test;
-import 'feature/message/widget/message_tokens_scope_test.dart'
-    as message_tokens_scope_test;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'backend/fake/chat_server_fake_test.dart' as chat_server_fake_test;
@@ -66,6 +61,8 @@ import 'common/platform/cache_directory_test.dart' as cache_directory_test;
 import 'common/router/app_sheet_test.dart' as app_sheet_test;
 import 'common/storage/database_test.dart' as database_test;
 import 'common/storage/drift_web_assets_test.dart' as drift_web_assets_test;
+import 'common/theme/app_theme_test.dart' as app_theme_test;
+import 'common/theme/colour_literals_test.dart' as colour_literals_test;
 import 'common/util/mapped_value_listenable_test.dart'
     as mapped_value_listenable_test;
 import 'common/util/russian_plural_test.dart' as russian_plural_test;
@@ -321,6 +318,7 @@ import 'feature/message/model/message_body_context_test.dart'
     as message_body_context_test;
 import 'feature/message/model/message_editability_test.dart'
     as message_editability_test;
+import 'feature/message/model/message_tokens_test.dart' as message_tokens_test;
 import 'feature/message/model/reference_media_sizes_test.dart'
     as reference_media_sizes_test;
 import 'feature/message/model/sticker_message_body_test.dart'
@@ -365,6 +363,8 @@ import 'feature/message/widget/message_bubble_markdown_registration_test.dart'
     as message_bubble_markdown_registration_test;
 import 'feature/message/widget/message_row_frame_test.dart'
     as message_row_frame_test;
+import 'feature/message/widget/message_tokens_scope_test.dart'
+    as message_tokens_scope_test;
 import 'feature/message/widget/outgoing_album_fill_test.dart'
     as outgoing_album_fill_test;
 import 'feature/message/widget/outgoing_badge_rtl_test.dart'
