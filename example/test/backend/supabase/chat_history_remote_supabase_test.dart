@@ -1,13 +1,14 @@
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/data/chat_history.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/backend_transport_fake.dart';
+import '../../support/test_history.dart';
 
 void main() {
-  group('BackendChatDataSource (Supabase)', () {
+  group('ChatHistory over the backend', () {
     test('connect seeds newest boundary from load_chat last_message', () async {
       final source = await _connect((name, body) async {
         expect(name, 'load_chat');
@@ -265,7 +266,7 @@ void main() {
       },
     );
 
-    test('getLastReadMessageId invokes get_read_state', () async {
+    test('openingReadMark invokes get_read_state', () async {
       final source = _source(
         invoke: (name, body) async {
           expect(name, 'get_read_state');
@@ -280,12 +281,12 @@ void main() {
         },
       );
 
-      expect(await source.getLastReadMessageId(), 9951);
+      expect(await source.openingReadMark(), 9951);
 
       source.dispose();
     });
 
-    test('getLastReadMessageId returns null when no row', () async {
+    test('openingReadMark returns null when no row', () async {
       final source = _source(
         invoke: (name, _) async {
           expect(name, 'get_read_state');
@@ -298,7 +299,7 @@ void main() {
         },
       );
 
-      expect(await source.getLastReadMessageId(), isNull);
+      expect(await source.openingReadMark(), isNull);
 
       source.dispose();
     });
@@ -306,21 +307,19 @@ void main() {
 }
 
 /// A chat connected over the functions [invoke] and [rpc] answer.
-Future<BackendChatDataSource> _connect(
+Future<ChatHistory> _connect(
   BackendAnswer<Map<String, dynamic>> invoke, {
   BackendAnswer<Object?>? rpc,
   SyncEngine? sync,
-}) => BackendChatDataSource.connect(
-  client: BackendTransport$Fake(invoke: invoke, rpc: rpc).client,
-  chatId: 1,
+}) => TestHistory.connect(
+  BackendTransport$Fake(invoke: invoke, rpc: rpc).client,
   sync: sync,
 );
 
 /// A chat over the functions [invoke] and [rpc] answer.
-BackendChatDataSource _source({
+ChatHistory _source({
   BackendAnswer<Map<String, dynamic>>? invoke,
   BackendAnswer<Object?>? rpc,
-}) => BackendChatDataSource(
-  client: BackendTransport$Fake(invoke: invoke, rpc: rpc).client,
-  chatId: 1,
+}) => TestHistory.unopened(
+  BackendTransport$Fake(invoke: invoke, rpc: rpc).client,
 );

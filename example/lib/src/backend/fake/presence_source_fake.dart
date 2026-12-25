@@ -6,6 +6,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart'
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/demo_chat_counts.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' as foundation;
 
@@ -100,9 +101,6 @@ final class DemoPresence implements PresenceRemote {
     DemoPeer(UserId(DemoSyncChat.firstPeer + 501), 'Boris'),
     DemoPeer(UserId(DemoSyncChat.firstPeer + 502), 'Clara'),
   ];
-
-  /// How many members the demo group [chatId] has (the header's count).
-  static int membersOf(ChatId chatId) => chatId.length * 7 + 3;
 
   /// How long a peer types before a body of [length] characters.
   static Duration typingLeadOf(int length) =>
@@ -204,7 +202,7 @@ final class DemoPresence implements PresenceRemote {
       UserStatus$Online(:final until) when until.isAfter(now) => 1,
       _ => 0,
     };
-    final members = membersOf(ChatId.ofAccount(chat));
+    final members = DemoChatCounts.membersOf(ChatId.ofAccount(chat));
     return ChatOnline(
       members: members,
       online: (online + own).clamp(0, members),

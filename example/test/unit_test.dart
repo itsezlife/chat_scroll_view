@@ -12,6 +12,7 @@ import 'backend/account_commands_test.dart' as account_commands_test;
 import 'backend/account_messages_test.dart' as account_messages_test;
 import 'backend/backend_imports_test.dart' as backend_imports_test;
 import 'backend/backend_test.dart' as backend_test;
+import 'backend/chat_history_remote_test.dart' as chat_history_remote_test;
 import 'backend/fake/chat_server_fake_test.dart' as chat_server_fake_test;
 import 'backend/fake/fixtures/bundled_account_test.dart'
     as bundled_account_test;
@@ -24,8 +25,6 @@ import 'backend/fake/sync_source_fake_test.dart' as sync_source_fake_test;
 import 'backend/fake/upload_transport_fake_test.dart'
     as upload_transport_fake_test;
 import 'backend/supabase/backend_adapter_test.dart' as backend_adapter_test;
-import 'backend/supabase/backend_chat_data_source_test.dart'
-    as backend_chat_data_source_test;
 import 'backend/supabase/backend_client_test.dart' as backend_client_test;
 import 'backend/supabase/backend_message_cache_test.dart'
     as backend_message_cache_test;
@@ -35,6 +34,8 @@ import 'backend/supabase/backend_transport_observed_test.dart'
     as backend_transport_observed_test;
 import 'backend/supabase/backend_transport_supabase_test.dart'
     as backend_transport_supabase_test;
+import 'backend/supabase/chat_history_remote_supabase_test.dart'
+    as chat_history_remote_supabase_test;
 import 'backend/supabase/dto/backend_error_dto_test.dart'
     as backend_error_dto_test;
 import 'backend/supabase/dto/backend_message_dto_test.dart'
@@ -47,8 +48,6 @@ import 'backend/supabase/dto/backend_sync_dto_test.dart'
     as backend_sync_dto_test;
 import 'backend/supabase/presence_source_supabase_test.dart'
     as presence_source_supabase_test;
-import 'backend/supabase/supabase_chat_data_source_test.dart'
-    as supabase_chat_data_source_test;
 import 'backend/supabase/sync_source_supabase_test.dart'
     as sync_source_supabase_test;
 import 'chat_perf/churn_test.dart' as chat_perf_churn_test;
@@ -146,6 +145,7 @@ import 'feature/chat/controller/unread_boundary_background_test.dart'
     as unread_boundary_background_test;
 import 'feature/chat/data/chat_center_band_store_test.dart'
     as chat_center_band_store_test;
+import 'feature/chat/data/chat_history_test.dart' as chat_history_test;
 import 'feature/chat/data/chat_open_window_test.dart' as chat_open_window_test;
 import 'feature/chat/model/chat_back_policy_test.dart' as chat_back_policy_test;
 import 'feature/chat/model/chat_copy_test.dart' as chat_copy_test;
@@ -563,6 +563,8 @@ import 'panel_perf/frame_metrics_test.dart' as panel_perf_frame_metrics_test;
 import 'panel_perf/report_test.dart' as panel_perf_report_test;
 
 void main() {
+  group('backend/chat_history_remote_test.dart', chat_history_remote_test.main);
+  group('feature/chat/data/chat_history_test.dart', chat_history_test.main);
   group('feature/chat/widget/chat_header_test.dart', chat_header_test.main);
   group(
     'feature/chat_list/widget/chat_list_held_open_test.dart',
@@ -793,10 +795,6 @@ void main() {
   group(
     'feature/media_stack/data/video_playback_test.dart',
     video_playback_test.main,
-  );
-  group(
-    'backend/supabase/backend_chat_data_source_test.dart',
-    backend_chat_data_source_test.main,
   );
   group(
     'feature/chat/data/chat_center_band_store_test.dart',
@@ -1420,8 +1418,8 @@ void main() {
     pre_ime_back_native_test.main,
   );
   group(
-    'backend/supabase/supabase_chat_data_source_test.dart',
-    supabase_chat_data_source_test.main,
+    'backend/supabase/chat_history_remote_supabase_test.dart',
+    chat_history_remote_supabase_test.main,
   );
   group(
     'feature/app/widget/demo_chat_theme_test.dart',

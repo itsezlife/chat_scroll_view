@@ -1,8 +1,8 @@
 import 'package:attach_model/attach_model.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_documents.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/document_embed.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/local_content_source.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/platform/local_file.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/demo_documents.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:mpx_core/mpx_core.dart';

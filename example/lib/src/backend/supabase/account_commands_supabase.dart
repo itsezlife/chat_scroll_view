@@ -138,6 +138,11 @@ final class AccountCommands$Supabase implements AccountCommands {
         null => _unknownChat,
       };
 
+  // The backend counts no reactions.
+  @override
+  Future<AccountCommandOutcome> reactionsSeen(ChatId chatId) async =>
+      const AccountCommandOutcome.done();
+
   static const AccountCommandOutcome _unknownChat =
       AccountCommandOutcome.refused(AccountCommandOutcome.unknownChat);
 

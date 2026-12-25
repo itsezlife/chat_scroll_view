@@ -68,7 +68,7 @@ class _PreloadedDataSource extends ChatDataSource {
   }) async => const <IChatMessage>[];
 }
 
-/// Metadata-only at connect — like [BackendChatDataSource.connect] before the
+/// Metadata-only at connect — like `ChatHistory.open` before the
 /// first [fetchRange]; exercises open-anchor resolution without cached bodies.
 class _MetadataOnlyDataSource extends ChatDataSource {
   _MetadataOnlyDataSource(

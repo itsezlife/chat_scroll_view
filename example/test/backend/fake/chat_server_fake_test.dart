@@ -285,7 +285,51 @@ void main() {
     });
   });
 
+  group('the changes since a cursor', () {
+    test('are the messages stored, edited or deleted after it, each once; '
+        'not another run\'s', () {
+      var at = DateTime.utc(2026);
+      final server = DemoChatServer(now: () => at)
+        ..open(chat, nextId: 10)
+        ..open(const ChatId('other'), nextId: 10);
+      addTearDown(server.dispose);
+      final before = server.changesCursor;
+      server
+        ..postPeer(chat)
+        ..editMessage(chat, 10, body: 'Edited')
+        ..deleteMessages(chat, [3])
+        ..postPeer(const ChatId('other'));
+
+      expect(server.changedSince(chat, before), {10, 3});
+      expect(server.changedSince(chat, server.changesCursor), isEmpty);
+      expect(server.changedSince(chat, null), isNull);
+
+      at = at.add(const Duration(hours: 1));
+      final next = DemoChatServer(now: () => at);
+      addTearDown(next.dispose);
+      expect(next.changedSince(chat, before), isNull);
+    });
+  });
+
   group('kept in a store', () {
+    test('the time its chats are dated from is the first run\'s', () async {
+      final storage = FakeKeyValueStore();
+      final first = await DemoChatServer.load(
+        storage,
+        now: () => DateTime.utc(2026),
+      );
+      await pumpEventQueue();
+      first.dispose();
+      final second = await DemoChatServer.load(
+        storage,
+        now: () => DateTime.utc(2027),
+      );
+      addTearDown(second.dispose);
+
+      expect(first.seededAt, DateTime.utc(2026));
+      expect(second.seededAt, DateTime.utc(2026));
+    });
+
     test('a loaded server has the chats an earlier one stored, its media '
         'and read mark, and numbers on after them', () async {
       final storage = FakeKeyValueStore();

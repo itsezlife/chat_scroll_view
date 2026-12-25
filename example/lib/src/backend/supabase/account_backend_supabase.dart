@@ -22,7 +22,7 @@ import 'package:mpx_transfer/mpx_transfer.dart' show UploadTransport;
 final class AccountBackend$Supabase implements AccountBackend {
   /// The account on [project].
   ///
-  /// The session's user is kept in [store], the chats' messages in [cache].
+  /// The session's user is kept in [store].
   /// [monitor] is the app's connection status, on which the backend has a
   /// link of its own. [startChatId] is the chat opened where none is named.
   /// [uploads] stands in for the backend's storage, which takes no media
@@ -31,7 +31,6 @@ final class AccountBackend$Supabase implements AccountBackend {
     SupabaseProject project, {
     required ConnectionMonitor monitor,
     required KeyValueStore store,
-    required MessageCache cache,
     required int startChatId,
     required UploadTransport uploads,
   }) {
@@ -55,7 +54,7 @@ final class AccountBackend$Supabase implements AccountBackend {
       session: session,
       sync: SyncSource$Supabase(client: client, session: joined),
       presence: PresenceSource$Supabase(client: client, session: joined),
-      history: ChatHistoryRemote$Supabase(client),
+      history: ChatHistoryRemote$Supabase(client, session: session),
       messages: AccountMessages$Supabase(
         client,
         session: session,
@@ -69,12 +68,7 @@ final class AccountBackend$Supabase implements AccountBackend {
       ),
       uploads: uploads,
       link: link,
-      chats: AccountChats$Supabase(
-        client,
-        startChatId: startChatId,
-        session: session,
-        cache: cache,
-      ),
+      chats: AccountChats$Supabase(startChatId: startChatId),
     );
   }
 

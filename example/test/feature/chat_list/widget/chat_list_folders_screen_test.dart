@@ -161,7 +161,7 @@ void main() {
     await tester.tap(find.byKey(ChatListScreen.doneKey));
     await _settle(tester);
     await letServerAnswer(tester);
-    expect(dependencies.accountSync!.log!.chatFilters.ids, [
+    expect(dependencies.serverLog.chatFilters.ids, [
       const ChatFilterId(3),
       const ChatFilterId(2),
     ]);
@@ -183,7 +183,7 @@ void main() {
     await _settle(tester);
     expect(find.text(strings.folders.addedTo(1, 'Personal')), findsOneWidget);
     await letServerAnswer(tester);
-    final personal = dependencies.accountSync!.log!.chatFilters.byId(
+    final personal = dependencies.serverLog.chatFilters.byId(
       const ChatFilterId(2),
     )!;
     expect(personal.always, contains(const CachedChatId('design-review')));
@@ -210,7 +210,7 @@ void main() {
     await tester.tap(find.text('Groups').last);
     await _settle(tester);
     await letServerAnswer(tester);
-    final log = dependencies.accountSync!.log!;
+    final log = dependencies.serverLog;
     final groups = log.chatFilters.all.last;
     expect(groups.title, 'Groups');
     expect(groups.kinds, ChatFilterKinds.groups);
@@ -244,7 +244,7 @@ void main() {
   testWidgets('the contacts\' page: a contact removed after the question, '
       'and added back', (tester) async {
     await pumpList(tester);
-    final log = dependencies.accountSync!.log!;
+    final log = dependencies.serverLog;
     expect(log.isContact(const ChatId('ada')), isTrue);
     await tester.tap(find.byKey(ChatListScreen.settingsKey));
     await _settle(tester);

@@ -7,7 +7,6 @@ import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_messages_supabase.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
@@ -23,6 +22,7 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 import 'package:mpx_transfer/testing.dart';
 
 import '../../../support/backend_transport_fake.dart';
+import '../../../support/test_history.dart';
 
 /// The backend chat sends through the outbox, over the real transfer
 /// engine: each attempt carries the message's client message id, which the
@@ -71,10 +71,8 @@ void main() {
   });
 
   Future<OutboxChat> bind({OutboxDeniedListener? onDenied}) async {
-    final source = BackendChatDataSource(
-      client: server.transport.client,
-      chatId: 1,
-    )..seedBoundaries(newestKnownId: newest, reachedNewest: true);
+    final source = TestHistory.unopened(server.transport.client)
+      ..seedBoundaries(newestKnownId: newest, reachedNewest: true);
     final bound = demo.chat(chat);
     final binding = bound.bind(source);
     if (onDenied case final heard?) binding.addDeniedListener(heard);

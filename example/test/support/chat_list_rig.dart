@@ -284,6 +284,9 @@ final class AccountCommands$Answering implements AccountCommands {
   @override
   Future<AccountCommandOutcome> draft(ChatId chatId, RichText? text) async =>
       outcome;
+
+  @override
+  Future<AccountCommandOutcome> reactionsSeen(ChatId chatId) async => outcome;
 }
 
 final class _NoPayloads extends OutgoingPayloadCodec<Object> {

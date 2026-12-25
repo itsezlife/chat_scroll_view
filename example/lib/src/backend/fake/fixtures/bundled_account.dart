@@ -1,4 +1,5 @@
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_data_source.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_seed.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_assets.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_history.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
@@ -144,21 +145,24 @@ abstract final class BundledAccount {
 
   /// What the log of [user] starts with: each chat with how many messages its
   /// shipped history holds and the newest, which its row previews as the chat
-  /// that opens ends with it, and the draft [draftOf] says the device kept.
+  /// that opens ends with it (dated [at]), and the draft [draftOf] says the
+  /// device kept.
   static Future<FakeAccountSeed> seed({
     required String user,
+    required DateTime at,
     required Future<RichText?> Function(ChatId chatId) draftOf,
   }) async {
-    final manifest = await CommentsDataSource.readManifest();
+    final comments = await CommentsAssets.load();
     final now = DateTime.now().toUtc();
     // Side by side: the first frame waits for them.
     final kept = await [for (final chat in chats) draftOf(chat.id)].wait;
     final listed = <DemoSyncChat>[];
     for (final (index, chat) in chats.indexed) {
-      final shipped = CommentsDataSource.demoChat(
-        manifest,
+      final shipped = ChatSeed$Comments.of(
+        comments,
         DemoChatHistory.of(chat.id, user: user),
-        tailMedia: DemoMediaMessages.all,
+        at: at,
+        media: DemoMediaMessages.all,
       );
       listed.add(
         DemoSyncChat(
@@ -174,13 +178,12 @@ abstract final class BundledAccount {
           },
           contact: chat.contact,
           bot: chat.bot,
-          shippedCount: shipped.shippedCount,
-          newest: shipped.shippedNewest,
+          shippedCount: shipped.count,
+          newest: shipped.newest,
           // The chats' own order, newest first.
           date: now.subtract(Duration(hours: index + 1)),
         ),
       );
-      shipped.dispose();
     }
     return (
       chats: listed,

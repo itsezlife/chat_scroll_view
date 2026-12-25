@@ -8,11 +8,9 @@ library;
 
 import 'package:chat_outbox/chat_outbox.dart'
     show OutboxNumbering$Local, OutboxNumbering$Server;
-import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatDataSource;
-import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_backend_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_chats_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_seeds.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_session_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
@@ -20,6 +18,8 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/self_user.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/data/chat_composition.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/data/chat_history.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_message_cache_codec.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
@@ -194,19 +194,22 @@ void main() {
 
   group('the messages of a chat:', () {
     test(
-      'in process, those the server stored after the shipped ones',
+      'in process, the shipped ones; those sent are the device\'s to number',
       () async {
         final backend =
             (await start(const AppConfig())).backend as AccountBackend$Fake;
-        backend.server.open(const ChatId('ada'), nextId: 5);
-        for (final body in ['One', 'Two', 'Three']) {
-          backend.server.postPeer(const ChatId('ada'), body: body);
-        }
         const ada = CachedChatId('ada');
-        expect(await backend.history.newestId(ada), 7);
-        final rows = await backend.history.span(ada, fromId: 6, toId: 9);
-        expect([for (final row in rows) row.id], [6, 7]);
-        expect(backend.history.changes, isNull);
+        final last = (await backend.history.ends(ada)).newestId!;
+        backend.server
+          ..open(const ChatId('ada'), nextId: last + 1)
+          ..postPeer(const ChatId('ada'), body: 'One');
+        expect((await backend.history.ends(ada)).newestId, last);
+        final range = await backend.history.span(
+          ada,
+          fromId: last - 1,
+          toId: last + 5,
+        );
+        expect([for (final row in range.messages) row.id], [last - 1, last]);
       },
     );
 
@@ -245,8 +248,9 @@ void main() {
         };
       final backend = (await start(_supabase, server: server)).backend;
       const chat = CachedChatId('backend.2');
-      expect(await backend.history.newestId(chat), 9);
-      final [row] = await backend.history.span(chat, fromId: 8, toId: 9);
+      expect((await backend.history.ends(chat)).newestId, 9);
+      final range = await backend.history.span(chat, fromId: 8, toId: 9);
+      final [row] = range.messages;
       expect(row.id, 8);
       expect(
         await backend.history.changes!.changesSince(chat, null),
@@ -255,33 +259,38 @@ void main() {
     });
   });
 
-  group('the source of an open chat:', () {
-    Future<ChatDataSource> Function()? loaderOf(
-      AccountBackend backend, [
-      ChatId? chat,
-    ]) => backend.chats.loaderOf(chat ?? backend.chats.start);
+  group('the history of an open chat:', () {
+    Future<ChatHistory> open(Dependencies dependencies, [ChatId? chat]) async {
+      final history = await ChatComposition.history(
+        chat ?? dependencies.backend.chats.start,
+        backend: dependencies.backend,
+        cache: dependencies.messageCache,
+      )();
+      addTearDown(history.dispose);
+      return history;
+    }
 
     test('in process, the messages the build names', () async {
-      for (final messages in BundledMessages.values) {
-        final backend = (await start(
-          AppConfig(bundledMessages: messages),
-        )).backend;
-        expect(backend.chats.start, 'chat');
-        // The comments are the lone chat's own source, the screen's.
-        expect(
-          loaderOf(backend),
-          messages == BundledMessages.comments ? isNull : isNotNull,
-          reason: '$messages',
-        );
-        expect(
-          loaderOf(backend, const ChatId('ada')),
-          isNotNull,
-          reason: '$messages',
-        );
+      for (final (messages, lone, ada) in [
+        (BundledMessages.comments, 10022, 10023),
+        (BundledMessages.commentsWithShowcase, null, null),
+        (BundledMessages.showcase, null, null),
+        (BundledMessages.sizes, 6000, 6000),
+      ]) {
+        final dependencies = await start(AppConfig(bundledMessages: messages));
+        final chats = dependencies.backend.chats;
+        expect(chats.start, 'chat');
+        final shown = await open(dependencies);
+        final other = await open(dependencies, const ChatId('ada'));
+        expect(shown.oldestKnownId, 0);
+        if (lone != null) {
+          expect(shown.newestKnownId! + 1, lone, reason: '$messages');
+          expect(other.newestKnownId! + 1, ada, reason: '$messages');
+        }
         // Messages generated at each open are no conversation to come back
         // to.
         expect(
-          backend.chats.outliveLaunch,
+          chats.outliveLaunch,
           messages != BundledMessages.showcase &&
               messages != BundledMessages.sizes,
           reason: '$messages',
@@ -290,19 +299,15 @@ void main() {
     });
 
     test('in process, the showcase goes round the lab\'s clips too', () async {
-      Future<int?> newest(List<String> clips) async {
-        final chats = AccountChats$Fake(
-          messages: BundledMessages.showcase,
-          user: 'You',
-          showcaseClips: clips,
-        );
-        final source = await chats.loaderOf(chats.start)!();
-        addTearDown(source.dispose);
-        return source.newestKnownId;
-      }
+      Future<int> count(List<String> clips) async => (await ChatSeeds(
+        messages: BundledMessages.showcase,
+        user: 'You',
+        at: DateTime.utc(2026),
+        showcaseClips: clips,
+      ).of(ChatSeeds.lone)).count;
 
       // Four rounds of the bodies.
-      expect(await newest(const ['A clip']), (await newest(const []))! + 4);
+      expect(await count(const ['A clip']), await count(const []) + 4);
     });
 
     test('over Supabase, the chat the build names where none is', () async {
@@ -312,11 +317,10 @@ void main() {
             'last_message': {'id': 9},
           },
         };
-      final backend = (await start(_supabase, server: server)).backend;
-      expect(backend.chats.start, 'backend.2');
-      final source = await loaderOf(backend)!();
-      addTearDown(source.dispose);
-      expect(source.newestKnownId, 9);
+      final dependencies = await start(_supabase, server: server);
+      expect(dependencies.backend.chats.start, 'backend.2');
+      final history = await open(dependencies);
+      expect(history.newestKnownId, 9);
       final (_, body) = server.calls.lastWhere((c) => c.$1 == 'load_chat');
       expect(body['chat_id'], 2);
     });

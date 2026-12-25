@@ -1,4 +1,6 @@
 import 'package:chat_outbox/testing.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_backend_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
@@ -189,3 +191,9 @@ Future<VideoPlayback?> _noVideo({
   required Listenable memoryPressure,
   FrameTexturePool? textures,
 }) async => null;
+
+/// The in-process server behind a test's [Dependencies].
+extension TestServer on Dependencies {
+  /// The account's update log, which a test posts to as the server would.
+  DemoUpdateLog get serverLog => (backend as AccountBackend$Fake).log;
+}

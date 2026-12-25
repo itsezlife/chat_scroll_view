@@ -14,12 +14,7 @@ import 'package:chat_outbox/chat_outbox.dart'
         OutboxSendPhase,
         OutgoingMessage;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_documents.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/presence_source_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
@@ -47,11 +42,13 @@ import 'package:chat_scroll_view_example/src/feature/chat/controller/emoji_inter
 import 'package:chat_scroll_view_example/src/feature/chat/controller/unread_boundary_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/android_clipboard_toast.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_data_source_extension.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/data/chat_history.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_open_window.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_back_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_copy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_messages_copy_format.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/debug_tools.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/demo_chat_counts.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/link_activation_labels.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/unread_boundary_sender_run_layout.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_dialogs.dart';
@@ -106,6 +103,7 @@ import 'package:chat_scroll_view_example/src/feature/outbox/model/message_edit.d
 import 'package:chat_scroll_view_example/src/feature/outbox/widget/source_lost_prompt.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/chat_pack_targets.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/demo_documents.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/widget/chat_confirm_box.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/widget/chat_pack_sheets.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page.dart';
@@ -178,7 +176,7 @@ class WidgetChatScreen extends StatefulWidget {
   const WidgetChatScreen({
     required this.dependencies,
     required this.chatId,
-    this.dataSourceLoader,
+    required this.dataSourceLoader,
     this.softKeyboard = const PlatformSoftKeyboard(),
     this.presentationPolicy,
     this.kind = ChatDeliveryKind.standard,
@@ -205,12 +203,12 @@ class WidgetChatScreen extends StatefulWidget {
   /// The app's long-lived dependencies; the screen disposes none of them.
   final Dependencies dependencies;
 
-  /// Supplies the message source instead of the bundled comments asset, so a
-  /// harness can run the real screen on generated messages with no backend.
+  /// Makes the chat's message source: its history on the account's server
+  /// (`ChatComposition.history`), or a harness's own.
   ///
-  /// The screen owns the returned source and disposes it. The app leaves this
-  /// null.
-  final ChatDataSourceLoader? dataSourceLoader;
+  /// The screen owns the returned source and disposes it, unless the outbox's
+  /// binding keeps it.
+  final ChatDataSourceLoader dataSourceLoader;
 
   /// The soft keyboard's readings and commands.
   final SoftKeyboardPort softKeyboard;
@@ -403,6 +401,15 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// over the backend's).
   bool get _onAccountSync => widget.dependencies.accountSync != null;
 
+  /// Whether what is read here goes to the server: to the account's list, or
+  /// to a server that keeps the chat's read mark itself.
+  bool get _sendsReadMarks =>
+      _onAccountSync ||
+      switch (_dataSource) {
+        final ChatReadMarkSource source => source.keepsReadMark,
+        _ => false,
+      };
+
   /// Page-down chrome show-intent — drives [ChatSideControlsBar] stack slot.
   ///
   /// A notifier, not screen state: it flips whenever the viewport leaves or
@@ -549,7 +556,9 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     );
     _controller = ChatScrollController();
     // Opening the chat shows its reactions: the list's heart goes.
-    widget.dependencies.accountSync?.log?.readReactions(widget.chatId);
+    unawaited(
+      widget.dependencies.backend.commands.reactionsSeen(widget.chatId),
+    );
     // The texture pool creates nothing while the list moves.
     _stopScrollReport = widget.dependencies.scrolling.followChat(_controller);
     _debugTools?.followScroll(_controller);
@@ -614,7 +623,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         _inputSet?.flushDraft();
         // A read mark still held in the action log's delay goes now, as
         // the app may not come back.
-        if (_dataSource is BackendChatDataSource || _onAccountSync) {
+        if (_sendsReadMarks) {
           _outboxChat?.binding.flushActions();
         }
       },
@@ -1249,7 +1258,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     // was while it was attached.
     _readingPosition?.dispose();
     // A read mark still held in the action log's delay goes now.
-    if (_dataSource is BackendChatDataSource || _onAccountSync) {
+    if (_sendsReadMarks) {
       _outboxChat?.binding.flushActions();
     }
     _pillLastSeenBaseline.dispose();
@@ -1319,15 +1328,10 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     });
 
     try {
-      // final backend = await BackendChatDataSource.connect(
-      //   client: Supabase.instance.client,
-      // );
       // A chat the outbox sends for keeps its source in the outbox's binding
       // across opens: its outgoing rows and sent messages are there.
       final outboxChat = widget.dependencies.outbox.chat(widget.chatId);
-      final backend =
-          outboxChat.source ??
-          await (widget.dataSourceLoader ?? _loadDemoChat)();
+      final backend = outboxChat.source ?? await widget.dataSourceLoader();
 
       // The screen may have been popped while `load()` was in flight. The
       // `dispose()` above already ran with `_dataSource == null`, so we
@@ -1368,20 +1372,16 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         final sync? when _onAccountSync => sync.readMarkOf(widget.chatId),
         _ => null,
       };
-      final lastRead = switch (backend) {
-        final BackendChatDataSource source => _later(
-          _later(await _readMarkOf(source), account),
-          outbox.pendingReadMark,
-        ),
-        _ when _onAccountSync => switch (_later(
-          account,
-          outbox.pendingReadMark,
-        )) {
-          final mark? => outbox.rowOfReadMark(mark),
-          null => null,
-        },
+      final stored = switch (backend) {
+        final ChatReadMarkSource source => await source.openingReadMark(),
         _ => null,
       };
+      final lastRead = !_sendsReadMarks
+          ? null
+          : switch (_later(_later(stored, account), outbox.pendingReadMark)) {
+              final mark? => outbox.rowOfReadMark(mark),
+              null => null,
+            };
       final centerBands = widget.dependencies.centerBands;
       final savedCenterBand = widget.outlivesLaunch
           ? await centerBands.read(widget.chatId)
@@ -1568,26 +1568,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     HeldOpenScope.ready(context);
   }
 
-  /// The stored read mark of [source]'s chat, or null when the server cannot
-  /// be reached: a chat opened from the device's copy offline opens at its
-  /// saved reading position, without an unread separator. A chat opened from
-  /// the device's copy online (the server was slow) does not wait for it
-  /// either: it opens at its saved reading position, and the newest id read
-  /// again reports what came while away ([BackendChatDataSource.openedFromCache]).
-  static Future<int?> _readMarkOf(BackendChatDataSource source) async {
-    if (source.openedFromCache) return null;
-    try {
-      return await source.getLastReadMessageId();
-    } on Object catch (error, stackTrace) {
-      dev.log(
-        'Read mark unreachable; opening without one',
-        error: error,
-        stackTrace: stackTrace,
-      );
-      return null;
-    }
-  }
-
   static int? _later(int? a, int? b) => switch ((a, b)) {
     (final a?, final b?) => math.max(a, b),
     (final a, final b) => a ?? b,
@@ -1628,20 +1608,16 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     }
     if (baseline <= sent || _dataSource?.newestKnownId == null) return;
     if (!_readGate.value) return;
-    final (upTo, read) = switch ((_dataSource, _outboxChat)) {
-      (BackendChatDataSource(), _?) => (
-        baseline,
-        _readIncoming(sent, baseline, serverIdOf: (id) => id),
-      ),
-      (_, final chat?) when _onAccountSync => (
-        chat.binding.serverReadMarkAt(baseline),
-        _readIncoming(sent, baseline, serverIdOf: chat.binding.serverIdOf),
-      ),
-      _ => (null, const <int>{}),
-    };
-    if (upTo == null) return;
+    final chat = _outboxChat;
+    if (chat == null || !_sendsReadMarks) return;
+    final upTo = chat.binding.serverReadMarkAt(baseline);
+    final read = _readIncoming(
+      sent,
+      baseline,
+      serverIdOf: chat.binding.serverIdOf,
+    );
     _readSent = baseline;
-    _outboxChat?.markRead(upTo);
+    chat.markRead(upTo);
     widget.dependencies.accountSync?.localChanges.put(
       widget.chatId,
       ChatListLocalChange.readUpTo(upTo, read: read),
@@ -1724,11 +1700,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// the tail and the unread count all ask.
   bool _isSelfMessage(IChatMessage message) =>
       message.isFrom(widget.dependencies.backend.session.user?.id);
-
-  /// The demo chat: the bundled comments, then the media messages as the
-  /// newest.
-  static Future<ChatDataSource> _loadDemoChat() =>
-      CommentsDataSource.load(tailMedia: DemoMediaMessages.all);
 
   /// Sends [text] as one send of the chat: in slow mode the next send waits
   /// an interval, and this one is pending until it lands. [payload] is the
@@ -2769,10 +2740,10 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     ChatDeliveryKind.privateChat => _l10n.presenceLastSeenRecently,
     ChatDeliveryKind.savedMessages => null,
     ChatDeliveryKind.group => _l10n.presenceMembers(
-      DemoPresence.membersOf(widget.chatId),
+      DemoChatCounts.membersOf(widget.chatId),
     ),
     ChatDeliveryKind.channel => _l10n.chatSubscribers(
-      widget.chatId.length * 113 + 9,
+      DemoChatCounts.subscribersOf(widget.chatId),
     ),
   };
 

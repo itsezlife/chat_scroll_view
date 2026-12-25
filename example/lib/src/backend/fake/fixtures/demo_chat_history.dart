@@ -10,7 +10,7 @@ import 'package:meta/meta.dart';
 /// whole history is the user's own.
 ///
 /// The chat that opens and the row that previews it read the same history
-/// (`CommentsDataSource.demoChat`, the demo update log), so a row's top is
+/// (`ChatSeed$Comments.of`), so a row's top is
 /// the message the chat ends with.
 @immutable
 final class DemoChatHistory {

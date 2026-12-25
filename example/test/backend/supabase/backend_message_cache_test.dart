@@ -3,17 +3,19 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_client.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/message_changes_source_supabase.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/data/chat_history.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_message_cache_codec.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/backend_transport_fake.dart';
+import '../../support/test_history.dart';
 
 void main() {
   group('the backend chat over the message cache', () {
@@ -26,11 +28,8 @@ void main() {
         ..messages.addAll({for (var id = 1; id <= 70; id++) id: 'message $id'});
     });
 
-    Future<BackendChatDataSource> open() => BackendChatDataSource.connect(
-      client: server.client,
-      chatId: 1,
-      cache: cache,
-    );
+    Future<ChatHistory> open() =>
+        TestHistory.connect(server.client, cache: cache);
 
     Future<void> settle() async {
       for (var i = 0; i < 20; i++) {
@@ -72,11 +71,10 @@ void main() {
         ..send(71, 'sent while away')
         ..edit(65, 'edited while away');
       final slow = server.stall = Completer<void>();
-      final reopened = await BackendChatDataSource.connect(
-        client: server.client,
-        chatId: 1,
+      final reopened = await TestHistory.connect(
+        server.client,
         cache: cache,
-        openDeadline: const Duration(milliseconds: 20),
+        deadline: const Duration(milliseconds: 20),
       ).timeout(const Duration(seconds: 1));
       addTearDown(reopened.dispose);
 
@@ -118,7 +116,7 @@ void main() {
 
       await expectLater(
         offline.fetchRange(fromId: 0, toId: 63),
-        throwsA(isA<BackendFailure>()),
+        throwsA(isA<ChatHistoryUnreachable>()),
       );
     });
 
@@ -152,7 +150,7 @@ void main() {
     test('offline with nothing cached, the connect fails', () async {
       server.offline = true;
 
-      await expectLater(open(), throwsA(isA<BackendFailure>()));
+      await expectLater(open(), throwsA(isA<ChatHistoryUnreachable>()));
     });
 
     test('a refusal fails the connect even with a cache', () async {
@@ -162,7 +160,7 @@ void main() {
 
       server.refuse = true;
 
-      await expectLater(open(), throwsA(isA<BackendFailure>()));
+      await expectLater(open(), throwsA(isA<BackendFailure$Refused>()));
     });
 
     test('a message account sync writes reaches the open chat from the '
@@ -174,9 +172,8 @@ void main() {
       )..launched();
       addTearDown(engine.dispose);
       await settle();
-      final source = await BackendChatDataSource.connect(
-        client: server.client,
-        chatId: 1,
+      final source = await TestHistory.connect(
+        server.client,
         cache: cache,
         sync: engine,
       );
@@ -184,7 +181,7 @@ void main() {
 
       log.append([
         SyncUpdate.newMessage(
-          source.cacheId,
+          source.chat,
           const ChatMessageCacheCodec().encode(
             UserChatMessage(
               id: 71,
@@ -201,7 +198,7 @@ void main() {
 
       expect(source.newestKnownId, 71);
       expect(
-        (await cache.read(source.cacheId, 64, 127)).messages.map((m) => m.id),
+        (await cache.read(source.chat, 64, 127)).messages.map((m) => m.id),
         [71],
       );
     });
@@ -223,12 +220,8 @@ void main() {
       );
     });
 
-    Future<BackendChatDataSource> open() => BackendChatDataSource.connect(
-      client: server.client,
-      chatId: 1,
-      cache: cache,
-      catchUp: catchUp,
-    );
+    Future<ChatHistory> open() =>
+        TestHistory.connect(server.client, cache: cache, catchUp: catchUp);
 
     Future<void> settle() async {
       for (var i = 0; i < 20; i++) {

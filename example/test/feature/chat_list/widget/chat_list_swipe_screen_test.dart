@@ -89,9 +89,9 @@ void main() {
       expect(find.byType(ChatListArchiveCell), findsOneWidget);
       for (final entry in BundledAccount.chats.where((chat) => chat.archived)) {
         expect(row(entry.id), findsNothing, reason: 'in the archive');
-        expect(dependencies.accountSync!.log!.isArchived(entry.id), isTrue);
+        expect(dependencies.serverLog.isArchived(entry.id), isTrue);
       }
-      final log = dependencies.accountSync!.log!;
+      final log = dependencies.serverLog;
       expect(
         [
           for (final entry in BundledAccount.chats.where(
@@ -135,7 +135,7 @@ void main() {
         findsOneWidget,
       );
       await letServerAnswer(tester);
-      expect(dependencies.accountSync!.log!.isMuted(second), isTrue);
+      expect(dependencies.serverLog.isMuted(second), isTrue);
       await _settle(tester);
     });
 
@@ -148,7 +148,7 @@ void main() {
         findsNothing,
       );
       await letServerAnswer(tester);
-      expect(dependencies.accountSync!.log!.isPinned(second), isTrue);
+      expect(dependencies.serverLog.isPinned(second), isTrue);
       await _settle(tester);
     });
 
