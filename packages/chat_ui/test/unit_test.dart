@@ -59,8 +59,12 @@ import 'media_viewer/scanning_chat_media_history_test.dart'
     as media_viewer_scanning_chat_media_history_test;
 import 'notice/in_app_notice_test.dart' as notice_in_app_notice_test;
 import 'open/chat_preview_test.dart' as open_chat_preview_test;
+import 'open/chat_reading_position_test.dart'
+    as open_chat_reading_position_test;
 import 'open/held_open_policy_test.dart' as open_held_open_policy_test;
 import 'open/held_open_test.dart' as open_held_open_test;
+import 'open/unread_boundary_controller_test.dart'
+    as open_unread_boundary_controller_test;
 import 'presence/chat_status_subtitle_test.dart'
     as presence_chat_status_subtitle_test;
 import 'presence/presence_golden_test.dart' as presence_presence_golden_test;
@@ -181,5 +185,13 @@ void main() {
   group(
     'presence_send_action_indicator_test',
     presence_send_action_indicator_test.main,
+  );
+  group(
+    'open_unread_boundary_controller_test',
+    open_unread_boundary_controller_test.main,
+  );
+  group(
+    'open_chat_reading_position_test',
+    open_chat_reading_position_test.main,
   );
 }

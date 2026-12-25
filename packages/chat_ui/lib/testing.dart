@@ -4,4 +4,5 @@
 /// never imports them.
 library;
 
+export 'src/testing/chat_reading_position_store_fake.dart';
 export 'src/testing/fake_chat_media_history.dart';

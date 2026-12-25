@@ -58,6 +58,8 @@
 /// (`ChatMuteChoices`).
 library;
 
+// Kept out of the exports while a host still declares types of the same names:
+// src/open/chat_reading_position.dart, src/open/unread_boundary_controller.dart.
 export 'src/chat_list/chat_avatar.dart';
 export 'src/chat_list/chat_delete_dialog.dart';
 export 'src/chat_list/chat_identity_scope.dart';
