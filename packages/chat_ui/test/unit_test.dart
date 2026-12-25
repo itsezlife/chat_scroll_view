@@ -64,6 +64,7 @@ import 'media_viewer/chat_viewer_menu_test.dart'
     as media_viewer_chat_viewer_menu_test;
 import 'media_viewer/scanning_chat_media_history_test.dart'
     as media_viewer_scanning_chat_media_history_test;
+import 'message_menu/message_menu_policy_test.dart' as message_menu_policy_test;
 import 'notice/in_app_notice_test.dart' as notice_in_app_notice_test;
 import 'open/chat_preview_test.dart' as open_chat_preview_test;
 import 'open/chat_read_tracker_test.dart' as open_chat_read_tracker_test;
@@ -225,5 +226,9 @@ void main() {
   group(
     'interaction_emoji_interaction_batcher_test',
     interaction_emoji_interaction_batcher_test.main,
+  );
+  group(
+    'message_menu/message_menu_policy_test.dart',
+    message_menu_policy_test.main,
   );
 }

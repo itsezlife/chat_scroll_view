@@ -3,6 +3,16 @@ import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizat
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_action_id.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_icons.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_label.dart';
+import 'package:chat_ui/chat_ui.dart'
+    show
+        MessageMenuContent,
+        MessageMenuContent$Sticker,
+        MessageMenuEntry,
+        MessageMenuPolicy,
+        MessageMenuPolicy$Android,
+        MessageMenuPolicy$Desktop,
+        MessageMenuPolicy$IOS,
+        MessageMenuPolicy$Web;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
 

@@ -12,6 +12,7 @@ import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_packs_column.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_pointer_row.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_surface.dart';
+import 'package:chat_ui/chat_ui.dart' show MessageMenuEntry;
 import 'package:content_model/content_model.dart' show PackSource;
 import 'package:flutter/widgets.dart';
 

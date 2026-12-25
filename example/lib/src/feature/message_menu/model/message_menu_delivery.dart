@@ -1,6 +1,5 @@
-import 'package:chat_scroll_view/chat_scroll_view.dart'
-    show MessageMenuDelivery;
 import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
+import 'package:chat_ui/chat_ui.dart' show MessageMenuDelivery;
 
 /// Where a message is on its way, as the menu's policy asks it.
 extension MessageMenuDeliveryOf on MessageDelivery {

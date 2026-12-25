@@ -5,7 +5,6 @@
 /// **Seam:** [MessageEditability], over a body and over a message.
 library;
 
-import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/content/lottie_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/content/static_sticker_pack.dart';
@@ -14,6 +13,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_editability.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
+import 'package:chat_ui/chat_ui.dart' show MessageMenuDelivery;
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 

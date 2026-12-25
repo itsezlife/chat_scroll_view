@@ -26,6 +26,7 @@ import 'package:chat_scroll_view_example/src/feature/initialization/model/depend
 import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_label.dart';
+import 'package:chat_ui/chat_ui.dart' show MessageMenuPolicy;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart';

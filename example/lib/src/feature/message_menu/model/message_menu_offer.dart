@@ -1,5 +1,7 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
+import 'package:chat_ui/chat_ui.dart'
+    show MessageMenuContent, MessageMenuEntry, MessageMenuPolicy;
 import 'package:content_model/content_model.dart' show MediaItem, PackId;
 import 'package:flutter/foundation.dart';
 import 'package:message_media/message_media.dart' show MediaItemAction;

@@ -109,6 +109,7 @@ export 'src/media_viewer/chat_viewer_chrome.dart';
 export 'src/media_viewer/chat_viewer_icons.dart';
 export 'src/media_viewer/chat_viewer_menu.dart';
 export 'src/media_viewer/scanning_chat_media_history.dart';
+export 'src/message_menu/message_menu_policy.dart';
 export 'src/notice/in_app_notice_banner.dart';
 export 'src/notice/in_app_notice_controller.dart';
 export 'src/notice/in_app_notice_host.dart';

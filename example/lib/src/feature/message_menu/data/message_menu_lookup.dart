@@ -1,8 +1,8 @@
-import 'package:chat_scroll_view/chat_scroll_view.dart'
-    show ChatDataSource, MessageMenuContent;
+import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatDataSource;
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/chat_pack_targets.dart';
+import 'package:chat_ui/chat_ui.dart' show MessageMenuContent;
 import 'package:content_model/content_model.dart';
 import 'package:message_media/message_media.dart' show LinkPreviewMediaSizeRule;
 

@@ -12,6 +12,8 @@ import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_row.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_strip_enter.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
+import 'package:chat_ui/chat_ui.dart'
+    show MessageMenuContent, MessageMenuEntry, MessageMenuPolicy;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/gestures.dart';

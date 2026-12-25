@@ -11,6 +11,9 @@ environment:
   flutter: '>=3.32.0'
 
 dependencies:
+  # The rights the message menu's policy reads (MessageMenuPolicy); pure Dart.
+  chat_capabilities:
+    path: ../chat_capabilities
   # ChatDataSource and its mutations: the history the chat's media list is
   # read from (ADR 020 amendment, "UI packages converge into one").
   chat_scroll_view:

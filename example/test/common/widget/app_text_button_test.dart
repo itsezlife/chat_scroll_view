@@ -66,7 +66,9 @@ void main() {
           theme: AppTheme.material(AppTheme.palette),
           home: MediaQuery(
             data: const MediaQueryData(textScaler: TextScaler.linear(3)),
-            child: Center(child: AppTextButton(label: 'Go', onPressed: () {})),
+            child: Center(
+              child: AppTextButton(label: 'Go', onPressed: () {}),
+            ),
           ),
         ),
       ),
