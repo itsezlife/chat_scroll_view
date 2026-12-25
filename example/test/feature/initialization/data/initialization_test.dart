@@ -2,6 +2,7 @@
 /// dependencies.
 library;
 
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialize_dependencies.dart';
@@ -52,7 +53,9 @@ void main() {
 
     await tester.runAsync(
       () => $initializeApp(
-        environment: testEnvironment(),
+        environment: testEnvironment(
+          config: const AppConfig(startAt: StartDestination.chat),
+        ),
         run: ran.add,
         onSuccess: (dependencies) => made = dependencies,
       ),
@@ -60,12 +63,38 @@ void main() {
     final injected = ran.single as InheritedDependencies;
     addTearDown(injected.dependencies.dispose);
 
-    expect(injected.child, isA<ChatDemoApp>());
+    expect(
+      injected.child,
+      isA<ChatDemoApp>().having(
+        (app) => app.start,
+        'the page the config names',
+        StartDestination.chat,
+      ),
+    );
     // The first frame goes once the app is in the tree.
     expect(tester.binding.sendFramesToEngine, isFalse);
     tester.binding.scheduleFrame();
     await tester.pump();
     expect(tester.binding.sendFramesToEngine, isTrue);
     expect(made, same(injected.dependencies));
+  });
+
+  test('the app opens the messages its config names, and the backend\'s '
+      'chats over the backend', () {
+    ChatDemoApp app(AppConfig config) => ChatDemoApp.configured(config);
+
+    for (final messages in BundledMessages.values) {
+      final made = app(AppConfig(bundledMessages: messages));
+      // The comments are the screen's own source.
+      expect(
+        made.chatDataSourceLoader,
+        messages == BundledMessages.comments ? isNull : isNotNull,
+        reason: '$messages',
+      );
+      expect(made.chatDataSourceFor, isNull);
+    }
+    final backend = app(const AppConfig(backend: AppBackend.supabase));
+    expect(backend.chatDataSourceLoader, isNull);
+    expect(backend.chatDataSourceFor, isNotNull);
   });
 }

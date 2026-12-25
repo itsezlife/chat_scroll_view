@@ -1,4 +1,5 @@
 import 'package:chat_outbox/testing.dart';
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialize_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
@@ -30,8 +31,10 @@ import 'package:mpx_transfer/mpx_transfer.dart' show TransferEnvelope;
 /// [loader] replaces the bundle read (to observe it). The clipboard is a
 /// `FakeRichClipboard` unless [clipboard] is given, which a test reads back.
 ///
-/// Neither Giphy nor a local sticker corpus is on unless [giphyApiKey] (with a
-/// fake [giphyHttpClient]) or [corpus] says so: a test never sends a request,
+/// [config] is the build's configuration: one without defines unless given.
+///
+/// Neither Giphy nor a local sticker corpus is on unless [config]'s Giphy key
+/// (with a fake [giphyHttpClient]) or [corpus] says so: a test never sends a request,
 /// and never lists files a maintainer keeps on their machine.
 ///
 /// Lottie and video playback are off unless [startLottie] or [startVideo]
@@ -54,14 +57,14 @@ import 'package:mpx_transfer/mpx_transfer.dart' show TransferEnvelope;
 ///
 /// [cacheDirectory] gives the disk tiers folders (none: everything in
 /// memory), [databaseDirectory] the app database's (none: in memory),
-/// [diskCache] is their switch and [glyphCache] keeps the baked pages.
+/// [config]'s disk switch is theirs and [glyphCache] keeps the baked pages.
 InitializationEnvironment testEnvironment({
+  AppConfig config = const AppConfig(),
   KeyValueStore? storage,
   EmojiAssetLoader? loader,
   RichClipboard? clipboard,
   LottiePlaybackStarter startLottie = _noLottie,
   VideoPlaybackStarter startVideo = _noVideo,
-  String giphyApiKey = '',
   http.Client? giphyHttpClient,
   CorpusStickerPack corpus = CorpusStickerPack.none,
   IDeviceSignals? deviceSignals,
@@ -70,13 +73,13 @@ InitializationEnvironment testEnvironment({
   MediaLibrary? Function()? mediaLibrary,
   Future<String?> Function(String name)? cacheDirectory,
   Future<String?> Function()? databaseDirectory,
-  bool diskCache = true,
   GlyphCacheStore? glyphCache,
   bool accountSync = false,
   bool presence = false,
   PlatformNotificationsStarter notifications = _fakeNotifications,
   Future<void> Function()? firstFrame,
 }) => InitializationEnvironment(
+  config: config,
   accountSync: accountSync,
   presence: presence,
   // No plugin channel: a fake sink records what the model draws.
@@ -87,7 +90,6 @@ InitializationEnvironment testEnvironment({
   ownsProcess: false,
   cacheDirectory: cacheDirectory,
   databaseDirectory: databaseDirectory,
-  diskCache: diskCache,
   glyphCache: () => (cache: glyphCache, artVersion: null),
   startSaver: startSaver,
   // No test reaches the platform's open channel.
@@ -95,7 +97,6 @@ InitializationEnvironment testEnvironment({
   mediaLibrary: mediaLibrary,
   startLottie: startLottie,
   startVideo: startVideo,
-  giphyApiKey: giphyApiKey,
   giphyHttpClient: giphyHttpClient,
   corpus: corpus,
   keyValueStore: storage ?? FakeKeyValueStore(),
@@ -115,11 +116,11 @@ InitializationEnvironment testEnvironment({
 /// The app's dependencies over [testEnvironment], for host-integration
 /// tests; see there for what each part is.
 Future<Dependencies> createTestDependencies({
+  AppConfig config = const AppConfig(),
   FakeKeyValueStore? storage,
   EmojiAssetLoader? loader,
   LottiePlaybackStarter startLottie = _noLottie,
   VideoPlaybackStarter startVideo = _noVideo,
-  String giphyApiKey = '',
   http.Client? giphyHttpClient,
   CorpusStickerPack corpus = CorpusStickerPack.none,
   FakeOutboxTransfers? outboxTransfers,
@@ -129,13 +130,13 @@ Future<Dependencies> createTestDependencies({
   PlatformNotificationsStarter notifications = _fakeNotifications,
 }) => $initializeDependencies(
   environment: testEnvironment(
+    config: config,
     accountSync: accountSync,
     notifications: notifications,
     storage: storage,
     loader: loader,
     startLottie: startLottie,
     startVideo: startVideo,
-    giphyApiKey: giphyApiKey,
     giphyHttpClient: giphyHttpClient,
     corpus: corpus,
     outboxTransfers: outboxTransfers,

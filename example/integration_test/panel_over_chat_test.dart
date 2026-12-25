@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
@@ -115,6 +116,8 @@ final class _ChatHarness {
       // The platform's parts, everything in memory, and the process left as
       // the test binding set it up.
       environment: InitializationEnvironment(
+        // The build's defines, so a suite measures the arm it was built as.
+        config: AppConfig.fromEnvironment(),
         ownsProcess: false,
         cacheDirectory: null,
         glyphCache: () => (cache: null, artVersion: null),

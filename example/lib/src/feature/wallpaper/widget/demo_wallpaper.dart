@@ -22,29 +22,31 @@ abstract final class DemoWallpaper {
     careerPattern: AssetBytesLoader('assets/chat_wallpaper/career.svg'),
   };
 
-  /// Artwork per slug as [DemoConfig.wallpaperArtwork] says: [artwork], or
+  /// Artwork per slug as [choice] says: the bundled [artwork], or
   /// the pattern downloaded as gzipped SVG at run time, kept compiled in
   /// [compiled]. The download reads the bundled `career.tgv`, standing in
   /// for the server the demo does not have.
-  static Map<String, BytesLoader> artworkOf(IBytesCache compiled) =>
-      switch (DemoConfig.wallpaperArtwork) {
-        'downloaded' => {
-          careerPattern: DownloadedPattern(
-            slug: careerPattern,
-            download: () async {
-              final data = await rootBundle.load(
-                'assets/chat_wallpaper/career.tgv',
-              );
-              return data.buffer.asUint8List(
-                data.offsetInBytes,
-                data.lengthInBytes,
-              );
-            },
-            compiled: compiled,
-          ),
+  static Map<String, BytesLoader> artworkOf(
+    WallpaperArtwork choice, {
+    required IBytesCache compiled,
+  }) => switch (choice) {
+    WallpaperArtwork.downloaded => {
+      careerPattern: DownloadedPattern(
+        slug: careerPattern,
+        download: () async {
+          final data = await rootBundle.load(
+            'assets/chat_wallpaper/career.tgv',
+          );
+          return data.buffer.asUint8List(
+            data.offsetInBytes,
+            data.lengthInBytes,
+          );
         },
-        _ => artwork,
-      };
+        compiled: compiled,
+      ),
+    },
+    WallpaperArtwork.bundled => artwork,
+  };
 
   /// The four colour points of [dark].
   static const ChatWallpaper$Freeform darkFill = ChatWallpaper$Freeform(
@@ -64,20 +66,20 @@ abstract final class DemoWallpaper {
     ),
   );
 
-  /// The wallpaper [DemoConfig.wallpaper] names; `null` for none.
-  static ChatWallpaper? get configured => switch (DemoConfig.wallpaper) {
-    'none' => null,
-    'solid' => const ChatWallpaper.solid(WallpaperTokens.second),
-    'linear' => const ChatWallpaper.linear(
+  /// The wallpaper [choice] names; `null` for none.
+  static ChatWallpaper? of(WallpaperChoice choice) => switch (choice) {
+    WallpaperChoice.none => null,
+    WallpaperChoice.solid => const ChatWallpaper.solid(WallpaperTokens.second),
+    WallpaperChoice.linear => const ChatWallpaper.linear(
       WallpaperTokens.first,
       WallpaperTokens.fourth,
     ),
-    'freeform' => darkFill,
-    'softLight' => const ChatWallpaper.patterned(
+    WallpaperChoice.freeform => darkFill,
+    WallpaperChoice.softLight => const ChatWallpaper.patterned(
       darkFill,
       WallpaperPattern(careerPattern),
     ),
-    _ => dark,
+    WallpaperChoice.mask => dark,
   };
 }
 

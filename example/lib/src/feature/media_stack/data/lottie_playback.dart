@@ -27,7 +27,30 @@ final class LottiePlayback {
   /// The decoder to register for vector animation.
   final Decoder decoder;
 
-  /// The platform's [LottiePlaybackStarter]: the native library behind
+  /// The platform's [LottiePlaybackStarter] of a build: [workers] render
+  /// isolates (0 for the device's default), reporting to the lab with
+  /// [scrollLab].
+  static LottiePlaybackStarter starter({
+    required int workers,
+    required bool scrollLab,
+  }) =>
+      ({
+        required clock,
+        required memoryPressure,
+        textures,
+        cacheDirectory,
+        bytesStore,
+      }) => start(
+        clock: clock,
+        memoryPressure: memoryPressure,
+        textures: textures,
+        cacheDirectory: cacheDirectory,
+        bytesStore: bytesStore,
+        workers: workers,
+        scrollLab: scrollLab,
+      );
+
+  /// Starts the platform's decoder: the native library behind
   /// `dart:ffi` where there is one, the WebAssembly worker behind
   /// `dart:js_interop` on the web.
   ///
@@ -40,12 +63,16 @@ final class LottiePlayback {
     FrameTexturePool? textures,
     String? cacheDirectory,
     IBytesStore? bytesStore,
+    int workers = 0,
+    bool scrollLab = false,
   }) => environment_specific.$startLottiePlayback(
     clock: clock,
     memoryPressure: memoryPressure,
     textures: textures,
     cacheDirectory: cacheDirectory,
     bytesStore: bytesStore,
+    workers: workers,
+    scrollLab: scrollLab,
   );
 
   /// Starts the Lottie decoder over a pixel-returning [LottieEngine], the form

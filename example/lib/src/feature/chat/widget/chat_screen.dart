@@ -14,7 +14,6 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_document
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/presence_source_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
-import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/util/chat_copy_feedback.dart';
@@ -292,6 +291,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     chatId: widget.chatId,
     resolver: _linkPreviews,
     downloadContext: widget.kind.downloadContext,
+    resolveHistoryLinkPreviews:
+        widget.dependencies.config.resolveHistoryLinkPreviews,
     onOpenViewer: _openMediaViewer,
     onItemMenu: _openItemMenu,
     onLinkPreview: _onLinkPreview,
@@ -412,6 +413,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   late final ChatCapabilitiesHost _rights = ChatCapabilitiesHost.forRights(
     widget.rights ?? DemoChatRights.forKind(widget.kind),
     chatId: widget.chatId,
+    messageLength: widget.dependencies.config.messageLengthMax,
     bulletins: _surfaces,
   );
 
@@ -525,7 +527,9 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     widget.dependencies.accountSync?.log?.readReactions(widget.chatId);
     // The texture pool creates nothing while the list moves.
     _stopScrollReport = widget.dependencies.scrolling.followChat(_controller);
-    if (DemoConfig.scrollLab) ScrollLab.watch(_controller);
+    if (widget.dependencies.config.lab.scrollLab) {
+      ScrollLab.watch(_controller);
+    }
     _selection = ChatSelectionController(
       onInteraction: _onSelectionInteraction,
       chatId: widget.chatId,
@@ -644,7 +648,9 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         chatId: _rights.chatId,
       ),
     );
-    if (fresh && kPanelTrace) _trace = PanelTrace(input);
+    if (fresh && widget.dependencies.config.lab.panelTrace) {
+      _trace = PanelTrace(input);
+    }
     if (fresh) {
       _bulletinObstruction = input.insets.bottomPadding.map(
         (bottom) => EdgeInsets.only(bottom: bottom),
@@ -703,6 +709,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
             widget.dependencies.sentDocuments.document(id),
         documentStyle: _documentStyle,
         media: _media,
+        scrollLab: widget.dependencies.config.lab.scrollLab,
       );
     }
     // The chat's stickers and GIFs composite as texture layers: the pool is
@@ -2226,7 +2233,11 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
 
   Widget _buildChat(BuildContext context) {
     if (_errorMessage != null) {
-      return DemoBackendError(message: _errorMessage!, onRetry: _init);
+      return DemoBackendError(
+        message: _errorMessage!,
+        supabaseUrl: widget.dependencies.config.supabaseUrl,
+        onRetry: _init,
+      );
     }
     if (_loading || _dataSource == null || _search == null) {
       // A chat read from the device is ready within the grace: its wallpaper
@@ -2824,6 +2835,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
               actions: actions,
               journal: dependencies.journal,
               transport: dependencies.uploadTransport,
+              uploadServer: dependencies.config.uploadServer,
               accountSync: dependencies.accountSync,
             ),
           ),

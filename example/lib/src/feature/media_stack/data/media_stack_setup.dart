@@ -1,4 +1,3 @@
-import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/lab_media_trace.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/lottie_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/video_playback.dart';
@@ -42,10 +41,11 @@ abstract final class MediaStackSetup {
   /// anywhere, also when it arrives described as a plain image (the image
   /// codecs report it unsupported and the still's fallback draws it). The
   /// [lottie] and [video] decoders are registered when the platform could
-  /// start them.
+  /// start them, and traced for the lab with [scrollLab].
   static DecoderRegistry decoders({
     required LottiePlayback? lottie,
     required VideoPlayback? video,
+    required bool scrollLab,
   }) {
     final svg = SvgDecoder();
     final decoders = DecoderRegistry()
@@ -54,9 +54,8 @@ abstract final class MediaStackSetup {
       ..register(MediaKind.vectorImage, svg)
       ..registerFallback(MediaKind.still, svg);
     // The lab marks each decode start with whose content it is.
-    Decoder traced(Decoder decoder, MediaKind kind) => DemoConfig.scrollLab
-        ? LabMediaTrace.traceDecodes(decoder, kind)
-        : decoder;
+    Decoder traced(Decoder decoder, MediaKind kind) =>
+        scrollLab ? LabMediaTrace.traceDecodes(decoder, kind) : decoder;
     if (lottie != null) {
       decoders.register(
         MediaKind.vectorAnimation,

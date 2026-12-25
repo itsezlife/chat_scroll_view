@@ -23,7 +23,7 @@ typedef LabLeasePlaces = ({
 /// decode start, the panel's show and hide, and the texture pool around
 /// them.
 ///
-/// Wired only in a `SCROLL_LAB` build (`DemoConfig.scrollLab`): the hooks it
+/// Wired only in a `SCROLL_LAB` build (`LabConfig.scrollLab`): the hooks it
 /// fills are null otherwise, and the packages then collect nothing.
 ///
 /// Trace marks (timeline slices and instants, read with the trace):

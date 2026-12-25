@@ -10,6 +10,7 @@ library;
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatListLocalSlot, ChatListWrite;
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_action_log.dart';
@@ -101,7 +102,7 @@ void main() {
       addTearDown(dependencies.dispose);
       await tester.pumpWidget(
         dependencies.inject(
-          ChatDemoApp(start: DemoStart.chatList, softKeyboard: keyboard),
+          ChatDemoApp(start: StartDestination.chatList, softKeyboard: keyboard),
         ),
       );
       await tester.runAsync(

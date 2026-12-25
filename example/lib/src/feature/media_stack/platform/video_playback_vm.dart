@@ -16,10 +16,12 @@ Future<VideoPlayback?> $startVideoPlayback({
   required PlaybackClock clock,
   required Listenable memoryPressure,
   FrameTexturePool? textures,
+  bool scrollLab = false,
   Future<VideoEngine> Function() spawn = IsolateVideoEngine.spawn,
 }) => VideoPlayback.startPixel(
   clock: clock,
   memoryPressure: memoryPressure,
+  scrollLab: scrollLab,
   engineFactory: spawn,
   textureWriter: textures == null
       ? null
