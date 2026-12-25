@@ -77,7 +77,7 @@ final class OutboxDebugActions {
   /// Actions over [engine] (none without one: the engine actions do
   /// nothing), exiting the process through [exit]. [serverSilent] is the
   /// demo connection's switch for a server that answers nothing (see
-  /// `DemoConnection`); without one the silence action does nothing.
+  /// `AccountConnection`); without one the silence action does nothing.
   OutboxDebugActions({
     required TransferDebugHooks? engine,
     ValueNotifier<bool>? serverSilent,

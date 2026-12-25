@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
-import 'package:chat_scroll_view_example/src/feature/account/controller/connection_status.dart';
+import 'package:chat_scroll_view_example/src/feature/account/controller/account_connection.dart';
 import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart'
@@ -157,7 +157,7 @@ final class InitializationContext {
 
   /// The connection status, which the backend, the outbox and the account's
   /// sync are made over.
-  late final DemoConnection connection;
+  late final AccountConnection connection;
 
   /// The server the account is on.
   late final AccountBackend backend;

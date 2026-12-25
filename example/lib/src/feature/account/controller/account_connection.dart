@@ -43,11 +43,11 @@ import 'package:mpx/mpx.dart' show NetworkClass;
 /// catch-up is gone: the sync engine's own differences show Updating, and
 /// the link coming back ([serverReachable]) is its live feed's
 /// resubscribe.
-final class DemoConnection {
+final class AccountConnection {
   /// Follows [network], offline whatever it says while [cut] is on, the
   /// server unanswering while [serverSilent] is on, and shows the status
   /// through [grace].
-  DemoConnection({
+  AccountConnection({
     required foundation.ValueListenable<NetworkClass> network,
     required ConnectionGrace grace,
     foundation.ValueListenable<bool>? cut,

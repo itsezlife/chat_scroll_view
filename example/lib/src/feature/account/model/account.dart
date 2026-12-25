@@ -1,8 +1,8 @@
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
+import 'package:chat_scroll_view_example/src/feature/account/controller/account_connection.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_presence.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
-import 'package:chat_scroll_view_example/src/feature/account/controller/connection_status.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_repository.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
@@ -29,7 +29,7 @@ sealed class Account {
 
   /// The app's connection status (waiting for network, connecting,
   /// updating, online) and what the headers show of it.
-  final DemoConnection connection;
+  final AccountConnection connection;
 
   /// The outgoing messages of every chat: the outbox and each chat's
   /// binding ([AppOutbox.chat]).

@@ -6,9 +6,9 @@ import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/storage/database.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
+import 'package:chat_scroll_view_example/src/feature/account/controller/account_connection.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_presence.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
-import 'package:chat_scroll_view_example/src/feature/account/controller/connection_status.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/account_cache_owner.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
@@ -23,8 +23,8 @@ import 'package:mpx/mpx.dart' show NetworkClass;
 
 /// The connection of [AccountComposition.connection] and the two switches a
 /// debug panel cuts it with.
-typedef AccountConnection = ({
-  DemoConnection connection,
+typedef ConnectionParts = ({
+  AccountConnection connection,
   NetworkCut networkCut,
   foundation.ValueNotifier<bool> serverSilent,
 });
@@ -39,7 +39,7 @@ abstract final class AccountComposition {
   /// in-process server answering: the status reads connecting. [synced] says
   /// account sync runs, which shows Updating for its own differences; else
   /// the connection acts a catch-up.
-  static AccountConnection connection({
+  static ConnectionParts connection({
     required TeardownStack teardowns,
     required foundation.ValueListenable<NetworkClass> network,
     required bool synced,
@@ -50,7 +50,7 @@ abstract final class AccountComposition {
       (silent) => silent.dispose(),
     );
     final connection = teardowns.own(
-      DemoConnection(
+      AccountConnection(
         network: network,
         cut: networkCut,
         serverSilent: serverSilent,
@@ -94,7 +94,7 @@ abstract final class AccountComposition {
     required KeyValueStore storage,
     required DraftStore$Stored drafts,
     required foundation.ValueListenable<LastSeenPrivacy> lastSeen,
-    required DemoConnection connection,
+    required AccountConnection connection,
     required AppOutbox outbox,
     required foundation.ValueListenable<NetworkClass> network,
     required bool withPresence,

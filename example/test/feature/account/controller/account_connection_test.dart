@@ -1,4 +1,4 @@
-import 'package:chat_scroll_view_example/src/feature/account/controller/connection_status.dart';
+import 'package:chat_scroll_view_example/src/feature/account/controller/account_connection.dart';
 import 'package:content_model/content_model.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart';
@@ -10,7 +10,7 @@ void main() {
     fakeAsync((async) {
       final network = ValueNotifier(NetworkClass.unmetered);
       final cut = ValueNotifier(false);
-      final connection = DemoConnection(
+      final connection = AccountConnection(
         network: network,
         cut: cut,
         grace: ConnectionGrace.mobile,
@@ -50,7 +50,7 @@ void main() {
     fakeAsync((async) {
       final network = ValueNotifier(NetworkClass.unmetered);
       final cut = ValueNotifier(false);
-      final connection = DemoConnection(
+      final connection = AccountConnection(
         network: network,
         cut: cut,
         grace: ConnectionGrace.mobile,
@@ -100,7 +100,7 @@ void main() {
   test('the device losing its network mid-reconnect stops the reconnect', () {
     fakeAsync((async) {
       final network = ValueNotifier(NetworkClass.none);
-      final connection = DemoConnection(
+      final connection = AccountConnection(
         network: network,
         grace: ConnectionGrace.mobile,
       );
@@ -120,7 +120,7 @@ void main() {
     fakeAsync((async) {
       final network = ValueNotifier(NetworkClass.metered);
       final silent = ValueNotifier(false);
-      final connection = DemoConnection(
+      final connection = AccountConnection(
         network: network,
         serverSilent: silent,
         grace: ConnectionGrace.mobile,
@@ -171,7 +171,7 @@ void main() {
     fakeAsync((async) {
       final network = ValueNotifier(NetworkClass.none);
       final silent = ValueNotifier(true);
-      final connection = DemoConnection(
+      final connection = AccountConnection(
         network: network,
         serverSilent: silent,
         grace: ConnectionGrace.mobile,
@@ -191,7 +191,7 @@ void main() {
 
   test('a followed link holds the status at connecting while down', () {
     final network = ValueNotifier(NetworkClass.unmetered);
-    final connection = DemoConnection(
+    final connection = AccountConnection(
       network: network,
       grace: ConnectionGrace.mobile,
     );
