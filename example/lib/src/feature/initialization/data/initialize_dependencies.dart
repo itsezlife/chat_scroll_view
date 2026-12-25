@@ -59,8 +59,10 @@ import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_w
 import 'package:chat_scroll_view_example/src/feature/media_stack/controller/scrolling_surfaces.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/controller/system_reduced_motion.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/emoji_glyph_probe.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/data/lottie_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_setup.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_stack_setup.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/data/video_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/account_notifications.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_prompt.dart';
@@ -114,12 +116,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// throws from it to fail the run at that step. [beforeStarted] is awaited
 /// before each started work runs; a test holds or fails the work there.
 Future<Dependencies> $initializeDependencies({
-  InitializationEnvironment environment = const InitializationEnvironment(),
+  required InitializationEnvironment environment,
   void Function(int progress, String message)? onProgress,
   @visibleForTesting void Function(String step)? beforeStep,
   @visibleForTesting Future<void> Function(String work)? beforeStarted,
 }) async {
-  final dependencies = Dependencies();
+  final dependencies = Dependencies(config: environment.config);
   final context = InitializationContext(
     environment,
     beforeStarted: beforeStarted,
@@ -214,15 +216,16 @@ final Map<String, _InitializationStep> _processSteps =
       'Observe controllers': (_, _) {
         Controller.observer = const ControllerObserver();
       },
-      'Install the input hooks': (_, _) {
-        if (DemoConfig.scrollLab) ScrollLab.install();
+      'Install the input hooks': (dependencies, _) {
+        final scrollLab = dependencies.config.lab.scrollLab;
+        if (scrollLab) ScrollLab.install();
         FrameRateBoost.install();
         // In a browser a right-click opens the browser's own menu over the
         // app's (message menus, the composer's, the panel's) unless the app
         // takes it over.
         if (kIsWeb) unawaited(BrowserContextMenu.disableContextMenu());
         bindExamplePreImeBack(
-          onBack: DemoConfig.scrollLab
+          onBack: scrollLab
               ? () => PointerTape.note(TapeSystemEvent.backPreIme)
               : null,
         );
@@ -281,7 +284,7 @@ _dependencySteps = <String, _InitializationStep>{
           stackTrace,
         );
     final database = switch (environment.databaseDirectory) {
-      final directory? when environment.diskCache => Database.lazy(
+      final directory? when environment.config.diskCache => Database.lazy(
         path: switch (await directory()) {
           final folder? => '$folder/${Database.defaultName}.sqlite',
           null => null,
@@ -346,21 +349,26 @@ _dependencySteps = <String, _InitializationStep>{
       ),
     );
   },
-  // Awaited, only with CHAT_SOURCE=backend: the account sync and the backend
+  // Awaited, only over the Supabase backend: the account sync and the backend
   // chats take the client synchronously. It reads the stored session from
   // the device; refreshing it over the network runs behind, in the client.
-  'Connect the backend': (_, _) async {
-    if (DemoConfig.chatSource != 'backend') return;
-    await Supabase.initialize(
-      url: DemoConfig.supabaseUrl,
-      publishableKey: DemoConfig.supabasePublishableKey,
-    );
+  'Connect the backend': (dependencies, _) async {
+    final config = dependencies.config;
+    switch (config.backend) {
+      case AppBackend.fake:
+        return;
+      case AppBackend.supabase:
+        await Supabase.initialize(
+          url: config.supabaseUrl,
+          publishableKey: config.supabasePublishableKey,
+        );
+    }
   },
   // Awaited: the media pipeline, the decoders' frame cache, the outbox and
   // the wallpaper take the store synchronously.
   'Open the bytes store': (_, context) async {
     final environment = context.environment;
-    if (!environment.diskCache) {
+    if (!environment.config.diskCache) {
       l.i(
         'Disk caches are off (--dart-define=DISK_CACHE=false): glyph '
         'pages, Lottie frames and Giphy files are kept in memory only',
@@ -419,6 +427,8 @@ _dependencySteps = <String, _InitializationStep>{
   // through it.
   'Start the media decoders': (dependencies, context) async {
     final teardowns = context.teardowns;
+    final config = dependencies.config;
+    final scrollLab = config.lab.scrollLab;
     final memoryPressure = dependencies.memoryPressure = teardowns.own(
       SystemMemoryPressure(),
       (pressure) => pressure.dispose(),
@@ -431,11 +441,11 @@ _dependencySteps = <String, _InitializationStep>{
       ScrollingSurfaces(),
       (scrolling) => scrolling.dispose(),
     );
-    final platformTextureHost = DemoConfig.frameTextures
+    final platformTextureHost = config.frameTextures
         ? PlatformFrameTextureHost.forPlatform()
         : null;
     // The lab counts the textures made while a surface scrolls.
-    final textureHost = DemoConfig.scrollLab && platformTextureHost != null
+    final textureHost = scrollLab && platformTextureHost != null
         ? ScrollLab.textureHost = LabTextureHost(platformTextureHost, scrolling)
         : platformTextureHost;
     final textures = context.textures = switch (textureHost) {
@@ -445,7 +455,7 @@ _dependencySteps = <String, _InitializationStep>{
       ),
       null => null,
     };
-    if (DemoConfig.scrollLab) {
+    if (scrollLab) {
       ScrollLab.texturePool = textures;
       LabMediaTrace.pool = textures;
     }
@@ -453,7 +463,13 @@ _dependencySteps = <String, _InitializationStep>{
     // Each is probed by starting its engine. None (no library here)
     // leaves its content at its placeholder. Closed after the scope and
     // the pipeline: dropping their entries frees what the decoder made.
-    final lottie = context.lottiePlayback = await environment.startLottie(
+    final startLottie =
+        environment.startLottie ??
+        LottiePlayback.starter(
+          workers: config.lottieWorkers,
+          scrollLab: scrollLab,
+        );
+    final lottie = context.lottiePlayback = await startLottie(
       clock: clock,
       memoryPressure: memoryPressure,
       textures: textures,
@@ -470,7 +486,9 @@ _dependencySteps = <String, _InitializationStep>{
         what: 'the Lottie playback',
       );
     }
-    final video = context.videoPlayback = await environment.startVideo(
+    final startVideo =
+        environment.startVideo ?? VideoPlayback.starter(scrollLab: scrollLab);
+    final video = context.videoPlayback = await startVideo(
       clock: clock,
       memoryPressure: memoryPressure,
       textures: textures,
@@ -482,19 +500,27 @@ _dependencySteps = <String, _InitializationStep>{
         what: 'the video playback',
       );
     }
-    context.decoders = MediaStackSetup.decoders(lottie: lottie, video: video);
+    context.decoders = MediaStackSetup.decoders(
+      lottie: lottie,
+      video: video,
+      scrollLab: scrollLab,
+    );
   },
   // Awaited (a stored list, no network): the pipeline and the panel's
   // sources take them synchronously. Content that is not bundled: the local
   // corpus, and Giphy, only with a key.
   'Load the corpus and Giphy': (dependencies, context) async {
     final environment = context.environment;
-    dependencies.corpus = environment.corpus ?? await PacksSetup.corpus();
+    final config = dependencies.config;
+    dependencies.corpus =
+        environment.corpus ??
+        await PacksSetup.corpus(directory: config.corpusDirectory);
     final giphy = PacksSetup.giphy(
-      apiKey: environment.giphyApiKey,
+      apiKey: config.giphyApiKey,
       client: environment.giphyHttpClient,
       bytes: context.bytes,
       teardowns: context.teardowns,
+      scrollLab: config.lab.scrollLab,
     );
     dependencies.giphy = giphy?.giphy;
     context.bytesClient = giphy?.bytesClient;
@@ -570,6 +596,7 @@ _dependencySteps = <String, _InitializationStep>{
         final directory? => await directory('transfers'),
         null => null,
       },
+      uploadServer: dependencies.config.uploadServer,
     );
     dependencies
       ..outbox = outbox.outbox
@@ -608,8 +635,8 @@ _dependencySteps = <String, _InitializationStep>{
   // frame; the status shows Updating meanwhile. Account sync: the engine
   // over the app database's account cache (the
   // disposal group: rows, chat list, cursor), the chat list from the device
-  // first, and the outbox's receipts. The log is the backend's with
-  // CHAT_SOURCE=backend (its Realtime feed, the session's user), else the
+  // first, and the outbox's receipts. The log is the backend's over
+  // Supabase (its Realtime feed, the session's user), else the
   // demo server's in-process one. The app's visibility is the engine's
   // foreground and the live feed's resubscribe its reconnect. A cache
   // filled from another log is dropped first.
@@ -626,11 +653,12 @@ _dependencySteps = <String, _InitializationStep>{
     }
     final store = DriftSyncStore(dependencies.database);
     final AccountSync sync;
-    if (DemoConfig.chatSource == 'backend') {
-      sync = await _backendSync(dependencies, context, store);
-    } else {
-      dependencies.backendSync = null;
-      sync = await _demoSync(dependencies, context, store);
+    switch (dependencies.config.backend) {
+      case AppBackend.supabase:
+        sync = await _backendSync(dependencies, context, store);
+      case AppBackend.fake:
+        dependencies.backendSync = null;
+        sync = await _demoSync(dependencies, context, store);
     }
     dependencies.accountSync = sync;
     dependencies.outbox.followSync(sync.engine, sync.receipts);
@@ -819,8 +847,13 @@ _dependencySteps = <String, _InitializationStep>{
     dependencies
       ..glyphProbe = probe.probe
       ..glyphBakeObserver = probe.bakeObserver
-      ..glyphArtVersion = glyphCache.artVersion ?? probe.artVersion
-      ..glyphCache = environment.diskCache ? glyphCache.cache : null;
+      ..glyphArtVersion =
+          glyphCache.artVersion ??
+          switch (environment.config.emojiArtVersion) {
+            '' => probe.artVersion,
+            final fixed => FixedGlyphArtVersion(fixed),
+          }
+      ..glyphCache = environment.config.diskCache ? glyphCache.cache : null;
     final assets = dependencies.assets;
     final webPass = kIsWeb
         ? teardowns.own(
@@ -900,12 +933,13 @@ _dependencySteps = <String, _InitializationStep>{
       corpus: dependencies.corpus,
       giphy: dependencies.giphy,
       emojiSource: dependencies.emojiSource,
+      frameCounterGifs: dependencies.config.lab.frameCounterGifs,
     );
     final previews = teardowns.own(
       ContentPreviewController(library: dependencies.library),
       (previews) => previews.dispose(),
     );
-    if (DemoConfig.scrollLab) {
+    if (dependencies.config.lab.scrollLab) {
       // The lab's `preview_blur` switch: off, a preview's menu is over
       // the dim alone, the ceiling a blur is measured against.
       void applyBlur() =>
@@ -965,7 +999,10 @@ _dependencySteps = <String, _InitializationStep>{
     );
   },
   'Prepare the wallpaper artwork': (dependencies, context) {
-    dependencies.wallpaperArtwork = DemoWallpaper.artworkOf(context.bytes);
+    dependencies.wallpaperArtwork = DemoWallpaper.artworkOf(
+      dependencies.config.wallpaperArtwork,
+      compiled: context.bytes,
+    );
   },
   // The debug panels' actions, made once so a kill asked for outlives
   // the panel; debug builds only, like the panels.
@@ -1236,8 +1273,13 @@ Future<AccountSync> _backendSync(
   InitializationContext context,
   SyncStore store,
 ) async {
+  final config = dependencies.config;
   final client = Supabase.instance.client;
-  final supabase = SupabaseBackendTransport.demo(client);
+  final supabase = SupabaseBackendTransport.ofProject(
+    client,
+    url: config.supabaseUrl,
+    publishableKey: config.supabasePublishableKey,
+  );
   // The backend's own link on the status, read from its calls' answers: a
   // network the device reports that carries nothing reads connecting at
   // the first call it leaves unanswered, and Auth's health endpoint is
@@ -1269,7 +1311,7 @@ Future<AccountSync> _backendSync(
   await AccountCacheOwner.claim(
     dependencies.keyValueStore,
     store,
-    AccountCacheOwner('backend:${DemoConfig.supabaseUrl}', user: storedUser),
+    AccountCacheOwner('backend:${config.supabaseUrl}', user: storedUser),
   );
   final sync = context.teardowns.own<AccountSync>(
     AccountSync(
@@ -1336,7 +1378,7 @@ Future<String?> _cacheDirectory(
   InitializationEnvironment environment,
   String name,
 ) async => switch (environment.cacheDirectory) {
-  final directory? when environment.diskCache => await directory(name),
+  final directory? when environment.config.diskCache => await directory(name),
   _ => null,
 };
 

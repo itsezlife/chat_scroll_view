@@ -7,6 +7,7 @@ library;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
@@ -84,7 +85,7 @@ void main() {
     await tester.pumpWidget(
       dependencies.inject(
         ChatDemoApp(
-          start: DemoStart.chatList,
+          start: StartDestination.chatList,
           softKeyboard: keyboard,
           chatDataSourceLoader: () async => _chat(),
         ),

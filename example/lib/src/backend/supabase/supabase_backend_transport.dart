@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
-import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -39,14 +38,17 @@ final class SupabaseBackendTransport implements BackendTransport {
     http.Client? httpClient,
   }) : _http = httpClient ?? http.Client();
 
-  /// A transport over [client] of the project the launch flags name
-  /// (`SUPABASE_URL`, its publishable key).
-  factory SupabaseBackendTransport.demo(SupabaseClient client) =>
-      SupabaseBackendTransport(
-        client,
-        health: Uri.parse('${DemoConfig.supabaseUrl}/auth/v1/health'),
-        apiKey: DemoConfig.supabasePublishableKey,
-      );
+  /// A transport over [client] of the project at [url], with its
+  /// [publishableKey].
+  factory SupabaseBackendTransport.ofProject(
+    SupabaseClient client, {
+    required String url,
+    required String publishableKey,
+  }) => SupabaseBackendTransport(
+    client,
+    health: Uri.parse('$url/auth/v1/health'),
+    apiKey: publishableKey,
+  );
 
   /// The client.
   final SupabaseClient client;
