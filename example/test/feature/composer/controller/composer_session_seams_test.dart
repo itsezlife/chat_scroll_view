@@ -90,8 +90,6 @@ void main() {
         panel: app.panel,
         mentions: const _Ann(),
         clipboard: app.clipboard,
-        keyboardHeights: app.keyboardHeights,
-        dockWidths: app.dockWidths,
       ),
       view: tester.view,
       keyboard: keyboard,

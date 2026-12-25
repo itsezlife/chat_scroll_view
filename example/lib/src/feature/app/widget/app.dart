@@ -11,6 +11,7 @@ import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_surface_keyboard.dart';
 import 'package:chat_scroll_view_example/src/common/theme/app_theme.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
+import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/app/controller/chat_open_router.dart';
 import 'package:chat_scroll_view_example/src/feature/app/controller/overlay_pause_observer.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
@@ -29,6 +30,7 @@ import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_at
     show AttachPicker;
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_markdown_theme.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/widget/notification_prompt_gate.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/model/settings_groups.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page.dart';
@@ -92,6 +94,8 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
   // The container is fixed for the process.
   late final Dependencies _dependencies = Dependencies.of(context);
 
+  Account get _account => _dependencies.account;
+
   // Holds the animations still under every dialog, sheet and page opened over
   // the chat. One per app, so the navigator keeps the same observer across
   // rebuilds.
@@ -112,9 +116,9 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
   // The chat list's commands, and the unread mark a chat opened from a
   // notification takes off.
   late final ChatListActionLog _actionLog = ChatListActionLog(
-    actions: _dependencies.outbox.actions,
-    addSettledListener: _dependencies.outbox.addActionSettledListener,
-    removeSettledListener: _dependencies.outbox.removeActionSettledListener,
+    actions: _account.outbox.actions,
+    addSettledListener: _account.outbox.addActionSettledListener,
+    removeSettledListener: _account.outbox.removeActionSettledListener,
   );
 
   // A tapped notification or banner opens its chat as a row does.
@@ -126,36 +130,41 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
   );
 
   // What the chat list reads and writes; null without account sync.
-  late final ChatListDependencies? _chatList = switch (_dependencies
-      .accountSync) {
-    final account? => ChatListDependencies(
-      chatList: account.chatList,
-      localChanges: account.localChanges,
-      presence: _dependencies.presence?.chatList,
-      isSaved: _dependencies.backend.chats.isSaved,
-      archiveHidden: _dependencies.archiveHidden,
-      archiveHintShown: _dependencies.archiveHintShown,
-      archiveHelpShown: _dependencies.archiveHelpShown,
-      swipeAction: _dependencies.swipeAction,
-      unsent: ChatListUnsent(
-        statusOf: _dependencies.outbox.unsent.statusOf,
-        tops: () => _dependencies.outbox.unsent.tops,
-        wasSent: _dependencies.outbox.unsent.lastWasSent,
-        changes: _dependencies.outbox.unsent.changes,
+  late final ChatListDependencies? _chatList = switch (_account) {
+    Account$Synced(
+      :final sync,
+      :final presence,
+      :final backend,
+      :final outbox,
+      :final connection,
+    ) =>
+      ChatListDependencies(
+        chatList: sync.chatList,
+        localChanges: sync.localChanges,
+        presence: presence?.chatList,
+        isSaved: backend.chats.isSaved,
+        stores: _dependencies.chatListStores,
+        unsent: ChatListUnsent(
+          statusOf: outbox.unsent.statusOf,
+          tops: () => outbox.unsent.tops,
+          wasSent: outbox.unsent.lastWasSent,
+          changes: outbox.unsent.changes,
+        ),
+        // The chat list's commands go through the outbox's action log to
+        // the account's server; the filters and contacts go straight to
+        // it.
+        accountCommands: backend.commands,
+        actionLog: _actionLog,
+        // One peek at a time across the app, under its one blur setting:
+        // the panel's content preview and the chat preview.
+        peeks: _dependencies.panel.packs.previews,
+        // The browser asks for its permission only from a click.
+        notificationSuggestion: kIsWeb
+            ? _dependencies.notifications.access
+            : null,
+        connection: connection.status,
       ),
-      // The chat list's commands go through the outbox's action log to
-      // the account's server; the filters and contacts go straight to
-      // it.
-      accountCommands: _dependencies.backend.commands,
-      actionLog: _actionLog,
-      // One peek at a time across the app, under its one blur setting:
-      // the panel's content preview and the chat preview.
-      peeks: _dependencies.previews,
-      // The browser asks for its permission only from a click.
-      notificationSuggestion: kIsWeb ? _dependencies.notificationAccess : null,
-      connection: _dependencies.connection.status,
-    ),
-    null => null,
+    Account$Unsynced() => null,
   };
 
   @override
@@ -178,19 +187,22 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
   // Follows the requests once the account's list has chats: one made at a
   // cold start, before the device's copy is read, waits for it.
   void _followOpens() {
-    final chats = _dependencies.accountSync?.chatList;
-    if (chats == null) return;
+    final account = _account;
+    if (account is! Account$Synced) return;
+    final chats = account.sync.chatList;
     chats.removeListener(_followOpens);
     if (chats.value.isEmpty) {
       chats.addListener(_followOpens);
     } else {
-      _chatOpens.follow(_dependencies.chatOpens);
+      _chatOpens.follow(_dependencies.notifications.opens);
     }
   }
 
   @override
   void dispose() {
-    _dependencies.accountSync?.chatList.removeListener(_followOpens);
+    if (_account case Account$Synced(:final sync)) {
+      sync.chatList.removeListener(_followOpens);
+    }
     _chatOpens.dispose();
     _overlays.dispose();
     super.dispose();
@@ -216,7 +228,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
         // The chat's text, and the chat as the glass captures it.
         scales: const [1, GlassSource.captureScale],
         child: AppChrome(
-          dependencies: _dependencies,
+          dependencies: _dependencies.chrome,
           child: _inAppNotices(
             DemoWallpaperScope(
               wallpaper: DemoWallpaper.of(_dependencies.config.wallpaper),
@@ -237,10 +249,10 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
       // every chat's avatar (its row, its header, its preview, a question
       // about it) and the list's actions read it from here.
       final identified = ChatIdentityScope(
-        isSaved: _dependencies.backend.chats.isSaved,
+        isSaved: _account.backend.chats.isSaved,
         child: backed,
       );
-      return _dependencies.lab?.overlay?.call(identified) ?? identified;
+      return _dependencies.lab.overlay?.call(identified) ?? identified;
     },
     navigatorKey: _navigator,
     navigatorObservers: [_overlays, _keyboard],
@@ -249,7 +261,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
     // The first screen asks for the notification permission once it
     // shows, as the chat list does in a product (iOS and macOS once).
     home: NotificationPromptGate(
-      prompt: _dependencies.notificationPrompt,
+      prompt: _dependencies.notifications.prompt,
       child: switch ((widget.start, _chatList)) {
         // Without an account there is no list to start on.
         (StartDestination.chat, _) || (_, null) => _chat(context),
@@ -264,26 +276,20 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
 
   // What the chat list's settings show, with the pages the list links to.
   SettingsGroups _settings(ChatListSession session) => SettingsGroups(
-    messages: MessageSettingsGroup(
-      largeEmoji: _dependencies.largeEmoji,
-      largeEmojiDesktopLimit: _dependencies.largeEmojiDesktopLimit,
-      corners: _dependencies.messageCorners,
-    ),
+    messages: _dependencies.chatStores.messages,
     chatList: ChatListSettingsGroup(
-      swipeAction: _dependencies.swipeAction,
+      swipeAction: _dependencies.chatListStores.swipeAction,
       // The folders (the change folder swipe, the folders' page) and the
       // contacts, from the chat list.
       folders: session.hasFolders,
       foldersPage: () => ChatListRoutes.folders(session),
       contactsPage: () => ChatListRoutes.contacts(session),
     ),
-    lastSeen: _dependencies.lastSeen,
-    notifications: switch (_dependencies.notificationSettings) {
-      final store? => NotificationSettingsGroup(
-        store: store,
-        access: _dependencies.notificationAccess,
-      ),
-      null => null,
+    lastSeen: _account.lastSeen,
+    notifications: switch (_dependencies.notifications) {
+      NotificationsGroup$Synced(:final settings, :final access) =>
+        NotificationSettingsGroup(store: settings, access: access),
+      NotificationsGroup$Unsynced() => null,
     },
     language: _dependencies.language,
     data: DataSettingsGroup(
@@ -298,34 +304,35 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
   // The in-app notice banner above the navigator: a window-level notice of
   // no route, inside the top inset, over every page.
   Widget _inAppNotices(Widget child) => switch (_dependencies.notifications) {
-    final notifications? => InAppNoticeHost(
-      controller: notifications.banner,
-      form: notifications.policy.titleForm,
+    NotificationsGroup$Synced(:final messages) => InAppNoticeHost(
+      controller: messages.banner,
+      form: messages.policy.titleForm,
       child: child,
     ),
-    null => child,
+    NotificationsGroup$Unsynced() => child,
   };
 
-  ChatSummary? _summaryOf(CachedChatId chat) => _dependencies
-      .accountSync
-      ?.chatList
-      .value
-      .firstWhereOrNull((summary) => summary.chat == chat);
+  ChatSummary? _summaryOf(CachedChatId chat) => switch (_account) {
+    Account$Synced(:final sync) => sync.chatList.value.firstWhereOrNull(
+      (summary) => summary.chat == chat,
+    ),
+    Account$Unsynced() => null,
+  };
 
   // What opens [chat], as its row does.
   ChatListEntry? _entryOf(CachedChatId chat) => switch (_summaryOf(chat)) {
     final summary? => ChatListEntry.ofSummary(
       summary,
-      saved: _dependencies.backend.chats.isSaved(chat),
+      saved: _account.backend.chats.isSaved(chat),
     ),
     null => null,
   };
 
   // Opened, a chat marked unread is not any more.
   void _onChatOpened(CachedChatId chat) {
-    if ((_summaryOf(chat), _dependencies.accountSync) case (
+    if ((_summaryOf(chat), _account) case (
       final summary?,
-      final sync?,
+      Account$Synced(:final sync),
     )) {
       _actionLog.clearUnreadMark(summary, sync.localChanges);
     }
@@ -341,13 +348,13 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
     ChatId? chatId,
   }) => ViewerBackdropZoom(
     child: ChatScreen(
-      dependencies: _dependencies,
-      chats: widget.chats ?? _dependencies.chats,
+      dependencies: _dependencies.chat,
+      chats: widget.chats ?? _account.chats,
       softKeyboard: widget.softKeyboard,
       presentationPolicy: widget.presentationPolicy,
       kind: kind,
       title: title,
-      chatId: chatId ?? _dependencies.backend.chats.start,
+      chatId: chatId ?? _account.backend.chats.start,
       attachPicker: widget.attachPicker,
     ),
   );

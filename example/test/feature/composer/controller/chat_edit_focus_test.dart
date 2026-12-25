@@ -192,8 +192,10 @@ void main() {
           policy: _mobile,
           chatId: const ChatId('chat'),
           drafts: ComposerDrafts(
-            store: dependencies.drafts,
-            saved: await dependencies.drafts.read(const ChatId('chat')),
+            store: dependencies.chatStores.drafts,
+            saved: await dependencies.chatStores.drafts.read(
+              const ChatId('chat'),
+            ),
           ),
         );
         await _settle(tester, rig);
@@ -275,8 +277,10 @@ void main() {
           policy: _desktop,
           chatId: const ChatId('chat'),
           drafts: ComposerDrafts(
-            store: dependencies.drafts,
-            saved: await dependencies.drafts.read(const ChatId('chat')),
+            store: dependencies.chatStores.drafts,
+            saved: await dependencies.chatStores.drafts.read(
+              const ChatId('chat'),
+            ),
           ),
         );
         await _settle(tester, rig);

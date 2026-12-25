@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_stack_composition.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_pack_source.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
@@ -16,12 +18,17 @@ import 'package:chat_scroll_view_example/src/feature/packs/data/lottie_sticker_p
 import 'package:chat_scroll_view_example/src/feature/packs/data/shipped_packs_seed.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/static_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/video_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
+import 'package:content_assets/content_assets.dart' show ContentAssetScope;
 import 'package:content_model/content_model.dart';
 import 'package:emoji_data/emoji_data.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:http_bytes_cache/http_bytes_cache.dart';
 import 'package:l/l.dart';
+import 'package:panel_pages/panel_pages.dart' show ContentPreviewController;
+import 'package:panel_presentation/panel_presentation.dart'
+    show DockWidthStore, KeyboardHeightStore;
 
 /// What the panel lists: the emoji of the catalogue, the local sticker
 /// corpus, Giphy, the packs by id, and the stickers and GIF pages over the
@@ -99,12 +106,7 @@ abstract final class PacksComposition {
   /// [recents] is `shown`, a view that catches up with the store when the
   /// panel opens and when search ends, not on every pick. [loader] reads the
   /// shortcodes the pointer arrangement's tooltip shows.
-  static ({
-    DeferredRecentsStore shown,
-    EmojiCollectionSource source,
-    EmojiSearchSource search,
-  })
-  emoji({
+  static EmojiParts emoji({
     required TeardownStack teardowns,
     required EmojiCatalog catalog,
     required KeywordSource keywords,
@@ -290,7 +292,71 @@ abstract final class PacksComposition {
       gifSuggestions: giphyTrending,
     );
   }
+
+  /// What the panel lists, of what [emoji] and [panel] made ([sources]) over
+  /// the user's stores: one value, shared by every chat.
+  static PanelContent content({
+    required EmojiCatalog catalog,
+    required EmojiParts emoji,
+    required PanelSources sources,
+    required GiphyContent? giphy,
+    required ContentPreviewController previews,
+    required RecentsStore recents,
+    required ContentLibrary library,
+    required PreferenceStore preferences,
+    required KeyboardHeightStore keyboardHeights,
+    required DockWidthStore dockWidths,
+    required ContentAssetScope assets,
+    required MediaDecoders media,
+    required GlyphSupportParts glyphs,
+    required MediaTrace trace,
+  }) => PanelContent(
+    emoji: EmojiPanelContent(
+      collections: sources.emojiPageSource,
+      search: emoji.search,
+      emoji: emoji.source,
+      catalog: catalog,
+      preferences: preferences,
+      assets: assets,
+      previews: previews,
+      scrolling: media.scrolling,
+      memoryPressure: media.memoryPressure,
+      glyphCache: glyphs.cache,
+      glyphArtVersion: glyphs.artVersion,
+      glyphBakeObserver: glyphs.bakeObserver,
+    ),
+    media: MediaPanelContent(
+      giphy: giphy,
+      gifs: sources.gifPageSource,
+      gifSearch: sources.gifSearch,
+      gifSuggestions: sources.gifSuggestions,
+      stickers: sources.stickerPageSource,
+      assets: assets,
+      previews: previews,
+      trace: trace,
+    ),
+    packs: PackContent(
+      source: sources.packs,
+      library: library,
+      libraryShown: sources.libraryShown,
+      assets: assets,
+      previews: previews,
+    ),
+    recents: recents,
+    recentsShown: emoji.shown,
+    describe: sources.describe,
+    keyboardHeights: keyboardHeights,
+    dockWidths: dockWidths,
+  );
 }
+
+/// What [PacksComposition.emoji] makes: the recents as the panel shows them,
+/// the emoji collections and their search.
+typedef EmojiParts = ({
+  DeferredRecentsStore shown,
+  EmojiCollectionSource source,
+  EmojiSearchSource search,
+});
 
 /// What [PacksComposition.panel] makes for the panel's pages.
 typedef PanelSources = ({

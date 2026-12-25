@@ -3,10 +3,10 @@ import 'package:chat_scroll_view_example/src/common/l10n/chrome_strings_l10n.dar
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/theme/app_theme.dart';
+import 'package:chat_scroll_view_example/src/feature/app/model/app_chrome_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_surface_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/demo_media_loading_style.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_tokens.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -29,13 +29,13 @@ import 'package:panel_pages/panel_pages.dart';
 /// every surface a route opens (`ChatSurfaceBulletins`), so feedback shows
 /// on the surface the user is on.
 ///
-/// Needs a [MediaQuery] above it; nothing here owns [Dependencies.assets].
+/// Needs a [MediaQuery] above it; it owns none of [dependencies].
 class AppChrome extends StatefulWidget {
   /// Scopes [child] with what [dependencies] provides.
   const AppChrome({required this.dependencies, required this.child, super.key});
 
-  /// Where the asset cache comes from.
-  final Dependencies dependencies;
+  /// The asset cache and the glass switches.
+  final AppChromeDependencies dependencies;
 
   /// The app.
   final Widget child;
@@ -103,7 +103,7 @@ class _AppChromeState extends State<AppChrome> {
                 ? GlassQuality.fullLiquid
                 : GlassQuality.frosted,
             liteMode:
-                widget.dependencies.config.glassLite ||
+                widget.dependencies.glassLite ||
                 !widget.dependencies.tuning.glass.value,
             child: child!,
           ),

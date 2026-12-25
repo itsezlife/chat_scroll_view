@@ -59,10 +59,10 @@ void main() {
     site = ChatListPreview(
       peeks: peeks,
       chat: (context, chat) => ChatScreen(
-        dependencies: dependencies,
+        dependencies: dependencies.chat,
         chatId: const ChatId('chat'),
         chats: ChatRepository$Lab(
-          dependencies,
+          dependencies.chat,
           source: () async => GeneratedChatDataSource(messageCount: 120),
         ),
         softKeyboard: keyboard,
@@ -79,7 +79,7 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) => AppChrome(
-            dependencies: dependencies,
+            dependencies: dependencies.chrome,
             child: MessageMarkdownTheme(child: DemoChatTheme(child: child!)),
           ),
           home: Builder(

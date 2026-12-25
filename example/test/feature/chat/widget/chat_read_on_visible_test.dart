@@ -37,7 +37,7 @@ void main() {
 
   late Dependencies dependencies;
 
-  AccountSync sync() => dependencies.accountSync!;
+  AccountSync sync() => dependencies.accountSync;
 
   // The chat's summary as the list shows it: the server's, the user's
   // changes not confirmed yet over it.

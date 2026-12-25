@@ -55,7 +55,10 @@ void main() {
         dependencies.inject(
           ChatDemoApp(
             softKeyboard: keyboard,
-            chats: ChatRepository$Lab(dependencies, source: () async => source),
+            chats: ChatRepository$Lab(
+              dependencies.chat,
+              source: () async => source,
+            ),
           ),
         ),
       );

@@ -8,15 +8,16 @@ import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_poli
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_viewer_stage.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/pasted_media_sheet.dart';
+import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_view.dart'
     show JournalFilter;
 import 'package:chat_scroll_view_example/src/feature/diagnostics/widget/diagnostics_page.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_save_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/widget/save_progress_dialog.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/link_actions_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/widget/source_lost_prompt.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/widget/chat_confirm_box.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/widget/chat_pack_sheets.dart';
 import 'package:chat_ui/chat_ui.dart';
@@ -43,18 +44,22 @@ import 'package:panel_pages/panel_pages.dart' show PackEditRequest;
 /// at, wherever it stands by then (a preview's card, or the chat's route).
 final class ChatSurfaces$Screen implements ChatSurfaces {
   /// The surfaces at [context], which answers null once the chat has left
-  /// the screen; [l10n] still answers then.
+  /// the screen; [l10n] still answers then. The pack sheets show [packs], the
+  /// Logs [journal].
   ChatSurfaces$Screen({
     required BuildContext? Function() context,
     required AppLocalizations Function() l10n,
-    required Dependencies dependencies,
+    required PackContent packs,
+    required DiagnosticsJournal journal,
   }) : _context = context,
        _l10n = l10n,
-       _dependencies = dependencies;
+       _packs = packs,
+       _journal = journal;
 
   final BuildContext? Function() _context;
   final AppLocalizations Function() _l10n;
-  final Dependencies _dependencies;
+  final PackContent _packs;
+  final DiagnosticsJournal _journal;
 
   @override
   AppLocalizations get l10n => _l10n();
@@ -146,7 +151,7 @@ final class ChatSurfaces$Screen implements ChatSurfaces {
         context,
         () => ChatPackSheets.open(
           context,
-          content: _dependencies.panel.packs,
+          content: _packs,
           bulletins: bulletins,
           pack: pack,
           kind: kind,
@@ -170,7 +175,7 @@ final class ChatSurfaces$Screen implements ChatSurfaces {
         context,
         () => ChatPackSheets.openEmojiPacks(
           context,
-          content: _dependencies.panel.packs,
+          content: _packs,
           bulletins: bulletins,
           packs: packs,
           onPick: onPick,
@@ -244,7 +249,7 @@ final class ChatSurfaces$Screen implements ChatSurfaces {
         AppNavigator.push(
           context,
           JournalPage.route(
-            journal: _dependencies.journal,
+            journal: _journal,
             filter: filter,
             capabilities: capabilities,
           ),

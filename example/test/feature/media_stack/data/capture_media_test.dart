@@ -103,7 +103,7 @@ void main() {
       () => Directory.systemTemp.createTemp('capture-viewer'),
     ))!;
     addTearDown(() => directory.deleteSync(recursive: true));
-    final key = dependencies.captureCache.mintKey();
+    final key = dependencies.chat.attach.captures.mintKey();
     await tester.runAsync(() async {
       final recorder = ui.PictureRecorder();
       Canvas(recorder).drawRect(
@@ -115,7 +115,7 @@ void main() {
       image.dispose();
       final file = File('${directory.path}/shot.png');
       await file.writeAsBytes(png!.buffer.asUint8List());
-      await dependencies.captureCache.put(
+      await dependencies.chat.attach.captures.put(
         key,
         CaptureOutput(
           path: file.path,

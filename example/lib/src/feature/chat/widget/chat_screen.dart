@@ -11,11 +11,13 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
+import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_search_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_session.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_viewport_insets.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_repository.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/demo_chat_counts.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/unread_boundary_sender_run_layout.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_back_surfaces_screen.dart';
@@ -33,11 +35,11 @@ import 'package:chat_scroll_view_example/src/feature/chat/widget/unread_separato
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_bottom_chrome.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_save_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/body_prefill.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/row_entrance.dart';
+import 'package:chat_scroll_view_example/src/feature/settings/model/settings_groups.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page.dart';
 import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/demo_wallpaper.dart';
 import 'package:chat_ui/chat_ui.dart';
@@ -83,7 +85,7 @@ class ChatScreen extends StatelessWidget {
   final AttachPicker? attachPicker;
 
   /// The app's long-lived dependencies; the screen disposes none of them.
-  final Dependencies dependencies;
+  final ChatDependencies dependencies;
 
   /// Opens the chat, by [chatId].
   final ChatRepository chats;
@@ -126,7 +128,7 @@ class ChatScreen extends StatelessWidget {
     ),
     failedBuilder: (context, error, retry) => ChatOpenFailedPage(
       error: error,
-      hints: dependencies.lab?.debugTools?.openFailure(error),
+      hints: dependencies.lab.debugTools?.openFailure(error),
       onRetry: retry,
     ),
     child: _ChatLayout(
@@ -147,7 +149,7 @@ class _ChatLayout extends StatefulWidget {
     required this.softKeyboard,
   });
 
-  final Dependencies dependencies;
+  final ChatDependencies dependencies;
   final ChatDeliveryKind kind;
   final String? title;
   final SoftKeyboardPort softKeyboard;
@@ -331,7 +333,7 @@ class _ChatLayoutState extends State<_ChatLayout> {
       },
       // The user's message corners (the settings), as they move.
       child: ValueListenableBuilder<int>(
-        valueListenable: widget.dependencies.messageCorners.value,
+        valueListenable: widget.dependencies.stores.messages.corners.value,
         builder: (context, corners, child) => ChatScrollTheme(
           data: chatScrollTheme.copyWith(
             message: (messageTheme ?? ChatMessageThemeData.fallback).copyWith(
@@ -687,7 +689,7 @@ class _ChatLayoutState extends State<_ChatLayout> {
                     title: _title,
                     subtitle: _headerSubtitle,
                     subtitleBuilder: _presenceSubtitle(),
-                    status: widget.dependencies.connection.status,
+                    status: widget.dependencies.account.connection.status,
                     chat: _session.chat.chatId,
                   )
                 : ChatHeader(
@@ -695,7 +697,7 @@ class _ChatLayoutState extends State<_ChatLayout> {
                     title: _title,
                     subtitle: _headerSubtitle,
                     subtitleBuilder: _presenceSubtitle(),
-                    status: widget.dependencies.connection.status,
+                    status: widget.dependencies.account.connection.status,
                     chat: _session.chat.chatId,
                     onBack: _headerBack,
                     // A chat that was a preview is pushed over the list once
@@ -750,7 +752,9 @@ class _ChatLayoutState extends State<_ChatLayout> {
   /// The header's subtitle over the account's presence: a send action, the
   /// peer's status, the group's members online; null without presence.
   Widget Function(TextStyle style)? _presenceSubtitle() {
-    final presence = widget.dependencies.presence;
+    final account = widget.dependencies.account;
+    if (account is! Account$Synced) return null;
+    final presence = account.presence;
     if (presence == null) return null;
     final chat = _session.chat.chatId;
     final kind = switch (widget.kind) {
@@ -771,7 +775,7 @@ class _ChatLayoutState extends State<_ChatLayout> {
         ChatDeliveryKind.privateChat => null,
         _ => _headerSubtitle,
       },
-      connection: widget.dependencies.connection.status,
+      connection: account.connection.status,
       motion: AppPlatformPolicy.current().statusLineMotion,
       style: style,
     );
@@ -795,13 +799,13 @@ class _ChatLayoutState extends State<_ChatLayout> {
         onSelected: () => unawaited(
           AppNavigator.push(
             context,
-            SettingsPage.route(
-              lastSeen: dependencies.lastSeen,
-              largeEmoji: dependencies.largeEmoji,
-              largeEmojiDesktopLimit: dependencies.largeEmojiDesktopLimit,
-              messageCorners: dependencies.messageCorners,
-              clipboard: dependencies.clipboard,
-              journal: dependencies.journal,
+            SettingsPage.routeOf(
+              SettingsGroups(
+                messages: dependencies.stores.messages,
+                lastSeen: dependencies.account.lastSeen,
+                data: DataSettingsGroup(journal: dependencies.journal),
+                clipboard: dependencies.composer.clipboard,
+              ),
             ),
           ),
         ),

@@ -14,7 +14,6 @@ import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_selection_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_view.dart'
     show JournalFilter;
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/data/message_menu_lookup.dart';
@@ -22,6 +21,7 @@ import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart'
     show DescribeContent;
 import 'package:chat_scroll_view_example/src/feature/packs/data/chat_pack_targets.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
 import 'package:content_model/content_model.dart'
     show
         ChatCorrelation,
@@ -38,12 +38,13 @@ import 'package:message_media/message_media.dart';
 /// message and the actions on the selected ones, what a tap in a body means,
 /// and what each command came to, shown and carried out here ([carryOut]).
 final class ChatSession$Commands {
-  /// The commands [actions] over the groups they show in. [offersLogs] is
-  /// whether the menu of one message opens its Logs.
+  /// The commands [actions] over the groups they show in. The menu
+  /// reads [panel]'s packs; [offersLogs] is whether that of one message opens
+  /// its Logs.
   ChatSession$Commands(
     TeardownStack teardowns, {
     required OpenedChat chat,
-    required Dependencies dependencies,
+    required PanelContent panel,
     required ChatActions actions,
     required ChatSession$Feedback feedback,
     required ChatSession$Rights rights,
@@ -53,7 +54,7 @@ final class ChatSession$Commands {
     required ChatSurfaces surfaces,
     required bool offersLogs,
   }) : _chat = chat,
-       _describe = dependencies.describe,
+       _describe = panel.describe,
        _actions = actions,
        _feedback = feedback,
        _rights = rights,
@@ -63,8 +64,8 @@ final class ChatSession$Commands {
        _surfaces = surfaces {
     final lookup = MessageMenuLookup(
       chat.source,
-      describe: dependencies.describe,
-      library: dependencies.library,
+      describe: panel.describe,
+      library: panel.packs.library,
     );
     menu = MessageMenu(
       dataSource: chat.source,
@@ -74,7 +75,7 @@ final class ChatSession$Commands {
       lookup: lookup,
       emojiPacks: MessageEmojiPacks(
         of: lookup.emojiPacksOf,
-        source: dependencies.packs,
+        source: panel.packs.source,
       ),
       onLogs: offersLogs ? _openLogs : null,
     );

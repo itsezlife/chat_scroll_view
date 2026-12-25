@@ -57,16 +57,16 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) => AppChrome(
-            dependencies: dependencies,
+            dependencies: dependencies.chrome,
             child: MessageMarkdownTheme(child: DemoChatTheme(child: child!)),
           ),
           home: ChatPreviewScope(
             controller: preview,
             child: ChatScreen(
-              dependencies: dependencies,
+              dependencies: dependencies.chat,
               chatId: const ChatId('chat'),
               chats: ChatRepository$Lab(
-                dependencies,
+                dependencies.chat,
                 source: () async => source,
               ),
               softKeyboard: keyboard,
@@ -83,8 +83,7 @@ void main() {
 
   // The chat being read: the one no notice shows for.
   bool isRead() =>
-      dependencies.notifications!.visibleChat.value.value ==
-      const ChatId('chat');
+      dependencies.notices.visibleChat.value.value == const ChatId('chat');
 
   testWidgets('in preview: no composer, no fade, the preview header, the '
       'page-down kept, nothing read; its first frame opens the card', (

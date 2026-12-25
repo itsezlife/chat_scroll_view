@@ -1,30 +1,46 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
+import 'package:chat_scroll_view_example/src/feature/account/controller/connection_status.dart';
+import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart'
+    show DeviceLibrary;
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_stack_composition.dart'
-    show MediaDecoders;
+    show GlyphSupportParts, MediaDecoders;
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/app_transfers.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/sent_files.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/shipped_packs_seed.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/giphy_content.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/packs_composition.dart'
+    show EmojiParts;
 import 'package:content_model/content_model.dart'
-    show ChatDiagnostics, ChatEventCategory, ChatEventLevel, DiagnosticOp;
+    show
+        ChatDiagnostics,
+        ChatEventCategory,
+        ChatEventLevel,
+        DiagnosticOp,
+        KeywordSource;
 import 'package:emoji_catalog_pack/emoji_catalog_pack.dart'
     show EmojiCatalogStructure;
-import 'package:emoji_data/emoji_data.dart' show EmojiCatalogLoader;
+import 'package:emoji_data/emoji_data.dart'
+    show EmojiCatalog, EmojiCatalogLoader;
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:http_bytes_cache/http_bytes_cache.dart';
 import 'package:l/l.dart';
 import 'package:mpx/mpx.dart' show IDeviceSignals;
 import 'package:mpx_core/mpx_core.dart' hide DiagnosticOp;
-import 'package:mpx_transfer/mpx_transfer.dart' show TransferEnvelope;
+import 'package:mpx_transfer/mpx_transfer.dart'
+    show TransferEnvelope, Transfers;
 
 /// Transient objects used only while composing `Dependencies`.
 ///
-/// What a later step needs from an earlier one but the running app does not
-/// read: they stay here and never become fields of the container. The
+/// What a later step needs from an earlier one before it has its place in the
+/// container's groups, or the running app does not read at all. The
 /// [teardowns] are the exception that outlives the run: on success they
 /// become what `Dependencies.dispose` frees, on a failure the run unwinds
 /// them before it rethrows.
@@ -106,12 +122,18 @@ final class InitializationContext {
   /// captures and the wallpaper's downloaded artwork read it.
   late final IBytesStore bytes;
 
-  /// The demo server's chats and which shipped packs were installed, loaded
-  /// with the stores and read by the outbox and the packs.
+  /// The app's stores, loaded; the steps group them by owner.
+  late final LoadedStores stores;
+
+  /// The demo server's chats, loaded with the stores and read by the outbox.
   late final DemoChatServer chatServer;
 
-  /// See [chatServer].
-  late final ShippedPacksSeed packSeed;
+  /// The local corpus of Lottie stickers; [CorpusStickerPack.none] when the
+  /// build has none.
+  late final CorpusStickerPack corpus;
+
+  /// The Giphy clips this session lists and plays, or null without a key.
+  late final GiphyContent? giphy;
 
   /// The decoders by kind, for the pipeline, and what they share with the
   /// asset cache. The clock among it is the host's rather than the scope's:
@@ -128,6 +150,24 @@ final class InitializationContext {
 
   /// The app's visibility, which the pause policies and the engine read.
   late final WidgetsPlaybackLifecycleSource lifecycle;
+
+  /// The device photo library and the players its videos, the camera's
+  /// captures and the chat's clips play on; made on the first read.
+  late final DeviceLibrary deviceLibrary;
+
+  /// The connection status, which the backend, the outbox and the account's
+  /// sync are made over.
+  late final DemoConnection connection;
+
+  /// The server the account is on.
+  late final AccountBackend backend;
+
+  /// The outgoing messages, made before the account they are of.
+  late final AppOutbox outbox;
+
+  /// The transfer engine the outbox's jobs run in; null when the environment
+  /// gave the outbox a fake.
+  late final Transfers? transfers;
 
   /// The user's outgoing media and the asset pipeline over every source.
   late final OutgoingMedia outgoingMedia;
@@ -150,6 +190,20 @@ final class InitializationContext {
   /// Whether the fonts that draw emoji as text are there; set once the
   /// glyph probe's wait ends.
   late final ValueNotifier<bool> glyphFontsReady;
+
+  /// The glyph probe, its observer of the bake and where baked pages are
+  /// kept.
+  late final GlyphSupportParts glyphs;
+
+  /// The emoji structure and the shipped keyword packs.
+  late final EmojiCatalog catalog;
+
+  /// See [catalog].
+  late final KeywordSource keywords;
+
+  /// The emoji collections, their search and the recents as the panel shows
+  /// them.
+  late final EmojiParts emoji;
 
   /// Reads the emoji catalogue's structure, keywords and shortcodes.
   late final EmojiCatalogLoader emojiLoader;

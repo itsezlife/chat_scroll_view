@@ -86,8 +86,8 @@ final class _Rig {
     addTearDown(caption.dispose);
     final dock = ChatCaptionDock(
       emoji: dependencies.panel.emoji,
-      recents: dependencies.recents,
-      keyboardHeights: dependencies.keyboardHeights,
+      recents: dependencies.panel.recents,
+      keyboardHeights: dependencies.panel.keyboardHeights,
       view: tester.view,
       caption: caption,
       keyboard: keyboard,
@@ -101,7 +101,7 @@ final class _Rig {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) =>
-            AppChrome(dependencies: dependencies, child: child!),
+            AppChrome(dependencies: dependencies.chrome, child: child!),
         home: Builder(
           builder: (context) => Stack(
             children: [

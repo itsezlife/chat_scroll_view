@@ -47,7 +47,7 @@ final class RealChatHost implements PerfHost {
         ChatDemoApp(
           softKeyboard: softKeyboard ?? const PlatformSoftKeyboard(),
           chats: ChatRepository$Lab(
-            dependencies,
+            dependencies.chat,
             source: () async => GeneratedChatDataSource(messageCount: history),
           ),
         ),

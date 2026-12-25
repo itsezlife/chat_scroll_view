@@ -44,19 +44,19 @@ void main() {
   group('a setting an earlier version stored', () {
     test('large emoji', () async {
       await stored('chat_settings', 'large_emoji', 'off');
-      expect((await load()).largeEmoji.value.value, isFalse);
+      expect((await load()).messages.largeEmoji.value.value, isFalse);
       await stored('chat_settings', 'large_emoji', 'on');
-      expect((await load()).largeEmoji.value.value, isTrue);
+      expect((await load()).messages.largeEmoji.value.value, isTrue);
     });
 
     test("large emoji's desktop cap", () async {
       await stored('chat_settings', 'large_emoji_desktop_limit', '7');
-      expect((await load()).largeEmojiDesktopLimit.value.value, 7);
+      expect((await load()).messages.largeEmojiDesktopLimit.value.value, 7);
     });
 
     test('message corners', () async {
       await stored('chat_settings', 'message_corners', '6');
-      expect((await load()).messageCorners.value.value, 6);
+      expect((await load()).messages.corners.value.value, 6);
     });
 
     test('swipe action', () async {
@@ -70,7 +70,7 @@ void main() {
         ('changeFolder', ChatSwipeAction.changeFolder),
       ]) {
         await stored('chat_list_settings', 'swipe_action', text);
-        expect((await load()).swipeAction.value.value, action);
+        expect((await load()).chatList.swipeAction.value.value, action);
       }
     });
 
@@ -88,18 +88,18 @@ void main() {
 
     test('archive hidden', () async {
       await stored('chat_list_settings', 'archive_hidden', 'hidden');
-      expect((await load()).archiveHidden.value.value, isTrue);
+      expect((await load()).chatList.archiveHidden.value.value, isTrue);
       await stored('chat_list_settings', 'archive_hidden', 'pinned');
-      expect((await load()).archiveHidden.value.value, isFalse);
+      expect((await load()).chatList.archiveHidden.value.value, isFalse);
     });
 
     test('the archive hints, each on its own', () async {
       await stored('chat_list_settings', 'archive_hint_shown', 'shown');
       final first = await load();
-      expect(first.archiveHintShown.value.value, isTrue);
-      expect(first.archiveHelpShown.value.value, isFalse);
+      expect(first.chatList.archiveHintShown.value.value, isTrue);
+      expect(first.chatList.archiveHelpShown.value.value, isFalse);
       await stored('chat_list_settings', 'archive_help_shown', 'shown');
-      expect((await load()).archiveHelpShown.value.value, isTrue);
+      expect((await load()).chatList.archiveHelpShown.value.value, isTrue);
     });
 
     test('last seen privacy', () async {

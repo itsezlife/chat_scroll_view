@@ -68,8 +68,8 @@ void main() {
       ),
     ))!;
     addTearDown(dependencies.dispose);
-    if (!folders) {
-      dependencies.accountSync?.localChanges.putFilters(ChatFilters.empty);
+    if (!folders && start == StartDestination.chatList) {
+      dependencies.accountSync.localChanges.putFilters(ChatFilters.empty);
     }
     await tester.pumpWidget(
       dependencies.inject(
@@ -77,7 +77,7 @@ void main() {
           start: start,
           softKeyboard: keyboard,
           chats: ChatRepository$Lab(
-            dependencies,
+            dependencies.chat,
             source: () async => GeneratedChatDataSource(messageCount: 60),
           ),
         ),
@@ -163,7 +163,7 @@ void main() {
     expect(panel.chatId, 'chat');
     expect(
       panel.actions,
-      same((dependencies.lab!.debugTools! as DebugTools$Lab).outboxActions),
+      same((dependencies.lab.debugTools! as DebugTools$Lab).outboxActions),
     );
   });
 
@@ -210,7 +210,7 @@ void main() {
     );
     await tester.drag(slider, const Offset(-2000, 0));
     await settle(tester);
-    expect(dependencies.messageCorners.value.value, 0);
+    expect(dependencies.chatStores.messages.corners.value.value, 0);
     final stored = await tester.runAsync(
       () => storage.read('chat_settings', 'message_corners'),
     );
@@ -235,14 +235,14 @@ void main() {
       tester,
       start: StartDestination.chatList,
     );
-    expect(dependencies.largeEmoji.value.value, isTrue);
+    expect(dependencies.chatStores.messages.largeEmoji.value.value, isTrue);
 
     await tester.tap(find.byKey(ChatListScreen.settingsKey));
     await settle(tester);
     await tester.tap(find.byKey(SettingsPage.largeEmojiKey));
     await settle(tester);
 
-    expect(dependencies.largeEmoji.value.value, isFalse);
+    expect(dependencies.chatStores.messages.largeEmoji.value.value, isFalse);
   });
 
   testWidgets('a burst of taps on the settings button opens one page', (

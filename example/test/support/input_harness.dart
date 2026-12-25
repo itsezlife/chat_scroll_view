@@ -183,7 +183,7 @@ final class InputRig {
         debugShowCheckedModeBanner: false,
         navigatorObservers: navigatorObservers,
         builder: (context, child) =>
-            AppChrome(dependencies: dependencies, child: child!),
+            AppChrome(dependencies: dependencies.chrome, child: child!),
         home: _Screen(
           rig: rig,
           policy: policy,
@@ -287,7 +287,9 @@ final class _RigActions extends ChatActions$Fake {
 
   @override
   ChatActionOutcome editLibrary(LibraryEdit edit) => ChatActionOutcome.done(
-    ChatActionNotice.libraryEdited(rig.dependencies.libraryShown.apply(edit)),
+    ChatActionNotice.libraryEdited(
+      rig.dependencies.panel.packs.libraryShown.apply(edit),
+    ),
   );
 
   @override
@@ -343,7 +345,7 @@ class _ScreenState extends State<_Screen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final input = _input ??= _rig.set = ComposerSession(
-      dependencies: _rig.dependencies.composer,
+      dependencies: _rig.dependencies.chat.composer,
       view: View.of(context),
       actions: _RigActions(_rig),
       surfaces: _RigSurfaces(_rig),

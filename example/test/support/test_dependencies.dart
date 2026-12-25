@@ -3,13 +3,18 @@ import 'package:chat_scroll_view_example/src/backend/fake/account_backend_fake.d
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
+import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialize_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/lottie_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/video_playback.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/account_notifications.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/data/notification_settings_store.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/platform_notifications.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
 import 'package:content_model/content_model.dart'
     show KeyValueStore, NoticeStrings, NotificationPolicy, RichClipboard;
@@ -192,8 +197,21 @@ Future<VideoPlayback?> _noVideo({
   FrameTexturePool? textures,
 }) async => null;
 
-/// The in-process server behind a test's [Dependencies].
+/// What a test over the in-process server and a synced account reads of its
+/// [Dependencies].
 extension TestServer on Dependencies {
   /// The account's update log, which a test posts to as the server would.
-  DemoUpdateLog get serverLog => (backend as AccountBackend$Fake).log;
+  DemoUpdateLog get serverLog => (account.backend as AccountBackend$Fake).log;
+
+  /// The account's sync; the test asked for one (`accountSync: true`).
+  AccountSync get accountSync => (account as Account$Synced).sync;
+
+  /// The notices of the synced account's messages.
+  AccountNotifications get notices => _notices.messages;
+
+  /// The notification settings of the synced account.
+  NotificationSettingsStore get notificationSettings => _notices.settings;
+
+  NotificationsGroup$Synced get _notices =>
+      notifications as NotificationsGroup$Synced;
 }

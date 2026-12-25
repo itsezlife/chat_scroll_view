@@ -75,14 +75,13 @@ void main() {
     dependencies = await createTestDependencies();
     final source = GeneratedChatDataSource(messageCount: 50);
     opened = await ChatRepository$Lab(
-      dependencies,
+      dependencies.chat,
       source: () async => source,
     ).open(_chat);
     keyboard = FakeSoftKeyboard();
     reader = ChatReader(
       chatId: _chat,
-      self: () => dependencies.backend.session.user,
-      accountSync: dependencies.accountSync,
+      account: dependencies.account,
       notifications: dependencies.notifications,
     );
     groups = _Groups();
@@ -109,7 +108,7 @@ void main() {
     ChatOpenMissed missed = const ChatOpenMissed(),
     bool previewing = false,
   }) => ChatSession(
-    dependencies: dependencies,
+    dependencies: dependencies.chat,
     chat: opened,
     missed: missed,
     kind: ChatDeliveryKind.standard,

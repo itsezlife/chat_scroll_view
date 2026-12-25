@@ -65,7 +65,7 @@ final class PanelHarness {
         keyValueStore: FakeKeyValueStore(),
       ),
     );
-    await dependencies.keyboardHeights.record(
+    await dependencies.panel.keyboardHeights.record(
       PanelOrientation.portrait,
       panelHeight,
     );
@@ -78,7 +78,7 @@ final class PanelHarness {
     final frames = SchedulerBakeFrameSource(view: view);
     final keyboard = KeyboardReplacementStrategy(
       ime: ime,
-      heights: dependencies.keyboardHeights,
+      heights: dependencies.panel.keyboardHeights,
       window: window,
     );
     late final PanelPresentationController presentation;
@@ -92,7 +92,7 @@ final class PanelHarness {
               !keyboard.keyboardIsUp,
         ),
       ],
-      preferences: dependencies.preferences,
+      preferences: dependencies.panel.emoji.preferences,
     );
     presentation = PanelPresentationController(
       shell: shell,
@@ -115,7 +115,7 @@ final class PanelHarness {
           ),
         ),
         builder: (context, child) =>
-            AppChrome(dependencies: dependencies, child: child!),
+            AppChrome(dependencies: dependencies.chrome, child: child!),
         home: Scaffold(
           body: Align(
             alignment: Alignment.bottomCenter,

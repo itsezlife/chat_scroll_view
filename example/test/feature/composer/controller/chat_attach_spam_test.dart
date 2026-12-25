@@ -68,7 +68,7 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) =>
-            AppChrome(dependencies: dependencies, child: child!),
+            AppChrome(dependencies: dependencies.chrome, child: child!),
         home: Scaffold(
           body: Builder(
             builder: (context) {
@@ -80,7 +80,7 @@ void main() {
       ),
     );
     final attach = ChatAttach(
-      dependencies: dependencies.attach,
+      dependencies: dependencies.chat.attach,
       composer: composer,
       l10n: () => TestL10n.en,
       bulletins: BulletinSurfaces()..register(bulletins),

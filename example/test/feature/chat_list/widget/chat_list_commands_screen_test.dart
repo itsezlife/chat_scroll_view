@@ -275,11 +275,11 @@ void main() {
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             builder: (context, child) =>
-                AppChrome(dependencies: dependencies, child: child!),
+                AppChrome(dependencies: dependencies.chrome, child: child!),
             home: ChatListScreen(
               chat: (_, _) => const SizedBox(),
               dependencies: await ChatListRig.dependenciesOver(
-                chatList: dependencies.accountSync!.chatList,
+                chatList: dependencies.accountSync.chatList,
                 unsent: ChatListUnsent(
                   statusOf: (id) => tops.value.containsKey(id)
                       ? const OutgoingStatus.publishing()

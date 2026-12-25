@@ -130,7 +130,7 @@ final class _ChatHarness {
       dependencies.inject(
         ChatDemoApp(
           chats: ChatRepository$Lab(
-            dependencies,
+            dependencies.chat,
             source: () async =>
                 GeneratedChatDataSource(messageCount: _messageCount),
           ),

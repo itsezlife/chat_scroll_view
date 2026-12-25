@@ -12,6 +12,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/debug_tools.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/model/app_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/debug_tools_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/scroll_lab.dart';
@@ -45,7 +46,7 @@ void main() {
       strings: () => ChatDenialStrings.of(TestL10n.en),
     );
     addTearDown(rights.dispose);
-    return dependencies.lab!.debugTools!.ofChat(
+    return dependencies.lab.debugTools!.ofChat(
       ChatDebugSubject(chatId: chatId, rights: rights),
     );
   }
@@ -56,17 +57,17 @@ void main() {
 
   test('every switch off makes no lab', () async {
     final dependencies = await start(const LabConfig(debugTools: false));
-    expect(dependencies.lab, isNull);
+    expect(dependencies.lab, same(AppLab.none));
   });
 
   test('the debug tools alone leave playback as it ships', () async {
     final dependencies = await start(const LabConfig(debugTools: true));
 
-    expect(dependencies.tuning, same(PlaybackTuning.standard));
-    expect(dependencies.mediaTrace, same(MediaTrace.none));
-    expect(dependencies.lab!.overlay, isNull);
+    expect(dependencies.lab.tuning, same(PlaybackTuning.standard));
+    expect(dependencies.lab.trace, same(MediaTrace.none));
+    expect(dependencies.lab.overlay, isNull);
     expect(
-      dependencies.gifPageSource.collections.value.map((c) => c.id),
+      dependencies.panel.media.gifs.collections.value.map((c) => c.id),
       isNot(contains(FrameCounterPack.id)),
     );
   });
@@ -94,13 +95,13 @@ void main() {
     );
     addTearDown(() => ScrollLab.previewBlur.value = true);
 
-    expect(dependencies.previews.blursBackground, isTrue);
+    expect(dependencies.panel.packs.previews.blursBackground, isTrue);
     ScrollLab.previewBlur.value = false;
-    expect(dependencies.previews.blursBackground, isFalse);
+    expect(dependencies.panel.packs.previews.blursBackground, isFalse);
 
-    expect(dependencies.mediaTrace, isNot(same(MediaTrace.none)));
+    expect(dependencies.lab.trace, isNot(same(MediaTrace.none)));
     expect(
-      dependencies.lab!.overlay!(const SizedBox()),
+      dependencies.lab.overlay!(const SizedBox()),
       isA<ScrollLabOverlay>(),
     );
     expect(toolsOf(dependencies).tools, isEmpty);
@@ -113,12 +114,12 @@ void main() {
     );
 
     expect(
-      dependencies.gifPageSource.collections.value.first.id,
+      dependencies.panel.media.gifs.collections.value.first.id,
       FrameCounterPack.id,
     );
     final clip = FrameCounterPack.items.first;
-    expect(dependencies.describe(clip.key), clip.descriptor);
-    expect(dependencies.lab!.showcaseBodies, hasLength(10));
+    expect(dependencies.panel.describe(clip.key), clip.descriptor);
+    expect(dependencies.lab.showcaseBodies, hasLength(10));
   });
 
   test('the showcase shows the bodies it is given', () async {

@@ -134,7 +134,9 @@ void main() {
       'stickers',
       create: () async {
         final dependencies = await createTestDependencies();
-        dependencies.library.apply(LibraryEdit.addRecentSticker(sticker.key));
+        dependencies.panel.packs.library.apply(
+          LibraryEdit.addRecentSticker(sticker.key),
+        );
         return dependencies;
       },
     );
@@ -158,7 +160,7 @@ void main() {
       'stickers',
       create: () async {
         final dependencies = await createTestDependencies();
-        dependencies.library
+        dependencies.panel.packs.library
           ..apply(LibraryEdit.addRecentSticker(recent.key))
           ..apply(LibraryEdit.favouriteSticker(favourite.key));
         return dependencies;
@@ -175,7 +177,7 @@ void main() {
     await tester.pump();
 
     expect(rig.sent, [StickerMessageBody.of(favourite)]);
-    expect(rig.dependencies.library.recentStickers.value, [
+    expect(rig.dependencies.panel.packs.library.recentStickers.value, [
       favourite.key,
       recent.key,
     ]);
@@ -219,7 +221,7 @@ void main() {
       await tester.pump();
 
       expect(rig.sent, ['![happy cat](document:giphy:abc123)']);
-      expect(rig.dependencies.library.savedGifs.value, [
+      expect(rig.dependencies.panel.packs.library.savedGifs.value, [
         const ContentKey.document('giphy:abc123'),
       ]);
       for (final label in _demoLabels) {

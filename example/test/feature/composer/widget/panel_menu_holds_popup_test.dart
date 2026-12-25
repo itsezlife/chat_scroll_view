@@ -28,7 +28,7 @@ void main() {
   group('a menu over the desktop popup', () {
     Future<(InputRig, TestGesture)> openPopup(WidgetTester tester) async {
       final dependencies = await _services(tester);
-      await dependencies.recents.record(
+      await dependencies.panel.recents.record(
         emojiKey(_thumbsUp),
         kind: SemanticKind.unicodeEmoji,
       );
@@ -100,7 +100,7 @@ void main() {
       await rig.settle(tester);
       expect(rig.clearAsked, [SemanticKind.unicodeEmoji]);
       expect(
-        rig.dependencies.recents.recents(SemanticKind.unicodeEmoji),
+        rig.dependencies.panel.recents.recents(SemanticKind.unicodeEmoji),
         isEmpty,
       );
       expect(find.byType(CatalogContextMenuPanel), findsNothing);

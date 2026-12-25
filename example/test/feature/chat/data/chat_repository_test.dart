@@ -126,10 +126,10 @@ void main() {
       Future<void>? slow,
     }) => ChatRepository$Account(
       opening: ChatOpening(
-        outbox: dependencies.outbox,
-        session: dependencies.backend.session,
-        centerBands: dependencies.centerBands,
-        drafts: dependencies.drafts,
+        outbox: dependencies.account.outbox,
+        session: dependencies.account.backend.session,
+        centerBands: dependencies.chatStores.centerBands,
+        drafts: dependencies.chatStores.drafts,
         accountReadMark: accountReadMark,
       ),
       history: (_) async {
@@ -167,7 +167,7 @@ void main() {
       test("is this device's own while the server has not confirmed it, and "
           'not once something read further', () async {
         serverMark = 40;
-        dependencies.outbox.chat(_chat).markRead(70);
+        dependencies.account.outbox.chat(_chat).markRead(70);
 
         final own = await repository(accountReadMark: (_) => 60).open(_chat);
         expect(own.readMark, 70);
@@ -213,7 +213,7 @@ void main() {
           'pending', () async {
         serverMark = 40;
         const band = ChatCenterBand(messageId: 30, offsetFromMessageTop: 12);
-        await dependencies.centerBands.write(_chat, band);
+        await dependencies.chatStores.centerBands.write(_chat, band);
 
         final opened = await repository().open(_chat);
 
@@ -245,8 +245,8 @@ void main() {
         'time has neither draft nor reading position', () async {
       const draft = ComposerDraft(markdown: 'half a line');
       const band = ChatCenterBand(messageId: 30, offsetFromMessageTop: 12);
-      await dependencies.drafts.write(_chat, draft);
-      await dependencies.centerBands.write(_chat, band);
+      await dependencies.chatStores.drafts.write(_chat, draft);
+      await dependencies.chatStores.centerBands.write(_chat, band);
 
       final kept = await repository().open(_chat);
       expect(kept.outlivesLaunch, isTrue);
@@ -299,7 +299,7 @@ void main() {
         throwsStateError,
       );
       await Future<void>.delayed(const Duration(milliseconds: 20));
-      await dependencies.outbox.dispose();
+      await dependencies.account.outbox.dispose();
       slow.complete();
 
       await opening;
@@ -317,14 +317,14 @@ void main() {
 
     test('a chat opens at the bottom, and at the place it was left '
         'after', () async {
-      final chat = dependencies.backend.chats.start;
+      final chat = dependencies.account.backend.chats.start;
       final chats = ChatComposition.repository(
-        backend: dependencies.backend,
+        backend: dependencies.account.backend,
         cache: dependencies.messageCache,
-        outbox: dependencies.outbox,
-        centerBands: dependencies.centerBands,
-        drafts: dependencies.drafts,
-        sync: dependencies.accountSync,
+        outbox: dependencies.account.outbox,
+        centerBands: dependencies.chatStores.centerBands,
+        drafts: dependencies.chatStores.drafts,
+        sync: null,
       );
 
       final first = await chats.open(chat);
@@ -342,7 +342,7 @@ void main() {
       expect(await first.window.openWindow(10, 12), hasLength(3));
 
       const band = ChatCenterBand(messageId: 500, offsetFromMessageTop: 4);
-      await dependencies.centerBands.write(chat, band);
+      await dependencies.chatStores.centerBands.write(chat, band);
       final again = await chats.open(chat);
       expect(
         again.position,
@@ -359,14 +359,14 @@ void main() {
       final synced = await createTestDependencies(accountSync: true);
       addTearDown(synced.dispose);
       const chat = ChatId('ada');
-      final sync = synced.accountSync!;
+      final sync = synced.accountSync;
       await _until(() => sync.readMarkOf(chat) != null);
       final opened = await ChatComposition.repository(
-        backend: synced.backend,
+        backend: synced.account.backend,
         cache: synced.messageCache,
-        outbox: synced.outbox,
-        centerBands: synced.centerBands,
-        drafts: synced.drafts,
+        outbox: synced.account.outbox,
+        centerBands: synced.chatStores.centerBands,
+        drafts: synced.chatStores.drafts,
         sync: sync,
       ).open(chat);
 
@@ -380,7 +380,7 @@ void main() {
       var heard = 0;
       void elsewhere() => heard++;
       opened.readElsewhere.addListener(elsewhere);
-      final server = LabBackend(synced).server!;
+      final server = LabBackend(synced.account).server!;
       final first = synced.serverLog.postPeer(chat, body: 'one');
       server.markReadByUser(chat, first.id);
       await _until(() => heard > 0);
@@ -397,7 +397,7 @@ void main() {
         'to read', () async {
       final source = GeneratedChatDataSource(messageCount: 200);
       final opened = await ChatRepository$Lab(
-        dependencies,
+        dependencies.chat,
         source: () async => source,
         outlivesLaunch: false,
       ).open(const ChatId('ada'));

@@ -53,7 +53,7 @@ void main() {
           start: start,
           softKeyboard: keyboard,
           chats: ChatRepository$Lab(
-            dependencies,
+            dependencies.chat,
             source: () async => GeneratedChatDataSource(messageCount: 20),
           ),
         ),

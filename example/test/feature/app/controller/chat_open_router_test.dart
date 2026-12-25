@@ -64,7 +64,7 @@ void main() {
           start: StartDestination.chatList,
           softKeyboard: keyboard,
           chats: ChatRepository$Lab(
-            dependencies,
+            dependencies.chat,
             source: () async => GeneratedChatDataSource(messageCount: 60),
           ),
         ),
@@ -81,7 +81,7 @@ void main() {
   }
 
   void request(String chat) =>
-      dependencies.chatOpens.request(CachedChatId(chat));
+      dependencies.notifications.opens.request(CachedChatId(chat));
 
   List<(String, String?)> open(WidgetTester tester) => [
     for (final chat in tester.widgetList<ChatScreen>(

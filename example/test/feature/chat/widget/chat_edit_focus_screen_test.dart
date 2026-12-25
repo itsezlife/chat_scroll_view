@@ -37,7 +37,7 @@ Future<void> _openChat(WidgetTester tester) async {
       ChatDemoApp(
         softKeyboard: keyboard,
         chats: ChatRepository$Lab(
-          dependencies,
+          dependencies.chat,
           source: () async => GeneratedChatDataSource(messageCount: 200),
         ),
       ),

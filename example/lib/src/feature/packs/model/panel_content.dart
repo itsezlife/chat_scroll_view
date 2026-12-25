@@ -3,12 +3,15 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_tra
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart'
     show DescribeContent;
 import 'package:chat_scroll_view_example/src/feature/packs/data/deferred_library_view.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/giphy_content.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:emoji_data/emoji_data.dart';
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:glyph_atlas/glyph_atlas.dart';
 import 'package:panel_pages/panel_pages.dart';
+import 'package:panel_presentation/panel_presentation.dart'
+    show DockWidthStore, KeyboardHeightStore;
 
 /// Everything the panel lists, and where a pick from it is recorded: one
 /// value, the app's, shared by every chat. It owns nothing it holds.
@@ -22,6 +25,8 @@ final class PanelContent {
     required this.recents,
     required this.recentsShown,
     required this.describe,
+    required this.keyboardHeights,
+    required this.dockWidths,
   });
 
   /// What the emoji page reads.
@@ -42,6 +47,13 @@ final class PanelContent {
 
   /// What is known of a piece of content.
   final DescribeContent describe;
+
+  /// The keyboard height remembered per orientation, which the panel in the
+  /// keyboard's place takes.
+  final KeyboardHeightStore keyboardHeights;
+
+  /// The width the user dragged the docked panel to.
+  final DockWidthStore dockWidths;
 }
 
 /// What the panel's emoji page reads.
@@ -105,6 +117,7 @@ final class EmojiPanelContent {
 final class MediaPanelContent {
   /// The pages over [gifs] and [stickers].
   const MediaPanelContent({
+    required this.giphy,
     required this.gifs,
     required this.gifSearch,
     required this.gifSuggestions,
@@ -113,6 +126,9 @@ final class MediaPanelContent {
     required this.previews,
     required this.trace,
   });
+
+  /// The clips the GIF provider listed this session; null without one.
+  final GiphyContent? giphy;
 
   /// What the GIF page lists.
   final CollectionSource gifs;

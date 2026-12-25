@@ -42,8 +42,8 @@ Future<InputRig> _open(
     messages: messages,
     // As a chat opens: its draft is read before its composer is made.
     drafts: ComposerDrafts(
-      store: _services.drafts,
-      saved: await _services.drafts.read(chat),
+      store: _services.chatStores.drafts,
+      saved: await _services.chatStores.drafts.read(chat),
     ),
   );
   await tester.pump();

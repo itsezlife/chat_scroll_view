@@ -1,10 +1,10 @@
 import 'package:chat_outbox/chat_outbox.dart' show OutgoingStatus;
 import 'package:chat_scroll_view/chat_scroll_view.dart'
-    show ChatListLocalChanges, ChatSwipeAction;
+    show ChatListLocalChanges;
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
-import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_action_log.dart';
+import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_port.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatListPresence;
 import 'package:chrome_foundation/chrome_foundation.dart' show PeekController;
@@ -28,10 +28,7 @@ final class ChatListDependencies {
     required this.accountCommands,
     required this.unsent,
     required this.isSaved,
-    required this.archiveHidden,
-    required this.archiveHintShown,
-    required this.archiveHelpShown,
-    required this.swipeAction,
+    required this.stores,
     required this.peeks,
     required this.connection,
     this.presence,
@@ -57,17 +54,8 @@ final class ChatListDependencies {
   /// Whether a chat is the user's own saved one.
   final bool Function(CachedChatId chat) isSaved;
 
-  /// Whether the user hid the archive row.
-  final StoredSetting<bool> archiveHidden;
-
-  /// Whether the first archive's notice was shown on this device.
-  final StoredSetting<bool> archiveHintShown;
-
-  /// Whether the archive page's help sheet was shown on this device.
-  final StoredSetting<bool> archiveHelpShown;
-
-  /// The user's one swipe action; null in it takes the platform's default.
-  final StoredSetting<ChatSwipeAction?> swipeAction;
+  /// The choices kept on the device.
+  final ChatListStores stores;
 
   /// The app's peeks: one at a time, the one blur setting.
   final PeekController peeks;

@@ -105,7 +105,7 @@ void main() {
     addTearDown(dependencies.dispose);
     final source = GeneratedChatDataSource(messageCount: 50);
     chats = _GatedChats(
-      ChatRepository$Lab(dependencies, source: () async => source),
+      ChatRepository$Lab(dependencies.chat, source: () async => source),
     );
   }
 
@@ -127,11 +127,13 @@ void main() {
     // Left, and opened again: this open takes a while.
     await tester.pumpWidget(const SizedBox());
     chats.gate = Completer<void>();
-    LabBackend(dependencies).server!.script(_chat, DemoServerScript.rejectEdit);
+    LabBackend(
+      dependencies.account,
+    ).server!.script(_chat, DemoServerScript.rejectEdit);
     await show(tester);
     await tester.pump(const Duration(milliseconds: 50));
 
-    dependencies.outbox.chat(_chat).edit(3, 'another text');
+    dependencies.account.outbox.chat(_chat).edit(3, 'another text');
     await settle(tester);
     expect(find.byType(ChatScrollView), findsNothing);
     expect(find.text(TestL10n.en.bulletinEditFailed), findsNothing);
@@ -153,11 +155,13 @@ void main() {
     await settle(tester);
     await tester.pumpWidget(const SizedBox());
     chats.gate = Completer<void>();
-    LabBackend(dependencies).server!.script(_chat, DemoServerScript.deny);
+    LabBackend(
+      dependencies.account,
+    ).server!.script(_chat, DemoServerScript.deny);
     await show(tester);
     await tester.pump(const Duration(milliseconds: 50));
 
-    dependencies.outbox.chat(_chat).sendText('not allowed');
+    dependencies.account.outbox.chat(_chat).sendText('not allowed');
     await settle(tester);
     expect(find.byType(BulletinMessage), findsNothing);
 

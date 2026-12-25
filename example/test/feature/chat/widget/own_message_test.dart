@@ -41,12 +41,15 @@ void main() {
     addTearDown(keyboard.dispose);
     final dependencies = (await tester.runAsync(createTestDependencies))!;
     addTearDown(dependencies.dispose);
-    me = dependencies.backend.session.user!;
+    me = dependencies.account.backend.session.user!;
     await tester.pumpWidget(
       dependencies.inject(
         ChatDemoApp(
           softKeyboard: keyboard,
-          chats: ChatRepository$Lab(dependencies, source: () async => source),
+          chats: ChatRepository$Lab(
+            dependencies.chat,
+            source: () async => source,
+          ),
         ),
       ),
     );

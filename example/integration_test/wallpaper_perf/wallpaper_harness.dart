@@ -55,7 +55,7 @@ final class WallpaperHarness {
         ChatDemoApp(
           start: start,
           chats: ChatRepository$Lab(
-            dependencies,
+            dependencies.chat,
             source: () async =>
                 GeneratedChatDataSource(messageCount: kWallpaperPerfMessages),
           ),

@@ -96,7 +96,7 @@ void main() {
       'user\'s own; a real server ships none', () async {
     final fake = await createTestDependencies();
     addTearDown(fake.dispose);
-    final bundled = fake.backend.chats.bundled;
+    final bundled = fake.account.backend.chats.bundled;
     expect(bundled, hasLength(12));
     expect(bundled.first.title, 'Design review');
     expect(
@@ -109,7 +109,7 @@ void main() {
     expect(
       [
         for (final chat in bundled)
-          if (fake.backend.chats.isSaved(chat.chat)) chat.title,
+          if (fake.account.backend.chats.isSaved(chat.chat)) chat.title,
       ],
       ['Saved Messages'],
     );
@@ -119,9 +119,9 @@ void main() {
       supabase: FakeBackendServer().project,
     );
     addTearDown(supabase.dispose);
-    expect(supabase.backend.chats.bundled, isEmpty);
+    expect(supabase.account.backend.chats.bundled, isEmpty);
     expect(
-      supabase.backend.chats.isSaved(const CachedChatId('backend.2')),
+      supabase.account.backend.chats.isSaved(const CachedChatId('backend.2')),
       isFalse,
     );
   });
@@ -145,7 +145,7 @@ void main() {
 
     for (final chat in BundledAccount.chats) {
       expect(
-        of(fake.backend.chats, chat.id, chat.kind),
+        of(fake.account.backend.chats, chat.id, chat.kind),
         DemoChatRights.ofChat(
           chat.id,
           kind: chat.kind,
@@ -155,7 +155,7 @@ void main() {
     }
     for (final kind in ChatDeliveryKind.values) {
       expect(
-        of(supabase.backend.chats, const ChatId('backend.2'), kind),
+        of(supabase.account.backend.chats, const ChatId('backend.2'), kind),
         DemoChatRights.forKind(kind).resolve(now, messageLength: 100),
         reason: kind.name,
       );

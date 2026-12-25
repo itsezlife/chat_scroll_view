@@ -21,7 +21,6 @@ import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
-import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/widget/diagnostics_page.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/message_settings.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
@@ -34,7 +33,6 @@ import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_ro
 import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/demo_wallpaper.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatListSwipePreview;
 import 'package:chrome_foundation/chrome_foundation.dart';
-import 'package:content_model/content_model.dart' show RichClipboard;
 import 'package:control/control.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart' show Icons;
@@ -119,29 +117,6 @@ class SettingsPage extends StatelessWidget {
   /// Key of the clear message cache row.
   static const ValueKey<String> clearMessageCacheKey = ValueKey<String>(
     'settings-clear-message-cache',
-  );
-
-  /// The settings of a chat's own menu, as a route that slides in: how
-  /// messages look, the user's privacy and the diagnostics. What the chat
-  /// list opens has every group ([routeOf]).
-  static Route<void> route({
-    required StoredSetting<bool> largeEmoji,
-    required StoredSetting<int> largeEmojiDesktopLimit,
-    required StoredSetting<int> messageCorners,
-    required RichClipboard clipboard,
-    DiagnosticsJournal? journal,
-    StoredSetting<LastSeenPrivacy>? lastSeen,
-  }) => routeOf(
-    SettingsGroups(
-      messages: MessageSettingsGroup(
-        largeEmoji: largeEmoji,
-        largeEmojiDesktopLimit: largeEmojiDesktopLimit,
-        corners: messageCorners,
-      ),
-      lastSeen: lastSeen,
-      data: DataSettingsGroup(journal: journal),
-      clipboard: clipboard,
-    ),
   );
 
   /// The settings of [groups] as a route that slides in, as a chat does.

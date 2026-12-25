@@ -13,11 +13,13 @@ import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/platform/database.dart';
 import 'package:chat_scroll_view_example/src/common/storage/database.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/account_composition.dart';
+import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/app/controller/frame_rate_boost.dart';
 import 'package:chat_scroll_view_example/src/feature/app/controller/pre_ime_back.dart';
 import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_composition.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/app_migrator.dart';
@@ -29,7 +31,9 @@ import 'package:chat_scroll_view_example/src/feature/initialization/data/initial
 import 'package:chat_scroll_view_example/src/feature/initialization/data/listener_errors.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/lab_composition.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/model/lab_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_wiring.dart';
+import 'package:chat_scroll_view_example/src/feature/media_save/model/device_files.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/controller/system_reduced_motion.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_stack_composition.dart';
@@ -181,7 +185,7 @@ final Map<String, _InitializationStep> _processSteps =
         // takes it over.
         if (kIsWeb) unawaited(BrowserContextMenu.disableContextMenu());
         bindExamplePreImeBack(
-          onBack: () => dependencies.lab?.onPreImeBack?.call(),
+          onBack: () => dependencies.lab.onPreImeBack?.call(),
         );
       },
     };
@@ -216,11 +220,20 @@ _dependencySteps = <String, _InitializationStep>{
   'Compose the lab': (dependencies, context) {
     if (AppConfig.labBuilt && dependencies.config.lab.enabled) {
       dependencies.lab = LabComposition.compose(
-        dependencies: dependencies,
+        config: dependencies.config.lab,
         teardowns: context.teardowns,
         ownsProcess: context.environment.ownsProcess,
-        networkCut: () => context.networkCut,
-        serverSilent: () => context.serverSilent,
+        // Read on a tool's first use, once every step has run.
+        app: () => LabDependencies(
+          config: dependencies.config,
+          account: dependencies.account,
+          notifications: dependencies.notifications,
+          journal: dependencies.journal,
+          saver: dependencies.files.saver,
+          transfers: context.transfers,
+          networkCut: context.networkCut,
+          serverSilent: context.serverSilent,
+        ),
       );
     }
   },
@@ -363,26 +376,12 @@ _dependencySteps = <String, _InitializationStep>{
       ),
     ).wait;
     dependencies
-      ..recents = stores.recents
-      ..library = stores.library
-      ..preferences = stores.preferences
-      ..keyboardHeights = stores.keyboardHeights
-      ..dockWidths = stores.dockWidths
-      ..largeEmoji = stores.largeEmoji
-      ..largeEmojiDesktopLimit = stores.largeEmojiDesktopLimit
-      ..messageCorners = stores.messageCorners
-      ..lastSeen = stores.lastSeen
-      ..archiveHidden = stores.archiveHidden
-      ..archiveHintShown = stores.archiveHintShown
-      ..archiveHelpShown = stores.archiveHelpShown
-      ..swipeAction = stores.swipeAction
+      ..chatListStores = stores.chatList
       ..language = stores.language
-      ..centerBands = stores.centerBands
-      ..drafts = stores.drafts
       ..clipboard = context.environment.clipboard;
     context
-      ..chatServer = chatServer
-      ..packSeed = stores.packSeed;
+      ..stores = stores
+      ..chatServer = chatServer;
   },
   // Awaited: the pipeline's decoder registry is built from what starts here,
   // synchronously, and a kind registered later would leave the media it was
@@ -390,10 +389,10 @@ _dependencySteps = <String, _InitializationStep>{
   // with the glyph atlas.
   'Start the media decoders': (dependencies, context) async {
     final environment = context.environment;
-    final media = context.media = await MediaStackComposition.startDecoders(
+    context.media = await MediaStackComposition.startDecoders(
       teardowns: context.teardowns,
-      tuning: dependencies.tuning,
-      trace: dependencies.mediaTrace,
+      tuning: dependencies.lab.tuning,
+      trace: dependencies.lab.trace,
       bytes: context.bytes,
       cacheDirectory: () => environment.diskCacheFolder('media'),
       frameTextures: dependencies.config.frameTextures,
@@ -401,9 +400,6 @@ _dependencySteps = <String, _InitializationStep>{
       startLottie: environment.startLottie,
       startVideo: environment.startVideo,
     );
-    dependencies
-      ..memoryPressure = media.memoryPressure
-      ..scrolling = media.scrolling;
   },
   // Awaited (a stored list, no network): the pipeline and the panel's
   // sources take them synchronously. Content that is not bundled: the local
@@ -411,7 +407,7 @@ _dependencySteps = <String, _InitializationStep>{
   'Load the corpus and Giphy': (dependencies, context) async {
     final environment = context.environment;
     final config = dependencies.config;
-    dependencies.corpus =
+    context.corpus =
         environment.corpus ??
         await PacksComposition.corpus(directory: config.corpusDirectory);
     final giphy = PacksComposition.giphy(
@@ -419,10 +415,11 @@ _dependencySteps = <String, _InitializationStep>{
       client: environment.giphyHttpClient,
       bytes: context.bytes,
       teardowns: context.teardowns,
-      wrap: dependencies.lab?.giphyTransport,
+      wrap: dependencies.lab.giphyTransport,
     );
-    dependencies.giphy = giphy?.giphy;
-    context.bytesClient = giphy?.bytesClient;
+    context
+      ..giphy = giphy?.giphy
+      ..bytesClient = giphy?.bytesClient;
   },
   // What the media reads of the device: the network class the
   // auto-download policy weighs, and the app's visibility the pause
@@ -452,7 +449,7 @@ _dependencySteps = <String, _InitializationStep>{
     final teardowns = context.teardowns;
     // The device library for the attach sheet's Gallery, made on its
     // first use; its thumbnails go through the pipeline.
-    final deviceLibrary = dependencies.deviceLibrary = teardowns.own(
+    final deviceLibrary = context.deviceLibrary = teardowns.own(
       DeviceLibrary(make: context.environment.mediaLibrary),
       (library) => library.dispose(),
     );
@@ -462,14 +459,16 @@ _dependencySteps = <String, _InitializationStep>{
       bytes: context.bytes,
       bytesClient: context.bytesClient,
       decoders: context.media.decoders,
-      giphy: dependencies.giphy,
-      corpus: dependencies.corpus,
-      extra: dependencies.lab?.bundledItems ?? const [],
+      giphy: context.giphy,
+      corpus: context.corpus,
+      extra: dependencies.lab.bundledItems,
     );
-    dependencies
-      ..sentDocuments = media.sentDocuments
-      ..warmPreviews = media.pipeline.warmPreviews
-      ..captureCache = CaptureCache(store: context.bytes);
+    dependencies.chatStores = ChatStores(
+      centerBands: context.stores.centerBands,
+      drafts: context.stores.drafts,
+      messages: context.stores.messages,
+      sentDocuments: media.sentDocuments,
+    );
     context
       ..outgoingMedia = media.outgoingMedia
       ..pipeline = media.pipeline;
@@ -482,8 +481,8 @@ _dependencySteps = <String, _InitializationStep>{
       network: context.signals.network,
       synced: context.environment.accountSync,
     );
-    dependencies.connection = account.connection;
     context
+      ..connection = account.connection
       ..networkCut = account.networkCut
       ..serverSilent = account.serverSilent;
   },
@@ -501,7 +500,7 @@ _dependencySteps = <String, _InitializationStep>{
           url: config.supabaseUrl,
           publishableKey: config.supabasePublishableKey,
         ),
-        monitor: dependencies.connection.monitor,
+        monitor: context.connection.monitor,
         store: dependencies.keyValueStore,
         startChatId: config.backendChatId,
         uploads: DemoUploadTransport(),
@@ -512,14 +511,14 @@ _dependencySteps = <String, _InitializationStep>{
         // and keeps nothing.
         draftOf: context.environment.accountSync
             ? (chat) async => AccountComposition.draftOf(
-                await dependencies.drafts.read(chat),
+                await context.stores.drafts.read(chat),
               )
             : null,
         store: context.environment.accountSync
             ? dependencies.keyValueStore
             : null,
-        link: dependencies.connection.serverLink,
-        reachable: dependencies.connection.serverReachable,
+        link: context.connection.serverLink,
+        reachable: context.connection.serverReachable,
         cut: () =>
             context.networkCut.value ||
             context.signals.network.value == NetworkClass.none,
@@ -528,12 +527,12 @@ _dependencySteps = <String, _InitializationStep>{
             ? AccountMessages$Fake.defaultLatency
             : Duration.zero,
         bundledMessages: config.bundledMessages,
-        showcaseClips: dependencies.lab?.showcaseBodies ?? const [],
+        showcaseClips: dependencies.lab.showcaseBodies,
         media: context.outgoingMedia,
         ids: LocalIdStore(dependencies.keyValueStore),
       ),
     };
-    dependencies.backend = context.teardowns.own<AccountBackend>(
+    context.backend = context.teardowns.own<AccountBackend>(
       backend,
       (backend) => backend.dispose(),
     );
@@ -547,12 +546,12 @@ _dependencySteps = <String, _InitializationStep>{
     final outbox = await OutboxComposition.open(
       teardowns: context.teardowns,
       storage: dependencies.keyValueStore,
-      session: dependencies.backend.session,
-      messages: dependencies.backend.messages,
-      uploads: dependencies.backend.uploads,
+      session: context.backend.session,
+      messages: context.backend.messages,
+      uploads: context.backend.uploads,
       networkCut: context.networkCut,
       bytes: context.bytes,
-      deviceLibrary: dependencies.deviceLibrary,
+      deviceLibrary: context.deviceLibrary,
       outgoingMedia: context.outgoingMedia,
       lifecycle: context.lifecycle,
       network: context.signals.network,
@@ -566,10 +565,9 @@ _dependencySteps = <String, _InitializationStep>{
       },
       uploadServer: dependencies.config.uploadServer,
     );
-    dependencies
-      ..outbox = outbox.outbox
-      ..transfers = outbox.transfers;
     context
+      ..outbox = outbox.outbox
+      ..transfers = outbox.transfers
       ..envelope = outbox.envelope
       ..sentFiles = outbox.sentFiles;
   },
@@ -580,32 +578,49 @@ _dependencySteps = <String, _InitializationStep>{
   // shows Updating meanwhile.
   'Sync the account': (dependencies, context) async {
     final environment = context.environment;
-    final account = environment.accountSync
+    final InitializationContext(:backend, :connection, :outbox, :stores) =
+        context;
+    final followed = environment.accountSync
         ? await AccountComposition.sync(
             teardowns: context.teardowns,
-            backend: dependencies.backend,
+            backend: backend,
             database: dependencies.database,
             messageCache: dependencies.messageCache,
             storage: dependencies.keyValueStore,
-            drafts: dependencies.drafts,
-            lastSeen: dependencies.lastSeen.value,
-            connection: dependencies.connection,
-            outbox: dependencies.outbox,
+            drafts: stores.drafts,
+            lastSeen: stores.lastSeen.value,
+            connection: connection,
+            outbox: outbox,
             network: context.signals.network,
             withPresence: environment.presence,
           )
         : null;
-    dependencies
-      ..accountSync = account?.sync
-      ..presence = account?.presence
-      ..chats = ChatComposition.repository(
-        backend: dependencies.backend,
-        cache: dependencies.messageCache,
-        outbox: dependencies.outbox,
-        centerBands: dependencies.centerBands,
-        drafts: dependencies.drafts,
-        sync: account?.sync,
-      );
+    final chats = ChatComposition.repository(
+      backend: backend,
+      cache: dependencies.messageCache,
+      outbox: outbox,
+      centerBands: stores.centerBands,
+      drafts: stores.drafts,
+      sync: followed?.sync,
+    );
+    dependencies.account = switch (followed) {
+      (:final sync, :final presence) => Account$Synced(
+        backend: backend,
+        connection: connection,
+        outbox: outbox,
+        chats: chats,
+        lastSeen: stores.lastSeen,
+        sync: sync,
+        presence: presence,
+      ),
+      null => Account$Unsynced(
+        backend: backend,
+        connection: connection,
+        outbox: outbox,
+        chats: chats,
+        lastSeen: stores.lastSeen,
+      ),
+    };
   },
   // The message notifications beside the account's sync and presence. The
   // platform's plugin, its channels and the backend's settings read are
@@ -615,7 +630,7 @@ _dependencySteps = <String, _InitializationStep>{
   // commits notify, and it is one key-value read.
   'Show the notifications': (dependencies, context) async {
     final policy = AppPlatformPolicy.current().notificationPolicy;
-    final notices = await NotificationsComposition.show(
+    dependencies.notifications = await NotificationsComposition.show(
       teardowns: context.teardowns,
       start: context.start,
       platform: context.environment.notifications(
@@ -628,18 +643,8 @@ _dependencySteps = <String, _InitializationStep>{
       ),
       policy: policy,
       storage: dependencies.keyValueStore,
-      server: dependencies.backend.notifySettings,
-      sync: dependencies.accountSync,
-      outbox: dependencies.outbox,
-      opens: dependencies.chatOpens,
-      chats: dependencies.chats,
-      isSaved: dependencies.backend.chats.isSaved,
+      account: dependencies.account,
     );
-    dependencies
-      ..notificationAccess = notices.access
-      ..notificationPrompt = notices.prompt
-      ..notificationSettings = notices.settings
-      ..notifications = notices.notifications;
   },
   // Over the pipeline, the decoders and the outbox's transfers. The device's
   // memory, which its budgets follow, is read behind it: started.
@@ -650,7 +655,7 @@ _dependencySteps = <String, _InitializationStep>{
       pipeline: context.pipeline,
       stack: context.media,
       autoDownload: dependencies.autoDownload,
-      tracked: dependencies.transfers?.tracked,
+      tracked: context.transfers?.tracked,
     );
     dependencies.assets = opened.assets;
     context.glyphFontsReady = opened.fontsReady;
@@ -691,7 +696,7 @@ _dependencySteps = <String, _InitializationStep>{
   // and sticker sources and the panel's pages below are built from the
   // catalogue synchronously. By now the read has mostly landed.
   'Load the emoji catalogue': (dependencies, context) async {
-    dependencies
+    context
       ..catalog = EmojiCatalog(await context.emojiStructure)
       ..keywords = BundledKeywordSource(context.emojiLoader);
   },
@@ -700,11 +705,11 @@ _dependencySteps = <String, _InitializationStep>{
   // first frame shows placeholders until it is there.
   'Probe the glyphs': (dependencies, context) {
     final environment = context.environment;
-    final glyphs = MediaStackComposition.probeGlyphs(
+    context.glyphs = MediaStackComposition.probeGlyphs(
       teardowns: context.teardowns,
       start: context.start,
       glyphs: [
-        for (final entry in dependencies.catalog.entries) entry.base.sequence,
+        for (final entry in context.catalog.entries) entry.base.sequence,
       ],
       storage: dependencies.keyValueStore,
       clock: dependencies.assets.clock,
@@ -713,63 +718,60 @@ _dependencySteps = <String, _InitializationStep>{
       artVersion: environment.config.emojiArtVersion,
       diskCache: environment.config.diskCache,
     );
-    dependencies
-      ..glyphProbe = glyphs.probe
-      ..glyphBakeObserver = glyphs.bakeObserver
-      ..glyphArtVersion = glyphs.artVersion
-      ..glyphCache = glyphs.cache;
   },
   // Before the panel sources, whose emoji page lists the packs after them.
   'Make the emoji sources': (dependencies, context) {
-    final emoji = PacksComposition.emoji(
+    context.emoji = PacksComposition.emoji(
       teardowns: context.teardowns,
-      catalog: dependencies.catalog,
-      keywords: dependencies.keywords,
+      catalog: context.catalog,
+      keywords: context.keywords,
       loader: context.emojiLoader,
-      recents: dependencies.recents,
-      preferences: dependencies.preferences,
-      glyphSupport: dependencies.glyphProbe,
+      recents: context.stores.recents,
+      preferences: context.stores.preferences,
+      glyphSupport: context.glyphs.probe,
       languages: context.environment.languages,
     );
-    dependencies
-      ..recentsShown = emoji.shown
-      ..emojiSource = emoji.source
-      ..emojiSearch = emoji.search;
   },
   // Awaited, in memory only: the shipped packs are installed in the library
   // and looked up, so a sticker the first chat shows is described at once.
   'Make the panel sources': (dependencies, context) async {
-    final teardowns = context.teardowns;
-    final panel = await PacksComposition.panel(
+    final InitializationContext(:teardowns, :stores, :emoji, :giphy) = context;
+    final sources = await PacksComposition.panel(
       teardowns: teardowns,
-      library: dependencies.library,
-      seed: context.packSeed,
-      corpus: dependencies.corpus,
-      giphy: dependencies.giphy,
-      emojiSource: dependencies.emojiSource,
-      extra: dependencies.lab?.bundledItems ?? const [],
-      firstGifs: dependencies.lab?.firstGifs,
+      library: stores.library,
+      seed: stores.packSeed,
+      corpus: context.corpus,
+      giphy: giphy,
+      emojiSource: emoji.source,
+      extra: dependencies.lab.bundledItems,
+      firstGifs: dependencies.lab.firstGifs,
     );
     final previews = teardowns.own(
-      ContentPreviewController(library: dependencies.library),
+      ContentPreviewController(library: stores.library),
       (previews) => previews.dispose(),
     );
     // Off, a preview's menu is over the dim alone.
-    final previewBlur = dependencies.tuning.previewBlur;
+    final previewBlur = dependencies.lab.tuning.previewBlur;
     void applyBlur() => previews.blursBackground = previewBlur.value;
     applyBlur();
     previewBlur.addListener(applyBlur);
     teardowns.add(() => previewBlur.removeListener(applyBlur));
-    dependencies
-      ..packs = panel.packs
-      ..describe = panel.describe
-      ..emojiPageSource = panel.emojiPageSource
-      ..libraryShown = panel.libraryShown
-      ..stickerPageSource = panel.stickerPageSource
-      ..gifPageSource = panel.gifPageSource
-      ..gifSearch = panel.gifSearch
-      ..gifSuggestions = panel.gifSuggestions
-      ..previews = previews;
+    dependencies.panel = PacksComposition.content(
+      catalog: context.catalog,
+      emoji: emoji,
+      sources: sources,
+      giphy: giphy,
+      previews: previews,
+      recents: stores.recents,
+      library: stores.library,
+      preferences: stores.preferences,
+      keyboardHeights: stores.keyboardHeights,
+      dockWidths: stores.dockWidths,
+      assets: dependencies.assets,
+      media: context.media,
+      glyphs: context.glyphs,
+      trace: dependencies.lab.trace,
+    );
   },
   // What is not local downloads through the engine's tracked transfers
   // before it is copied out. What the device holds outside the engine's
@@ -777,32 +779,47 @@ _dependencySteps = <String, _InitializationStep>{
   // they went out as (else their sources), the sent documents from their
   // files, the bundled content from the bundle.
   'Start the saver': (dependencies, context) {
-    final tracked = switch (dependencies.transfers?.tracked) {
+    final tracked = switch (context.transfers?.tracked) {
       final engine? => ChatSaveWiring.withLocal(
         engine,
         sources: [
           // What an own item went out as before what it was picked as.
           context.sentFiles,
           context.outgoingMedia,
-          dependencies.sentDocuments,
+          dependencies.chatStores.sentDocuments,
           ChatSaveWiring.bundled(
             bundle: rootBundle,
             pathOf: (key) => BundledPacks.of(
               key,
-              extra: dependencies.lab?.bundledItems ?? const [],
+              extra: dependencies.lab.bundledItems,
             )?.assetPath,
           ),
         ],
       ),
       null => null,
     };
+    final opener =
+        context.environment.fileOpener ?? PlatformFileOpener.create();
+    final saver = context.environment.startSaver(transfers: tracked);
     dependencies
-      ..localContent = tracked
-      ..fileOpener =
-          context.environment.fileOpener ?? PlatformFileOpener.create();
-    final saver = dependencies.saver = context.environment.startSaver(
-      transfers: tracked,
-    );
+      ..files = DeviceFiles(saver: saver, localContent: tracked, opener: opener)
+      // The last of what a chat takes is there.
+      ..chat = ChatComposition.dependencies(
+        account: dependencies.account,
+        notifications: dependencies.notifications,
+        stores: dependencies.chatStores,
+        panel: dependencies.panel,
+        files: dependencies.files,
+        assets: dependencies.assets,
+        warmPreviews: context.pipeline.warmPreviews,
+        deviceLibrary: context.deviceLibrary,
+        captures: CaptureCache(store: context.bytes),
+        clipboard: dependencies.clipboard,
+        storage: dependencies.keyValueStore,
+        journal: dependencies.journal,
+        config: dependencies.config,
+        lab: dependencies.lab,
+      );
     // Started after the first frame: what the saver may reach is a
     // diagnostics line, not a frame's input.
     unawaited(
@@ -826,7 +843,7 @@ _dependencySteps = <String, _InitializationStep>{
   // placeholders that then jumps; a section still loading shows its own
   // loading state.
   "Load the panel's collections": (dependencies, context) {
-    final page = dependencies.emojiPageSource;
+    final page = dependencies.panel.emoji.collections;
     unawaited(
       context.start("the panel's collections", afterFirstFrame: true, () async {
         await Future.wait([

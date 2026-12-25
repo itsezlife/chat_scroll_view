@@ -63,7 +63,7 @@ void main() {
       ),
     ))!;
     final source = GeneratedChatDataSource(messageCount: history);
-    final bound = dependencies.outbox.chat(chat);
+    final bound = dependencies.account.outbox.chat(chat);
     await tester.runAsync(() => bound.bind(source).restore());
     return (dependencies, bound, source);
   }

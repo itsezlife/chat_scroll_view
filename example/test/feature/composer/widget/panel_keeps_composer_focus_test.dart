@@ -31,7 +31,7 @@ void main() {
   }) async {
     final dependencies = (await tester.runAsync(createTestDependencies))!;
     addTearDown(dependencies.dispose);
-    await dependencies.recents.record(
+    await dependencies.panel.recents.record(
       emojiKey(_thumbsUp),
       kind: SemanticKind.unicodeEmoji,
     );

@@ -49,7 +49,7 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         navigatorObservers: [opened],
         builder: (context, child) =>
-            AppChrome(dependencies: dependencies, child: child!),
+            AppChrome(dependencies: dependencies.chrome, child: child!),
         home: Scaffold(
           body: Builder(
             builder: (context) {
@@ -64,7 +64,8 @@ void main() {
     return ChatSurfaces$Screen(
       context: () => home,
       l10n: () => TestL10n.en,
-      dependencies: dependencies,
+      packs: dependencies.panel.packs,
+      journal: dependencies.journal,
     );
   }
 
