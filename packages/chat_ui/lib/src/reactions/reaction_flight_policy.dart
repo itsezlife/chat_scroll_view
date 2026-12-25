@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:chat_ui/src/reactions/reaction_swarm.dart';
 import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
 
@@ -27,7 +28,7 @@ sealed class ReactionFlightPolicy {
     double effectFrom,
     Duration fade,
     double effectExtent,
-    double landing,
+    ReactionThrow thrown,
   }) = ReactionFlightPolicy$Mobile;
 
   /// An arc, the effect as it lands; one run on a chip.
@@ -73,11 +74,16 @@ sealed class ReactionFlightPolicy {
   /// The side of the effect's box, centred on the chip's picture.
   final double effectExtent;
 
-  /// Where the picture is at [t] of its way between two places.
+  /// Where the picture is at [t] of its way between two places: at [from] at
+  /// 0 and at [to], the chip's own picture, at 1.
   Rect pictureAt(Rect from, Rect to, double t);
 
   /// The effect's box around the chip's [picture].
-  Rect effectBoxAt(Rect picture);
+  Rect effectBoxAt(Rect picture) => Rect.fromCenter(
+    center: picture.center,
+    width: effectExtent,
+    height: effectExtent,
+  );
 
   /// All a run draws at one moment, its chip's picture at [to] now. The
   /// picture leaves [from] (null for an effect in place) and is [way] of the
@@ -162,12 +168,11 @@ final class ReactionFlightPolicy$Mobile extends ReactionFlightPolicy {
     super.effectFrom = 0.7,
     super.fade = const Duration(milliseconds: 150),
     super.effectExtent = 80,
-    this.landing = 20,
+    this.thrown = ReactionThrow.burst,
   }) : super._();
 
-  /// The side the picture lands with, at the top left of the chip's picture,
-  /// and whose middle is the effect's. A custom emoji's picture is larger.
-  final double landing;
+  /// The effect of a reaction whose set has no content for one.
+  final ReactionThrow thrown;
 
   static const Curve _default = Cubic(0.25, 0.1, 0.25, 1);
   static const Curve _quint = Cubic(0.23, 1, 0.32, 1);
@@ -187,17 +192,10 @@ final class ReactionFlightPolicy$Mobile extends ReactionFlightPolicy {
     return Rect.fromLTWH(
       from.left * (1 - across) + to.left * across,
       from.top * (1 - down) + to.top * down,
-      from.width * (1 - across) + landing * across,
-      from.height * (1 - across) + landing * across,
+      from.width * (1 - across) + to.width * across,
+      from.height * (1 - across) + to.height * across,
     );
   }
-
-  @override
-  Rect effectBoxAt(Rect picture) => Rect.fromCenter(
-    center: picture.topLeft + Offset(landing / 2, landing / 2),
-    width: effectExtent,
-    height: effectExtent,
-  );
 }
 
 /// A desktop's.
@@ -227,13 +225,6 @@ final class ReactionFlightPolicy$Desktop extends ReactionFlightPolicy {
     from.top + ReactionArc.at(to.top - from.top, rise: rise, t: t),
     from.width + (to.width - from.width) * t,
     from.height + (to.height - from.height) * t,
-  );
-
-  @override
-  Rect effectBoxAt(Rect picture) => Rect.fromCenter(
-    center: picture.center,
-    width: effectExtent,
-    height: effectExtent,
   );
 }
 

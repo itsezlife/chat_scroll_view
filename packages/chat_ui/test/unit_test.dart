@@ -88,6 +88,8 @@ import 'reactions/reaction_flight_overlay_test.dart'
     as reactions_reaction_flight_overlay_test;
 import 'reactions/reaction_flight_session_test.dart'
     as reactions_reaction_flight_session_test;
+import 'reactions/reaction_landing_test.dart'
+    as reactions_reaction_landing_test;
 import 'reactions/reaction_menu_look_test.dart'
     as reactions_reaction_menu_look_test;
 import 'reactions/reaction_people_throw_test.dart'
@@ -247,6 +249,10 @@ void main() {
   group(
     'reactions_reaction_flight_session_test',
     reactions_reaction_flight_session_test.main,
+  );
+  group(
+    'reactions_reaction_landing_test',
+    reactions_reaction_landing_test.main,
   );
   group('reactions_chat_reactions_test', reactions_chat_reactions_test.main);
   group(

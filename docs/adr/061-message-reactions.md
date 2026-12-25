@@ -452,15 +452,17 @@ device round.
 - **Chips.** The pill, the picture, the count and the people's pictures fade
   each by its own alpha; people come from nothing, not from half, and cut a
   ring of 1.67 out of the ones under them.
-- **Flight.** The picture's top left moves, not its middle, and lands 20 wide.
+- **Flight.** The picture's top left moves, not its middle, and lands on the
+  chip's picture.
   It starts with the message's change; only a double press waits 50 ms, for
   its effect.
-- **The played picture** on a phone is the content in a box twice the still,
-  then a 200 ms fade. A desktop keeps its swell. Content without a margin is
+- **The played picture** on a phone is, as a preset, the content in a box
+  twice the still, then a 200 ms fade. A desktop keeps its swell. Content without a margin is
   made up for by a style value (`ReactionActivationMotion.framed`'s
   `artwork`), not by a motion of its own.
-- **The effect** without `around` content is the client's seven copies for
-  every reaction. The burst of twelve imitated an asset that is not ours.
+- **The effect** without `around` content is, as a preset, the client's seven
+  copies for every reaction. The burst of twelve imitates an asset that is
+  not ours.
 - **The bubble** cuts its row at the painted bottom alone.
 
 Where this stays apart from the client, on purpose:
@@ -472,3 +474,22 @@ Where this stays apart from the client, on purpose:
 | One picture all the way of the flight | Crossfades to the still over the last part | The slot, the flight and the chip draw the same content |
 | Right to left the chip is mirrored | It is not | The app's direction |
 | A press shows an ink besides the give | The give alone | Every control has press feedback |
+| A flight lands as large as the chip's picture, 24 for a custom emoji, and the effect is around its middle | Lands 20 wide at the corner of the 24, the effect 2 off the middle | It jumped by a fifth as the chip took over |
+| By default a phone's chip swells its picture (`ReactionActivationMotion.swell`) | Plays the content in a box twice the still | The maintainer's choice; the client's is `.framed()` |
+| By default a set emoji throws a burst of twelve copies (`ReactionThrow.burst`) | Seven large copies for every reaction | The maintainer's choice; the client's is `ReactionThrow.spread` |
+
+### The hand-over at the landing
+
+A flight's picture and the chip's are one picture: the last rectangle of
+`ReactionFlightPolicy.pictureAt` is the still rectangle of
+`ReactionActivationMotion.frameAt`, for both motions and both sizes of
+picture, and a table test holds them equal.
+
+- **A custom emoji** plays on its way, as the client's does, and the chip goes
+  on with the same decoded animation (`ReactionFlightTarget.flown`,
+  `ReactionPicture.decoded`): one cache entry has one playback position. Until
+  then the flight drew a still and the chip a decode of its own, at whatever
+  frame that was left. A chip built again decodes for its own size.
+- **A set emoji** is held still on its way, as the client's is, and plays from
+  its first frame, which is the still's, once the chip has a frame of it.
+  Each activation rewinds its content.

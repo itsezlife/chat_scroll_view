@@ -8,7 +8,12 @@ import 'package:chat_scroll_view_example/src/feature/initialization/dependencies
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_surface_bulletins.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_chat_theme.dart';
 import 'package:chat_ui/chat_ui.dart'
-    show ReactionActivationMotion, ReactionStyle, ReactionStyleScope;
+    show
+        ReactionActivationMotion,
+        ReactionFlightPolicy$Mobile,
+        ReactionStyle,
+        ReactionStyleScope,
+        ReactionThrow;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:flutter/material.dart' show Theme;
@@ -66,7 +71,10 @@ class _AppChromeState extends State<AppChrome> {
   // The animated pack is drawn to its edges: half the box a chip plays a
   // reaction in, so it ends on the still picture it fades to.
   static const ReactionStyle _reactions = ReactionStyle(
-    mobileActivation: ReactionActivationMotion.framed(artwork: 0.5),
+    // Or `.framed(artwork: 0.5)`: the set's content has no margin.
+    mobileActivation: ReactionActivationMotion.swell(),
+    // Or `ReactionThrow.spread`.
+    mobileFlight: ReactionFlightPolicy$Mobile(thrown: ReactionThrow.burst),
   );
 
   @override

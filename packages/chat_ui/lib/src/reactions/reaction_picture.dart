@@ -16,6 +16,7 @@ class ReactionPicture extends StatelessWidget {
     required this.set,
     required this.extent,
     this.animate = false,
+    this.decoded,
     super.key,
   });
 
@@ -30,6 +31,10 @@ class ReactionPicture extends StatelessWidget {
 
   /// Whether a custom emoji plays.
   final bool animate;
+
+  /// The side the content is decoded for, [extent] when null. Two pictures of
+  /// one custom emoji decoded alike are at the same moment of its animation.
+  final double? decoded;
 
   /// The font size of an emoji drawn as text, as a part of [extent].
   static const double _textScale = 0.8;
@@ -53,7 +58,7 @@ class ReactionPicture extends StatelessWidget {
         content: contentOf(reaction, set),
         scope: scope,
         preset: ContentAssetPresets.keyboardCell(
-          extent: extent,
+          extent: decoded ?? extent,
           devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
           animate: switch (reaction) {
             Reaction$Custom() => animate,

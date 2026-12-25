@@ -190,9 +190,12 @@ A host changes measures and times by a `ReactionStyleScope` above the chat:
 `ReactionStyle` holds both families' chips, flights and pickers (with the
 menu's strip: `stripOf` is the menu's `stripLayout`), how a chosen picture
 plays in its chip (`mobileActivation`, `desktopActivation`) and the reactors
-popup. A phone plays content in a box twice the picture; for content drawn
-without a margin set `ReactionActivationMotion.framed(artwork: 0.5)`. The
-colours are the theme's.
+popup. The colours are the theme's. Two choices have presets:
+
+| Choice | Presets |
+| --- | --- |
+| `mobileActivation`, `desktopActivation` | `ReactionActivationMotion.swell()`, the default: the picture grows 1.45 times and settles. `.framed()`: content with a margin of its own in a box twice the picture; `.framed(artwork: 0.5)` for content without one |
+| `mobileFlight`'s `thrown` | `ReactionThrow.burst`, the default: twelve small copies of a set emoji. `ReactionThrow.spread`: seven large ones of any reaction |
 
 ## Opening a page with its content
 

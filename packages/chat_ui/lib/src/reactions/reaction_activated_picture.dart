@@ -5,7 +5,8 @@ import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
-import 'package:mpx_core/mpx_core.dart' show AssetPlayback, AssetStage;
+import 'package:mpx_core/mpx_core.dart'
+    show AssetPlayback, AssetPreset, AssetStage;
 
 /// A chip's picture, [extent] square: still, and played once, swollen, each
 /// time the chat's flight says its reaction was chosen
@@ -15,7 +16,7 @@ import 'package:mpx_core/mpx_core.dart' show AssetPlayback, AssetStage;
 /// picture's own box as [motion] says and faded over the still one when it
 /// ends. The still picture stays until that content has a frame, and swells
 /// in its place where the set has none. A custom emoji plays in its chip all
-/// the time and does no more here.
+/// the time and does no more here; the one that landed goes on in the chip.
 class ReactionActivatedPicture extends StatefulWidget {
   /// The picture of [reaction], played for [target].
   const ReactionActivatedPicture({
@@ -54,6 +55,8 @@ class _ReactionActivatedPictureState extends State<ReactionActivatedPicture>
   Duration _elapsed = Duration.zero;
   Duration? _endedAt;
   ContentEmbed? _$embed;
+  // The side a custom emoji is decoded for: the one it flew here with.
+  double? _decoded;
 
   bool get _hasFrame => switch (_$embed) {
     final embed? =>
@@ -82,7 +85,10 @@ class _ReactionActivatedPictureState extends State<ReactionActivatedPicture>
       widget.target?.addListener(_onTarget);
       _onTarget();
     }
-    if (oldWidget.reaction != widget.reaction) _stop();
+    if (oldWidget.reaction != widget.reaction) {
+      _decoded = null;
+      _stop();
+    }
   }
 
   @override
@@ -94,7 +100,14 @@ class _ReactionActivatedPictureState extends State<ReactionActivatedPicture>
   }
 
   void _onTarget() {
-    if (widget.target?.takeActivation() ?? false) _play();
+    final target = widget.target;
+    if (target == null || !target.takeActivation()) return;
+    if (target.flown case final flown? when flown != _decoded) {
+      if (widget.reaction case Reaction$Custom()) {
+        setState(() => _decoded = flown);
+      }
+    }
+    _play();
   }
 
   void _play() {
@@ -110,12 +123,19 @@ class _ReactionActivatedPictureState extends State<ReactionActivatedPicture>
       _ticker.start();
       return;
     }
+    final preset = ContentAssetPresets.emojiSticker(
+      extent: widget.extent * widget.motion.largest,
+      devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+    );
     _$embed = ContentEmbed(
       scope: scope,
       content: content,
-      preset: ContentAssetPresets.emojiSticker(
-        extent: widget.extent * widget.motion.largest,
-        devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+      preset: AssetPreset(
+        size: preset.size,
+        spec: preset.spec,
+        // From its first frame, the still's, whatever frame the content was
+        // left at by a chip that went while it played.
+        profile: preset.profile.copyWith(foreground: true),
       ),
     )..addListener(_onEmbed);
     _onEmbed();
@@ -151,43 +171,40 @@ class _ReactionActivatedPictureState extends State<ReactionActivatedPicture>
 
   @override
   Widget build(BuildContext context) {
-    final motion = widget.motion;
-    final active = _ticker.isActive;
-    final played = active && _$embed != null;
-    // Without content the still one swells: only as far as it does itself.
-    final scale = switch (motion) {
-      _ when !active => 1.0,
-      ReactionActivationMotion$Framed() when !played => 1.0,
-      _ => motion.scaleAt(_elapsed),
-    };
-    final opacity = switch (_endedAt) {
-      final at? =>
-        1 - (_elapsed - at).inMicroseconds / motion.fade.inMicroseconds,
-      null => 1.0,
-    };
+    final box = Offset.zero & Size.square(widget.extent);
+    final frame = widget.motion.frameAt(
+      box,
+      elapsed: _ticker.isActive ? _elapsed : null,
+      hasContent: _$embed != null,
+      fading: switch (_endedAt) {
+        final at? => _elapsed - at,
+        null => null,
+      },
+    );
     return Stack(
       clipBehavior: Clip.none,
       fit: StackFit.expand,
       children: [
         Transform.scale(
-          scale: played ? 1 : scale,
+          scale: frame.still.width / box.width,
           child: Opacity(
-            opacity: played && _endedAt == null ? 0 : 1,
+            opacity: frame.stillOpacity,
             child: ReactionPicture(
               reaction: widget.reaction,
               set: widget.set,
               extent: widget.extent,
+              decoded: _decoded,
               animate: true,
             ),
           ),
         ),
-        if (_$embed case final embed? when active)
+        if ((_$embed, frame.played) case (final embed?, final played?))
           CustomPaint(
             key: ReactionActivatedPictureKeys.played,
             painter: _PlayedPainter(
               embed,
-              scale: scale,
-              opacity: opacity.clamp(0.0, 1.0),
+              place: played,
+              opacity: frame.playedOpacity,
             ),
           ),
       ],
@@ -202,27 +219,20 @@ abstract final class ReactionActivatedPictureKeys {
 }
 
 class _PlayedPainter extends CustomPainter {
-  _PlayedPainter(this.embed, {required this.scale, required this.opacity})
+  _PlayedPainter(this.embed, {required this.place, required this.opacity})
     : super(repaint: embed);
 
   final ContentEmbed embed;
-  final double scale;
+  final Rect place;
   final double opacity;
 
   @override
-  void paint(Canvas canvas, Size size) => embed.paint(
-    canvas,
-    Rect.fromCenter(
-      center: size.center(Offset.zero),
-      width: size.width * scale,
-      height: size.height * scale,
-    ),
-    InlineEmbedPaintContext(opacity: opacity),
-  );
+  void paint(Canvas canvas, Size size) =>
+      embed.paint(canvas, place, InlineEmbedPaintContext(opacity: opacity));
 
   @override
   bool shouldRepaint(_PlayedPainter oldDelegate) =>
       !identical(oldDelegate.embed, embed) ||
-      oldDelegate.scale != scale ||
+      oldDelegate.place != place ||
       oldDelegate.opacity != opacity;
 }

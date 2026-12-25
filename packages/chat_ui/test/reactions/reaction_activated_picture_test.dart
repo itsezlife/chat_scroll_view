@@ -42,7 +42,7 @@ void main() {
     expect(edged.largest, 1);
 
     const style = ReactionStyle();
-    expect(style.activationOf(const ReactionChipPolicy.mobile()), framed);
+    expect(style.activationOf(const ReactionChipPolicy.mobile()), swell);
     expect(style.activationOf(const ReactionChipPolicy.desktop()), swell);
   });
 
@@ -131,6 +131,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(played, findsOneWidget);
     expect(stillShown(tester), 0);
+    // Whatever moment the content was left at before.
+    expect(producer.last.paintables.last.rewinds, 1);
 
     for (var ms = 0; ms < 900; ms += 50) {
       await tester.pump(const Duration(milliseconds: 50));

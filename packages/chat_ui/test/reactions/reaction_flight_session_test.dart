@@ -164,16 +164,37 @@ void main() {
       expect(effects, 1);
     });
 
-    flightTest('throws the same copies of a set emoji and of a custom one', (
-      tester,
-    ) async {
-      _Chip(flight);
-      flight.start(_message, thumb);
-      expect(run().swarm, isA<ReactionSwarm$Mobile>());
-      flight
-        ..clear()
-        ..start(_message, custom);
-      expect(run().swarm, isA<ReactionSwarm$Mobile>());
+    for (final (thrown, ofSet, ofCustom) in <(ReactionThrow, Matcher, Matcher)>[
+      (
+        ReactionThrow.burst,
+        isA<ReactionSwarm$Burst>(),
+        isA<ReactionSwarm$Mobile>(),
+      ),
+      (
+        ReactionThrow.spread,
+        isA<ReactionSwarm$Mobile>(),
+        isA<ReactionSwarm$Mobile>(),
+      ),
+    ]) {
+      flightTest('throws the copies the host chose: ${thrown.name}', (
+        tester,
+      ) async {
+        flight.configure(
+          policy: ReactionFlightPolicy.mobile(thrown: thrown),
+          animates: true,
+        );
+        _Chip(flight);
+        flight.start(_message, thumb);
+        expect(run().swarm, ofSet);
+        flight
+          ..clear()
+          ..start(_message, custom);
+        expect(run().swarm, ofCustom);
+      });
+    }
+
+    test('throws the burst unless told', () {
+      expect(const ReactionStyle().mobileFlight.thrown, ReactionThrow.burst);
     });
 
     flightTest('waits for a chip that comes late', (tester) async {
@@ -472,6 +493,31 @@ void main() {
         expect(swarm.copyAt(i, Duration.zero).opacity, 0);
         expect(swarm.copyAt(i, swarm.duration).opacity, 0);
       }
+    });
+
+    test('a burst starts in the picture, spreads 22 to each side, and falls '
+        'past the chip, the lowest copy first', () {
+      final swarm = ReactionSwarm.burst(extent: 80, random: math.Random(3));
+      expect(swarm.count, 12);
+      final ends = <int>{};
+      for (var i = 0; i < swarm.count; i++) {
+        final first = swarm.copyAt(i, const Duration(milliseconds: 1));
+        expect((first.center - const Offset(40, 40)).distance, lessThan(1));
+        final top = swarm.copyAt(i, const Duration(milliseconds: 230));
+        expect(top.center.dy, inInclusiveRange(6, 29));
+        expect(top.center.dx, inInclusiveRange(17, 63));
+        expect(top.size, inInclusiveRange(8.8, 13.6));
+        var gone = 230;
+        while (swarm.copyAt(i, Duration(milliseconds: gone)).size > 0) {
+          gone += 10;
+        }
+        ends.add(gone);
+        expect(gone, inInclusiveRange(620, 1200));
+        final last = swarm.copyAt(i, Duration(milliseconds: gone - 10));
+        expect(last.center.dy, inInclusiveRange(64, 70));
+        expect(last.opacity, lessThan(0.2));
+      }
+      expect(ends.length, greaterThan(6));
     });
 
     test('of a desktop scales in, ends below the chip and is gone', () {

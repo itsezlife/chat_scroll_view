@@ -81,8 +81,17 @@ final class ReactionFlightTarget extends ChangeNotifier
     return activates;
   }
 
-  void _activate() {
+  double? _flown;
+
+  /// The side of the picture that last landed here, as it left
+  /// ([ReactionFlightRun.origin]); null when none did. A picture that plays
+  /// all the time goes on in the chip from the same content at this side, so
+  /// it neither starts again nor skips.
+  double? get flown => _flown;
+
+  void _activate({required double? flown}) {
     _activates = true;
+    _flown = flown ?? _flown;
     notifyListeners();
   }
 
@@ -289,7 +298,9 @@ final class ReactionFlight extends ChangeNotifier {
         null => Duration.zero,
       },
       content: content,
-      swarm: content == null ? ReactionSwarm.of(policy, _random) : null,
+      swarm: content == null
+          ? ReactionSwarm.of(policy, reaction, _random)
+          : null,
       people: policy.throwsPeople ? List.unmodifiable(people) : const [],
       random: _random,
     );
@@ -422,7 +433,7 @@ final class ReactionFlight extends ChangeNotifier {
     // With the effect in place; as the picture lands, when one flew.
     if (!run._activated && run._effectAt != null && !run._lands) {
       run._activated = true;
-      target._activate();
+      target._activate(flown: run.origin?.width);
     }
     run._place;
     return switch (run._effectAt) {

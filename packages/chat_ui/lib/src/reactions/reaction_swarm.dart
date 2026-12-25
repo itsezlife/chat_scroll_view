@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:chat_ui/src/reactions/reaction_flight_policy.dart';
+import 'package:content_model/content_model.dart';
 import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
 
@@ -32,6 +33,18 @@ final class ReactionSwarmCopy {
   final bool mirrored;
 }
 
+/// Which copies a phone throws around a chip whose reaction has no content
+/// for an effect.
+enum ReactionThrow {
+  /// Twelve small copies out of the picture, up and then down past the chip,
+  /// the lowest first (`ReactionSwarm.burst`); of a custom emoji the [spread].
+  burst,
+
+  /// Seven large copies over the width of the effect's box, for every
+  /// reaction (`ReactionSwarm.mobile`).
+  spread,
+}
+
 /// The effect around a chip whose reaction has no content for one: small
 /// copies of the reaction thrown out of the chip, falling and gone.
 ///
@@ -41,18 +54,26 @@ final class ReactionSwarmCopy {
 sealed class ReactionSwarm {
   const ReactionSwarm._();
 
-  /// A swarm as [policy]'s family throws it.
-  factory ReactionSwarm.of(ReactionFlightPolicy policy, math.Random random) =>
-      switch (policy) {
-        ReactionFlightPolicy$Mobile() => ReactionSwarm.mobile(
-          extent: policy.effectExtent,
-          random: random,
-        ),
-        ReactionFlightPolicy$Desktop() => ReactionSwarm.desktop(
-          extent: policy.effectExtent,
-          random: random,
-        ),
-      };
+  /// The swarm of [reaction] as [policy]'s family throws it.
+  factory ReactionSwarm.of(
+    ReactionFlightPolicy policy,
+    Reaction reaction,
+    math.Random random,
+  ) => switch ((policy, reaction)) {
+    (
+      ReactionFlightPolicy$Mobile(thrown: ReactionThrow.burst),
+      Reaction$Emoji(),
+    ) =>
+      ReactionSwarm.burst(extent: policy.effectExtent, random: random),
+    (ReactionFlightPolicy$Mobile(), _) => ReactionSwarm.mobile(
+      extent: policy.effectExtent,
+      random: random,
+    ),
+    (ReactionFlightPolicy$Desktop(), _) => ReactionSwarm.desktop(
+      extent: policy.effectExtent,
+      random: random,
+    ),
+  };
 
   /// A phone's: copies spread over the box's width, turned and mirrored,
   /// shrinking as they leave its bottom.
@@ -60,6 +81,14 @@ sealed class ReactionSwarm {
     required double extent,
     required math.Random random,
   }) = ReactionSwarm$Mobile;
+
+  /// A phone's: many small copies out of the picture, up to places of their
+  /// own over it, then down past the chip, the lowest first.
+  factory ReactionSwarm.burst({
+    required double extent,
+    required math.Random random,
+    int count,
+  }) = ReactionSwarm$Burst;
 
   /// A desktop's: upright copies on arcs of their own, each with its own
   /// life.
@@ -189,6 +218,112 @@ final class ReactionSwarm$Mobile extends ReactionSwarm {
       size: (copy.fromSize + (copy.toSize - copy.fromSize) * out) * left,
       opacity: t == 1 ? 0 : left * (t / 0.2).clamp(0.0, 1.0),
       angle: copy.angle,
+      mirrored: copy.mirrored,
+    );
+  }
+}
+
+typedef _Burst = ({
+  double toX,
+  double topY,
+  double driftX,
+  double size,
+  double angle,
+  bool mirrored,
+  Duration life,
+});
+
+/// A phone's swarm of a set emoji.
+final class ReactionSwarm$Burst extends ReactionSwarm {
+  /// Throws [count] copies out of the middle of a box of [extent].
+  factory ReactionSwarm$Burst({
+    required double extent,
+    required math.Random random,
+    int count = 12,
+  }) {
+    double between(double from, double to) =>
+        from + (to - from) * random.nextDouble();
+    // A place in each part of the width and one in each of the height, so
+    // that no two copies are together.
+    final heights = [for (var i = 0; i < count; i++) i]..shuffle(random);
+    return ReactionSwarm$Burst._(extent, [
+      for (var i = 0; i < count; i++)
+        () {
+          final across = (i + between(0.2, 0.8)) / count * 2 - 1;
+          final low = (heights[i] + between(0.2, 0.8)) / count;
+          return (
+            toX: extent * _reach * across,
+            topY: extent * (_highest + (_lowest - _highest) * low),
+            driftX: extent * _drift * across,
+            size: extent * between(0.11, _largest),
+            angle: between(-_turn, _turn),
+            mirrored: random.nextBool(),
+            life: _longest - (_longest - _shortest) * low,
+          );
+        }(),
+    ]);
+  }
+
+  const ReactionSwarm$Burst._(this._extent, this._copies) : super._();
+
+  // As parts of the box: how far to each side a copy rises and then drifts,
+  // between which heights it stops, and where it is gone.
+  static const double _reach = 0.28;
+  static const double _drift = 0.14;
+  static const double _highest = 0.08;
+  static const double _lowest = 0.36;
+  static const double _bottom = 0.87;
+
+  static const double _turn = 20 * math.pi / 180;
+  static const Duration _rise = Duration(milliseconds: 230);
+  static const Duration _shortest = Duration(milliseconds: 620);
+  static const Duration _longest = Duration(milliseconds: 1200);
+
+  /// The largest copy, as a part of the box.
+  static const double _largest = 0.17;
+
+  /// How much of the fall a copy fades over.
+  static const double _fading = 0.15;
+
+  final double _extent;
+  final List<_Burst> _copies;
+
+  @override
+  int get count => _copies.length;
+
+  @override
+  Duration get duration => _longest;
+
+  @override
+  double get largest => _extent * _largest;
+
+  @override
+  ReactionSwarmCopy copyAt(int index, Duration elapsed) {
+    final copy = _copies[index];
+    final middle = _extent / 2;
+    if (elapsed <= Duration.zero || elapsed >= copy.life) {
+      return ReactionSwarmCopy(
+        center: Offset(middle, middle),
+        size: 0,
+        opacity: 0,
+      );
+    }
+    final up = Curves.easeOutCubic.transform(
+      (elapsed.inMicroseconds / _rise.inMicroseconds).clamp(0.0, 1.0),
+    );
+    final down =
+        ((elapsed - _rise).inMicroseconds / (copy.life - _rise).inMicroseconds)
+            .clamp(0.0, 1.0);
+    return ReactionSwarmCopy(
+      center: Offset(
+        middle + copy.toX * up + copy.driftX * down,
+        middle +
+            (copy.topY - middle) * up +
+            (_extent * _bottom - copy.topY) * math.pow(down, 1.6),
+      ),
+      size: copy.size * (0.4 + 0.6 * up),
+      opacity: ((1 - down) / _fading).clamp(0.0, 1.0),
+      angle: copy.angle * up,
       mirrored: copy.mirrored,
     );
   }

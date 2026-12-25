@@ -53,8 +53,8 @@ void main() {
     expect(phone.frameAt(from: null, to: _place, way: 0).picture, isNull);
   });
 
-  test('it lands 20 wide at the corner of a larger picture, and the effect '
-      'is around that', () {
+  test('it lands as large as a larger picture, and the effect is around '
+      'that', () {
     const larger = Rect.fromLTWH(18, 398, 24, 24);
     final frame = phone.frameAt(
       from: _slot,
@@ -63,8 +63,8 @@ void main() {
       effect: const Duration(milliseconds: 100),
     );
     expect(frame.picture!.left, closeTo(18, 0.01));
-    expect(frame.picture!.width, closeTo(20, 0.01));
-    expect(frame.effect!.box, const Rect.fromLTWH(-12, 368, 80, 80));
+    expect(frame.picture!.width, closeTo(24, 0.01));
+    expect(frame.effect!.box, const Rect.fromLTWH(-10, 370, 80, 80));
     expect(frame.effect!.elapsed, const Duration(milliseconds: 100));
   });
 

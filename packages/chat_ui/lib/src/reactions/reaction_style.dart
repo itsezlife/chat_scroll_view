@@ -27,7 +27,7 @@ final class ReactionStyle {
     this.desktopFlight = const ReactionFlightPolicy$Desktop(),
     this.mobilePicker = const ReactionPickerLayout$Mobile(),
     this.desktopPicker = const ReactionPickerLayout$Desktop(),
-    this.mobileActivation = const ReactionActivationMotion.framed(),
+    this.mobileActivation = const ReactionActivationMotion.swell(),
     this.desktopActivation = const ReactionActivationMotion.swell(),
     this.reactorsPopup = const ReactorsPopupStyle(),
   });

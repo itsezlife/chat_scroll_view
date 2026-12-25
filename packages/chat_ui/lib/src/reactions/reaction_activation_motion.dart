@@ -1,5 +1,32 @@
+import 'dart:math' as math;
+
 import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
+
+/// All a chip's picture draws at one moment of its activation: the still one,
+/// and what plays over it.
+@immutable
+final class ReactionActivationFrame {
+  /// A frame.
+  const ReactionActivationFrame({
+    required this.still,
+    this.stillOpacity = 1,
+    this.played,
+    this.playedOpacity = 1,
+  });
+
+  /// Where the still picture is.
+  final Rect still;
+
+  /// How much of it shows.
+  final double stillOpacity;
+
+  /// Where the content that plays is; null while there is none.
+  final Rect? played;
+
+  /// How much of it shows.
+  final double playedOpacity;
+}
 
 /// How a chip's picture swells while it plays what a reaction does as it is
 /// chosen (`ReactionRole.activate`): its side over time, as a part of the
@@ -43,6 +70,48 @@ sealed class ReactionActivationMotion {
 
   /// The scale [elapsed] after the start.
   double scaleAt(Duration elapsed);
+
+  // Of a still picture that has no content to play over it.
+  double _stillScaleAt(Duration elapsed);
+
+  /// What the chip whose picture is at [picture] draws [elapsed] after the
+  /// first frame was there to play, null before; [hasContent] is whether
+  /// there is content to play, and [fading] how long ago it ended.
+  ///
+  /// Before the start this is [picture] alone, where a flight's picture
+  /// lands; the first frame played takes its place there.
+  ReactionActivationFrame frameAt(
+    Rect picture, {
+    Duration? elapsed,
+    bool hasContent = true,
+    Duration? fading,
+  }) {
+    Rect scaled(double scale) => Rect.fromCenter(
+      center: picture.center,
+      width: picture.width * scale,
+      height: picture.height * scale,
+    );
+    return switch (elapsed) {
+      null => ReactionActivationFrame(still: picture),
+      final elapsed when !hasContent => ReactionActivationFrame(
+        still: scaled(_stillScaleAt(elapsed)),
+      ),
+      final elapsed => ReactionActivationFrame(
+        still: picture,
+        stillOpacity: fading == null ? 0 : 1,
+        played: scaled(scaleAt(elapsed)),
+        playedOpacity: switch (fading) {
+          final since? =>
+            1 -
+                (since.inMicroseconds / math.max(1, fade.inMicroseconds)).clamp(
+                  0.0,
+                  1.0,
+                ),
+          null => 1,
+        },
+      ),
+    };
+  }
 }
 
 /// The picture itself swells.
@@ -75,6 +144,9 @@ final class ReactionActivationMotion$Swell extends ReactionActivationMotion {
 
   /// From the [dip] to rest.
   final Duration settle;
+
+  @override
+  double _stillScaleAt(Duration elapsed) => scaleAt(elapsed);
 
   @override
   double get largest => peak;
@@ -120,6 +192,9 @@ final class ReactionActivationMotion$Framed extends ReactionActivationMotion {
   /// drawn with a margin of half the box, half for content drawn to its
   /// edges, which then rests as large as the still picture.
   final double artwork;
+
+  @override
+  double _stillScaleAt(Duration elapsed) => 1;
 
   @override
   double get largest => scale * artwork;

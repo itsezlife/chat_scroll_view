@@ -204,10 +204,11 @@ class _RunLayer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final swarm = run.swarm;
-    Widget picture(double extent) => ReactionPicture(
+    Widget picture(double extent, {bool animate = false}) => ReactionPicture(
       reaction: run.reaction,
       set: flight.set,
       extent: extent,
+      animate: animate,
     );
     return Flow.unwrapped(
       clipBehavior: Clip.none,
@@ -232,7 +233,8 @@ class _RunLayer extends StatelessWidget {
           for (var i = 0; i < swarm.count; i++)
             RepaintBoundary(child: picture(swarm.largest)),
         if (run.origin case final origin?)
-          RepaintBoundary(child: picture(origin.width)),
+          // A custom emoji plays on its way, as its slot and its chip do.
+          RepaintBoundary(child: picture(origin.width, animate: true)),
         if ((personBuilder, run.thrown) case (final build?, final thrown?))
           for (final user in run.people)
             RepaintBoundary(
