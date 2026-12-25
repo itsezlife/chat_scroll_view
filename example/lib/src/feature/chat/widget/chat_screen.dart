@@ -390,11 +390,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
 
   /// Notifies when account sync could not list what changed in the chat;
   /// null for a chat not on it.
-  Listenable? get _historyStale => switch ((_dataSource, _outboxChat)) {
-    (final BackendChatDataSource source, _) => source.historyStale,
-    (_, final chat?) when _onAccountSync => chat.historyStale,
-    _ => null,
-  };
+  Listenable? get _historyStale =>
+      _onAccountSync ? _outboxChat?.historyStale : null;
 
   /// Page-down chrome show-intent — drives [ChatSideControlsBar] stack slot.
   ///
@@ -1495,11 +1492,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           MessageOpenPosition(:final unreadBoundary) => unreadBoundary,
           CenterBandOpenPosition() => null,
         },
-        readElsewhere: switch (backend) {
-          final BackendChatDataSource source => source.readElsewhere,
-          _ when _onAccountSync => outboxChat.readElsewhere,
-          _ => null,
-        },
+        readElsewhere: _onAccountSync ? outboxChat.readElsewhere : null,
       );
       if (_onAccountSync) {
         _historyStale
@@ -1762,17 +1755,15 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     }
   }
 
-  /// Sends the attach sheet's plan through the outbox, or each text as a
-  /// message where the chat's backend sends (it takes text alone).
+  /// Sends the attach sheet's plan through the outbox. A server that takes
+  /// no media refuses it, which shows as any other denial of the chat.
   void _sendPlanned(
     List<PlannedSend> sends, {
-    required List<String> bodies,
     required Map<AttachItemId, PreparedMedia> prepared,
     required Map<AttachItemId, PublishSource> sources,
     required List<List<Rect?>> origins,
   }) {
-    if (_outboxChat case final chat?
-        when _dataSource is! BackendChatDataSource) {
+    if (_outboxChat case final chat?) {
       // An outbox row shows its items as media: its text is the caption.
       // The messages go in at the platform's pace, each once its previews
       // are read; the first accepted starts slow mode's wait.
@@ -1793,13 +1784,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           },
         ),
       );
-      return;
     }
-    unawaited(() async {
-      for (final body in bodies) {
-        await _sendInChat(body);
-      }
-    }());
   }
 
   // A send the outbox accepted starts slow mode's wait and clears the unread

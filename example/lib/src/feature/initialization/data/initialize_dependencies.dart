@@ -498,10 +498,6 @@ _dependencySteps = <String, _InitializationStep>{
   // of. Local reads only.
   'Connect the backend': (dependencies, context) async {
     final config = dependencies.config;
-    // Both send through the outbox's own senders until each has its own;
-    // the outbox is made after them.
-    AccountMessages messages(OutboxNumbering numbering) =>
-        AccountMessages$Outbox(() => dependencies.outbox, numbering: numbering);
     dependencies.backend = context.teardowns.own<AccountBackend>(
       switch (config.backend) {
         AppBackend.supabase => AccountBackend$Supabase(
@@ -514,7 +510,6 @@ _dependencySteps = <String, _InitializationStep>{
           cache: dependencies.messageCache,
           startChatId: config.backendChatId,
           uploads: DemoUploadTransport(),
-          messages: messages(const OutboxNumbering.server()),
         ),
         AppBackend.fake => await AccountBackend$Fake.open(
           server: context.chatServer,
@@ -539,8 +534,11 @@ _dependencySteps = <String, _InitializationStep>{
               : Duration.zero,
           bundledMessages: config.bundledMessages,
           showcaseClips: dependencies.lab?.showcaseBodies ?? const [],
-          messages: messages(
-            OutboxNumbering.local(
+          // It sends through the outbox's own senders until it has its
+          // own; the outbox is made after it.
+          messages: AccountMessages$Outbox(
+            () => dependencies.outbox,
+            numbering: OutboxNumbering.local(
               history: OutboxHistory$Fake(context.chatServer),
               ids: OutboxIdStore$Stored(
                 DemoLocalIdStore(dependencies.keyValueStore),
@@ -562,6 +560,7 @@ _dependencySteps = <String, _InitializationStep>{
       teardowns: context.teardowns,
       storage: dependencies.keyValueStore,
       session: dependencies.backend.session,
+      messages: dependencies.backend.messages,
       server: context.chatServer,
       uploads: dependencies.backend.uploads,
       networkCut: context.networkCut,

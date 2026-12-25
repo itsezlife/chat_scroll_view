@@ -37,10 +37,6 @@ const Map<(String file, String import), String> _owed = {
   ): '12',
   ('outbox/controller/app_outbox.dart', 'fake/chat_server_fake.dart'): '11',
   ('outbox/controller/app_outbox.dart', 'fake/history_changes.dart'): '12',
-  (
-    'outbox/controller/app_outbox.dart',
-    'supabase/backend_chat_data_source.dart',
-  ): '11',
   ('outbox/data/outbox_composition.dart', 'fake/chat_server_fake.dart'): '11',
   ('outbox/data/sent_documents.dart', 'fake/fixtures/demo_documents.dart'):
       '12',

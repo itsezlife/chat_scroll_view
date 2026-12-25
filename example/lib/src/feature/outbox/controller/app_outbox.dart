@@ -8,9 +8,9 @@ import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
+import 'package:chat_scroll_view_example/src/backend/command_answer.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_message_preview.dart';
@@ -50,12 +50,10 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 /// to the app's pipeline again. Only then are the outbox's own messages
 /// restored, the failed ones in the holes between.
 ///
-/// A chat bound to the backend's source ([BackendChatDataSource]) sends
-/// through the same outbox, to the backend instead of the in-process
-/// server: its rows are numbered as the backend numbers its messages
-/// (`SequentialServerIds`), each attempt carries the message's client
-/// message id, which the backend stores once, and a send the backend cannot
-/// hear keeps sending until it can.
+/// Over a server that numbers the rows ([AccountMessages.numbering]) the
+/// messages, edits and deletes go through that server's own senders, the
+/// rows sit at its ids (`SequentialServerIds`), and each chat's source loads
+/// the server's messages itself.
 final class DemoOutbox {
   /// An outbox making its jobs through [transfers], sending as [sender] to
   /// [server] (a new one unless given); the outgoing items' pictures are
@@ -78,6 +76,7 @@ final class DemoOutbox {
   DemoOutbox({
     required OutboxTransfers transfers,
     required AccountSession session,
+    AccountMessages? messages,
     DemoChatServer? server,
     DemoOutgoingMedia? media,
     OutgoingAppearancePolicy? appearance,
@@ -88,6 +87,10 @@ final class DemoOutbox {
     this.editLatency = defaultEditLatency,
     OutgoingClock? clock,
   }) : _session = session,
+       _remote = switch (messages) {
+         AccountMessages(numbering: OutboxNumbering$Server()) => messages,
+         _ => null,
+       },
        clock = clock ?? OutgoingClock(),
        server = server ?? DemoChatServer(),
        media = media ?? DemoOutgoingMedia(),
@@ -203,6 +206,10 @@ final class DemoOutbox {
   void removeActionSettledListener(
     void Function(ActionSettlement settlement) listener,
   ) => _$settledListeners.remove(listener);
+
+  /// The senders of a server that numbers the rows; null over the
+  /// in-process one.
+  final AccountMessages? _remote;
 
   /// The clock the outgoing rows are dated by; see [DemoOutbox.new].
   final OutgoingClock clock;
@@ -669,13 +676,13 @@ final class DemoOutboxChat {
   }
 
   /// The chat's id strategy, made for the outbox on the chat's first send
-  /// (the source is attached by then): the demo's own ids, or the backend's
-  /// for a chat bound to it, whose rows sit at the ids the backend gives
-  /// its messages (the next one per chat).
-  OutgoingIdStrategy get _ids => switch (_$backend) {
-    null => _demoIds,
-    _ => _backendIds,
-  };
+  /// (the source is attached by then): the demo's own ids, or the ids of a
+  /// server that numbers the rows (the next one per chat).
+  OutgoingIdStrategy get _ids => _serverNumbers ? _serverRowIds : _demoIds;
+
+  /// Whether the rows sit at the server's ids, and the source loads its
+  /// messages.
+  bool get _serverNumbers => _owner._remote != null;
 
   /// The demo's own ids, which its server's messages are mapped to.
   late final LocalIds _demoIds = LocalIds(
@@ -683,13 +690,10 @@ final class DemoOutboxChat {
     tail: OutgoingTailTarget.of(_source),
   );
 
-  late final SequentialServerIds _backendIds = SequentialServerIds(
+  late final SequentialServerIds _serverRowIds = SequentialServerIds(
     chatId: chatId,
     tail: OutgoingTailTarget.of(_source),
   );
-
-  /// The backend's source, for a chat bound to it: its sends go there.
-  BackendChatDataSource? _$backend;
 
   /// The outgoing rows, by the row objects the outbox built: a moved row
   /// keeps its object, so its identity follows it.
@@ -753,19 +757,24 @@ final class DemoOutboxChat {
     _announce = announce;
     _askForSource = askForSource;
     _atBottom = atBottom;
-    if (source case final BackendChatDataSource backend) {
+    if (_serverNumbers) {
       if (_$source == null) {
         _$source = source;
-        _$backend = backend;
+        // The echo of a message still on its way is the outbox's to place:
+        // the history leaves a row the outbox holds (its identity) to it.
         source.identityOf = (message) => _$identities[message];
         // A row under a pending edit shows what the server does not hold:
         // the message cache keeps the server's version until it applies it.
-        backend.showsUnconfirmed = (message) =>
-            _owner.edits.isPending(chatId, _targetOf(message.id));
-        // The echo of a message still on its way is the outbox's to place:
-        // the history leaves a row the outbox holds (its identity) to it.
+        if (source case final CachedChatHistory cached) {
+          cached.showsUnconfirmed = (message) =>
+              _owner.edits.isPending(chatId, _targetOf(message.id));
+        }
         // The others' read point comes from account sync's receipts.
-        if (_owner._$receipts case final receipts?) {
+        if ((_owner._$sync, _owner._$receipts) case (
+          final engine?,
+          final receipts?,
+        )) {
+          _$stopSync = engine.followChat(chatId, _onSync);
           _$deliveryChanges = Listenable.merge([
             _$statusRevision,
             receipts.readPointOf(chatId),
@@ -1056,7 +1065,7 @@ final class DemoOutboxChat {
     );
     _accepted(message);
     // The server shows the chat's peers that media is on its way.
-    if (message != null && message.items.isNotEmpty) {
+    if (message != null && message.items.isNotEmpty && !_serverNumbers) {
       _owner.server.sendStarted(chatId, message.clientMessageId);
     }
     return message;
@@ -1280,7 +1289,7 @@ final class DemoOutboxChat {
   /// position saved on a message since deleted lands, before any row of
   /// the chat is loaded.
   int keptAtOrBefore(int id) {
-    if (_$backend != null) return id;
+    if (_serverNumbers) return id;
     final source = _source;
     final changes = _owner.server.historyChanges(chatId);
     final oldest = source.oldestKnownId ?? 0;
@@ -1482,7 +1491,7 @@ final class DemoOutboxChat {
         if (_$source?.getMessage(id) != null) {
           _$source?.removeMessages([id], reason: 'demo-delete');
         }
-        if (_$backend == null && _forget([id])) _persistIds();
+        if (!_serverNumbers && _forget([id])) _persistIds();
       case ActionSettlement$Applied() ||
           ActionSettlement$Rejected() ||
           ActionSettlement$Dropped():
@@ -1527,7 +1536,7 @@ final class DemoOutboxChat {
         deleteMessages([id]);
         return;
       }
-      if (_outgoingAt(id) == null && _$backend == null) {
+      if (_outgoingAt(id) == null && !_serverNumbers) {
         _owner.server.editMessage(
           chatId,
           serverIdOf(id),
@@ -1608,16 +1617,14 @@ final class DemoOutboxChat {
   DemoDelivery? deliveryOf(int id) {
     final status = _outboxStatusAt(id);
     if (status == null) return null;
-    // The others' read point: account sync's receipts for a chat on it
-    // (the backend's chat numbers its rows as the server does), else the
-    // in-process server's; the backend without account sync tells none.
-    final isRead = switch ((_owner._$receipts, _$backend)) {
-      (final receipts?, _?) => receipts.isRead(chatId, id),
-      (final receipts?, null) when _$stopSync != null => receipts.isRead(
+    // The others' read point: account sync's receipts for a chat on it,
+    // else the in-process server's; another server tells none without it.
+    final isRead = switch (_owner._$receipts) {
+      final receipts? when _$stopSync != null => receipts.isRead(
         chatId,
         serverIdOf(id),
       ),
-      (_, _?) => false,
+      _ when _serverNumbers => false,
       _ => (_owner.server.readUpTo(chatId).value ?? -1) >= serverIdOf(id),
     };
     return DemoDelivery.of(
@@ -1740,7 +1747,7 @@ final class DemoOutboxChat {
 
   void _onSent(OutgoingSent<DemoOutgoingPayload> sent) {
     _$sentClientIds[sent.position] = sent.clientMessageId;
-    if (sent.serverMessageId case final serverId?) {
+    if (sent.serverMessageId case final serverId? when !_serverNumbers) {
       _mapIds(serverId: serverId, localId: sent.position);
     }
     final payload = sent.payloadAsStored ?? sent.payload;
@@ -1922,20 +1929,29 @@ final class DemoOutboxChat {
 
   // --- Account sync ----------------------------------------------------------
 
-  // One committed write of the chat from account sync. The messages are
-  // read from the in-process server by id: the demo's rows are mapped from
-  // the server's (local ids), and the server is the one place that maps
-  // them, as the history restored on the first open is read from it too.
+  // One committed write of the chat from account sync.
   void _onSync(SyncChatChanges changes) {
     final source = _$source;
     if (source == null || source.isDisposed) return;
+    // A server that numbers the rows: the source places its messages.
+    if (!_serverNumbers) _placeChanges(source, changes);
+    if (changes.tooLong) _$historyStale.value++;
+    if (changes.readInboxMaxId case final mark? when mark > _$ownReadMark) {
+      _$readElsewhere.value++;
+    }
+  }
+
+  // The messages are read from the in-process server by id: the demo's rows
+  // are mapped from the server's (local ids), and the server is the one
+  // place that maps them, as the history restored on the first open is read
+  // from it too.
+  void _placeChanges(ChatDataSource source, SyncChatChanges changes) {
     if (changes.tooLong) {
       // The log could not list the chat's changes: every message the server
       // stores and the chat has no row for is placed now.
       for (final message in _owner.server.history(chatId)) {
         if (!_$localIds.containsKey(message.id)) _placeEcho(message);
       }
-      _$historyStale.value++;
     }
     for (final id in changes.upserted.toList()..sort()) {
       if (_$localIds.containsKey(id)) continue;
@@ -1947,9 +1963,6 @@ final class DemoOutboxChat {
       for (final id in changes.deleted) ?_$localIds[id],
     ].where((localId) => source.getMessage(localId) != null).toList();
     if (gone.isNotEmpty) source.removeMessages(gone, reason: 'sync-delete');
-    if (changes.readInboxMaxId case final mark? when mark > _$ownReadMark) {
-      _$readElsewhere.value++;
-    }
   }
 
   // A stored message the chat has no row for: the user's own one is the
@@ -2015,9 +2028,13 @@ final class _ServerSender
   ) async {
     final payload = request.payload;
     final clock = _owner.clock;
-    if (_owner._$chats[ChatId.ofOutbox(request.chatId)]?._$backend
-        case final backend?) {
-      return _sendToBackend(backend, request, clock);
+    if (_owner._remote case final remote?) {
+      final asked = clock.now();
+      final answer = await remote.sender.send(request);
+      if (answer case OutgoingSendResult(:final serverDate?)) {
+        _learn(clock, serverDate, asked);
+      }
+      return answer;
     }
     // Offline (or the debug panel's cut): the in-process server is not
     // reached, and the message keeps its clock.
@@ -2078,39 +2095,6 @@ final class _ServerSender
     };
   }
 
-  /// One attempt to the backend: its body under the message's client
-  /// message id, which the backend stores once. A send it cannot hear is
-  /// unreachable (the message keeps sending), only its refusal fails it.
-  /// The backend takes text alone.
-  static Future<OutgoingSendAnswer<DemoOutgoingPayload>> _sendToBackend(
-    BackendChatDataSource backend,
-    OutgoingSendRequest<DemoOutgoingPayload> request,
-    OutgoingClock clock,
-  ) async {
-    final payload = request.payload;
-    final asked = clock.now();
-    return switch (await backend.publish(
-      content: payload.body,
-      clientMessageId: '${request.clientMessageId}',
-    )) {
-      BackendPublishAnswer$Accepted(:final message) => OutgoingSendAnswer.sent(
-        serverMessageId: message.id,
-        serverDate: _learn(clock, message.createdAt, asked),
-        payloadAsStored: DemoOutgoingPayload.fromWire(
-          sender: payload.sender,
-          body: message.content,
-          extras: payload.extras,
-        ),
-      ),
-      BackendPublishAnswer$Unreachable(:final retryAfter) =>
-        OutgoingSendAnswer.unreachable(retryAfter: retryAfter),
-      BackendPublishAnswer$Refused(:final slug) => OutgoingSendAnswer.rejected(
-        slug,
-        retryable: true,
-      ),
-    };
-  }
-
   /// The date [stored] the server answered a send asked at [asked] (the
   /// clock's time then) with: it teaches [clock] the server's time, and is
   /// the date the confirmed row shows.
@@ -2121,8 +2105,7 @@ final class _ServerSender
 }
 
 /// The action log's sender: each attempt is one delete or read mark on the
-/// in-process server, [DemoOutbox.editLatency] away, or on the backend for
-/// a chat bound to it.
+/// in-process server, [DemoOutbox.editLatency] away.
 ///
 /// | The server | Answer |
 /// | --- | --- |
@@ -2138,21 +2121,15 @@ final class _ActionSender implements ChatActionSender {
   final DemoOutbox _owner;
 
   static const String _refusedCode = 'demo.delete_refused';
-  static const String _unsupportedCode = 'demo.unsupported';
 
   @override
   Future<ChatActionAnswer> send(ChatActionRequest request) async {
     final chatId = ChatId.ofOutbox(request.chatId);
     final action = request.action;
-    // A chat list command goes to the account, bound source or not; a read
-    // mark too where the account takes them (the backend's, for a chat no
-    // open source sends for).
-    if (_owner._$chats[chatId]?._$backend case final backend?) {
-      if (_isCommand(action)) return _toAccount(chatId, action);
-      return _onBackend(backend, action);
-    }
+    if (_owner._remote case final remote?) return remote.actions.send(request);
+    // A chat list command goes to the account.
     if (_owner._$commands?.chatState(chatId, action) case final outcome?) {
-      return _answerOf(await outcome);
+      return CommandAnswer.of(outcome);
     }
     if (_owner._cut) return const ChatActionAnswer.unreachable();
     await Future<void>.delayed(_owner.editLatency);
@@ -2182,62 +2159,13 @@ final class _ActionSender implements ChatActionSender {
           ChatAction$Archive() ||
           ChatAction$DeleteChat() ||
           ChatAction$PinnedOrder():
-        return const ChatActionAnswer.rejected(_unsupportedCode);
+        return const ChatActionAnswer.rejected(CommandAnswer.unsupported);
     }
-  }
-
-  static bool _isCommand(ChatAction action) => switch (action) {
-    ChatAction$MarkUnread() ||
-    ChatAction$Mute() ||
-    ChatAction$PinChat() ||
-    ChatAction$Archive() ||
-    ChatAction$DeleteChat() ||
-    ChatAction$PinnedOrder() => true,
-    _ => false,
-  };
-
-  Future<ChatActionAnswer> _toAccount(ChatId chatId, ChatAction action) async =>
-      switch (_owner._$commands?.chatState(chatId, action)) {
-        final outcome? => _answerOf(await outcome),
-        null => const ChatActionAnswer.rejected(_unsupportedCode),
-      };
-
-  static ChatActionAnswer _answerOf(AccountCommandOutcome outcome) =>
-      switch (outcome) {
-        AccountCommandOutcome$Done() => const ChatActionAnswer.applied(),
-        AccountCommandOutcome$Refused(:final reason) =>
-          ChatActionAnswer.rejected(reason),
-        AccountCommandOutcome$Unreachable() =>
-          const ChatActionAnswer.unreachable(),
-      };
-
-  /// One attempt on the backend. A failure that may pass keeps the action
-  /// pending.
-  static Future<ChatActionAnswer> _onBackend(
-    BackendChatDataSource backend,
-    ChatAction action,
-  ) async {
-    final answer = switch (action) {
-      ChatAction$Delete(message: EditTarget$Sent(:final serverMessageId)) =>
-        await backend.deleteMessage(messageId: serverMessageId),
-      ChatAction$Delete(message: EditTarget$Outgoing(:final clientMessageId)) =>
-        await backend.deleteMessage(clientMessageId: '$clientMessageId'),
-      ChatAction$ReadMark(:final upTo) => await backend.markRead(upTo),
-      _ => const BackendActionAnswer.refused(_unsupportedCode),
-    };
-    return switch (answer) {
-      BackendActionAnswer$Applied() => const ChatActionAnswer.applied(),
-      BackendActionAnswer$Unreachable(:final retryAfter) =>
-        ChatActionAnswer.unreachable(retryAfter: retryAfter),
-      BackendActionAnswer$Refused(:final slug) => ChatActionAnswer.rejected(
-        slug,
-      ),
-    };
   }
 }
 
 /// The edits' sender: each attempt is one edit on the in-process server,
-/// [DemoOutbox.editLatency] away, or on the backend for a chat bound to it.
+/// [DemoOutbox.editLatency] away.
 ///
 /// | The server | Answer |
 /// | --- | --- |
@@ -2257,9 +2185,7 @@ final class _EditSender implements OutgoingEditSender<DemoMessageEdit> {
     OutgoingEditRequest<DemoMessageEdit> request,
   ) async {
     final chatId = ChatId.ofOutbox(request.chatId);
-    if (_owner._$chats[chatId]?._$backend case final backend?) {
-      return _editOnBackend(backend, request);
-    }
+    if (_owner._remote case final remote?) return remote.edits.send(request);
     if (_owner._cut) return const OutgoingEditAnswer.unreachable();
     await Future<void>.delayed(_owner.editLatency);
     if (_owner._cut || _owner._$disposed) {
@@ -2278,29 +2204,4 @@ final class _EditSender implements OutgoingEditSender<DemoMessageEdit> {
         ? const OutgoingEditAnswer.applied()
         : const OutgoingEditAnswer.rejected(_refusedCode);
   }
-
-  /// One attempt on the backend, under the edit's id, which the backend
-  /// applies once. A failure that may pass keeps the edit pending.
-  static Future<OutgoingEditAnswer> _editOnBackend(
-    BackendChatDataSource backend,
-    OutgoingEditRequest<DemoMessageEdit> request,
-  ) async => switch (await backend.edit(
-    content: request.edit.body,
-    editId: '${request.id}',
-    messageId: switch (request.target) {
-      EditTarget$Sent(:final serverMessageId) => serverMessageId,
-      EditTarget$Outgoing() => null,
-    },
-    clientMessageId: switch (request.target) {
-      EditTarget$Outgoing(:final clientMessageId) => '$clientMessageId',
-      EditTarget$Sent() => null,
-    },
-  )) {
-    BackendPublishAnswer$Accepted() => const OutgoingEditAnswer.applied(),
-    BackendPublishAnswer$Unreachable(:final retryAfter) =>
-      OutgoingEditAnswer.unreachable(retryAfter: retryAfter),
-    BackendPublishAnswer$Refused(:final slug) => OutgoingEditAnswer.rejected(
-      slug,
-    ),
-  };
 }

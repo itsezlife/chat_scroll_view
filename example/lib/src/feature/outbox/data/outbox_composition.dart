@@ -44,7 +44,7 @@ abstract final class OutboxComposition {
   /// does) and the outbox over it, and registers both on [teardowns]: the
   /// outbox closes first, the engine once it has, its jobs journaled.
   ///
-  /// Every message goes out as [session]'s user.
+  /// Every message goes out as [session]'s user, through [messages].
   ///
   /// The engine journals in [directory] whatever the disk switch says: the
   /// journal is the outbox's only store, not a cache. [network] is the
@@ -56,6 +56,7 @@ abstract final class OutboxComposition {
     required TeardownStack teardowns,
     required KeyValueStore storage,
     required AccountSession session,
+    required AccountMessages messages,
     required DemoChatServer server,
     required UploadTransport uploads,
     required DemoNetworkCut networkCut,
@@ -139,6 +140,7 @@ abstract final class OutboxComposition {
     final outbox = DemoOutbox(
       transfers: outboxTransfers,
       session: session,
+      messages: messages,
       server: server,
       media: outgoingMedia,
       positions: OutgoingPositionStore(storage),

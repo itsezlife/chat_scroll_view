@@ -1,6 +1,7 @@
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_chats_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/account_messages_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_session_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_client.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
@@ -33,7 +34,6 @@ final class AccountBackend$Supabase implements AccountBackend {
     required MessageCache cache,
     required int startChatId,
     required UploadTransport uploads,
-    required AccountMessages messages,
   }) {
     // Read from its calls' answers: a network the device reports that
     // carries nothing reads connecting at the first call it leaves
@@ -50,13 +50,18 @@ final class AccountBackend$Supabase implements AccountBackend {
     );
     final joined = BackendSession(client: client, store: store);
     final session = AccountSession$Supabase(joined, url: project.url);
+    final commands = AccountCommands$Supabase(client);
     return AccountBackend$Supabase._(
       session: session,
       sync: SyncSource$Supabase(client: client, session: joined),
       presence: PresenceSource$Supabase(client: client, session: joined),
       history: ChatHistoryRemote$Supabase(client),
-      messages: messages,
-      commands: AccountCommands$Supabase(client),
+      messages: AccountMessages$Supabase(
+        client,
+        session: session,
+        commands: commands,
+      ),
+      commands: commands,
       notifySettings: NotifySettingsServer$Supabase(client),
       push: (
         registry: PushRegistry$Supabase(client),
