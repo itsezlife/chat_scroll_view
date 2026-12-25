@@ -31,8 +31,8 @@ class CommentsManifest {
       CommentsManifest._(
         totalMessages: totalMessages,
         chunkSize: chunkSize,
-        chunks: [...chunks.whereType<String>()],
-        senders: [...senders.whereType<String>()],
+        chunks: chunks.cast<String>(),
+        senders: senders.cast<String>(),
       ),
     _ => throw const FormatException('Not a manifest of the comments'),
   };
