@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_change.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
