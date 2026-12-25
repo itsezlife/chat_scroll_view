@@ -4,6 +4,7 @@
 /// `ChatListNavigation`.
 library;
 
+import 'package:chat_outbox/chat_outbox.dart' show PendingActionKind;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_outcome.dart';
@@ -16,73 +17,23 @@ void main() {
   const chat = ChatListRig.chat;
   const id = ChatListRig.id;
 
-  group('a chat asked for from outside', () {
-    test('opens over the list, read of its unread mark', () async {
-      final rig = await ChatListRig.create(
-        chats: [chat(1, markedUnread: true)],
-      );
-      final session = await rig.open();
-      session.followOpens();
+  test('a row opens its chat, read of its unread mark; one not marked writes '
+      'nothing', () async {
+    final rig = await ChatListRig.create(
+      chats: [chat(1, markedUnread: true), chat(2)],
+    );
+    final session = await rig.open();
+    session.controller.activate(session.data.chatOf(id(1))!);
+    await pumpEventQueue();
+    expect(rig.navigation.asked, ['open chat.1']);
+    expect(session.data.chatOf(id(1))!.markedUnread, isFalse);
+    expect(rig.written, [PendingActionKind.markUnread]);
 
-      rig.opens.request(id(1));
-
-      expect(rig.navigation.asked, ['return', 'open chat.1']);
-      expect(session.data.chatOf(id(1))!.markedUnread, isFalse);
-    });
-
-    test('asked for before the list follows, opens once it does', () async {
-      final rig = await ChatListRig.create(chats: [chat(1)]);
-      rig.opens.request(id(1));
-      final session = await rig.open();
-      expect(rig.navigation.asked, isEmpty);
-
-      session.followOpens();
-      expect(rig.navigation.asked, ['return', 'open chat.1']);
-    });
-
-    test('not listed yet, waits for the read in flight', () async {
-      final rig = await ChatListRig.create();
-      rig.source.putChat(chat(1));
-      rig.opens.request(id(1));
-      final session = rig.start()..followOpens();
-      expect(rig.navigation.asked, isEmpty);
-
-      await pumpEventQueue();
-      expect(session.data.chatOf(id(1)), isNotNull);
-      expect(rig.navigation.asked, ['return', 'open chat.1']);
-    });
-
-    test('unknown to the server, only returns to the list', () async {
-      final rig = await ChatListRig.create(chats: [chat(1)]);
-      (await rig.open()).followOpens();
-
-      rig.opens.request(id(9));
-      await pumpEventQueue();
-      expect(rig.navigation.asked, ['return']);
-    });
-
-    test('is forgotten when the user opens another meanwhile', () async {
-      final rig = await ChatListRig.create();
-      rig.source
-        ..putChat(chat(1))
-        ..putChat(chat(2));
-      rig.opens.request(id(1));
-      rig.start()
-        ..followOpens()
-        ..opened(id(2));
-
-      await pumpEventQueue();
-      expect(rig.navigation.asked, isEmpty);
-    });
-
-    test('is the main list\'s to open, not the archive page\'s', () async {
-      final rig = await ChatListRig.create(
-        chats: [chat(1, folder: ChatFolder.archive)],
-      );
-      (await rig.open(ChatFolder.archive)).followOpens();
-      rig.opens.request(id(1));
-      expect(rig.navigation.asked, isEmpty);
-    });
+    session
+      ..opened(id(1))
+      ..opened(id(2));
+    await pumpEventQueue();
+    expect(rig.written, hasLength(1));
   });
 
   group('the archive\'s help', () {
@@ -285,11 +236,9 @@ void main() {
     var changes = 0;
     session
       ..addChangeListener(() => changes++)
-      ..followOpens()
       ..dispose()
       ..dispose();
 
-    rig.opens.request(id(1));
     rig.tops.value = {id(1): ChatListRig.top(1 << 40)};
     await rig.dependencies.swipeAction.set(ChatSwipeAction.mute);
     rig.source.append([SyncUpdate.chatSummary(chat(2))]);

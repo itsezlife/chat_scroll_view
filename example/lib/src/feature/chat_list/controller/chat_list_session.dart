@@ -9,8 +9,6 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatListController,
         ChatListFilterTabsEditing,
         ChatListPages,
-        ChatListPaging,
-        ChatListPaging$Loading,
         ChatListScope,
         OptimisticChatListCommands,
         SyncChatListDataSource;
@@ -20,7 +18,6 @@ import 'package:chat_scroll_view_example/src/feature/chat_list/controller/chat_l
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_filter_writes.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_outcome.dart';
-import 'package:collection/collection.dart';
 import 'package:content_model/content_model.dart'
     show CachedChatId, ChatFolder, ChatSummary;
 import 'package:flutter/foundation.dart' show ValueChanged, VoidCallback;
@@ -31,9 +28,6 @@ abstract interface class ChatListNavigation {
   /// Opens [chat] over the list; completes once it has gone, null when
   /// another is opening.
   Future<void>? openChat(ChatSummary chat);
-
-  /// Closes whatever is over the list.
-  void returnToList();
 
   /// Opens the archive's page; answers the chats whose unarchive emptied
   /// and closed it, null when it closed another way.
@@ -57,8 +51,8 @@ abstract interface class ChatListNavigation {
 ///    alone on its own page);
 /// 3. [editing], the folder tabs' edit mode;
 /// 4. [commands], shown at once and written to the action log;
-/// 5. what it follows: the user's swipe action, the action log's ends, the
-///    outbox's unsent messages, and the requests to open a chat.
+/// 5. what it follows: the user's swipe action, the action log's ends and
+///    the outbox's unsent messages.
 ///
 /// The [ChatListDependencies] are the host's and outlive it.
 ///
@@ -66,7 +60,6 @@ abstract interface class ChatListNavigation {
 ///
 /// | Process | Page | Starts | Ends |
 /// | --- | --- | --- | --- |
-/// | a chat asked for from outside | main | [followOpens] | opened over the list; one not listed yet waits for the read in flight, and is dropped with it or when the user opens another |
 /// | unsent messages as top messages | both | [start] | each settled (sent) or withdrawn (cancelled) as it leaves the outbox |
 /// | the action log settling the changes | main | the constructor | [dispose]; the archive's page shares the changes, which must settle once |
 /// | the archive's help | archive | [takeArchiveHelp] | shown once on the device, never over an empty archive |
@@ -156,7 +149,6 @@ final class ChatListSession {
   final List<VoidCallback> _$changeListeners = [];
   final List<ValueChanged<ChatListOutcome>> _$outcomeListeners = [];
   void Function()? _$stopSettling;
-  void Function()? _$stopOpens;
   bool _$disposed = false;
 
   /// Whether this is the archive's own page.
@@ -181,7 +173,6 @@ final class ChatListSession {
     _$disposed = true;
     _$changeListeners.clear();
     _$outcomeListeners.clear();
-    _$stopOpens?.call();
     dependencies.unsent.changes.removeListener(_syncOutgoing);
     dependencies.swipeAction.value.removeListener(_onSwipeAction);
     _$stopSettling?.call();
@@ -268,7 +259,6 @@ final class ChatListSession {
   void _onChats(List<ChatSummary> _) {
     if (_closeIfEmptied()) return;
     _changed();
-    _openRequested();
   }
 
   /// Whether a back is the page's own to leave by.
@@ -292,47 +282,15 @@ final class ChatListSession {
 
   // --- Opening ---------------------------------------------------------------
 
-  /// The chat asked for from outside while the list does not have it yet.
-  CachedChatId? _$requested;
-
-  /// [chat] opens, by its row, its preview or a request: marked unread, it
-  /// is not any more.
+  /// [chat] opens, by its row or its preview: marked unread, it is not any
+  /// more.
   void opened(CachedChatId chat) {
-    _$requested = null;
-    commands.clearUnreadMark(chat);
-  }
-
-  /// Opens the chats asked for from outside from now on, one asked for
-  /// before the list was there first. Once the page is up: a request may
-  /// push a page at once.
-  void followOpens() {
-    if (_$disposed || isArchive || _$stopOpens != null) return;
-    data.addPagingListener(_onPaging);
-    _$stopOpens = dependencies.opens.listen((chat) {
-      _$requested = chat;
-      _openRequested();
-    });
-  }
-
-  void _onPaging(ChatListPaging _) => _openRequested();
-
-  // Over the list: whatever was over it closes first, so back returns to
-  // the list.
-  void _openRequested() {
-    final chat = _$requested;
-    if (chat == null) return;
-    // As the server has it: a chat the user just deleted still opens.
-    final summary = dependencies.chatList.value.firstWhereOrNull(
-      (summary) => summary.chat == chat,
-    );
-    if (summary == null) {
-      if (data.paging case ChatListPaging$Loading()) return;
+    if (data.chatOf(chat) case final summary?) {
+      dependencies.actionLog.clearUnreadMark(
+        summary,
+        dependencies.localChanges,
+      );
     }
-    _$requested = null;
-    _navigation.returnToList();
-    if (summary == null) return;
-    opened(chat);
-    unawaited(_navigation.openChat(summary));
   }
 
   // --- The archive -----------------------------------------------------------

@@ -10,7 +10,6 @@ import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_ac
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_settings.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_outcome.dart';
-import 'package:chat_scroll_view_example/src/feature/notifications/controller/chat_open_requests.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show PeekController;
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -53,7 +52,6 @@ final class ChatListRig {
     rig.dependencies = await dependenciesOver(
       chatList: list,
       local: rig.local,
-      opens: rig.opens,
       transfers: rig.transfers,
       settled: rig._$settled,
       server: rig.server,
@@ -76,7 +74,6 @@ final class ChatListRig {
     required ChatList chatList,
     required ChatListUnsent unsent,
     ChatListLocalChanges? local,
-    ChatOpenRequests? opens,
     FakeOutboxTransfers? transfers,
     List<void Function(ActionSettlement settlement)>? settled,
     AccountCommands? server,
@@ -125,7 +122,6 @@ final class ChatListRig {
       swipeAction: swipe,
       peeks: PeekController(),
       connection: ValueNotifier(ConnectionStatus.online),
-      opens: opens ?? ChatOpenRequests(),
     );
   }
 
@@ -186,9 +182,6 @@ final class ChatListRig {
   /// The user's unconfirmed changes.
   final ChatListLocalChanges local = ChatListLocalChanges();
 
-  /// The requests to open a chat.
-  final ChatOpenRequests opens = ChatOpenRequests();
-
   /// The unsent messages by chat.
   final ValueNotifier<Map<ChatId, ChatTopMessage>> tops = ValueNotifier({});
 
@@ -239,8 +232,7 @@ final class ChatListRig {
 /// Records where a session sends the user; a page opened stays open until
 /// the test ends it.
 final class ChatListNavigation$Recording implements ChatListNavigation {
-  /// Everything asked, in order: `open <chat>`, `return`, `archive`,
-  /// `close <chats>`.
+  /// Everything asked, in order: `open <chat>`, `archive`, `close <chats>`.
   final List<String> asked = [];
 
   /// What the archive's page answers.
@@ -251,9 +243,6 @@ final class ChatListNavigation$Recording implements ChatListNavigation {
     asked.add('open ${chat.chat.value}');
     return Future<void>.value();
   }
-
-  @override
-  void returnToList() => asked.add('return');
 
   @override
   Future<Set<CachedChatId>?> openArchive() async {

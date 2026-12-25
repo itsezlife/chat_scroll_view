@@ -1,7 +1,8 @@
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
-import 'package:content_model/content_model.dart' show CachedChatId, ChatFolder;
+import 'package:content_model/content_model.dart'
+    show CachedChatId, ChatFolder, ChatSummary;
 
 /// The chat list's commands over the outbox's action log: each
 /// [ChatListWrite] a command makes is put in the log as its chat-level
@@ -44,6 +45,21 @@ final class ChatListActionLog {
   /// Puts [write] of [chat] in the log.
   void write(CachedChatId chat, ChatListWrite write) =>
       actions.put(ChatId.ofAccount(chat), actionOf(write));
+
+  /// Takes [summary]'s unread mark off when the list shows one, as a chat
+  /// does that opens, from its row or from outside the list: at once on
+  /// [local], then in the log.
+  void clearUnreadMark(ChatSummary summary, ChatListLocalChanges local) {
+    final chat = summary.chat;
+    // What the list shows: the user's unconfirmed change over the account's.
+    final marked = switch (local.changeOf(chat, ChatListLocalSlot.read)) {
+      null => summary.markedUnread,
+      final change => change is ChatListLocalChange$MarkedUnread,
+    };
+    if (!marked) return;
+    local.put(chat, const ChatListLocalChange.read());
+    write(chat, const ChatListWrite.unreadMark(marked: false));
+  }
 
   /// Puts [folder]'s pinned [order] in the log.
   void writePinnedOrder(ChatFolder folder, List<CachedChatId> order) =>

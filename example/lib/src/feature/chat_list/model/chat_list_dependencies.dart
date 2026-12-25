@@ -5,8 +5,7 @@ import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_action_log.dart';
-import 'package:chat_scroll_view_example/src/feature/notifications/controller/chat_open_requests.dart';
-import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_port.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatListPresence;
 import 'package:chrome_foundation/chrome_foundation.dart' show PeekController;
 import 'package:content_model/content_model.dart'
@@ -35,7 +34,6 @@ final class ChatListDependencies {
     required this.swipeAction,
     required this.peeks,
     required this.connection,
-    required this.opens,
     this.presence,
     this.notificationSuggestion,
   });
@@ -77,10 +75,6 @@ final class ChatListDependencies {
   /// The connection status the title gives way to while the app is not
   /// online.
   final ValueListenable<ConnectionStatus> connection;
-
-  /// Chats to open from outside the list (a tapped notification, the
-  /// in-app banner): each opens as its row does, over the list.
-  final ChatOpenRequests opens;
 
   /// Who types in each chat and whether a direct chat's user is online;
   /// null shows neither.

@@ -22,7 +22,7 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_tra
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/playback_tuning.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/account_notifications.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/chat_open_requests.dart';
-import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_port.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_prompt.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notification_settings_store.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
@@ -354,8 +354,8 @@ class Dependencies {
   /// there is none to ask.
   late final NotificationAccessPort? notificationAccess;
 
-  /// Chats a tapped notification or banner opens; the chat list opens
-  /// them as a row does.
+  /// Chats a tapped notification or banner opens; the app's router opens
+  /// them as a row does (`ChatOpenRouter`).
   final ChatOpenRequests chatOpens = ChatOpenRequests();
 
   /// The notification settings (per kind of chat on the server, in-app and

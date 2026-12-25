@@ -272,14 +272,13 @@ class _ChatListPageState extends State<_ChatListPage>
       ..addChangeListener(_onChange)
       ..addOutcomeListener(_show)
       ..start();
-    // A chat asked for before the list was up pushes its page at once, and
-    // the archive's help waits for the page's transition: both once the
+    // The archive's help waits for the page's transition, there once the
     // page is built.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _session.followOpens();
-      if (_session.isArchive) _helpOnceShown();
-    });
+    if (_session.isArchive) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _helpOnceShown();
+      });
+    }
   }
 
   @override
@@ -320,10 +319,6 @@ class _ChatListPageState extends State<_ChatListPage>
       builder: (context) => widget.chat(context, _entryOf(chat)),
     ),
   );
-
-  @override
-  void returnToList() =>
-      Navigator.of(context).popUntil((route) => route.isFirst);
 
   @override
   Future<Set<CachedChatId>?> openArchive() => AppNavigator.push(

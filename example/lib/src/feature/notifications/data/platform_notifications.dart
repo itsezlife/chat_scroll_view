@@ -1,4 +1,4 @@
-import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_port.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/platform/platform_notifications.dart'
     as environment_specific;
 import 'package:content_model/content_model.dart';

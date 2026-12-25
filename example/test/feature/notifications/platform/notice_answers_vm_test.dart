@@ -1,4 +1,5 @@
-import 'package:chat_scroll_view_example/src/feature/notifications/platform/platform_notifications_vm.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/platform/notice_answers_vm.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/platform/notification_sink_vm.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,17 +42,17 @@ void main() {
     });
   });
 
-  group('LocalNotifications.responseOf', () {
+  group('NoticeAnswers.responseOf', () {
     test('a tap opens the chat at its newest message', () {
       expect(
-        LocalNotifications.responseOf(response(payload: payload)),
+        NoticeAnswers.responseOf(response(payload: payload)),
         const NoticeResponse.opened(chat, messageId: 17),
       );
     });
 
     test('Reply sends its words, Mark as read reads', () {
       expect(
-        LocalNotifications.responseOf(
+        NoticeAnswers.responseOf(
           response(
             type: NotificationResponseType.selectedNotificationAction,
             action: 'reply',
@@ -62,7 +63,7 @@ void main() {
         const NoticeResponse.replied(chat, text: 'on my way', toMessage: 17),
       );
       expect(
-        LocalNotifications.responseOf(
+        NoticeAnswers.responseOf(
           response(
             type: NotificationResponseType.selectedNotificationAction,
             action: 'read',
@@ -75,7 +76,7 @@ void main() {
 
     test('an empty reply does nothing', () {
       expect(
-        LocalNotifications.responseOf(
+        NoticeAnswers.responseOf(
           response(
             type: NotificationResponseType.selectedNotificationAction,
             action: 'reply',
@@ -89,7 +90,7 @@ void main() {
 
     test('a swipe is the chat dismissed up to its newest message', () {
       expect(
-        LocalNotifications.responseOf(
+        NoticeAnswers.responseOf(
           response(
             type: NotificationResponseType.notificationDismissed,
             payload: payload,
@@ -102,7 +103,7 @@ void main() {
     test('a Windows action names itself in the payload, its input in the '
         'data', () {
       expect(
-        LocalNotifications.responseOf(
+        NoticeAnswers.responseOf(
           response(
             type: NotificationResponseType.selectedNotificationAction,
             payload: const NoticePayload(chat, 17, action: 'reply').encode(),
@@ -114,15 +115,15 @@ void main() {
     });
 
     test('the summary answers nothing', () {
-      expect(LocalNotifications.responseOf(response()), isNull);
+      expect(NoticeAnswers.responseOf(response()), isNull);
     });
   });
 
   test('a chat keeps its notification id across runs, below the '
       "summary's", () {
-    final id = LocalNotifications.idOf(chat);
-    expect(LocalNotifications.idOf(const CachedChatId('backend.42')), id);
-    expect(id, isNot(LocalNotifications.idOf(const CachedChatId('ada'))));
+    final id = NotificationSink$VM.idOf(chat);
+    expect(NotificationSink$VM.idOf(const CachedChatId('backend.42')), id);
+    expect(id, isNot(NotificationSink$VM.idOf(const CachedChatId('ada'))));
     expect(id, lessThan(0x7ffffff0));
   });
 }
