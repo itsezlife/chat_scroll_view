@@ -11,9 +11,11 @@ Future<VideoPlayback?> $startVideoPlayback({
   required PlaybackClock clock,
   required Listenable memoryPressure,
   FrameTexturePool? textures,
+  bool scrollLab = false,
 }) => VideoPlayback.startPixel(
   clock: clock,
   memoryPressure: memoryPressure,
+  scrollLab: scrollLab,
   engineFactory: () async =>
       WebVideoEngine(createPort: JsVideoElementPort.create),
 );

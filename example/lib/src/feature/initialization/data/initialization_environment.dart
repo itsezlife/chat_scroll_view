@@ -11,7 +11,6 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/data/lottie_pla
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/video_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/platform_notifications.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/giphy_client.dart';
 import 'package:content_model/content_model.dart'
     show KeyValueStore, RichClipboard;
 import 'package:emoji_data/emoji_data.dart' show EmojiAssetLoader;
@@ -25,7 +24,7 @@ import 'package:rich_clipboard/rich_clipboard.dart' show SystemRichClipboard;
 
 /// Where the baked emoji pages are kept between launches, and the art
 /// version in their key; a null cache bakes in memory every launch, a null
-/// version is the glyph probe's.
+/// version is [AppConfig.emojiArtVersion], else the glyph probe's.
 typedef GlyphCacheSource =
     ({GlyphCacheStore? cache, GlyphArtVersionSource? artVersion}) Function();
 
@@ -40,18 +39,17 @@ typedef GlyphCacheSource =
 final class InitializationEnvironment {
   /// The environment of the app's start, or of a test that replaces parts.
   const InitializationEnvironment({
+    required this.config,
     this.ownsProcess = true,
     this.cacheDirectory = environment_specific.$appCacheDirectory,
     this.databaseDirectory = database_platform.$databaseDirectory,
-    this.diskCache = DemoConfig.diskCache,
     this.keyValueStore,
     this.assetLoader,
     this.glyphCache = createExampleEmojiGlyphCache,
     this.languages = const <String>['ru', 'en'],
     this.clipboard = const SystemRichClipboard(),
-    this.startLottie = LottiePlayback.start,
-    this.startVideo = VideoPlayback.start,
-    this.giphyApiKey = GiphyClient.apiKeyDefine,
+    this.startLottie,
+    this.startVideo,
     this.giphyHttpClient,
     this.corpus,
     this.deviceSignals,
@@ -69,6 +67,10 @@ final class InitializationEnvironment {
   /// The process's first frame, rasterized: the binding's.
   static Future<void> firstFrameRasterized() =>
       WidgetsBinding.instance.waitUntilFirstFrameRasterized;
+
+  /// What the build is configured with; every step and the app read it from
+  /// here.
+  final AppConfig config;
 
   /// Whether this run is the process's start, and so installs what is the
   /// process's alone: the error routing, the listener error policy, the
@@ -93,12 +95,6 @@ final class InitializationEnvironment {
   /// may clear a cache folder under storage pressure.
   final Future<String?> Function()? databaseDirectory;
 
-  /// The one switch over every disk tier (see [DemoConfig.diskCache]):
-  /// false keeps the glyph pages, the Lottie frames, the bytes store and the
-  /// app database in memory for this launch only. The transfer engine's
-  /// journal is the outbox's truth, not a cache, and stays on disk.
-  final bool diskCache;
-
   /// The adapter every store writes through; the platform's
   /// (`shared_preferences`) unless given.
   final KeyValueStore? keyValueStore;
@@ -107,7 +103,8 @@ final class InitializationEnvironment {
   final EmojiAssetLoader? assetLoader;
 
   /// Where baked emoji pages are kept between launches (see
-  /// `createExampleEmojiGlyphCache`).
+  /// `createExampleEmojiGlyphCache`); in memory with
+  /// [AppConfig.diskCache] off.
   final GlyphCacheSource glyphCache;
 
   /// The ordered language set of emoji search, the app language first.
@@ -117,21 +114,19 @@ final class InitializationEnvironment {
   final RichClipboard clipboard;
 
   /// Starts the Lottie decoder; it answers null where there is none, and
-  /// then nothing is registered.
-  final LottiePlaybackStarter startLottie;
+  /// then nothing is registered. The platform's, as [config] tunes it,
+  /// unless given.
+  final LottiePlaybackStarter? startLottie;
 
-  /// Starts the video decoder; null where there is none.
-  final VideoPlaybackStarter startVideo;
-
-  /// Turns the GIF page's Giphy source on (see [GiphyClient.apiKeyDefine]);
-  /// empty leaves the page with the saved GIFs alone.
-  final String giphyApiKey;
+  /// Starts the video decoder; it answers null where there is none. The
+  /// platform's unless given.
+  final VideoPlaybackStarter? startVideo;
 
   /// The transport Giphy sends through; one is made (and closed) when null.
   final http.Client? giphyHttpClient;
 
   /// The local sticker corpus; null looks for one in the app bundle and in
-  /// the `CHAT_CORPUS_DIR` directory.
+  /// [AppConfig.corpusDirectory].
   final CorpusStickerPack? corpus;
 
   /// What the auto-download policy reads the network class from; the

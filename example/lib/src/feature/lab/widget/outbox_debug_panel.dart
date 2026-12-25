@@ -9,7 +9,6 @@ import 'package:chat_scroll_view_example/src/feature/diagnostics/widget/diagnost
 import 'package:chat_scroll_view_example/src/feature/lab/controller/outbox_debug_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/demo_server_script_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_transfers.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
@@ -33,6 +32,7 @@ class OutboxDebugPanel extends StatefulWidget {
     required this.actions,
     required this.journal,
     this.transport,
+    this.uploadServer,
     this.accountSync,
     this.refresh = defaultRefresh,
     super.key,
@@ -63,6 +63,9 @@ class OutboxDebugPanel extends StatefulWidget {
   /// The in-process upload transport, for its switches; null when the
   /// engine has none (a test's fake outbox).
   final DemoUploadTransport? transport;
+
+  /// The development upload server uploads go to first; null without one.
+  final Uri? uploadServer;
 
   /// How often the snapshots are read again.
   final Duration refresh;
@@ -114,6 +117,7 @@ class OutboxDebugPanel extends StatefulWidget {
     required OutboxDebugActions actions,
     required DiagnosticsJournal journal,
     DemoUploadTransport? transport,
+    Uri? uploadServer,
     AccountSync? accountSync,
   }) => MaterialPageRoute<void>(
     settings: const RouteSettings(name: 'outbox/debug'),
@@ -124,6 +128,7 @@ class OutboxDebugPanel extends StatefulWidget {
         actions: actions,
         journal: journal,
         transport: transport,
+        uploadServer: uploadServer,
         accountSync: accountSync,
       ),
     ),
@@ -355,7 +360,7 @@ class _OutboxDebugPanelState extends State<OutboxDebugPanel> {
           // --- Transport -----------------------------------------------------
           section('Upload transport'),
           rows({
-            'Default transport': switch (DemoTransfers.devServer) {
+            'Default transport': switch (widget.uploadServer) {
               final server? => 'tus to $server',
               null => 'in process',
             },

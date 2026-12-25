@@ -1,4 +1,4 @@
-import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -59,7 +59,7 @@ void main() {
 
     late final WallpaperHarness app;
     await measure('wp_chat_cold_start', () async {
-      app = await WallpaperHarness.start(tester, start: DemoStart.chat);
+      app = await WallpaperHarness.start(tester, start: StartDestination.chat);
     });
 
     await measure('wp_chat_fling', app.flingChat);

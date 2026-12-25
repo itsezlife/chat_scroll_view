@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/emoji_panel_page.dart';
@@ -339,7 +340,7 @@ void main() {
           final root? => (name) async => '$root/$name',
           null => null,
         },
-        diskCache: diskCache,
+        config: AppConfig(diskCache: diskCache),
         // The platform's signals have no plugin here; their channel's error
         // would land in whichever test runs then.
         deviceSignals: FakeDeviceSignals(),
@@ -1155,13 +1156,12 @@ void main() {
               ({required clock, required memoryPressure, textures}) async =>
                   null,
           glyphCache: GlyphCacheStore.forPlatform('${dir.path}/glyphs'),
-          giphyApiKey: 'test-key',
           giphyHttpClient: MockClient(
             (_) async => http.Response.bytes([1], 200),
           ),
           cacheDirectory: (name) async => '${dir.path}/$name',
           databaseDirectory: () async => '${dir.path}/database',
-          diskCache: diskCache,
+          config: AppConfig(diskCache: diskCache, giphyApiKey: 'test-key'),
         ),
       );
       addTearDown(dependencies.dispose);
@@ -1406,7 +1406,7 @@ void main() {
     test('list Giphy\'s trending after the recents when there is a key, and '
         'no bundled clips', () async {
       final dependencies = await createTestDependencies(
-        giphyApiKey: 'test-key',
+        config: const AppConfig(giphyApiKey: 'test-key'),
         giphyHttpClient: MockClient((_) async => http.Response('', 503)),
       );
       addTearDown(dependencies.dispose);
@@ -1421,7 +1421,7 @@ void main() {
 
     test('suggest Giphy\'s trending alone to a search with no text', () async {
       final dependencies = await createTestDependencies(
-        giphyApiKey: 'test-key',
+        config: const AppConfig(giphyApiKey: 'test-key'),
         giphyHttpClient: MockClient((_) async => http.Response('', 503)),
       );
       addTearDown(dependencies.dispose);
@@ -1793,6 +1793,21 @@ void main() {
       );
     });
   });
+
+  test(
+    'a configured emoji art version stands for the glyph probe\'s',
+    () async {
+      final dependencies = await createTestDependencies(
+        config: const AppConfig(emojiArtVersion: 'os-2'),
+      );
+      addTearDown(dependencies.dispose);
+      final probed = await createTestDependencies();
+      addTearDown(probed.dispose);
+
+      expect(await dependencies.glyphArtVersion.read(), 'os-2');
+      expect(probed.glyphArtVersion, isNot(isA<FixedGlyphArtVersion>()));
+    },
+  );
 }
 
 /// A fetcher for content nothing in the test asks it for.

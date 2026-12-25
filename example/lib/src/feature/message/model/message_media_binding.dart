@@ -18,6 +18,7 @@ final class ChatMediaHost {
     required this.resolver,
     MessageMediaPolicy? policy,
     this.downloadContext,
+    this.resolveHistoryLinkPreviews = false,
     this.onOpenViewer,
     this.onItemMenu,
     this.onLinkPreview,
@@ -35,6 +36,10 @@ final class ChatMediaHost {
 
   /// The class of the conversation the media shows in.
   final AutoDownloadContext? downloadContext;
+
+  /// Whether a received message that came without a link preview field has
+  /// the links of its body looked up.
+  final bool resolveHistoryLinkPreviews;
 
   /// Opens the viewer on a tap on an item: the request and the message's
   /// items, which hold what the request names by id (the chat screen opens
