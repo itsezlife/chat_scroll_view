@@ -2612,11 +2612,6 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String chatListOwnPreview(String text) {
-    return 'Вы: $text';
-  }
-
-  @override
   String get contactsUnreachable =>
       'Не удалось связаться с сервером. Попробуйте ещё раз.';
 

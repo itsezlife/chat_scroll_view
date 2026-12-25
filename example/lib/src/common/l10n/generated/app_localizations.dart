@@ -3656,12 +3656,6 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{До {count} символа.} other{До {count} символов.}}'**
   String folderNameLimit(int count);
 
-  /// No description provided for @chatListOwnPreview.
-  ///
-  /// In ru, this message translates to:
-  /// **'Вы: {text}'**
-  String chatListOwnPreview(String text);
-
   /// No description provided for @contactsUnreachable.
   ///
   /// In ru, this message translates to:

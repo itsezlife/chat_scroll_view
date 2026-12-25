@@ -6,9 +6,9 @@
 /// test environment, and the chat list screen it opens on.
 library;
 
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
-import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ChromeCounterBadge;
 import 'package:content_model/content_model.dart' show CachedChatId;
@@ -47,7 +47,7 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 600)),
     );
     await tester.pump();
-    final ada = ChatListScreen.demoEntries[1];
+    final ada = BundledAccount.chats[1];
     // Ada's history ends with a sticker: the row names it by its emoji, then
     // the word for a sticker in the app's strings.
     expect(_preview('❤️ '), findsOneWidget);
@@ -68,7 +68,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(_preview(ChatListScreen.demoEntries[0].preview), findsOneWidget);
+    expect(_preview('The wallpaper moves on send now'), findsOneWidget);
     // The row's slide to the top runs to its end, and the list's first
     // page, asked while the list was empty at its first build, is answered
     // after the demo server's latency. A row with a hidden spoiler keeps its

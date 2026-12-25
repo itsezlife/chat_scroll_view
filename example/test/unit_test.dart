@@ -12,6 +12,8 @@ import 'backend/account_commands_test.dart' as account_commands_test;
 import 'backend/backend_imports_test.dart' as backend_imports_test;
 import 'backend/backend_test.dart' as backend_test;
 import 'backend/fake/chat_server_fake_test.dart' as chat_server_fake_test;
+import 'backend/fake/fixtures/bundled_account_test.dart'
+    as bundled_account_test;
 import 'backend/fake/fixtures/chat_data_source_bodies_test.dart'
     as chat_data_source_bodies_test;
 import 'backend/fake/history_changes_test.dart' as history_changes_test;
@@ -257,6 +259,8 @@ import 'feature/initialization/data/app_binding_test.dart' as app_binding_test;
 import 'feature/initialization/data/app_migrator_test.dart'
     as app_migrator_test;
 import 'feature/initialization/data/error_log_test.dart' as error_log_test;
+import 'feature/initialization/data/initialization_awaits_test.dart'
+    as initialization_awaits_test;
 import 'feature/initialization/data/initialization_test.dart'
     as initialization_test;
 import 'feature/initialization/data/initialize_dependencies_test.dart'
@@ -661,6 +665,10 @@ void main() {
   group(
     'feature/app/model/app_platform_policy_test.dart',
     app_platform_policy_test.main,
+  );
+  group(
+    'feature/initialization/data/initialization_awaits_test.dart',
+    initialization_awaits_test.main,
   );
   group(
     'feature/initialization/data/initialize_dependencies_test.dart',
@@ -1106,6 +1114,10 @@ void main() {
   group(
     'feature/composer/controller/panel_texture_warmer_test.dart',
     panel_texture_warmer_test.main,
+  );
+  group(
+    'backend/fake/fixtures/bundled_account_test.dart',
+    bundled_account_test.main,
   );
   group(
     'backend/fake/fixtures/chat_data_source_bodies_test.dart',

@@ -334,6 +334,13 @@ final class DemoOutbox {
   void knowServerMedia(Iterable<DemoServerMessage> messages) =>
       messages.forEach(_mediaOfServer);
 
+  /// [knowServerMedia] of the newest message the server stores of each of
+  /// [chats].
+  void knowNewestMedia(Iterable<String> chats) => knowServerMedia([
+    for (final chat in chats)
+      if (server.history(chat) case [..., final newest]) newest,
+  ]);
+
   // The media a stored message carries, each item known to the app's
   // pipeline and route again (a restart forgot them); an item the codec
   // cannot read is left out.

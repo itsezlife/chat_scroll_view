@@ -150,6 +150,15 @@ abstract interface class AccountChats {
   /// that its reading position and unsent text are worth keeping.
   bool get outliveLaunch;
 
+  /// The chats the app ships with, archived ones included, known before the
+  /// update log is read; empty for a server whose chats are all its own. The
+  /// user's drafts of these are the account's; other chats keep theirs on
+  /// the device alone so far.
+  List<ChatSummary> get bundled;
+
+  /// Whether [chat] is the user's own saved chat.
+  bool isSaved(CachedChatId chat);
+
   /// Makes the source of [chatId]; null where the chat screen's own is the
   /// chat's. [sync] keeps it current and [catchUp] brings it up to date
   /// after the log could not.

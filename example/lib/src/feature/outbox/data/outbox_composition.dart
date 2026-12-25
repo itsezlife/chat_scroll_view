@@ -6,7 +6,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart'
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart';
-import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_setup.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_transfers.dart';
@@ -20,7 +20,7 @@ import 'package:mpx_capture/mpx_capture.dart' show CaptureCache;
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
-/// What [OutboxSetup.open] makes: the outbox, the engine the debug panel
+/// What [OutboxComposition.open] makes: the outbox, the engine the debug panel
 /// reads, and the envelope whose notification permission is the message
 /// notices' too.
 typedef OutboxParts = ({
@@ -38,7 +38,7 @@ typedef OutboxParts = ({
 /// The demo server and the local ids it is shown at live in the key-value
 /// store, as a real server's history and a client's own ids outlive the
 /// app: after a restart a sent message is still sent, where it was.
-abstract final class OutboxSetup {
+abstract final class OutboxComposition {
   /// Opens the engine (unless [transfers] stands in for it, as a test's fake
   /// does) and the outbox over it, and registers both on [teardowns]: the
   /// outbox closes first, the engine once it has, its jobs journaled.
