@@ -13,7 +13,7 @@ import 'package:attach_sheet/attach_sheet.dart';
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_composer/chat_composer.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
@@ -42,7 +42,7 @@ void main() {
     now = _start;
     bulletins = BulletinController();
     host = ChatCapabilitiesBinding(
-      initial: DemoChatRights.member.resolve(
+      initial: SeedChatRights.member.resolve(
         now,
         messageLength: AppConfig.defaultMessageLengthMax,
       ),
@@ -266,7 +266,7 @@ void main() {
       final gate = AttachCapabilityGate(host.attach, selection: selection);
       addTearDown(gate.dispose);
       expect(selection.limits.allows(AttachKind.photo), isTrue);
-      expect(selection.limits.fileSizeLimit, DemoChatRights.fileSizeLimit);
+      expect(selection.limits.fileSizeLimit, SeedChatRights.fileSizeLimit);
 
       switcher.toggle(CapabilityToggle.photo);
       expect(selection.limits.allows(AttachKind.photo), isFalse);

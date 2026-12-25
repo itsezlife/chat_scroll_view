@@ -8,7 +8,7 @@ import 'package:chat_capabilities/chat_capabilities.dart' show ChatCapabilities;
 import 'package:chat_scroll_view_example/src/backend/backend.dart'
     show AccountChats;
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -88,8 +88,8 @@ void main() {
   test('the chats show every form of the rights', () {
     expect({
       for (final chat in BundledAccount.chats)
-        DemoChatRights.ofChat(chat.id, kind: chat.kind),
-    }, DemoChatRights.values.toSet());
+        SeedChatRights.ofChat(chat.id, kind: chat.kind),
+    }, SeedChatRights.values.toSet());
   });
 
   test('the backend names the chats the build ships and which one is the '
@@ -146,7 +146,7 @@ void main() {
     for (final chat in BundledAccount.chats) {
       expect(
         of(fake.account.backend.chats, chat.id, chat.kind),
-        DemoChatRights.ofChat(
+        SeedChatRights.ofChat(
           chat.id,
           kind: chat.kind,
         ).resolve(now, messageLength: 100),
@@ -156,7 +156,7 @@ void main() {
     for (final kind in ChatDeliveryKind.values) {
       expect(
         of(supabase.account.backend.chats, const ChatId('backend.2'), kind),
-        DemoChatRights.forKind(kind).resolve(now, messageLength: 100),
+        SeedChatRights.forKind(kind).resolve(now, messageLength: 100),
         reason: kind.name,
       );
     }

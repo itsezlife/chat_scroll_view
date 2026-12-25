@@ -29,15 +29,15 @@ ChatMessage$User _shippedNewest(String sender, String body) => ChatMessage$User(
 );
 
 final _directory = [
-  DemoSyncChat(
+  SyncChatSeed(
     id: const ChatId('ada'),
     title: 'Ada',
-    peer: const UserId(DemoSyncChat.firstPeer),
+    peer: const UserId(SyncChatSeed.firstPeer),
     shippedCount: _shipped,
     newest: _shippedNewest('Ada', 'Sent a sticker'),
     date: DateTime.utc(2026),
   ),
-  DemoSyncChat(
+  SyncChatSeed(
     id: const ChatId('grace'),
     title: 'Grace',
     shippedCount: _shipped,
@@ -192,7 +192,7 @@ void main() {
       expect(
         {for (final chat in chats) chat.chat: chat.peer},
         {
-          const CachedChatId('ada'): const UserId(DemoSyncChat.firstPeer),
+          const CachedChatId('ada'): const UserId(SyncChatSeed.firstPeer),
           const CachedChatId('grace'): null,
         },
       );
@@ -555,13 +555,13 @@ void main() {
         'the log; a kept run with its own', () async {
       final store = FakeKeyValueStore();
       final (server, first) = await _logOver(store: store);
-      expect(first.chatFilters, SyncSource$Fake.demoFilters);
-      expect(await first.filters(), SyncSource$Fake.demoFilters);
+      expect(first.chatFilters, SyncSource$Fake.seedFilters);
+      expect(await first.filters(), SyncSource$Fake.seedFilters);
       final difference = await first.difference(
         SyncState(pts: 0, date: DateTime.utc(2026)),
       );
       expect((difference as Difference$Complete).updates, [
-        SyncUpdate.filters(SyncSource$Fake.demoFilters),
+        SyncUpdate.filters(SyncSource$Fake.seedFilters),
       ]);
 
       first.deleteFilter(const ChatFilterId(3));

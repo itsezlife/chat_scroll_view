@@ -1,5 +1,5 @@
 import 'package:chat_capabilities/chat_capabilities.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
 
 /// One on / off row of the debug switcher: a right (on is allowed), the
@@ -155,8 +155,8 @@ enum CapabilityToggle {
       slowMode => value.copyWith(
         slowMode: on
             ? SlowMode.active(
-                interval: DemoChatRights.slowModeInterval,
-                nextSendAt: now.add(DemoChatRights.slowModeInterval),
+                interval: SeedChatRights.slowModeInterval,
+                nextSendAt: now.add(SeedChatRights.slowModeInterval),
               )
             : SlowMode.none,
       ),
@@ -207,7 +207,7 @@ enum WriteAccessChoice {
   /// The ban bar with the lift action: the chat's boost lifts it.
   unlockable(
     'Banned, boost lifts',
-    WriteAccess.restricted(DenialReason.unlockable(DemoChatRights.boostUnlock)),
+    WriteAccess.restricted(DenialReason.unlockable(SeedChatRights.boostUnlock)),
   ),
 
   /// A replacement the host draws, by tag.

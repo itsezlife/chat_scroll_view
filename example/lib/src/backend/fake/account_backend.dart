@@ -128,7 +128,7 @@ final class AccountBackend$Fake implements AccountBackend {
     );
   }
 
-  static const FakeAccountSeed _emptySeed = (
+  static const AccountSeed _emptySeed = (
     chats: [],
     drafts: {},
     archived: {},

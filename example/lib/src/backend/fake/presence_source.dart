@@ -13,9 +13,9 @@ import 'package:flutter/foundation.dart' as foundation;
 /// One person of the demo account's chats: the peer of a direct chat, or
 /// a member of the groups.
 @foundation.immutable
-final class DemoPeer {
+final class PeerSeed {
   /// [user], whose first name is [name].
-  const DemoPeer(this.user, this.name);
+  const PeerSeed(this.user, this.name);
 
   /// The user.
   final UserId user;
@@ -35,7 +35,7 @@ final class DemoPeer {
 ///
 /// | Chat | Who acts |
 /// | --- | --- |
-/// | a direct chat | its peer (`DemoSyncChat.peer`), named by the chat's title |
+/// | a direct chat | its peer (`SyncChatSeed.peer`), named by the chat's title |
 /// | a group | [groupPeers] in order: one, two or three of them at once |
 /// | a channel, the saved chat | nobody |
 ///
@@ -74,7 +74,7 @@ final class PresenceSource$Fake implements PresenceRemote {
     var index = 0;
     for (final chat in log.directory) {
       if (chat.peer case final peer?) {
-        _$peers[chat.id] = [DemoPeer(peer, _firstName(chat.title))];
+        _$peers[chat.id] = [PeerSeed(peer, _firstName(chat.title))];
         // The first direct chat's peer is around; the others were seen a
         // while ago, each further back.
         _$status[peer] = index == 0
@@ -94,10 +94,10 @@ final class PresenceSource$Fake implements PresenceRemote {
   }
 
   /// The group members who act in every demo group, in order.
-  static const List<DemoPeer> groupPeers = [
-    DemoPeer(UserId(DemoSyncChat.firstPeer + 500), 'Anna'),
-    DemoPeer(UserId(DemoSyncChat.firstPeer + 501), 'Boris'),
-    DemoPeer(UserId(DemoSyncChat.firstPeer + 502), 'Clara'),
+  static const List<PeerSeed> groupPeers = [
+    PeerSeed(UserId(SyncChatSeed.firstPeer + 500), 'Anna'),
+    PeerSeed(UserId(SyncChatSeed.firstPeer + 501), 'Boris'),
+    PeerSeed(UserId(SyncChatSeed.firstPeer + 502), 'Clara'),
   ];
 
   /// How long a peer types before a body of [length] characters.
@@ -115,7 +115,7 @@ final class PresenceSource$Fake implements PresenceRemote {
   final foundation.ValueListenable<bool>? _reachable;
   final DateTime Function() _now;
 
-  final Map<ChatId, List<DemoPeer>> _$peers = {};
+  final Map<ChatId, List<PeerSeed>> _$peers = {};
   final Map<UserId, UserStatus> _$status = {};
   final List<_Feed> _$feeds = [];
   final List<Timer> _$timers = [];
@@ -237,7 +237,7 @@ final class PresenceSource$Fake implements PresenceRemote {
   bool get feedUp => _$feedUp;
 
   /// The peers who act in [chatId], in order; empty for nobody.
-  List<DemoPeer> peersOf(ChatId chatId) => _$peers[chatId] ?? const [];
+  List<PeerSeed> peersOf(ChatId chatId) => _$peers[chatId] ?? const [];
 
   /// The user [message] of [chat] came from: the user themselves, the direct
   /// chat's peer, or the group typer who posted last (the server's peers all

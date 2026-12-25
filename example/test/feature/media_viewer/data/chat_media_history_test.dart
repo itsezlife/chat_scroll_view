@@ -8,10 +8,10 @@
 library;
 
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_data_source.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_message_search.dart';
 import 'package:chat_scroll_view_example/src/feature/media_viewer/data/chat_media_entries.dart';
@@ -29,7 +29,7 @@ void main() {
 
     setUpAll(() async {
       source = await CommentsDataSource.load(
-        tailMedia: DemoMediaMessages.all,
+        tailMedia: SeedMediaMessages.all,
         fetchDelay: Duration.zero,
       );
       history = ScanningChatMediaHistory(

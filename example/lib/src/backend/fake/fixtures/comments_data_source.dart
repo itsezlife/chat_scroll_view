@@ -5,7 +5,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_assets.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
@@ -53,7 +53,7 @@ class CommentsDataSource extends ChatDataSource
   /// then [tailMedia], the media messages, one each.
   static Future<CommentsDataSource> load({
     List<String> tailBodies = const [],
-    List<DemoMediaMessage> tailMedia = const [],
+    List<SeedMediaMessage> tailMedia = const [],
     String assetPrefix = CommentsAssets.defaultPrefix,
     Duration fetchDelay = const Duration(milliseconds: 120),
     int maxCachedChunks = 32,

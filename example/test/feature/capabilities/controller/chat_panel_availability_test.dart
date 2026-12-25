@@ -10,7 +10,7 @@ library;
 
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
@@ -52,7 +52,7 @@ void main() {
     diagnostics = RecordingDiagnostics.install();
     bulletins = BulletinController();
     host = ChatCapabilitiesBinding(
-      initial: DemoChatRights.member.resolve(
+      initial: SeedChatRights.member.resolve(
         _start,
         messageLength: AppConfig.defaultMessageLengthMax,
       ),

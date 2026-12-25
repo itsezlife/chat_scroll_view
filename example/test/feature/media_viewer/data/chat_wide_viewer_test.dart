@@ -15,8 +15,8 @@ import 'dart:async';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
 import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/content/video_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -65,13 +65,13 @@ final class _Source extends ChatDataSource implements ChatMessageArchive {
   ];
 }
 
-DemoMediaPart _photo(DemoPhoto photo) =>
+SeedMediaPart _photo(DemoPhoto photo) =>
     (descriptor: photo.descriptor, kind: null, spoiler: false);
 
 ChatMessage$User _message(
   int id,
   String sender,
-  DemoMediaMessage media, {
+  SeedMediaMessage media, {
   bool protected = false,
 }) {
   final message = media.toMessage(
@@ -135,24 +135,24 @@ void main() {
       _message(
         0,
         'Alice',
-        DemoMediaMessage(parts: [_photo(DemoPhotos.harbour)]),
+        SeedMediaMessage(parts: [_photo(DemoPhotos.harbour)]),
       ),
       _message(
         1,
         'Bob',
-        DemoMediaMessage(body: 'The tower', parts: [_photo(DemoPhotos.tower)]),
+        SeedMediaMessage(body: 'The tower', parts: [_photo(DemoPhotos.tower)]),
       ),
       _message(
         2,
         'Carol',
-        DemoMediaMessage(
+        SeedMediaMessage(
           parts: [_photo(DemoPhotos.cliff), _photo(DemoPhotos.meadow)],
         ),
       ),
       _message(
         3,
         'Dan',
-        DemoMediaMessage(
+        SeedMediaMessage(
           parts: [
             (
               descriptor: VideoStickerPack.gifs.first.descriptor,
@@ -165,11 +165,11 @@ void main() {
       _message(
         4,
         'Eve',
-        DemoMediaMessage(parts: [_photo(DemoPhotos.skyline)]),
+        SeedMediaMessage(parts: [_photo(DemoPhotos.skyline)]),
         protected: true,
       ),
       if (sending)
-        _message(5, 'Ada', DemoMediaMessage(parts: [_photo(DemoPhotos.dunes)])),
+        _message(5, 'Ada', SeedMediaMessage(parts: [_photo(DemoPhotos.dunes)])),
     ]);
     if (sending) {
       source.identityOf = (message) => message.id == 5 ? 'client-5' : null;

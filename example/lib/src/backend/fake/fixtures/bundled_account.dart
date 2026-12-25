@@ -1,7 +1,7 @@
 import 'package:chat_scroll_view_example/src/backend/fake/chat_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_assets.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_history.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_chat_history.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -10,15 +10,15 @@ import 'package:meta/meta.dart';
 
 /// What the in-process server's account starts with. Its archive and unread
 /// marks go in once per store ([SyncSource$Fake.load]).
-typedef FakeAccountSeed = ({
-  List<DemoSyncChat> chats,
+typedef AccountSeed = ({
+  List<SyncChatSeed> chats,
   Map<ChatId, ChatDraft> drafts,
   Set<ChatId> archived,
   Set<ChatId> unread,
 });
 
 /// One chat of the [BundledAccount]: who it is with, not what it holds
-/// ([DemoChatHistory] does).
+/// ([SeedChatHistory] does).
 @immutable
 final class BundledChat {
   /// The chat [id], called [title].
@@ -147,7 +147,7 @@ abstract final class BundledAccount {
   /// shipped history holds and the newest, which its row previews as the chat
   /// that opens ends with it (dated [at]), and the draft [draftOf] says the
   /// device kept.
-  static Future<FakeAccountSeed> seed({
+  static Future<AccountSeed> seed({
     required String user,
     required DateTime at,
     required Future<RichText?> Function(ChatId chatId) draftOf,
@@ -156,23 +156,23 @@ abstract final class BundledAccount {
     final now = DateTime.now().toUtc();
     // Side by side: the first frame waits for them.
     final kept = await [for (final chat in chats) draftOf(chat.id)].wait;
-    final listed = <DemoSyncChat>[];
+    final listed = <SyncChatSeed>[];
     for (final (index, chat) in chats.indexed) {
       final shipped = ChatSeed$Comments.of(
         comments,
-        DemoChatHistory.of(chat.id, user: user),
+        SeedChatHistory.of(chat.id, user: user),
         at: at,
-        media: DemoMediaMessages.all,
+        media: SeedMediaMessages.all,
       );
       listed.add(
-        DemoSyncChat(
+        SyncChatSeed(
           id: chat.id,
           title: chat.title,
           kind: chat._logged,
           // The demo's peers are users of their own, one per direct chat.
           peer: switch (chat.kind) {
             ChatDeliveryKind.privateChat => UserId(
-              DemoSyncChat.firstPeer + index,
+              SyncChatSeed.firstPeer + index,
             ),
             _ => null,
           },

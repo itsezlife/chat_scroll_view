@@ -1,6 +1,6 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_data_source.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -82,7 +82,7 @@ void main() {
     late int newest;
 
     setUp(() async {
-      source = await CommentsDataSource.load(tailMedia: DemoMediaMessages.all);
+      source = await CommentsDataSource.load(tailMedia: SeedMediaMessages.all);
       newest = source.newestKnownId!;
     });
 

@@ -19,10 +19,10 @@ import 'package:l/l.dart';
 /// server stores a message of it: its title, its kind, and the history the
 /// client shipped with (how many messages, and the newest).
 @foundation.immutable
-final class DemoSyncChat {
+final class SyncChatSeed {
   /// The chat [id], called [title], of [kind]; its shipped history holds
   /// [shippedCount] messages and ends with [newest], dated [date].
-  const DemoSyncChat({
+  const SyncChatSeed({
     required this.id,
     required this.title,
     required this.shippedCount,
@@ -95,7 +95,7 @@ final class DemoSyncChat {
 /// | the user added or removed a contact ([setContact]) | `chatSummary` |
 /// | the user's chat filters changed ([saveFilter], [deleteFilter], [reorderFilters], [pinInFilter], [reorderFilterPinned]) | `filters`, the whole list |
 ///
-/// A first run (no filters kept) starts with [demoFilters], appended to
+/// A first run (no filters kept) starts with [seedFilters], appended to
 /// the log as a `filters` update so a device with a cursor hears them too.
 ///
 /// A chat deleted for the user (or for everyone) is gone from the list, its
@@ -127,7 +127,7 @@ final class DemoSyncChat {
 final class SyncSource$Fake implements SyncSource {
   SyncSource$Fake._({
     required ChatServer$Fake server,
-    required List<DemoSyncChat> chats,
+    required List<SyncChatSeed> chats,
     required this.self,
     required foundation.ValueListenable<bool>? reachable,
     required KeyValueStore? store,
@@ -186,7 +186,7 @@ final class SyncSource$Fake implements SyncSource {
   /// them; the user's later changes to them are kept as any others.
   static Future<SyncSource$Fake> load({
     required ChatServer$Fake server,
-    required List<DemoSyncChat> chats,
+    required List<SyncChatSeed> chats,
     required SelfUser self,
     required DescribeContent describe,
     foundation.ValueListenable<bool>? reachable,
@@ -252,7 +252,7 @@ final class SyncSource$Fake implements SyncSource {
             }
             // Kept since the chat filters: absent before.
             if (state case {'filters': final List<Object?> kept}) {
-              filters = _DemoFilterJson.decodeAll(kept);
+              filters = _FilterJson.decodeAll(kept);
             }
             if (state case {'contacts': final List<Object?> kept}) {
               contacts = {..._idsIn(kept)};
@@ -291,7 +291,7 @@ final class SyncSource$Fake implements SyncSource {
       left: left,
       cleared: cleared,
       drafts: {...drafts},
-      filters: filters ?? demoFilters,
+      filters: filters ?? seedFilters,
       contacts:
           contacts ??
           {
@@ -322,7 +322,7 @@ final class SyncSource$Fake implements SyncSource {
 
   /// The chat filters a first run starts with: "Personal" (direct chats,
   /// the archive left out) and "Unread" (every kind, read chats left out).
-  static final ChatFilters demoFilters = ChatFilters([
+  static final ChatFilters seedFilters = ChatFilters([
     ChatFilter(
       id: const ChatFilterId(2),
       title: 'Personal',
@@ -354,7 +354,7 @@ final class SyncSource$Fake implements SyncSource {
 
   final DescribeContent _describe;
   final ChatServer$Fake _server;
-  final Map<ChatId, DemoSyncChat> _chats;
+  final Map<ChatId, SyncChatSeed> _chats;
   final foundation.ValueListenable<bool>? _reachable;
   final KeyValueStore? _store;
   final DateTime Function() _now;
@@ -398,7 +398,7 @@ final class SyncSource$Fake implements SyncSource {
   Future<void> _$written = Future.value();
 
   /// The chats of the account, in the order they were listed.
-  Iterable<DemoSyncChat> get directory => _chats.values;
+  Iterable<SyncChatSeed> get directory => _chats.values;
 
   /// Whether the server can be reached now.
   bool get reachable => _reachable?.value ?? true;
@@ -859,7 +859,7 @@ final class SyncSource$Fake implements SyncSource {
         'archived': [..._$archived],
         'left': [..._$left],
         'cleared': _$cleared,
-        'filters': _DemoFilterJson.encodeAll(_$filters),
+        'filters': _FilterJson.encodeAll(_$filters),
         'contacts': [..._$contacts],
         if (_$seeded) 'seeded': true,
         'notify': const NotifySettingsCodec().encode(_$notifySettings),
@@ -1070,7 +1070,7 @@ final class SyncSource$Fake implements SyncSource {
 }
 
 // The demo log's own keeping of the chat filters: one JSON object each.
-abstract final class _DemoFilterJson {
+abstract final class _FilterJson {
   static List<Object?> encodeAll(ChatFilters filters) => [
     for (final filter in filters.all)
       {

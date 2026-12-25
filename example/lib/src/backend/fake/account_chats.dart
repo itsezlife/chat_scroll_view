@@ -4,8 +4,8 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_seeds.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_counts.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart'
     show BundledMessages;
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
@@ -64,7 +64,7 @@ final class AccountChats$Fake implements AccountChats {
     required ChatDeliveryKind kind,
     required int messageLength,
     required DateTime now,
-  }) => DemoChatRights.ofChat(
+  }) => SeedChatRights.ofChat(
     chatId,
     kind: kind,
   ).resolve(now, messageLength: messageLength);

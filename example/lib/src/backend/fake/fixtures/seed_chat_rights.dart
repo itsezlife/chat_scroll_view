@@ -10,7 +10,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 /// date, the default ban, a boost) into outcomes; the demo names four
 /// chats' worth of outcomes instead, so each denied form has a chat that
 /// shows it.
-enum DemoChatRights {
+enum SeedChatRights {
   /// A member who may do everything, within the demo backend's limits.
   member,
 
@@ -28,7 +28,7 @@ enum DemoChatRights {
 
   /// The rights of a chat of [kind] that names none: a channel is read
   /// only, the others let a member do everything.
-  static DemoChatRights forKind(ChatDeliveryKind kind) => switch (kind) {
+  static SeedChatRights forKind(ChatDeliveryKind kind) => switch (kind) {
     ChatDeliveryKind.channel => readOnly,
     ChatDeliveryKind.privateChat ||
     ChatDeliveryKind.savedMessages ||
@@ -37,7 +37,7 @@ enum DemoChatRights {
 
   /// The rights of the bundled chat [chatId]; those of its [kind] for one
   /// that names none, and for a chat of another server.
-  static DemoChatRights ofChat(
+  static SeedChatRights ofChat(
     ChatId chatId, {
     required ChatDeliveryKind kind,
   }) => switch (chatId) {

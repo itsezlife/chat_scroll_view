@@ -6,8 +6,8 @@ library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
@@ -43,12 +43,12 @@ final class _Source extends ChatDataSource {
 
 _Source _chat() => _Source([
   for (final (id, template) in [
-    DemoMediaMessage(
+    SeedMediaMessage(
       parts: [
         (descriptor: DemoPhotos.lagoon.descriptor, kind: null, spoiler: true),
       ],
     ),
-    DemoMediaMessage(
+    SeedMediaMessage(
       parts: [
         (descriptor: DemoPhotos.harbour.descriptor, kind: null, spoiler: false),
       ],

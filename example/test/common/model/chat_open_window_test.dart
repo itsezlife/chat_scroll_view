@@ -12,8 +12,8 @@ import 'dart:io';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_assets.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_data_source.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_open_window.dart';
 import 'package:content_assets/content_assets.dart';
@@ -265,7 +265,7 @@ void main() {
     test('is read at once, and the first fetch after it is answered '
         'without the simulated latency; a later one waits for it', () async {
       final source = await CommentsDataSource.load(
-        tailMedia: DemoMediaMessages.all,
+        tailMedia: SeedMediaMessages.all,
         fetchDelay: const Duration(milliseconds: 400),
       );
       addTearDown(source.dispose);

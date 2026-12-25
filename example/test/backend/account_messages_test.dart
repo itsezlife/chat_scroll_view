@@ -111,7 +111,7 @@ Future<_Rig> _fake() async {
   final log = await SyncSource$Fake.load(
     server: server,
     chats: [
-      DemoSyncChat(
+      SyncChatSeed(
         id: chat,
         title: 'Ada',
         shippedCount: 20,

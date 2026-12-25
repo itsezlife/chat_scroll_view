@@ -52,7 +52,7 @@ void main() {
       server: server,
       chats: [
         for (final id in [_chat, _other])
-          DemoSyncChat(
+          SyncChatSeed(
             id: id,
             title: id,
             shippedCount: _history,

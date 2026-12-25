@@ -39,7 +39,7 @@ typedef _Rig = ({
 
 Future<_Rig> _fake() async {
   final server = ChatServer$Fake(peerDelay: Duration.zero);
-  DemoSyncChat chat(ChatId id, ChatKind kind, {UserId? peer}) => DemoSyncChat(
+  SyncChatSeed chat(ChatId id, ChatKind kind, {UserId? peer}) => SyncChatSeed(
     id: id,
     title: id,
     kind: kind,

@@ -5,7 +5,7 @@
 /// **Seam:** `ChatMessagePreview` over the bundled packs' describe.
 library;
 
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
 import 'package:chat_scroll_view_example/src/common/content/lottie_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message_preview.dart';
@@ -40,7 +40,7 @@ void main() {
   });
 
   test('a captioned photo message: the photo kind, its caption, a thumb', () {
-    final shipped = DemoMediaMessages.all[1].toMessage(
+    final shipped = SeedMediaMessages.all[1].toMessage(
       id: 1,
       sender: 'Ann',
       time: DateTime.utc(2026),
@@ -97,7 +97,7 @@ void main() {
     expect(preview.fileName, 'report.pdf');
 
     final photo = ChatMessagePreview.of(
-      DemoMediaMessages.all[1].toMessage(
+      SeedMediaMessages.all[1].toMessage(
         id: 1,
         sender: 'Ann',
         time: DateTime.utc(2026),

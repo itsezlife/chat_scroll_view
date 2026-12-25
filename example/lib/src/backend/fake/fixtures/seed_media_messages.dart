@@ -7,9 +7,9 @@ import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 
-/// What one media item of a [DemoMediaMessage] is: a descriptor, the kind
+/// What one media item of a [SeedMediaMessage] is: a descriptor, the kind
 /// the host gives it, and whether it hides under a spoiler.
-typedef DemoMediaPart = ({
+typedef SeedMediaPart = ({
   ContentDescriptor descriptor,
   MediaItemKind? kind,
   bool spoiler,
@@ -18,10 +18,10 @@ typedef DemoMediaPart = ({
 /// A media message of the demo chat, before the chat gives it an id: its
 /// caption, its items, its link preview and where its media sits.
 @immutable
-final class DemoMediaMessage {
+final class SeedMediaMessage {
   /// A message of [parts] under [body], with [linkPreview] and
   /// [invertMedia].
-  const DemoMediaMessage({
+  const SeedMediaMessage({
     this.body = '',
     this.parts = const [],
     this.linkPreview,
@@ -33,7 +33,7 @@ final class DemoMediaMessage {
   final String body;
 
   /// The items, in order.
-  final List<DemoMediaPart> parts;
+  final List<SeedMediaPart> parts;
 
   /// The link preview the sender attached: options and, when the sender had
   /// it, the page.
@@ -84,16 +84,16 @@ final class DemoMediaMessage {
 /// albums of two to ten, a mixed list, file stacks with and without
 /// thumbnails, spoilers, captions above and below, and link previews small,
 /// large, above the text and looked up by the receiver.
-abstract final class DemoMediaMessages {
-  static DemoMediaPart _photo(DemoPhoto photo, {bool spoiler = false}) =>
+abstract final class SeedMediaMessages {
+  static SeedMediaPart _photo(DemoPhoto photo, {bool spoiler = false}) =>
       (descriptor: photo.descriptor, kind: null, spoiler: spoiler);
 
   // A photo sent as a file: a row with its picture as the thumbnail.
-  static DemoMediaPart _photoFile(DemoPhoto photo) =>
+  static SeedMediaPart _photoFile(DemoPhoto photo) =>
       (descriptor: photo.descriptor, kind: MediaItemKind.file, spoiler: false);
 
   // A clip of the video pack sent as a video: it plays inline, muted.
-  static DemoMediaPart _video(VideoPackItem clip, {bool spoiler = false}) => (
+  static SeedMediaPart _video(VideoPackItem clip, {bool spoiler = false}) => (
     descriptor: clip.descriptor.copyWith(
       fileName: '${clip.name}.mp4',
       mimeType: 'video/mp4',
@@ -105,7 +105,7 @@ abstract final class DemoMediaMessages {
   );
 
   // A GIF of the video pack.
-  static DemoMediaPart _gif(VideoPackItem gif) => (
+  static SeedMediaPart _gif(VideoPackItem gif) => (
     descriptor: gif.descriptor.copyWith(
       fileName: '${gif.name}.gif',
       mimeType: 'image/gif',
@@ -116,7 +116,7 @@ abstract final class DemoMediaMessages {
   );
 
   // A bundled document as a file row.
-  static DemoMediaPart _document(String id) {
+  static SeedMediaPart _document(String id) {
     final document = BundledDocuments.all.singleWhere((d) => d.id == id);
     return (
       descriptor: document.descriptor.copyWith(
@@ -176,23 +176,23 @@ abstract final class DemoMediaMessages {
   );
 
   /// The messages, in the order the chat shows them.
-  static final List<DemoMediaMessage> all = List.unmodifiable([
-    DemoMediaMessage(parts: [_photo(DemoPhotos.harbour)]),
-    DemoMediaMessage(
+  static final List<SeedMediaMessage> all = List.unmodifiable([
+    SeedMediaMessage(parts: [_photo(DemoPhotos.harbour)]),
+    SeedMediaMessage(
       body: 'The tower at noon, caption below.',
       parts: [_photo(DemoPhotos.tower)],
     ),
-    DemoMediaMessage(
+    SeedMediaMessage(
       body: 'Caption above the picture.',
       parts: [_photo(DemoPhotos.skyline)],
       invertMedia: true,
     ),
-    DemoMediaMessage(parts: [_video(_gradient)]),
-    DemoMediaMessage(parts: [_gif(_bars)]),
-    DemoMediaMessage(
+    SeedMediaMessage(parts: [_video(_gradient)]),
+    SeedMediaMessage(parts: [_gif(_bars)]),
+    SeedMediaMessage(
       parts: [_photo(DemoPhotos.cliff), _photo(DemoPhotos.meadow)],
     ),
-    DemoMediaMessage(
+    SeedMediaMessage(
       body: 'Three of them, one a video.',
       parts: [
         _photo(DemoPhotos.dunes),
@@ -200,7 +200,7 @@ abstract final class DemoMediaMessages {
         _photo(DemoPhotos.lagoon),
       ],
     ),
-    DemoMediaMessage(
+    SeedMediaMessage(
       parts: [
         _photo(DemoPhotos.harbour),
         _photo(DemoPhotos.cliff),
@@ -208,7 +208,7 @@ abstract final class DemoMediaMessages {
         _photo(DemoPhotos.skyline),
       ],
     ),
-    DemoMediaMessage(
+    SeedMediaMessage(
       body: 'Ten at once.',
       parts: [
         for (final photo in DemoPhotos.all) _photo(photo),
@@ -216,7 +216,7 @@ abstract final class DemoMediaMessages {
         _video(_gradient),
       ],
     ),
-    DemoMediaMessage(
+    SeedMediaMessage(
       body: 'Two pictures and the notes that go with them.',
       parts: [
         _photo(DemoPhotos.dunes),
@@ -224,36 +224,36 @@ abstract final class DemoMediaMessages {
         _document('notes'),
       ],
     ),
-    DemoMediaMessage(
+    SeedMediaMessage(
       parts: [
         _document('notes'),
         _document('diagram'),
         _photoFile(DemoPhotos.meadow),
       ],
     ),
-    DemoMediaMessage(
+    SeedMediaMessage(
       body: 'The notes, as a file.',
       parts: [_document('notes')],
     ),
-    DemoMediaMessage(
+    SeedMediaMessage(
       body: 'Tap to reveal.',
       parts: [_photo(DemoPhotos.lagoon, spoiler: true)],
     ),
-    DemoMediaMessage(
+    SeedMediaMessage(
       parts: [
         _photo(DemoPhotos.meadow),
         _photo(DemoPhotos.dunes, spoiler: true),
         _video(_wave, spoiler: true),
       ],
     ),
-    DemoMediaMessage(
+    SeedMediaMessage(
       body: 'Read https://dart.dev/overview',
       linkPreview: MessageLinkPreview(
         options: LinkPreviewOptions(url: _dartPage.url),
         page: _dartPage,
       ),
     ),
-    DemoMediaMessage(
+    SeedMediaMessage(
       body: 'See https://flutter.dev/showcase',
       linkPreview: MessageLinkPreview(
         options: LinkPreviewOptions(
@@ -263,7 +263,7 @@ abstract final class DemoMediaMessages {
         page: _flutterPage,
       ),
     ),
-    DemoMediaMessage(
+    SeedMediaMessage(
       body: 'The card above the text: https://dart.dev/overview',
       linkPreview: MessageLinkPreview(
         options: LinkPreviewOptions(url: _dartPage.url),
@@ -272,7 +272,7 @@ abstract final class DemoMediaMessages {
       invertMedia: true,
     ),
     // The sender's options without a page: the receiver looks it up.
-    DemoMediaMessage(
+    SeedMediaMessage(
       body: 'Looked up here: https://pub.dev',
       linkPreview: MessageLinkPreview(
         options: LinkPreviewOptions(url: Uri.parse('https://pub.dev')),

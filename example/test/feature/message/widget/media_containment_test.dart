@@ -9,8 +9,8 @@ library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
 import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -47,7 +47,7 @@ final class _Source extends ChatDataSource {
   }) async => const <IChatMessage>[];
 }
 
-DemoMediaPart _photo(DemoPhoto photo, {MediaItemKind? kind}) =>
+SeedMediaPart _photo(DemoPhoto photo, {MediaItemKind? kind}) =>
     (descriptor: photo.descriptor, kind: kind, spoiler: false);
 
 void main() {
@@ -68,7 +68,7 @@ void main() {
     WidgetTester tester, {
     required MessageMediaPolicy policy,
     required String sender,
-    required DemoMediaMessage message,
+    required SeedMediaMessage message,
     required double width,
   }) async {
     final media = MessageMediaBinding(
@@ -149,7 +149,7 @@ void main() {
         .first,
   );
 
-  final shapes = <String, List<DemoMediaPart>>{
+  final shapes = <String, List<SeedMediaPart>>{
     for (final photo in DemoPhotos.all) 'photo ${photo.name}': [_photo(photo)],
     'album of 2': [for (final p in DemoPhotos.all.take(2)) _photo(p)],
     'album of 3': [for (final p in DemoPhotos.all.take(3)) _photo(p)],
@@ -179,7 +179,7 @@ void main() {
                 tester,
                 policy: policy,
                 sender: sender,
-                message: DemoMediaMessage(body: body, parts: parts),
+                message: SeedMediaMessage(body: body, parts: parts),
                 width: width,
               );
               final view = find.byType(MessageMediaView);

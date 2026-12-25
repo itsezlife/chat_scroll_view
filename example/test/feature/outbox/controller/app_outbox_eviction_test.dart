@@ -14,8 +14,8 @@ import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart'
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_data_source.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
@@ -203,7 +203,7 @@ void main() {
   });
   test("the default chat's source serves a sent row back", () async {
     final comments = await CommentsDataSource.load(
-      tailMedia: DemoMediaMessages.all,
+      tailMedia: SeedMediaMessages.all,
       fetchDelay: Duration.zero,
     );
     addTearDown(comments.dispose);

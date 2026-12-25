@@ -24,8 +24,8 @@ import 'package:chat_composer/testing.dart'
     show FakeDraftBubbleBuilder, ManualComposerClock, RecordingDraftOptionsHost;
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatDataSource, ChatMessageMenuRequest, IChatMessage;
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
@@ -95,7 +95,7 @@ void main() {
     // The app's stack and surface layer, as `AppChrome` puts them.
     surfaces = BulletinSurfaces();
     rights = ChatCapabilitiesBinding(
-      initial: DemoChatRights.banned.resolve(
+      initial: SeedChatRights.banned.resolve(
         DateTime.now(),
         messageLength: AppConfig.defaultMessageLengthMax,
       ),

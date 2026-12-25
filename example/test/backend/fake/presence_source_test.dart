@@ -30,7 +30,7 @@ import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const _peer = UserId(DemoSyncChat.firstPeer);
+const _peer = UserId(SyncChatSeed.firstPeer);
 const _direct = ChatId('ada');
 const _group = ChatId('design');
 
@@ -55,7 +55,7 @@ final class _Rig {
     final log = await SyncSource$Fake.load(
       server: server,
       chats: [
-        DemoSyncChat(
+        SyncChatSeed(
           id: _direct,
           title: 'Ada',
           peer: _peer,
@@ -63,7 +63,7 @@ final class _Rig {
           newest: _newest('hi'),
           date: DateTime.utc(2026),
         ),
-        DemoSyncChat(
+        SyncChatSeed(
           id: _group,
           title: 'Design',
           kind: ChatKind.group,
