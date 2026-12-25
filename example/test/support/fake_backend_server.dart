@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_transport.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
 
 /// An in-memory demo backend behind [BackendTransport]: users, chats and
 /// their members, each user's update log, the account sync functions and

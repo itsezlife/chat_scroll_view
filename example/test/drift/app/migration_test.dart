@@ -1,4 +1,4 @@
-import 'package:chat_scroll_view_example/src/common/database/database.dart';
+import 'package:chat_scroll_view_example/src/common/storage/database.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:drift_dev/api/migrations_native.dart';
