@@ -1,11 +1,17 @@
-/// Which files of the features still import one server's own code.
+/// Who imports whom among the backend, the features and what they share.
+///
+/// | From | May import |
+/// | --- | --- |
+/// | `common/` | `common/` |
+/// | `backend/` | `common/`, `backend/` |
+/// | `feature/` | both, no server's own code |
 ///
 /// A feature reads the seams of `backend/backend.dart` and never the server
 /// behind them; only the initialization, which builds one, and the lab,
 /// which drives the in-process one, may import `backend/fake/` or
 /// `backend/supabase/`.
 ///
-/// **Seam:** the import lines of `lib/src/feature/`.
+/// **Seam:** the import lines of `lib/src/`.
 library;
 
 import 'dart:io';
@@ -18,6 +24,31 @@ import 'package:flutter_test/flutter_test.dart';
 const Map<(String file, String import), String> _owed = {};
 
 void main() {
+  for (final (from, never) in const [
+    ('common', ['feature', 'backend']),
+    ('backend', ['feature']),
+  ]) {
+    test('$from/ imports nothing of ${never.join(' or ')}/', () {
+      final folder = Directory('lib/src/$from');
+      expect(folder.existsSync(), isTrue, reason: 'run from the package root');
+      final barred = RegExp(
+        "^(?:import|export) +'package:chat_scroll_view_example/src/"
+        "(?:${never.join('|')})/.*",
+        multiLine: true,
+      );
+      expect(
+        [
+          for (final entry in folder.listSync(recursive: true))
+            if (entry is File && entry.path.endsWith('.dart'))
+              for (final line in barred.allMatches(entry.readAsStringSync()))
+                '${entry.path}: ${line.group(0)}',
+        ],
+        isEmpty,
+        reason: 'what they share is in common/, or beside the seam in backend/',
+      );
+    });
+  }
+
   test('no feature imports a server but the ones still owed', () {
     final features = Directory('lib/src/feature');
     expect(features.existsSync(), isTrue, reason: 'run from the package root');

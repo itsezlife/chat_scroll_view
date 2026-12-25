@@ -29,13 +29,14 @@ Three kinds of code, with imports going one way:
 | Code | Where | May import |
 | --- | --- | --- |
 | The app's own | `lib/src/feature/`, `lib/src/common/` | packages, and the interfaces in `lib/src/backend/` itself |
-| The servers | `lib/src/backend/fake/`, `lib/src/backend/supabase/` | those interfaces, the features' models |
+| The servers | `lib/src/backend/fake/`, `lib/src/backend/supabase/` | those interfaces, and `lib/src/common/` |
 | The lab: debug tools, traces, tuning | `lib/src/feature/lab/` | all of the app, and the in-process server |
 
 `lib/src/feature/initialization/` builds one server and the lab, so it imports
 both. No other feature may import a server:
 `test/backend/backend_imports_test.dart` reads the import lines and has no
-exceptions left. `lib/src/common/` imports no feature.
+exceptions left. It also holds that a server imports no feature, and that
+`lib/src/common/` imports neither.
 
 A feature has up to four layers, `controller`, `data`, `model` and `widget`,
 and `platform` where a conditional import picks a file. A feature that has
@@ -67,7 +68,8 @@ start-up work composes itself in `data/<feature>_composition.dart`.
 `lib/src/common/` holds what several features share: `config/` (the launch
 flags), `router/` (`AppNavigator`, which opens one page or sheet per tap),
 `storage/` (the database, `StoredSetting`), `theme/`, `l10n/` (the ARB files),
-`model/` (`ChatId`, the message types), `platform/`, `util/` and `widget/`.
+`model/` (`ChatId`, the message types, what is sent), `content/` (the bundled
+packs), `platform/`, `util/` and `widget/`.
 
 ## Launch flags
 

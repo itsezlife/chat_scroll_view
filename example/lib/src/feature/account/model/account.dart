@@ -1,9 +1,9 @@
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
+import 'package:chat_scroll_view_example/src/common/model/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_connection.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_presence.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
-import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_repository.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:flutter/foundation.dart' show immutable;

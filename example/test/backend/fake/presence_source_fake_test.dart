@@ -16,8 +16,9 @@ import 'package:chat_scroll_view_example/src/backend/fake/presence_source_fake.d
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/model/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_presence.dart';
-import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
+import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy_publisher.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_presence_feed.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_presence_subtitle.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';

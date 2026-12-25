@@ -3,7 +3,6 @@ import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:content_model/content_model.dart';
 
 /// The host's one way from a message to what a chat list row shows of it
@@ -43,7 +42,7 @@ abstract final class ChatMessagePreview {
         items.add(
           item.toMediaItem(
             id: MediaItemId(key),
-            localKey: OutgoingMedia.localKeyOf(item.mediaKey),
+            localKey: OutgoingMediaItem.localKeyOf(item.mediaKey),
           ),
         );
       } on FormatException {
@@ -69,7 +68,7 @@ abstract final class ChatMessagePreview {
       for (final (index, item) in payload.items.indexed)
         item.toMediaItem(
           id: MediaItemId('outgoing-$index'),
-          localKey: OutgoingMedia.localKeyOf(item.mediaKey),
+          localKey: OutgoingMediaItem.localKeyOf(item.mediaKey),
         ),
     ],
     describe: describe,

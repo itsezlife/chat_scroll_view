@@ -73,7 +73,7 @@ final class AppOutbox {
         unsent.note(message);
         _$chats[ChatId.ofOutbox(message.chatId)]?.onStatusChanged(message);
       },
-      localKeyOf: OutgoingMedia.localKeyOf,
+      localKeyOf: OutgoingMediaItem.localKeyOf,
       appearance: appearance,
       positions: positions,
     )..registerSender(_DatedSender(messages.sender, this.clock, _attachments));

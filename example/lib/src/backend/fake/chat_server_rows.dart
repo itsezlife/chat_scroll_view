@@ -3,7 +3,7 @@ import 'package:chat_outbox/chat_outbox.dart'
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_source.dart';
 import 'package:content_model/content_model.dart';
 import 'package:mpx_core/mpx_core.dart' show MediaKey;
 
@@ -17,7 +17,7 @@ final class ChatServerRows {
   /// The rows, their media told to [_media].
   const ChatServerRows(this._media);
 
-  final OutgoingMedia _media;
+  final OutgoingMediaRegistry _media;
 
   /// [message]'s row. An item the codec cannot read is left out.
   UserChatMessage rowOf(DemoServerMessage message) {
@@ -54,7 +54,7 @@ final class ChatServerRows {
       ))
         item.toMediaItem(
           id: id,
-          localKey: OutgoingMedia.localKeyOf(item.mediaKey),
+          localKey: OutgoingMediaItem.localKeyOf(item.mediaKey),
         ),
   ];
 

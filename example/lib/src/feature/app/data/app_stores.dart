@@ -1,7 +1,7 @@
 import 'package:chat_scroll_view_example/src/common/l10n/app_language.dart';
+import 'package:chat_scroll_view_example/src/common/model/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
-import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_center_band_store.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_settings.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_stores.dart';

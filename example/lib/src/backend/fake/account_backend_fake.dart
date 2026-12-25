@@ -21,7 +21,7 @@ import 'package:chat_scroll_view_example/src/common/config/app_config.dart'
     show BundledMessages;
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_source.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 
@@ -62,7 +62,7 @@ final class AccountBackend$Fake implements AccountBackend {
     required ConnectionMonitor monitor,
     required Duration commandLatency,
     required BundledMessages bundledMessages,
-    required OutgoingMedia media,
+    required OutgoingMediaRegistry media,
     required DescribeContent describe,
     required OutboxIdStore ids,
     List<String> showcaseClips = const [],

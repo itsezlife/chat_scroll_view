@@ -1,6 +1,7 @@
 import 'package:attach_model/attach_model.dart';
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_source.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:content_model/content_model.dart';
 import 'package:meta/meta.dart';
@@ -94,7 +95,7 @@ final class OutgoingAttachments {
       null => sources[item.id] ?? const PublishSource.remote(),
     };
     return OutgoingSendItem(
-      localKey: OutgoingMedia.localKeyOf(mediaKey),
+      localKey: OutgoingMediaItem.localKeyOf(mediaKey),
       mediaKey: mediaKey,
       source: source,
       fingerprint: switch (source) {

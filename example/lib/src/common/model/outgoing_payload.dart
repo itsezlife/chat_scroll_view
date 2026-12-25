@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:chat_outbox/chat_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_source.dart';
 import 'package:content_assets/content_assets.dart'
     show ContentDescriptorMedia, MediaKeyContent;
 import 'package:content_model/content_model.dart';
@@ -140,7 +140,7 @@ final class OutgoingPayload {
 @immutable
 final class OutgoingMediaItem {
   /// The item cached and uploaded under [mediaKey] (a key
-  /// [OutgoingMedia.mint] gave), shown as [kind], its picture from
+  /// `OutgoingMedia.mint` gave), shown as [kind], its picture from
   /// [source].
   const OutgoingMediaItem({
     required this.mediaKey,
@@ -154,6 +154,23 @@ final class OutgoingMediaItem {
     this.form,
     this.preview,
   });
+
+  /// The local content key a send item's [mediaKey] is cached under: the
+  /// content key the media key names (`content_assets`' mapping), so a
+  /// cell reading the row's item tracks the upload of that very key. A key
+  /// of an earlier build of the app, which names no content key, keeps its
+  /// old form.
+  static ContentKey localKeyOf(MediaKey mediaKey) =>
+      mediaKey.contentKey ??
+      ContentKey.document('$localPrefix${mediaKey.encoded}');
+
+  /// What the keys minted on this device start with.
+  static const String localPrefix = 'local:';
+
+  /// The thumbnail reference an outgoing item's descriptor carries: the
+  /// cell asks the thumbnail part only of a descriptor that names one, and
+  /// a video's cell has no other picture until its content plays.
+  static const String thumbnailRef = 'outgoing';
 
   /// The key the item's upload is tracked and its picture cached under.
   final MediaKey mediaKey;
@@ -217,7 +234,7 @@ final class OutgoingMediaItem {
   /// What the item is under its own key, as the app's asset pipeline must
   /// know it: no resolver describes an outgoing key, so without it the
   /// cell's picture fails before any fetch. Null for a key with no content
-  /// key (never one [OutgoingMedia.mint] gives).
+  /// key (never one `OutgoingMedia.mint` gives).
   MediaDescriptor? get mediaDescriptor => switch (mediaKey.contentKey) {
     final key? => _describedAs(key).mediaDescriptor,
     null => null,
@@ -252,7 +269,7 @@ final class OutgoingMediaItem {
     // leave empty in place of its icon.
     thumbnail: switch ((source, _mediaForm)) {
       (null, _) || (_, MediaForm.unknown) => null,
-      _ => const ThumbnailRef(OutgoingMedia.thumbnailRef),
+      _ => const ThumbnailRef(thumbnailRef),
     },
     preview: switch (preview) {
       final bytes? => ContentPreview.raster(bytes),
