@@ -48,6 +48,46 @@ void main() {
   Future<NotificationSettingsStore> load() =>
       NotificationSettingsStore.load(storage, defaults: defaults);
 
+  test('what is kept on devices is read, and written the same', () async {
+    const account =
+        '{"direct":{"muted_until":null,"preview":true},'
+        '"group":{"muted_until":4102444800,"preview":false},'
+        '"channel":{"muted_until":null,"preview":true}}';
+    const device =
+        '{"sound":true,"vibrate":true,"preview":true,"inChatSound":false,'
+        '"badgeMuted":false,"badgeMessages":true}';
+    Future<void> keep(String key, String value) => storage.write(
+      NotificationSettingsStore.namespace,
+      key,
+      StoredValue(value, version: 1),
+    );
+    Future<String?> kept(String key) async =>
+        (await storage.read(NotificationSettingsStore.namespace, key))?.value;
+    await keep('account', account);
+    await keep('device', device);
+
+    final store = await load();
+
+    expect(store.value.value.inChatSound, isFalse);
+    final group = store.value.value.account.group;
+    expect((group.mute.until, group.preview), (DateTime.utc(2100), false));
+
+    // There and back: each part is written as it was.
+    await store.setKind(ChatKind.group, KindNotifySettings.standard);
+    await store.setKind(ChatKind.group, group);
+    await store.setInChatSound(on: true);
+    await store.setInChatSound(on: false);
+    await pumpEventQueue();
+    expect(await kept('account'), account);
+    expect(await kept('device'), device);
+
+    // An account's part that does not read leaves the device's.
+    await keep('account', '[]');
+    final again = await load();
+    expect(again.value.value.inChatSound, isFalse);
+    expect(again.value.value.account, AccountNotifySettings.standard);
+  });
+
   test('starts at the defaults, then at what was kept', () async {
     final first = await load();
     expect(first.value.value, defaults);

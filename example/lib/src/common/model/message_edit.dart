@@ -214,10 +214,17 @@ final class MessageEditCodec extends OutgoingPayloadCodec<MessageEdit> {
   const MessageEditCodec();
 
   @override
-  Converter<MessageEdit, Uint8List> get encoder => const _Encoder();
+  Converter<MessageEdit, Uint8List> get encoder => const _Encoder()
+      .fuse(json.encoder)
+      .fuse(utf8.encoder)
+      .cast<MessageEdit, Uint8List>();
 
   @override
-  Converter<Uint8List, MessageEdit> get decoder => const _Decoder();
+  Converter<Uint8List, MessageEdit> get decoder => json
+      .fuse(utf8)
+      .decoder
+      .fuse(const _Decoder())
+      .cast<Uint8List, MessageEdit>();
 }
 
 abstract final class _Key {
@@ -240,19 +247,17 @@ abstract final class _From {
   static const String remote = 'remote';
 }
 
-final class _Encoder extends Converter<MessageEdit, Uint8List> {
+final class _Encoder extends Converter<MessageEdit, Object?> {
   const _Encoder();
 
   @override
-  Uint8List convert(MessageEdit input) => utf8.encode(
-    jsonEncode({
-      _Key.body: input.body,
-      if (input.editedAt case final at?)
-        _Key.editedAt: at.toUtc().microsecondsSinceEpoch,
-      if (input.media case final media?)
-        _Key.media: [for (final item in media) _item(item)],
-    }),
-  );
+  Map<String, Object?> convert(MessageEdit input) => {
+    _Key.body: input.body,
+    if (input.editedAt case final at?)
+      _Key.editedAt: at.toUtc().microsecondsSinceEpoch,
+    if (input.media case final media?)
+      _Key.media: [for (final item in media) _item(item)],
+  };
 
   static Map<String, Object?> _item(MessageEditItem input) => {
     _Key.item: const MediaItemCodec().encode(input.shown),
@@ -278,18 +283,12 @@ final class _Encoder extends Converter<MessageEdit, Uint8List> {
   };
 }
 
-final class _Decoder extends Converter<Uint8List, MessageEdit> {
+final class _Decoder extends Converter<Object?, MessageEdit> {
   const _Decoder();
 
   @override
-  MessageEdit convert(Uint8List input) {
-    final Object? decoded;
-    try {
-      decoded = jsonDecode(utf8.decode(input));
-    } on FormatException catch (error) {
-      throw FormatException('A message edit is not UTF-8 JSON', error.source);
-    }
-    final json = switch (decoded) {
+  MessageEdit convert(Object? input) {
+    final json = switch (input) {
       final Map<String, Object?> map => map,
       _ => throw const FormatException('A message edit is a JSON object'),
     };

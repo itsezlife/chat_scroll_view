@@ -34,7 +34,8 @@ final class NotificationSettingsStore {
   static const String _deviceKey = 'device';
   static const String _accountKey = 'account';
   static const int _version = 1;
-  static const NotifySettingsCodec _accountCodec = NotifySettingsCodec();
+  static final Codec<AccountNotifySettings, String> _accountCodec =
+      const NotifySettingsCodec().fuse(json);
 
   final KeyValueStore _storage;
   final NotificationSettings _defaults;
@@ -67,12 +68,7 @@ final class NotificationSettingsStore {
         version: _version,
         :final value,
       )) {
-        settings = switch (jsonDecode(value)) {
-          final Map<String, Object?> json => settings.withAccount(
-            _accountCodec.decode(json),
-          ),
-          _ => settings,
-        };
+        settings = settings.withAccount(_accountCodec.decode(value));
       }
     } on Object catch (error, stackTrace) {
       l.w('The notification settings did not read: $error', stackTrace);
@@ -147,7 +143,7 @@ final class NotificationSettingsStore {
   }
 
   Future<void> _writeAccount(AccountNotifySettings account) =>
-      _write(_accountKey, jsonEncode(_accountCodec.encode(account)));
+      _write(_accountKey, _accountCodec.encode(account));
 
   Future<void> _setDevice(NotificationSettings next) async {
     if (next == _$value.value) return;

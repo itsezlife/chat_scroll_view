@@ -129,10 +129,12 @@ final class KeptEditsCodec extends Codec<KeptEditsRecord, String> {
   const KeptEditsCodec();
 
   @override
-  Converter<KeptEditsRecord, String> get encoder => const _KeptEditsEncoder();
+  Converter<KeptEditsRecord, String> get encoder =>
+      const _KeptEditsEncoder().fuse(json.encoder);
 
   @override
-  Converter<String, KeptEditsRecord> get decoder => const _KeptEditsDecoder();
+  Converter<String, KeptEditsRecord> get decoder =>
+      json.decoder.fuse(const _KeptEditsDecoder());
 }
 
 abstract final class _Key {
@@ -146,16 +148,16 @@ abstract final class _Key {
   static const String animation = 'animation';
 }
 
-final class _KeptEditsEncoder extends Converter<KeptEditsRecord, String> {
+final class _KeptEditsEncoder extends Converter<KeptEditsRecord, Object?> {
   const _KeptEditsEncoder();
 
   @override
-  String convert(KeptEditsRecord input) => jsonEncode({
+  Map<String, Object?> convert(KeptEditsRecord input) => {
     if (input.avatar case final avatar?) _Key.avatar: _picture(avatar),
     if (input.wallpaper case final wallpaper?)
       _Key.wallpaper: _picture(wallpaper),
     _Key.stickers: [for (final sticker in input.stickers) _picture(sticker)],
-  });
+  };
 
   static Map<String, Object?> _picture(KeptPicture picture) => {
     _Key.file: picture.file.name,
@@ -169,18 +171,18 @@ final class _KeptEditsEncoder extends Converter<KeptEditsRecord, String> {
   };
 }
 
-final class _KeptEditsDecoder extends Converter<String, KeptEditsRecord> {
+final class _KeptEditsDecoder extends Converter<Object?, KeptEditsRecord> {
   const _KeptEditsDecoder();
 
   static final RegExp _hex = RegExp(r'^[0-9a-f]{6}$');
 
   @override
-  KeptEditsRecord convert(String input) {
-    final Object? json = jsonDecode(input);
-    if (json is! Map<String, Object?>) {
-      throw const FormatException('The kept edits are not an object');
-    }
-    final wallpaper = switch (json[_Key.wallpaper]) {
+  KeptEditsRecord convert(Object? input) {
+    final fields = switch (input) {
+      final Map<String, Object?> fields => fields,
+      _ => throw const FormatException('The kept edits are not an object'),
+    };
+    final wallpaper = switch (fields[_Key.wallpaper]) {
       null => null,
       final stored => _picture(stored, _Key.wallpaper),
     };
@@ -188,12 +190,12 @@ final class _KeptEditsDecoder extends Converter<String, KeptEditsRecord> {
       throw const FormatException('"wallpaper.color" is missing');
     }
     return KeptEditsRecord(
-      avatar: switch (json[_Key.avatar]) {
+      avatar: switch (fields[_Key.avatar]) {
         null => null,
         final stored => _picture(stored, _Key.avatar),
       },
       wallpaper: wallpaper,
-      stickers: switch (json[_Key.stickers]) {
+      stickers: switch (fields[_Key.stickers]) {
         final List<Object?> stored => [
           for (final sticker in stored) _picture(sticker, _Key.stickers),
         ],

@@ -133,8 +133,7 @@ final class ChatServerMessage {
 ///
 /// A row missing a field, or holding a value of the wrong type, throws a
 /// [FormatException] naming the field.
-final class ChatServerMessageCodec
-    extends Codec<ChatServerMessage, Map<String, Object?>> {
+final class ChatServerMessageCodec extends Codec<ChatServerMessage, Object?> {
   /// The codec; [legacySenders] says who wrote the rows stored without their
   /// sender's id (`AccountSeed.legacySenders`).
   const ChatServerMessageCodec({this.legacySenders = const {}});
@@ -143,11 +142,10 @@ final class ChatServerMessageCodec
   final Map<String, UserId> legacySenders;
 
   @override
-  Converter<ChatServerMessage, Map<String, Object?>> get encoder =>
-      const _RowEncoder();
+  Converter<ChatServerMessage, Object?> get encoder => const _RowEncoder();
 
   @override
-  Converter<Map<String, Object?>, ChatServerMessage> get decoder =>
+  Converter<Object?, ChatServerMessage> get decoder =>
       _RowDecoder(legacySenders);
 }
 
@@ -163,8 +161,7 @@ abstract final class _Key {
   static const String editedAt = 'editedAt';
 }
 
-final class _RowEncoder
-    extends Converter<ChatServerMessage, Map<String, Object?>> {
+final class _RowEncoder extends Converter<ChatServerMessage, Object?> {
   const _RowEncoder();
 
   @override
@@ -181,14 +178,18 @@ final class _RowEncoder
   };
 }
 
-final class _RowDecoder
-    extends Converter<Map<String, Object?>, ChatServerMessage> {
+final class _RowDecoder extends Converter<Object?, ChatServerMessage> {
   const _RowDecoder(this.legacySenders);
 
   final Map<String, UserId> legacySenders;
 
   @override
-  ChatServerMessage convert(Map<String, Object?> input) => ChatServerMessage(
+  ChatServerMessage convert(Object? input) => switch (input) {
+    final Map<String, Object?> row => _message(row),
+    _ => throw const FormatException('A stored message is not an object'),
+  };
+
+  ChatServerMessage _message(Map<String, Object?> input) => ChatServerMessage(
     id: _read<int>(input, _Key.id),
     sender: _read<String>(input, _Key.sender),
     senderId: switch (input[_Key.senderId]) {
@@ -249,5 +250,31 @@ final class _RowDecoder
     final T value => value,
     null => throw FormatException('Stored message field "$key" is missing'),
     _ => throw FormatException('Stored message field "$key" is not a $T'),
+  };
+}
+
+/// The body of a cached row the account's update log carries: a
+/// [ChatServerMessage] as JSON text.
+final class ChatServerBody {
+  /// The bodies of the messages [_messages] reads and writes.
+  ChatServerBody([this._messages = const ChatServerMessageCodec()]);
+
+  final ChatServerMessageCodec _messages;
+
+  /// A message ↔ its row's body.
+  late final Codec<ChatServerMessage, String> codec = _messages.fuse(json);
+
+  /// The message [body] holds; null for a body in the app's own form
+  /// (`ChatMessageCacheCodec`), which does not name the message's id. Text
+  /// that is no JSON, or an object of this form with a bad field, throws a
+  /// [FormatException].
+  ///
+  /// The two steps of [codec] apart: a device's rows are of both forms, and
+  /// only the decoded object tells which. [codec] alone would tell them apart
+  /// by failing, or read the text twice.
+  ChatServerMessage? tryDecode(String body) => switch (json.decode(body)) {
+    final Map<String, Object?> stored when stored.containsKey(_Key.id) =>
+      _messages.decode(stored),
+    _ => null,
   };
 }

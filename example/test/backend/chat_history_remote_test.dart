@@ -1,11 +1,9 @@
-import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_history_remote.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_message.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_histories.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
@@ -75,7 +73,7 @@ void main() {
         sender: sent.sender,
         createdAt: sent.sentAt,
         updatedAt: sent.sentAt,
-        body: jsonEncode(const ChatServerMessageCodec().encode(sent)),
+        body: server.bodies.codec.encode(sent),
       ),
     );
     expect((row.id, (row as ChatMessage$User).body.text), (sent.id, 'New'));

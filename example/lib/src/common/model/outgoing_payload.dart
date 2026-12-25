@@ -388,10 +388,17 @@ final class OutgoingPayloadCodec$Json
   static const int version = 1;
 
   @override
-  Converter<OutgoingPayload, Uint8List> get encoder => const _Encoder();
+  Converter<OutgoingPayload, Uint8List> get encoder => const _Encoder()
+      .fuse(json.encoder)
+      .fuse(utf8.encoder)
+      .cast<OutgoingPayload, Uint8List>();
 
   @override
-  Converter<Uint8List, OutgoingPayload> get decoder => const _Decoder();
+  Converter<Uint8List, OutgoingPayload> get decoder => json
+      .fuse(utf8)
+      .decoder
+      .fuse(const _Decoder())
+      .cast<Uint8List, OutgoingPayload>();
 }
 
 abstract final class _Key {
@@ -403,34 +410,32 @@ abstract final class _Key {
   static const String sentAt = 'at';
 }
 
-final class _Encoder extends Converter<OutgoingPayload, Uint8List> {
+final class _Encoder extends Converter<OutgoingPayload, Object?> {
   const _Encoder();
 
   @override
-  Uint8List convert(OutgoingPayload input) => utf8.encode(
-    jsonEncode({
-      _Key.version: OutgoingPayloadCodec$Json.version,
-      _Key.sender: input.sender,
-      _Key.body: input.body,
-      if (input.extras case final extras when extras.isNotEmpty)
-        _Key.extras: extras,
-      if (input.items.isNotEmpty)
-        _Key.items: [
-          for (final item in input.items)
-            const OutgoingMediaItemCodec().encode(item),
-        ],
-      if (input.sentAt case final at?)
-        _Key.sentAt: at.toUtc().microsecondsSinceEpoch,
-    }),
-  );
+  Map<String, Object?> convert(OutgoingPayload input) => {
+    _Key.version: OutgoingPayloadCodec$Json.version,
+    _Key.sender: input.sender,
+    _Key.body: input.body,
+    if (input.extras case final extras when extras.isNotEmpty)
+      _Key.extras: extras,
+    if (input.items.isNotEmpty)
+      _Key.items: [
+        for (final item in input.items)
+          const OutgoingMediaItemCodec().encode(item),
+      ],
+    if (input.sentAt case final at?)
+      _Key.sentAt: at.toUtc().microsecondsSinceEpoch,
+  };
 }
 
-final class _Decoder extends Converter<Uint8List, OutgoingPayload> {
+final class _Decoder extends Converter<Object?, OutgoingPayload> {
   const _Decoder();
 
   @override
-  OutgoingPayload convert(Uint8List input) {
-    final map = switch (jsonDecode(utf8.decode(input))) {
+  OutgoingPayload convert(Object? input) {
+    final map = switch (input) {
       final Map<String, Object?> map => map,
       _ => throw const FormatException('A payload is a JSON object'),
     };

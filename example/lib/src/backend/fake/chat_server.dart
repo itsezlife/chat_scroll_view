@@ -171,6 +171,9 @@ final class ChatServer$Fake {
   /// The stored form of the server's messages.
   late final ChatServerMessageCodec messageCodec = _$codecOf(seed);
 
+  /// The body of a cached row the account's update log carries.
+  late final ChatServerBody bodies = ChatServerBody(messageCodec);
+
   static ChatServerMessageCodec _$codecOf(AccountSeed seed) =>
       ChatServerMessageCodec(legacySenders: seed.legacySenders);
 
@@ -835,7 +838,7 @@ final class _ChatLog {
   final ChatServerMessageCodec codec;
 
   int nextId;
-  final Map<int, Map<String, Object?>> rows = {};
+  final Map<int, Object?> rows = {};
   final Map<String, int> byClientId = {};
   final StreamController<ChatServerMessage> deliveries =
       StreamController.broadcast();
@@ -882,7 +885,7 @@ final class _ChatLog {
     readUpTo.dispose();
   }
 
-  ChatServerMessage message(int id) => codec.decode(rows[id]!);
+  ChatServerMessage message(int id) => codec.decode(rows[id]);
 
   /// The stored messages from [from] up to, not including, [to]; none
   /// without a [from].

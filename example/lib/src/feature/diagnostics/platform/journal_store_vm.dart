@@ -57,17 +57,25 @@ final class FileJournalStore implements JournalStore {
   bool get isPersistent => true;
 
   @override
-  Future<List<String>> read() async => [
-    for (final file in [_previous, _current])
-      if (file.existsSync())
-        // A kill mid-line leaves bytes that are not UTF-8; the journal drops
+  Future<List<String>> read() async {
+    // No further than the files reach now: a line appended while they are
+    // read is this run's, not what was kept.
+    final parts = [
+      for (final file in [_previous, _current])
+        if (file.existsSync()) file.openRead(0, file.lengthSync()),
+    ];
+    return [
+      for (final part in parts)
+        // A chunk at a time: the files whole are a stall of many frames. A
+        // kill mid-line leaves bytes that are not UTF-8; the journal drops
         // the line they are in.
-        ...const LineSplitter()
-            .convert(
-              utf8.decode(await file.readAsBytes(), allowMalformed: true),
-            )
-            .where((line) => line.isNotEmpty),
-  ];
+        ...await part
+            .transform(const Utf8Decoder(allowMalformed: true))
+            .transform(const LineSplitter())
+            .where((line) => line.isNotEmpty)
+            .toList(),
+    ];
+  }
 
   @override
   void append(List<String> lines) {

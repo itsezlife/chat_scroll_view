@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
@@ -222,10 +221,9 @@ final class PresenceSource$Fake implements PresenceRemote {
   /// known.
   @override
   UserId? userOf(CachedChatId chat, CachedMessage message) =>
-      switch (jsonDecode(message.body)) {
-        final Map<String, Object?> stored when stored.containsKey('id') =>
-          _server.messageCodec.decode(stored).senderId,
-        _ => ChatMessageCacheCodec.senderIdOf(message),
+      switch (_server.bodies.tryDecode(message.body)) {
+        final stored? => stored.senderId,
+        null => ChatMessageCacheCodec.senderIdOf(message),
       };
 
   /// The first [count] peers of [chatId] (at most three) start [kind] now;

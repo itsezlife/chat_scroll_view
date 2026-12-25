@@ -130,7 +130,8 @@ final class ComposerDraftCodec extends Codec<ComposerDraft, String> {
   const ComposerDraftCodec();
 
   @override
-  Converter<ComposerDraft, String> get encoder => const _Encoder();
+  Converter<ComposerDraft, String> get encoder =>
+      const _Encoder().fuse(json.encoder);
 
   @override
   Converter<String, ComposerDraft> get decoder => const _Decoder();
@@ -144,13 +145,11 @@ abstract final class _Key {
   static const String dismissal = 'dismissal';
 }
 
-final class _Encoder extends Converter<ComposerDraft, String> {
+final class _Encoder extends Converter<ComposerDraft, Object?> {
   const _Encoder();
 
   @override
-  String convert(ComposerDraft input) => jsonEncode(_recordOf(input));
-
-  static Map<String, Object?> _recordOf(ComposerDraft input) {
+  Map<String, Object?> convert(ComposerDraft input) {
     final ComposerDraft(
       :markdown,
       :editing,
@@ -163,7 +162,7 @@ final class _Encoder extends Converter<ComposerDraft, String> {
       _Key.editing: ?editing,
       _Key.editingItem: ?editingItem?.toString(),
       _Key.beneath: ?switch (beneath) {
-        final beneath? => _recordOf(beneath),
+        final beneath? => convert(beneath),
         null => null,
       },
     };
@@ -182,6 +181,8 @@ final class _Encoder extends Converter<ComposerDraft, String> {
   }
 }
 
+// Over the text and not fused with `json`: a text that is no JSON is a draft
+// too.
 final class _Decoder extends Converter<String, ComposerDraft> {
   const _Decoder();
 

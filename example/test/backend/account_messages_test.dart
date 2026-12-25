@@ -6,8 +6,6 @@
 /// read back through its `SyncSource`; then what the Supabase one alone does.
 library;
 
-import 'dart:convert';
-
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
@@ -16,7 +14,6 @@ import 'package:chat_scroll_view_example/src/backend/fake/account_commands.dart'
 import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_message.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
@@ -137,9 +134,8 @@ Future<_Rig> _fake() async {
     source: log,
     chat: chat,
     user: TestAccount.me.name,
-    textOf: (CachedMessage message) => const ChatServerMessageCodec()
-        .decode(jsonDecode(message.body) as Map<String, Object?>)
-        .body,
+    textOf: (CachedMessage message) =>
+        server.bodies.codec.decode(message.body).body,
     reach: ({required bool reachable}) => up = reachable,
     refuseNext: (_Call call) => server.script(chat, switch (call) {
       _Call.send => ChatServerScript.reject,

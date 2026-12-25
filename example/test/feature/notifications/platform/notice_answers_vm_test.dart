@@ -1,3 +1,6 @@
+import 'dart:isolate';
+import 'dart:ui' show IsolateNameServer;
+
 import 'package:chat_scroll_view_example/src/feature/notifications/platform/notice_answers_vm.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/platform/notification_sink_vm.dart';
 import 'package:content_model/content_model.dart';
@@ -116,6 +119,55 @@ void main() {
 
     test('the summary answers nothing', () {
       expect(NoticeAnswers.responseOf(response()), isNull);
+    });
+  });
+
+  group('an answer from another isolate or run', () {
+    // As the background isolate of an earlier build left it in the file.
+    const line =
+        '{"type":"selectedNotificationAction","action":"reply",'
+        r'"input":"иду\n😀","payload":"{\"c\":\"backend.42\",\"m\":17}"}';
+
+    test('is read as it was given', () async {
+      final heard = <NoticeResponse>[];
+      final answers = NoticeAnswers()
+        ..open()
+        ..listen(heard.add);
+      addTearDown(answers.dispose);
+
+      IsolateNameServer.lookupPortByName(NoticeAnswers.portName)!
+        ..send('nope')
+        ..send('[]')
+        ..send(line);
+      await pumpEventQueue();
+
+      expect(heard, const [
+        NoticeResponse.replied(chat, text: 'иду\n😀', toMessage: 17),
+      ]);
+    });
+
+    test('is written so', () async {
+      final port = ReceivePort();
+      IsolateNameServer.removePortNameMapping(NoticeAnswers.portName);
+      IsolateNameServer.registerPortWithName(
+        port.sendPort,
+        NoticeAnswers.portName,
+      );
+      addTearDown(() {
+        IsolateNameServer.removePortNameMapping(NoticeAnswers.portName);
+        port.close();
+      });
+
+      await $noticeResponseInBackground(
+        response(
+          type: NotificationResponseType.selectedNotificationAction,
+          action: 'reply',
+          input: 'иду\n😀',
+          payload: payload,
+        ),
+      );
+
+      expect(await port.first, line);
     });
   });
 
