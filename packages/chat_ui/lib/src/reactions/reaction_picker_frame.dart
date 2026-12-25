@@ -17,8 +17,14 @@ typedef ReactionPickerPicture = ({
   double markRadius,
 });
 
-/// The strip's control in a [ReactionPickerFrame].
-typedef ReactionPickerControl = ({Rect rect, double scale, double alpha});
+/// The strip's control in a [ReactionPickerFrame], drawn as in a strip pulled
+/// by [pull]: on the way out as far as it was, on the way back not at all.
+typedef ReactionPickerControl = ({
+  Rect rect,
+  double pull,
+  double scale,
+  double alpha,
+});
 
 /// One frame of a picker on its way between the strip and its place.
 ///
@@ -169,13 +175,14 @@ final class ReactionPickerPath {
       },
       control: switch (from.control) {
         // It keeps to the end of what grows.
-        (:final slot, picture: _) => (
+        (:final slot, :final pull, picture: _) => (
           rect: slot.shift(
             Offset(switch (room.direction) {
               TextDirection.ltr => surface.right - from.strip.right,
               TextDirection.rtl => surface.left - from.strip.left,
             }, 0),
           ),
+          pull: pull,
           scale: 1 - clamped,
           alpha: 1 - clamped,
         ),

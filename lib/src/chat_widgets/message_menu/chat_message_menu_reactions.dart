@@ -143,11 +143,12 @@ class _ChatMessageMenuReactionsState extends State<ChatMessageMenuReactions>
     if (box is! RenderBox) return null;
     final layout = widget.layout.expanding;
     final pull = _pull.value;
-    ChatMessageMenuStripControl? controlAt(Rect slot) =>
+    ChatMessageMenuStripControl? controlAt(Rect slot, {double pull = 0}) =>
         switch (widget.expandBuilder) {
           final builder? => (
             slot: slot,
-            picture: (context) => builder(
+            pull: pull,
+            picture: (context, pull) => builder(
               context,
               ChatMessageMenuExpandSlot(
                 layout: layout,
@@ -163,22 +164,25 @@ class _ChatMessageMenuReactionsState extends State<ChatMessageMenuReactions>
       final place = box.getTransformTo(null);
       Rect global(Rect rect) => MatrixUtils.transformRect(place, rect);
       ChatMessageMenuStripSlots slotsAt(
-        ChatMessageMenuStripFrame frame, {
+        double pull, {
         ChatMessageMenuStripSlots? atRest,
-      }) => ChatMessageMenuStripSlots(
-        strip: global(frame.surface),
-        slots: {
-          for (final (i, slot) in frame.slots.indexed)
-            shown.reactions[i]: global(slot),
-          if ((shown.next, frame.next) case (final next?, final slot?))
-            next: global(slot),
-        },
-        control: controlAt(global(frame.control)),
-        atRest: atRest,
-      );
+      }) {
+        final frame = shown.frameAt(pull);
+        return ChatMessageMenuStripSlots(
+          strip: global(frame.surface),
+          slots: {
+            for (final (i, slot) in frame.slots.indexed)
+              shown.reactions[i]: global(slot),
+            if ((shown.next, frame.next) case (final next?, final slot?))
+              next: global(slot),
+          },
+          control: controlAt(global(frame.control), pull: pull),
+          atRest: atRest,
+        );
+      }
 
-      final rest = slotsAt(shown.frameAt(0));
-      return pull == 0 ? rest : slotsAt(shown.frameAt(pull), atRest: rest);
+      final rest = slotsAt(0);
+      return pull == 0 ? rest : slotsAt(pull, atRest: rest);
     }
     return ChatMessageMenuStripSlots(
       strip: _globalRectOf(box),

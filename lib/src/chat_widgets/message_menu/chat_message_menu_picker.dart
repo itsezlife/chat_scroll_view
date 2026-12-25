@@ -39,9 +39,13 @@ final class ChatMessageMenuStripSlots {
   final ChatMessageMenuStripSlots? _atRest;
 }
 
-/// The control of a strip that expanded: its slot, and its picture as it was
-/// left, which takes no press.
-typedef ChatMessageMenuStripControl = ({Rect slot, WidgetBuilder picture});
+/// The control of a strip that expanded: its slot, how far the strip was
+/// pulled, 0 at rest, and its picture at a pull, which takes no press.
+typedef ChatMessageMenuStripControl = ({
+  Rect slot,
+  double pull,
+  Widget Function(BuildContext context, double pull) picture,
+});
 
 /// Where a [ChatMessageMenuPicker] is in its life.
 ///
