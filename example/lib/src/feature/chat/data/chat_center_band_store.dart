@@ -3,11 +3,12 @@ import 'dart:convert';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/storage/chat_records.dart';
+import 'package:chat_ui/chat_ui.dart' show ChatReadingPositionStore;
 import 'package:content_model/content_model.dart';
 
 /// Saved reading position of each chat: one [ChatCenterBand] per chat id,
 /// kept on the device across launches ([ChatRecords]).
-final class ChatCenterBandStore {
+final class ChatCenterBandStore implements ChatReadingPositionStore {
   /// A store over [storage].
   ChatCenterBandStore(KeyValueStore storage)
     : _records = ChatRecords(storage, namespace: namespace);
@@ -35,13 +36,14 @@ final class ChatCenterBandStore {
     }
   }
 
-  /// Saves [centerBand] for [chatId], or removes the saved one when
-  /// [centerBand] is `null`.
+  /// Saves [centerBand] for the chat whose [ChatId] is [chatKey], or removes
+  /// the saved one when [centerBand] is `null`.
   ///
   /// [read] sees the write as soon as this is called; the returned future
   /// completes when it reaches the platform store.
-  Future<void> write(ChatId chatId, ChatCenterBand? centerBand) =>
-      _records.write(chatId, switch (centerBand) {
+  @override
+  Future<void> write(String chatKey, ChatCenterBand? centerBand) =>
+      _records.write(ChatId(chatKey), switch (centerBand) {
         final band? => StoredValue(
           const ChatCenterBandCodec().encode(band),
           version: version,

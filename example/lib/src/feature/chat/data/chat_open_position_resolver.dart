@@ -2,8 +2,9 @@ import 'dart:developer' as dev;
 import 'dart:math' as math;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_reading_position.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_open_position.dart';
+import 'package:chat_ui/chat_ui.dart'
+    show ChatReadingPositionPolicy, UnreadBoundaryController;
 
 /// Decides where a chat opens over its message source, from the read mark and
 /// the reading position kept of it.
@@ -37,8 +38,8 @@ final class ChatOpenPositionResolver {
   ///
   /// Otherwise the result is a [ChatOpenPosition$Message]. With an unread
   /// boundary (see [unreadBoundary]) the chat opens at it with
-  /// [ChatOpenPosition.unreadBoundaryAlignment],
-  /// [ChatOpenPosition.unreadBoundaryPixelOffset], and
+  /// [UnreadBoundaryController.rowAlignment],
+  /// [UnreadBoundaryController.rowPixelOffset], and
   /// [ChatOpenPosition.unreadBoundaryTailFitFraction], so short unread content
   /// opens at the tail. Otherwise it opens at [anchorOf], with no
   /// tail-or-target fraction: at the tail with alignment `0`, or at the
@@ -87,10 +88,10 @@ final class ChatOpenPositionResolver {
     if (boundary != null) {
       return ChatOpenPosition.message(
         anchor: boundary,
-        alignment: ChatOpenPosition.unreadBoundaryAlignment,
+        alignment: UnreadBoundaryController.rowAlignment,
         unreadBoundary: boundary,
         tailFitFraction: ChatOpenPosition.unreadBoundaryTailFitFraction,
-        pixelOffset: ChatOpenPosition.unreadBoundaryPixelOffset,
+        pixelOffset: UnreadBoundaryController.rowPixelOffset,
       );
     }
     final anchor = anchorOf(storedLastRead);

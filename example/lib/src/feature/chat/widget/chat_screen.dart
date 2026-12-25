@@ -13,19 +13,17 @@ import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart
 import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_search_controller.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_search_state.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_session.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_viewport_insets.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_repository.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/model/chat_back_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/demo_chat_counts.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/unread_boundary_sender_run_layout.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_back_surfaces_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_open_failed_page.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_presence_subtitle.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_scope.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_search_field.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_selection_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_top_fade.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_viewer_stage.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/date_separator.dart';
@@ -186,13 +184,6 @@ class _ChatLayoutState extends State<_ChatLayout> {
   /// card snaps to the window.
   ChatPreviewController? _preview;
 
-  /// Page-down chrome show-intent — drives [ChatSideControlsBar] stack slot.
-  ///
-  /// A notifier, not screen state: it flips whenever the viewport leaves or
-  /// reaches the tail, and a `setState` there rebuilt the whole screen (every
-  /// mounted row with it) in the frame of that scroll.
-  final _pageDownChromeVisible = ValueNotifier<bool>(false);
-
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -215,7 +206,6 @@ class _ChatLayoutState extends State<_ChatLayout> {
     _preview?.removeListener(_onPreviewChanged);
     _flightLink.dispose();
     _previewing.dispose();
-    _pageDownChromeVisible.dispose();
     super.dispose();
   }
 
@@ -367,47 +357,43 @@ class _ChatLayoutState extends State<_ChatLayout> {
           ),
           child: Scaffold(
             resizeToAvoidBottomInset: false,
-            body: StateConsumer<ChatSearchController, ChatSearchState>(
-              listener: (context, _, previous, current) =>
-                  _session.search.onStateChanged(previous, current),
-              child: DemoChatSurface(
-                // Above the chat, the composer and the panel: the copy
-                // shortcut reaches here from any one's focus. The
-                // composer's own copy sits below and wins when it has a
-                // selection; otherwise its action is disabled and the
-                // intent comes up to this one.
-                child: Actions(
-                  actions: <Type, Action<Intent>>{
-                    CopySelectionTextIntent: _CopySelectedAction(
-                      selection: _selection,
-                      onCopy: _session.commands.copySelected,
-                    ),
+            body: DemoChatSurface(
+              // Above the chat, the composer and the panel: the copy
+              // shortcut reaches here from any one's focus. The
+              // composer's own copy sits below and wins when it has a
+              // selection; otherwise its action is disabled and the
+              // intent comes up to this one.
+              child: Actions(
+                actions: <Type, Action<Intent>>{
+                  CopySelectionTextIntent: _CopySelectedAction(
+                    selection: _selection,
+                    onCopy: _session.commands.copySelected,
+                  ),
+                },
+                // Every scroll key has an owner (ADR 012, desktop key
+                // routing): the field keeps those it edits with, the
+                // panel under the mouse takes the rest, else the chat.
+                // On a desktop nobody is left with the focus: the router
+                // takes it when the field is left.
+                // The field is that fallback: it has the focus when the
+                // chat shows and keeps it while the history is clicked;
+                // with messages selected the history holds the keys (the
+                // router's own node, under the copy action).
+                child: ViewportScrollRouter(
+                  holdsFocus: switch (AppPlatformPolicy.current()) {
+                    AppPlatformPolicy$Desktop() => true,
+                    _ => false,
                   },
-                  // Every scroll key has an owner (ADR 012, desktop key
-                  // routing): the field keeps those it edits with, the
-                  // panel under the mouse takes the rest, else the chat.
-                  // On a desktop nobody is left with the focus: the router
-                  // takes it when the field is left.
-                  // The field is that fallback: it has the focus when the
-                  // chat shows and keeps it while the history is clicked;
-                  // with messages selected the history holds the keys (the
-                  // router's own node, under the copy action).
-                  child: ViewportScrollRouter(
-                    holdsFocus: switch (AppPlatformPolicy.current()) {
-                      AppPlatformPolicy$Desktop() => true,
-                      _ => false,
-                    },
-                    focusFallback: () =>
-                        _previewing.value ||
-                            _selection.isSelectionMode ||
-                            _selection.isTextSelectionActive
-                        ? null
-                        : _input.composer.focusNode,
-                    refocusOn: _selection,
-                    child: _buildScreenBody(
-                      search: search,
-                      mobilePanel: mobilePanel,
-                    ),
+                  focusFallback: () =>
+                      _previewing.value ||
+                          _selection.isSelectionMode ||
+                          _selection.isTextSelectionActive
+                      ? null
+                      : _input.composer.focusNode,
+                  refocusOn: _selection,
+                  child: _buildScreenBody(
+                    search: search,
+                    mobilePanel: mobilePanel,
                   ),
                 ),
               ),
@@ -609,20 +595,12 @@ class _ChatLayoutState extends State<_ChatLayout> {
           ),
           // Side controls — page-down + search up/down share one stack.
           _ChatSideControlsHost(
-            pageDownChromeVisible: _pageDownChromeVisible,
+            pageDownShown: _session.reading.pageDownShown,
             bottomInset: insets.bottomPadding,
-            onSearchStep: _session.search.step,
+            onSearchStep: _session.search.controller.step,
             pageDown: ChatScrollToBottomButton(
               embedded: true,
-              controller: _session.viewport.scroll,
-              dataSource: _session.chat.source,
-              isSelfMessage: _session.messages.isSelf,
-              lastSeenNewestId: _session.reading.lastSeen,
-              reading: _session.reading.gate,
-              serverUnread: _session.reading.serverUnread,
-              interceptTap: _session.reading.pageDownToUnseenBoundary,
-              onChromeVisibleChanged: (visible) =>
-                  _pageDownChromeVisible.value = visible,
+              controller: _session.reading.pageDown,
             ),
           ),
           // Soft fade over chat in the chrome zone. Under the composer so the
@@ -681,10 +659,7 @@ class _ChatLayoutState extends State<_ChatLayout> {
                         unawaited(_session.composer.attach.open(context)),
                     onVoicePressed: () =>
                         _session.feedback.showNotBuilt(NotBuilt.voice),
-                    searching: search.select(
-                      (s) =>
-                          s.maybeMap(closed: (_) => false, orElse: () => true),
-                    ),
+                    searching: search.select((s) => !s.isClosed),
                     searchPanel: const ChatSearchPanel(),
                   ),
                 ),
@@ -711,101 +686,52 @@ class _ChatLayoutState extends State<_ChatLayout> {
             top: 0,
             left: 0,
             right: 0,
-            child: ValueListenableBuilder<ChatHeaderSelection>(
-              valueListenable: _session.commands.selectionActions,
-              builder: (context, selected, _) => ValueListenableBuilder<bool>(
-                valueListenable: search.select(
-                  (s) => s.maybeMap(closed: (_) => false, orElse: () => true),
-                ),
-                builder: (context, searchOpen, _) => previewing
-                    ? ChatHeader.preview(
-                        title: _title,
-                        subtitle: _headerSubtitle,
-                        subtitleBuilder: _presenceSubtitle(),
-                        status: widget.dependencies.connection.status,
-                        chat: _session.chat.chatId,
-                      )
-                    : ChatHeader(
-                        title: _title,
-                        subtitle: _headerSubtitle,
-                        subtitleBuilder: _presenceSubtitle(),
-                        status: widget.dependencies.connection.status,
-                        chat: _session.chat.chatId,
-                        onBack: _headerBack,
-                        // A chat that was a preview is pushed over the list
-                        // once the card's bounce is over, but it is the
-                        // full chat from the expand's start: its back shows
-                        // with the composer, not with the route.
-                        backInChat:
-                            _preview != null ||
-                            (ModalRoute.of(context)?.impliesAppBarDismissal ??
-                                false),
-                        onSearch: search.open,
-                        searchOpen: searchOpen,
-                        searchField: const ChatSearchField(),
-                        menu: _headerMenu(),
-                        onMenuOpenChanged: (open) => _optionsMenuOpen = open,
-                        selectionCount: selected.count,
-                        selectionActions: selected.actions,
-                        selectionCapHits: _selection.capHits,
-                      ),
-              ),
-            ),
+            child: previewing
+                ? ChatHeader.preview(
+                    title: _title,
+                    subtitle: _headerSubtitle,
+                    subtitleBuilder: _presenceSubtitle(),
+                    status: widget.dependencies.connection.status,
+                    chat: _session.chat.chatId,
+                  )
+                : ChatHeader(
+                    controller: _session.header.controller,
+                    title: _title,
+                    subtitle: _headerSubtitle,
+                    subtitleBuilder: _presenceSubtitle(),
+                    status: widget.dependencies.connection.status,
+                    chat: _session.chat.chatId,
+                    onBack: _headerBack,
+                    // A chat that was a preview is pushed over the list once
+                    // the card's bounce is over, but it is the full chat
+                    // from the expand's start: its back shows with the
+                    // composer, not with the route.
+                    backInChat:
+                        _preview != null ||
+                        (ModalRoute.of(context)?.impliesAppBarDismissal ??
+                            false),
+                    onSearch: search.open,
+                    searchField: const ChatSearchField(),
+                    menu: _headerMenu(),
+                    onMenuOpenChanged: (open) => _optionsMenuOpen = open,
+                    selectionCapHits: _selection.capHits,
+                  ),
           ),
         ],
       ),
     );
   }
 
-  /// What of the chat is open, for a back ([ChatBackPolicy]).
-  ChatBackState get _backState => ChatBackState(
-    optionsMenuOpen: _optionsMenuOpen,
-    keyboardOpen: _input.keyboardUp,
-    messageMenuOpen: _session.commands.menu.isPresenting,
-    textSelection: _selection.isTextSelectionActive,
-    selection: _selection.isSelectionMode,
-    panelOpen: _input.isPanelVisible,
-    searchOpen: _session.search.controller.isOpen,
-  );
-
   /// One back from [trigger]: closes the chat's innermost layer, or leaves
   /// the chat; returns whether it left.
-  bool _runBack(ChatBackTrigger trigger) {
-    switch (ChatBackPolicy.resolve(_backState, trigger)) {
-      case ChatBackStep.closeOptionsMenu || ChatBackStep.messageMenu:
-        // Their own surfaces take the back.
-        return false;
-      case ChatBackStep.closeKeyboard:
-        FocusManager.instance.primaryFocus?.unfocus();
-        unawaited(widget.softKeyboard.hide());
-        return false;
-      case ChatBackStep.clearTextSelection:
-        _selection.clearTextSelection();
-        return false;
-      case ChatBackStep.clearSelection:
-        _selection.clear();
-        return false;
-      case ChatBackStep.closePanel:
-        unawaited(_input.handleBack());
-        return false;
-      case ChatBackStep.endSearch:
-        // The field goes with the search, and the keyboard with the field;
-        // the chat stays where the last result put it.
-        FocusManager.instance.primaryFocus?.unfocus();
-        _session.search.controller.close();
-        return false;
-      case ChatBackStep.leave:
-        // `pop`, not `maybePop`: the chat's pop scope vetoes every pop to
-        // close its own layers first, so `maybePop` would land here again.
-        // Out of any route: a chat that was a preview, its card still
-        // bouncing, not pushed yet. The navigator's top is another page.
-        if (ModalRoute.of(context) == null) return false;
-        final navigator = Navigator.of(context);
-        if (!navigator.canPop()) return false;
-        navigator.pop();
-        return true;
-    }
-  }
+  bool _runBack(ChatBackTrigger trigger) => ChatBackLadder(
+    ChatBackSurfaces$Screen(
+      context: context,
+      session: _session,
+      softKeyboard: widget.softKeyboard,
+      optionsMenuOpen: _optionsMenuOpen,
+    ),
+  ).run(trigger);
 
   /// The header's back: ends the selection or the search it shows, or
   /// leaves.
@@ -891,13 +817,15 @@ class _ChatLayoutState extends State<_ChatLayout> {
 /// Search up/down + page-down chrome driven by [ChatSearchController].
 class _ChatSideControlsHost extends StatelessWidget {
   const _ChatSideControlsHost({
-    required this.pageDownChromeVisible,
+    required this.pageDownShown,
     required this.bottomInset,
     required this.pageDown,
     required this.onSearchStep,
   });
 
-  final ValueListenable<bool> pageDownChromeVisible;
+  /// Whether the page-down is on screen: heard here and not by the layout,
+  /// which would rebuild every mounted row in the frame of a scroll.
+  final ValueListenable<bool> pageDownShown;
   final ValueListenable<double> bottomInset;
   final Widget pageDown;
   final void Function({required bool towardOlder}) onSearchStep;
@@ -908,7 +836,7 @@ class _ChatSideControlsHost extends StatelessWidget {
     return ValueListenableBuilder(
       valueListenable: search.select(
         (s) => (
-          searching: s.maybeMap(closed: (_) => false, orElse: () => true),
+          searching: !s.isClosed,
           hitCount: s.maybeMap(
             populated: (p) => p.hits.length,
             orElse: () => 0,
@@ -918,7 +846,7 @@ class _ChatSideControlsHost extends StatelessWidget {
         (prev, next) => prev != next,
       ),
       builder: (context, slice, _) => ValueListenableBuilder<bool>(
-        valueListenable: pageDownChromeVisible,
+        valueListenable: pageDownShown,
         builder: (context, pageDownVisible, _) => ChatSideControlsBar(
           searching: slice.searching,
           pageDownVisible: pageDownVisible,

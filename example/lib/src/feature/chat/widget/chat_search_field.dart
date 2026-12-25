@@ -121,9 +121,7 @@ class _ChatSearchFieldState extends State<ChatSearchField>
             width: ChatSearchField.clearExtent,
             child: _clearButton(
               palette,
-              controller.select(
-                (s) => s.maybeMap(searching: (_) => true, orElse: () => false),
-              ),
+              controller.select((s) => s.isSearching),
             ),
           ),
         ],

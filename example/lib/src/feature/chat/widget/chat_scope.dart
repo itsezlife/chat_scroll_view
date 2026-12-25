@@ -10,9 +10,9 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_open_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_open_state.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_reader.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_session.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_texture_warmer.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_visibility.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_repository.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_session_environment.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart';
@@ -116,7 +116,10 @@ class ChatScope extends StatefulWidget {
 
 class _ChatScopeState extends State<ChatScope> {
   late final ChatOpenController _open;
-  late final ChatVisibility _visibility;
+
+  /// Reads the chat from the screen's first build, before it is open: it
+  /// starts with where the screen stands.
+  ChatReader? _reader;
 
   /// The open chat; null until it is ready.
   ChatSession? _session;
@@ -148,11 +151,6 @@ class _ChatScopeState extends State<ChatScope> {
     final dependencies = widget.dependencies;
     // Opening the chat shows its reactions: the list's heart goes.
     unawaited(dependencies.backend.commands.reactionsSeen(widget.chatId));
-    _visibility = ChatVisibility(
-      chatId: widget.chatId,
-      visibleChat: dependencies.notifications?.visibleChat,
-      onHidden: () => _session?.flush(),
-    );
     _open = ChatOpenController(
       chatId: widget.chatId,
       chats: widget.chats,
@@ -178,9 +176,27 @@ class _ChatScopeState extends State<ChatScope> {
       session.environment = environment;
       if (isReworded) session.reword();
     }
-    _visibility.update(
+    final routeCurrent = ModalRoute.isCurrentOf(context) ?? true;
+    if (_reader case final reader?) {
+      reader.update(preview: preview, routeCurrent: routeCurrent);
+    } else {
+      _reader = _makeReader(preview: preview, routeCurrent: routeCurrent);
+    }
+  }
+
+  ChatReader _makeReader({
+    required ChatPreviewController? preview,
+    required bool routeCurrent,
+  }) {
+    final dependencies = widget.dependencies;
+    return ChatReader(
+      chatId: widget.chatId,
+      self: () => dependencies.backend.session.user,
+      accountSync: dependencies.accountSync,
+      notifications: dependencies.notifications,
       preview: preview,
-      routeCurrent: ModalRoute.isCurrentOf(context) ?? true,
+      routeCurrent: routeCurrent,
+      onHidden: () => _session?.flush(),
     );
   }
 
@@ -260,7 +276,7 @@ class _ChatScopeState extends State<ChatScope> {
         title: widget.title ?? _l10n.chatFallbackTitle,
         surfaces: _surfaces,
         bulletinSurfaces: _bulletinSurfaces,
-        reading: _visibility.gate,
+        reader: _reader!,
         environment: _environment!,
         view: View.of(context),
         softKeyboard: widget.softKeyboard,
@@ -298,7 +314,7 @@ class _ChatScopeState extends State<ChatScope> {
     // The list below has detached by now: the session writes where the reader
     // was while it was attached.
     _session?.dispose();
-    _visibility.dispose();
+    _reader?.dispose();
     _open.dispose();
     super.dispose();
   }
