@@ -9,7 +9,10 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart'
-    show ChatMessageMenuStripSlots;
+    show
+        ChatMessageMenuStripControl,
+        ChatMessageMenuStripPull,
+        ChatMessageMenuStripSlots;
 import 'package:chat_ui/src/reactions/reaction_picker_frame.dart';
 import 'package:chat_ui/src/reactions/reaction_picker_layout.dart';
 import 'package:content_model/content_model.dart';
@@ -32,6 +35,9 @@ const _room = ReactionPickerRoom(
 
 Rect _slot(int index) => Rect.fromLTWH(58.0 + 36 * index, 206, 36, 36);
 
+ChatMessageMenuStripControl _control({required double pull}) =>
+    (slot: _slot(7), pull: pull, picture: (_, _) => const SizedBox());
+
 ReactionPickerPath _path({Reaction? extra}) => ReactionPickerPath(
   layout: _layout,
   room: _room,
@@ -41,7 +47,7 @@ ReactionPickerPath _path({Reaction? extra}) => ReactionPickerPath(
       for (var i = 0; i < 7; i++) _reactions[i]: _slot(i),
       ?extra: _slot(7),
     },
-    control: (slot: _slot(7), picture: (_) => const SizedBox()),
+    control: _control(pull: 0),
   ),
   reactions: _reactions,
   chosen: {_reactions[1]},
@@ -129,6 +135,40 @@ void main() {
     final at1 = _path().at(1, cascades: true).pictures[_reactions[1]]!;
     expect(at1.mark!.width, _near(34.25));
     expect(at1.markRadius, _near(4 * 30.75 / 29));
+  });
+
+  test('a strip that was pulled open gives its control back as the disc it is '
+      'at rest: it only grows, up to 30, and does not jump', () {
+    const pull = ChatMessageMenuStripPull();
+    // Pulled to 1.1 the strip is 6.6 larger above and below.
+    final held = ChatMessageMenuStripSlots(
+      strip: _strip.inflate(6.6),
+      slots: const {},
+      control: _control(pull: 1.1),
+      atRest: _path().from,
+    );
+    double heightAt(ChatMessageMenuStripSlots from, double progress) {
+      final control = ReactionPickerPath(
+        layout: _layout,
+        room: _room,
+        from: from,
+        reactions: _reactions,
+      ).at(progress, cascades: false).control!;
+      return (30 + 2 * pull.grownBy(control.pull)) * control.scale;
+    }
+
+    // On the way out it goes as the pull left it.
+    expect(heightAt(held, 0), _near(43.2));
+    expect(heightAt(held, 0.5), _near(21.6));
+
+    var before = 0.0;
+    for (var i = 100; i >= 0; i--) {
+      final now = heightAt(held.atRest, i / 100);
+      expect(now, greaterThanOrEqualTo(before), reason: 'at $i');
+      expect(now - before, lessThan(0.31), reason: 'at $i');
+      before = now;
+    }
+    expect(before, 30);
   });
 
   test('past the end it goes on: the surface overshoots, nothing that faded '

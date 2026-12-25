@@ -9,6 +9,7 @@ import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -117,7 +118,8 @@ final expandControl = find.byKey(const ValueKey('expand'));
 
 /// Opens a message menu whose strip shows [reactions], and expands it into a
 /// [ReactionPicker], the message showing [onMessage]. The packs hold [custom],
-/// one of them [packSize] emoji;
+/// one of them [packSize] emoji. The strip is pulled open when [byPull], else
+/// its control is pressed;
 /// a search for `x` finds the
 /// nineteenth of [pickerReactions] and an emoji that is no reaction.
 Future<void> openReactionPicker(
@@ -137,6 +139,7 @@ Future<void> openReactionPicker(
   ValueListenable<double>? keyboard,
   ReactionStyle style = const ReactionStyle(),
   int packSize = 1,
+  bool byPull = false,
 }) async {
   tester.view
     ..devicePixelRatio = 1
@@ -232,7 +235,17 @@ Future<void> openReactionPicker(
   await tester.tap(find.text('Open'));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 400));
-  await tester.tap(expandControl);
+  if (byPull) {
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(ChatMessageMenuReactions)),
+    );
+    await gesture.moveBy(const Offset(-kTouchSlop - 1, 0));
+    await gesture.moveBy(const Offset(-110, 0));
+    await tester.pump();
+    await gesture.up();
+  } else {
+    await tester.tap(expandControl);
+  }
   await tester.pump();
   if (settle) await tester.pumpAndSettle();
 }

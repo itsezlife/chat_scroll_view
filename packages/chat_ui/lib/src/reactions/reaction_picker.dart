@@ -566,8 +566,13 @@ class _ReactionPickerState extends State<ReactionPicker>
                               ),
                             ),
                         if ((frame.control, _from.control) case (
-                          (:final rect, :final scale, :final alpha),
-                          (slot: _, :final picture),
+                          (
+                            :final rect,
+                            :final pull,
+                            :final scale,
+                            :final alpha,
+                          ),
+                          (slot: _, pull: _, :final picture),
                         ) when alpha > 0)
                           Positioned.fromRect(
                             rect: rect,
@@ -575,7 +580,9 @@ class _ReactionPickerState extends State<ReactionPicker>
                               opacity: alpha,
                               child: Transform.scale(
                                 scale: scale,
-                                child: Builder(builder: picture),
+                                child: Builder(
+                                  builder: (context) => picture(context, pull),
+                                ),
                               ),
                             ),
                           ),

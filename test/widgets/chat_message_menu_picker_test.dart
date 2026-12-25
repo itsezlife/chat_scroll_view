@@ -269,6 +269,8 @@ void main() {
         expect(held.strip.height, 60);
         expect(held.slots.keys, _set.take(8));
         expect(held.slots[_set[6]]!.left, closeTo(rest.left + 187.97, 0.5));
+        expect(held.control!.pull, 1);
+        expect(held.atRest.control!.pull, 0);
         expect(held.atRest.strip, rest);
         expect(held.atRest.slots.keys, _set.take(7));
         expect(
@@ -445,6 +447,37 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.getRect(card), rest);
       expect(picker, isNull);
+    });
+
+    testWidgets('a strip pulled open is not pulled once the picker is gone', (
+      tester,
+    ) async {
+      await open(tester, expand: false);
+      double pull() => tester
+          .widget<ValueListenableBuilder<double>>(
+            find.descendant(
+              of: _expand,
+              matching: find.byType(ValueListenableBuilder<double>),
+            ),
+          )
+          .valueListenable
+          .value;
+      final gesture = await tester.startGesture(tester.getCenter(_emoji(4)));
+      await gesture.moveBy(const Offset(-kTouchSlop - 1, 0));
+      await gesture.moveBy(const Offset(-80, 0));
+      expect(pull(), greaterThan(1));
+      await gesture.up();
+      await tester.pump();
+      expect(picker!.origin.control!.pull, greaterThan(1));
+
+      picker!.entered();
+      await tester.pump(const Duration(milliseconds: 300));
+      picker!
+        ..close()
+        ..hidden();
+      await tester.pump();
+      expect(pull(), 0);
+      await tester.pumpAndSettle();
     });
 
     testWidgets("a host's own measures are the strip's and the menu's", (

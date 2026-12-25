@@ -49,6 +49,7 @@ void main() {
     ValueListenable<double>? keyboard,
     ReactionStyle style = const ReactionStyle(),
     int packSize = 1,
+    bool byPull = false,
   }) => openReactionPicker(
     tester,
     onResult: results.add,
@@ -65,6 +66,7 @@ void main() {
     keyboard: keyboard,
     style: style,
     packSize: packSize,
+    byPull: byPull,
   );
 
   final viewport = find.byType(PanelCatalogViewport);
@@ -187,6 +189,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ReactionPicker), findsNothing);
     expect(results, isEmpty);
+  });
+
+  testWidgets('opened by a pull it gives the strip back at rest: the control '
+      'comes back as its disc, on every frame', (tester) async {
+    await open(tester, byPull: true);
+    // What the control paints: the disc through the picker's scale.
+    double discHeight(Finder of) => tester
+        .getRect(find.descendant(of: of, matching: find.byType(DecoratedBox)))
+        .height;
+    final travelling = find.descendant(
+      of: find.byType(ReactionPicker),
+      matching: expandControl,
+    );
+    await tester.tapAt(const Offset(5, 795));
+    await tester.pump();
+    var before = 0.0;
+    var frames = 0;
+    while (find.byType(ReactionPicker).evaluate().isNotEmpty) {
+      if (travelling.evaluate().isNotEmpty) {
+        final now = discHeight(travelling);
+        expect(now, inInclusiveRange(before, 30));
+        before = now;
+        frames++;
+      }
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(frames, greaterThan(15));
+    expect(before, greaterThan(29));
+    expect(discHeight(expandControl), 30);
+    expect(
+      tester.getSize(find.byType(ChatMessageMenuReactions)),
+      const Size(304, 48),
+    );
   });
 
   testWidgets('a custom emoji the user may not choose is locked, says so once '

@@ -4,6 +4,7 @@
 
 - A reaction's flight lands on the chip's picture in place and size, and a custom emoji goes on in the chip from the moment of its animation it landed with; it jumped by a fifth and to another frame. An activation always plays from its first frame.
 - `ReactionThrow`: the copies a phone throws around a chip, `burst` (twelve small ones, the default) or `spread` (seven large ones), set by `ReactionFlightPolicy.mobile(thrown:)`, which takes the place of `landing`.
+- `ReactionPicker` opened by a pull goes back into the strip at rest: its control grows back as the disc, not as the pull had it stretched.
 - `ChatListView`: a row that leaves the tree with the finger still down on it hands its preview the lift after that frame; it threw "setState() called when widget tree was locked".
 - `ReactionPicker` draws the frames of `ReactionPickerPath` on its way out of the strip and back: over 450 ms, a little past its size, its rows and tabs coming in from nothing as the surface reaches them (`ReactionPickerLayout.cascade`, null for a page that fades in), and back over 350 ms with the page fading. A phone's stands 2 in from the strip's start, its pictures are painted 2.75 in from their cells, and a pack is three rows with a press for the rest (`packRows`).
 - `ChatReactions` over a `ChatReactionsHost`: one chat's reactions without a transport. What each message shows with the user's pending choice over it, what a choice does (`react`, by the chat's `ReactionRules`), and how it ends (`taken`, `refused`).

@@ -1,6 +1,10 @@
 ## Unreleased
 
 ### Message reactions
+- **CHANGED (breaking)**: `ChatMessageMenuStripControl` says how far the strip
+  was pulled (`pull`) and its `picture` is built for one. A strip pulled open
+  gets its control back as the disc it is at rest; it came back stretched and
+  jumped.
 - **CHANGED**: a phone's strip draws what `ChatMessageMenuStripFrame` says for
   the pull: 8 in at either end, pictures painted 29, an even pitch that
   shrinks evenly, the next picture growing from a dot, the control's disc
