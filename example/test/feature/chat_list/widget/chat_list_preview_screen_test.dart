@@ -14,7 +14,7 @@ import 'dart:math' as math;
 import 'package:chat_composer/chat_composer.dart' show ComposerView;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatScrollView;
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
-import 'package:chat_scroll_view_example/src/common/router/chat_page_route.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_viewport_insets.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
@@ -226,8 +226,8 @@ void main() {
     expect(find.byType(ComposerView), findsOneWidget);
     expect(find.byKey(ChatHeader.backKey), findsOneWidget);
     final route = ModalRoute.of(tester.element(find.byType(WidgetChatScreen)));
-    expect(route, isA<ChatPageRoute<void>>());
-    expect((route! as ChatPageRoute<void>).expanded, isTrue);
+    expect(route, isA<AppPageRoute<void>>());
+    expect((route! as AppPageRoute<void>).expanded, isTrue);
     expect(route.isCurrent, isTrue);
     expect(dependencies.previews.isOpen.value, isFalse);
 
@@ -316,7 +316,7 @@ void main() {
     expect(find.byType(ComposerView), findsOneWidget);
     await _settle(tester);
     final route = ModalRoute.of(tester.element(find.byType(WidgetChatScreen)));
-    expect(route, isA<ChatPageRoute<void>>());
+    expect(route, isA<AppPageRoute<void>>());
     expect(route!.isCurrent, isTrue);
     await tester.binding.handlePopRoute();
     await _settle(tester);

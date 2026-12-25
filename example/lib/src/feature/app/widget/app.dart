@@ -12,10 +12,10 @@ import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_backend_transport.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
-import 'package:chat_scroll_view_example/src/common/router/chat_page_route.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_surface_keyboard.dart';
 import 'package:chat_scroll_view_example/src/common/theme/app_theme.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
-import 'package:chat_scroll_view_example/src/feature/app/controller/app_surface_keyboard.dart';
 import 'package:chat_scroll_view_example/src/feature/app/controller/overlay_pause_observer.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/demo_chat_theme.dart';
@@ -125,9 +125,9 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
   late final PlaybackOverlayPauseObserver _overlays =
       PlaybackOverlayPauseObserver(
         _dependencies.activity,
-        // The chat list pushes the chat as a ChatPageRoute: that page is the
-        // chat, not an overlay laid over it.
-        isChat: (route) => route is ChatPageRoute<dynamic>,
+        // The chat list pushes the chat as an AppPageRoute: that page is the
+        // chat, not an overlay laid over it, unless it says it is one.
+        isChat: (route) => route is AppPageRoute<dynamic> && !route.overChat,
       );
 
   // Closes the keyboard for every surface opened on the navigator; one per

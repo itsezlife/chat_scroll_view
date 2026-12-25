@@ -15,7 +15,7 @@ void main() {
           home: Builder(
             builder: (context) => Center(
               child: TextButton(
-                onPressed: () => ExampleSheet.show<void>(
+                onPressed: () => AppSheet.show<void>(
                   context,
                   builder: (context) => Column(
                     children: [
@@ -39,7 +39,7 @@ void main() {
     await open(tester, rows: 3);
     await tester.drag(find.text('row 1'), const Offset(0, 200));
     await tester.pumpAndSettle();
-    expect(find.byType(ExampleSheet), findsNothing);
+    expect(find.byType(AppSheet), findsNothing);
   });
 
   testWidgets('a short pull springs back and the sheet stays', (tester) async {
@@ -51,7 +51,7 @@ void main() {
       const Duration(seconds: 1),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(ExampleSheet), findsOneWidget);
+    expect(find.byType(AppSheet), findsOneWidget);
     expect(tester.getTopLeft(find.text('row 0')), rest);
   });
 
@@ -73,13 +73,13 @@ void main() {
       );
       await tester.pumpAndSettle();
       // The content scrolled back; the sheet did not move.
-      expect(find.byType(ExampleSheet), findsOneWidget);
+      expect(find.byType(AppSheet), findsOneWidget);
       expect(top(), lessThan(rest));
 
       // One quick drag: the content scrolls to its top and the rest pulls.
       await tester.drag(find.text('row 8'), const Offset(0, 300));
       await tester.pumpAndSettle();
-      expect(find.byType(ExampleSheet), findsNothing);
+      expect(find.byType(AppSheet), findsNothing);
     },
   );
 }

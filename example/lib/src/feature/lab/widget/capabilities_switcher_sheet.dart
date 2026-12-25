@@ -18,11 +18,11 @@ class CapabilitiesSwitcherSheet extends StatelessWidget {
   /// What the rows flip.
   final CapabilitiesSwitcher switcher;
 
-  /// Shows the sheet over [context]'s navigator ([ExampleSheet]).
+  /// Shows the sheet over [context]'s navigator ([AppSheet]).
   static Future<void> show(
     BuildContext context, {
     required CapabilitiesSwitcher switcher,
-  }) => ExampleSheet.show<void>(
+  }) => AppSheet.show<void>(
     context,
     builder: (_) => CapabilitiesSwitcherSheet(switcher: switcher),
   );

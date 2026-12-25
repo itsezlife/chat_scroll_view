@@ -13,7 +13,8 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatSwipeOffer,
         MessageRunLayout;
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/common/router/chat_page_route.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
 import 'package:chat_scroll_view_example/src/common/widget/glass_header.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
@@ -189,7 +190,7 @@ class SettingsPage extends StatefulWidget {
     Route<void> Function()? contactsPage,
     NotificationSettingsStore? notificationSettings,
     NotificationAccessPort? notificationAccess,
-  }) => ChatPageRoute<void>(
+  }) => AppPageRoute<void>(
     settings: const RouteSettings(name: 'settings'),
     builder: (context) => SettingsPage(
       largeEmoji: largeEmoji,
@@ -216,13 +217,11 @@ class SettingsPage extends StatefulWidget {
 enum _CacheClear { idle, clearing, cleared }
 
 class _SettingsPageState extends State<SettingsPage> {
-  final HeaderTapGuard _guard = HeaderTapGuard();
   _CacheClear _cacheClear = _CacheClear.idle;
 
-  // One open or clear at a time: a burst of taps opens one page.
-  void _open<T>(Future<T> Function() action) => _guard.run(action);
-
+  // One clear at a time.
   Future<void> _clearCache(Future<void> Function() clear) async {
+    if (_cacheClear == _CacheClear.clearing) return;
     setState(() => _cacheClear = _CacheClear.clearing);
     try {
       await clear();
@@ -280,10 +279,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 child: GlassHeaderBar(
                   leading: GlassHeaderButton.back(
                     key: SettingsPage.backKey,
-                    onPressed: () => _guard.run(
-                      () => Navigator.of(context).maybePop(),
-                      leaves: true,
-                    ),
+                    onPressed: () => unawaited(AppNavigator.back(context)),
                   ),
                   title: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -535,13 +531,13 @@ class _SettingsPageState extends State<SettingsPage> {
           SettingsRow(
             key: SettingsPage.foldersKey,
             title: 'Chat folders',
-            onTap: () => _open(() => Navigator.of(context).push(folders())),
+            onTap: () => unawaited(AppNavigator.push(context, folders())),
           ),
         if (contacts != null)
           SettingsRow(
             key: SettingsPage.contactsKey,
             title: 'Contacts',
-            onTap: () => _open(() => Navigator.of(context).push(contacts())),
+            onTap: () => unawaited(AppNavigator.push(context, contacts())),
           ),
       ],
     );
@@ -587,8 +583,12 @@ class _SettingsPageState extends State<SettingsPage> {
         icon: Icons.checklist_rounded,
         title: 'Notes',
         detail: 'A field with bullet and numbered lists',
-        onTap: () =>
-            _open(() => showNotesDialog(context, clipboard: widget.clipboard)),
+        onTap: () => unawaited(
+          AppNavigator.open(
+            context,
+            () => showNotesDialog(context, clipboard: widget.clipboard),
+          ),
+        ),
       ),
     ],
   );
@@ -602,9 +602,8 @@ class _SettingsPageState extends State<SettingsPage> {
           icon: Icons.receipt_long_outlined,
           title: 'Logs',
           detail: "The app's diagnostics journal",
-          onTap: () => _open(
-            () =>
-                Navigator.of(context).push(JournalPage.route(journal: journal)),
+          onTap: () => unawaited(
+            AppNavigator.push(context, JournalPage.route(journal: journal)),
           ),
         ),
       if (widget.clearMessageCache case final clear?)
@@ -617,7 +616,7 @@ class _SettingsPageState extends State<SettingsPage> {
             _CacheClear.clearing => 'Clearing…',
             _CacheClear.cleared => 'Cleared',
           },
-          onTap: () => _open(() => _clearCache(clear)),
+          onTap: () => unawaited(_clearCache(clear)),
         ),
     ],
   );

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/debug_tools.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -28,14 +29,17 @@ class ChatDebugSheet extends StatelessWidget {
     BuildContext context, {
     required List<DebugTool> tools,
   }) async {
-    final chosen = await ChromeSheetRoute.show<DebugTool>(
+    final chosen = await AppNavigator.open(
       context,
-      opening: const ChromeSheetOpening.slide(
-        open: Duration(milliseconds: 300),
-        close: Duration(milliseconds: 220),
+      () => ChromeSheetRoute.show<DebugTool>(
+        context,
+        opening: const ChromeSheetOpening.slide(
+          open: Duration(milliseconds: 300),
+          close: Duration(milliseconds: 220),
+        ),
+        barrierColor: const Color(0x66000000),
+        builder: (context) => ChatDebugSheet(tools: tools),
       ),
-      barrierColor: const Color(0x66000000),
-      builder: (context) => ChatDebugSheet(tools: tools),
     );
     if (chosen != null && context.mounted) unawaited(chosen.open(context));
   }

@@ -154,7 +154,7 @@ void main() {
 
     // A sheet over the chat: the chat cannot be read under it.
     unawaited(
-      ExampleSheet.show<void>(
+      AppSheet.show<void>(
         tester.element(find.byType(WidgetChatScreen)),
         builder: (_) => const SizedBox(height: 200),
       ),

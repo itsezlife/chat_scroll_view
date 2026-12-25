@@ -16,6 +16,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/presence_source_fake.d
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/util/chat_copy_feedback.dart';
 import 'package:chat_scroll_view_example/src/common/util/mapped_value_listenable.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
@@ -1687,7 +1688,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// An outgoing message's records follow its client message id, which
   /// stays the same while its row moves.
   void _openMessageLogs(int messageId) => unawaited(
-    Navigator.of(context).push(
+    AppNavigator.push(
+      context,
       JournalPage.route(
         journal: widget.dependencies.journal,
         filter: switch (_outboxChat?.clientMessageIdAt(messageId)) {
@@ -2762,7 +2764,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         icon: const ChromeIcon(ChromeIconId.settings),
         label: 'Settings',
         onSelected: () => unawaited(
-          Navigator.of(context).push(
+          AppNavigator.push(
+            context,
             SettingsPage.route(
               lastSeen: dependencies.lastSeen,
               largeEmoji: dependencies.largeEmoji,

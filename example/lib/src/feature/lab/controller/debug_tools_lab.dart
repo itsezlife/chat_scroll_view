@@ -1,6 +1,7 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatScrollController;
 import 'package:chat_scroll_view_example/src/backend/fake/away_posts.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/debug_tools.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
@@ -166,7 +167,8 @@ final class ChatDebugTools$Lab implements ChatDebugTools {
           description:
               "The chat's outgoing messages, their jobs and logs; fail or "
               'slow the upload transport.',
-          open: (context) => Navigator.of(context).push(
+          open: (context) => AppNavigator.push(
+            context,
             OutboxDebugPanel.route(
               outbox: dependencies.outbox,
               chatId: chatId,
@@ -240,9 +242,10 @@ final class ChatDebugTools$Lab implements ChatDebugTools {
         title: 'Saves',
         description:
             'Saves to the device: their jobs, permission and failures.',
-        open: (context) => Navigator.of(
+        open: (context) => AppNavigator.push(
           context,
-        ).push(SaveDebugPanel.route(actions: lab.saveActions)),
+          SaveDebugPanel.route(actions: lab.saveActions),
+        ),
       ),
     ];
   }
