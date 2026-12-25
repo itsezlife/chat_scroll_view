@@ -145,7 +145,7 @@ void main() {
       );
       await tester.pump();
     }
-    expect(dependencies.accountSync!.log!.isMuted(const ChatId('ada')), isTrue);
+    expect(dependencies.serverLog.isMuted(const ChatId('ada')), isTrue);
     await _settle(tester);
   });
 

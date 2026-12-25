@@ -20,6 +20,7 @@ void main() {
       'newest first, the archived ones last', () async {
     final seed = await BundledAccount.seed(
       user: 'Hixie',
+      at: DateTime.utc(2026),
       draftOf: (_) async => null,
     );
 
@@ -62,6 +63,7 @@ void main() {
       'one is none', () async {
     final seed = await BundledAccount.seed(
       user: 'Hixie',
+      at: DateTime.utc(2026),
       draftOf: (chat) async => switch (chat) {
         'ada' => const RichText.plain('See you at'),
         'grace' => const RichText.plain('  '),

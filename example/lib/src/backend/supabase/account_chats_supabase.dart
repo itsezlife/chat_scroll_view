@@ -1,28 +1,12 @@
-import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatDataSource;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_client.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart'
-    show CachedChatId, ChatSummary, MessageCache, MessageCatchUp, SyncEngine;
+    show CachedChatId, ChatSummary;
 
-/// The backend's chats, each served from the message cache first and kept
-/// current by account sync. A chat reads and sends as the session's user,
-/// which its source waits for (signed in and joined on the first launch).
+/// The backend's chats: all its own, none known before the log is read.
 final class AccountChats$Supabase implements AccountChats {
-  /// The chats [_client] reads; the app opens [startChatId] where none is
-  /// named.
-  const AccountChats$Supabase(
-    this._client, {
-    required this.startChatId,
-    required AccountSession session,
-    required MessageCache cache,
-  }) : _session = session,
-       _cache = cache;
-
-  final BackendClient _client;
-  final AccountSession _session;
-  final MessageCache _cache;
+  /// The app opens [startChatId] where no chat is named.
+  const AccountChats$Supabase({required this.startChatId});
 
   /// The backend's id of [start].
   final int startChatId;
@@ -39,19 +23,4 @@ final class AccountChats$Supabase implements AccountChats {
   // The server has no saved chat yet.
   @override
   bool isSaved(CachedChatId chat) => false;
-
-  @override
-  Future<ChatDataSource> Function() loaderOf(
-    ChatId chatId, {
-    SyncEngine? sync,
-    MessageCatchUp? catchUp,
-  }) =>
-      () async => BackendChatDataSource.connect(
-        client: _client,
-        chatId: chatId.backendId ?? startChatId,
-        userId: (await _session.signIn()).id.value,
-        cache: _cache,
-        sync: sync,
-        catchUp: catchUp,
-      );
 }

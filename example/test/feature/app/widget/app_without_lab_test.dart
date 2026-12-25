@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatScrollView;
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_messages.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';

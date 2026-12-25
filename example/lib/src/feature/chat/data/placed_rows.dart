@@ -2,8 +2,8 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 
 /// Keeps every confirmed row the host writes into the chat through the
 /// engine (a sent message, a delivered one, the history put back after a
-/// restart, an edit), so the demo's bundled sources serve it back from
-/// `fetchRange`, as a server would.
+/// restart, an edit), so a source whose server does not answer those rows
+/// serves them back from `fetchRange`, as a server would.
 ///
 /// The engine evicts a chunk it no longer shows and refetches it on the way
 /// back. A source that served only its own history and whatever the engine
@@ -23,6 +23,13 @@ mixin PlacedRows on ChatDataSource {
     // engine's to hold.
     final row? when identityOf?.call(row) == null => row,
     _ => null,
+  };
+
+  /// The confirmed rows the host placed at the ids of `[fromId, toId]`, by
+  /// id.
+  Map<int, IChatMessage> placedRows(int fromId, int toId) => {
+    for (final id in _$placed.keys)
+      if (id >= fromId && id <= toId) id: ?placedRow(id),
   };
 
   void _keep(IChatMessage message) {

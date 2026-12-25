@@ -7,12 +7,12 @@ import 'package:chat_composer/chat_composer.dart' show ComposerView;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/data/chat_history.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/demo_backend_error.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
@@ -32,6 +32,7 @@ import '../../../support/backend_transport_fake.dart';
 import '../../../support/fake_soft_keyboard.dart';
 import '../../../support/synced_chat_list.dart';
 import '../../../support/test_dependencies.dart';
+import '../../../support/test_history.dart';
 import '../../../support/test_l10n.dart';
 
 /// The chat screen runs from a generated, backend-free message source.
@@ -286,19 +287,18 @@ void main() {
     );
 
     late Dependencies dependencies;
-    BackendChatDataSource? source;
+    ChatHistory? source;
 
     setUp(sentBodies.clear);
 
-    Future<BackendChatDataSource> connect(
+    Future<ChatHistory> connect(
       BackendAnswer<Map<String, dynamic>> invoke, {
       MessageCache? cache,
-    }) => BackendChatDataSource.connect(
-      client: BackendTransport$Fake(
+    }) => TestHistory.connect(
+      BackendTransport$Fake(
         invoke: invoke,
         rpc: (_, _) => const <String, Object?>{},
       ).client,
-      chatId: 1,
       cache: cache,
     );
 

@@ -10,6 +10,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_assets.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
@@ -252,12 +253,10 @@ void main() {
       addTearDown(rootBundle.clear);
       // Started in the widget test's fake async: the manifest is decoded on
       // another isolate, and that answer is never delivered here.
-      unawaited(CommentsDataSource.readManifest());
+      unawaited(CommentsAssets.readManifest());
 
       final manifest = await tester.runAsync(
-        () => CommentsDataSource.readManifest().timeout(
-          const Duration(seconds: 5),
-        ),
+        () => CommentsAssets.readManifest().timeout(const Duration(seconds: 5)),
       );
 
       expect(manifest?.totalMessages, greaterThan(0));

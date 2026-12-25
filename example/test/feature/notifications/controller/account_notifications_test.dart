@@ -54,7 +54,7 @@ void main() {
     tester,
   ) async {
     await start(tester);
-    final log = dependencies.accountSync!.log!;
+    final log = dependencies.serverLog;
 
     log.postPeer(ada, body: 'Are you there?');
     await settle(tester);
@@ -73,7 +73,7 @@ void main() {
 
   testWidgets('a muted chat stays quiet, its mention notifies', (tester) async {
     await start(tester);
-    final log = dependencies.accountSync!.log!..setMuted(ada, muted: true);
+    final log = dependencies.serverLog..setMuted(ada, muted: true);
     await settle(tester);
 
     log.postPeer(ada, body: 'Quiet');
@@ -91,7 +91,7 @@ void main() {
     notifications.notifications.foregroundChanged(foreground: true);
     notifications.visibleChat.shown(ada);
 
-    dependencies.accountSync!.log!.postPeer(ada, body: 'Seen');
+    dependencies.serverLog.postPeer(ada, body: 'Seen');
     await settle(tester);
 
     expect(sink.posts, isEmpty);
@@ -110,12 +110,12 @@ void main() {
     );
     await settle(tester);
     expect(
-      dependencies.accountSync!.log!.notifySettings.direct.mute,
+      dependencies.serverLog.notifySettings.direct.mute,
       ChatMute.forever,
       reason: 'the demo server keeps it and logs it',
     );
 
-    dependencies.accountSync!.log!.postPeer(ada, body: 'Off');
+    dependencies.serverLog.postPeer(ada, body: 'Off');
     await settle(tester);
     expect(sink.posts, isEmpty);
   });

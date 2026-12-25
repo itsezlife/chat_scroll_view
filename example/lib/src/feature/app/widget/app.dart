@@ -18,6 +18,7 @@ import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart'
 import 'package:chat_scroll_view_example/src/feature/app/widget/demo_chat_theme.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/glyph_warmup.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/mouse_back_button.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/data/chat_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/controller/chat_list_session.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_action_log.dart';
@@ -345,12 +346,13 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
     rights: DemoChatRights.ofChat(entry.id, kind: entry.kind),
   );
 
-  // Where a chat reads its messages: the backend's own source of it, kept
-  // current by account sync.
-  ChatDataSourceLoader? _sourceOf(ChatId chatId) =>
+  // Where a chat reads its messages: its history on the account's server.
+  ChatDataSourceLoader _sourceOf(ChatId chatId) =>
       widget.chatDataSourceLoader ??
-      _dependencies.backend.chats.loaderOf(
+      ChatComposition.history(
         chatId,
+        backend: _dependencies.backend,
+        cache: _dependencies.messageCache,
         sync: _dependencies.accountSync?.engine,
         catchUp: _dependencies.accountSync?.chatBoxes,
       );

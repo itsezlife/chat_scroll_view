@@ -157,8 +157,7 @@ void main() {
       'server', (tester) async {
     await start(tester);
     await pumpApp(tester);
-    final log = dependencies.accountSync!.log!
-      ..setMarkedUnread(first.id, marked: true);
+    final log = dependencies.serverLog..setMarkedUnread(first.id, marked: true);
     await letServerAnswer(tester);
     expect(log.isMarkedUnread(first.id), isTrue);
 

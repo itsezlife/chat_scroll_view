@@ -150,7 +150,7 @@ void main() {
         tester.element(find.byType(ChatListScreen)),
       ).actions;
       expect(find.text(strings.pinLimitReached), findsOneWidget);
-      expect(dependencies.accountSync!.log!.isPinned(ids.first), isFalse);
+      expect(dependencies.serverLog.isPinned(ids.first), isFalse);
       expect(find.byKey(ChatListScreen.actionKey('pin')), findsOneWidget);
     });
 
@@ -175,7 +175,7 @@ void main() {
       await tester.tap(find.text(strings.undo).last);
       await _settle(tester);
       expect(row(ada), findsOneWidget);
-      expect(dependencies.accountSync!.log!.isGone(ada), isFalse);
+      expect(dependencies.serverLog.isGone(ada), isFalse);
     });
 
     testWidgets('mute from the header: shown at once, the server mutes it', (
@@ -192,7 +192,7 @@ void main() {
       expect(find.text(strings.notificationsMuted), findsOneWidget);
 
       await letServerAnswer(tester);
-      final log = dependencies.accountSync!.log!;
+      final log = dependencies.serverLog;
       expect(log.isMuted(ids.first), isTrue);
       expect(log.isMuted(ids.last), isTrue);
       await _settle(tester);
@@ -230,7 +230,7 @@ void main() {
     testWidgets('a pinned chat dragged while selecting: shown at once, the '
         'server takes the order', (tester) async {
       await pumpList(tester);
-      final log = dependencies.accountSync!.log!;
+      final log = dependencies.serverLog;
       final first = BundledAccount.chats[3].id;
       final second = BundledAccount.chats[4].id;
       log

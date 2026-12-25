@@ -675,6 +675,7 @@ final class DemoChatServer {
     DateTime Function() now = DateTime.now,
   }) : _now = now,
        _storage = null,
+       seededAt = now().toUtc(),
        clockOffset = ValueNotifier(Duration.zero);
 
   DemoChatServer._stored(
@@ -684,6 +685,7 @@ final class DemoChatServer {
     required this.peerDelay,
     required this.readDelay,
     required this.answerHold,
+    required this.seededAt,
     required Duration offset,
     required DateTime Function() now,
   }) : _now = now,
@@ -731,9 +733,32 @@ final class DemoChatServer {
         );
       }
     }
+    final kept = switch (await store.read(namespace, _seededKey)) {
+      StoredValue(version: _seededVersion, :final value) => int.tryParse(value),
+      _ => null,
+    };
+    final seededAt = switch (kept) {
+      final micros? => DateTime.fromMicrosecondsSinceEpoch(micros, isUtc: true),
+      null => _seedTimeOf(logs, now().toUtc()),
+    };
+    if (kept == null) {
+      try {
+        await store.write(
+          namespace,
+          _seededKey,
+          StoredValue(
+            '${seededAt.microsecondsSinceEpoch}',
+            version: _seededVersion,
+          ),
+        );
+      } on Object catch (error, stack) {
+        l.w('The time the demo chats start at was not kept: $error', stack);
+      }
+    }
     return DemoChatServer._stored(
       store,
       logs,
+      seededAt: seededAt,
       deliveryDelay: deliveryDelay,
       peerDelay: peerDelay,
       readDelay: readDelay,
@@ -743,11 +768,26 @@ final class DemoChatServer {
     );
   }
 
+  // The start of a server that has not kept one yet: now, or for one an
+  // earlier build filled, no later than its first message, so the history the
+  // chats start with stays before what was sent into them.
+  static DateTime _seedTimeOf(Map<ChatId, DemoServerLog> logs, DateTime now) =>
+      logs.values
+          .expand((log) => log.messages)
+          .map((message) => message.sentAt)
+          .fold(now, (first, at) => at.isBefore(first) ? at : first);
+
   /// The store namespace a [load]ed server keeps its chats under.
   static const String namespace = 'demo_server';
   static const String _stateKey = 'chats';
   static const String _offsetKey = 'clockOffset';
   static const int _offsetVersion = 1;
+  static const String _seededKey = 'seededAt';
+  static const int _seededVersion = 1;
+
+  /// When the chats' first messages, the ones they start with, were sent. A
+  /// [load]ed server keeps it across runs.
+  final DateTime seededAt;
 
   /// How far the server's clock is from the device's (debug): every date
   /// the server stores or answers with is the device's time moved by it, so
@@ -848,7 +888,41 @@ final class DemoChatServer {
       StreamController.broadcast(sync: true);
 
   void _changed(DemoServerChange change) {
+    switch (change) {
+      case DemoServerChange$Stored(:final message) ||
+          DemoServerChange$Edited(:final message):
+        _$journal.add((chat: change.chatId, id: message.id));
+      case DemoServerChange$Deleted(:final ids):
+        for (final id in ids) {
+          _$journal.add((chat: change.chatId, id: id));
+        }
+      case DemoServerChange$PeerRead() || DemoServerChange$UserRead():
+        break;
+    }
     if (!_$changes.isClosed) _$changes.add(change);
+  }
+
+  // Which messages changed in this run, in order. A cursor names a place in
+  // it, and the run: an earlier run's list is gone.
+  final List<({ChatId chat, int id})> _$journal = [];
+  late final String _run = '${_now().microsecondsSinceEpoch}';
+
+  /// The place in the server's list of changes after the last one.
+  String get changesCursor => '$_run.${_$journal.length}';
+
+  /// The ids of the messages of [chatId] stored, edited or deleted since
+  /// [cursor], each once; null when the server cannot say: no cursor, or one
+  /// of an earlier run.
+  Set<int>? changedSince(ChatId chatId, String? cursor) {
+    final from = switch (cursor?.split('.')) {
+      [final run, final at] when run == _run => int.tryParse(at),
+      _ => null,
+    };
+    if (from == null || from < 0 || from > _$journal.length) return null;
+    return {
+      for (final change in _$journal.skip(from))
+        if (change.chat == chatId) change.id,
+    };
   }
 
   /// Every message [chatId] stores, oldest first: the chat's history as a
@@ -959,6 +1033,7 @@ final class DemoChatServer {
           removedItems: removedItems,
         ),
       );
+      _$journal.add((chat: chatId, id: id));
     }
     _persist();
   }

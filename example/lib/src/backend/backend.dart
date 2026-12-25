@@ -18,6 +18,7 @@ import 'package:chat_scroll_view_example/src/feature/outbox/model/message_edit.d
 import 'package:chat_scroll_view_example/src/feature/outbox/model/outgoing_payload.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:meta/meta.dart';
 import 'package:mpx_transfer/mpx_transfer.dart' show UploadTransport;
 
 /// The server the account is on, as the seams it answers: one object the
@@ -64,7 +65,7 @@ abstract interface class AccountBackend {
   /// Whether the server can be reached, on the app's connection status.
   TransportLink get link;
 
-  /// What an open chat reads its messages from.
+  /// The chats the app opens and ships with.
   AccountChats get chats;
 
   /// Lets go of the server. Idempotent.
@@ -101,25 +102,103 @@ abstract interface class PresenceRemote implements PresenceSource {
   UserId? userOf(CachedChatId chat, CachedMessage message);
 }
 
-/// A server's messages of a chat, for the device's copy of them.
+/// A server's messages of a chat, for the device's copy of them: what a chat
+/// history (`ChatHistory`) reads, whichever server is behind it.
 ///
-/// Ticket 10 puts one chat history over it for both servers; until then the
-/// open chats read [AccountChats] and only [changes] is used.
+/// It answers a message under the id it shows at. Where the device numbers the
+/// rows of what was sent ([AccountMessages.numbering]), those messages are the
+/// outbox's to place and are not among the ones answered here; every other
+/// message is.
+///
+/// A call throws [ChatHistoryUnreachable] when the server cannot be reached
+/// or could not answer now; anything else thrown is the server's refusal.
 abstract interface class ChatHistoryRemote {
-  /// The messages of [chat] from [fromId] to [toId], both included, in
-  /// ascending id; an id the server has no message at is left out.
-  Future<List<IChatMessage>> span(
+  /// The messages of [chat] from [fromId] to [toId], both included, and where
+  /// the chat ends; an id the server has no message at is left out.
+  ///
+  /// [scan] says that the read serves a search or a media list walking the
+  /// chat, not rows about to show.
+  Future<ChatHistorySpan> span(
     CachedChatId chat, {
     required int fromId,
     required int toId,
+    bool scan = false,
   });
 
-  /// The id of [chat]'s newest message; null for an empty chat.
-  Future<int?> newestId(CachedChatId chat);
+  /// Where [chat] begins and ends: asked once, as it opens.
+  Future<ChatHistoryEnds> ends(CachedChatId chat);
+
+  /// Whether the server answers and takes a chat's [readMark] on its own;
+  /// false for one that says it with the account's chat list alone.
+  bool get keepsReadMarks;
+
+  /// Up to which message the user has read [chat]; null for never, and always
+  /// where the server does not answer it ([keepsReadMarks]).
+  Future<int?> readMark(CachedChatId chat);
 
   /// What changed in a chat since a point, for a device whose log was too
   /// far behind to list it; null for a server that has no such call.
   MessageChangesSource? get changes;
+}
+
+/// Where a chat begins and ends on the server ([ChatHistoryRemote.ends]).
+@immutable
+final class ChatHistoryEnds {
+  /// A chat that ends at [newestId] and begins at [oldestId].
+  const ChatHistoryEnds({required this.newestId, this.oldestId});
+
+  /// The newest message; null for an empty chat.
+  final int? newestId;
+
+  /// The oldest message; null for an empty chat, and where the server does not
+  /// say: the chat is read back to it.
+  final int? oldestId;
+}
+
+/// A range of a chat's history as the server answers it
+/// ([ChatHistoryRemote.span]).
+@immutable
+final class ChatHistorySpan {
+  /// [messages], in ascending id, of a chat that goes from [oldestId] to
+  /// [newestId] (both null for an empty one).
+  const ChatHistorySpan(
+    this.messages, {
+    required this.oldestId,
+    required this.newestId,
+    required this.hasOlder,
+    required this.hasNewer,
+  });
+
+  /// The messages of the range.
+  final List<IChatMessage> messages;
+
+  /// The chat's oldest message.
+  final int? oldestId;
+
+  /// The chat's newest message.
+  final int? newestId;
+
+  /// Whether the chat has messages before the range.
+  final bool hasOlder;
+
+  /// Whether the chat has messages after the range.
+  final bool hasNewer;
+}
+
+/// The server of a [ChatHistoryRemote] was not reached, or could not answer
+/// now: asked again later, it may.
+final class ChatHistoryUnreachable implements Exception {
+  /// The failure, with the transport's [cause].
+  const ChatHistoryUnreachable([this.cause]);
+
+  /// What the transport reported.
+  final Object? cause;
+
+  @override
+  String toString() => switch (cause) {
+    final cause? => '$cause',
+    null => 'The server was not reached',
+  };
 }
 
 /// What sends the user's messages to the server, and who numbers the rows
@@ -169,10 +248,7 @@ abstract interface class OpenChatRemote {
 /// build has a push service's configuration.
 typedef AccountPush = ({PushRegistry registry, PushTokenSource tokens});
 
-/// Where an open chat reads its messages from today: a whole data source per
-/// chat, each server its own kind.
-///
-/// Ticket 12 replaces it with one chat history over [ChatHistoryRemote].
+/// The chats the server opens the app with, and what they are.
 abstract interface class AccountChats {
   /// The chat the app opens where none is named.
   ChatId get start;
@@ -189,13 +265,4 @@ abstract interface class AccountChats {
 
   /// Whether [chat] is the user's own saved chat.
   bool isSaved(CachedChatId chat);
-
-  /// Makes the source of [chatId]; null where the chat screen's own is the
-  /// chat's. [sync] keeps it current and [catchUp] brings it up to date
-  /// after the log could not.
-  Future<ChatDataSource> Function()? loaderOf(
-    ChatId chatId, {
-    SyncEngine? sync,
-    MessageCatchUp? catchUp,
-  });
 }

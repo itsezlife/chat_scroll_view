@@ -7,7 +7,6 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatListLocalChange$ReadUpTo,
         ChatListLocalChanges,
         ChatListLocalSlot;
-import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/util/mapped_value_listenable.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
@@ -16,9 +15,8 @@ import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' as foundation;
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 
-/// The account kept current by account sync: the [engine] over a server's
-/// update log ([SyncSource]: the demo server's [log], or the backend's) and
-/// the app database's account cache, the headless [chatList], the user's
+/// The account kept current by account sync: the [engine] over the server's
+/// update log ([SyncSource]) and the app database's account cache, the headless [chatList], the user's
 /// changes to it the server has not confirmed ([localChanges]: the chat
 /// list's and an open chat's reads), and the outbox's [receipts] (echoes,
 /// the second check).
@@ -38,10 +36,7 @@ final class AccountSync {
     this.chatBoxes,
     ConnectionMonitor? connection,
     SyncPolicy policy = SyncPolicy.mobile,
-  }) : log = switch (source) {
-         final DemoUpdateLog log => log,
-         _ => null,
-       } {
+  }) {
     engine = SyncEngine(
       source: source,
       store: store,
@@ -53,9 +48,6 @@ final class AccountSync {
     receipts = OutgoingReceipts(outbox);
     _$stopReceipts = receipts.follow(engine);
   }
-
-  /// The demo server's update log, when it is the source; null for another.
-  final DemoUpdateLog? log;
 
   /// The engine's chat-box tier, which an open chat follows too; null
   /// without one.

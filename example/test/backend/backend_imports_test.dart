@@ -16,20 +16,12 @@ import 'package:flutter_test/flutter_test.dart';
 /// may only shrink: a new import fails the test, and so does an entry whose
 /// import is gone.
 const Map<(String file, String import), String> _owed = {
-  ('account/controller/account_sync.dart', 'fake/sync_source_fake.dart'): '12',
   ('app/widget/app.dart', 'fake/fixtures/demo_chat_rights.dart'): '17',
   (
     'capabilities/controller/chat_capabilities_binding.dart',
     'fake/fixtures/demo_chat_rights.dart',
   ): '17',
-  ('chat/widget/chat_screen.dart', 'fake/fixtures/comments_data_source.dart'):
-      '12',
   ('chat/widget/chat_screen.dart', 'fake/fixtures/demo_chat_rights.dart'): '17',
-  ('chat/widget/chat_screen.dart', 'fake/fixtures/demo_media_messages.dart'):
-      '12',
-  ('chat/widget/chat_screen.dart', 'fake/presence_source_fake.dart'): '12',
-  ('chat/widget/chat_screen.dart', 'supabase/backend_chat_data_source.dart'):
-      '12',
 };
 
 void main() {

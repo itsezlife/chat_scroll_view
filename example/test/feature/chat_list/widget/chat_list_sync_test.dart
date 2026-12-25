@@ -37,7 +37,6 @@ void main() {
       () => createTestDependencies(accountSync: true),
     ))!;
     addTearDown(dependencies.dispose);
-    final sync = dependencies.accountSync!;
     await tester.pumpWidget(
       dependencies.inject(
         ChatDemoApp(start: StartDestination.chatList, softKeyboard: keyboard),
@@ -52,7 +51,7 @@ void main() {
     // the word for a sticker in the app's strings.
     expect(_preview('❤️ '), findsOneWidget);
 
-    sync.log!.postPeer(ada.id, body: 'Are you there?');
+    dependencies.serverLog.postPeer(ada.id, body: 'Are you there?');
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 300)),
     );

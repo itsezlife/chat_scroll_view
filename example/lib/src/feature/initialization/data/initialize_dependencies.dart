@@ -502,7 +502,6 @@ _dependencySteps = <String, _InitializationStep>{
         ),
         monitor: dependencies.connection.monitor,
         store: dependencies.keyValueStore,
-        cache: dependencies.messageCache,
         startChatId: config.backendChatId,
         uploads: DemoUploadTransport(),
       ),

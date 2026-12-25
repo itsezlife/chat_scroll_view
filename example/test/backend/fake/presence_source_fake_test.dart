@@ -18,6 +18,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_presence.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_presence_feed.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/demo_chat_counts.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_presence_subtitle.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -228,7 +229,7 @@ void main() {
         ),
       ),
     );
-    final members = DemoPresence.membersOf(_group);
+    final members = DemoChatCounts.membersOf(_group);
     await _advance(tester, const Duration(seconds: 2));
     // Asked as the chat opened: Anna alone is online, which reads as the
     // members alone.

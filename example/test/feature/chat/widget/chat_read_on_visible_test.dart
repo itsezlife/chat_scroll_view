@@ -81,7 +81,7 @@ void main() {
     await idle(tester, const Duration(milliseconds: 600));
     // A peer posts more than a screen of messages while the chat is shut.
     for (var i = 0; i < posted; i++) {
-      sync().log!.postPeer(chatId, body: 'Unread ${i + 1}');
+      dependencies.serverLog.postPeer(chatId, body: 'Unread ${i + 1}');
     }
     await idle(tester, const Duration(milliseconds: 300));
   }
@@ -161,7 +161,7 @@ void main() {
       ),
     );
     await _settle(tester);
-    sync().log!.postPeer(chatId, body: 'While the sheet is up');
+    dependencies.serverLog.postPeer(chatId, body: 'While the sheet is up');
     await idle(tester, const Duration(seconds: 1));
     expect(shown().unreadCount, 1, reason: 'not seen under the sheet');
 
