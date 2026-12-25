@@ -3,7 +3,6 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
 import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/controller/emoji_interaction_batcher.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_media.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_rights.dart';
@@ -12,6 +11,9 @@ import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_p
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/document_embed.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
+import 'package:chat_ui/chat_ui.dart'
+    show EmojiInteractionBatch, EmojiInteractionBatcher, EmojiInteractionSink;
+import 'package:content_model/content_model.dart' show ContentKey;
 import 'package:flutter/foundation.dart';
 import 'package:mpx_core/mpx_core.dart' show MediaStageStyle;
 
@@ -57,15 +59,7 @@ final class ChatSession$Bodies {
       (style) => style.dispose(),
     );
     _$interactions = teardowns.own(
-      StickerInteractionStub(
-        onBroadcast: (_) => feedback.showNotBuilt(NotBuilt.emojiEffect),
-        // A real host counts the effects the animated-emoji set holds for the
-        // emoji; the demo gives every emoji of the pack the same number.
-        animationCount: (emoji) =>
-            AnimatedEmojiPack.stickerFor(emoji) == null ? 0 : _demoEffectCount,
-        // The demo chat stands for a private chat with another user.
-        canInteract: () => true,
-      ),
+      EmojiInteractionBatcher(_EmojiInteractionSink$NotBuilt(feedback)),
       (interactions) => interactions.dispose(),
     );
     host = MessageBodyContext(
@@ -89,7 +83,6 @@ final class ChatSession$Bodies {
   // The demo chat's other fact that gates the large emoji: the user is no
   // admin of it (its stickers right is the capabilities').
   static const bool _isChatAdmin = false;
-  static const int _demoEffectCount = 3;
 
   final Dependencies _dependencies;
   final ChatSession$Rights _rights;
@@ -103,9 +96,8 @@ final class ChatSession$Bodies {
   late final ValueNotifier<MediaStageStyle> _$stages;
   late final ValueNotifier<DocumentRowStyle> _$documentStyle;
 
-  // Where a tap on an emoji sticker goes: the stand-in for the peer
-  // broadcast. It sends nothing; the chat shows what it would send.
-  late final StickerInteractionStub _$interactions;
+  // Where a tap on an emoji sticker goes, on its way to the other user.
+  late final EmojiInteractionBatcher _$interactions;
 
   // The chat's emoji decision now: the setting's two choices and the chat's
   // own facts.
@@ -130,4 +122,28 @@ final class ChatSession$Bodies {
   /// tap on an emoji with an effect, which its body replays.
   bool takesInteraction(ChatStickerActivated activation) =>
       _$interactions.onActivated(activation);
+}
+
+/// Interactions no server takes yet: the chat says so for each batch in
+/// place of sending it.
+final class _EmojiInteractionSink$NotBuilt implements EmojiInteractionSink {
+  const _EmojiInteractionSink$NotBuilt(this._feedback);
+
+  // A real host counts the effects the animated-emoji set holds for the
+  // emoji; here every emoji of the pack has the same number.
+  static const int _effectCount = 3;
+
+  final ChatSession$Feedback _feedback;
+
+  /// The chat stands for a private chat with another user.
+  @override
+  bool get canInteract => true;
+
+  @override
+  int effectCountOf(ContentKey emoji) =>
+      AnimatedEmojiPack.stickerFor(emoji) == null ? 0 : _effectCount;
+
+  @override
+  void send(EmojiInteractionBatch batch) =>
+      _feedback.showNotBuilt(NotBuilt.emojiEffect);
 }

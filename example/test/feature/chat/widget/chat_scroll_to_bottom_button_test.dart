@@ -16,6 +16,8 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/page_down_rig.dart';
+
 IChatMessage _msg(int i) => UserChatMessage(
   id: i,
   sender: 'User',
@@ -182,7 +184,7 @@ Widget _scaffoldWithTallPill({
                     ),
                 loadingBuilder: (ctx) => const Center(child: Text('loading')),
               ),
-              ChatScrollToBottomButton(
+              PageDownRig(
                 controller: controller,
                 dataSource: dataSource,
                 lastSeenNewestId: lastSeen,
@@ -356,7 +358,7 @@ class _DemoPillScaffoldState extends State<_DemoPillScaffold> {
                     : buildMessage,
                 loadingBuilder: (ctx) => const Center(child: Text('loading')),
               ),
-              ChatScrollToBottomButton(
+              PageDownRig(
                 controller: widget.controller,
                 dataSource: widget.dataSource,
                 lastSeenNewestId: widget.lastSeenNewestId,
@@ -509,7 +511,7 @@ void main() {
                             ),
                           ),
                     ),
-                    ChatScrollToBottomButton(
+                    PageDownRig(
                       controller: controller,
                       dataSource: ds,
                       lastSeenNewestId: lastSeen,
@@ -643,7 +645,7 @@ void main() {
                               );
                             },
                       ),
-                      ChatScrollToBottomButton(
+                      PageDownRig(
                         controller: controller,
                         dataSource: ds,
                         lastSeenNewestId: lastSeen,
@@ -709,7 +711,7 @@ void main() {
                               );
                             },
                       ),
-                      ChatScrollToBottomButton(
+                      PageDownRig(
                         controller: controller,
                         dataSource: ds,
                         lastSeenNewestId: lastSeen,
@@ -1297,7 +1299,7 @@ void main() {
                               );
                             },
                       ),
-                      ChatScrollToBottomButton(
+                      PageDownRig(
                         controller: controller,
                         dataSource: ds,
                         lastSeenNewestId: lastSeen,
@@ -1365,7 +1367,7 @@ void main() {
                                   ),
                                 ),
                       ),
-                      ChatScrollToBottomButton(
+                      PageDownRig(
                         controller: controller,
                         dataSource: ds,
                         lastSeenNewestId: lastSeen,
@@ -1430,7 +1432,7 @@ void main() {
                             ),
                           ),
                     ),
-                    ChatScrollToBottomButton(
+                    PageDownRig(
                       controller: controller,
                       dataSource: ds,
                       lastSeenNewestId: lastSeen,

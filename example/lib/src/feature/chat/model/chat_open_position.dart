@@ -29,26 +29,6 @@ sealed class ChatOpenPosition {
   /// messages after it show below.
   static const double lastReadAlignment = 0.8;
 
-  /// Band alignment of the unread boundary row when the chat opens at it,
-  /// page-down navigates to it, or the app resumes onto a boundary moved in
-  /// the background: alignment `0` plus [unreadBoundaryPixelOffset].
-  static const double unreadBoundaryAlignment = 0;
-
-  /// Inset of the boundary row from the scroll-band top. Negative, so the
-  /// row starts slightly above the band.
-  static const double unreadBoundaryInsetFromListTop = -11;
-
-  /// Room left above the boundary row for a pinned panel over the list top.
-  /// Always added, whether or not a panel is showing.
-  static const double unreadBoundaryPinnedPanelAllowance = 50;
-
-  /// Additive [ChatScrollController.jumpTo] / [ChatScrollController.animateTo]
-  /// `pixelOffset` for every open-at-bar placement: inset plus pinned-panel
-  /// allowance (`−11 + 50 = 39`). Shared by open, resume-to-boundary, and
-  /// page-down to the bar.
-  static const double unreadBoundaryPixelOffset =
-      unreadBoundaryInsetFromListTop + unreadBoundaryPinnedPanelAllowance;
-
   /// Tail-or-target fraction of an open at the unread boundary: unread
   /// content that fits in half the viewport opens at the tail instead.
   static const double unreadBoundaryTailFitFraction = 0.5;
@@ -83,7 +63,7 @@ final class ChatOpenPosition$Message extends ChatOpenPosition {
 
   /// Additive `pixelOffset` handed to [ChatScrollController.jumpTo] after
   /// the alignment seat. Open-at-bar uses
-  /// [ChatOpenPosition.unreadBoundaryPixelOffset]; other opens leave `0`.
+  /// `UnreadBoundaryController.rowPixelOffset`; other opens leave `0`.
   final double pixelOffset;
 }
 

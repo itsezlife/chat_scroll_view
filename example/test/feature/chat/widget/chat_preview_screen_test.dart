@@ -44,7 +44,9 @@ void main() {
   Future<void> pumpPreview(WidgetTester tester) async {
     keyboard = FakeSoftKeyboard();
     addTearDown(keyboard.dispose);
-    dependencies = (await tester.runAsync(createTestDependencies))!;
+    dependencies = (await tester.runAsync(
+      () => createTestDependencies(accountSync: true),
+    ))!;
     addTearDown(dependencies.dispose);
     preview = ChatPreviewController();
     addTearDown(preview.dispose);
@@ -79,8 +81,10 @@ void main() {
     }
   }
 
-  ChatScrollToBottomButton pageDown(WidgetTester tester) => tester
-      .widget<ChatScrollToBottomButton>(find.byType(ChatScrollToBottomButton));
+  // The chat being read: the one no notice shows for.
+  bool isRead() =>
+      dependencies.notifications!.visibleChat.value.value ==
+      const ChatId('chat');
 
   testWidgets('in preview: no composer, no fade, the preview header, the '
       'page-down kept, nothing read; its first frame opens the card', (
@@ -95,7 +99,7 @@ void main() {
     expect(find.byKey(ChatHeader.searchKey), findsNothing);
     expect(find.byKey(ChatHeader.menuKey), findsNothing);
     expect(find.byType(ChatScrollToBottomButton), findsOneWidget);
-    expect(pageDown(tester).reading!.value, isFalse, reason: 'not read');
+    expect(isRead(), isFalse);
     expect(preview.isReady, isTrue, reason: 'the chat said it is ready');
     expect(
       FocusManager.instance.primaryFocus?.context?.widget,
@@ -133,7 +137,7 @@ void main() {
     expect(find.byType(ComposerView), findsOneWidget);
     expect(find.byKey(ChatHeader.searchKey), findsOneWidget);
     expect(find.byKey(ChatHeader.menuKey), findsOneWidget);
-    expect(pageDown(tester).reading!.value, isTrue);
+    expect(isRead(), isTrue);
     expect(find.byKey(ChatTopFade.fadeKey), findsOneWidget);
   });
 }

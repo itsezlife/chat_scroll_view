@@ -29,7 +29,7 @@ class ChatSideControlsBar extends StatelessWidget {
   /// Page-down control built with [ChatScrollToBottomButton.embedded].
   final Widget pageDown;
 
-  /// Page-down chrome show-intent (from [ChatScrollToBottomButton]).
+  /// Whether the page-down control is to be on screen.
   final bool pageDownVisible;
 
   /// When true, show search up/down and hide page-down chrome.

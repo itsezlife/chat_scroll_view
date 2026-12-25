@@ -1180,8 +1180,9 @@ and an interaction (the host's). The viewport ships the seams, not the effect:
   the first tap, a random effect index from an injected source, and the JSON
   `{"v":1,"a":[{"i":n,"t":seconds}]}` carried with the emoji and message id.
   Keep the window at 1.0 s so every offset is within `[0, 1]` and increasing,
-  which the strictest receiving client requires. The example's
-  `StickerInteractionStub` shows the batch it would send and sends nothing.
+  which the strictest receiving client requires. `chat_ui`'s
+  `EmojiInteractionBatcher` does this over an `EmojiInteractionSink`; the
+  example's sink sends nothing and says the effects are not built.
 
 Surfaces that share one cache entry (the same content at the same size) share
 one playback and replay together; two identical emoji-only messages visible at
@@ -1526,11 +1527,12 @@ not use the hover-open toggle region.
 | Glyph probe and atlas wiring | `example/lib/src/feature/media_stack/data/emoji_glyph_probe.dart` |
 | `RichText`, markdown and detection | `example/lib/src/feature/message/data/chat_body_markdown.dart` |
 | Embed seams, sticker lookup, playback policy, played-once ledger | `example/lib/src/feature/message/model/message_body_context.dart`, `sticker_play_memory.dart` |
-| Stand-in for the peer broadcast of a sticker tap | `example/lib/src/feature/chat/controller/emoji_interaction_batcher.dart` |
+| Stand-in for the peer broadcast of a sticker tap | `example/lib/src/feature/chat/controller/session/chat_session_bodies.dart` (the sink of `chat_ui`'s `EmojiInteractionBatcher`) |
 | One-value settings kept on the device, each a declaration in its feature; the records kept per chat | `example/lib/src/common/storage/` (`stored_setting.dart`, `setting_codecs.dart`, `chat_records.dart`), `example/lib/src/feature/message/data/message_settings.dart`, `example/lib/src/feature/chat_list/data/chat_list_settings.dart`, `example/lib/src/feature/account/data/last_seen_privacy.dart` |
 | Large-emoji setting and gate | `example/lib/src/feature/message/data/message_settings.dart`, `example/lib/src/feature/message/model/large_emoji_policy.dart` |
 | Emoji-only message chrome | `example/lib/src/feature/message/widget/emoji_message.dart` and `emoji_message/` (placement per platform: `emoji_chrome.dart`) |
 | One open chat: everything that lives from its open to its close, by group, made and freed in one stated order; its scope in the tree; what it asks the screen to show | `example/lib/src/feature/chat/controller/chat_session.dart` and `session/`, `example/lib/src/feature/chat/widget/chat_scope.dart`, `example/lib/src/feature/chat/controller/chat_surfaces.dart` |
+| Reading a chat: whether it is seen, its read marks and where they go; the page-down, the header and the back of the open chat, each over `chat_ui`'s own controller; the search | `example/lib/src/feature/chat/controller/` (`chat_reader.dart`, `chat_read_sink_account.dart`, `session/chat_session_reading.dart`, `session/chat_session_header.dart`, `chat_search_controller.dart`, `chat_search_state.dart`), `example/lib/src/feature/chat/widget/` (`scroll_to_bottom_button.dart`, `chat_header.dart`, `chat_back_surfaces_screen.dart`) |
 | Message bodies, interaction handlers | `example/lib/src/feature/message/widget/message_bubble.dart`, `example/lib/src/feature/chat/controller/session/chat_session_commands.dart` |
 | The chat-wide media viewer: a cell's tap opens `chat_ui`'s `ChatMediaViewer` over the chat's lists (`ScanningChatMediaHistory` per open chat), the demo's messages read as entries, and the archive search and the media lists share; the flight is cut to the list's visible band (`ChatMediaViewerContext.visibleBand`: the list's box less its top and bottom reserves, as drawn), and the list alone is the viewer's `ViewerBackdropZoom` content layer, inside the screen's surface one | `example/lib/src/feature/chat/controller/session/chat_session_media.dart`, `example/lib/src/feature/chat/widget/chat_viewer_stage.dart`, `example/lib/src/feature/media_viewer/data/chat_media_entries.dart`, `example/lib/src/feature/chat/data/chat_message_search.dart`; the media host the bodies take stays in `example/lib/src/feature/message/model/message_media_binding.dart` |
 | Showcase conversation (`--dart-define=CHAT_SOURCE=showcase`) | `example/lib/src/backend/fake/fixtures/showcase_bodies.dart` |
