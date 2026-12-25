@@ -35,7 +35,7 @@ void main() {
 
   late Directory directory;
   late Transfers transfers;
-  late DemoOutbox demo;
+  late AppOutbox demo;
   late _Backend server;
 
   Future<void> open({required bool online}) async {
@@ -48,7 +48,7 @@ void main() {
       transports: [FakeUploadTransport()],
       online: online,
     );
-    demo = DemoOutbox(
+    demo = AppOutbox(
       transfers: OutboxTransfers.of(transfers),
       session: const AccountSession$Fake(),
       messages: AccountMessages$Supabase(
@@ -70,7 +70,7 @@ void main() {
     directory.deleteSync(recursive: true);
   });
 
-  Future<DemoOutboxChat> bind({CapabilityDeniedHandler? onDenied}) async {
+  Future<OutboxChat> bind({CapabilityDeniedHandler? onDenied}) async {
     final source = BackendChatDataSource(
       client: server.transport.client,
       chatId: 1,
@@ -106,7 +106,7 @@ void main() {
 
     for (final message in sent) {
       expect(statusOf(message), isNot(isA<OutgoingStatus$Failed>()));
-      expect(bound.deliveryOf(message.position), DemoDelivery.sending);
+      expect(bound.deliveryOf(message.position), DeliveryGlyph.sending);
     }
     expect(server.stored, isEmpty);
 
@@ -125,7 +125,7 @@ void main() {
       final row = bound.source!.getMessage(newest + 1 + index);
       expect(row, isA<UserChatMessage>());
       expect((row! as UserChatMessage).content, text);
-      expect(bound.deliveryOf(row.id), isNot(DemoDelivery.sending));
+      expect(bound.deliveryOf(row.id), isNot(DeliveryGlyph.sending));
     }
   });
 
@@ -235,7 +235,7 @@ void main() {
       engine.dispose();
     });
 
-    Future<({DemoOutboxChat bound, List<String> heard})> follow() async {
+    Future<({OutboxChat bound, List<String> heard})> follow() async {
       final bound = await bind();
       final heard = <String>[];
       bound.readElsewhere.addListener(() => heard.add('read elsewhere'));

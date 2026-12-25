@@ -25,7 +25,7 @@ import 'package:mpx/mpx.dart' show NetworkClass;
 /// debug panel cuts it with.
 typedef AccountConnection = ({
   DemoConnection connection,
-  DemoNetworkCut networkCut,
+  NetworkCut networkCut,
   foundation.ValueNotifier<bool> serverSilent,
 });
 
@@ -44,7 +44,7 @@ abstract final class AccountComposition {
     required foundation.ValueListenable<NetworkClass> network,
     required bool synced,
   }) {
-    final networkCut = teardowns.own(DemoNetworkCut(), (cut) => cut.dispose());
+    final networkCut = teardowns.own(NetworkCut(), (cut) => cut.dispose());
     final serverSilent = teardowns.own(
       foundation.ValueNotifier<bool>(false),
       (silent) => silent.dispose(),
@@ -95,7 +95,7 @@ abstract final class AccountComposition {
     required ChatDraftStore drafts,
     required foundation.ValueListenable<LastSeenPrivacy> lastSeen,
     required DemoConnection connection,
-    required DemoOutbox outbox,
+    required AppOutbox outbox,
     required foundation.ValueListenable<NetworkClass> network,
     required bool withPresence,
   }) async {
@@ -177,7 +177,7 @@ abstract final class AccountComposition {
     required TeardownStack teardowns,
     required AccountBackend backend,
     required AccountSync sync,
-    required DemoOutbox outbox,
+    required AppOutbox outbox,
     required UserId self,
   }) {
     final platform = AppPlatformPolicy.current();

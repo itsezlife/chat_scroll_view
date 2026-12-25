@@ -24,11 +24,11 @@ enum OutboxDebugOp implements DiagnosticOp {
 /// its snapshot in a test without running real jobs.
 abstract interface class TransferDebugHooks {
   /// The hooks over [transfers]: [cut] is the switch the engine's
-  /// connectivity and requests read (see [DemoTransfers.followNetwork]),
+  /// connectivity and requests read (see [AppTransfers.followNetwork]),
   /// and [transport] the in-process transport, failed while cut.
   factory TransferDebugHooks.engine(
     Transfers transfers, {
-    required DemoNetworkCut cut,
+    required NetworkCut cut,
     DemoUploadTransport? transport,
   }) = _EngineDebugHooks;
 
@@ -47,7 +47,7 @@ final class _EngineDebugHooks implements TransferDebugHooks {
   _EngineDebugHooks(this._transfers, {required this.cut, this.transport});
 
   final Transfers _transfers;
-  final DemoNetworkCut cut;
+  final NetworkCut cut;
   final DemoUploadTransport? transport;
 
   @override

@@ -157,7 +157,7 @@ final class DemoListShift extends ChangeNotifier
 /// The user's own row [messageId] of an [outbox] chat, appearing as its
 /// platform does when the outbox says it is fresh.
 ///
-/// It asks once, as it is first built (`DemoOutboxChat.appearanceAt`):
+/// It asks once, as it is first built (`OutboxChat.appearanceAt`):
 /// a slide starts from the row's first layout, so no frame shows the rows
 /// jump; a fade and scale of the bubble waits its delay by where the row
 /// ends; a flight (the media cells fly) or none leaves the row as it is.
@@ -173,7 +173,7 @@ class DemoOutgoingRowAppearance extends StatefulWidget {
   });
 
   /// The chat's outbox binding.
-  final DemoOutboxChat outbox;
+  final OutboxChat outbox;
 
   /// The row.
   final int messageId;
@@ -217,7 +217,7 @@ class _DemoOutgoingRowAppearanceState extends State<DemoOutgoingRowAppearance>
       widget.messageId,
       atBottom: scope.widget.atBottom(),
       reduceMotion: MediaQuery.maybeDisableAnimationsOf(context) ?? false,
-      policy: DemoOutgoingMotion.appearanceOf(context),
+      policy: OutgoingMotion.appearanceOf(context),
     );
     _appearance = appearance;
     switch (appearance) {

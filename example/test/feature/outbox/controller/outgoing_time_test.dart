@@ -29,7 +29,7 @@ void main() {
 
   late FakeOutboxTransfers transfers;
   late DemoChatServer server;
-  late DemoOutbox demo;
+  late AppOutbox demo;
   late GeneratedChatDataSource source;
   late DateTime device;
   late Duration elapsed;
@@ -43,7 +43,7 @@ void main() {
     elapsed += by;
   }
 
-  DemoOutbox outboxOver(FakeOutboxTransfers transfers, {OutgoingClock? of}) =>
+  AppOutbox outboxOver(FakeOutboxTransfers transfers, {OutgoingClock? of}) =>
       TestOutbox.over(
         transfers,
         server: server,
@@ -52,7 +52,7 @@ void main() {
         latency: AccountMessages$Fake.defaultLatency,
       );
 
-  Future<DemoOutboxChat> openChat() async {
+  Future<OutboxChat> openChat() async {
     final bound = demo.chat(chat);
     await bound.attach(source);
     return bound;

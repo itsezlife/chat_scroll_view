@@ -470,6 +470,7 @@ import 'feature/notifications/widget/notification_settings_section_test.dart'
     as notification_settings_section_test;
 import 'feature/notifications/widget/notification_suggestion_test.dart'
     as notification_suggestion_test;
+import 'feature/outbox/controller/action_log_test.dart' as action_log_test;
 import 'feature/outbox/controller/app_outbox_eviction_test.dart'
     as app_outbox_eviction_test;
 import 'feature/outbox/controller/app_outbox_sync_test.dart'
@@ -477,14 +478,7 @@ import 'feature/outbox/controller/app_outbox_sync_test.dart'
 import 'feature/outbox/controller/app_outbox_test.dart' as app_outbox_test;
 import 'feature/outbox/controller/backend_outbox_test.dart'
     as backend_outbox_test;
-import 'feature/outbox/controller/action_log_test.dart'
-    as action_log_test;
-import 'feature/outbox/controller/held_answer_test.dart'
-    as held_answer_test;
-import 'feature/outbox/controller/outgoing_time_test.dart'
-    as outgoing_time_test;
-import 'feature/outbox/controller/pending_edits_test.dart'
-    as pending_edits_test;
+import 'feature/outbox/controller/held_answer_test.dart' as held_answer_test;
 import 'feature/outbox/controller/library_upload_reuse_test.dart'
     as library_upload_reuse_test;
 import 'feature/outbox/controller/media_send_test.dart' as media_send_test;
@@ -492,11 +486,14 @@ import 'feature/outbox/controller/outbox_restart_test.dart'
     as outbox_restart_test;
 import 'feature/outbox/controller/outgoing_picture_test.dart'
     as outgoing_picture_test;
+import 'feature/outbox/controller/outgoing_time_test.dart'
+    as outgoing_time_test;
+import 'feature/outbox/controller/pending_edits_test.dart'
+    as pending_edits_test;
 import 'feature/outbox/controller/send_order_test.dart' as send_order_test;
-import 'feature/outbox/data/outgoing_media_test.dart'
-    as outgoing_media_test;
 import 'feature/outbox/data/app_transfers_test.dart' as app_transfers_test;
 import 'feature/outbox/data/local_id_store_test.dart' as local_id_store_test;
+import 'feature/outbox/data/outgoing_media_test.dart' as outgoing_media_test;
 import 'feature/outbox/model/message_delivery_test.dart'
     as message_delivery_test;
 import 'feature/outbox/model/outgoing_payload_test.dart'
@@ -866,10 +863,7 @@ void main() {
     local_id_store_test.main,
   );
   group('feature/outbox/controller/app_outbox_test.dart', app_outbox_test.main);
-  group(
-    'feature/outbox/controller/action_log_test.dart',
-    action_log_test.main,
-  );
+  group('feature/outbox/controller/action_log_test.dart', action_log_test.main);
   group(
     'feature/outbox/controller/pending_edits_test.dart',
     pending_edits_test.main,
@@ -894,10 +888,7 @@ void main() {
     'feature/outbox/controller/held_answer_test.dart',
     held_answer_test.main,
   );
-  group(
-    'feature/outbox/data/app_transfers_test.dart',
-    app_transfers_test.main,
-  );
+  group('feature/outbox/data/app_transfers_test.dart', app_transfers_test.main);
   group(
     'feature/message/widget/failed_badge_style_test.dart',
     failed_badge_style_test.main,

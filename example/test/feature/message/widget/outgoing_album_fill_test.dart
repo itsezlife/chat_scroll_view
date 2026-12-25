@@ -3,8 +3,8 @@
 /// slots tile the media, so no bubble colour shows between or beside them.
 ///
 /// **Seam:** `DemoMessageBubble` rows of a mounted `ChatScrollView` over a
-/// chat bound to a `DemoOutbox` whose items are routed by the app's
-/// `DemoOutgoingMedia`, drawn by an `AssetPipeline` with the real image
+/// chat bound to a `AppOutbox` whose items are routed by the app's
+/// `OutgoingMedia`, drawn by an `AssetPipeline` with the real image
 /// codec; the pictures are read where the cells paint them.
 library;
 
@@ -127,7 +127,7 @@ void main() {
           },
         );
         late final AssetPipeline known;
-        final media = DemoOutgoingMedia(
+        final media = OutgoingMedia(
           know: (descriptor) => known.know(descriptor),
         );
         final pipeline = known = AssetPipeline(

@@ -6,7 +6,7 @@
 /// outbox is asked once per row, and the row is entering while it moves.
 ///
 /// **Seam:** `DemoMessageBubble` rows of a mounted `ChatScrollView` under a
-/// `DemoRowAppearanceScope`, over a chat bound to a `DemoOutbox` (fake
+/// `DemoRowAppearanceScope`, over a chat bound to a `AppOutbox` (fake
 /// transfers, the fake server); observed through rows' rects (their paint
 /// transform), the bubble's opacity, `DemoRowEntering` and
 /// `RecordingDiagnostics`.
@@ -44,9 +44,9 @@ void main() {
   const history = 30;
   const me = 'Hixie';
 
-  late DemoOutbox demo;
+  late AppOutbox demo;
   late GeneratedChatDataSource source;
-  late DemoOutboxChat bound;
+  late OutboxChat bound;
   late ChatScrollController controller;
 
   Future<void> pump(
@@ -315,7 +315,7 @@ void main() {
         matching: find.byType(DemoMessageMeta),
       ),
     );
-    expect(meta.delivery, DemoDelivery.sent);
+    expect(meta.delivery, DeliveryGlyph.sent);
     expect(meta.motion?.transition, isNull);
     await drain(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));

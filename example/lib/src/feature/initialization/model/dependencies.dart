@@ -330,8 +330,8 @@ class Dependencies {
   // --- Outgoing messages and saves ---
 
   /// The outgoing messages of every chat: the outbox and each
-  /// chat's binding (`DemoOutbox.chat`).
-  late final DemoOutbox outbox;
+  /// chat's binding (`AppOutbox.chat`).
+  late final AppOutbox outbox;
 
   /// The app's connection status (waiting for network, connecting,
   /// updating, online) and what the headers show of it.

@@ -28,8 +28,8 @@ void main() {
 
   late RecordingDiagnostics diagnostics;
   late DemoChatServer server;
-  late DemoOutbox demo;
-  late DemoOutboxChat bound;
+  late AppOutbox demo;
+  late OutboxChat bound;
   late _FakeEngine engine;
   late int exits;
   late OutboxDebugActions actions;

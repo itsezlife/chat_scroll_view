@@ -2,7 +2,7 @@
 /// Cancel sending (with Copy above it when the message has text), and the
 /// choice drops that one item while the rest send.
 ///
-/// **Seam:** a presented [MessageMenu] over a chat bound to a `DemoOutbox`
+/// **Seam:** a presented [MessageMenu] over a chat bound to a `AppOutbox`
 /// (fake transfers, the fake server), wired as the chat screen wires it
 /// (`isSending`, `onCancelSending`), opened from the options part of an
 /// item (`MediaHitPart` with `MediaPart.options`); observed through the
@@ -39,9 +39,9 @@ void main() {
   const chat = ChatId('c1');
 
   late FakeOutboxTransfers transfers;
-  late DemoOutbox demo;
+  late AppOutbox demo;
   late GeneratedChatDataSource source;
-  late DemoOutboxChat bound;
+  late OutboxChat bound;
   late MessageMenu menu;
 
   List<MediaItem> mediaOf(int id) => switch (source.getMessage(id)) {

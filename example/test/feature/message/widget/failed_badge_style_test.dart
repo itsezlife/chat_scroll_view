@@ -5,7 +5,7 @@
 /// circle sits beside the time.
 ///
 /// **Seam:** `DemoErrorBadgeStyle` (the presets and the per-platform
-/// choice) and a failed `DemoMessageBubble` bound to a `DemoOutbox` (fake
+/// choice) and a failed `DemoMessageBubble` bound to a `AppOutbox` (fake
 /// transfers, a rejecting fake server), observed through the widget tree.
 library;
 

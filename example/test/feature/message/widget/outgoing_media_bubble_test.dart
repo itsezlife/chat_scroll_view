@@ -5,7 +5,7 @@
 /// item dropped by its cross leaves the bubble.
 ///
 /// **Seam:** `DemoMessageBubble` rows of a mounted `ChatScrollView` over a
-/// chat bound to a `DemoOutbox` (fake transfers, the fake server), with a
+/// chat bound to a `AppOutbox` (fake transfers, the fake server), with a
 /// body host carrying a `ChatMediaHost`; observed through the widget tree
 /// and the selection facade's hit resolution.
 library;
@@ -54,9 +54,9 @@ void main() {
   late MessageMediaState state;
   late FakeOutboxTransfers transfers;
   late DemoChatServer server;
-  late DemoOutbox demo;
+  late AppOutbox demo;
   late GeneratedChatDataSource source;
-  late DemoOutboxChat bound;
+  late OutboxChat bound;
   late ChatSelectionController selection;
   late FakeTrackedTransfers tracked;
   late FakeAssetProducer producer;
@@ -207,7 +207,7 @@ void main() {
             ),
           )
           .delivery,
-      DemoDelivery.sending,
+      DeliveryGlyph.sending,
     );
   });
 
@@ -244,7 +244,7 @@ void main() {
     expect(
       onBadge,
       isA<ChatInlineHit$BodyPart>()
-          .having((h) => h.partId, 'part', isA<DemoErrorBadgePart>())
+          .having((h) => h.partId, 'part', isA<FailedBadgePart>())
           .having((h) => h.role, 'role', ChatBodyPartRole.menu),
     );
     final onCell = selection.resolveInlineHit(
@@ -293,7 +293,7 @@ void main() {
       expect(
         selection.resolveInlineHit(sent.id, drawn.center),
         isA<ChatInlineHit$BodyPart>()
-            .having((h) => h.partId, 'part', isA<DemoErrorBadgePart>())
+            .having((h) => h.partId, 'part', isA<FailedBadgePart>())
             .having((h) => h.role, 'role', ChatBodyPartRole.menu),
       );
     },

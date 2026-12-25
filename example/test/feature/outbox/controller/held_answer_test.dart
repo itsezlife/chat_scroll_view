@@ -31,7 +31,7 @@ void main() {
   late UploadsHarness harness;
   late FakeTransferEnvelope envelope;
   late DemoChatServer server;
-  late DemoOutbox demo;
+  late AppOutbox demo;
   late ValueNotifier<bool> cut;
 
   setUp(() async {
@@ -61,7 +61,7 @@ void main() {
 
   late GeneratedChatDataSource source;
 
-  Future<DemoOutboxChat> openChat() async {
+  Future<OutboxChat> openChat() async {
     final bound = demo.chat(chat);
     source = GeneratedChatDataSource(messageCount: 20);
     await bound.attach(source);

@@ -57,7 +57,7 @@ Widget buildDemoMessage(
   required bool isOutgoing,
   ChatSelectionController? selection,
   ChatBodyHost? host,
-  DemoOutboxChat? outbox,
+  OutboxChat? outbox,
   void Function(String sender)? onAvatarTap,
   void Function(String sender)? onSenderTap,
 }) {
@@ -135,9 +135,9 @@ class DemoMessageBubble extends StatelessWidget {
   });
 
   /// The chat's outbox binding, which says what the time pill of the
-  /// user's own message shows ([DemoOutboxChat.deliveryOf]); without one an
+  /// user's own message shows ([OutboxChat.deliveryOf]); without one an
   /// own message shows two checks.
-  final DemoOutboxChat? outbox;
+  final OutboxChat? outbox;
 
   /// Message to display.
   final IChatMessage message;
@@ -185,10 +185,10 @@ class DemoMessageBubble extends StatelessWidget {
         ),
       );
     }
-    return _build(context, isOutgoing ? DemoDelivery.read : null);
+    return _build(context, isOutgoing ? DeliveryGlyph.read : null);
   }
 
-  Widget _build(BuildContext context, DemoDelivery? delivery) {
+  Widget _build(BuildContext context, DeliveryGlyph? delivery) {
     final host = this.host;
     // Only a message whose text is emoji-only follows the setting, live.
     if (host != null && selection != null && message.emojiOnly != null) {
@@ -226,7 +226,7 @@ class DemoMessageBubble extends StatelessWidget {
     BuildContext context, {
     EmojiOnly? emojiOnly,
     bool hovered = false,
-    DemoDelivery? delivery,
+    DeliveryGlyph? delivery,
   }) {
     final content = message.text ?? context.l10n.messageNumber(message.id);
     // Prefer the host pre-parsed AST — parsing belongs at ingest, not mount.
@@ -270,10 +270,10 @@ class DemoMessageBubble extends StatelessWidget {
         hovered: hovered,
         // The same mark as a bubble's, drawn on the pill.
         sendState: switch (delivery) {
-          DemoDelivery.sending => EmojiSendState.sending,
-          DemoDelivery.sent => EmojiSendState.sent,
-          DemoDelivery.read => EmojiSendState.read,
-          DemoDelivery.notSent => EmojiSendState.error,
+          DeliveryGlyph.sending => EmojiSendState.sending,
+          DeliveryGlyph.sent => EmojiSendState.sent,
+          DeliveryGlyph.read => EmojiSendState.read,
+          DeliveryGlyph.notSent => EmojiSendState.error,
           null => EmojiSendState.none,
         },
       ),
@@ -308,7 +308,7 @@ class DemoMessageBubble extends StatelessWidget {
     )) {
       (
         _Bubble(),
-        DemoDelivery.notSent,
+        DeliveryGlyph.notSent,
         final selection?,
         final onRetry?,
         DemoErrorBadgePlacement.besideBubble,
@@ -357,7 +357,7 @@ extension on DemoMessageBubble {
     required bool edited,
     required ChatMessageThemeData layout,
     required MessageTokens tokens,
-    required DemoDelivery? delivery,
+    required DeliveryGlyph? delivery,
     required DemoErrorBadgeStyle errorBadge,
   }) {
     final colors = tokens.bubble(outgoing: outgoing);
@@ -459,7 +459,7 @@ class _Bubble extends StatelessWidget {
 
   /// What the time pill shows for the user's own message; null for
   /// another's.
-  final DemoDelivery? delivery;
+  final DeliveryGlyph? delivery;
 
   /// Sends a failed message again: its error badge's retry action.
   final VoidCallback? onRetry;
@@ -631,7 +631,7 @@ class _Bubble extends StatelessWidget {
         bodyScaler: bodyScaler,
         child: switch ((delivery, selection, onRetry, errorBadge.placement)) {
           (
-            DemoDelivery.notSent,
+            DeliveryGlyph.notSent,
             final selection?,
             final onRetry?,
             DemoErrorBadgePlacement.time,

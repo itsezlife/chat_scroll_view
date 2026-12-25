@@ -31,7 +31,7 @@ void main() {
   late FakeUploadTransport transport;
   late Transfers transfers;
   late DemoChatServer server;
-  late DemoOutbox demo;
+  late AppOutbox demo;
 
   setUp(() async {
     directory = Directory.systemTemp.createTempSync('send_order_');
@@ -71,7 +71,7 @@ void main() {
     fail('$what did not happen');
   }
 
-  OutgoingMessage sendPhoto(DemoOutboxChat bound) {
+  OutgoingMessage sendPhoto(OutboxChat bound) {
     final file = File('${directory.path}/photo.jpg')
       ..writeAsStringSync('0123456789ab');
     return bound
@@ -106,8 +106,8 @@ void main() {
         'the later send',
       );
       expect(statusOf(photo), const OutgoingStatus.uploading());
-      expect(bound.deliveryOf(photo.position), DemoDelivery.sending);
-      expect(bound.deliveryOf(later.position), DemoDelivery.sent);
+      expect(bound.deliveryOf(photo.position), DeliveryGlyph.sending);
+      expect(bound.deliveryOf(later.position), DeliveryGlyph.sent);
       expect(
         [for (final m in server.history(chat)) m.clientMessageId],
         ['${later.clientMessageId}'],
@@ -129,8 +129,8 @@ void main() {
       // Its row stays where the user sent it: above the later message.
       expect(photo.position, history);
       expect(later.position, history + 1);
-      expect(bound.deliveryOf(history), DemoDelivery.sent);
-      expect(bound.deliveryOf(history + 1), DemoDelivery.sent);
+      expect(bound.deliveryOf(history), DeliveryGlyph.sent);
+      expect(bound.deliveryOf(history + 1), DeliveryGlyph.sent);
     });
   }
 }

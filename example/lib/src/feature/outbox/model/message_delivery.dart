@@ -10,7 +10,7 @@ import 'package:flutter/gestures.dart' show PointerDeviceKind;
 /// The outbox says how far a message on its way got; once the server has
 /// it, only the server knows whether a peer read it, so [read] is the
 /// server's message status and never the outbox's.
-enum DemoDelivery {
+enum DeliveryGlyph {
   /// Preparing, uploading or publishing: a clock.
   sending,
 
@@ -25,7 +25,7 @@ enum DemoDelivery {
   notSent;
 
   /// The glyph of [mark]; null for [DeliveryMark.none], which shows none.
-  static DemoDelivery? of(DeliveryMark mark) => switch (mark) {
+  static DeliveryGlyph? of(DeliveryMark mark) => switch (mark) {
     DeliveryMark.none => null,
     DeliveryMark.clock => sending,
     DeliveryMark.sent => sent,
@@ -49,10 +49,10 @@ enum DemoDelivery {
 /// [pointerKind] is the kind of the press that found the part, for the
 /// `badgeMenuOpened` event.
 @immutable
-final class DemoErrorBadgePart {
+final class FailedBadgePart {
   /// The badge of the message [messageId], found by a press of
   /// [pointerKind].
-  const DemoErrorBadgePart(this.messageId, {required this.pointerKind});
+  const FailedBadgePart(this.messageId, {required this.pointerKind});
 
   /// The message whose badge it is.
   final int messageId;
@@ -62,7 +62,7 @@ final class DemoErrorBadgePart {
 
   @override
   bool operator ==(Object other) =>
-      other is DemoErrorBadgePart &&
+      other is FailedBadgePart &&
       other.messageId == messageId &&
       other.pointerKind == pointerKind;
 
@@ -72,7 +72,7 @@ final class DemoErrorBadgePart {
 
 /// The operation of the `outbox` diagnostics events the demo's outgoing
 /// bubbles emit.
-enum DemoOutgoingOp implements DiagnosticOp {
+enum OutgoingRowOp implements DiagnosticOp {
   /// The error badge of a failed message opened its menu (debug): `pointer`
   /// is the press's kind (`touch`, `mouse`, …), with the chat, the client
   /// message id and the row's scroll id.

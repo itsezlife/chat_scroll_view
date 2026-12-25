@@ -33,9 +33,9 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 /// it never gives the original of an item that goes out re-encoded. An
 /// item whose job ends its preparation with no file (a reuse of an earlier
 /// upload, a failure, a cancel) answers nothing.
-final class DemoSentFiles implements LocalContentSource {
+final class SentFiles implements LocalContentSource {
   /// The sent files, kept in [store].
-  DemoSentFiles(this._store);
+  SentFiles(this._store);
 
   final KeyValueStore _store;
 

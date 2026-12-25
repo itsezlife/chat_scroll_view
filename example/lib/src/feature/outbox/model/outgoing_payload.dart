@@ -16,16 +16,16 @@ import 'package:mpx_core/mpx_core.dart';
 ///
 /// Typed through and through: the wire form of the link preview fields
 /// (`LinkPreviewWire`'s) is the codec's and the boundaries' ([extras],
-/// [DemoOutgoingPayload.fromWire]), never a map held here.
+/// [OutgoingPayload.fromWire]), never a map held here.
 ///
 /// A media send's body is its caption; [items] say what each item is, so
 /// the row shows it as media before the server has it, after a restart
 /// too. The items' bytes are the job's.
 @immutable
-final class DemoOutgoingPayload {
+final class OutgoingPayload {
   /// A payload of [body] from [sender], with its [linkPreview],
   /// [invertMedia] and [items], stamped [sentAt].
-  const DemoOutgoingPayload({
+  const OutgoingPayload({
     required this.sender,
     required this.body,
     this.linkPreview,
@@ -38,13 +38,13 @@ final class DemoOutgoingPayload {
   /// ([extras], a message map in `LinkPreviewWire`'s form), as the chat's
   /// screen and the server hand them; other keys of the map are not the
   /// payload's.
-  factory DemoOutgoingPayload.fromWire({
+  factory OutgoingPayload.fromWire({
     required String sender,
     required String body,
     Map<String, Object?> extras = const {},
-    List<DemoOutgoingItem> items = const [],
+    List<OutgoingMediaItem> items = const [],
     DateTime? sentAt,
-  }) => DemoOutgoingPayload(
+  }) => OutgoingPayload(
     sender: sender,
     body: body,
     linkPreview: LinkPreviewWire.readLinkPreview(extras),
@@ -78,7 +78,7 @@ final class DemoOutgoingPayload {
   }
 
   /// What each media item of the message is, in the send's order.
-  final List<DemoOutgoingItem> items;
+  final List<OutgoingMediaItem> items;
 
   /// The time the row shows until the server stores the message: the
   /// server's clock as the device reckoned it at the send
@@ -89,7 +89,7 @@ final class DemoOutgoingPayload {
 
   /// This payload with [body] in place of its own: an edit made before the
   /// message went to the server, which its send carries.
-  DemoOutgoingPayload withBody(String body) => DemoOutgoingPayload(
+  OutgoingPayload withBody(String body) => OutgoingPayload(
     sender: sender,
     body: body,
     linkPreview: linkPreview,
@@ -99,19 +99,18 @@ final class DemoOutgoingPayload {
   );
 
   /// This payload with [items] in place of its own.
-  DemoOutgoingPayload withItems(List<DemoOutgoingItem> items) =>
-      DemoOutgoingPayload(
-        sender: sender,
-        body: body,
-        linkPreview: linkPreview,
-        invertMedia: invertMedia,
-        items: items,
-        sentAt: sentAt,
-      );
+  OutgoingPayload withItems(List<OutgoingMediaItem> items) => OutgoingPayload(
+    sender: sender,
+    body: body,
+    linkPreview: linkPreview,
+    invertMedia: invertMedia,
+    items: items,
+    sentAt: sentAt,
+  );
 
   @override
   bool operator ==(Object other) =>
-      other is DemoOutgoingPayload &&
+      other is OutgoingPayload &&
       other.sender == sender &&
       other.body == body &&
       other.linkPreview == linkPreview &&
@@ -132,18 +131,18 @@ final class DemoOutgoingPayload {
   // The body is user content: it stays out of logs.
   @override
   String toString() =>
-      'DemoOutgoingPayload(${body.length} chars, '
+      'OutgoingPayload(${body.length} chars, '
       'link preview ${linkPreview != null}, ${items.length} items)';
 }
 
 /// What one media item of an outgoing message is, as the picker knew it:
 /// enough for the row to show it as media until the server has it.
 @immutable
-final class DemoOutgoingItem {
+final class OutgoingMediaItem {
   /// The item cached and uploaded under [mediaKey] (a key
-  /// [DemoOutgoingMedia.mint] gave), shown as [kind], its picture from
+  /// [OutgoingMedia.mint] gave), shown as [kind], its picture from
   /// [source].
-  const DemoOutgoingItem({
+  const OutgoingMediaItem({
     required this.mediaKey,
     required this.kind,
     this.width,
@@ -179,7 +178,7 @@ final class DemoOutgoingItem {
 
   /// Where the item's picture comes from; null where nothing on the device
   /// holds it (a web blob).
-  final DemoOutgoingSource? source;
+  final OutgoingSource? source;
 
   /// What the item's content is as a picture when [kind] does not say it: a
   /// photo or video sent as a file is a file row whose square draws its
@@ -195,7 +194,7 @@ final class DemoOutgoingItem {
   final Uint8List? preview;
 
   /// This item with [preview] as its small preview (none for null).
-  DemoOutgoingItem withPreview(Uint8List? preview) => DemoOutgoingItem(
+  OutgoingMediaItem withPreview(Uint8List? preview) => OutgoingMediaItem(
     mediaKey: mediaKey,
     kind: kind,
     width: width,
@@ -218,7 +217,7 @@ final class DemoOutgoingItem {
   /// What the item is under its own key, as the app's asset pipeline must
   /// know it: no resolver describes an outgoing key, so without it the
   /// cell's picture fails before any fetch. Null for a key with no content
-  /// key (never one [DemoOutgoingMedia.mint] gives).
+  /// key (never one [OutgoingMedia.mint] gives).
   MediaDescriptor? get mediaDescriptor => switch (mediaKey.contentKey) {
     final key? => _describedAs(key).mediaDescriptor,
     null => null,
@@ -253,7 +252,7 @@ final class DemoOutgoingItem {
     // leave empty in place of its icon.
     thumbnail: switch ((source, _mediaForm)) {
       (null, _) || (_, MediaForm.unknown) => null,
-      _ => const ThumbnailRef(DemoOutgoingMedia.thumbnailRef),
+      _ => const ThumbnailRef(OutgoingMedia.thumbnailRef),
     },
     preview: switch (preview) {
       final bytes? => ContentPreview.raster(bytes),
@@ -263,7 +262,7 @@ final class DemoOutgoingItem {
 
   @override
   bool operator ==(Object other) =>
-      other is DemoOutgoingItem &&
+      other is OutgoingMediaItem &&
       other.mediaKey == mediaKey &&
       other.kind == kind &&
       other.width == width &&
@@ -296,10 +295,10 @@ final class DemoOutgoingItem {
   };
 
   @override
-  String toString() => 'DemoOutgoingItem(${mediaKey.encoded}, ${kind.value})';
+  String toString() => 'OutgoingMediaItem(${mediaKey.encoded}, ${kind.value})';
 }
 
-/// [DemoOutgoingPayload] to the bytes a publish job journals, and back.
+/// [OutgoingPayload] to the bytes a publish job journals, and back.
 ///
 /// ## Format
 ///
@@ -308,31 +307,31 @@ final class DemoOutgoingItem {
 /// | Key | Value |
 /// |---|---|
 /// | `v` | the format version, `1` |
-/// | `sender` | [DemoOutgoingPayload.sender], a string |
-/// | `body` | [DemoOutgoingPayload.body], a string |
-/// | `extras` | [DemoOutgoingPayload.linkPreview] and [DemoOutgoingPayload.invertMedia] in `LinkPreviewWire`'s form, an object; left out when both say nothing |
-/// | `items` | [DemoOutgoingPayload.items], a list of objects; left out when empty, and read as none when absent |
-/// | `at` | [DemoOutgoingPayload.sentAt], microseconds since the epoch, UTC; left out when null, and read as null when absent |
+/// | `sender` | [OutgoingPayload.sender], a string |
+/// | `body` | [OutgoingPayload.body], a string |
+/// | `extras` | [OutgoingPayload.linkPreview] and [OutgoingPayload.invertMedia] in `LinkPreviewWire`'s form, an object; left out when both say nothing |
+/// | `items` | [OutgoingPayload.items], a list of objects; left out when empty, and read as none when absent |
+/// | `at` | [OutgoingPayload.sentAt], microseconds since the epoch, UTC; left out when null, and read as null when absent |
 ///
-/// Each item is an object as [DemoOutgoingItemCodec] writes it.
+/// Each item is an object as [OutgoingMediaItemCodec] writes it.
 ///
 /// The bytes outlive the app (the transfer journal keeps them across a
 /// restart), so a decode of another version, of a value of the wrong type
 /// or of a missing field throws a [FormatException] naming it: the outbox
 /// then reads the message as undecodable.
-final class DemoOutgoingPayloadCodec
-    extends OutgoingPayloadCodec<DemoOutgoingPayload> {
+final class OutgoingPayloadCodec$Json
+    extends OutgoingPayloadCodec<OutgoingPayload> {
   /// The codec.
-  const DemoOutgoingPayloadCodec();
+  const OutgoingPayloadCodec$Json();
 
   /// The version every payload written carries.
   static const int version = 1;
 
   @override
-  Converter<DemoOutgoingPayload, Uint8List> get encoder => const _Encoder();
+  Converter<OutgoingPayload, Uint8List> get encoder => const _Encoder();
 
   @override
-  Converter<Uint8List, DemoOutgoingPayload> get decoder => const _Decoder();
+  Converter<Uint8List, OutgoingPayload> get decoder => const _Decoder();
 }
 
 abstract final class _Key {
@@ -344,13 +343,13 @@ abstract final class _Key {
   static const String sentAt = 'at';
 }
 
-final class _Encoder extends Converter<DemoOutgoingPayload, Uint8List> {
+final class _Encoder extends Converter<OutgoingPayload, Uint8List> {
   const _Encoder();
 
   @override
-  Uint8List convert(DemoOutgoingPayload input) => utf8.encode(
+  Uint8List convert(OutgoingPayload input) => utf8.encode(
     jsonEncode({
-      _Key.version: DemoOutgoingPayloadCodec.version,
+      _Key.version: OutgoingPayloadCodec$Json.version,
       _Key.sender: input.sender,
       _Key.body: input.body,
       if (input.extras case final extras when extras.isNotEmpty)
@@ -358,7 +357,7 @@ final class _Encoder extends Converter<DemoOutgoingPayload, Uint8List> {
       if (input.items.isNotEmpty)
         _Key.items: [
           for (final item in input.items)
-            const DemoOutgoingItemCodec().encode(item),
+            const OutgoingMediaItemCodec().encode(item),
         ],
       if (input.sentAt case final at?)
         _Key.sentAt: at.toUtc().microsecondsSinceEpoch,
@@ -366,21 +365,21 @@ final class _Encoder extends Converter<DemoOutgoingPayload, Uint8List> {
   );
 }
 
-final class _Decoder extends Converter<Uint8List, DemoOutgoingPayload> {
+final class _Decoder extends Converter<Uint8List, OutgoingPayload> {
   const _Decoder();
 
   @override
-  DemoOutgoingPayload convert(Uint8List input) {
+  OutgoingPayload convert(Uint8List input) {
     final map = switch (jsonDecode(utf8.decode(input))) {
       final Map<String, Object?> map => map,
       _ => throw const FormatException('A payload is a JSON object'),
     };
-    if (map[_Key.version] != DemoOutgoingPayloadCodec.version) {
+    if (map[_Key.version] != OutgoingPayloadCodec$Json.version) {
       throw FormatException(
         'Unknown payload version "${_Key.version}": ${map[_Key.version]}',
       );
     }
-    return DemoOutgoingPayload.fromWire(
+    return OutgoingPayload.fromWire(
       sender: _string(map, _Key.sender),
       body: _string(map, _Key.body),
       extras: switch (map[_Key.extras]) {
@@ -413,13 +412,13 @@ final class _Decoder extends Converter<Uint8List, DemoOutgoingPayload> {
   }
 
   // An item's own error names its index in the list.
-  static DemoOutgoingItem _item(Object? value, int index) {
+  static OutgoingMediaItem _item(Object? value, int index) {
     final map = switch (value) {
       final Map<String, Object?> map => map,
       _ => throw FormatException('Payload item $index is not an object'),
     };
     try {
-      return const DemoOutgoingItemCodec().decode(map);
+      return const OutgoingMediaItemCodec().decode(map);
     } on FormatException catch (error) {
       throw FormatException('Payload item $index: ${error.message}');
     }
@@ -433,37 +432,37 @@ final class _Decoder extends Converter<Uint8List, DemoOutgoingPayload> {
       };
 }
 
-/// [DemoOutgoingItem] to the JSON object a payload, and the demo server's
+/// [OutgoingMediaItem] to the JSON object a payload, and the demo server's
 /// copy of a sent message, keep it in, and back.
 ///
 /// ## Format
 ///
 /// | Key | Value |
 /// |---|---|
-/// | `key` | [DemoOutgoingItem.mediaKey]'s stable form, a string |
-/// | `kind` | [DemoOutgoingItem.kind]'s value, a string |
+/// | `key` | [OutgoingMediaItem.mediaKey]'s stable form, a string |
+/// | `kind` | [OutgoingMediaItem.kind]'s value, a string |
 /// | `w`, `h` | the pixel size, integers; each left out when unknown |
 /// | `bytes` | the byte size, an integer; left out when unknown |
 /// | `ms` | the duration in milliseconds, an integer; left out when unknown |
 /// | `name` | the file name, a string; left out when unknown |
-/// | `source` | [DemoOutgoingSource.encoded], a string; left out when none |
-/// | `form` | [DemoOutgoingItem.form]'s `MediaForm` name, a string; left out when none |
-/// | `preview` | [DemoOutgoingItem.preview], base64, a string; left out when none |
+/// | `source` | [OutgoingSource.encoded], a string; left out when none |
+/// | `form` | [OutgoingMediaItem.form]'s `MediaForm` name, a string; left out when none |
+/// | `preview` | [OutgoingMediaItem.preview], base64, a string; left out when none |
 ///
 /// A missing field, or a value of the wrong type, throws a
 /// [FormatException] naming the field. An item kept before `preview` was
 /// written reads as one without a preview.
-final class DemoOutgoingItemCodec
-    extends Codec<DemoOutgoingItem, Map<String, Object?>> {
+final class OutgoingMediaItemCodec
+    extends Codec<OutgoingMediaItem, Map<String, Object?>> {
   /// The codec.
-  const DemoOutgoingItemCodec();
+  const OutgoingMediaItemCodec();
 
   @override
-  Converter<DemoOutgoingItem, Map<String, Object?>> get encoder =>
+  Converter<OutgoingMediaItem, Map<String, Object?>> get encoder =>
       const _ItemEncoder();
 
   @override
-  Converter<Map<String, Object?>, DemoOutgoingItem> get decoder =>
+  Converter<Map<String, Object?>, OutgoingMediaItem> get decoder =>
       const _ItemDecoder();
 }
 
@@ -481,11 +480,11 @@ abstract final class _ItemKey {
 }
 
 final class _ItemEncoder
-    extends Converter<DemoOutgoingItem, Map<String, Object?>> {
+    extends Converter<OutgoingMediaItem, Map<String, Object?>> {
   const _ItemEncoder();
 
   @override
-  Map<String, Object?> convert(DemoOutgoingItem input) => {
+  Map<String, Object?> convert(OutgoingMediaItem input) => {
     _ItemKey.key: input.mediaKey.encoded,
     _ItemKey.kind: input.kind.value,
     _ItemKey.width: ?input.width,
@@ -500,11 +499,11 @@ final class _ItemEncoder
 }
 
 final class _ItemDecoder
-    extends Converter<Map<String, Object?>, DemoOutgoingItem> {
+    extends Converter<Map<String, Object?>, OutgoingMediaItem> {
   const _ItemDecoder();
 
   @override
-  DemoOutgoingItem convert(Map<String, Object?> input) {
+  OutgoingMediaItem convert(Map<String, Object?> input) {
     String text(String key) => switch (input[key]) {
       final String value => value,
       null => throw FormatException('Item has no "$key"'),
@@ -520,7 +519,7 @@ final class _ItemDecoder
       final String value => value,
       _ => throw FormatException('Item "$key" is not a string'),
     };
-    return DemoOutgoingItem(
+    return OutgoingMediaItem(
       mediaKey: _parsed(() => MediaKey.parse(text(_ItemKey.key)), _ItemKey.key),
       kind: MediaItemKind.fromValue(text(_ItemKey.kind)),
       width: integer(_ItemKey.width),
@@ -533,7 +532,7 @@ final class _ItemDecoder
       fileName: optionalText(_ItemKey.name),
       source: switch (optionalText(_ItemKey.source)) {
         final source? => _parsed(
-          () => DemoOutgoingSource.parse(source),
+          () => OutgoingSource.parse(source),
           _ItemKey.source,
         ),
         null => null,

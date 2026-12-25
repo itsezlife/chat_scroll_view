@@ -2,8 +2,8 @@
 /// attaches the item's key while its upload runs, and the app's asset
 /// pipeline (the outgoing route over the source's fetcher) must draw it.
 ///
-/// **Seam:** `DemoOutbox.chat(...).sendPlanned` with the app's
-/// `DemoOutgoingMedia`, an `AssetPipeline` over its route and the real
+/// **Seam:** `AppOutbox.chat(...).sendPlanned` with the app's
+/// `OutgoingMedia`, an `AssetPipeline` over its route and the real
 /// image codec, and a `ContentAssetScope` with tracked transfers that read
 /// the item's upload, attached as a cell's status control attaches.
 library;
@@ -49,16 +49,16 @@ final class _Library implements ContentFetcher {
 void main() {
   const chat = ChatId('c1');
 
-  late DemoOutgoingMedia media;
+  late OutgoingMedia media;
   late AssetPipeline pipeline;
   late FakeTrackedTransfers tracked;
   late ContentAssetScope scope;
-  late DemoOutbox demo;
+  late AppOutbox demo;
 
   setUp(() {
     final png = File('assets/static_stickers/sun.png').readAsBytesSync();
     late final AssetPipeline known;
-    media = DemoOutgoingMedia(
+    media = OutgoingMedia(
       know: (descriptor) => known.know(descriptor),
       warmPreview: (descriptor) => known.warmPreview(descriptor),
     );
@@ -190,12 +190,12 @@ void main() {
             bodies: [''],
           )
           .single!;
-      final outgoing = const DemoOutgoingPayloadCodec()
+      final outgoing = const OutgoingPayloadCodec$Json()
           .decode(message.payload)
           .items
           .single;
-      final stored = const DemoOutgoingItemCodec().decode(
-        const DemoOutgoingItemCodec().encode(outgoing),
+      final stored = const OutgoingMediaItemCodec().decode(
+        const OutgoingMediaItemCodec().encode(outgoing),
       );
       expect(stored.kind, MediaItemKind.file, reason: item.kind.name);
       expect(
@@ -224,13 +224,13 @@ void main() {
       );
 
   // The item as its row describes it once the server keeps the message.
-  DemoOutgoingItem stored(OutgoingMessage message) {
-    final outgoing = const DemoOutgoingPayloadCodec()
+  OutgoingMediaItem stored(OutgoingMessage message) {
+    final outgoing = const OutgoingPayloadCodec$Json()
         .decode(message.payload)
         .items
         .single;
-    return const DemoOutgoingItemCodec().decode(
-      const DemoOutgoingItemCodec().encode(outgoing),
+    return const OutgoingMediaItemCodec().decode(
+      const OutgoingMediaItemCodec().encode(outgoing),
     );
   }
 

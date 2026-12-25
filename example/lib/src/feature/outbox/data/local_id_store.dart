@@ -15,11 +15,11 @@ import 'package:content_model/content_model.dart';
 /// it had; without this map they would have nowhere to go, and the failed
 /// rows the outbox restores would take their places.
 ///
-/// One value per chat, under [namespace], written as [DemoLocalIdsCodec]
+/// One value per chat, under [namespace], written as [LocalIdsCodec]
 /// describes.
-final class DemoLocalIdStore {
+final class LocalIdStore {
   /// The ids kept in [store].
-  const DemoLocalIdStore(this._store);
+  const LocalIdStore(this._store);
 
   final KeyValueStore _store;
 
@@ -36,7 +36,7 @@ final class DemoLocalIdStore {
     final stored = await _store.read(namespace, _keyOf(chatId));
     if (stored == null || stored.version != version) return const {};
     try {
-      return const DemoLocalIdsCodec().decode(stored.value);
+      return const LocalIdsCodec().decode(stored.value);
     } on FormatException {
       return const {};
     }
@@ -46,7 +46,7 @@ final class DemoLocalIdStore {
   Future<void> write(ChatId chatId, Map<int, int> localIds) => _store.write(
     namespace,
     _keyOf(chatId),
-    StoredValue(const DemoLocalIdsCodec().encode(localIds), version: version),
+    StoredValue(const LocalIdsCodec().encode(localIds), version: version),
   );
 
   // A chat id may hold any character; a store key only letters, digits,
@@ -58,14 +58,14 @@ final class DemoLocalIdStore {
 }
 
 /// The device's row ids as the outbox's numbering keeps them, over the
-/// [DemoLocalIdStore].
+/// [LocalIdStore].
 ///
 /// Ticket 14 makes the store the seam's implementation itself.
 final class OutboxIdStore$Stored implements OutboxIdStore {
   /// The ids kept in [store].
   const OutboxIdStore$Stored(this._store);
 
-  final DemoLocalIdStore _store;
+  final LocalIdStore _store;
 
   @override
   Future<Map<int, int>> read(outbox.ChatId chatId) =>
@@ -76,7 +76,7 @@ final class OutboxIdStore$Stored implements OutboxIdStore {
       _store.write(ChatId.ofOutbox(chatId), localIds);
 }
 
-/// A chat's local ids by server id ↔ the text a [DemoLocalIdStore] keeps.
+/// A chat's local ids by server id ↔ the text a [LocalIdStore] keeps.
 ///
 /// ## Format
 ///
@@ -90,9 +90,9 @@ final class OutboxIdStore$Stored implements OutboxIdStore {
 ///
 /// Decoding throws a [FormatException] naming the field for text that is
 /// not that shape, or that gives a server id twice.
-final class DemoLocalIdsCodec extends Codec<Map<int, int>, String> {
+final class LocalIdsCodec extends Codec<Map<int, int>, String> {
   /// The codec.
-  const DemoLocalIdsCodec();
+  const LocalIdsCodec();
 
   @override
   Converter<Map<int, int>, String> get encoder => const _Encoder();

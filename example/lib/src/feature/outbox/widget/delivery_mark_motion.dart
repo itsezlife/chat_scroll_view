@@ -18,9 +18,9 @@ import 'package:flutter/widgets.dart';
 /// A null duration or period is no motion. The platform's reduce motion
 /// switch jumps every change to its end and stops the clock.
 @immutable
-final class DemoStatusMotionPolicy {
+final class DeliveryMarkMotionPolicy {
   /// A policy of the given values; every motion is off unless given.
-  const DemoStatusMotionPolicy({
+  const DeliveryMarkMotionPolicy({
     this.crossFade,
     this.crossFadeScaleFrom = 0.5,
     this.checkSlide,
@@ -32,7 +32,7 @@ final class DemoStatusMotionPolicy {
   });
 
   /// Android's values.
-  const DemoStatusMotionPolicy.android()
+  const DeliveryMarkMotionPolicy.android()
     : this(
         crossFade: const Duration(milliseconds: 150),
         checkSlide: const Duration(milliseconds: 220),
@@ -40,7 +40,7 @@ final class DemoStatusMotionPolicy {
       );
 
   /// iOS's values.
-  const DemoStatusMotionPolicy.ios()
+  const DeliveryMarkMotionPolicy.ios()
     : this(
         clockFramePeriod: const Duration(seconds: 6),
         clockHandPeriod: const Duration(seconds: 1),
@@ -48,7 +48,7 @@ final class DemoStatusMotionPolicy {
       );
 
   /// Desktop's: the glyph swaps.
-  const DemoStatusMotionPolicy.desktop() : this();
+  const DeliveryMarkMotionPolicy.desktop() : this();
 
   /// How long a glyph takes to cross-fade into the next; null swaps it.
   final Duration? crossFade;
@@ -81,7 +81,7 @@ final class DemoStatusMotionPolicy {
 
   @override
   bool operator ==(Object other) =>
-      other is DemoStatusMotionPolicy &&
+      other is DeliveryMarkMotionPolicy &&
       other.crossFade == crossFade &&
       other.crossFadeScaleFrom == crossFadeScaleFrom &&
       other.checkSlide == checkSlide &&
@@ -112,7 +112,7 @@ final class DemoStatusMotionPolicy {
 /// and its input as they are at [BuildContext], not from its system. A
 /// compact window used by touch moves as a phone (Android's values, no
 /// flight); any other window is still, as the desktop.
-abstract final class DemoOutgoingMotion {
+abstract final class OutgoingMotion {
   /// The row appearance of [platform] (the running app's unless given) at
   /// [context].
   static OutgoingAppearancePolicy appearanceOf(
@@ -132,20 +132,20 @@ abstract final class DemoOutgoingMotion {
 
   /// The status motion of [platform] (the running app's unless given) at
   /// [context].
-  static DemoStatusMotionPolicy statusOf(
+  static DeliveryMarkMotionPolicy statusOf(
     BuildContext context, {
     AppPlatformPolicy? platform,
   }) => switch (platform ?? AppPlatformPolicy.current()) {
     AppPlatformPolicy$Mobile(android: true) =>
-      const DemoStatusMotionPolicy.android(),
+      const DeliveryMarkMotionPolicy.android(),
     AppPlatformPolicy$Mobile(android: false) =>
-      const DemoStatusMotionPolicy.ios(),
+      const DeliveryMarkMotionPolicy.ios(),
     AppPlatformPolicy$Desktop(web: false) =>
-      const DemoStatusMotionPolicy.desktop(),
+      const DeliveryMarkMotionPolicy.desktop(),
     AppPlatformPolicy$Desktop(web: true) =>
       _compactTouch(context)
-          ? const DemoStatusMotionPolicy.android()
-          : const DemoStatusMotionPolicy.desktop(),
+          ? const DeliveryMarkMotionPolicy.android()
+          : const DeliveryMarkMotionPolicy.desktop(),
   };
 
   // The browser's window is a phone's: compact, and used by touch.
@@ -155,7 +155,7 @@ abstract final class DemoOutgoingMotion {
 }
 
 /// Which motion a status change runs.
-enum DemoStatusMotionKind {
+enum DeliveryMarkMotionKind {
   /// The glyph cross-fades into the next one, scaling.
   crossFade,
 
@@ -169,9 +169,9 @@ enum DemoStatusMotionKind {
 /// One status change in motion: from [from] to [to], [progress] of the way
 /// (0 to 1, linear in time; the painter applies the curve).
 @immutable
-final class DemoStatusTransition {
+final class DeliveryMarkTransition {
   /// A change of [kind] from [from] to [to], at [progress].
-  const DemoStatusTransition({
+  const DeliveryMarkTransition({
     required this.kind,
     required this.from,
     required this.to,
@@ -179,13 +179,13 @@ final class DemoStatusTransition {
   });
 
   /// The motion it runs.
-  final DemoStatusMotionKind kind;
+  final DeliveryMarkMotionKind kind;
 
   /// The status it leaves.
-  final DemoDelivery? from;
+  final DeliveryGlyph? from;
 
   /// The status it reaches.
-  final DemoDelivery? to;
+  final DeliveryGlyph? to;
 
   /// How far it got, linear in time.
   final double progress;
@@ -199,12 +199,12 @@ final class DemoStatusTransition {
 /// repaints, so a frame of motion lays nothing out and rebuilds nothing.
 /// The status itself comes from the outbox (`onStatusChanged`) and the
 /// server's read status, through the bubble's `deliveryChanges`.
-final class DemoStatusMotion extends ChangeNotifier {
+final class DeliveryMarkMotion extends ChangeNotifier {
   /// The motion of a pill that first shows [initial], ticking on [vsync].
-  DemoStatusMotion({
+  DeliveryMarkMotion({
     required TickerProvider vsync,
     required this.policy,
-    DemoDelivery? initial,
+    DeliveryGlyph? initial,
   }) : _$delivery = initial {
     _$change = AnimationController(vsync: vsync)
       ..addListener(notifyListeners)
@@ -213,19 +213,20 @@ final class DemoStatusMotion extends ChangeNotifier {
   }
 
   /// The platform's values.
-  final DemoStatusMotionPolicy policy;
+  final DeliveryMarkMotionPolicy policy;
 
   late final AnimationController _$change;
   late final AnimationController _$clock;
-  DemoDelivery? _$delivery;
-  ({DemoStatusMotionKind kind, DemoDelivery? from, DemoDelivery? to})? _$moving;
+  DeliveryGlyph? _$delivery;
+  ({DeliveryMarkMotionKind kind, DeliveryGlyph? from, DeliveryGlyph? to})?
+  _$moving;
 
   /// The status the pill shows.
-  DemoDelivery? get delivery => _$delivery;
+  DeliveryGlyph? get delivery => _$delivery;
 
   /// The change in motion, or null at rest.
-  DemoStatusTransition? get transition => switch (_$moving) {
-    (:final kind, :final from, :final to) => DemoStatusTransition(
+  DeliveryMarkTransition? get transition => switch (_$moving) {
+    (:final kind, :final from, :final to) => DeliveryMarkTransition(
       kind: kind,
       from: from,
       to: to,
@@ -253,7 +254,7 @@ final class DemoStatusMotion extends ChangeNotifier {
   /// motion, unless [reduceMotion]; a cross-fade is held back while the row
   /// is [entering] where the policy says so. The clock turns while sending.
   void follow(
-    DemoDelivery? to, {
+    DeliveryGlyph? to, {
     required bool entering,
     required bool reduceMotion,
   }) {
@@ -276,27 +277,27 @@ final class DemoStatusMotion extends ChangeNotifier {
       ..forward(from: 0);
   }
 
-  ({DemoStatusMotionKind kind, Duration duration})? _motionOf(
-    DemoDelivery? from,
-    DemoDelivery? to,
+  ({DeliveryMarkMotionKind kind, Duration duration})? _motionOf(
+    DeliveryGlyph? from,
+    DeliveryGlyph? to,
     bool entering,
   ) {
     if ((from, to, policy.checkSlide) case (
-      DemoDelivery.sent,
-      DemoDelivery.read,
+      DeliveryGlyph.sent,
+      DeliveryGlyph.read,
       final slide?,
     )) {
-      return (kind: DemoStatusMotionKind.checkSlide, duration: slide);
+      return (kind: DeliveryMarkMotionKind.checkSlide, duration: slide);
     }
     if ((to, policy.checkPop) case (
-      DemoDelivery.sent || DemoDelivery.read,
+      DeliveryGlyph.sent || DeliveryGlyph.read,
       final pop?,
     )) {
-      return (kind: DemoStatusMotionKind.checkPop, duration: pop);
+      return (kind: DeliveryMarkMotionKind.checkPop, duration: pop);
     }
     if (policy.crossFade case final fade?
         when !(entering && policy.suppressedWhileEntering)) {
-      return (kind: DemoStatusMotionKind.crossFade, duration: fade);
+      return (kind: DeliveryMarkMotionKind.crossFade, duration: fade);
     }
     return null;
   }
@@ -304,7 +305,7 @@ final class DemoStatusMotion extends ChangeNotifier {
   void _followClock({required bool reduceMotion}) {
     final period = policy.clockFramePeriod;
     final turns =
-        period != null && !reduceMotion && _$delivery == DemoDelivery.sending;
+        period != null && !reduceMotion && _$delivery == DeliveryGlyph.sending;
     if (turns) {
       if (!_$clock.isAnimating) {
         _$clock
@@ -335,10 +336,10 @@ final class DemoStatusMotion extends ChangeNotifier {
 }
 
 /// The time pill's meta of the user's own message, moving between its
-/// statuses as the platform does ([DemoStatusMotion]); another's message
+/// statuses as the platform does ([DeliveryMarkMotion]); another's message
 /// shows its time alone.
 ///
-/// A skin over [DemoStatusMotion]: it owns the tickers, hands each status
+/// A skin over [DeliveryMarkMotion]: it owns the tickers, hands each status
 /// it is built with to the motion, and lets [DemoMessageMeta] paint it.
 class DemoDeliveryMeta extends StatefulWidget {
   /// The meta of a message sent at [createdAt], its status [delivery].
@@ -359,7 +360,7 @@ class DemoDeliveryMeta extends StatefulWidget {
   final Color color;
 
   /// The status of the user's own message, null for another's.
-  final DemoDelivery? delivery;
+  final DeliveryGlyph? delivery;
 
   /// Whether the message was edited.
   final bool edited;
@@ -368,8 +369,8 @@ class DemoDeliveryMeta extends StatefulWidget {
   final double editedOpacity;
 
   /// The motion's values, the app platform's unless given
-  /// ([DemoOutgoingMotion.statusOf], read as the pill is first built).
-  final DemoStatusMotionPolicy? policy;
+  /// ([OutgoingMotion.statusOf], read as the pill is first built).
+  final DeliveryMarkMotionPolicy? policy;
 
   @override
   State<DemoDeliveryMeta> createState() => _DemoDeliveryMetaState();
@@ -377,9 +378,9 @@ class DemoDeliveryMeta extends StatefulWidget {
 
 class _DemoDeliveryMetaState extends State<DemoDeliveryMeta>
     with TickerProviderStateMixin {
-  late final DemoStatusMotion _motion = DemoStatusMotion(
+  late final DeliveryMarkMotion _motion = DeliveryMarkMotion(
     vsync: this,
-    policy: widget.policy ?? DemoOutgoingMotion.statusOf(context),
+    policy: widget.policy ?? OutgoingMotion.statusOf(context),
     initial: widget.delivery,
   );
 

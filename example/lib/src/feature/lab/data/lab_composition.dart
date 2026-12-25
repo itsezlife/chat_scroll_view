@@ -31,7 +31,7 @@ abstract final class LabComposition {
     required Dependencies dependencies,
     required TeardownStack teardowns,
     required bool ownsProcess,
-    required DemoNetworkCut Function() networkCut,
+    required NetworkCut Function() networkCut,
     required ValueNotifier<bool> Function() serverSilent,
   }) {
     final config = dependencies.config.lab;

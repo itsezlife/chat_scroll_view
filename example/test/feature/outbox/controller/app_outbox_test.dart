@@ -16,8 +16,8 @@ import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_view.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/local_id_store.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -35,16 +35,16 @@ void main() {
 
   late FakeOutboxTransfers transfers;
   late DemoChatServer server;
-  late DemoOutbox demo;
+  late AppOutbox demo;
   late GeneratedChatDataSource source;
 
-  DemoOutbox outboxOver(FakeOutboxTransfers transfers) => TestOutbox.over(
+  AppOutbox outboxOver(FakeOutboxTransfers transfers) => TestOutbox.over(
     transfers,
     server: server,
     latency: AccountMessages$Fake.defaultLatency,
   );
 
-  Future<DemoOutboxChat> openChat({DemoOutbox? over}) async {
+  Future<OutboxChat> openChat({AppOutbox? over}) async {
     final bound = (over ?? demo).chat(chat);
     await bound.attach(source);
     return bound;
@@ -61,7 +61,7 @@ void main() {
     await demo.dispose();
   });
 
-  OutgoingStatus statusOf(DemoOutboxChat bound, String clientMessageId) => demo
+  OutgoingStatus statusOf(OutboxChat bound, String clientMessageId) => demo
       .outbox
       .byClientMessageId(chat, ClientMessageId(clientMessageId))!
       .status;
@@ -223,7 +223,7 @@ void main() {
   });
 
   group('a failed message stays in place', () {
-    Future<OutgoingMessage> failedPhoto(DemoOutboxChat bound) async {
+    Future<OutgoingMessage> failedPhoto(OutboxChat bound) async {
       final message = bound
           .sendPlanned(
             [PlannedSend.single(AttachItems.photo('p1'), form: SendForm.media)],
@@ -317,7 +317,7 @@ void main() {
         transfers,
         server: server,
         positions: OutgoingPositionStore(storage),
-        localIds: DemoLocalIdStore(storage),
+        localIds: LocalIdStore(storage),
         latency: AccountMessages$Fake.defaultLatency,
       );
       final bound = await openChat();
@@ -333,7 +333,7 @@ void main() {
         transfers,
         server: server,
         positions: OutgoingPositionStore(storage),
-        localIds: DemoLocalIdStore(storage),
+        localIds: LocalIdStore(storage),
         latency: AccountMessages$Fake.defaultLatency,
       );
       addTearDown(restarted.dispose);
@@ -570,7 +570,7 @@ void main() {
       _ => const [],
     };
 
-    OutgoingMessage sendAlbum(DemoOutboxChat bound) => bound
+    OutgoingMessage sendAlbum(OutboxChat bound) => bound
         .sendPlanned(
           [
             PlannedSend.group([
@@ -620,7 +620,7 @@ void main() {
         );
         expect([
           for (final item in request.items) item.key,
-        ], everyElement(predicate<MediaKey>(DemoOutgoingMedia.isOutgoing)));
+        ], everyElement(predicate<MediaKey>(OutgoingMedia.isOutgoing)));
       },
     );
 
@@ -692,7 +692,7 @@ void main() {
       await demo.dispose();
 
       final known = <MediaDescriptor>[];
-      final media = DemoOutgoingMedia(know: known.add);
+      final media = OutgoingMedia(know: known.add);
       demo = TestOutbox.over(
         FakeOutboxTransfers(),
         server: server,

@@ -8,10 +8,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 
 void main() {
-  const codec = DemoOutgoingPayloadCodec();
+  const codec = OutgoingPayloadCodec$Json();
 
   test('a payload round-trips through its bytes', () {
-    final payload = DemoOutgoingPayload(
+    final payload = OutgoingPayload(
       sender: 'Hixie',
       body: 'hello **there**',
       linkPreview: MessageLinkPreview(
@@ -29,7 +29,7 @@ void main() {
 
   test('the stamp the row shows round-trips in UTC; a payload written '
       'without one reads back without one', () {
-    final payload = DemoOutgoingPayload(
+    final payload = OutgoingPayload(
       sender: 'Hixie',
       body: 'hi',
       sentAt: DateTime.utc(2026, 12, 1, 23, 59, 59, 900),
@@ -68,12 +68,8 @@ void main() {
       'linkPreview': {'media': 'large', 'url': 'https://example.com'},
     };
 
-    final a = DemoOutgoingPayload.fromWire(
-      sender: 's',
-      body: 'b',
-      extras: wire,
-    );
-    final b = DemoOutgoingPayload.fromWire(
+    final a = OutgoingPayload.fromWire(sender: 's', body: 'b', extras: wire);
+    final b = OutgoingPayload.fromWire(
       sender: 's',
       body: 'b',
       extras: reordered,
@@ -86,7 +82,7 @@ void main() {
   });
 
   test('a payload without extras writes none and reads back empty', () {
-    const payload = DemoOutgoingPayload(sender: 'Hixie', body: 'hi');
+    const payload = OutgoingPayload(sender: 'Hixie', body: 'hi');
 
     final map =
         jsonDecode(utf8.decode(codec.encode(payload))) as Map<String, Object?>;
@@ -137,11 +133,11 @@ void main() {
   });
 
   test("a media message's items round-trip, each fact optional", () {
-    final payload = DemoOutgoingPayload(
+    final payload = OutgoingPayload(
       sender: 'Hixie',
       body: 'two',
       items: [
-        DemoOutgoingItem(
+        OutgoingMediaItem(
           mediaKey: const MediaKey.remote('local:a'),
           kind: MediaItemKind.video,
           width: 1280,
@@ -149,22 +145,22 @@ void main() {
           byteSize: 2048,
           duration: const Duration(seconds: 3),
           fileName: 'clip.mp4',
-          source: DemoOutgoingSource.key(
+          source: OutgoingSource.key(
             MediaKey.local('00000000-0000-4000-8000-000000000001'),
           ),
         ),
-        const DemoOutgoingItem(
+        const OutgoingMediaItem(
           mediaKey: MediaKey.remote('local:b'),
           kind: MediaItemKind.file,
-          source: DemoOutgoingSource.file('/files/b.pdf'),
+          source: OutgoingSource.file('/files/b.pdf'),
         ),
         // A photo sent as a file.
-        const DemoOutgoingItem(
+        const OutgoingMediaItem(
           mediaKey: MediaKey.remote('local:d'),
           kind: MediaItemKind.file,
           form: MediaForm.still,
         ),
-        const DemoOutgoingItem(
+        const OutgoingMediaItem(
           mediaKey: MediaKey.remote('local:c'),
           kind: MediaItemKind.photo,
         ),
@@ -177,13 +173,13 @@ void main() {
   test("an item's small preview round-trips and is its descriptor's "
       'raster preview', () {
     final preview = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 1, 2, 3]);
-    final item = DemoOutgoingItem(
+    final item = OutgoingMediaItem(
       mediaKey: const MediaKey.remote('local:a'),
       kind: MediaItemKind.photo,
-      source: const DemoOutgoingSource.file('/a.jpg'),
+      source: const OutgoingSource.file('/a.jpg'),
       preview: preview,
     );
-    const itemCodec = DemoOutgoingItemCodec();
+    const itemCodec = OutgoingMediaItemCodec();
 
     final stored = itemCodec.encode(item);
     final restored = itemCodec.decode(stored);
@@ -206,7 +202,7 @@ void main() {
 
   test('an item kept before previews were reads as none; a preview that is '
       'no base64 throws naming it', () {
-    const itemCodec = DemoOutgoingItemCodec();
+    const itemCodec = OutgoingMediaItemCodec();
 
     expect(
       itemCodec.decode({
@@ -246,7 +242,7 @@ void main() {
   });
 
   test('withPreview keeps every other fact', () {
-    const item = DemoOutgoingItem(
+    const item = OutgoingMediaItem(
       mediaKey: MediaKey.remote('local:a'),
       kind: MediaItemKind.video,
       width: 2,
@@ -254,7 +250,7 @@ void main() {
       byteSize: 4,
       duration: Duration(seconds: 5),
       fileName: 'a.mp4',
-      source: DemoOutgoingSource.file('/a.mp4'),
+      source: OutgoingSource.file('/a.mp4'),
       form: MediaForm.video,
     );
     final preview = Uint8List.fromList([1, 2]);

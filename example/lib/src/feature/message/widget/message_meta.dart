@@ -18,7 +18,7 @@ import 'package:flutter/rendering.dart';
 /// elements and hashed three text styles for each row a scroll brought in.
 ///
 /// With a [motion] the status glyph moves between statuses as the
-/// platform does (`DemoStatusMotion`): the render object repaints on it, so
+/// platform does (`DeliveryMarkMotion`): the render object repaints on it, so
 /// a frame of motion lays nothing out. At rest it paints exactly what it
 /// paints without one.
 class DemoMessageMeta extends LeafRenderObjectWidget {
@@ -34,7 +34,7 @@ class DemoMessageMeta extends LeafRenderObjectWidget {
   });
 
   /// The status motion the glyph follows; null paints the status at rest.
-  final DemoStatusMotion? motion;
+  final DeliveryMarkMotion? motion;
 
   /// Timestamp for the time label.
   final DateTime createdAt;
@@ -47,7 +47,7 @@ class DemoMessageMeta extends LeafRenderObjectWidget {
   /// message shows no glyph here: the error badge beside the time is its.
   /// The user's own message keeps the glyph's height whatever the status.
   /// The status is also spoken after the time.
-  final DemoDelivery? delivery;
+  final DeliveryGlyph? delivery;
 
   /// When true, show the edited label (subject to [editedOpacity]).
   final bool edited;
@@ -98,7 +98,7 @@ class DemoMessageMeta extends LeafRenderObjectWidget {
   static Size sizeOf(
     BuildContext context, {
     required DateTime createdAt,
-    required DemoDelivery? delivery,
+    required DeliveryGlyph? delivery,
     required bool edited,
   }) => DemoMessageMeta(
     createdAt: createdAt,
@@ -112,9 +112,9 @@ class DemoMessageMeta extends LeafRenderObjectWidget {
   /// Whether a meta of [delivery] shows a status glyph after its time: the
   /// user's own message on its way, sent or read. A failed one's badge is
   /// beside the meta, not in it.
-  static bool showsStatus(DemoDelivery? delivery) => switch (delivery) {
-    DemoDelivery.sending || DemoDelivery.sent || DemoDelivery.read => true,
-    DemoDelivery.notSent || null => false,
+  static bool showsStatus(DeliveryGlyph? delivery) => switch (delivery) {
+    DeliveryGlyph.sending || DeliveryGlyph.sent || DeliveryGlyph.read => true,
+    DeliveryGlyph.notSent || null => false,
   };
 
   _MetaLabels _labels(BuildContext context) {
@@ -146,11 +146,11 @@ class DemoMessageMeta extends LeafRenderObjectWidget {
     );
     // Every glyph a status shows, so a motion can paint the one it leaves.
     final glyphs = delivery == null
-        ? const <DemoDelivery, TextPainter>{}
+        ? const <DeliveryGlyph, TextPainter>{}
         : {
-            DemoDelivery.sending: glyph(Icons.schedule),
-            DemoDelivery.sent: glyph(Icons.done),
-            DemoDelivery.read: glyph(Icons.done_all),
+            DeliveryGlyph.sending: glyph(Icons.schedule),
+            DeliveryGlyph.sent: glyph(Icons.done),
+            DeliveryGlyph.read: glyph(Icons.done_all),
           };
     return _MetaLabels(
       direction: direction,
@@ -406,10 +406,10 @@ class _MetaLabels {
   final String? status;
 
   /// The status shown; null for another's message.
-  final DemoDelivery? delivery;
+  final DeliveryGlyph? delivery;
 
   /// The glyph of each status, for the user's own message.
-  final Map<DemoDelivery, TextPainter> glyphs;
+  final Map<DeliveryGlyph, TextPainter> glyphs;
 
   /// The glyph at rest: none for a failed message (its badge is beside).
   TextPainter? get ticks => glyphs[delivery];
@@ -441,7 +441,7 @@ class _MetaLabels {
       status == other.status &&
       delivery == other.delivery &&
       color == other.color &&
-      DemoDelivery.values.every(
+      DeliveryGlyph.values.every(
         (status) => identical(glyphs[status], other.glyphs[status]),
       );
 }
@@ -452,13 +452,13 @@ class _RenderDemoMessageMeta extends RenderBox {
   _RenderDemoMessageMeta({
     required _MetaLabels labels,
     required double editedOpacity,
-    DemoStatusMotion? motion,
+    DeliveryMarkMotion? motion,
   }) : _labels = labels,
        _editedOpacity = editedOpacity.clamp(0.0, 1.0),
        _motion = motion;
 
-  DemoStatusMotion? _motion;
-  set motion(DemoStatusMotion? value) {
+  DeliveryMarkMotion? _motion;
+  set motion(DeliveryMarkMotion? value) {
     if (identical(value, _motion)) return;
     if (attached) _motion?.removeListener(markNeedsPaint);
     _motion = value;
@@ -621,8 +621,8 @@ class _RenderDemoMessageMeta extends RenderBox {
     final glyphs = _labels.glyphs;
     final motion = _motion;
     switch (motion?.transition) {
-      case DemoStatusTransition(
-        kind: DemoStatusMotionKind.crossFade,
+      case DeliveryMarkTransition(
+        kind: DeliveryMarkMotionKind.crossFade,
         :final from,
         :final to,
         :final progress,
@@ -643,12 +643,12 @@ class _RenderDemoMessageMeta extends RenderBox {
           scale: scaleFrom + (1 - scaleFrom) * t,
           opacity: t,
         );
-      case DemoStatusTransition(
-        kind: DemoStatusMotionKind.checkSlide,
+      case DeliveryMarkTransition(
+        kind: DeliveryMarkMotionKind.checkSlide,
         :final progress,
       ):
         final t = Curves.ease.transform(progress);
-        final check = glyphs[DemoDelivery.sent];
+        final check = glyphs[DeliveryGlyph.sent];
         final size = check?.height ?? 0;
         // The single check moves aside; the second is at its place at once.
         _paintGlyph(
@@ -661,8 +661,8 @@ class _RenderDemoMessageMeta extends RenderBox {
           check,
           center.translate(_frontCheckShift * size, 0),
         );
-      case DemoStatusTransition(
-        kind: DemoStatusMotionKind.checkPop,
+      case DeliveryMarkTransition(
+        kind: DeliveryMarkMotionKind.checkPop,
         :final to,
         :final progress,
       ):
@@ -676,7 +676,7 @@ class _RenderDemoMessageMeta extends RenderBox {
       case null:
         if (motion != null &&
             motion.turning &&
-            _labels.delivery == DemoDelivery.sending) {
+            _labels.delivery == DeliveryGlyph.sending) {
           _paintTurningClock(canvas, center, motion);
         } else {
           _paintGlyph(canvas, _labels.ticks, center);
@@ -724,7 +724,7 @@ class _RenderDemoMessageMeta extends RenderBox {
   void _paintTurningClock(
     Canvas canvas,
     Offset center,
-    DemoStatusMotion motion,
+    DeliveryMarkMotion motion,
   ) {
     const radius = (DemoMessageMeta.statusSize - 2) * 0.4;
     final stroke = Paint()

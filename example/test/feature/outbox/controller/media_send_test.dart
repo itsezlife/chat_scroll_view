@@ -32,7 +32,7 @@ void main() {
   late Directory directory;
   late FakeMediaLibrary library;
   late Transfers transfers;
-  late DemoOutbox demo;
+  late AppOutbox demo;
 
   setUp(() async {
     directory = Directory.systemTemp.createTempSync('media_send_');

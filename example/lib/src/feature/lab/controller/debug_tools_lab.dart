@@ -61,7 +61,7 @@ final class DebugTools$Lab implements DebugTools {
   DebugTools$Lab({
     required Dependencies dependencies,
     required TeardownStack teardowns,
-    required DemoNetworkCut Function() networkCut,
+    required NetworkCut Function() networkCut,
     required ValueNotifier<bool> Function() serverSilent,
   }) : _dependencies = dependencies,
        _teardowns = teardowns,
@@ -73,7 +73,7 @@ final class DebugTools$Lab implements DebugTools {
 
   final Dependencies _dependencies;
   final TeardownStack _teardowns;
-  final DemoNetworkCut Function() _networkCut;
+  final NetworkCut Function() _networkCut;
   final ValueNotifier<bool> Function() _serverSilent;
 
   /// The in-process server behind the app, where it runs over one.

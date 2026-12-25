@@ -13,25 +13,23 @@ import 'package:uuid/uuid.dart';
 /// Where an outgoing item's picture comes from until the server has it:
 /// the media it was picked as (a library asset, a capture) or a file.
 @immutable
-sealed class DemoOutgoingSource {
-  const DemoOutgoingSource._();
+sealed class OutgoingSource {
+  const OutgoingSource._();
 
   /// The item is the media under [key].
-  const factory DemoOutgoingSource.key(MediaKey key) = DemoOutgoingSource$Key;
+  const factory OutgoingSource.key(MediaKey key) = OutgoingSource$Key;
 
   /// The item is the file at [path].
-  const factory DemoOutgoingSource.file(String path) = DemoOutgoingSource$File;
+  const factory OutgoingSource.file(String path) = OutgoingSource$File;
 
   /// The source of [encoded], the form [encoded] writes: `key:<media key>`
   /// or `file:<path>`. Throws a [FormatException] for anything else.
-  factory DemoOutgoingSource.parse(String encoded) {
+  factory OutgoingSource.parse(String encoded) {
     final colon = encoded.indexOf(':');
     final rest = colon < 0 ? '' : encoded.substring(colon + 1);
     return switch (colon < 0 ? encoded : encoded.substring(0, colon)) {
-      _keyTag when rest.isNotEmpty => DemoOutgoingSource.key(
-        MediaKey.parse(rest),
-      ),
-      _fileTag when rest.isNotEmpty => DemoOutgoingSource.file(rest),
+      _keyTag when rest.isNotEmpty => OutgoingSource.key(MediaKey.parse(rest)),
+      _fileTag when rest.isNotEmpty => OutgoingSource.file(rest),
       _ => throw FormatException('Not an outgoing item source', encoded),
     };
   }
@@ -43,46 +41,46 @@ sealed class DemoOutgoingSource {
   String get encoded;
 }
 
-/// [DemoOutgoingSource.key].
-final class DemoOutgoingSource$Key extends DemoOutgoingSource {
+/// [OutgoingSource.key].
+final class OutgoingSource$Key extends OutgoingSource {
   /// The media under [key].
-  const DemoOutgoingSource$Key(this.key) : super._();
+  const OutgoingSource$Key(this.key) : super._();
 
   /// The key the picture is fetched under.
   final MediaKey key;
 
   @override
-  String get encoded => '${DemoOutgoingSource._keyTag}:${key.encoded}';
+  String get encoded => '${OutgoingSource._keyTag}:${key.encoded}';
 
   @override
   bool operator ==(Object other) =>
-      other is DemoOutgoingSource$Key && other.key == key;
+      other is OutgoingSource$Key && other.key == key;
 
   @override
-  int get hashCode => Object.hash(DemoOutgoingSource$Key, key);
+  int get hashCode => Object.hash(OutgoingSource$Key, key);
 }
 
-/// [DemoOutgoingSource.file].
-final class DemoOutgoingSource$File extends DemoOutgoingSource {
+/// [OutgoingSource.file].
+final class OutgoingSource$File extends OutgoingSource {
   /// The file at [path].
-  const DemoOutgoingSource$File(this.path) : super._();
+  const OutgoingSource$File(this.path) : super._();
 
   /// The file's path. User content: never logged.
   final String path;
 
   @override
-  String get encoded => '${DemoOutgoingSource._fileTag}:$path';
+  String get encoded => '${OutgoingSource._fileTag}:$path';
 
   @override
   bool operator ==(Object other) =>
-      other is DemoOutgoingSource$File && other.path == path;
+      other is OutgoingSource$File && other.path == path;
 
   @override
-  int get hashCode => Object.hash(DemoOutgoingSource$File, path);
+  int get hashCode => Object.hash(OutgoingSource$File, path);
 
   // The path is the user's: it stays out of logs.
   @override
-  String toString() => 'DemoOutgoingSource\$File(${path.length} chars)';
+  String toString() => 'OutgoingSource\$File(${path.length} chars)';
 }
 
 /// The media of the user's outgoing messages before the server has it.
@@ -99,7 +97,7 @@ final class DemoOutgoingSource$File extends DemoOutgoingSource {
 /// The item's whole content is its source's too ([localContentOf]): its
 /// bytes never enter the transfer engine's cache, so a save or an open of
 /// the user's own item reads them here.
-final class DemoOutgoingMedia implements LocalContentSource {
+final class OutgoingMedia implements LocalContentSource {
   /// An empty registry; [know] tells the host's asset pipeline what each
   /// item is (its descriptor) as it becomes known here, and [warmPreview]
   /// hands it an item's descriptor with the preview [readPreview] read, to
@@ -108,7 +106,7 @@ final class DemoOutgoingMedia implements LocalContentSource {
   /// Each item's thumbnail, once held, is also made into its small preview
   /// by [encodePreview] (`MiniThumbnail.encode` unless given), which the
   /// message keeps ([keptPreviewOf]).
-  DemoOutgoingMedia({
+  OutgoingMedia({
     void Function(MediaDescriptor descriptor)? know,
     Future<void> Function(MediaDescriptor descriptor)? warmPreview,
     Future<Uint8List> Function(Uint8List thumbnail)? encodePreview,
@@ -135,7 +133,7 @@ final class DemoOutgoingMedia implements LocalContentSource {
   /// a video's cell has no other picture until its content plays.
   static const String thumbnailRef = 'outgoing';
 
-  final Map<MediaKey, DemoOutgoingSource> _$sources = {};
+  final Map<MediaKey, OutgoingSource> _$sources = {};
   final Map<MediaKey, MediaDescriptor> _$descriptors = {};
   final Map<MediaKey, Uint8List> _$thumbnails = {};
   final Map<MediaKey, MediaPreview> _$warmed = {};
@@ -164,7 +162,7 @@ final class DemoOutgoingMedia implements LocalContentSource {
   /// route is ever asked and the cell stays empty.
   void know(
     MediaKey key,
-    DemoOutgoingSource source, {
+    OutgoingSource source, {
     Uint8List? thumbnail,
     MediaDescriptor? descriptor,
   }) {
@@ -209,7 +207,7 @@ final class DemoOutgoingMedia implements LocalContentSource {
     final key = descriptor.key;
     final route = _$route;
     if (route == null || _$thumbnails.containsKey(key)) return;
-    if (_$sources[key] case DemoOutgoingSource$File() || null) return;
+    if (_$sources[key] case OutgoingSource$File() || null) return;
     try {
       final fetched = await route.fetch(
         FetchRequest(
@@ -270,9 +268,9 @@ final class DemoOutgoingMedia implements LocalContentSource {
   Future<FetchedContent?> localContentOf(MediaKey key) async {
     if (!isOutgoing(key)) return null;
     switch (_$sources[key]) {
-      case DemoOutgoingSource$File(:final path):
+      case OutgoingSource$File(:final path):
         return await $isLocalFile(path) ? FetchedContent.file(path) : null;
-      case DemoOutgoingSource$Key(key: final source):
+      case OutgoingSource$Key(key: final source):
         final route = _$route;
         if (route == null) return null;
         final known = _$descriptors[key] ?? MediaDescriptor(key: key);
@@ -305,15 +303,14 @@ final class DemoOutgoingMedia implements LocalContentSource {
   /// whose source is not known has none. Every other key goes to
   /// [otherwise].
   PlayerSourcesOf players(PlayerSourcesOf otherwise) =>
-      (key) =>
-          switch (DemoOutgoingMedia.isOutgoing(key) ? _$sources[key] : null) {
-            DemoOutgoingSource$Key(key: final source) => otherwise(source),
-            DemoOutgoingSource$File(:final path) => [
-              PlayerSource.local(Uri.file(path)),
-            ],
-            null when DemoOutgoingMedia.isOutgoing(key) => const [],
-            null => otherwise(key),
-          };
+      (key) => switch (OutgoingMedia.isOutgoing(key) ? _$sources[key] : null) {
+        OutgoingSource$Key(key: final source) => otherwise(source),
+        OutgoingSource$File(:final path) => [
+          PlayerSource.local(Uri.file(path)),
+        ],
+        null when OutgoingMedia.isOutgoing(key) => const [],
+        null => otherwise(key),
+      };
 
   // [descriptor] carrying [preview].
   static MediaDescriptor _withPreview(
@@ -338,14 +335,14 @@ final class DemoOutgoingMedia implements LocalContentSource {
 final class _OutgoingRoute implements ContentFetcher {
   _OutgoingRoute(this._sources, this._thumbnails, this._otherwise);
 
-  final Map<MediaKey, DemoOutgoingSource> _sources;
+  final Map<MediaKey, OutgoingSource> _sources;
   final Map<MediaKey, Uint8List> _thumbnails;
   final ContentFetcher _otherwise;
 
   @override
   Future<FetchedContent> fetch(FetchRequest request) async {
     final key = request.descriptor.key;
-    if (!DemoOutgoingMedia.isOutgoing(key)) return _otherwise.fetch(request);
+    if (!OutgoingMedia.isOutgoing(key)) return _otherwise.fetch(request);
     if ((request.part, _thumbnails[key]) case (
       FetchPart.thumbnail,
       final bytes?,
@@ -353,12 +350,12 @@ final class _OutgoingRoute implements ContentFetcher {
       return FetchedContent.bytes(bytes);
     }
     return switch ((_sources[key], request.part)) {
-      (DemoOutgoingSource$Key(key: final source), _) => _otherwise.fetch(
+      (OutgoingSource$Key(key: final source), _) => _otherwise.fetch(
         _withKey(request, source),
       ),
-      (DemoOutgoingSource$File(:final path), FetchPart.content) =>
+      (OutgoingSource$File(:final path), FetchPart.content) =>
         FetchedContent.file(path),
-      (DemoOutgoingSource$File(), FetchPart.thumbnail) =>
+      (OutgoingSource$File(), FetchPart.thumbnail) =>
         throw const FetchFailure.permanent('a file item has no thumbnail'),
       (null, _) => throw const FetchFailure.permanent(
         'outgoing item not known',
@@ -394,5 +391,5 @@ final class _OutgoingRoute implements ContentFetcher {
   // The user's own media is here already: never a download.
   @override
   bool needsDownload(MediaKey key) =>
-      !DemoOutgoingMedia.isOutgoing(key) && _otherwise.needsDownload(key);
+      !OutgoingMedia.isOutgoing(key) && _otherwise.needsDownload(key);
 }

@@ -112,7 +112,7 @@ void main() {
     matching: find.byType(DemoErrorBadge),
   );
 
-  DemoDelivery? deliveryOf(WidgetTester tester, String text) =>
+  DeliveryGlyph? deliveryOf(WidgetTester tester, String text) =>
       tester.widget<DemoMessageMeta>(metaOf(text)).delivery;
 
   Future<void> sendFailed(
@@ -131,7 +131,7 @@ void main() {
 
     final message = outbox.sendText('on its way')!;
     await tester.pump();
-    expect(deliveryOf(tester, 'on its way'), DemoDelivery.sending);
+    expect(deliveryOf(tester, 'on its way'), DeliveryGlyph.sending);
     expect(
       tester.getSemantics(metaOf('on its way')).label,
       contains(TestL10n.en.deliverySending),
@@ -144,7 +144,7 @@ void main() {
           ?.status,
       const OutgoingStatus.sent(),
     );
-    expect(deliveryOf(tester, 'on its way'), DemoDelivery.sent);
+    expect(deliveryOf(tester, 'on its way'), DeliveryGlyph.sent);
     expect(
       tester.getSemantics(metaOf('on its way')).label,
       contains(TestL10n.en.deliverySent),
@@ -152,7 +152,7 @@ void main() {
 
     LabBackend(dependencies).server!.markRead(chat, history);
     await tester.pump();
-    expect(deliveryOf(tester, 'on its way'), DemoDelivery.read);
+    expect(deliveryOf(tester, 'on its way'), DeliveryGlyph.read);
     semantics.dispose();
   });
 
@@ -168,10 +168,10 @@ void main() {
           EmojiSendState.read;
     }
     return switch (deliveryOf(tester, body)) {
-      DemoDelivery.sending => EmojiSendState.sending,
-      DemoDelivery.sent => EmojiSendState.sent,
-      DemoDelivery.read => EmojiSendState.read,
-      DemoDelivery.notSent => EmojiSendState.error,
+      DeliveryGlyph.sending => EmojiSendState.sending,
+      DeliveryGlyph.sent => EmojiSendState.sent,
+      DeliveryGlyph.read => EmojiSendState.read,
+      DeliveryGlyph.notSent => EmojiSendState.error,
       null => EmojiSendState.none,
     };
   }
@@ -207,7 +207,7 @@ void main() {
     await sendFailed(tester, dependencies);
 
     expect(badgeOf('not this time'), findsOneWidget);
-    expect(deliveryOf(tester, 'not this time'), DemoDelivery.notSent);
+    expect(deliveryOf(tester, 'not this time'), DeliveryGlyph.notSent);
     expect(
       tester.getSemantics(metaOf('not this time')).label,
       contains(TestL10n.en.deliveryNotSent),
@@ -245,7 +245,7 @@ void main() {
     expect(find.text('Retry'), findsOneWidget);
     expect(find.text('Delete'), findsOneWidget);
     expect(find.text('Reply'), findsNothing);
-    expect(diagnostics.whereOp(DemoOutgoingOp.badgeMenuOpened), [
+    expect(diagnostics.whereOp(OutgoingRowOp.badgeMenuOpened), [
       isChatEvent(
         level: ChatEventLevel.debug,
         category: ChatEventCategory.outbox,
@@ -305,7 +305,7 @@ void main() {
     await tester.tap(badgeOf('not this time'), kind: PointerDeviceKind.mouse);
     await settle(tester);
     expect(find.text('Delete'), findsNothing, reason: 'no menu on a click');
-    expect(diagnostics.whereOp(DemoOutgoingOp.badgeMenuOpened), isEmpty);
+    expect(diagnostics.whereOp(OutgoingRowOp.badgeMenuOpened), isEmpty);
 
     await tester.tap(
       bubbleOf('not this time'),

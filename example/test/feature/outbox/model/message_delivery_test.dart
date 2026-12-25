@@ -29,9 +29,9 @@ void main() {
 
   late FakeOutboxTransfers transfers;
   late DemoChatServer server;
-  late DemoOutbox demo;
+  late AppOutbox demo;
   late GeneratedChatDataSource source;
-  late List<DemoDelivery> announced;
+  late List<DeliveryGlyph> announced;
 
   setUp(() {
     transfers = FakeOutboxTransfers();
@@ -49,7 +49,7 @@ void main() {
     await demo.dispose();
   });
 
-  Future<DemoOutboxChat> openChat({
+  Future<OutboxChat> openChat({
     Future<SourceBytes?> Function(MediaItemId item)? askForSource,
   }) async {
     final bound = demo.chat(chat);
@@ -71,7 +71,7 @@ void main() {
     byteSize: 100,
   );
 
-  OutgoingMessage sendPhoto(DemoOutboxChat bound) => bound
+  OutgoingMessage sendPhoto(OutboxChat bound) => bound
       .sendPlanned(
         [photo('p1')],
         bodies: ['photo'],
@@ -113,7 +113,7 @@ void main() {
       final message = sendPhoto(bound);
       await pumpEventQueue();
 
-      expect(bound.deliveryOf(message.position), DemoDelivery.sending);
+      expect(bound.deliveryOf(message.position), DeliveryGlyph.sending);
     });
 
     test('reads one check once sent, and the second check only when the '
@@ -134,12 +134,12 @@ void main() {
             ?.status,
         const OutgoingStatus.sent(),
       );
-      expect(bound.deliveryOf(history), DemoDelivery.sent);
+      expect(bound.deliveryOf(history), DeliveryGlyph.sent);
 
       changes = 0;
       server.markRead(chat, history);
 
-      expect(bound.deliveryOf(history), DemoDelivery.read);
+      expect(bound.deliveryOf(history), DeliveryGlyph.read);
       expect(changes, 1);
     });
 
@@ -159,7 +159,7 @@ void main() {
 
       await failUpload(message);
 
-      expect(bound.deliveryOf(message.position), DemoDelivery.notSent);
+      expect(bound.deliveryOf(message.position), DeliveryGlyph.notSent);
       expect(changes, greaterThan(0));
     });
   });
@@ -175,7 +175,7 @@ void main() {
       transfers.setState(jobOf(message), const PublishJobState.publishing());
       await pumpEventQueue();
 
-      expect(announced, [DemoDelivery.sending, DemoDelivery.sent]);
+      expect(announced, [DeliveryGlyph.sending, DeliveryGlyph.sent]);
     });
 
     test('a failed send ends as not sent', () async {
@@ -185,7 +185,7 @@ void main() {
       await pumpEventQueue();
       await failUpload(message);
 
-      expect(announced, [DemoDelivery.sending, DemoDelivery.notSent]);
+      expect(announced, [DeliveryGlyph.sending, DeliveryGlyph.notSent]);
     });
   });
 
@@ -209,7 +209,7 @@ void main() {
       // The retried message is a new row at the end.
       final now = demo.outbox.byClientMessageId(chat, message.clientMessageId)!;
       expect(now.position, greaterThan(at.position));
-      expect(bound.deliveryOf(now.position), DemoDelivery.sending);
+      expect(bound.deliveryOf(now.position), DeliveryGlyph.sending);
     });
 
     test(

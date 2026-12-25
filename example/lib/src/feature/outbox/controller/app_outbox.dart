@@ -43,7 +43,7 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 ///   own messages restored, the failed ones in the holes between.
 /// - The server ([OutboxNumbering.server]): the rows sit at its ids, and each
 ///   chat's source loads its messages itself.
-final class DemoOutbox {
+final class AppOutbox {
   /// An outbox making its jobs through [transfers], sending as [session]'s
   /// user through [messages]; the outgoing items' pictures are [media]'s (a
   /// registry of its own unless given: the app passes the one its media
@@ -54,21 +54,21 @@ final class DemoOutbox {
   /// server's clock as the answers of the server taught it, never before
   /// its chat's newest message, and a confirmed row takes the date the
   /// server stored it at.
-  DemoOutbox({
+  AppOutbox({
     required OutboxTransfers transfers,
     required AccountSession session,
     required AccountMessages messages,
-    DemoOutgoingMedia? media,
+    OutgoingMedia? media,
     OutgoingAppearancePolicy? appearance,
     OutgoingPositionStore? positions,
     OutgoingClock? clock,
   }) : _session = session,
        _messages = messages,
        clock = clock ?? OutgoingClock(),
-       media = media ?? DemoOutgoingMedia() {
-    outbox = ChatOutbox<DemoOutgoingPayload>(
+       media = media ?? OutgoingMedia() {
+    outbox = ChatOutbox<OutgoingPayload>(
       transfers: transfers,
-      codec: const DemoOutgoingPayloadCodec(),
+      codec: const OutgoingPayloadCodec$Json(),
       itemOf: _itemOf,
       idStrategyOf: (chatId) => _chatOf(chatId)._ids,
       rowOf: (message, payload) =>
@@ -86,14 +86,14 @@ final class DemoOutbox {
         _noteStatus(message);
         _chatOf(message.chatId)._onStatusChanged(message);
       },
-      localKeyOf: DemoOutgoingMedia.localKeyOf,
+      localKeyOf: OutgoingMedia.localKeyOf,
       undecodableRowOf: (message) =>
           _chatOf(message.chatId)._undecodableRow(message),
       appearance: appearance,
       positions: positions,
     )..registerSender(_DatedSender(this, messages.sender));
-    edits = outbox.edits<DemoMessageEdit>(
-      codec: const DemoMessageEditCodec(),
+    edits = outbox.edits<MessageEdit>(
+      codec: const MessageEditCodec(),
       // The demo edits a sent message alone (an unsent one is not
       // editable), so no edit is ever folded into a send.
       fold: (payload, edit) =>
@@ -117,7 +117,7 @@ final class DemoOutbox {
   /// The user's edits until the server confirms them: each shows at once
   /// with the clock, outlives the app and goes again when the server can
   /// be reached; a refusal takes the message back.
-  late final ChatEdits<DemoMessageEdit> edits;
+  late final ChatEdits<MessageEdit> edits;
 
   /// The user's deletes and read marks until the server confirms them:
   /// each applies at once, outlives the app and goes again when the server
@@ -141,11 +141,11 @@ final class DemoOutbox {
   /// The account's server, as the outbox sends to it.
   final AccountMessages _messages;
 
-  /// The clock the outgoing rows are dated by; see [DemoOutbox.new].
+  /// The clock the outgoing rows are dated by; see [AppOutbox.new].
   final OutgoingClock clock;
 
   /// The outgoing items' keys and where their pictures come from.
-  final DemoOutgoingMedia media;
+  final OutgoingMedia media;
 
   final AccountSession _session;
 
@@ -157,23 +157,22 @@ final class DemoOutbox {
   String get sender => _session.user?.name ?? '';
 
   /// The outbox itself: statuses, lookups, cancel, retry and delete.
-  late final ChatOutbox<DemoOutgoingPayload> outbox;
+  late final ChatOutbox<OutgoingPayload> outbox;
 
-  final Map<ChatId, DemoOutboxChat> _$chats = {};
+  final Map<ChatId, OutboxChat> _$chats = {};
 
   bool _$disposed = false;
 
   /// The binding of [chatId], made on first use and kept for the app's run.
-  DemoOutboxChat chat(ChatId chatId) =>
-      _$chats.putIfAbsent(chatId, () => DemoOutboxChat._(this, chatId));
+  OutboxChat chat(ChatId chatId) =>
+      _$chats.putIfAbsent(chatId, () => OutboxChat._(this, chatId));
 
   // The binding of the chat the outbox names [chatId].
-  DemoOutboxChat _chatOf(outbox_ids.ChatId chatId) =>
-      chat(ChatId.ofOutbox(chatId));
+  OutboxChat _chatOf(outbox_ids.ChatId chatId) => chat(ChatId.ofOutbox(chatId));
 
   // An item is uploaded from its prepared file ([prepared], the send's), or
   // prepared in its publish job from its source ([sources]), under a key
-  // the chat can name ([DemoOutgoingMedia]; [minted], the one the send's
+  // the chat can name ([OutgoingMedia]; [minted], the one the send's
   // payload names, else a new one). One the host could not prepare (no
   // work folder, as on the web) has no file the engine can read: the demo
   // sends it by its key alone, as content the server holds.
@@ -190,7 +189,7 @@ final class DemoOutbox {
       null => sources[item.id] ?? const PublishSource.remote(),
     };
     return OutgoingSendItem(
-      localKey: DemoOutgoingMedia.localKeyOf(mediaKey),
+      localKey: OutgoingMedia.localKeyOf(mediaKey),
       mediaKey: mediaKey,
       source: source,
       fingerprint: switch (source) {
@@ -232,7 +231,7 @@ final class DemoOutbox {
   // [items], each without a small preview given the one [media] made from
   // its thumbnail since, if any: the message keeps it from here on, in its
   // journaled payload and in the server's copy.
-  List<DemoOutgoingItem> _withKeptPreviews(List<DemoOutgoingItem> items) => [
+  List<OutgoingMediaItem> _withKeptPreviews(List<OutgoingMediaItem> items) => [
     for (final item in items)
       switch ((item.preview, media.keptPreviewOf(item.mediaKey))) {
         (null, final kept?) => item.withPreview(kept),
@@ -289,9 +288,9 @@ final class DemoOutbox {
   // [message] as a chat list row's top message: its words and media through
   // the demo's one preview, dated when it was sent.
   ChatTopMessage? _topOf(OutgoingMessage message) {
-    final DemoOutgoingPayload payload;
+    final OutgoingPayload payload;
     try {
-      payload = const DemoOutgoingPayloadCodec().decode(message.payload);
+      payload = const OutgoingPayloadCodec$Json().decode(message.payload);
     } on FormatException {
       return null;
     }
@@ -338,9 +337,9 @@ final class DemoOutbox {
 
   // The send action of [message]'s first item; a file by its name's end.
   static SendActionKind _uploadKindOf(OutgoingMessage message) {
-    final DemoOutgoingItem? item;
+    final OutgoingMediaItem? item;
     try {
-      item = const DemoOutgoingPayloadCodec()
+      item = const OutgoingPayloadCodec$Json()
           .decode(message.payload)
           .items
           .firstOrNull;
@@ -391,7 +390,7 @@ final class DemoOutbox {
   }
 }
 
-/// One chat of the [DemoOutbox]: its message source, which the outbox's
+/// One chat of the [AppOutbox]: its message source, which the outbox's
 /// rows live in, and the server's messages delivered into it.
 ///
 /// [attach] hands it the chat's source once, on the chat's first open; the
@@ -400,10 +399,10 @@ final class DemoOutbox {
 /// and a send still in flight has its rows to move while the chat is
 /// closed. Each open passes the screen's capabilities and denial feedback
 /// ([attach]); [detach] takes them away when the screen goes.
-final class DemoOutboxChat {
-  DemoOutboxChat._(this._owner, this.chatId);
+final class OutboxChat {
+  OutboxChat._(this._owner, this.chatId);
 
-  final DemoOutbox _owner;
+  final AppOutbox _owner;
 
   /// The chat.
   final ChatId chatId;
@@ -437,7 +436,7 @@ final class DemoOutboxChat {
   listen.ValueListenable<ChatCapabilities>? _capabilities;
   CapabilityDenialText? _denialText;
   CapabilityDeniedHandler? _onDenied;
-  void Function(DemoDelivery delivery)? _announce;
+  void Function(DeliveryGlyph delivery)? _announce;
   bool Function()? _atBottom;
   void Function()? _onEditRejected;
 
@@ -547,7 +546,7 @@ final class DemoOutboxChat {
   /// keeps its object, so its identity follows it.
   final Expando<ClientMessageId> _$identities = Expando('clientMessageId');
 
-  ChatOutbox<DemoOutgoingPayload> get _outbox => _owner.outbox;
+  ChatOutbox<OutgoingPayload> get _outbox => _owner.outbox;
 
   /// The chat's denial feedback: its screen's while one is up, silent
   /// otherwise.
@@ -588,7 +587,7 @@ final class DemoOutboxChat {
     listen.ValueListenable<ChatCapabilities>? capabilities,
     CapabilityDenialText? denialText,
     CapabilityDeniedHandler? onDenied,
-    void Function(DemoDelivery delivery)? announce,
+    void Function(DeliveryGlyph delivery)? announce,
     Future<SourceBytes?> Function(MediaItemId item)? askForSource,
     bool Function()? atBottom,
     DeliveryChat delivery = DeliveryChat.group,
@@ -790,7 +789,7 @@ final class DemoOutboxChat {
 
   /// [sendPlanned] at the platform's pace for a pick split into several
   /// messages (the outbox's `appearance.batchPace`): each message goes in
-  /// once its items' previews are read ([DemoOutgoingMedia.readPreview]),
+  /// once its items' previews are read ([OutgoingMedia.readPreview]),
   /// one after another, or all together once every one's are. The gap
   /// between the rows is that read, so each row appears with its pictures
   /// and slides in on its own.
@@ -920,15 +919,15 @@ final class DemoOutboxChat {
     }
     _$statuses[message.clientMessageId] = message.status;
     _$statusRevision.value++;
-    _announce?.call(DemoDelivery.sending);
+    _announce?.call(DeliveryGlyph.sending);
     return message;
   }
 
-  DemoOutgoingPayload _payloadOf(
+  OutgoingPayload _payloadOf(
     String body,
     Map<String, Object?> extras, {
-    List<DemoOutgoingItem> items = const [],
-  }) => DemoOutgoingPayload.fromWire(
+    List<OutgoingMediaItem> items = const [],
+  }) => OutgoingPayload.fromWire(
     sender: _owner.sender,
     body: body,
     extras: extras,
@@ -951,14 +950,14 @@ final class DemoOutboxChat {
   // What [item] is, for its row: sent as a file it is one, its picture
   // still described as the picture it is; its size the prepared file's,
   // else the picker's.
-  static DemoOutgoingItem _factsOf(
+  static OutgoingMediaItem _factsOf(
     AttachItem item,
     SendForm form,
     MediaKey mediaKey,
     PreparedMedia? prepared,
   ) {
     final facts = item.facts;
-    return DemoOutgoingItem(
+    return OutgoingMediaItem(
       mediaKey: mediaKey,
       kind: switch ((form, item.kind)) {
         (SendForm.file, _) => MediaItemKind.file,
@@ -985,14 +984,14 @@ final class DemoOutboxChat {
         _ => null,
       },
       source: switch (item.source) {
-        AttachSource$Library(:final assetId) => DemoOutgoingSource.key(
+        AttachSource$Library(:final assetId) => OutgoingSource.key(
           LibraryKeys.keyOf(LibraryAssetId(assetId)),
         ),
         AttachSource$Captured(:final localKey) ||
         AttachSource$Pasted(
           :final localKey,
-        ) => DemoOutgoingSource.key(MediaKey.parse(localKey)),
-        AttachSource$File(:final path) => DemoOutgoingSource.file(path),
+        ) => OutgoingSource.key(MediaKey.parse(localKey)),
+        AttachSource$File(:final path) => OutgoingSource.file(path),
         AttachSource$Blob() => null,
       },
     );
@@ -1039,7 +1038,7 @@ final class DemoOutboxChat {
       }
       final outcome = _outbox.retry(chatId, clientMessageId, sources: sources);
       if (outcome == OutgoingRetryOutcome.retried) {
-        _announce?.call(DemoDelivery.sending);
+        _announce?.call(DeliveryGlyph.sending);
       }
       return outcome;
     } finally {
@@ -1172,10 +1171,10 @@ final class DemoOutboxChat {
       _owner.edits.edit(
         chatId,
         _targetOf(id),
-        edit: DemoMessageEdit(body: body, editedAt: now.toUtc()),
+        edit: MessageEdit(body: body, editedAt: now.toUtc()),
         base: _contentOf(message),
       );
-      _showEdit(id, DemoMessageEdit(body: body, editedAt: now.toUtc()));
+      _showEdit(id, MessageEdit(body: body, editedAt: now.toUtc()));
       _$statusRevision.value++;
     }
   }
@@ -1214,7 +1213,7 @@ final class DemoOutboxChat {
   };
 
   /// The text of [message] as the server holds it: an edit's base.
-  static DemoMessageEdit _contentOf(UserChatMessage message) => DemoMessageEdit(
+  static MessageEdit _contentOf(UserChatMessage message) => MessageEdit(
     body: message.content,
     editedAt: message.updatedAt == message.createdAt
         ? null
@@ -1223,7 +1222,7 @@ final class DemoOutboxChat {
 
   /// Shows [content] in the row at [id], when the chat holds it and it
   /// shows something else; an outgoing row stays the outbox's.
-  void _showEdit(int id, DemoMessageEdit content) {
+  void _showEdit(int id, MessageEdit content) {
     if (_$source case final source?) {
       if (source.getMessage(id) case final UserChatMessage row) {
         _showOver(source, row, content);
@@ -1234,7 +1233,7 @@ final class DemoOutboxChat {
   void _showOver(
     ChatDataSource source,
     UserChatMessage row,
-    DemoMessageEdit content,
+    MessageEdit content,
   ) {
     final updatedAt = content.editedAt?.toLocal() ?? row.createdAt;
     if (row.content == content.body && row.updatedAt == updatedAt) return;
@@ -1341,7 +1340,7 @@ final class DemoOutboxChat {
   }
 
   // How a pending edit ended: the row shows the edit, or its text before.
-  void _onEditSettled(EditSettlement<DemoMessageEdit> settlement) {
+  void _onEditSettled(EditSettlement<MessageEdit> settlement) {
     final id = _rowIdOf(settlement.pending.target);
     switch (settlement) {
       case EditSettlement$Applied(:final pending):
@@ -1451,7 +1450,7 @@ final class DemoOutboxChat {
   /// A message on its way or failed reads the outbox's status; one the
   /// outbox no longer holds is sent. Whether it is read is the server's:
   /// once the chat's peers read up to it.
-  DemoDelivery? deliveryOf(int id) {
+  DeliveryGlyph? deliveryOf(int id) {
     final status = _outboxStatusAt(id);
     if (status == null) return null;
     // The others' read point: account sync's receipts for a chat on it,
@@ -1463,7 +1462,7 @@ final class DemoOutboxChat {
       ),
       _ => (_$remote?.readPoint.value ?? -1) >= serverIdOf(id),
     };
-    return DemoDelivery.of(
+    return DeliveryGlyph.of(
       DeliveryMark.of(
         status,
         chat: _$delivery,
@@ -1489,7 +1488,7 @@ final class DemoOutboxChat {
   /// was sent, when [attach] took a reader; else [atBottom], as the row is
   /// built. A row the list builds only once it scrolled to it may already
   /// be sent: it is found by the client message id it had. [policy] is the
-  /// app platform's at the row ([DemoOutgoingMotion.appearanceOf]: the
+  /// app platform's at the row ([OutgoingMotion.appearanceOf]: the
   /// web's by the window and input as they are now), the outbox's own
   /// unless given.
   OutgoingAppearance? appearanceAt(
@@ -1524,7 +1523,7 @@ final class DemoOutboxChat {
 
   // --- The outbox's hooks ---------------------------------------------------
 
-  UserChatMessage _rowOf(OutgoingMessage message, DemoOutgoingPayload payload) {
+  UserChatMessage _rowOf(OutgoingMessage message, OutgoingPayload payload) {
     // The time it was stamped with, raised to a message the server stored
     // since; a payload of an earlier build has none, and shows now.
     final at = _owner.clock
@@ -1547,10 +1546,7 @@ final class DemoOutboxChat {
   // The message's items as the row shows them: each one the outbox still
   // holds, by its id and local key, with what the payload says it is. A
   // restored message's sources are known again here.
-  List<MediaItem> _mediaOf(
-    OutgoingMessage message,
-    DemoOutgoingPayload payload,
-  ) {
+  List<MediaItem> _mediaOf(OutgoingMessage message, OutgoingPayload payload) {
     final media = _owner.media;
     for (final fact in payload.items) {
       if (fact.source case final source?) {
@@ -1581,7 +1577,7 @@ final class DemoOutboxChat {
     return row;
   }
 
-  void _onSent(OutgoingSent<DemoOutgoingPayload> sent) {
+  void _onSent(OutgoingSent<OutgoingPayload> sent) {
     _$sentClientIds[sent.position] = sent.clientMessageId;
     if (sent.serverMessageId case final serverId? when _local != null) {
       _mapIds(serverId: serverId, localId: sent.position);
@@ -1683,9 +1679,9 @@ final class DemoOutboxChat {
     _$statusRevision.value++;
     switch (message.status) {
       case OutgoingStatus$Sent():
-        _announce?.call(DemoDelivery.sent);
+        _announce?.call(DeliveryGlyph.sent);
       case OutgoingStatus$Failed():
-        _announce?.call(DemoDelivery.notSent);
+        _announce?.call(DeliveryGlyph.notSent);
       case OutgoingStatus$Preparing() ||
           OutgoingStatus$Uploading() ||
           OutgoingStatus$Publishing() ||
@@ -1846,21 +1842,21 @@ final class DemoOutboxChat {
 typedef _StagedSend = ({
   PlannedSend send,
   Map<AttachItemId, MediaKey> minted,
-  List<DemoOutgoingItem> items,
+  List<OutgoingMediaItem> items,
 });
 
 /// The backend's message sender as the outbox asks it: what the outbox alone
 /// knows goes with the send (the small pictures its rows made meanwhile), and
 /// the date the server answers teaches the outbox's clock the server's time.
-final class _DatedSender implements OutgoingMessageSender<DemoOutgoingPayload> {
+final class _DatedSender implements OutgoingMessageSender<OutgoingPayload> {
   const _DatedSender(this._owner, this._sender);
 
-  final DemoOutbox _owner;
-  final OutgoingMessageSender<DemoOutgoingPayload> _sender;
+  final AppOutbox _owner;
+  final OutgoingMessageSender<OutgoingPayload> _sender;
 
   @override
-  Future<OutgoingSendAnswer<DemoOutgoingPayload>> send(
-    OutgoingSendRequest<DemoOutgoingPayload> request,
+  Future<OutgoingSendAnswer<OutgoingPayload>> send(
+    OutgoingSendRequest<OutgoingPayload> request,
   ) async {
     final payload = request.payload;
     final clock = _owner.clock;

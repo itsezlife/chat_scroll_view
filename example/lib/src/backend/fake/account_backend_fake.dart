@@ -58,7 +58,7 @@ final class AccountBackend$Fake implements AccountBackend {
     required bool Function() cut,
     required Duration commandLatency,
     required BundledMessages bundledMessages,
-    required DemoOutgoingMedia media,
+    required OutgoingMedia media,
     required OutboxIdStore ids,
     List<String> showcaseClips = const [],
     KeyValueStore? store,

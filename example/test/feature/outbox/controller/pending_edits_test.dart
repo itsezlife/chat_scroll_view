@@ -4,7 +4,7 @@
 /// hears of it) or by Cancel editing, and an edit of a message the server
 /// has not heard of yet goes with its send.
 ///
-/// **Seam:** `DemoOutbox.chat(...)` bound to a generated chat, over
+/// **Seam:** `AppOutbox.chat(...)` bound to a generated chat, over
 /// `FakeOutboxTransfers` (the engine's jobs, which outlive a run) and one
 /// `DemoChatServer`; `networkCut` is the debug panel's switch.
 library;
@@ -40,10 +40,10 @@ void main() {
   late GeneratedChatDataSource source;
   late int rejections;
 
-  DemoOutbox outboxOver() =>
+  AppOutbox outboxOver() =>
       TestOutbox.over(transfers, server: server, networkCut: cut);
 
-  Future<DemoOutboxChat> open(DemoOutbox demo, GeneratedChatDataSource on) {
+  Future<OutboxChat> open(AppOutbox demo, GeneratedChatDataSource on) {
     final bound = demo.chat(chat);
     return bound
         .attach(on, onEditRejected: () => rejections++)
@@ -65,21 +65,21 @@ void main() {
       server.history(chat).singleWhere((message) => message.id == id).body;
 
   // A sent text at local id history, server id [history].
-  Future<DemoOutboxChat> sentText(DemoOutbox demo) async {
+  Future<OutboxChat> sentText(AppOutbox demo) async {
     final bound = await open(demo, source);
     bound.sendText('before');
     await pumpEventQueue();
-    expect(bound.deliveryOf(history), isNot(DemoDelivery.sending));
+    expect(bound.deliveryOf(history), isNot(DeliveryGlyph.sending));
     return bound;
   }
 
-  group('DemoMessageEditCodec', () {
-    const codec = DemoMessageEditCodec();
+  group('MessageEditCodec', () {
+    const codec = MessageEditCodec();
 
     test('round-trips, edited or not', () {
       for (final edit in [
-        const DemoMessageEdit(body: 'a *b*'),
-        DemoMessageEdit(body: '', editedAt: DateTime.utc(2026, 12, 1, 9)),
+        const MessageEdit(body: 'a *b*'),
+        MessageEdit(body: '', editedAt: DateTime.utc(2026, 12, 1, 9)),
       ]) {
         expect(codec.decode(codec.encode(edit)), edit);
       }
@@ -121,11 +121,11 @@ void main() {
     expect(row.content, 'after');
     expect(row.updatedAt, isNot(row.createdAt));
     expect(bound.isEditPendingAt(history), isTrue);
-    expect(bound.deliveryOf(history), DemoDelivery.sending);
+    expect(bound.deliveryOf(history), DeliveryGlyph.sending);
 
     await pumpEventQueue();
     expect(bound.isEditPendingAt(history), isFalse);
-    expect(bound.deliveryOf(history), isNot(DemoDelivery.sending));
+    expect(bound.deliveryOf(history), isNot(DeliveryGlyph.sending));
     expect(storedBody(bound.serverIdOf(history)), 'after');
     expect(rowAt(source, history).content, 'after');
   });
@@ -209,7 +209,7 @@ void main() {
     bound.edit(history, 'after');
     await pumpEventQueue();
 
-    expect(bound.deliveryOf(history), DemoDelivery.sending, reason: 'clock');
+    expect(bound.deliveryOf(history), DeliveryGlyph.sending, reason: 'clock');
     // The menu reads these: a message on its way offers Cancel sending
     // (a delete of an unsent message), never Cancel editing.
     expect(bound.isSendingAt(history), isFalse);
@@ -218,7 +218,7 @@ void main() {
 
     expect(bound.cancelEditAt(history), PendingEditCancelOutcome.cancelled);
     expect(rowAt(source, history).content, 'before');
-    expect(bound.deliveryOf(history), isNot(DemoDelivery.sending));
+    expect(bound.deliveryOf(history), isNot(DeliveryGlyph.sending));
   });
 
   test('a message under a pending edit is edited again: the newest edit '

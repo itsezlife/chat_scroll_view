@@ -270,7 +270,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// The chat's outbox binding: its sends, the server's messages delivered
   /// into the chat, and the message source it keeps for the app's run.
   /// Null for a chat whose own backend sends.
-  DemoOutboxChat? _outboxChat;
+  OutboxChat? _outboxChat;
 
   /// The transport the link previews are fetched through; closed with the
   /// screen.
@@ -1883,11 +1883,11 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     // One menu at a time: a burst of taps on the error badge opens it once.
     if (menu == null || !mounted || menu.isPresenting) return;
     if (!menu.opensOn(context, request)) return;
-    if (request.partId case DemoErrorBadgePart(:final pointerKind)) {
+    if (request.partId case FailedBadgePart(:final pointerKind)) {
       ChatDiagnostics.current.emit(
         ChatEventLevel.debug,
         ChatEventCategory.outbox,
-        DemoOutgoingOp.badgeMenuOpened,
+        OutgoingRowOp.badgeMenuOpened,
         correlation: ChatCorrelation(
           chatId: widget.chatId,
           clientMessageId: _outboxChat?.clientMessageIdAt(request.messageId),
@@ -1909,7 +1909,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   }
 
   // A send's start and end, spoken by assistive technology.
-  void _announceOutgoing(DemoDelivery delivery) {
+  void _announceOutgoing(DeliveryGlyph delivery) {
     if (!mounted) return;
     unawaited(
       SemanticsService.sendAnnouncement(

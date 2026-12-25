@@ -6,7 +6,7 @@
 ///
 /// **Seam:** `Dependencies.create` twice over one `FakeKeyValueStore` and
 /// one `FakeOutboxTransfers` (the engine's jobs, which outlive the run),
-/// each chat bound as the chat screen binds it (`DemoOutbox.chat(...)
+/// each chat bound as the chat screen binds it (`AppOutbox.chat(...)
 /// .attach`).
 library;
 
@@ -48,7 +48,7 @@ void main() {
   // One run of the app: its dependencies over the stores, the chat bound to
   // its bundled history as the chat screen binds it. Its device library is
   // [library]'s, made when the app first asks for it.
-  Future<(Dependencies, DemoOutboxChat, GeneratedChatDataSource)> boot(
+  Future<(Dependencies, OutboxChat, GeneratedChatDataSource)> boot(
     WidgetTester tester, {
     _Library? library,
   }) async {
@@ -96,7 +96,7 @@ void main() {
   );
 
   // A failed photo, a sent text and a sent album, in that order.
-  Future<void> sendThree(WidgetTester tester, DemoOutboxChat bound) async {
+  Future<void> sendThree(WidgetTester tester, OutboxChat bound) async {
     bound.sendPlanned(
       [PlannedSend.single(AttachItems.photo('p0'), form: SendForm.media)],
       bodies: ['failed photo'],
@@ -142,8 +142,8 @@ void main() {
     expect(bodyAt(source, history), contains('failed photo'));
     expect(bodyAt(source, history + 1), contains('sent text'));
     expect(bodyAt(source, history + 2), contains('sent album'));
-    expect(bound.deliveryOf(history + 1), isNot(DemoDelivery.notSent));
-    expect(bound.deliveryOf(history + 2), isNot(DemoDelivery.notSent));
+    expect(bound.deliveryOf(history + 1), isNot(DeliveryGlyph.notSent));
+    expect(bound.deliveryOf(history + 2), isNot(DeliveryGlyph.notSent));
     first.dispose();
     await settle(tester);
 
@@ -163,8 +163,8 @@ void main() {
       [history],
       reason: 'a restore never marks a confirmed row failed',
     );
-    expect(restarted.deliveryOf(history + 1), isNot(DemoDelivery.sending));
-    expect(restarted.deliveryOf(history + 2), isNot(DemoDelivery.sending));
+    expect(restarted.deliveryOf(history + 1), isNot(DeliveryGlyph.sending));
+    expect(restarted.deliveryOf(history + 2), isNot(DeliveryGlyph.sending));
     expect(history2.isHeld(history), isTrue);
   });
 

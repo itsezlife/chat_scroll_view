@@ -5,7 +5,7 @@
 /// as its font. With a sans whose descent is 0.244 em that puts a 11 pt
 /// time's baseline about 4 points below a 15 pt body's.
 ///
-/// **Seam:** a `DemoMessageBubble` bound to a `DemoOutbox` (fake transfers,
+/// **Seam:** a `DemoMessageBubble` bound to a `AppOutbox` (fake transfers,
 /// a fake server that accepts or rejects the send), observed through the
 /// laid-out render boxes and the drawn pixels.
 library;

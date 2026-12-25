@@ -6,7 +6,7 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 
 /// Asks the user for a file again when a failed message's upload source is
 /// gone (`failed(sourceLost)`: a web page reloaded over its copy limit),
-/// for the outbox's retry with it (`DemoOutboxChat.retry`'s
+/// for the outbox's retry with it (`OutboxChat.retry`'s
 /// `askForSource`).
 ///
 /// A chrome alert says why, and its action opens the system file dialog; the

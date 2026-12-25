@@ -19,7 +19,7 @@ import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_media.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart'
-    show DemoErrorBadgePart;
+    show FailedBadgePart;
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ChromeIconId, ChromeInputClass;
 import 'package:content_model/content_model.dart'
@@ -740,7 +740,7 @@ final class MessageMenu {
         content: idle ? contentOf?.call(id) : null,
       ),
       point: switch (request.partId) {
-        DemoErrorBadgePart() => MessageMenuPoint.statusBadge,
+        FailedBadgePart() => MessageMenuPoint.statusBadge,
         MediaHitPart(part: MediaPart.options) => MessageMenuPoint.options,
         MediaHitPart() => MessageMenuPoint.media,
         _ when request.pointState == ChatMessageMenuPointState.outside =>

@@ -7,8 +7,8 @@
 ///
 /// | Key | Type | Meaning |
 /// | --- | --- | --- |
-/// | `body` | string | [DemoMessageEdit.body] |
-/// | `editedAt` | int or absent | [DemoMessageEdit.editedAt], microseconds since the epoch, UTC; absent for a message never edited |
+/// | `body` | string | [MessageEdit.body] |
+/// | `editedAt` | int or absent | [MessageEdit.editedAt], microseconds since the epoch, UTC; absent for a message never edited |
 ///
 /// The decoder throws a [FormatException] naming the field for a missing
 /// or mistyped one, and for bytes that are no JSON object.
@@ -24,9 +24,9 @@ import 'package:meta/meta.dart';
 /// edit's base): its markdown [body] and when it was last edited, null for
 /// a message never edited (its "edited" mark is off).
 @immutable
-final class DemoMessageEdit {
+final class MessageEdit {
   /// An edit to [body], at [editedAt].
-  const DemoMessageEdit({required this.body, this.editedAt});
+  const MessageEdit({required this.body, this.editedAt});
 
   /// The markdown body.
   final String body;
@@ -36,29 +36,27 @@ final class DemoMessageEdit {
 
   @override
   bool operator ==(Object other) =>
-      other is DemoMessageEdit &&
-      other.body == body &&
-      other.editedAt == editedAt;
+      other is MessageEdit && other.body == body && other.editedAt == editedAt;
 
   @override
   int get hashCode => Object.hash(body, editedAt);
 
   // The body is the user's content.
   @override
-  String toString() => 'DemoMessageEdit(${body.length} chars)';
+  String toString() => 'MessageEdit(${body.length} chars)';
 }
 
-/// [DemoMessageEdit] to the bytes `ChatEdits` journals, and back; see the
+/// [MessageEdit] to the bytes `ChatEdits` journals, and back; see the
 /// library docs for the format.
-final class DemoMessageEditCodec extends OutgoingPayloadCodec<DemoMessageEdit> {
+final class MessageEditCodec extends OutgoingPayloadCodec<MessageEdit> {
   /// The codec.
-  const DemoMessageEditCodec();
+  const MessageEditCodec();
 
   @override
-  Converter<DemoMessageEdit, Uint8List> get encoder => const _Encoder();
+  Converter<MessageEdit, Uint8List> get encoder => const _Encoder();
 
   @override
-  Converter<Uint8List, DemoMessageEdit> get decoder => const _Decoder();
+  Converter<Uint8List, MessageEdit> get decoder => const _Decoder();
 }
 
 abstract final class _Key {
@@ -66,11 +64,11 @@ abstract final class _Key {
   static const String editedAt = 'editedAt';
 }
 
-final class _Encoder extends Converter<DemoMessageEdit, Uint8List> {
+final class _Encoder extends Converter<MessageEdit, Uint8List> {
   const _Encoder();
 
   @override
-  Uint8List convert(DemoMessageEdit input) => utf8.encode(
+  Uint8List convert(MessageEdit input) => utf8.encode(
     jsonEncode({
       _Key.body: input.body,
       if (input.editedAt case final at?)
@@ -79,11 +77,11 @@ final class _Encoder extends Converter<DemoMessageEdit, Uint8List> {
   );
 }
 
-final class _Decoder extends Converter<Uint8List, DemoMessageEdit> {
+final class _Decoder extends Converter<Uint8List, MessageEdit> {
   const _Decoder();
 
   @override
-  DemoMessageEdit convert(Uint8List input) {
+  MessageEdit convert(Uint8List input) {
     final Object? decoded;
     try {
       decoded = jsonDecode(utf8.decode(input));
@@ -94,7 +92,7 @@ final class _Decoder extends Converter<Uint8List, DemoMessageEdit> {
       final Map<String, Object?> map => map,
       _ => throw const FormatException('A message edit is a JSON object'),
     };
-    return DemoMessageEdit(
+    return MessageEdit(
       body: switch (json[_Key.body]) {
         final String body => body,
         final value => throw FormatException(

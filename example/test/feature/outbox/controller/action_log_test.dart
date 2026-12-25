@@ -4,7 +4,7 @@
 /// refusal; a message still sending is cancelled instead, and a pending
 /// edit of a deleted message never goes.
 ///
-/// **Seam:** `DemoOutbox.chat(...)` bound to a generated chat, over
+/// **Seam:** `AppOutbox.chat(...)` bound to a generated chat, over
 /// `FakeOutboxTransfers` (the engine's jobs, which outlive a run) and one
 /// `DemoChatServer`; `networkCut` is the debug panel's switch.
 library;
@@ -31,10 +31,10 @@ void main() {
   late ValueNotifier<bool> cut;
   late GeneratedChatDataSource source;
 
-  DemoOutbox outboxOver() =>
+  AppOutbox outboxOver() =>
       TestOutbox.over(transfers, server: server, networkCut: cut);
 
-  Future<DemoOutboxChat> open(DemoOutbox demo, GeneratedChatDataSource on) {
+  Future<OutboxChat> open(AppOutbox demo, GeneratedChatDataSource on) {
     final bound = demo.chat(chat);
     return bound.attach(on).then((_) => bound);
   }
@@ -70,11 +70,11 @@ void main() {
   }
 
   // A sent text at local id [history].
-  Future<DemoOutboxChat> sentText(DemoOutbox demo) async {
+  Future<OutboxChat> sentText(AppOutbox demo) async {
     final bound = await open(demo, source);
     bound.sendText('before');
     await pumpEventQueue();
-    expect(bound.deliveryOf(history), isNot(DemoDelivery.sending));
+    expect(bound.deliveryOf(history), isNot(DeliveryGlyph.sending));
     return bound;
   }
 

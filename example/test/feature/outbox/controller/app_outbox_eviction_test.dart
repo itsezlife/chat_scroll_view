@@ -33,7 +33,7 @@ void main() {
 
   late FakeOutboxTransfers transfers;
   late DemoChatServer server;
-  late DemoOutbox demo;
+  late AppOutbox demo;
   late GeneratedChatDataSource source;
 
   setUp(() {
@@ -51,7 +51,7 @@ void main() {
     await demo.dispose();
   });
 
-  Future<DemoOutboxChat> openChat() async {
+  Future<OutboxChat> openChat() async {
     final bound = demo.chat(chat);
     await bound.attach(source);
     return bound;
@@ -64,7 +64,7 @@ void main() {
     byteSize: 100,
   );
 
-  void sendPhoto(DemoOutboxChat bound) => bound.sendPlanned(
+  void sendPhoto(OutboxChat bound) => bound.sendPlanned(
     [PlannedSend.single(AttachItems.photo('p1'), form: SendForm.media)],
     bodies: ['photo'],
     prepared: {const AttachItemId('p1'): prepared('/p1.jpg')},
@@ -160,7 +160,7 @@ void main() {
       transfers,
       server: server,
       positions: OutgoingPositionStore(storage),
-      localIds: DemoLocalIdStore(storage),
+      localIds: LocalIdStore(storage),
       latency: AccountMessages$Fake.defaultLatency,
     );
     final bound = await openChat();
@@ -173,7 +173,7 @@ void main() {
       transfers,
       server: server,
       positions: OutgoingPositionStore(storage),
-      localIds: DemoLocalIdStore(storage),
+      localIds: LocalIdStore(storage),
       latency: AccountMessages$Fake.defaultLatency,
     );
     addTearDown(restarted.dispose);

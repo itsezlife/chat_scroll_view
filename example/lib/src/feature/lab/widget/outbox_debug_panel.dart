@@ -61,7 +61,7 @@ class OutboxDebugPanel extends StatefulWidget {
   final DemoChatServer? server;
 
   /// The outbox.
-  final DemoOutbox outbox;
+  final AppOutbox outbox;
 
   /// The open chat.
   final ChatId chatId;
@@ -124,7 +124,7 @@ class OutboxDebugPanel extends StatefulWidget {
 
   /// The panel as a route, under a chrome text root.
   static Route<void> route({
-    required DemoOutbox outbox,
+    required AppOutbox outbox,
     required ChatId chatId,
     required OutboxDebugActions actions,
     required DiagnosticsJournal journal,

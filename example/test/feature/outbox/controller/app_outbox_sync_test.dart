@@ -4,7 +4,7 @@
 /// away" is caught up from the log when the app comes back.
 ///
 /// **Seam:** `AccountSync` over the demo server's update log and the
-/// fake account cache, with a `DemoOutbox` chat bound to a generated
+/// fake account cache, with a `AppOutbox` chat bound to a generated
 /// source; the app's visibility through the test binding's lifecycle.
 library;
 
@@ -35,7 +35,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late DemoChatServer server;
-  late DemoOutbox demo;
+  late AppOutbox demo;
   late DemoUpdateLog log;
   late AccountSync sync;
   late GeneratedChatDataSource source;
@@ -78,7 +78,7 @@ void main() {
     await demo.dispose();
   });
 
-  Future<DemoOutboxChat> openChat() async {
+  Future<OutboxChat> openChat() async {
     final bound = demo.chat(_chat);
     await bound.attach(source);
     await _settle();
@@ -119,12 +119,12 @@ void main() {
     final bound = await openChat();
     bound.sendText('mine');
     await _settle();
-    expect(bound.deliveryOf(_history), DemoDelivery.sent);
+    expect(bound.deliveryOf(_history), DeliveryGlyph.sent);
 
     server.markRead(_chat, _history);
     await _settle();
 
-    expect(bound.deliveryOf(_history), DemoDelivery.read);
+    expect(bound.deliveryOf(_history), DeliveryGlyph.read);
   });
 
   test('a read mark of this device lowers the server\'s count and is not a '

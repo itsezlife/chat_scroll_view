@@ -26,8 +26,8 @@ void main() {
   late Directory temp;
   late FakeKeyValueStore store;
   late FakeTrackedTransfers engine;
-  late DemoOutgoingMedia outgoing;
-  late DemoSentFiles sent;
+  late OutgoingMedia outgoing;
+  late SentFiles sent;
   late StreamController<List<PublishJobSnapshot>> jobs;
   late FakeMediaSaver saver;
   late RecordingDiagnostics diagnostics;
@@ -39,9 +39,9 @@ void main() {
     diagnostics = RecordingDiagnostics.install();
     store = FakeKeyValueStore();
     engine = FakeTrackedTransfers();
-    outgoing = DemoOutgoingMedia()..route(const _NoFetcher());
+    outgoing = OutgoingMedia()..route(const _NoFetcher());
     jobs = StreamController();
-    sent = DemoSentFiles(store);
+    sent = SentFiles(store);
     final following = sent.follow(jobs.stream);
     addTearDown(following.cancel);
     saver = FakeMediaSaver(
@@ -87,7 +87,7 @@ void main() {
 
   MediaKey ownPhoto(File picked) {
     final key = outgoing.mint();
-    outgoing.know(key, DemoOutgoingSource.file(picked.path));
+    outgoing.know(key, OutgoingSource.file(picked.path));
     return key;
   }
 
@@ -161,7 +161,7 @@ void main() {
     jobs.add(const []);
     await pumpEventQueue();
 
-    final restarted = DemoSentFiles(store);
+    final restarted = SentFiles(store);
     final lease = await ChatSaveWiring.withLocal(
       engine,
       sources: [restarted, outgoing],
