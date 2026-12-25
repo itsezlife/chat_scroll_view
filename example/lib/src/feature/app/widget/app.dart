@@ -19,16 +19,19 @@ import 'package:chat_scroll_view_example/src/feature/app/widget/mouse_back_butto
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_action_log.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
+import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_tile.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart'
     show AttachPicker;
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/demo_markdown_theme.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/widget/notification_prompt_gate.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page.dart';
+import 'package:chat_scroll_view_example/src/feature/wallpaper/data/demo_wallpaper.dart';
 import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/demo_wallpaper.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatIdentityScope, InAppNoticeHost;
 import 'package:chrome_foundation/chrome_foundation.dart'
     show BackdropSnapshotSource, GlassSource, SurfaceKeyboardObserver;
+import 'package:content_model/content_model.dart' show ChatFolder;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:mpx_ui/mpx_ui.dart'
@@ -159,7 +162,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
       // every chat's avatar (its row, its header, its preview, a question
       // about it) and the list's actions read it from here.
       final identified = ChatIdentityScope(
-        isSaved: ChatListScreen.isSavedChat,
+        isSaved: _dependencies.backend.chats.isSaved,
         child: backed,
       );
       return _dependencies.lab?.overlay?.call(identified) ?? identified;
@@ -174,6 +177,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
       child: switch (widget.start) {
         StartDestination.chat => _chat(context),
         StartDestination.chatList => ChatListScreen(
+          entries: _bundledEntries,
           chatList: _dependencies.accountSync?.chatList,
           localChanges: _dependencies.accountSync?.localChanges,
           presence: _dependencies.presence?.chatList,
@@ -232,7 +236,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
             kind: entry.kind,
             title: entry.title,
             chatId: entry.id,
-            rights: entry.rights,
+            rights: DemoChatRights.ofChat(entry.id, kind: entry.kind),
           ),
         ),
       },
@@ -249,6 +253,16 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
     ),
     null => child,
   };
+
+  // The rows of a run without account sync, a test's.
+  List<ChatListEntry> get _bundledEntries => [
+    for (final summary in _dependencies.backend.chats.bundled)
+      if (summary.folder == ChatFolder.main)
+        ChatListEntry.ofSummary(
+          summary,
+          saved: _dependencies.backend.chats.isSaved(summary.chat),
+        ),
+  ];
 
   // Where a chat reads its messages: the backend's own source of it, kept
   // current by account sync.
