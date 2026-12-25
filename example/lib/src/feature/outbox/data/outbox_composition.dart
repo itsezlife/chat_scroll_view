@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:attach_sheet/attach_sheet.dart' show AttachMediaPreparation;
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart';
@@ -11,7 +10,6 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipe
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_transfers.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/local_id_store.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/sent_files.dart';
 import 'package:content_model/content_model.dart' show KeyValueStore;
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -57,7 +55,6 @@ abstract final class OutboxComposition {
     required KeyValueStore storage,
     required AccountSession session,
     required AccountMessages messages,
-    required DemoChatServer server,
     required UploadTransport uploads,
     required DemoNetworkCut networkCut,
     required IBytesStore bytes,
@@ -141,17 +138,8 @@ abstract final class OutboxComposition {
       transfers: outboxTransfers,
       session: session,
       messages: messages,
-      server: server,
       media: outgoingMedia,
       positions: OutgoingPositionStore(storage),
-      localIds: DemoLocalIdStore(storage),
-      network: network,
-      networkCut: networkCut,
-      // A stand-in engine (a test's fake) answers edits at once; the app
-      // takes its time, so an edit's clock shows.
-      editLatency: transfers == null
-          ? DemoOutbox.defaultEditLatency
-          : Duration.zero,
     );
     // It stops watching the jobs and frees the chats' message sources.
     teardowns.addAsync('the outbox', outbox.dispose);

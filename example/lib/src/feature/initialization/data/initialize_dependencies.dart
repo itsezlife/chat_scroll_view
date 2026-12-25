@@ -3,10 +3,9 @@ import 'dart:collection' show UnmodifiableMapView;
 
 import 'package:account_cache_drift/account_cache_drift.dart'
     show DriftMessageCache;
-import 'package:chat_outbox/chat_outbox.dart' show OutboxNumbering;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_backend_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_history_remote_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_backend_supabase.dart';
@@ -35,8 +34,6 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipe
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_stack_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/app_notice_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notifications_composition.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/account_messages_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/local_id_store.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outbox_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
@@ -354,8 +351,7 @@ _dependencySteps = <String, _InitializationStep>{
         context.environment.keyValueStore ??
         await SharedPreferencesKeyValueStore.open();
     // The in-process server's chats, the ones an earlier run's sends are in:
-    // the fake backend's own state, read beside the app's stores. The outbox
-    // disposes it too once open; a second dispose does nothing.
+    // the fake backend's own state, read beside the app's stores.
     final (stores, chatServer) = await (
       AppStores.load(storage, context.teardowns),
       DemoChatServer.load(
@@ -498,55 +494,47 @@ _dependencySteps = <String, _InitializationStep>{
   // of. Local reads only.
   'Connect the backend': (dependencies, context) async {
     final config = dependencies.config;
+    final backend = switch (config.backend) {
+      AppBackend.supabase => AccountBackend$Supabase(
+        await context.environment.openSupabase(
+          url: config.supabaseUrl,
+          publishableKey: config.supabasePublishableKey,
+        ),
+        monitor: dependencies.connection.monitor,
+        store: dependencies.keyValueStore,
+        cache: dependencies.messageCache,
+        startChatId: config.backendChatId,
+        uploads: DemoUploadTransport(),
+      ),
+      AppBackend.fake => await AccountBackend$Fake.open(
+        server: context.chatServer,
+        // Without account sync nothing reads the log: it lists no chat
+        // and keeps nothing.
+        draftOf: context.environment.accountSync
+            ? (chat) async => AccountComposition.draftOf(
+                await dependencies.drafts.read(chat),
+              )
+            : null,
+        store: context.environment.accountSync
+            ? dependencies.keyValueStore
+            : null,
+        link: dependencies.connection.serverLink,
+        reachable: dependencies.connection.serverReachable,
+        cut: () =>
+            context.networkCut.value ||
+            context.signals.network.value == NetworkClass.none,
+        // A stand-in engine (a test's fake) answers at once.
+        commandLatency: context.environment.outboxTransfers == null
+            ? AccountMessages$Fake.defaultLatency
+            : Duration.zero,
+        bundledMessages: config.bundledMessages,
+        showcaseClips: dependencies.lab?.showcaseBodies ?? const [],
+        media: context.outgoingMedia,
+        ids: OutboxIdStore$Stored(DemoLocalIdStore(dependencies.keyValueStore)),
+      ),
+    };
     dependencies.backend = context.teardowns.own<AccountBackend>(
-      switch (config.backend) {
-        AppBackend.supabase => AccountBackend$Supabase(
-          await context.environment.openSupabase(
-            url: config.supabaseUrl,
-            publishableKey: config.supabasePublishableKey,
-          ),
-          monitor: dependencies.connection.monitor,
-          store: dependencies.keyValueStore,
-          cache: dependencies.messageCache,
-          startChatId: config.backendChatId,
-          uploads: DemoUploadTransport(),
-        ),
-        AppBackend.fake => await AccountBackend$Fake.open(
-          server: context.chatServer,
-          // Without account sync nothing reads the log: it lists no chat
-          // and keeps nothing.
-          draftOf: context.environment.accountSync
-              ? (chat) async => AccountComposition.draftOf(
-                  await dependencies.drafts.read(chat),
-                )
-              : null,
-          store: context.environment.accountSync
-              ? dependencies.keyValueStore
-              : null,
-          link: dependencies.connection.serverLink,
-          reachable: dependencies.connection.serverReachable,
-          cut: () =>
-              context.networkCut.value ||
-              context.signals.network.value == NetworkClass.none,
-          // A stand-in engine (a test's fake) answers at once.
-          commandLatency: context.environment.outboxTransfers == null
-              ? DemoOutbox.defaultEditLatency
-              : Duration.zero,
-          bundledMessages: config.bundledMessages,
-          showcaseClips: dependencies.lab?.showcaseBodies ?? const [],
-          // It sends through the outbox's own senders until it has its
-          // own; the outbox is made after it.
-          messages: AccountMessages$Outbox(
-            () => dependencies.outbox,
-            numbering: OutboxNumbering.local(
-              history: OutboxHistory$Fake(context.chatServer),
-              ids: OutboxIdStore$Stored(
-                DemoLocalIdStore(dependencies.keyValueStore),
-              ),
-            ),
-          ),
-        ),
-      },
+      backend,
       (backend) => backend.dispose(),
     );
   },
@@ -561,7 +549,6 @@ _dependencySteps = <String, _InitializationStep>{
       storage: dependencies.keyValueStore,
       session: dependencies.backend.session,
       messages: dependencies.backend.messages,
-      server: context.chatServer,
       uploads: dependencies.backend.uploads,
       networkCut: context.networkCut,
       bytes: context.bytes,

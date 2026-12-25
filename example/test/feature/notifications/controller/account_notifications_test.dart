@@ -8,6 +8,7 @@ library;
 
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/lab_backend.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/platform_notifications.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -63,7 +64,7 @@ void main() {
     expect(post.alert, const NoticeAlert.system());
     final id = post.chat.newest.messageId;
 
-    dependencies.outbox.server.markReadByUser(ada, id);
+    LabBackend(dependencies).server!.markReadByUser(ada, id);
     await settle(tester);
 
     expect(sink.removals, [ada]);

@@ -10,7 +10,7 @@ import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatDataSource, IChatMessage;
 import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_chunk.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
@@ -23,6 +23,8 @@ import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
+
+import '../../../support/test_outbox.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -37,10 +39,10 @@ void main() {
   setUp(() {
     transfers = FakeOutboxTransfers();
     server = DemoChatServer(peerDelay: Duration.zero);
-    demo = DemoOutbox(
-      transfers: transfers,
+    demo = TestOutbox.over(
+      transfers,
       server: server,
-      session: const AccountSession$Fake(),
+      latency: AccountMessages$Fake.defaultLatency,
     );
     source = GeneratedChatDataSource(messageCount: history);
   });
@@ -154,12 +156,12 @@ void main() {
   test('the history put back after a restart is served back', () async {
     final storage = FakeKeyValueStore();
     await demo.dispose();
-    demo = DemoOutbox(
-      transfers: transfers,
+    demo = TestOutbox.over(
+      transfers,
       server: server,
       positions: OutgoingPositionStore(storage),
       localIds: DemoLocalIdStore(storage),
-      session: const AccountSession$Fake(),
+      latency: AccountMessages$Fake.defaultLatency,
     );
     final bound = await openChat();
     bound.sendText('before the restart');
@@ -167,12 +169,12 @@ void main() {
 
     final next = GeneratedChatDataSource(messageCount: history);
     addTearDown(next.dispose);
-    final restarted = DemoOutbox(
-      transfers: transfers,
+    final restarted = TestOutbox.over(
+      transfers,
       server: server,
       positions: OutgoingPositionStore(storage),
       localIds: DemoLocalIdStore(storage),
-      session: const AccountSession$Fake(),
+      latency: AccountMessages$Fake.defaultLatency,
     );
     addTearDown(restarted.dispose);
     await restarted.chat(chat).attach(next);

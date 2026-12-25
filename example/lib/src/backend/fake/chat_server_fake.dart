@@ -1186,6 +1186,9 @@ final class DemoChatServer {
     fields: () => {'event': script.name},
   );
 
+  /// Whether the server is gone: it answers nothing from then on.
+  bool get isDisposed => _$disposed;
+
   /// Closes every chat's deliveries; pending timers do nothing.
   void dispose() {
     if (_$disposed) return;

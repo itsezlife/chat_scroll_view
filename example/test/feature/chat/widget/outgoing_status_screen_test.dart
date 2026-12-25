@@ -13,6 +13,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/lab_backend.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/demo_emoji_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_chrome.dart';
@@ -31,7 +32,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/fake_soft_keyboard.dart';
 import '../../../support/test_dependencies.dart';
-
 import '../../../support/test_l10n.dart';
 
 void main() {
@@ -119,7 +119,7 @@ void main() {
     WidgetTester tester,
     Dependencies dependencies,
   ) async {
-    dependencies.outbox.server.script(chat, DemoServerScript.reject);
+    LabBackend(dependencies).server!.script(chat, DemoServerScript.reject);
     await sendFromComposer(tester, 'not this time');
   }
 
@@ -150,7 +150,7 @@ void main() {
       contains(TestL10n.en.deliverySent),
     );
 
-    dependencies.outbox.server.markRead(chat, history);
+    LabBackend(dependencies).server!.markRead(chat, history);
     await tester.pump();
     expect(deliveryOf(tester, 'on its way'), DemoDelivery.read);
     semantics.dispose();
@@ -193,7 +193,7 @@ void main() {
       await settle(tester);
       expect(markOf(tester, body), EmojiSendState.sent);
 
-      dependencies.outbox.server.markRead(chat, history);
+      LabBackend(dependencies).server!.markRead(chat, history);
       await tester.pump();
       expect(markOf(tester, body), EmojiSendState.read);
     });

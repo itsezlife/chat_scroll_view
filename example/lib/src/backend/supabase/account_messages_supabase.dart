@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
+import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatDataSource;
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/command_answer.dart';
@@ -69,6 +70,10 @@ final class AccountMessages$Supabase implements AccountMessages {
 
   @override
   OutboxNumbering get numbering => const OutboxNumbering.server();
+
+  /// Null: the chat's source and account sync hear the server themselves.
+  @override
+  OpenChatRemote? openChat(ChatId chatId, ChatDataSource source) => null;
 
   static String _newWriteTag() {
     final random = math.Random.secure();

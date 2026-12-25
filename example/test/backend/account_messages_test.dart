@@ -6,10 +6,18 @@
 /// read back through its `SyncSource`; then what the Supabase one alone does.
 library;
 
+import 'dart:convert';
+
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_commands_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_messages_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_session_supabase.dart';
@@ -19,6 +27,7 @@ import 'package:chat_scroll_view_example/src/backend/supabase/sync_source_supaba
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_message_cache_codec.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_edit.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/outgoing_payload.dart';
 import 'package:content_model/content_model.dart';
@@ -36,6 +45,12 @@ typedef _Rig = ({
   AccountMessages messages,
   SyncSource source,
   ChatId chat,
+
+  /// The user's name, which their messages go out under.
+  String user,
+
+  /// The text of a message the log carries, in the server's own form.
+  String Function(CachedMessage message) textOf,
 
   /// Cuts the server off, or back.
   void Function({required bool reachable}) reach,
@@ -66,6 +81,10 @@ Future<_Rig> _supabase() async {
     ),
     source: source,
     chat: const ChatId.ofBackend(1),
+    user: 'user1',
+    textOf: (CachedMessage message) =>
+        (const ChatMessageCacheCodec().decode(message) as UserChatMessage)
+            .content,
     reach: ({required bool reachable}) => server.reachable = reachable,
     refuseNext: (_Call call) =>
         server.refuse[switch (call) {
@@ -78,8 +97,60 @@ Future<_Rig> _supabase() async {
   );
 }
 
+Future<_Rig> _fake() async {
+  const chat = ChatId('ada');
+  final server = DemoChatServer()..open(chat, nextId: 20);
+  addTearDown(server.dispose);
+  final log = await DemoUpdateLog.load(
+    server: server,
+    chats: [
+      DemoSyncChat(
+        id: chat,
+        title: 'Ada',
+        shippedCount: 20,
+        date: DateTime.utc(2026),
+      ),
+    ],
+    self: AccountSession$Fake.me,
+    latency: Duration.zero,
+  );
+  addTearDown(log.dispose);
+  var up = true;
+  bool cut() => !up;
+  return (
+    messages: AccountMessages$Fake(
+      server,
+      rows: ChatServerRows(DemoOutgoingMedia()),
+      cut: cut,
+      latency: Duration.zero,
+      commands: AccountCommands$Fake(
+        log,
+        cut: cut,
+        stateLatency: Duration.zero,
+      ),
+    ),
+    source: log,
+    chat: chat,
+    user: AccountSession$Fake.me.name,
+    textOf: (CachedMessage message) => const DemoServerMessageCodec()
+        .decode(jsonDecode(message.body) as Map<String, Object?>)
+        .body,
+    reach: ({required bool reachable}) => up = reachable,
+    refuseNext: (_Call call) => server.script(chat, switch (call) {
+      _Call.send => DemoServerScript.reject,
+      _Call.edit => DemoServerScript.rejectEdit,
+      _Call.delete => DemoServerScript.rejectDelete,
+    }),
+    // Each refusal is one call's.
+    allow: () {},
+  );
+}
+
 void main() {
-  for (final (name, make) in [(r'AccountMessages$Supabase', _supabase)]) {
+  for (final (name, make) in [
+    (r'AccountMessages$Supabase', _supabase),
+    (r'AccountMessages$Fake', _fake),
+  ]) {
     group('$name:', () => _contract(make));
   }
 
@@ -91,10 +162,11 @@ OutgoingSendRequest<DemoOutgoingPayload> _send(
   String id,
   String body, {
   List<DemoOutgoingItem> items = const [],
+  String user = 'user1',
 }) => OutgoingSendRequest(
   chatId: chat,
   clientMessageId: ClientMessageId(id),
-  payload: DemoOutgoingPayload(sender: 'user1', body: body, items: items),
+  payload: DemoOutgoingPayload(sender: user, body: body, items: items),
   items: {
     for (final (index, item) in items.indexed)
       MediaItemId('item-$index'): PublishItemRefs(key: item.mediaKey),
@@ -141,7 +213,7 @@ void _contract(Future<_Rig> Function() make) {
     String id,
     String body,
   ) async =>
-      await rig.messages.sender.send(_send(rig.chat, id, body))
+      await rig.messages.sender.send(_send(rig.chat, id, body, user: rig.user))
           as OutgoingSendResult<DemoOutgoingPayload>;
 
   test('a send is answered with the message as stored, and comes back with '
@@ -173,7 +245,9 @@ void _contract(Future<_Rig> Function() make) {
   test('a refused send can be tried again, and is stored then', () async {
     rig.refuseNext(_Call.send);
     expect(
-      await rig.messages.sender.send(_send(rig.chat, 'cm1', 'Hello')),
+      await rig.messages.sender.send(
+        _send(rig.chat, 'cm1', 'Hello', user: rig.user),
+      ),
       isA<OutgoingSendAnswer$Rejected<DemoOutgoingPayload>>().having(
         (answer) => answer.retryable,
         'retryable',
@@ -229,10 +303,7 @@ void _contract(Future<_Rig> Function() make) {
           id,
         ),
       );
-      final row = const ChatMessageCacheCodec().decode(
-        (update as SyncUpdate$EditMessage).message,
-      );
-      expect((row as UserChatMessage).content, 'Bye');
+      expect(rig.textOf((update as SyncUpdate$EditMessage).message), 'Bye');
     });
 
     test('a delete of a message by its $name takes it away, and again '
@@ -309,7 +380,9 @@ void _contract(Future<_Rig> Function() make) {
     final before = await told();
     rig.reach(reachable: false);
     expect(
-      await rig.messages.sender.send(_send(rig.chat, 'cm2', 'Again')),
+      await rig.messages.sender.send(
+        _send(rig.chat, 'cm2', 'Again', user: rig.user),
+      ),
       isA<OutgoingSendAnswer$Unreachable<DemoOutgoingPayload>>(),
     );
     expect(

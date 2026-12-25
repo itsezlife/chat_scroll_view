@@ -151,20 +151,21 @@ final class ChatDebugTools$Lab implements ChatDebugTools {
     final log = backend.log;
     return [
       if (subject.hasOutbox()) ...[
-        DebugTool(
-          id: ChatDebugToolId.fakeServer,
-          icon: Icons.dns_outlined,
-          title: 'Fake server',
-          description:
-              "Script the server's next answer in this chat: a peer's "
-              'message, a conflict, a reject or denial, a failed edit or '
-              'delete.',
-          open: (context) => DemoServerScriptSheet.show(
-            context,
-            server: dependencies.outbox.server,
-            chatId: chatId,
+        if (backend.server case final server?)
+          DebugTool(
+            id: ChatDebugToolId.fakeServer,
+            icon: Icons.dns_outlined,
+            title: 'Fake server',
+            description:
+                "Script the server's next answer in this chat: a peer's "
+                'message, a conflict, a reject or denial, a failed edit or '
+                'delete.',
+            open: (context) => DemoServerScriptSheet.show(
+              context,
+              server: server,
+              chatId: chatId,
+            ),
           ),
-        ),
         DebugTool(
           id: ChatDebugToolId.outbox,
           icon: Icons.outbox_outlined,
@@ -178,6 +179,7 @@ final class ChatDebugTools$Lab implements ChatDebugTools {
               outbox: dependencies.outbox,
               chatId: chatId,
               actions: lab.outboxActions,
+              server: backend.server,
               journal: dependencies.journal,
               transport: backend.uploads,
               uploadServer: dependencies.config.uploadServer,
@@ -221,9 +223,10 @@ final class ChatDebugTools$Lab implements ChatDebugTools {
         open: (context) =>
             CapabilitiesSwitcherSheet.show(context, switcher: _switcher),
       ),
-      if ((dependencies.notifications, log) case (
+      if ((dependencies.notifications, log, backend.server) case (
         final notifications?,
         final log?,
+        final server?,
       ))
         DebugTool(
           id: ChatDebugToolId.notifications,
@@ -237,7 +240,7 @@ final class ChatDebugTools$Lab implements ChatDebugTools {
             context,
             notifications: notifications,
             log: log,
-            server: dependencies.outbox.server,
+            server: server,
             chatId: chatId,
           ),
         ),

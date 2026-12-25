@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view_example/src/backend/fake/away_posts.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
@@ -35,6 +36,7 @@ class OutboxDebugPanel extends StatefulWidget {
     required this.chatId,
     required this.actions,
     required this.journal,
+    this.server,
     this.transport,
     this.uploadServer,
     this.accountSync,
@@ -55,7 +57,10 @@ class OutboxDebugPanel extends StatefulWidget {
   /// Key of the "send while away" button.
   static const ValueKey<String> awayKey = ValueKey('outbox-debug-away');
 
-  /// The outbox and its fake server.
+  /// The in-process server, to script; null over another server.
+  final DemoChatServer? server;
+
+  /// The outbox.
   final DemoOutbox outbox;
 
   /// The open chat.
@@ -123,6 +128,7 @@ class OutboxDebugPanel extends StatefulWidget {
     required ChatId chatId,
     required OutboxDebugActions actions,
     required DiagnosticsJournal journal,
+    DemoChatServer? server,
     DemoUploadTransport? transport,
     Uri? uploadServer,
     AccountSync? accountSync,
@@ -136,6 +142,7 @@ class OutboxDebugPanel extends StatefulWidget {
         chatId: chatId,
         actions: actions,
         journal: journal,
+        server: server,
         transport: transport,
         uploadServer: uploadServer,
         accountSync: accountSync,
@@ -278,17 +285,18 @@ class _OutboxDebugPanelState extends State<OutboxDebugPanel> {
                     : null,
                 child: Text('Simulate system interruption', style: base),
               ),
-              FilledButton.tonal(
-                key: DemoServerScriptSheet.openKey,
-                onPressed: () => unawaited(
-                  DemoServerScriptSheet.show(
-                    context,
-                    server: widget.outbox.server,
-                    chatId: chatId,
+              if (widget.server case final server?)
+                FilledButton.tonal(
+                  key: DemoServerScriptSheet.openKey,
+                  onPressed: () => unawaited(
+                    DemoServerScriptSheet.show(
+                      context,
+                      server: server,
+                      chatId: chatId,
+                    ),
                   ),
+                  child: Text('Fake server scripts', style: base),
                 ),
-                child: Text('Fake server scripts', style: base),
-              ),
             ],
           ),
           if (_interrupted case final paused?)

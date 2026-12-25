@@ -14,6 +14,7 @@ import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
@@ -42,6 +43,7 @@ import 'package:mpx_core/testing.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
 import '../../../support/test_l10n.dart';
+import '../../../support/test_outbox.dart';
 
 void main() {
   const chat = ChatId('c1');
@@ -70,10 +72,10 @@ void main() {
     state = MessageMediaState();
     transfers = FakeOutboxTransfers();
     server = DemoChatServer(peerDelay: Duration.zero);
-    demo = DemoOutbox(
-      transfers: transfers,
+    demo = TestOutbox.over(
+      transfers,
       server: server,
-      session: const AccountSession$Fake(),
+      latency: AccountMessages$Fake.defaultLatency,
     );
     source = GeneratedChatDataSource(messageCount: history);
     addTearDown(scope.dispose);

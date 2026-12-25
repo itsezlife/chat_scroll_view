@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:chat_scroll_view_example/src/feature/outbox/data/local_content_source.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/platform/local_file.dart';
+import 'package:content_assets/content_assets.dart' show MediaKeyContent;
+import 'package:content_model/content_model.dart' show ContentKey;
 import 'package:meta/meta.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_player/mpx_player.dart';
@@ -117,6 +119,14 @@ final class DemoOutgoingMedia implements LocalContentSource {
   final void Function(MediaDescriptor descriptor)? _describe;
   final Future<void> Function(MediaDescriptor descriptor)? _warm;
   final Future<Uint8List> Function(Uint8List thumbnail) _encodePreview;
+
+  /// The local content key a send item's [mediaKey] is cached under: the
+  /// content key the media key names (`content_assets`' mapping), so a
+  /// cell reading the row's item tracks the upload of that very key. A key
+  /// of an earlier build of the demo, which names no content key, keeps its
+  /// old form.
+  static ContentKey localKeyOf(MediaKey mediaKey) =>
+      mediaKey.contentKey ?? ContentKey.document('$_prefix${mediaKey.encoded}');
 
   static const String _prefix = 'local:';
 
