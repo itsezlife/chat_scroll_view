@@ -6,6 +6,7 @@ library;
 
 import 'dart:async';
 
+import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/message_settings.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/model/settings_groups.dart';
@@ -40,7 +41,13 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => ChromeThemeScope(
           palette: const ChromePalette.dark(),
-          child: ChromeStringsScope(strings: TestL10n.chrome, child: child!),
+          child: ChromeStringsScope(
+            strings: TestL10n.chrome,
+            child: ChatScrollTheme(
+              data: const ChatScrollThemeData(),
+              child: child!,
+            ),
+          ),
         ),
         home: const SizedBox.expand(),
       ),
@@ -107,14 +114,14 @@ void main() {
     expect(detail(), TestL10n.en.settingsCacheState('clearing'));
 
     clears.last.completeError(StateError('locked'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(detail(), "Couldn't clear. Try again.");
     expect(detail(), isNot(untouched));
 
     tester.widget<SettingsRow>(row).onTap!();
     await tester.pump();
     clears.last.complete();
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(clears, hasLength(2));
     expect(detail(), TestL10n.en.settingsCacheState('cleared'));
   });
