@@ -183,7 +183,7 @@ final class ChatInputSet {
     Future<void> Function(PackId id)? onPackRequested,
     ValueChanged<LibraryPackEdit>? onPackEditRequested,
     ValueChanged<AppliedEdit>? onLibraryEdited,
-    int? messageLengthLimit = DemoConfig.messageLengthMax,
+    int? messageLengthLimit,
     listen.ValueListenable<ChatCapabilities>? capabilities,
     CapabilityFeedback capabilityFeedback = CapabilityFeedback.none,
     CapabilityFeedback? panelFeedback,
@@ -324,7 +324,7 @@ final class ChatInputSet {
       );
       // The lab marks the panel's show and hide and reads the texture pool
       // around them.
-      if (DemoConfig.scrollLab) {
+      if (dependencies.config.lab.scrollLab) {
         owned(LabMediaTrace.watchPanel(presentation.state), (stop) => stop());
       }
       final playbackHold = owned(
@@ -538,7 +538,7 @@ final class ChatInputSet {
   /// The most code points of plain text a message may have now, or null for
   /// no limit: the one the set was made with, else the [capabilities]'
   /// `limits.messageLength`, read live. Unit and rules: see
-  /// [DemoConfig.messageLengthMax].
+  /// [AppConfig.messageLengthMax].
   int? get messageLengthLimit =>
       _messageLengthLimit ?? capabilities?.value.limits.messageLength;
   final int? _messageLengthLimit;

@@ -11,13 +11,16 @@ import 'package:mpx_lottie/web.dart';
 ///
 /// The files are resolved against the page's url. There is no cache folder:
 /// the frames are kept in memory only, whatever [cacheDirectory] says, so
-/// nothing counts against [bytesStore].
+/// nothing counts against [bytesStore]. There is one worker whatever
+/// [workers] says, and no lab hook for [scrollLab].
 Future<LottiePlayback?> $startLottiePlayback({
   required PlaybackClock clock,
   required Listenable memoryPressure,
   FrameTexturePool? textures,
   String? cacheDirectory,
   IBytesStore? bytesStore,
+  int workers = 0,
+  bool scrollLab = false,
 }) => LottiePlayback.startPixel(
   clock: clock,
   memoryPressure: memoryPressure,

@@ -1,5 +1,4 @@
 import 'package:chat_capabilities/chat_capabilities.dart';
-import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
 
 /// The demo's stand-in for what a backend says the user may do in a chat:
@@ -40,51 +39,55 @@ enum DemoChatRights {
   /// The longest file the demo backend takes: 2000 MB.
   static const int fileSizeLimit = 2000 * 1024 * 1024;
 
-  /// The demo backend's limits, the same in every chat: the message length
-  /// it is configured with ([DemoConfig.messageLengthMax]) and files up to
-  /// [fileSizeLimit]; captions and albums keep the defaults.
-  static const ChatLimits limits = ChatLimits(
-    messageLength: DemoConfig.messageLengthMax,
-    fileSize: fileSizeLimit,
-  );
+  /// The demo backend's limits, the same in every chat: messages of
+  /// [messageLength] code points and files up to [fileSizeLimit]; captions
+  /// and albums keep the defaults.
+  static ChatLimits limitsOf({required int messageLength}) =>
+      ChatLimits(messageLength: messageLength, fileSize: fileSizeLimit);
 
   /// The opaque kind of what lifts a [banned] chat's sticker ban: the
   /// chat's boosts.
   static const String boostUnlock = 'boost';
 
   /// The capabilities of a chat with these rights, resolved at [now] (a
-  /// dated ban ends a day after it).
-  ChatCapabilities resolve(DateTime now) => switch (this) {
-    member => const ChatCapabilities(limits: limits),
-    readOnly => const ChatCapabilities(
-      writeAccess: WriteAccess.readOnly(),
-      limits: limits,
-    ),
-    banned => ChatCapabilities(
-      sending: SendingCapabilities(
-        media: SendableMedia(
-          allowed: MediaKindSet.all.without(_bannedKinds),
-          denials: {
-            MediaKind.photo: DenialReason.restricted(
-              until: now.add(const Duration(days: 1)),
-            ),
-            MediaKind.video: DenialReason.restricted(
-              until: now.add(const Duration(days: 1)),
-            ),
-            MediaKind.file: const DenialReason.everyone(),
-            MediaKind.animation: const DenialReason.everyone(),
-            MediaKind.voice: const DenialReason.restricted(),
-          },
-        ),
-        stickers: const Capability.denied(DenialReason.unlockable(boostUnlock)),
+  /// dated ban ends a day after it), under the backend's limit of
+  /// [messageLength].
+  ChatCapabilities resolve(DateTime now, {required int messageLength}) {
+    final limits = limitsOf(messageLength: messageLength);
+    return switch (this) {
+      member => ChatCapabilities(limits: limits),
+      readOnly => ChatCapabilities(
+        writeAccess: const WriteAccess.readOnly(),
+        limits: limits,
       ),
-      limits: limits,
-    ),
-    slowMode => const ChatCapabilities(
-      slowMode: SlowMode.active(interval: slowModeInterval),
-      limits: limits,
-    ),
-  };
+      banned => ChatCapabilities(
+        sending: SendingCapabilities(
+          media: SendableMedia(
+            allowed: MediaKindSet.all.without(_bannedKinds),
+            denials: {
+              MediaKind.photo: DenialReason.restricted(
+                until: now.add(const Duration(days: 1)),
+              ),
+              MediaKind.video: DenialReason.restricted(
+                until: now.add(const Duration(days: 1)),
+              ),
+              MediaKind.file: const DenialReason.everyone(),
+              MediaKind.animation: const DenialReason.everyone(),
+              MediaKind.voice: const DenialReason.restricted(),
+            },
+          ),
+          stickers: const Capability.denied(
+            DenialReason.unlockable(boostUnlock),
+          ),
+        ),
+        limits: limits,
+      ),
+      slowMode => ChatCapabilities(
+        slowMode: const SlowMode.active(interval: slowModeInterval),
+        limits: limits,
+      ),
+    };
+  }
 
   static final MediaKindSet _bannedKinds = MediaKindSet.of({
     MediaKind.photo,

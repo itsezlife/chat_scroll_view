@@ -1,5 +1,6 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatScrollView;
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/router/chat_page_route.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
@@ -29,17 +30,19 @@ final class WallpaperHarness {
   final WidgetTester _tester;
   final Dependencies _services;
 
-  /// Mounts the app. With [DemoStart.chat] it returns once the first
+  /// Mounts the app. With [StartDestination.chat] it returns once the first
   /// messages are on screen and the frames have settled; with
-  /// [DemoStart.chatList], once the list is up.
+  /// [StartDestination.chatList], once the list is up.
   static Future<WallpaperHarness> start(
     WidgetTester tester, {
-    required DemoStart start,
+    required StartDestination start,
   }) async {
     final dependencies = await $initializeDependencies(
       // The platform's parts, everything in memory, and the process left as
       // the test binding set it up.
       environment: InitializationEnvironment(
+        // The build's defines, so a suite measures the arm it was built as.
+        config: AppConfig.fromEnvironment(),
         ownsProcess: false,
         cacheDirectory: null,
         glyphCache: () => (cache: null, artVersion: null),
@@ -57,9 +60,9 @@ final class WallpaperHarness {
     );
     final harness = WallpaperHarness._(tester, dependencies);
     switch (start) {
-      case DemoStart.chat:
+      case StartDestination.chat:
         await harness.waitForMessages();
-      case DemoStart.chatList:
+      case StartDestination.chatList:
         await settle(tester);
     }
     return harness;

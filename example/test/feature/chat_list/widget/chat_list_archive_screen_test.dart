@@ -7,6 +7,7 @@
 /// list screen it opens on, and the demo server's update log behind it.
 library;
 
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
@@ -36,7 +37,7 @@ void main() {
       addTearDown(dependencies.dispose);
       await tester.pumpWidget(
         dependencies.inject(
-          ChatDemoApp(start: DemoStart.chatList, softKeyboard: keyboard),
+          ChatDemoApp(start: StartDestination.chatList, softKeyboard: keyboard),
         ),
       );
       await tester.runAsync(

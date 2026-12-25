@@ -2,6 +2,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatSwipeAction;
 import 'package:chat_scroll_view_example/src/backend/fake/presence_source_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/sync_source_supabase.dart';
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/storage/database.dart';
 import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
@@ -60,8 +61,8 @@ import 'package:vector_graphics/vector_graphics.dart' show BytesLoader;
 /// reads it with [Dependencies.of]. The per-chat controllers are the chat
 /// screen's, and a disposed chat leaves all of this usable.
 class Dependencies {
-  /// An empty container.
-  Dependencies();
+  /// A container over [config] that the steps fill.
+  Dependencies({required this.config});
 
   /// The dependencies from the closest [InheritedDependencies].
   factory Dependencies.of(BuildContext context) =>
@@ -78,6 +79,9 @@ class Dependencies {
   /// settled once it ended (a failure is journaled, never thrown here):
   /// what a surface or a check waits on when it needs that work done.
   late final Map<String, Future<void>> startedWork;
+
+  /// What the build was configured with.
+  final AppConfig config;
 
   // --- Lifetime ---
 
