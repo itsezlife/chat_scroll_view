@@ -541,10 +541,9 @@ final class MessageMenuPolicy$IOS extends MessageMenuPolicy {
   /// iOS.
   const MessageMenuPolicy$IOS() : super._();
 
-  // The gestures are Android's, on purpose: the reference opens the menu on
-  // a long press and nothing on a tap, but here a tap opens it, on the
-  // bubble or beside it as on Android, so a long press stays free to select
-  // the message's text. The entries are the reference's long-press menu.
+  // The gestures are Android's, on purpose: a tap opens the menu, on the
+  // bubble or beside it, so a long press stays free to select the message's
+  // text. The entries are those of the platform's long-press menu.
   @override
   MessageMenuGestureOutcome _outcomeOf(MessageMenuGesture gesture, _Ask ask) =>
       const MessageMenuPolicy.android()._outcomeOf(gesture, ask);

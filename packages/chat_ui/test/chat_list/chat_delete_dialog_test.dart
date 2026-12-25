@@ -119,7 +119,7 @@ void main() {
     return answered;
   }
 
-  testWidgets('a direct chat: the reference\'s words; ticked deletes for '
+  testWidgets('a direct chat: the peer is named; ticked deletes for '
       'both', (tester) async {
     final answer = await ask(
       tester,

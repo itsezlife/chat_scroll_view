@@ -41,8 +41,8 @@ abstract final class ChatSurfaceBulletins {
       bars: surface.bars,
       // An overlay entry's surface leaves as its own leave starts.
       closing: surface.closing,
-      // The card a sheet shows: the reference shows the same notice over a
-      // sheet as over the screen, but the glass card only over the chat.
+      // The card a sheet shows: the same notice as over the screen,
+      // but the glass card shows only over the chat.
       builders: ChatBulletins.buildersFor(policy, overChat: false),
       decorate: _decorate,
       child: child,

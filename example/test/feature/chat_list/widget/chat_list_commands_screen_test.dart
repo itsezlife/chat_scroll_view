@@ -1,7 +1,7 @@
 /// The chat list's commands from the selection's header, composed with
 /// account sync: shown at once over the server's list, sent through the
-/// outbox's action log to the demo server's account log, and the reference's
-/// refusal and Undo.
+/// outbox's action log to the demo server's account log, with the
+/// refusal and the Undo.
 ///
 /// **Seam:** the app's own initialization with account sync on, the chat
 /// list screen it opens on, and the demo server's update log behind it.
@@ -154,7 +154,7 @@ void main() {
       expect(find.byKey(ChatListScreen.actionKey('pin')), findsOneWidget);
     });
 
-    testWidgets('delete: the reference\'s question, the row gone at once, '
+    testWidgets('delete: asked first, the row gone at once, '
         'Undo brings it back', (tester) async {
       await pumpList(tester);
       final ada = BundledAccount.chats[1].id;

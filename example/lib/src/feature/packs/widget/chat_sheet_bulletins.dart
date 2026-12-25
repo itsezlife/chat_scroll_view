@@ -119,8 +119,8 @@ class _SheetBulletinLayerState extends State<_SheetBulletinLayer> {
   // The chat's bulletins sit in the screen's `Material`, whose body style
   // their text inherits; a sheet's layer has none above it, so it gets the
   // same one here (without, the text takes the framework's debug style). The
-  // card is the chat's: the reference shows the same notice over a sheet as
-  // over the screen.
+  // card is the chat's: a notice looks the same over a sheet as over the
+  // screen.
   @override
   Widget build(BuildContext context) => Material(
     type: MaterialType.transparency,

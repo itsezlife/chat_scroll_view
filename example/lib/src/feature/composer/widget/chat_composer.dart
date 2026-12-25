@@ -19,9 +19,8 @@ import 'package:flutter/widgets.dart' hide RichText;
 /// Hidden while a message selection is active under a touch selection policy
 /// (the actions live on the selection app bar, not on a morph of this
 /// island), and starting one leaves edit mode. Under the desktop policy the
-/// composer stays, draft and edit included, as the reference desktop client
-/// keeps its field while messages are selected (the actions are on the
-/// selection bar at the top there too). Either way starting a selection
+/// composer stays, draft and edit included: the actions are on the selection
+/// bar at the top, and the field takes nothing from them. Either way starting a selection
 /// takes focus away from the field. Builds the [ComposerSpec] of the moment from the
 /// input set and the strings of the chrome, and on platforms with an anchored
 /// popup reports where the island is so the popup can sit on it.

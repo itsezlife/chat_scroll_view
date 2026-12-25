@@ -9,15 +9,14 @@ import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 import 'package:mpx_core/mpx_core.dart';
 
-/// How a document row is laid out and set: the host's to change, the
-/// reference's by default.
+/// How a document row is laid out and set: the host's to change.
 ///
-/// Two layouts, as the reference draws a document in a message:
+/// Two layouts:
 ///
 /// - **Thumbnailed** (an SVG with previews on): a [thumbnailExtent] square,
 ///   the name [thumbnailTextGap] to its right and [thumbnailTitleTop] down,
 ///   the size line [thumbnailInfoGap] below the bottom of the name's last
-///   line, measured from the square's top as the reference does.
+///   line, measured from the square's top.
 /// - **Icon**: an [iconExtent] round button in a row [iconRowHeight] tall,
 ///   the name at [iconTextLeft] across and [iconTitleTop] down, the size line
 ///   at [iconInfoTop].
@@ -26,7 +25,7 @@ import 'package:mpx_core/mpx_core.dart';
 /// the host passes in; the row sets only the sizes and the weight over it.
 @immutable
 final class DocumentRowStyle {
-  /// Creates a style; the defaults are the reference's metrics.
+  /// Creates a style; the defaults are a document's in a message.
   const DocumentRowStyle({
     this.text = const TextStyle(),
     this.l10n,
@@ -220,8 +219,8 @@ final class DocumentEmbed implements InlineEmbed {
         fontSize: style.nameSize,
         fontWeight: FontWeight.bold,
       ),
-      // A quieter line in the text's colour; the reference's own info
-      // colour is a theme key the chat's palette has no twin of.
+      // A quieter line in the text's colour; the chat's palette has
+      // no colour of its own for the line.
       info: style.text.copyWith(
         color: ink.withValues(alpha: ink.a * 0.6),
         fontSize: style.infoSize,

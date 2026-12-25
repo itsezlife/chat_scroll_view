@@ -374,7 +374,7 @@ void main() {
     });
 
     test('a picture sent as a file is in the chat\'s files list, the one '
-        'the reference opens a document in; any other file, and every '
+        'a document opens in; any other file, and every '
         'photo, video and GIF, are not', () {
       expect(ChatMediaFilter.of(still), ChatMediaFilter.files);
       expect(ChatMediaFilter.of(video), ChatMediaFilter.files);
