@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- `ChatListFilterTabs` measures a tab's title at the text scale it is drawn at, `maxTextScale` at most; at a large text size the tabs overflowed.
 - The rules of an open chat with no widget, each over a seam with a fake in `testing.dart`: `UnreadBoundaryController`, `ChatReadingPositionKeeper` (`ChatReadingPositionStore`), `ChatReadTracker` (`ChatReadSink`), `PageDownController` with `PageDownState` and `PageDownReadPolicy` (`PageDownViewport`, `PageDownFrames`), `ChatBackLadder` with `ChatBackPolicy` (`ChatBackSurfaces`), `ChatHeaderController` with `HeaderTapGuard`, and `EmojiInteractionBatcher` (`EmojiInteractionSink`).
 - `ChatReadTracker.lookForUnread`: looks for the first unread message again, for an account that lost track of the chat while it was opening, before the tracker could hear `historyStale`.
 - The archive pull turned back up: the band, then the row, go with the finger pixel for pixel, then the list scrolls. A lift past the row is the platform's fling (or rest), never a settle back to the row; a lift flung up with the row or band still out and not armed flings the list on while the band goes back, and only a fling too weak to pass the row settles under it. The list used to spring back to the row's height, the header re-opening, the fling lost.

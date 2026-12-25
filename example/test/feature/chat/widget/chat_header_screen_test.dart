@@ -21,9 +21,10 @@ import 'package:chat_scroll_view_example/src/feature/lab/widget/demo_server_scri
 import 'package:chat_scroll_view_example/src/feature/lab/widget/outbox_debug_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/save_debug_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page.dart';
+import 'package:chat_ui/chat_ui.dart' show ChatListFilterTabs;
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeMenuRow;
 import 'package:chrome_foundation/testing.dart';
-import 'package:content_model/content_model.dart' show ChatFilters;
+import 'package:content_model/content_model.dart' show ChatFilterId;
 import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -54,7 +55,6 @@ void main() {
     WidgetTester tester, {
     StartDestination start = StartDestination.chat,
     Size size = const Size(412, 915),
-    bool folders = true,
   }) async {
     // A phone's window.
     tester.view
@@ -68,9 +68,6 @@ void main() {
       ),
     ))!;
     addTearDown(dependencies.dispose);
-    if (!folders && start == StartDestination.chatList) {
-      dependencies.accountSync.localChanges.putFilters(ChatFilters.empty);
-    }
     await tester.pumpWidget(
       dependencies.inject(
         App(
@@ -269,9 +266,20 @@ void main() {
       tester,
       start: StartDestination.chatList,
       size: const Size(360, 640),
-      // The folder tabs do not fit their words at this scale yet.
-      folders: false,
     );
+    await SyncedChatList.until(
+      tester,
+      'the folder tabs',
+      () => find
+          .byKey(
+            ChatListFilterTabs.tabKey(
+              const ChatListScope.filter(ChatFilterId(2)),
+            ),
+          )
+          .evaluate()
+          .isNotEmpty,
+    );
+    await settle(tester);
     expect(tester.takeException(), isNull);
     expectChromeText(tester, within: find.byType(ChatListScreen));
 

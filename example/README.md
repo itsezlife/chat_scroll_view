@@ -152,8 +152,6 @@ Push is wired on neither ([Notifications](#notifications)).
 
 ## What the packages still lack
 
-- `chat_ui`: a folder tab measures its title without the system text scale and
-  draws it with the scale, so tabs overflow at large text sizes.
 - `chat_outbox` and `content_model` each have a chat id type. The app's
   `ChatId` implements both, so the difference stays in one file,
   `lib/src/common/model/chat_id.dart`.
