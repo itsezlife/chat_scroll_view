@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `ContentAssetPresets.keyboardCell` takes `loop`: false is the same decode,
+  which ends the pass under way and rests on the first frame.
+
 ### Changed (no blurred preview under stickers and emoji)
 
 - The sticker and emoji presets (`keyboardCell`, `inlineMessage`,

@@ -12,6 +12,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mpx_core/mpx_core.dart' show AssetProducer;
 
 const thumb = Reaction.emoji('👍');
 const heart = Reaction.emoji('❤️');
@@ -119,7 +120,8 @@ final expandControl = find.byKey(const ValueKey('expand'));
 /// Opens a message menu whose strip shows [reactions], and expands it into a
 /// [ReactionPicker], the message showing [onMessage]. The packs hold [custom],
 /// one of them [packSize] emoji. The strip is pulled open when [byPull], else
-/// its control is pressed;
+/// its control is pressed. With a [producer] the content comes from it, and
+/// the strip's slots are [ReactionStripPicture]s;
 /// a search for `x` finds the
 /// nineteenth of [pickerReactions] and an emoji that is no reaction.
 Future<void> openReactionPicker(
@@ -140,12 +142,13 @@ Future<void> openReactionPicker(
   ReactionStyle style = const ReactionStyle(),
   int packSize = 1,
   bool byPull = false,
+  AssetProducer? producer,
 }) async {
   tester.view
     ..devicePixelRatio = 1
     ..physicalSize = screen;
   addTearDown(tester.view.reset);
-  final assets = ContentAssetScope.withMedia();
+  final assets = ContentAssetScope.withMedia(producer: producer);
   addTearDown(assets.dispose);
   final packs = FakeCollectionSource([
     FakeCollectionSpec(
@@ -172,65 +175,84 @@ Future<void> openReactionPicker(
   addTearDown(search.dispose);
   final shown = reactions ?? pickerReactions;
   final effective = MessageReactions(onMessage);
-  await tester.pumpWidget(
-    reactionHost(
-      width: screen.width,
-      direction: direction,
-      Builder(
-        builder: (context) => TextButton(
-          onPressed: () => unawaited(
-            ChatMessageMenu.show(
-              context: context,
-              messageRect: message,
-              tapGlobal: message.centerRight,
-              presentation: presentation,
-              reactions: shown,
-              stripLayout: style.stripOf(presentation),
-              items: const [
-                ChatMessageMenuItem(id: 'e', label: 'Edit', icon: Icons.edit),
-              ],
-              expandBuilder: (context, slot) => GestureDetector(
-                key: const ValueKey('expand'),
-                behavior: HitTestBehavior.opaque,
-                onTap: slot.onExpand,
-                child: slot.framed(
-                  color: const Color(0xFF888888),
-                  icon: const SizedBox.square(dimension: 24),
-                ),
-              ),
-              pickerBuilder: (context, session) => Directionality(
-                textDirection: direction,
-                child: ReactionStyleScope(
-                  style: style,
-                  child: ReactionPicker(
-                    session: session,
-                    reactions: shown,
-                    set: set ?? FakeReactionSet(shown),
-                    keyboard: keyboard,
-                    assets: assets,
-                    flat: flat,
-                    packs: packs,
-                    search: search,
-                    chosen: effective.own.toSet(),
-                    resultOf: (reaction) => ReactionTap.of(
-                      effective: effective,
-                      trigger: ReactionTrigger.pick,
-                      reaction: reaction,
-                      mode: flat
-                          ? ReactionsMode.list(shown)
-                          : const ReactionsMode.all(),
-                      customAvailable: customAvailable,
+  final menu = reactionHost(
+    width: screen.width,
+    direction: direction,
+    Builder(
+      builder: (context) => TextButton(
+        onPressed: () => unawaited(
+          ChatMessageMenu.show(
+            context: context,
+            messageRect: message,
+            tapGlobal: message.centerRight,
+            presentation: presentation,
+            reactions: shown,
+            reactionBuilder: producer == null
+                ? null
+                : (context, reaction, onSelect) => GestureDetector(
+                    onTap: onSelect,
+                    child: SizedBox.fromSize(
+                      size: style.stripOf(presentation).slot,
+                      child: Center(
+                        child: ReactionStripPicture(
+                          reaction: reaction,
+                          set: set ?? FakeReactionSet(shown),
+                          extent: style.stripOf(presentation).picture,
+                          decoded: style
+                              .pickerOf(presentation)
+                              .pictureSideOn(screen),
+                        ),
+                      ),
                     ),
-                    onDenied: onDenied,
                   ),
+            stripLayout: style.stripOf(presentation),
+            items: const [
+              ChatMessageMenuItem(id: 'e', label: 'Edit', icon: Icons.edit),
+            ],
+            expandBuilder: (context, slot) => GestureDetector(
+              key: const ValueKey('expand'),
+              behavior: HitTestBehavior.opaque,
+              onTap: slot.onExpand,
+              child: slot.framed(
+                color: const Color(0xFF888888),
+                icon: const SizedBox.square(dimension: 24),
+              ),
+            ),
+            pickerBuilder: (context, session) => Directionality(
+              textDirection: direction,
+              child: ReactionStyleScope(
+                style: style,
+                child: ReactionPicker(
+                  session: session,
+                  reactions: shown,
+                  set: set ?? FakeReactionSet(shown),
+                  keyboard: keyboard,
+                  assets: assets,
+                  flat: flat,
+                  packs: packs,
+                  search: search,
+                  chosen: effective.own.toSet(),
+                  resultOf: (reaction) => ReactionTap.of(
+                    effective: effective,
+                    trigger: ReactionTrigger.pick,
+                    reaction: reaction,
+                    mode: flat
+                        ? ReactionsMode.list(shown)
+                        : const ReactionsMode.all(),
+                    customAvailable: customAvailable,
+                  ),
+                  onDenied: onDenied,
                 ),
               ),
-            ).then((result) => onResult?.call(result)),
-          ),
-          child: const Text('Open'),
+            ),
+          ).then((result) => onResult?.call(result)),
         ),
+        child: const Text('Open'),
       ),
     ),
+  );
+  await tester.pumpWidget(
+    producer == null ? menu : ContentAssetProvider(scope: assets, child: menu),
   );
   await tester.tap(find.text('Open'));
   await tester.pump();

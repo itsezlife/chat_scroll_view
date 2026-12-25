@@ -161,7 +161,7 @@ sealed class ReactionPickerLayout {
   final double markRadius;
 
   /// How many rows of a pack show until the user opens the rest, or null for
-  /// all.
+  /// all, the default: the packs are the user's own.
   final int? packRows;
 
   /// How long after the press it starts to open.
@@ -207,6 +207,10 @@ sealed class ReactionPickerLayout {
 
   /// The side of a cell's picture in a picker of [width].
   double pictureSideIn(double width);
+
+  /// The side of a cell's picture in a picker on [screen]: what a strip
+  /// decodes a picture for that plays on in the picker.
+  double pictureSideOn(Size screen);
 
   /// The corner radius, open.
   double radiusOf(ReactionPickerRoom room);
@@ -274,7 +278,7 @@ final class ReactionPickerLayout$Mobile extends ReactionPickerLayout {
     super.headersCentered = true,
     super.headerFontSize = 14,
     super.markRadius = 4,
-    super.packRows = 3,
+    super.packRows,
     super.delay = const Duration(milliseconds: 50),
     super.open = const Duration(milliseconds: 450),
     super.openCurve = const OvershootCurve(0.5),
@@ -330,12 +334,18 @@ final class ReactionPickerLayout$Mobile extends ReactionPickerLayout {
   @override
   double pictureSideIn(double width) => rowIn(width) - 2 * pictureInset;
 
+  double _widthOn(Size screen) =>
+      math.min(extent, screen.width - 2 * bottomMargin);
+
+  @override
+  double pictureSideOn(Size screen) => pictureSideIn(_widthOn(screen));
+
   @override
   double radiusOf(ReactionPickerRoom room) => radius;
 
   @override
   Rect rectIn(ReactionPickerRoom room) {
-    final width = math.min(extent, room.screen.width - 2 * bottomMargin);
+    final width = _widthOn(room.screen);
     final row = rowIn(width);
     final rows = (room.count / columns).ceil();
     final height = room.flat
@@ -426,6 +436,9 @@ final class ReactionPickerLayout$Desktop extends ReactionPickerLayout {
 
   @override
   double pictureSideIn(double width) => strip.picture;
+
+  @override
+  double pictureSideOn(Size screen) => strip.picture;
 
   @override
   double radiusOf(ReactionPickerRoom room) =>

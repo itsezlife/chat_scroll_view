@@ -232,8 +232,11 @@ final class ReactionPickerPolicy extends CatalogPagePolicy {
         mark: mark,
         tag: reaction,
       ),
+      // Nothing describes it, a recent one say: it plays where it can.
       (Reaction$Custom(:final key), null) => CatalogLeaf(
         key: key,
+        semanticKind: SemanticKind.customEmoji,
+        animated: true,
         mark: mark,
         tag: reaction,
       ),

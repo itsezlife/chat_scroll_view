@@ -5,7 +5,11 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatMessageMenuStripLayout;
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_reaction_set.dart';
 import 'package:chat_ui/chat_ui.dart'
-    show ReactionFlight, ReactionFlightOrigin, ReactionStripPicture;
+    show
+        ReactionFlight,
+        ReactionFlightOrigin,
+        ReactionPickerLayout,
+        ReactionStripPicture;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
@@ -18,25 +22,31 @@ class MessageMenuReaction extends StatelessWidget {
     required this.reaction,
     required this.onSelect,
     required this.layout,
+    this.picker,
     this.flight,
     super.key,
   });
 
-  /// The slot builder of a strip laid out by [layout], in a chat with
-  /// [flight].
+  /// The slot builder of a strip laid out by [layout], which opens into a
+  /// [picker], in a chat with [flight].
   static ChatMessageMenuReactionBuilder slotsOf(
     ReactionFlight? flight, {
     required ChatMessageMenuStripLayout layout,
+    ReactionPickerLayout? picker,
   }) =>
       (context, reaction, onSelect) => MessageMenuReaction(
         reaction: reaction,
         onSelect: onSelect,
         flight: flight,
         layout: layout,
+        picker: picker,
       );
 
   /// The strip's measures.
   final ChatMessageMenuStripLayout layout;
+
+  /// The measures of the picker the strip opens into.
+  final ReactionPickerLayout? picker;
 
   /// The reaction.
   final Reaction reaction;
@@ -47,10 +57,11 @@ class MessageMenuReaction extends StatelessWidget {
   /// The chat's flight: a picture on its way is out of its slot.
   final ReactionFlight? flight;
 
-  Widget get _picture => ReactionStripPicture(
+  Widget _picture(BuildContext context) => ReactionStripPicture(
     reaction: reaction,
     set: const DemoReactionSet(),
     extent: layout.picture,
+    decoded: picker?.pictureSideOn(MediaQuery.sizeOf(context)),
   );
 
   @override
@@ -74,9 +85,9 @@ class MessageMenuReaction extends StatelessWidget {
             final flight? => ReactionFlightOrigin(
               flight: flight,
               reaction: reaction,
-              child: _picture,
+              child: _picture(context),
             ),
-            null => _picture,
+            null => _picture(context),
           },
         ),
       ),

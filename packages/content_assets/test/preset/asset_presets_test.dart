@@ -37,6 +37,24 @@ void main() {
   });
 
   group('keyboard cell playback', () {
+    test('one that does not loop is the same decode, resting on the first '
+        'frame', () {
+      final cell = ContentAssetPresets.keyboardCell(
+        extent: 30,
+        devicePixelRatio: 3,
+      );
+      final resting = ContentAssetPresets.keyboardCell(
+        extent: 30,
+        devicePixelRatio: 3,
+        loop: false,
+      );
+      expect(resting.spec, cell.spec);
+      expect(cell.profile.loop, isTrue);
+      expect(resting.profile.loop, isFalse);
+      expect(resting.profile.restFrame, AssetRestFrame.first);
+      expect(resting.profile.halfFrameRate, cell.profile.halfFrameRate);
+    });
+
     test('a playing cell of up to 90 logical px plays at half rate and '
         'decodes at most 160 px', () {
       final cell = ContentAssetPresets.keyboardCell(

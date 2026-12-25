@@ -1,6 +1,9 @@
 ## Unreleased
 
 ### Message reactions
+- **ADDED**: `ChatMessageMenuReturn`: a full picker says as it is `hidden` which
+  pictures it gives back to the strip and how their content is decoded; a
+  slot's picture reads it from its context in the frame the picker goes.
 - **CHANGED (breaking)**: `ChatMessageMenuStripControl` says how far the strip
   was pulled (`pull`) and its `picture` is built for one. A strip pulled open
   gets its control back as the disc it is at rest; it came back stretched and

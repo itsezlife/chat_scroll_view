@@ -5,6 +5,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
     show
         ChatMessageMenuPicker,
         ChatMessageMenuPickerPhase,
+        ChatMessageMenuReturn,
         ChatMessageMenuStripSlots,
         ChatMessageMenuPresentation;
 import 'package:chat_ui/src/reactions/reaction_flight.dart';
@@ -321,7 +322,12 @@ class _ReactionPickerState extends State<ReactionPicker>
       curve: _layout.closeCurve,
     );
     if (done && widget.session.phase == ChatMessageMenuPickerPhase.toStrip) {
-      widget.session.hidden();
+      widget.session.hidden(
+        returned: ChatMessageMenuReturn(
+          reactions: _from.slots.keys.toSet(),
+          decoded: _pictureSide,
+        ),
+      );
     }
   }
 

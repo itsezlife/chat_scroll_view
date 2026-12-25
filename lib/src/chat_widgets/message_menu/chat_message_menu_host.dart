@@ -79,6 +79,9 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
   /// The full picker, while it shows.
   ChatMessageMenuPicker? _picker;
 
+  /// What the last full picker gave back to the strip.
+  ChatMessageMenuReturn? _$returned;
+
   /// How much a pull has the strip grown over what is under it.
   final ValueNotifier<double> _stripGrown = ValueNotifier(0);
 
@@ -192,7 +195,11 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
   void _onPickerHidden() {
     if (!mounted || _closing) return;
     final picker = _picker;
-    setState(() => _picker = null);
+    // In one frame: the strip's pictures take over before the picker's go.
+    setState(() {
+      _$returned = picker?.returned;
+      _picker = null;
+    });
     picker?.dispose();
     _shown.value = 1;
   }
@@ -349,16 +356,19 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
           : _UnderPage(
               pages: _pages,
               hidden: picker != null,
-              child: ChatMessageMenuReactions(
-                reactions: config.reactions,
-                layout: stripLayout,
-                onReaction: _onReaction,
-                reactionBuilder: config.reactionBuilder,
-                surfaceBuilder: config.surfaceBuilder,
-                chosen: config.chosenReactions,
-                expandBuilder: config.expandBuilder,
-                onExpand: expands ? _onExpand : null,
-                grown: _stripGrown,
+              child: ChatMessageMenuReturnScope(
+                returned: _$returned,
+                child: ChatMessageMenuReactions(
+                  reactions: config.reactions,
+                  layout: stripLayout,
+                  onReaction: _onReaction,
+                  reactionBuilder: config.reactionBuilder,
+                  surfaceBuilder: config.surfaceBuilder,
+                  chosen: config.chosenReactions,
+                  expandBuilder: config.expandBuilder,
+                  onExpand: expands ? _onExpand : null,
+                  grown: _stripGrown,
+                ),
               ),
             ),
     );
