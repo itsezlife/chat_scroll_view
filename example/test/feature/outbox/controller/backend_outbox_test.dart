@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
@@ -12,6 +12,8 @@ import 'package:mpx/mpx.dart';
 import 'package:mpx_core/testing.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 import 'package:mpx_transfer/testing.dart';
+
+import '../../../support/backend_transport_fake.dart';
 
 /// The backend chat sends through the outbox, over the real transfer
 /// engine: each attempt carries the message's client message id, which the
@@ -52,9 +54,9 @@ void main() {
   });
 
   Future<DemoOutboxChat> bind() async {
-    final source = BackendChatDataSource.forTest(
-      invoke: server.invoke,
-      transport: server,
+    final source = BackendChatDataSource(
+      client: server.transport.client,
+      chatId: 1,
     )..seedBoundaries(newestKnownId: newest, reachedNewest: true);
     final bound = demo.chat(chat);
     await bound.attach(source);
@@ -179,7 +181,7 @@ void main() {
 /// The `send_message` function: it stores each message once per client
 /// message id and is out of reach while [reachable] is false. The read
 /// marks go through the RPC `read_history`, as the signed-in user.
-final class _Backend implements BackendTransport {
+final class _Backend {
   _Backend({required int nextId}) : _nextId = nextId;
 
   int _nextId;
@@ -198,17 +200,18 @@ final class _Backend implements BackendTransport {
   final Map<String, String> stored = {};
   final Map<String, int> _ids = {};
 
-  @override
-  Future<bool> probe() async => reachable;
+  late final BackendTransport$Fake transport = BackendTransport$Fake(
+    invoke: _invoke,
+    rpc: _rpc,
+  );
 
-  @override
-  Future<Map<String, dynamic>> invoke(
+  Future<Map<String, dynamic>> _invoke(
     String name,
-    Map<String, dynamic> body,
+    Map<String, Object?> body,
   ) async {
     calls++;
     if (!reachable) {
-      throw BackendConnectionException('no route', transient: true);
+      throw const BackendFailure.unreachable('no route');
     }
     switch (name) {
       case 'delete_message':
@@ -222,15 +225,15 @@ final class _Backend implements BackendTransport {
         'error': {'code': 3001, 'slug': slug, 'message': 'no'},
       };
     }
-    final clientMessageId = body['client_message_id'] as String;
-    final content = body['content'] as String;
+    final clientMessageId = body['client_message_id']! as String;
+    final content = body['content']! as String;
     final id = _ids.putIfAbsent(clientMessageId, () {
       stored[clientMessageId] = content;
       return _nextId++;
     });
     if (loseNextAnswer) {
       loseNextAnswer = false;
-      throw BackendConnectionException('timed out', transient: true);
+      throw const BackendFailure.unreachable('timed out');
     }
     return {
       'message': {
@@ -250,34 +253,11 @@ final class _Backend implements BackendTransport {
     };
   }
 
-  @override
-  bool get signedIn => true;
-
-  @override
-  Future<void> signInAnonymously() async {}
-
-  @override
-  Future<Object?> rpc(String function, Map<String, Object?> params) async {
+  Future<Object?> _rpc(String function, Map<String, Object?> params) async {
     calls++;
-    if (!reachable) throw const BackendUnreachable('no route');
+    if (!reachable) throw const BackendFailure$Unreachable('no route');
     expect(function, 'read_history');
     readMarks.add(params['p_max_id']! as int);
     return const <String, Object?>{};
   }
-
-  @override
-  void Function() followInserts({
-    required String table,
-    required String column,
-    required Object value,
-    required void Function(Map<String, dynamic> row) onInsert,
-    required void Function({required bool up}) onLink,
-  }) => fail('unexpected follow of $table');
-
-  @override
-  void Function() followBroadcast({
-    required String topic,
-    required void Function(String event, Map<String, dynamic> payload) onEvent,
-    required void Function({required bool up}) onLink,
-  }) => fail('unexpected follow of $topic');
 }

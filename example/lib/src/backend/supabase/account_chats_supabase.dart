@@ -1,8 +1,8 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatDataSource;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_client.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_ids.dart';
 import 'package:content_model/content_model.dart'
     show CachedChatId, MessageCache, MessageCatchUp, SyncEngine;
 
@@ -10,28 +10,25 @@ import 'package:content_model/content_model.dart'
 /// current by account sync. A chat reads and sends as the session's user,
 /// which its source waits for (signed in and joined on the first launch).
 final class AccountChats$Supabase implements AccountChats {
-  /// The chats of [project]; the app opens [startChatId] where none is
+  /// The chats [_client] reads; the app opens [startChatId] where none is
   /// named.
   const AccountChats$Supabase(
-    this._project, {
+    this._client, {
     required this.startChatId,
     required AccountSession session,
-    required BackendTransport transport,
     required MessageCache cache,
   }) : _session = session,
-       _transport = transport,
        _cache = cache;
 
-  final SupabaseProject _project;
+  final BackendClient _client;
   final AccountSession _session;
-  final BackendTransport _transport;
   final MessageCache _cache;
 
   /// The backend's id of [start].
   final int startChatId;
 
   @override
-  String get start => BackendChatDataSource.cacheIdOf(startChatId).value;
+  String get start => BackendIds.chatOf(startChatId).value;
 
   @override
   bool get outliveLaunch => true;
@@ -43,15 +40,11 @@ final class AccountChats$Supabase implements AccountChats {
     MessageCatchUp? catchUp,
   }) =>
       () async => BackendChatDataSource.connect(
-        client: _project.client,
-        chatId:
-            BackendChatDataSource.chatIdOfCache(CachedChatId(chatId)) ??
-            startChatId,
-        userId: (await _session.signIn()).value,
+        client: _client,
+        chatId: BackendIds.chatIdOf(CachedChatId(chatId)) ?? startChatId,
+        userId: BackendIds.userIdOf(await _session.signIn()),
         cache: _cache,
         sync: sync,
         catchUp: catchUp,
-        transport: _transport,
-        invoke: _project.invoke,
       );
 }

@@ -183,12 +183,17 @@ void main() {
               'extra': <String, Object?>{},
             },
           ],
+          'has_older': true,
+          'has_newer': false,
+          'oldest_id': 1,
+          'newest_id': 8,
         }
         ..answers['changes_since'] = {
           'changes': <Object?>[
             {'id': 3, 'deleted': true},
           ],
           'cursor': 'next',
+          'too_far': false,
         };
       final backend = (await start(_supabase, server: server)).backend;
       const chat = CachedChatId('backend.2');

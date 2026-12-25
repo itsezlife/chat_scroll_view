@@ -77,14 +77,14 @@ Future<_Rig> _fake() async {
 
 Future<_Rig> _supabase() async {
   final server = FakeBackendServer();
-  final source = BackendSyncSource(
-    transport: server,
-    session: BackendSession(transport: server, store: FakeKeyValueStore()),
+  final source = SyncSource$Supabase(
+    client: server.client,
+    session: BackendSession(client: server.client, store: FakeKeyValueStore()),
   );
   addTearDown(source.dispose);
   await source.session.userId();
   return (
-    commands: AccountCommands$Supabase(server),
+    commands: AccountCommands$Supabase(server.client),
     source: source,
     group: const CachedChatId('backend.1'),
     other: const CachedChatId('backend.2'),
@@ -134,10 +134,10 @@ void main() {
     setUp(() async {
       server = FakeBackendServer();
       await BackendSession(
-        transport: server,
+        client: server.client,
         store: FakeKeyValueStore(),
       ).userId();
-      commands = AccountCommands$Supabase(server);
+      commands = AccountCommands$Supabase(server.client);
     });
 
     test('a refusal carries the server\'s reason', () async {

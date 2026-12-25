@@ -1,23 +1,27 @@
 import 'dart:convert';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_ids.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_message_dto.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_presence_dto.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_settings_dto.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_sync_dto.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_message_cache_codec.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_message_preview.dart';
-import 'package:chat_scroll_view_example/src/feature/notifications/data/notify_settings_codec.dart';
 import 'package:content_model/content_model.dart';
 
-/// The demo backend's account sync DTOs as the sync domain, for the user
-/// [userId]: fields to fields, nothing decoded here.
+/// The backend's DTOs as the domain: fields to fields, nothing decoded here.
+/// An instance maps the account sync's, for the user [userId]; the static
+/// members map what is the same for every user. `BackendRequestAdapter` is
+/// the other way.
 ///
 /// What the wire does not carry is derived, never computed from counters:
 ///
 /// | Domain | From |
 /// | --- | --- |
-/// | a chat's id | `backend.<chat_id>`, the message cache's key of the backend chat |
+/// | the ids | [BackendIds] |
 /// | a message's row | the message the chat would show, in the cache's body form ([codec]) |
 /// | a preview | the message's body through `ChatMessagePreview` (one line, inline styles kept, a lone sticker named by its emoji); the chat list's top: the server's `content_preview` as words |
 /// | outgoing | the sender is [userId] (a new message: the server's `outgoing`) |
@@ -26,9 +30,9 @@ import 'package:content_model/content_model.dart';
 /// | unread reactions | 0: the backend counts none |
 /// | the counters of an update | its `counters`, as the server counted them |
 /// | a chat filter's kinds | `include_kinds`, a kind this build does not know passed over |
-final class BackendSyncAdapter {
+final class BackendAdapter {
   /// The adapter of [userId]'s updates.
-  const BackendSyncAdapter({
+  const BackendAdapter({
     required this.userId,
     this.codec = const ChatMessageCacheCodec(),
     this.now = _utcNow,
@@ -70,7 +74,7 @@ final class BackendSyncAdapter {
   /// A log row's change.
   SyncUpdate updateOf(BackendUpdateDto dto) {
     CachedChatId chat() => switch (dto.chatId) {
-      final id? => BackendChatDataSource.cacheIdOf(id),
+      final id? => BackendIds.chatOf(id),
       null => throw FormatException('A ${dto.kind} update without a chat'),
     };
     return switch (dto.payload) {
@@ -133,20 +137,20 @@ final class BackendSyncAdapter {
         },
       ),
       BackendPayloadDto$PinnedOrder(:final chatIds) => SyncUpdate.pinnedOrder([
-        for (final id in chatIds) BackendChatDataSource.cacheIdOf(id),
+        for (final id in chatIds) BackendIds.chatOf(id),
       ]),
       BackendPayloadDto$Filters(:final filters) => SyncUpdate.filters(
         filtersOf(filters),
       ),
       BackendPayloadDto$NotifySettings(:final settings) =>
-        SyncUpdate.notifySettings(const NotifySettingsCodec().decode(settings)),
+        SyncUpdate.notifySettings(notifySettingsOf(settings)),
       BackendPayloadDto$Unknown(:final kind) => SyncUpdate.unknown(kind),
     };
   }
 
   /// A chat list entry.
   ChatSummary summaryOf(BackendDialogDto dto) => ChatSummary(
-    chat: BackendChatDataSource.cacheIdOf(dto.chatId),
+    chat: BackendIds.chatOf(dto.chatId),
     title: dto.title ?? 'Chat ${dto.chatId}',
     kind: switch (dto.kind) {
       0 => ChatKind.direct,
@@ -155,7 +159,7 @@ final class BackendSyncAdapter {
       final kind => throw FormatException('A chat of kind $kind'),
     },
     peer: switch ((dto.kind, dto.peerId)) {
-      (0, final id?) => UserId(id),
+      (0, final id?) => BackendIds.userOf(id),
       _ => null,
     },
     avatarVersion: switch (dto.avatarUrl) {
@@ -200,9 +204,9 @@ final class BackendSyncAdapter {
     excludeMuted: dto.excludeMuted,
     excludeRead: dto.excludeRead,
     excludeArchived: dto.excludeArchived,
-    always: [for (final id in dto.always) BackendChatDataSource.cacheIdOf(id)],
-    never: [for (final id in dto.never) BackendChatDataSource.cacheIdOf(id)],
-    pinned: [for (final id in dto.pinned) BackendChatDataSource.cacheIdOf(id)],
+    always: [for (final id in dto.always) BackendIds.chatOf(id)],
+    never: [for (final id in dto.never) BackendIds.chatOf(id)],
+    pinned: [for (final id in dto.pinned) BackendIds.chatOf(id)],
   );
 
   static ChatFilterKinds _kindOf(BackendChatFilterKind kind) => switch (kind) {
@@ -217,7 +221,7 @@ final class BackendSyncAdapter {
   /// A chat's top message.
   ChatTopMessage topOf(BackendTopMessageDto dto) => ChatTopMessage(
     id: dto.id,
-    sender: _senderOf(dto.senderId),
+    sender: BackendIds.senderOf(dto.senderId),
     date: _seconds(dto.createdAt),
     preview: MessagePreview.text(dto.contentPreview),
     outgoing: dto.senderId == userId,
@@ -227,21 +231,9 @@ final class BackendSyncAdapter {
   ChatDraft draftOf(BackendDraftDto dto) =>
       ChatDraft(text: RichText.plain(dto.text), date: _seconds(dto.date));
 
-  /// A message as the message cache keeps it: the row the backend chat
-  /// shows, encoded by [codec].
-  CachedMessage messageOf(BackendMessageDto dto) {
-    final createdAt = _seconds(dto.createdAt);
-    return codec.encode(
-      UserChatMessage(
-        id: dto.id,
-        sender: dto.extra?.legacySender ?? _senderOf(dto.senderId),
-        createdAt: createdAt,
-        updatedAt: _seconds(dto.updatedAt),
-        // Receive fallback, as the chat's own fetch does.
-        content: ChatBodyMarkdown.received(dto.content),
-      ),
-    );
-  }
+  /// A message as the message cache keeps it: its row ([rowOf]) encoded by
+  /// [codec].
+  CachedMessage messageOf(BackendMessageDto dto) => codec.encode(rowOf(dto));
 
   /// What a chat list row shows of a message of [content]
   /// ([ChatMessagePreview]: its words as one line, inline styles kept, a
@@ -249,8 +241,129 @@ final class BackendSyncAdapter {
   static MessagePreview previewOf(String content) =>
       ChatMessagePreview.ofBody(content);
 
-  // The sender's name as the backend chat shows it.
-  static String _senderOf(int senderId) => 'user$senderId';
+  // --- Messages ------------------------------------------------------------
+
+  /// The row a chat shows of a message.
+  static UserChatMessage rowOf(BackendMessageDto dto) => UserChatMessage(
+    id: dto.id,
+    sender: dto.extra?.legacySender ?? BackendIds.senderOf(dto.senderId),
+    createdAt: _seconds(dto.createdAt),
+    updatedAt: _seconds(dto.updatedAt),
+    // Receive fallback: a stored body with no link-class entity is detected
+    // here, once, when the message model is made.
+    content: ChatBodyMarkdown.received(dto.content),
+  );
+
+  /// The rows of a range of a chat's history. A message the server keeps as
+  /// a tombstone is left out: an id missing from a range is a delete, as
+  /// [changesOf] tells it.
+  static List<UserChatMessage> rowsOf(BackendMessagesDto dto) => [
+    for (final message in dto.messages)
+      if (!_isTombstone(message)) rowOf(message),
+  ];
+
+  /// What changed in a chat, its messages as the message cache keeps them.
+  static MessageChanges changesOf(BackendChangesDto dto) => dto.tooFar
+      ? MessageChanges.tooFar(cursor: dto.cursor)
+      : MessageChanges.since([
+          for (final change in dto.changes) _changeOf(change),
+        ], cursor: dto.cursor);
+
+  static MessageChange _changeOf(BackendChangeDto dto) =>
+      switch ((dto.deleted, dto.message)) {
+        (true, _) => MessageChange.delete(dto.id),
+        (false, final message?) when _isTombstone(message) =>
+          MessageChange.delete(dto.id),
+        (false, final message?) => MessageChange.upsert(
+          const ChatMessageCacheCodec().encode(rowOf(message)),
+        ),
+        (false, null) => throw FormatException(
+          'A change of the message ${dto.id} without it',
+        ),
+      };
+
+  // `MessageFlags.DELETED`.
+  static bool _isTombstone(BackendMessageDto dto) => dto.flags & 0x0002 != 0;
+
+  // --- Presence ------------------------------------------------------------
+
+  /// A user's status; null for a kind this build does not know, and for one
+  /// without the time it needs.
+  static (UserId, UserStatus)? statusOf(BackendStatusDto dto) {
+    final status = switch (dto) {
+      BackendStatusDto(kind: BackendStatusKind.online, :final until?) =>
+        UserStatus.online(_milliseconds(until)),
+      BackendStatusDto(kind: BackendStatusKind.offline, :final lastSeen?) =>
+        UserStatus.offline(_milliseconds(lastSeen)),
+      BackendStatusDto(kind: BackendStatusKind.recently) =>
+        const UserStatus.recently(),
+      BackendStatusDto(kind: BackendStatusKind.withinWeek) =>
+        const UserStatus.withinWeek(),
+      BackendStatusDto(kind: BackendStatusKind.withinMonth) =>
+        const UserStatus.withinMonth(),
+      BackendStatusDto(kind: BackendStatusKind.longAgo) =>
+        const UserStatus.longAgo(),
+      BackendStatusDto(
+        kind: BackendStatusKind.online ||
+            BackendStatusKind.offline ||
+            BackendStatusKind.unknown,
+      ) =>
+        null,
+    };
+    return switch (status) {
+      final status? => (BackendIds.userOf(dto.userId), status),
+      null => null,
+    };
+  }
+
+  /// A member's send action, or its cancel.
+  static PresenceSignal actionOf(BackendChatActionDto dto) {
+    final chat = BackendIds.chatOf(dto.chatId);
+    final user = BackendIds.userOf(dto.userId);
+    return switch (dto.kind) {
+      final kind? => PresenceSignal.action(
+        SendAction(
+          chat: chat,
+          user: user,
+          name: dto.name,
+          kind: SendActionKind.fromValue(kind),
+        ),
+      ),
+      null => PresenceSignal.cancel(chat, user),
+    };
+  }
+
+  /// A chat's members and how many are online.
+  static ChatOnline onlineOf(BackendChatOnlineDto dto) =>
+      ChatOnline(members: dto.members, online: dto.online);
+
+  /// The server's time.
+  static DateTime timeOf(BackendServerTimeDto dto) =>
+      _milliseconds(dto.serverTime);
+
+  // --- Notification settings -----------------------------------------------
+
+  /// The account's notification settings.
+  static AccountNotifySettings notifySettingsOf(BackendNotifySettingsDto dto) =>
+      AccountNotifySettings(
+        direct: _kindSettingsOf(dto.direct),
+        group: _kindSettingsOf(dto.group),
+        channel: _kindSettingsOf(dto.channel),
+      );
+
+  static KindNotifySettings _kindSettingsOf(BackendKindNotifySettingsDto dto) =>
+      KindNotifySettings(
+        mute: switch (dto.mutedUntil) {
+          final until? => ChatMute.until(_seconds(until)),
+          null => const ChatMute.off(),
+        },
+        preview: dto.preview,
+      );
+
+  // --- Times ---------------------------------------------------------------
+
+  static DateTime _milliseconds(int milliseconds) =>
+      DateTime.fromMillisecondsSinceEpoch(milliseconds, isUtc: true);
 
   static DateTime _seconds(int seconds) =>
       DateTime.fromMillisecondsSinceEpoch(seconds * 1000, isUtc: true);

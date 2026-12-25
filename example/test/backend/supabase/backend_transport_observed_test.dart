@@ -2,31 +2,32 @@
 /// answers: a device that reports a network the server cannot be reached
 /// over reads connecting, and the probe finds the server again.
 ///
-/// **Seam:** `ObservedBackendTransport` over the in-memory
+/// **Seam:** `BackendTransport$Observed` over the in-memory
 /// `FakeBackendServer` (and a transport that answers busy), feeding a
 /// `TransportLink` on a `ConnectionMonitor`; probes on fake time.
 library;
 
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport_observed.dart';
 import 'package:content_model/content_model.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/backend_transport_fake.dart';
 import '../../support/fake_backend_server.dart';
 
 void main() {
   late FakeBackendServer server;
   late ConnectionMonitor monitor;
   late TransportLink link;
-  late ObservedBackendTransport transport;
+  late BackendTransport$Observed transport;
 
   // Runs [body] on fake time over a server answering and a link up.
   void run(void Function(FakeAsync async) body) => fakeAsync((async) {
     server = FakeBackendServer();
     monitor = ConnectionMonitor();
     link = TransportLink(monitor, reachable: true, probe: server.probe);
-    transport = ObservedBackendTransport(server, link: link);
+    transport = BackendTransport$Observed(server, link: link);
     body(async);
     link.dispose();
     monitor.dispose();
@@ -82,7 +83,12 @@ void main() {
         reachable: true,
         probe: () async => true,
       );
-      final busy = ObservedBackendTransport(_Busy(), link: link);
+      final busy = BackendTransport$Observed(
+        BackendTransport$Fake(
+          invoke: (_, _) => throw const BackendFailure.busy('HTTP 503'),
+        ),
+        link: link,
+      );
       busy.invoke('get_state', const {}).ignore();
       async.flushMicrotasks();
       expect(monitor.value, ConnectionStatus.online);
@@ -90,42 +96,4 @@ void main() {
       monitor.dispose();
     });
   });
-}
-
-/// A server that answers every call it is busy.
-final class _Busy implements BackendTransport {
-  @override
-  bool get signedIn => true;
-
-  @override
-  Future<void> signInAnonymously() async {}
-
-  @override
-  Future<bool> probe() async => true;
-
-  @override
-  Future<Map<String, dynamic>> invoke(
-    String function,
-    Map<String, Object?> body,
-  ) async => throw const BackendUnreachable.answered('HTTP 503');
-
-  @override
-  Future<Object?> rpc(String function, Map<String, Object?> params) async =>
-      throw const BackendUnreachable.answered('HTTP 503');
-
-  @override
-  void Function() followInserts({
-    required String table,
-    required String column,
-    required Object value,
-    required void Function(Map<String, dynamic> row) onInsert,
-    required void Function({required bool up}) onLink,
-  }) => () {};
-
-  @override
-  void Function() followBroadcast({
-    required String topic,
-    required void Function(String event, Map<String, dynamic> payload) onEvent,
-    required void Function({required bool up}) onLink,
-  }) => () {};
 }

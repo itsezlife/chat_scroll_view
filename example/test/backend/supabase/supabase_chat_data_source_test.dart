@@ -1,16 +1,15 @@
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/backend_transport_fake.dart';
+
 void main() {
   group('BackendChatDataSource (Supabase)', () {
     test('connect seeds newest boundary from load_chat last_message', () async {
-      final source = await BackendChatDataSource.connectForTest((
-        name,
-        body,
-      ) async {
+      final source = await _connect((name, body) async {
         expect(name, 'load_chat');
         expect(body['chat_id'], 1);
         return {
@@ -43,9 +42,9 @@ void main() {
       source.dispose();
     });
 
-    test('connect maps chat_not_found to seed hint', () async {
+    test('a chat the server does not have fails the connect', () async {
       expect(
-        () => BackendChatDataSource.connectForTest((name, _) async {
+        () => _connect((name, _) async {
           expect(name, 'load_chat');
           return {
             'error': {
@@ -58,17 +57,17 @@ void main() {
           };
         }),
         throwsA(
-          isA<BackendConnectionException>().having(
-            (e) => e.message,
-            'message',
-            contains('supabase db reset'),
+          isA<BackendFailure$Refused>().having(
+            (refused) => refused.slug,
+            'slug',
+            'chat_not_found',
           ),
         ),
       );
     });
 
     test('fetchRange maps messages and updates boundaries', () async {
-      final source = BackendChatDataSource.forTest(
+      final source = _source(
         invoke: (name, body) async {
           if (name == 'load_messages') {
             expect(body['from_id'], 65);
@@ -115,7 +114,7 @@ void main() {
     });
 
     test('terminal oldest boundary sets reachedOldest', () async {
-      final source = BackendChatDataSource.forTest(
+      final source = _source(
         invoke: (name, _) async => {
           'messages': [
             {
@@ -151,7 +150,7 @@ void main() {
     });
 
     test('fetchRange clamps chunk-0 fromId 0 to api from_id 1', () async {
-      final source = BackendChatDataSource.forTest(
+      final source = _source(
         invoke: (name, body) async {
           expect(name, 'load_messages');
           expect(body['from_id'], 1);
@@ -192,9 +191,9 @@ void main() {
     });
 
     test(
-      'structured error throws BackendConnectionException with slug',
+      'a range the server refuses throws the refusal with its slug',
       () async {
-        final source = BackendChatDataSource.forTest(
+        final source = _source(
           invoke: (name, _) async => {
             'error': {
               'code': 9000,
@@ -209,10 +208,10 @@ void main() {
         expect(
           () => source.fetchRange(fromId: 10, toId: 5),
           throwsA(
-            isA<BackendConnectionException>().having(
-              (e) => e.message,
-              'message',
-              contains('malformed_frame'),
+            isA<BackendFailure$Refused>().having(
+              (refused) => refused.slug,
+              'slug',
+              'malformed_frame',
             ),
           ),
         );
@@ -222,7 +221,7 @@ void main() {
     );
 
     test('getLastReadMessageId invokes get_read_state', () async {
-      final source = BackendChatDataSource.forTest(
+      final source = _source(
         invoke: (name, body) async {
           expect(name, 'get_read_state');
           expect(body['chat_id'], 1);
@@ -242,7 +241,7 @@ void main() {
     });
 
     test('getLastReadMessageId returns null when no row', () async {
-      final source = BackendChatDataSource.forTest(
+      final source = _source(
         invoke: (name, _) async {
           expect(name, 'get_read_state');
           return {
@@ -261,15 +260,17 @@ void main() {
 
     test('markRead calls read_history as the signed-in user, with this '
         "client's write tag", () async {
-      final transport = _RpcTransport();
-      final source = BackendChatDataSource.forTest(
+      final calls = <(String, Map<String, Object?>)>[];
+      final source = _source(
         writeTag: 'client-a',
-        transport: transport,
-        invoke: (name, _) async => fail('unexpected $name'),
+        rpc: (name, params) {
+          calls.add((name, params));
+          return const <String, Object?>{};
+        },
       );
 
       expect(await source.markRead(10004), isA<BackendActionAnswer$Applied>());
-      final (name, params) = transport.calls.single;
+      final (name, params) = calls.single;
       expect(name, 'read_history');
       expect(params, {
         'p_chat_id': 1,
@@ -281,12 +282,8 @@ void main() {
     });
 
     test('each client gets its own write tag', () {
-      Future<Map<String, dynamic>> invoke(
-        String name,
-        Map<String, dynamic> body,
-      ) async => fail('unexpected $name');
-      final a = BackendChatDataSource.forTest(invoke: invoke);
-      final b = BackendChatDataSource.forTest(invoke: invoke);
+      final a = _source();
+      final b = _source();
 
       expect(a.writeTag, isNotEmpty);
       expect(a.writeTag, isNot(b.writeTag));
@@ -309,7 +306,7 @@ void main() {
 
       Future<({BackendChatDataSource source, List<String> heard})>
       open() async {
-        final source = await BackendChatDataSource.connectForTest(
+        final source = await _connect(
           (name, _) async => switch (name) {
             'load_chat' => {
               'chat': {
@@ -318,7 +315,7 @@ void main() {
             },
             _ => fail('unexpected $name'),
           },
-          transport: _RpcTransport(),
+          rpc: (_, _) => const <String, Object?>{},
           sync: engine,
         );
         final heard = <String>[];
@@ -397,13 +394,10 @@ void main() {
 
     test('a read mark refused is a refusal with its slug; one not heard is '
         'unreachable', () async {
-      final transport = _RpcTransport();
-      final source = BackendChatDataSource.forTest(
-        transport: transport,
-        invoke: (name, _) async => fail('unexpected $name'),
-      );
+      late BackendFailure failure;
+      final source = _source(rpc: (_, _) => throw failure);
 
-      transport.failure = const BackendRefused('forbidden');
+      failure = const BackendFailure$Refused('forbidden');
       expect(
         await source.markRead(9999),
         isA<BackendActionAnswer$Refused>().having(
@@ -412,7 +406,7 @@ void main() {
           'forbidden',
         ),
       );
-      transport.failure = const BackendUnreachable();
+      failure = const BackendFailure$Unreachable();
       expect(
         await source.markRead(9999),
         isA<BackendActionAnswer$Unreachable>(),
@@ -442,9 +436,9 @@ void main() {
     test('deleteMessage names the message by its id or its client message '
         'id; a deleted answer is applied, a transient error unreachable, '
         'any other slug refused', () async {
-      final calls = <Map<String, dynamic>>[];
+      final calls = <Map<String, Object?>>[];
       var answer = <String, dynamic>{'deleted': true};
-      final source = BackendChatDataSource.forTest(
+      final source = _source(
         invoke: (name, body) async {
           expect(name, 'delete_message');
           calls.add(body);
@@ -502,7 +496,7 @@ void main() {
     test('publish sends the body and the client message id, answers the '
         'message as stored and inserts nothing', () async {
       const sent = '[a.com](https://a.com)  ';
-      final source = BackendChatDataSource.forTest(
+      final source = _source(
         invoke: (name, body) async {
           expect(name, 'send_message');
           expect(body['content'], sent, reason: 'sent as given, not rewritten');
@@ -538,7 +532,7 @@ void main() {
 
     test('a body the backend returns with no entity is detected once, as it '
         'is materialised', () async {
-      final source = BackendChatDataSource.forTest(
+      final source = _source(
         invoke: (name, body) async => {
           'message': messageJson('see https://example.com'),
         },
@@ -606,12 +600,12 @@ void main() {
         ),
       (
         'a timeout',
-        () => throw BackendConnectionException('timed out', transient: true),
+        () => throw const BackendFailure.unreachable('timed out'),
         isA<BackendPublishAnswer$Unreachable>(),
       ),
       (
-        "the client's own transport error",
-        () => throw const _SocketClosed(),
+        "a body that is not the function's",
+        () => throw const FormatException('a page'),
         isA<BackendPublishAnswer$Unreachable>(),
       ),
     ];
@@ -619,9 +613,8 @@ void main() {
       test(
         'publish reads $name as ${matcher.describe(StringDescription())}',
         () async {
-          final source = BackendChatDataSource.forTest(
-            invoke: (_, _) async => answer(),
-          )..seedBoundaries(newestKnownId: 10004, reachedNewest: true);
+          final source = _source(invoke: (_, _) async => answer())
+            ..seedBoundaries(newestKnownId: 10004, reachedNewest: true);
 
           expect(
             await source.publish(content: 'x', clientMessageId: 'cm1'),
@@ -637,52 +630,24 @@ void main() {
   });
 }
 
-/// A transport error of the client's own, as a closed socket throws.
-final class _SocketClosed implements Exception {
-  const _SocketClosed();
-}
+/// A chat connected over the functions [invoke] and [rpc] answer.
+Future<BackendChatDataSource> _connect(
+  BackendAnswer<Map<String, dynamic>> invoke, {
+  BackendAnswer<Object?>? rpc,
+  SyncEngine? sync,
+}) => BackendChatDataSource.connect(
+  client: BackendTransport$Fake(invoke: invoke, rpc: rpc).client,
+  chatId: 1,
+  sync: sync,
+);
 
-/// The calls [BackendChatDataSource.markRead] makes as the user, recorded;
-/// [failure] thrown instead of answering when set.
-final class _RpcTransport implements BackendTransport {
-  final List<(String, Map<String, Object?>)> calls = [];
-  Exception? failure;
-
-  @override
-  bool get signedIn => true;
-
-  @override
-  Future<void> signInAnonymously() async {}
-
-  @override
-  Future<bool> probe() async => true;
-
-  @override
-  Future<Object?> rpc(String function, Map<String, Object?> params) async {
-    calls.add((function, params));
-    if (failure case final failure?) throw failure;
-    return const <String, Object?>{};
-  }
-
-  @override
-  Future<Map<String, dynamic>> invoke(
-    String function,
-    Map<String, Object?> body,
-  ) => fail('unexpected $function');
-
-  @override
-  void Function() followInserts({
-    required String table,
-    required String column,
-    required Object value,
-    required void Function(Map<String, dynamic> row) onInsert,
-    required void Function({required bool up}) onLink,
-  }) => fail('unexpected follow of $table');
-
-  @override
-  void Function() followBroadcast({
-    required String topic,
-    required void Function(String event, Map<String, dynamic> payload) onEvent,
-    required void Function({required bool up}) onLink,
-  }) => fail('unexpected follow of $topic');
-}
+/// A chat over the functions [invoke] and [rpc] answer.
+BackendChatDataSource _source({
+  BackendAnswer<Map<String, dynamic>>? invoke,
+  BackendAnswer<Object?>? rpc,
+  String? writeTag,
+}) => BackendChatDataSource(
+  client: BackendTransport$Fake(invoke: invoke, rpc: rpc).client,
+  chatId: 1,
+  writeTag: writeTag,
+);

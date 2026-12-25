@@ -1,8 +1,9 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_client.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
 /// An in-memory demo backend behind [BackendTransport]: users, chats and
 /// their members, each user's update log, the account sync functions and
@@ -12,21 +13,19 @@ import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 ///
 /// Seeded with the demo users 1 and 2 and three chats: 1 (a group of both),
 /// 2 (a group of both) and 3 (direct, 1 and 2). [reachable] off makes every
-/// call throw [BackendUnreachable]; [refuse] makes the next calls of a
-/// function throw [BackendRefused]; [answers] replaces a function's answer.
+/// call throw [BackendFailure$Unreachable]; [refuse] makes the next calls of a
+/// function throw [BackendFailure$Refused]; [answers] replaces a function's answer.
 final class FakeBackendServer implements BackendTransport {
   /// The seeded server, the clock at [now].
   FakeBackendServer({DateTime? now})
     : _now = now ?? DateTime.utc(2026, 12, 8, 10);
 
-  /// The server as a Supabase project the app opens. A chat's own message
-  /// calls go through [invoke] too; the client is never asked.
-  SupabaseProject get project => SupabaseProject(
-    url: 'http://fake.backend',
-    client: SupabaseClient('http://fake.backend', 'no key'),
-    transport: this,
-    invoke: invoke,
-  );
+  /// The server as a Supabase project the app opens.
+  SupabaseProject get project =>
+      SupabaseProject(url: 'http://fake.backend', transport: this);
+
+  /// The app's client over the server.
+  late final BackendClient client = BackendClient(this);
 
   DateTime _now;
 
@@ -195,13 +194,13 @@ final class FakeBackendServer implements BackendTransport {
 
   void _check(String name, Map<String, Object?> body) {
     calls.add((name, body));
-    if (!reachable) throw BackendUnreachable('$name: offline');
-    if (refuse[name] case final slug?) throw BackendRefused(slug);
+    if (!reachable) throw BackendFailure$Unreachable('$name: offline');
+    if (refuse[name] case final slug?) throw BackendFailure$Refused(slug);
   }
 
   int _caller() => switch (me) {
     final me? when _signedIn => me,
-    _ => throw const BackendRefused('unauthorized'),
+    _ => throw const BackendFailure$Refused('unauthorized'),
   };
 
   /// How many probes were asked.
@@ -229,12 +228,12 @@ final class FakeBackendServer implements BackendTransport {
     _check(function, params);
     switch (function) {
       case 'join_demo':
-        if (!_signedIn) throw const BackendRefused('unauthorized');
+        if (!_signedIn) throw const BackendFailure$Refused('unauthorized');
         if (me == null) {
           final asUser = params['p_as_user'] as int?;
           if (asUser != null) {
             if (taken.contains(asUser)) {
-              throw const BackendRefused('user_taken');
+              throw const BackendFailure$Refused('user_taken');
             }
             me = asUser;
           } else {
@@ -359,7 +358,7 @@ final class FakeBackendServer implements BackendTransport {
         _append(user, 'draft', chat, null, {'draft': draft});
         return draft;
     }
-    throw BackendRefused('not_found', function);
+    throw BackendFailure$Refused('not_found', function);
   }
 
   // What [user] keeps of [chat]: a chat they are not in is refused.
@@ -368,7 +367,7 @@ final class FakeBackendServer implements BackendTransport {
       user,
       _Member.new,
     ),
-    _ => throw const BackendRefused('forbidden'),
+    _ => throw const BackendFailure$Refused('forbidden'),
   };
 
   void _logDialog(int user, int chat) {
@@ -441,7 +440,7 @@ final class FakeBackendServer implements BackendTransport {
           'state': state,
         };
     }
-    throw BackendRefused('not_found', function);
+    throw BackendFailure$Refused('not_found', function);
   }
 
   List<Map<String, dynamic>> _dialogsOf(int user) {

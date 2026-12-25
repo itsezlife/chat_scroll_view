@@ -1,15 +1,16 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:developer' as dev;
 import 'dart:math' as math;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport_supabase.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_adapter.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_client.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_ids.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_message_dto.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_message_cache_codec.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_open_window.dart';
-import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
 import 'package:content_model/content_model.dart'
     show
         CachedChatId,
@@ -18,18 +19,9 @@ import 'package:content_model/content_model.dart'
         SyncChatChanges,
         SyncEngine;
 import 'package:flutter/foundation.dart' show Listenable, VoidCallback;
-import 'package:meta/meta.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// Invokes a demo Edge Function and returns parsed JSON (test override supported).
-typedef EdgeFunctionInvoker =
-    Future<Map<String, dynamic>> Function(
-      String functionName,
-      Map<String, dynamic> body,
-    );
-
-/// Supabase-backed [ChatDataSource] for the demo (Edge Functions, kept
-/// current by account sync).
+/// Supabase-backed [ChatDataSource] over the backend's message functions,
+/// kept current by account sync.
 ///
 /// ## Account sync
 ///
@@ -63,37 +55,14 @@ class BackendChatDataSource extends ChatDataSource
   /// [writeTag] defaults to a fresh random tag, so each instance counts as
   /// its own client.
   ///
-  /// [transport] makes the calls as the signed-in user ([markRead]'s
-  /// `read_history`).
+  /// [client] makes the calls, as the signed-in user.
   BackendChatDataSource({
-    required SupabaseClient client,
+    required BackendClient client,
     required this.chatId,
-    required BackendTransport transport,
     this.userId = 1,
-    this.requestTimeout = const Duration(seconds: 10),
-    EdgeFunctionInvoker? invokeOverride,
     String? writeTag,
   }) : _client = client,
-       _invokeOverride = invokeOverride,
-       _transport = transport,
        writeTag = writeTag ?? _newWriteTag();
-
-  /// Creates a new [BackendChatDataSource] instance for testing.
-  @visibleForTesting
-  factory BackendChatDataSource.forTest({
-    required EdgeFunctionInvoker invoke,
-    int chatId = 1,
-    BackendTransport? transport,
-    String? writeTag,
-  }) => BackendChatDataSource(
-    client: _placeholderClient,
-    chatId: chatId,
-    invokeOverride: invoke,
-    transport:
-        transport ??
-        SupabaseBackendTransport(_placeholderClient, health: Uri(), apiKey: ''),
-    writeTag: writeTag,
-  );
 
   /// Connect via `load_chat` and seed newest boundary from `last_message.id`.
   ///
@@ -102,63 +71,29 @@ class BackendChatDataSource extends ChatDataSource
   /// sync); [userId] is the user the chat sends and reads as. Each run of
   /// [catchUp] (the engine's chat-box tier, after the log answered too
   /// long) brings the loaded window up to date as it lands
-  /// (`CachedChatHistory.applyCatchUp`). [invoke] calls the Edge Functions
-  /// instead of [client]. A
-  /// `load_chat` the server cannot answer (no connection, a timeout, a
-  /// transient error), or has not answered within [openDeadline], opens the
-  /// chat from the cache's last known span when it has one. Any other
+  /// (`CachedChatHistory.applyCatchUp`). A `load_chat` the server cannot
+  /// answer (no connection, a timeout, a transient error), or has not
+  /// answered within [openDeadline], opens the chat from the cache's last
+  /// known span when it has one. Any other
   /// failure within the deadline, or one with nothing cached, fails the
   /// connect; a refusal after it is logged, as a resync's.
   static Future<BackendChatDataSource> connect({
-    required SupabaseClient client,
+    required BackendClient client,
     required int chatId,
-    required BackendTransport transport,
     int userId = 1,
     MessageCache? cache,
     SyncEngine? sync,
     MessageCatchUp? catchUp,
-    EdgeFunctionInvoker? invoke,
     Duration openDeadline = ChatOpenWindow.deadline,
   }) => BackendChatDataSource(
     client: client,
     chatId: chatId,
     userId: userId,
-    transport: transport,
-    invokeOverride: invoke,
-  )._connect(cache, sync, catchUp, openDeadline);
-
-  /// Connects to the test backend and seeds boundaries.
-  @visibleForTesting
-  static Future<BackendChatDataSource> connectForTest(
-    EdgeFunctionInvoker invoke, {
-    int chatId = 1,
-    MessageCache? cache,
-    SyncEngine? sync,
-    MessageCatchUp? catchUp,
-    BackendTransport? transport,
-    Duration openDeadline = ChatOpenWindow.deadline,
-  }) => BackendChatDataSource.forTest(
-    invoke: invoke,
-    chatId: chatId,
-    transport: transport,
   )._connect(cache, sync, catchUp, openDeadline);
 
   /// The key of this chat in the message cache, the same as its key in the
   /// app's other per-chat stores.
-  CachedChatId get cacheId => cacheIdOf(chatId);
-
-  /// The message cache's key of the backend chat [chatId]: `backend.` and
-  /// the id.
-  static CachedChatId cacheIdOf(int chatId) =>
-      CachedChatId('$_cachePrefix$chatId');
-
-  /// The backend chat id of the message cache's key [chat], or null when
-  /// the key is not a backend chat's (another source's chat).
-  static int? chatIdOfCache(CachedChatId chat) => chat.startsWith(_cachePrefix)
-      ? int.tryParse(chat.substring(_cachePrefix.length))
-      : null;
-
-  static const String _cachePrefix = 'backend.';
+  CachedChatId get cacheId => BackendIds.chatOf(chatId);
 
   /// Whether the chat opened from the device's copy ([connect]): the
   /// server had not answered within the open's deadline, or could not be
@@ -202,9 +137,9 @@ class BackendChatDataSource extends ChatDataSource
       _seedNewest(await newest);
     } on Object catch (error, stackTrace) {
       final unreachable = switch (error) {
-        BackendConnectionException(:final transient) => transient,
-        // The client's own transport errors: the server was not reached.
-        Exception() => true,
+        BackendFailure$Unreachable() => true,
+        // A body that is not the function's: something else answered.
+        FormatException() => true,
         _ => false,
       };
       if (unreachable && await restoreBoundsFromCache()) {
@@ -228,12 +163,7 @@ class BackendChatDataSource extends ChatDataSource
   Future<List<IChatMessage>> openWindow(int fromId, int toId) =>
       cachedMessages(fromId, toId);
 
-  static final SupabaseClient _placeholderClient = SupabaseClient(
-    'http://127.0.0.1:54321',
-    'test-anon-key',
-  );
-
-  final SupabaseClient _client;
+  final BackendClient _client;
 
   /// The chat id.
   final int chatId;
@@ -242,18 +172,9 @@ class BackendChatDataSource extends ChatDataSource
   /// follows.
   final int userId;
 
-  /// The request timeout.
-  final Duration requestTimeout;
-
   /// Tag stored with every read-state write of this client, so realtime can
   /// tell its echoes from other clients' writes.
   final String writeTag;
-
-  /// The invoke override.
-  final EdgeFunctionInvoker? _invokeOverride;
-
-  /// What [markRead] sends as the user: `read_history`.
-  final BackendTransport _transport;
 
   /// Notifies once per read mark of the user's in this chat, from account
   /// sync, above the highest this source sent: a read on another device.
@@ -310,34 +231,9 @@ class BackendChatDataSource extends ChatDataSource
   }
 
   /// Id of the chat's newest message from `load_chat`, or `null` when the
-  /// chat has none. Throws [BackendConnectionException] on a backend error.
-  Future<int?> _loadNewestMessageId() async {
-    final body = await _invokeJson(
-      'load_chat',
-      body: <String, dynamic>{'chat_id': chatId},
-    );
-    final error = body['error'];
-    if (error is Map<String, Object?>) {
-      final slug = error['slug'];
-      if (slug == 'chat_not_found' || slug == 'service_unavailable') {
-        throw BackendConnectionException(
-          'Supabase is not seeded.\n'
-          'Run: supabase db reset',
-        );
-      }
-      throw BackendConnectionException(_formatError(error));
-    }
-
-    final chat = body['chat'];
-    if (chat is! Map<String, Object?>) {
-      throw BackendConnectionException('load_chat returned no chat');
-    }
-
-    return switch (chat['last_message']) {
-      {'id': final int newestId} => newestId,
-      _ => null,
-    };
-  }
+  /// chat has none.
+  Future<int?> _loadNewestMessageId() async =>
+      (await _client.loadChat(chatId)).chat.lastMessage?.id;
 
   /// The connect's `load_chat`, answered after the chat opened from the
   /// cache: its newest id is seeded when it is past the known one, and
@@ -369,48 +265,13 @@ class BackendChatDataSource extends ChatDataSource
     required int fromId,
     required int toId,
   }) async {
-    // Scroll chunk math includes id 0; Postgres message ids start at 1.
-    final apiFromId = math.max(1, fromId);
-    // Lift toId only when the scroll range started below 1 — preserves
-    // intentional invalid ranges (e.g. toId < fromId) for API validation.
-    final apiToId = fromId < 1 ? math.max(apiFromId, toId) : toId;
-    final limit = math.min(apiToId - apiFromId + 1, 256);
-    final batch = await _invokeJson(
-      'load_messages',
-      body: <String, dynamic>{
-        'chat_id': chatId,
-        'from_id': apiFromId,
-        'to_id': apiToId,
-        'limit': limit,
-      },
+    final range = await _client.loadMessages(
+      chatId,
+      fromId: fromId,
+      toId: toId,
     );
-
-    final error = batch['error'];
-    if (error is Map<String, Object?>) {
-      Error.throwWithStackTrace(
-        BackendConnectionException(_formatError(error)),
-        StackTrace.current,
-      );
-    }
-
-    final list = (batch['messages'] as List<Object?>? ?? const <Object?>[])
-        .cast<Map<String, Object?>>();
-    // A message the server keeps as a tombstone (the DELETED flag) is
-    // left out: an id missing from a chunk is a delete, as the catch-up
-    // reports it.
-    final messages = <IChatMessage>[
-      for (final item in list)
-        if (!isTombstone(item)) messageFromProtocolJson(item),
-    ];
-
-    _applyBoundaryUpdate(
-      messages,
-      batch,
-      scrollFromId: fromId,
-      scrollToId: toId,
-      apiFromId: apiFromId,
-      apiToId: apiToId,
-    );
+    final messages = BackendAdapter.rowsOf(range);
+    _seedRange(range, messages);
     return messages;
   }
 
@@ -438,12 +299,14 @@ class BackendChatDataSource extends ChatDataSource
   Future<BackendPublishAnswer> publish({
     required String content,
     required String clientMessageId,
-  }) => _answerOf('send_message', <String, dynamic>{
-    'chat_id': chatId,
-    'content': content,
-    'sender_id': userId,
-    'client_message_id': clientMessageId,
-  });
+  }) => _published(
+    () => _client.sendMessage(
+      chatId,
+      senderId: userId,
+      content: content,
+      clientMessageId: clientMessageId,
+    ),
+  );
 
   /// Asks the `edit_message` Edge Function to make the user's message
   /// [content], once per [editId]: the outbox's edit sender, which calls it
@@ -462,14 +325,16 @@ class BackendChatDataSource extends ChatDataSource
     required String editId,
     int? messageId,
     String? clientMessageId,
-  }) => _answerOf('edit_message', <String, dynamic>{
-    'chat_id': chatId,
-    'content': content,
-    'sender_id': userId,
-    'edit_id': editId,
-    'message_id': ?messageId,
-    'client_message_id': ?clientMessageId,
-  });
+  }) => _published(
+    () => _client.editMessage(
+      chatId,
+      senderId: userId,
+      content: content,
+      editId: editId,
+      messageId: messageId,
+      clientMessageId: clientMessageId,
+    ),
+  );
 
   /// Asks the `delete_message` Edge Function to delete the user's message
   /// for everyone: the action log's sender, which calls it on every
@@ -488,267 +353,99 @@ class BackendChatDataSource extends ChatDataSource
   Future<BackendActionAnswer> deleteMessage({
     int? messageId,
     String? clientMessageId,
-  }) => _actionOf('delete_message', <String, dynamic>{
-    'chat_id': chatId,
-    'sender_id': userId,
-    'message_id': ?messageId,
-    'client_message_id': ?clientMessageId,
-  });
+  }) => _applied(
+    () => _client.deleteMessage(
+      chatId,
+      senderId: userId,
+      messageId: messageId,
+      clientMessageId: clientMessageId,
+    ),
+  );
 
   /// Moves the user's read mark to [messageId] (the RPC `read_history`,
   /// as the signed-in user), tagged with [writeTag]: the action log's
   /// sender for a read mark. Its return through account sync is not a read
   /// elsewhere ([readElsewhere]). Answers as [deleteMessage] does.
-  Future<BackendActionAnswer> markRead(int messageId) async {
+  Future<BackendActionAnswer> markRead(int messageId) {
     _$ownReadMark = math.max(_$ownReadMark, messageId);
-    try {
-      await _transport.rpc('read_history', {
-        'p_chat_id': chatId,
-        'p_max_id': messageId,
-        'p_write_tag': writeTag,
-      });
-      return const BackendActionAnswer.applied();
-    } on BackendUnreachable {
-      return const BackendActionAnswer.unreachable();
-    } on BackendRefused catch (refusal) {
-      return BackendActionAnswer.refused(refusal.slug);
-    }
+    return _applied(
+      () => _client.readHistory(chatId, maxId: messageId, writeTag: writeTag),
+    );
   }
 
-  // One call of [function] that answers a stored message, read as an
-  // outbox answer: never throws for what the server said.
-  Future<BackendPublishAnswer> _answerOf(
-    String function,
-    Map<String, dynamic> request,
-  ) => _call(
-    function,
-    request,
-    answered: (body) => BackendPublishAnswer.accepted(
-      messageFromProtocolJson(body['message']! as Map<String, Object?>),
+  // A call that answers a stored message, as the outbox hears it.
+  static Future<BackendPublishAnswer> _published(
+    Future<BackendStoredMessageDto> Function() call,
+  ) => _answered(
+    () async => BackendPublishAnswer.accepted(
+      BackendAdapter.rowOf((await call()).message),
     ),
     unreachable: (retryAfter) =>
         BackendPublishAnswer.unreachable(retryAfter: retryAfter),
     refused: BackendPublishAnswer.refused,
   );
 
-  // One call of [function] that changes state, read as an action log
-  // answer: never throws for what the server said.
-  Future<BackendActionAnswer> _actionOf(
-    String function,
-    Map<String, dynamic> request,
-  ) => _call(
-    function,
-    request,
-    answered: (_) => const BackendActionAnswer.applied(),
-    unreachable: (retryAfter) =>
-        BackendActionAnswer.unreachable(retryAfter: retryAfter),
-    refused: BackendActionAnswer.refused,
-  );
+  // A call that changes state, as the action log hears it.
+  static Future<BackendActionAnswer> _applied(Future<void> Function() call) =>
+      _answered(
+        () async {
+          await call();
+          return const BackendActionAnswer.applied();
+        },
+        unreachable: (retryAfter) =>
+            BackendActionAnswer.unreachable(retryAfter: retryAfter),
+        refused: BackendActionAnswer.refused,
+      );
 
-  // One call of [function], its answer, a failure that may pass, or a
-  // refusal read through the three mappers.
-  Future<A> _call<A>(
-    String function,
-    Map<String, dynamic> request, {
-    required A Function(Map<String, dynamic> body) answered,
+  // [call]'s answer, never a throw for what the server said: a failure that
+  // may pass, or a refusal, is an answer too.
+  static Future<A> _answered<A>(
+    Future<A> Function() call, {
     required A Function(Duration? retryAfter) unreachable,
     required A Function(String slug) refused,
   }) async {
-    A failed(BackendConnectionException error) => switch (error) {
-      BackendConnectionException(transient: true, :final retryAfter) =>
-        unreachable(retryAfter),
-      BackendConnectionException(:final slug) => refused(slug ?? 'unknown'),
-    };
-    final Map<String, dynamic> body;
     try {
-      body = await _invokeJson(function, body: request);
-    } on BackendConnectionException catch (error) {
-      return failed(error);
-    } on Exception {
-      // The client's own transport errors (a closed socket, a failed
-      // lookup): the server was not reached.
+      return await call();
+    } on BackendFailure catch (failure) {
+      return switch (failure) {
+        BackendFailure$Unreachable(:final retryAfter) => unreachable(
+          retryAfter,
+        ),
+        BackendFailure$Refused(:final slug) => refused(slug),
+      };
+    } on FormatException {
+      // A body that is not the function's: something else answered. Asked
+      // again it changes nothing, by the ids the calls carry.
       return unreachable(null);
     }
-    if (body['error'] case final Map<String, Object?> error) {
-      return failed(
-        BackendConnectionException.fromError(error, _formatError(error)),
-      );
-    }
-    return answered(body);
   }
 
   /// Fetches persisted last-read message id from Postgres (`get_read_state`).
-  Future<int?> getLastReadMessageId() async {
-    final body = await _invokeJson(
-      'get_read_state',
-      body: <String, dynamic>{'chat_id': chatId, 'user_id': userId},
-    );
+  Future<int?> getLastReadMessageId() async =>
+      (await _client.readState(chatId, userId: userId)).lastReadMessageId;
 
-    final error = body['error'];
-    if (error is Map<String, Object?>) {
-      Error.throwWithStackTrace(
-        BackendConnectionException(_formatError(error)),
-        StackTrace.current,
-      );
-    }
-
-    final id = body['last_read_message_id'];
-    return id is int ? id : null;
-  }
-
-  Future<Map<String, dynamic>> _invokeJson(
-    String functionName, {
-    required Map<String, dynamic> body,
-  }) async {
-    if (_invokeOverride != null) {
-      return _invokeOverride(functionName, body);
-    }
-    return invokeFunction(_client, functionName, body, timeout: requestTimeout);
-  }
-
-  /// Calls the Edge Function [functionName] of [client] with [body] and
-  /// answers its JSON, waiting [timeout] at most. A timeout, a 5xx, a 408
-  /// or a 429 throws a transient [BackendConnectionException]; a structured
-  /// error throws one with its slug.
-  static Future<Map<String, dynamic>> invokeFunction(
-    SupabaseClient client,
-    String functionName,
-    Map<String, dynamic> body, {
-    required Duration timeout,
-  }) async {
-    try {
-      final response = await client.functions
-          .invoke(functionName, body: body)
-          .timeout(timeout);
-      final data = response.data;
-      if (data is Map<String, dynamic>) {
-        return data;
-      }
-      if (data is String && data.isNotEmpty) {
-        return jsonDecode(data) as Map<String, dynamic>;
-      }
-      return <String, dynamic>{};
-    } on TimeoutException {
-      throw BackendConnectionException(
-        'Timed out after ${timeout.inSeconds}s calling $functionName\n'
-        'Is Supabase running locally?\n'
-        '  supabase start\n'
-        '  supabase db reset\n'
-        '  supabase functions serve',
-        transient: true,
-      );
-    } on FunctionException catch (e) {
-      final details = e.details;
-      if (details is Map<String, dynamic> && details['error'] is Map) {
-        final error = details['error']! as Map<String, Object?>;
-        throw BackendConnectionException.fromError(error, _formatError(error));
-      }
-      throw BackendConnectionException(
-        '$functionName failed (${e.status}): ${e.reasonPhrase ?? e.details}',
-        transient: e.status >= 500 || e.status == 408 || e.status == 429,
-      );
-    }
-  }
-
-  void _applyBoundaryUpdate(
-    List<IChatMessage> messages,
-    Map<String, Object?> meta, {
-    required int scrollFromId,
-    required int scrollToId,
-    required int apiFromId,
-    required int apiToId,
-  }) {
-    // `has_older` / `has_newer` in [meta] were computed for [apiFromId,
-    // apiToId]. [scrollFromId] may be 0 (chunk-0 slot) while [apiFromId] is
-    // 1 — missing scroll id 0 in [messages] is expected, not incomplete fetch.
-    assert(() {
-      final requestedFrom = meta['requested_from'];
-      final requestedTo = meta['requested_to'];
-      if (requestedFrom is int && requestedFrom != apiFromId) return false;
-      if (requestedTo is int && requestedTo != apiToId) return false;
-      return true;
-    }(), 'load_messages meta range must match apiFromId/apiToId');
-
-    final ids = messages.map((m) => m.id);
-    final loadedMin = ids.isEmpty ? null : ids.reduce(math.min);
-    final loadedMax = ids.isEmpty ? null : ids.reduce(math.max);
-
-    var oldest = oldestKnownId;
-    var newest = newestKnownId;
-    if (loadedMin != null) {
-      oldest = oldest == null ? loadedMin : math.min(oldest, loadedMin);
-    }
-    if (loadedMax != null) {
-      newest = newest == null ? loadedMax : math.max(newest, loadedMax);
-    }
-
-    final hasOlder = meta['has_older'] == true;
-    final hasNewer = meta['has_newer'] == true;
-    final terminalOldest = meta['oldest_id'] as int?;
-    final terminalNewest = meta['newest_id'] as int?;
-
+  /// Seeds the chat's ends from a loaded [range], of which [messages] are
+  /// the rows shown: an end inside the range is the server's own, one
+  /// outside is at least as far as what was loaded.
+  void _seedRange(BackendMessagesDto range, List<IChatMessage> messages) {
+    final ids = messages.map((message) => message.id);
+    final BackendMessagesDto(:hasOlder, :hasNewer) = range;
     seedBoundaries(
-      oldestKnownId: hasOlder ? oldest : terminalOldest,
-      newestKnownId: hasNewer ? newest : terminalNewest,
+      oldestKnownId: hasOlder
+          ? [
+              ...ids,
+              ?oldestKnownId,
+            ].fold<int?>(null, (least, id) => math.min(least ?? id, id))
+          : range.oldestId,
+      newestKnownId: hasNewer
+          ? [
+              ...ids,
+              ?newestKnownId,
+            ].fold<int?>(null, (most, id) => math.max(most ?? id, id))
+          : range.newestId,
       reachedOldest: hasOlder ? null : true,
       reachedNewest: hasNewer ? null : true,
     );
-  }
-
-  /// Whether a `MessageJson` is a deleted message the server keeps as a
-  /// tombstone: its `flags` hold DELETED (`0x0002`).
-  static bool isTombstone(Map<String, Object?> json) => switch (json['flags']) {
-    final int flags => flags & _deletedFlag != 0,
-    _ => false,
-  };
-
-  static const int _deletedFlag = 0x0002;
-
-  /// The message a `MessageJson` of the Edge Functions describes
-  /// (`load_messages`, `send_message`, `changes_since`, realtime rows).
-  static UserChatMessage messageFromProtocolJson(Map<String, Object?> json) {
-    final extra = json['extra'];
-    final legacySender = extra is Map<String, Object?>
-        ? extra['legacy_sender'] as String?
-        : null;
-    final senderId = json['sender_id'] as int? ?? 1;
-    final createdAt = switch (json['created_at']) {
-      final int createdSec => DateTime.fromMillisecondsSinceEpoch(
-        createdSec * 1000,
-        isUtc: true,
-      ),
-      final String createdAtStr =>
-        DateTime.tryParse(createdAtStr) ?? DateTime.now().toUtc(),
-      _ => DateTime.now().toUtc(),
-    };
-    final updatedAt = switch (json['updated_at']) {
-      final int updatedSec => DateTime.fromMillisecondsSinceEpoch(
-        updatedSec * 1000,
-        isUtc: true,
-      ),
-      final String updatedAtStr => DateTime.tryParse(updatedAtStr) ?? createdAt,
-      _ => createdAt,
-    };
-
-    return UserChatMessage(
-      id: json['id']! as int,
-      sender: legacySender ?? 'user$senderId',
-      createdAt: createdAt,
-      updatedAt: updatedAt,
-      // Receive fallback — a stored body with no link-class entity is
-      // detected here, once, when the message model is made.
-      content: ChatBodyMarkdown.received(json['content']! as String),
-    );
-  }
-
-  static String _formatError(Map<String, Object?> error) {
-    final slug = error['slug'];
-    final message = error['message'];
-    final base = slug != null ? '[$slug] $message' : '$message';
-    if (slug == 'service_unavailable') {
-      return '$base\nIs Supabase running?\n  supabase start\n  supabase db reset';
-    }
-    return base.toString();
   }
 
   @override
@@ -788,63 +485,6 @@ final class _ChatSignal implements Listenable {
     _disposed = true;
     _listeners.clear();
   }
-}
-
-/// Thrown when the demo backend is unreachable or returns an error status.
-class BackendConnectionException implements Exception {
-  /// Creates a new [BackendConnectionException] instance.
-  BackendConnectionException(
-    this.message, {
-    this.slug,
-    this.transient = false,
-    this.retryAfter,
-  });
-
-  /// The exception for the backend's structured [error] (`slug`,
-  /// `retry_after_ms`), read as [message].
-  factory BackendConnectionException.fromError(
-    Map<String, Object?> error,
-    String message,
-  ) {
-    final slug = switch (error['slug']) {
-      final String slug => slug,
-      _ => null,
-    };
-    return BackendConnectionException(
-      message,
-      slug: slug,
-      transient: _transientSlugs.contains(slug),
-      retryAfter: switch (error['retry_after_ms']) {
-        final int ms when ms > 0 => Duration(milliseconds: ms),
-        _ => null,
-      },
-    );
-  }
-
-  /// The slugs the backend's errors table marks safe to retry with
-  /// backoff; every other slug needs the user.
-  static const Set<String> _transientSlugs = {
-    'internal_error',
-    'service_unavailable',
-    'database_error',
-    'rate_limited',
-  };
-
-  /// The error message.
-  final String message;
-
-  /// The backend's error slug, when it answered one.
-  final String? slug;
-
-  /// Whether the failure may pass on its own: no answer in time, a server
-  /// error, a rate limit.
-  final bool transient;
-
-  /// The wait the backend asked for, with a rate limit.
-  final Duration? retryAfter;
-
-  @override
-  String toString() => message;
 }
 
 /// What the backend answered a publish ([BackendChatDataSource.publish]).

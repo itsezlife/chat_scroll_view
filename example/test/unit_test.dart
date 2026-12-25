@@ -23,10 +23,26 @@ import 'backend/fake/upload_transport_fake_test.dart'
 import 'backend/supabase/backend_adapter_test.dart' as backend_adapter_test;
 import 'backend/supabase/backend_chat_data_source_test.dart'
     as backend_chat_data_source_test;
+import 'backend/supabase/backend_client_test.dart' as backend_client_test;
+import 'backend/supabase/backend_ids_test.dart' as backend_ids_test;
 import 'backend/supabase/backend_message_cache_test.dart'
     as backend_message_cache_test;
+import 'backend/supabase/backend_request_adapter_test.dart'
+    as backend_request_adapter_test;
 import 'backend/supabase/backend_transport_observed_test.dart'
     as backend_transport_observed_test;
+import 'backend/supabase/backend_transport_supabase_test.dart'
+    as backend_transport_supabase_test;
+import 'backend/supabase/dto/backend_error_dto_test.dart'
+    as backend_error_dto_test;
+import 'backend/supabase/dto/backend_message_dto_test.dart'
+    as backend_message_dto_test;
+import 'backend/supabase/dto/backend_presence_dto_test.dart'
+    as backend_presence_dto_test;
+import 'backend/supabase/dto/backend_settings_dto_test.dart'
+    as backend_settings_dto_test;
+import 'backend/supabase/dto/backend_sync_dto_test.dart'
+    as backend_sync_dto_test;
 import 'backend/supabase/presence_source_supabase_test.dart'
     as presence_source_supabase_test;
 import 'backend/supabase/supabase_chat_data_source_test.dart'
@@ -927,6 +943,36 @@ void main() {
   group(
     'backend/supabase/backend_adapter_test.dart',
     backend_adapter_test.main,
+  );
+  group('backend/supabase/backend_client_test.dart', backend_client_test.main);
+  group('backend/supabase/backend_ids_test.dart', backend_ids_test.main);
+  group(
+    'backend/supabase/backend_request_adapter_test.dart',
+    backend_request_adapter_test.main,
+  );
+  group(
+    'backend/supabase/backend_transport_supabase_test.dart',
+    backend_transport_supabase_test.main,
+  );
+  group(
+    'backend/supabase/dto/backend_error_dto_test.dart',
+    backend_error_dto_test.main,
+  );
+  group(
+    'backend/supabase/dto/backend_message_dto_test.dart',
+    backend_message_dto_test.main,
+  );
+  group(
+    'backend/supabase/dto/backend_presence_dto_test.dart',
+    backend_presence_dto_test.main,
+  );
+  group(
+    'backend/supabase/dto/backend_settings_dto_test.dart',
+    backend_settings_dto_test.main,
+  );
+  group(
+    'backend/supabase/dto/backend_sync_dto_test.dart',
+    backend_sync_dto_test.main,
   );
   group(
     'backend/supabase/sync_source_supabase_test.dart',

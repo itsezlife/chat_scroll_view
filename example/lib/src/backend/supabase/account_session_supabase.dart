@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_ids.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
 import 'package:content_model/content_model.dart' show UserId;
 
@@ -26,7 +27,10 @@ final class AccountSession$Supabase implements AccountSession {
   Future<UserId?> storedUser() async => _idOf(await _session.storedUserId());
 
   @override
-  Future<UserId> signIn() async => UserId(await _session.userId());
+  Future<UserId> signIn() async => BackendIds.userOf(await _session.userId());
 
-  static UserId? _idOf(int? id) => id == null ? null : UserId(id);
+  static UserId? _idOf(int? id) => switch (id) {
+    final id? => BackendIds.userOf(id),
+    null => null,
+  };
 }
