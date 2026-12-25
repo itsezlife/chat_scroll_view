@@ -15,10 +15,10 @@ targets:
         enabled: true
         generate_for:
           include:
-            - lib/src/common/database/**
+            - lib/src/common/storage/**
         options: &options
           databases:
-            app: lib/src/common/database/database.dart
+            app: lib/src/common/storage/database.dart
           schema_dir: drift_schemas/
           test_dir: test/drift/
           sql:
@@ -31,5 +31,5 @@ targets:
         enabled: true
         generate_for:
           include:
-            - lib/src/common/database/**
+            - lib/src/common/storage/**
         options: *options

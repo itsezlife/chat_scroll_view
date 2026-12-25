@@ -1,5 +1,5 @@
-import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header.dart';
-import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_selection_actions.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_selection_actions.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart' show ConnectionStatus;

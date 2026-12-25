@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:chat_scroll_view_example/src/app/app_binding.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/app_error.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/error_log.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/initialization.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/data/app_binding.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/data/error_log.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/widget/app_error.dart';
 import 'package:flutter/widgets.dart';
 import 'package:l/l.dart';
 
