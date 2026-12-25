@@ -26,8 +26,9 @@ String emojiViewsLabel(int views) {
   return '$views';
 }
 
-/// The text style of the pill under [chrome], in [color].
-TextStyle emojiMetaStyle(EmojiChrome chrome, Color color) => TextStyle(
+/// The text style of the pill under [chrome], in [color]; without one, to
+/// measure in.
+TextStyle emojiMetaStyle(EmojiChrome chrome, [Color? color]) => TextStyle(
   color: color,
   fontSize: chrome.metaFontSize,
   height: 1.17,
@@ -56,7 +57,7 @@ EmojiMetaMetrics measureEmojiMeta({
   required int? views,
   required TextDirection direction,
 }) {
-  final style = emojiMetaStyle(chrome, const Color(0xFFFFFFFF));
+  final style = emojiMetaStyle(chrome);
   final timeSize = measureEmojiLine(time, style, direction);
   return EmojiMetaMetrics(
     timeWidth: timeSize.width,
@@ -163,6 +164,8 @@ class EmojiMetaPill extends StatelessWidget {
                     state: layout.state,
                     color: colors.text,
                     vector: chrome.usesVectorTicks,
+                    errorColor: colors.tokens.failed,
+                    errorMark: colors.tokens.onFailed,
                   ),
                 ),
               ),

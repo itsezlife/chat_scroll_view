@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:chat_scroll_view_example/src/feature/notifications/model/notice_avatar_tokens.dart';
 import 'package:flutter/painting.dart';
 
 /// A sender's picture for a platform notification, when no photo is at
@@ -13,17 +14,6 @@ final class NoticeAvatars {
 
   /// The square's side, in pixels.
   final int size;
-
-  // The fills a name picks from, by its hash.
-  static const List<Color> _fills = [
-    Color(0xFFE17076),
-    Color(0xFFFAA774),
-    Color(0xFFA695E7),
-    Color(0xFF7BC862),
-    Color(0xFF6EC9CB),
-    Color(0xFF65AADD),
-    Color(0xFFEE7AAE),
-  ];
 
   final Map<String, Future<Uint8List?>> _$cache = {};
 
@@ -48,7 +38,8 @@ final class NoticeAvatars {
     // A hash of its own: a String's hashCode changes between runs, and a
     // sender keeps their colour.
     final hash = name.codeUnits.fold(0, (h, c) => (h * 31 + c) & 0x7fffffff);
-    final fill = _fills[hash % _fills.length];
+    final fill =
+        NoticeAvatarTokens.fills[hash % NoticeAvatarTokens.fills.length];
     canvas.drawCircle(
       Offset(side / 2, side / 2),
       side / 2,
@@ -58,7 +49,7 @@ final class NoticeAvatars {
       text: TextSpan(
         text: initialsOf(name),
         style: TextStyle(
-          color: const Color(0xFFFFFFFF),
+          color: NoticeAvatarTokens.initials,
           fontSize: side * 0.4,
           fontWeight: FontWeight.w600,
         ),

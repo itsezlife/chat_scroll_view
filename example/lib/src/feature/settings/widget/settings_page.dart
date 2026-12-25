@@ -27,6 +27,7 @@ import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubb
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notification_settings_store.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/widget/notification_settings_section.dart';
+import 'package:chat_scroll_view_example/src/feature/settings/model/settings_tokens.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/notes_dialog.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_rows.dart';
 import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/demo_wallpaper.dart';
@@ -279,11 +280,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Text(
                       SettingsPage.title,
-                      style: ChromeTypography.of(context).copyWith(
-                        fontSize: 17.5,
-                        fontWeight: FontWeight.w600,
-                        color: palette.onSurface,
-                      ),
+                      style: SettingsTokens.titleOf(context),
                     ),
                   ),
                 ),
