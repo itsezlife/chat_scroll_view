@@ -230,6 +230,7 @@ void main() {
     _emit(journal);
     await tester.pump(const Duration(milliseconds: 300));
     expect(heard, isEmpty);
+    journal.flush();
   });
 
   group('the export', () {
