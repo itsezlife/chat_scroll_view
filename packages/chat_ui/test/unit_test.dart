@@ -8,6 +8,8 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'back/chat_back_ladder_test.dart' as back_chat_back_ladder_test;
+import 'back/chat_back_policy_test.dart' as back_chat_back_policy_test;
 import 'chat_list/chat_avatar_test.dart' as chat_list_chat_avatar_test;
 import 'chat_list/chat_delete_dialog_test.dart'
     as chat_list_chat_delete_dialog_test;
@@ -208,4 +210,6 @@ void main() {
     'page_down_page_down_read_policy_test',
     page_down_page_down_read_policy_test.main,
   );
+  group('back_chat_back_ladder_test', back_chat_back_ladder_test.main);
+  group('back_chat_back_policy_test', back_chat_back_policy_test.main);
 }
