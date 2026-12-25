@@ -83,12 +83,12 @@ void main() {
 
   test('the session names the account the device\'s cache is of', () async {
     final fake = await start(const AppConfig());
-    expect(fake.backend.session.account, 'demo');
-    expect(fake.backend.session.user, AccountSession$Fake.me);
-    expect(await fake.backend.session.signIn(), AccountSession$Fake.me);
+    expect(fake.account.backend.session.account, 'demo');
+    expect(fake.account.backend.session.user, AccountSession$Fake.me);
+    expect(await fake.account.backend.session.signIn(), AccountSession$Fake.me);
 
     final supabase = await start(_supabase, server: FakeBackendServer());
-    final session = supabase.backend.session;
+    final session = supabase.account.backend.session;
     expect(session.account, 'backend:http://fake.backend');
     const joined = SelfUser(UserId(1), 'user1');
     expect(await session.signIn(), joined);
@@ -123,7 +123,7 @@ void main() {
     () async {
       final server = FakeBackendServer();
       final dependencies = await start(_supabase, server: server);
-      final backend = dependencies.backend;
+      final backend = dependencies.account.backend;
       await backend.session.signIn();
       expect(backend.link.value, isTrue);
       server.reachable = false;
@@ -137,9 +137,9 @@ void main() {
 
   test('the notification settings connect to the account\'s server', () async {
     final dependencies = await start(const AppConfig());
-    final log = (dependencies.backend as AccountBackend$Fake).log;
+    final log = (dependencies.account.backend as AccountBackend$Fake).log;
     final off = KindNotifySettings(mute: ChatMute.forever);
-    await dependencies.backend.notifySettings.set(ChatKind.group, off);
+    await dependencies.account.backend.notifySettings.set(ChatKind.group, off);
     expect(log.notifySettings.group, off);
   });
 
@@ -156,17 +156,15 @@ void main() {
           ),
         );
     final fake = await start(const AppConfig(), presence: true);
-    final presence = fake.backend.presence;
+    final presence = fake.account.backend.presence;
     const ada = CachedChatId('ada');
-    final me = fake.backend.session.user!;
+    final me = fake.account.backend.session.user!;
     expect(presence.userOf(ada, row(me.name)), me.id);
     expect(presence.userOf(ada, row('A peer')), isNot(anyOf(isNull, me.id)));
 
     final supabase = await start(_supabase, server: FakeBackendServer());
-    UserId? userOf(CachedMessage message) => supabase.backend.presence.userOf(
-      const CachedChatId('backend.1'),
-      message,
-    );
+    UserId? userOf(CachedMessage message) => supabase.account.backend.presence
+        .userOf(const CachedChatId('backend.1'), message);
     expect(userOf(row('Ada', senderId: const UserId(2))), const UserId(2));
     // A name says nothing of who it is.
     expect(userOf(row('user2')), isNull);
@@ -175,10 +173,11 @@ void main() {
   test('a sent row sits at the device\'s own id in process, at the server\'s '
       'over Supabase', () async {
     final fake = await start(const AppConfig());
-    final server = (fake.backend as AccountBackend$Fake).server
+    final server = (fake.account.backend as AccountBackend$Fake).server
       ..open(const ChatId('ada'), nextId: 5);
     final posted = server.postPeer(const ChatId('ada'), body: 'Hello');
-    final numbering = fake.backend.messages.numbering as OutboxNumbering$Local;
+    final numbering =
+        fake.account.backend.messages.numbering as OutboxNumbering$Local;
     final [stored] = await numbering.history.messagesOf(const ChatId('ada'));
     expect(stored.serverId, posted.id);
     expect(
@@ -189,7 +188,10 @@ void main() {
     expect(await numbering.ids!.read(const ChatId('ada')), {5: 9});
 
     final supabase = await start(_supabase, server: FakeBackendServer());
-    expect(supabase.backend.messages.numbering, isA<OutboxNumbering$Server>());
+    expect(
+      supabase.account.backend.messages.numbering,
+      isA<OutboxNumbering$Server>(),
+    );
   });
 
   group('the messages of a chat:', () {
@@ -197,7 +199,8 @@ void main() {
       'in process, the shipped ones; those sent are the device\'s to number',
       () async {
         final backend =
-            (await start(const AppConfig())).backend as AccountBackend$Fake;
+            (await start(const AppConfig())).account.backend
+                as AccountBackend$Fake;
         const ada = CachedChatId('ada');
         final last = (await backend.history.ends(ada)).newestId!;
         backend.server
@@ -246,7 +249,7 @@ void main() {
           'cursor': 'next',
           'too_far': false,
         };
-      final backend = (await start(_supabase, server: server)).backend;
+      final backend = (await start(_supabase, server: server)).account.backend;
       const chat = CachedChatId('backend.2');
       expect((await backend.history.ends(chat)).newestId, 9);
       final range = await backend.history.span(chat, fromId: 8, toId: 9);
@@ -262,8 +265,8 @@ void main() {
   group('the history of an open chat:', () {
     Future<ChatHistory> open(Dependencies dependencies, [ChatId? chat]) async {
       final history = await ChatComposition.history(
-        chat ?? dependencies.backend.chats.start,
-        backend: dependencies.backend,
+        chat ?? dependencies.account.backend.chats.start,
+        backend: dependencies.account.backend,
         cache: dependencies.messageCache,
       );
       addTearDown(history.dispose);
@@ -278,7 +281,7 @@ void main() {
         (BundledMessages.sizes, 6000, 6000),
       ]) {
         final dependencies = await start(AppConfig(bundledMessages: messages));
-        final chats = dependencies.backend.chats;
+        final chats = dependencies.account.backend.chats;
         expect(chats.start, 'chat');
         final shown = await open(dependencies);
         final other = await open(dependencies, const ChatId('ada'));
@@ -318,7 +321,7 @@ void main() {
           },
         };
       final dependencies = await start(_supabase, server: server);
-      expect(dependencies.backend.chats.start, 'backend.2');
+      expect(dependencies.account.backend.chats.start, 'backend.2');
       final history = await open(dependencies);
       expect(history.newestKnownId, 9);
       final (_, body) = server.calls.lastWhere((c) => c.$1 == 'load_chat');

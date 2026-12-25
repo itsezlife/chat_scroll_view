@@ -1,13 +1,14 @@
-import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatSwipeAction;
 import 'package:chat_scroll_view_example/src/common/l10n/app_language.dart';
 import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_center_band_store.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_settings.dart';
+import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store_stored.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/message_settings.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/shipped_packs_seed.dart';
+import 'package:chat_scroll_view_example/src/feature/settings/model/settings_groups.dart';
 import 'package:content_model/content_model.dart';
 import 'package:panel_presentation/panel_presentation.dart';
 
@@ -18,14 +19,9 @@ typedef LoadedStores = ({
   PreferenceStore preferences,
   KeyboardHeightStore keyboardHeights,
   DockWidthStore dockWidths,
-  StoredSetting<bool> largeEmoji,
-  StoredSetting<int> largeEmojiDesktopLimit,
-  StoredSetting<int> messageCorners,
+  MessageSettingsGroup messages,
+  ChatListStores chatList,
   StoredSetting<LastSeenPrivacy> lastSeen,
-  StoredSetting<bool> archiveHidden,
-  StoredSetting<bool> archiveHintShown,
-  StoredSetting<bool> archiveHelpShown,
-  StoredSetting<ChatSwipeAction?> swipeAction,
   StoredSetting<AppLanguage> language,
   ChatCenterBandStore centerBands,
   DraftStore$Stored drafts,
@@ -129,14 +125,18 @@ abstract final class AppStores {
       preferences: preferences,
       keyboardHeights: keyboardHeights,
       dockWidths: dockWidths,
-      largeEmoji: largeEmoji,
-      largeEmojiDesktopLimit: largeEmojiDesktopLimit,
-      messageCorners: messageCorners,
+      messages: MessageSettingsGroup(
+        largeEmoji: largeEmoji,
+        largeEmojiDesktopLimit: largeEmojiDesktopLimit,
+        corners: messageCorners,
+      ),
+      chatList: ChatListStores(
+        archiveHidden: archiveHidden,
+        archiveHintShown: archiveHintShown,
+        archiveHelpShown: archiveHelpShown,
+        swipeAction: swipeAction,
+      ),
       lastSeen: lastSeen,
-      archiveHidden: archiveHidden,
-      archiveHintShown: archiveHintShown,
-      archiveHelpShown: archiveHelpShown,
-      swipeAction: swipeAction,
       language: language,
       centerBands: ChatCenterBandStore(storage),
       drafts: DraftStore$Stored(storage),

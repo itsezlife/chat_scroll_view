@@ -27,7 +27,7 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         navigatorKey: navigator,
         builder: (context, child) =>
-            AppChrome(dependencies: dependencies, child: child!),
+            AppChrome(dependencies: dependencies.chrome, child: child!),
         home: const SizedBox.expand(),
       ),
     );

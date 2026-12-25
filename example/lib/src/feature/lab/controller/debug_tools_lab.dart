@@ -5,15 +5,16 @@ import 'package:chat_scroll_view_example/src/common/config/app_config.dart'
     show AppBackend;
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
+import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/debug_tools.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/capabilities_switcher.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/outbox_debug_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/panel_trace.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/save_debug_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/scroll_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/lab_backend.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/model/lab_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/capabilities_switcher_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_debug_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_open_failure_hints.dart';
@@ -22,7 +23,7 @@ import 'package:chat_scroll_view_example/src/feature/lab/widget/notifications_de
 import 'package:chat_scroll_view_example/src/feature/lab/widget/outbox_debug_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/presence_debug_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/save_debug_panel.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/app_transfers.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:mpx_library/mpx_library.dart';
@@ -58,38 +59,36 @@ abstract final class ChatDebugToolId {
 /// what it made, so a kill asked for outlives the panel that asked and a
 /// chat that closed.
 final class DebugTools$Lab implements DebugTools {
-  /// The tools over [dependencies], freed by [teardowns]. [networkCut] and [serverSilent] are the
-  /// in-process server's switches, read on the first use of the outbox
-  /// panel.
+  /// The tools over the running [app], read on their first use, and freed by
+  /// [teardowns].
   DebugTools$Lab({
-    required Dependencies dependencies,
+    required LabDependencies Function() app,
     required TeardownStack teardowns,
-    required NetworkCut Function() networkCut,
-    required ValueNotifier<bool> Function() serverSilent,
-  }) : _dependencies = dependencies,
-       _teardowns = teardowns,
-       _networkCut = networkCut,
-       _serverSilent = serverSilent;
+  }) : _readApp = app,
+       _teardowns = teardowns;
 
   // The photo the save panel saves, of the app's own bundle.
   static const String _saveAsset = 'assets/media_photos/harbour.jpg';
 
-  final Dependencies _dependencies;
+  final LabDependencies Function() _readApp;
   final TeardownStack _teardowns;
-  final NetworkCut Function() _networkCut;
-  final ValueNotifier<bool> Function() _serverSilent;
+
+  late final LabDependencies _app = _readApp();
 
   /// The in-process server behind the app, where it runs over one.
-  late final LabBackend backend = LabBackend(_dependencies);
+  late final LabBackend backend = LabBackend(
+    _app.account,
+    transfers: _app.transfers,
+  );
 
   /// The outbox panel's actions.
   late final OutboxDebugActions outboxActions = _teardowns.own(
     OutboxDebugActions(
-      serverSilent: _serverSilent(),
-      engine: switch (_dependencies.transfers) {
+      serverSilent: _app.serverSilent,
+      engine: switch (_app.transfers) {
         final transfers? => TransferDebugHooks.engine(
           transfers,
-          cut: _networkCut(),
+          cut: _app.networkCut,
           transport: backend.uploads,
         ),
         null => null,
@@ -101,7 +100,7 @@ final class DebugTools$Lab implements DebugTools {
   /// The save panel's actions: a bundled photo to each destination.
   late final SaveDebugActions saveActions = _teardowns.own(
     SaveDebugActions(
-      saver: _dependencies.saver,
+      saver: _app.saver,
       demoItem: () async => SaveItem.bytes(
         (await rootBundle.load(_saveAsset)).buffer.asUint8List(),
         name: 'harbour.jpg',
@@ -123,7 +122,7 @@ final class DebugTools$Lab implements DebugTools {
 
   @override
   Widget openFailure(Object error) {
-    final config = _dependencies.config;
+    final config = _app.config;
     return ChatOpenFailureHints(
       error: error,
       supabaseUrl: switch (config.backend) {
@@ -159,8 +158,8 @@ final class ChatDebugTools$Lab implements ChatDebugTools {
 
   @override
   List<DebugTool> get tools {
-    final dependencies = lab._dependencies;
-    if (!dependencies.config.lab.debugTools) return const [];
+    final app = lab._app;
+    if (!app.config.lab.debugTools) return const [];
     final chatId = subject.chatId;
     final backend = lab.backend;
     final log = backend.log;
@@ -190,14 +189,17 @@ final class ChatDebugTools$Lab implements ChatDebugTools {
         open: (context) => AppNavigator.push(
           context,
           OutboxDebugPanel.route(
-            outbox: dependencies.outbox,
+            outbox: app.account.outbox,
             chatId: chatId,
             actions: lab.outboxActions,
             server: backend.server,
-            journal: dependencies.journal,
+            journal: app.journal,
             transport: backend.uploads,
-            uploadServer: dependencies.config.uploadServer,
-            accountSync: dependencies.accountSync,
+            uploadServer: app.config.uploadServer,
+            accountSync: switch (app.account) {
+              Account$Synced(:final sync) => sync,
+              Account$Unsynced() => null,
+            },
             away: lab.awayPosts,
           ),
         ),
@@ -236,8 +238,8 @@ final class ChatDebugTools$Lab implements ChatDebugTools {
         open: (context) =>
             CapabilitiesSwitcherSheet.show(context, switcher: _switcher),
       ),
-      if ((dependencies.notifications, log, backend.server) case (
-        final notifications?,
+      if ((app.notifications, log, backend.server) case (
+        NotificationsGroup$Synced(messages: final notifications),
         final log?,
         final server?,
       ))
@@ -281,7 +283,7 @@ final class ChatDebugTools$Lab implements ChatDebugTools {
 
   @override
   void followInput(ComposerSession input) {
-    if (!lab._dependencies.config.lab.panelTrace) return;
+    if (!lab._app.config.lab.panelTrace) return;
     _$trace?.dispose();
     _$trace = PanelTrace(input);
   }

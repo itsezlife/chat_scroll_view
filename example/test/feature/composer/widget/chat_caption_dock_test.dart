@@ -1,7 +1,7 @@
 /// The attach caption's dock: the chat's keyboard-replacement stack under
 /// the caption, frame by frame.
 ///
-/// **Seam:** [ChatCaptionDock] over the app's test dependencies and a fake
+/// **Seam:** [ChatCaptionDock] over [TestComposer]'s groups and a fake
 /// soft keyboard, in a host laid out as the sheet lays its bar: the caption
 /// island padded by [ChatCaptionDock.fieldBottomPad] on the dock's place,
 /// at the screen's bottom.
@@ -12,7 +12,6 @@ import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizat
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_caption_dock.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/emoji_panel_page.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart';
@@ -21,7 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:panel_shell/panel_shell.dart';
 
 import '../../../support/fake_soft_keyboard.dart';
-import '../../../support/test_dependencies.dart';
+import '../../../support/test_composer.dart';
 
 const double _safe = 34;
 const double _keyboardHeight = 300;
@@ -59,7 +58,7 @@ final class _Rig {
   _Rig(this.tester, this.dependencies, this.keyboard, this.caption, this.dock);
 
   final WidgetTester tester;
-  final Dependencies dependencies;
+  final TestComposer dependencies;
   final FakeSoftKeyboard keyboard;
   final ComposerController caption;
   final ChatCaptionDock dock;
@@ -72,7 +71,7 @@ final class _Rig {
       messenger.setMockMethodCallHandler(channel, (_) async => null);
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     }
-    final dependencies = (await tester.runAsync(createTestDependencies))!;
+    final dependencies = (await tester.runAsync(TestComposer.open))!;
     addTearDown(dependencies.dispose);
     tester.view
       ..physicalSize = const Size(400, 800) * 3
@@ -86,8 +85,8 @@ final class _Rig {
     addTearDown(caption.dispose);
     final dock = ChatCaptionDock(
       emoji: dependencies.panel.emoji,
-      recents: dependencies.recents,
-      keyboardHeights: dependencies.keyboardHeights,
+      recents: dependencies.panel.recents,
+      keyboardHeights: dependencies.panel.keyboardHeights,
       view: tester.view,
       caption: caption,
       keyboard: keyboard,
@@ -101,7 +100,7 @@ final class _Rig {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) =>
-            AppChrome(dependencies: dependencies, child: child!),
+            AppChrome(dependencies: dependencies.chrome, child: child!),
         home: Builder(
           builder: (context) => Stack(
             children: [

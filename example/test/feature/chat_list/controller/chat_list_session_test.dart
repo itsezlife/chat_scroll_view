@@ -44,7 +44,7 @@ void main() {
       final session = await rig.open(ChatFolder.archive);
       expect(session.takeArchiveHelp(), isTrue);
       expect(session.takeArchiveHelp(), isFalse);
-      expect(rig.dependencies.archiveHelpShown.value.value, isTrue);
+      expect(rig.dependencies.stores.archiveHelpShown.value.value, isTrue);
     });
 
     test('is not due over an empty archive, nor on the main list', () async {
@@ -55,7 +55,7 @@ void main() {
       );
       expect((await main.open()).takeArchiveHelp(), isFalse);
       for (final rig in [empty, main]) {
-        expect(rig.dependencies.archiveHelpShown.value.value, isFalse);
+        expect(rig.dependencies.stores.archiveHelpShown.value.value, isFalse);
       }
     });
   });
@@ -154,9 +154,9 @@ void main() {
       final session = await rig.open();
 
       session.controller.hideArchive();
-      expect(rig.dependencies.archiveHidden.value.value, isTrue);
+      expect(rig.dependencies.stores.archiveHidden.value.value, isTrue);
       session.controller.pinArchive();
-      expect(rig.dependencies.archiveHidden.value.value, isFalse);
+      expect(rig.dependencies.stores.archiveHidden.value.value, isFalse);
       expect(
         [
           for (final outcome in rig.outcomes)
@@ -209,7 +209,7 @@ void main() {
     final session = await rig.open();
     var changes = 0;
     session.addChangeListener(() => changes++);
-    await rig.dependencies.swipeAction.set(ChatSwipeAction.mute);
+    await rig.dependencies.stores.swipeAction.set(ChatSwipeAction.mute);
     expect(session.controller.swipeAction, ChatSwipeAction.mute);
     expect(changes, 1);
   });
@@ -240,7 +240,7 @@ void main() {
       ..dispose();
 
     rig.tops.value = {id(1): ChatListRig.top(1 << 40)};
-    await rig.dependencies.swipeAction.set(ChatSwipeAction.mute);
+    await rig.dependencies.stores.swipeAction.set(ChatSwipeAction.mute);
     rig.source.append([SyncUpdate.chatSummary(chat(2))]);
     await pumpEventQueue();
 

@@ -3,7 +3,7 @@
 /// first.
 ///
 /// **Seam:** the app over its own initialization with account sync on, and
-/// `Dependencies.chatOpens`, where every such tap ends.
+/// `NotificationsGroup.opens`, where every such tap ends.
 library;
 
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
@@ -64,7 +64,7 @@ void main() {
           start: StartDestination.chatList,
           softKeyboard: keyboard,
           chats: ChatRepository$Lab(
-            dependencies,
+            dependencies.chat,
             source: () async => GeneratedChatDataSource(messageCount: 60),
           ),
         ),
@@ -81,7 +81,7 @@ void main() {
   }
 
   void request(String chat) =>
-      dependencies.chatOpens.request(CachedChatId(chat));
+      dependencies.notifications.opens.request(CachedChatId(chat));
 
   List<(String, String?)> open(WidgetTester tester) => [
     for (final chat in tester.widgetList<ChatScreen>(

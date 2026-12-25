@@ -23,7 +23,6 @@ import 'package:chat_scroll_view_example/src/feature/composer/model/chat_outgoin
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_link_previews.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_bottom_chrome.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart';
@@ -34,6 +33,7 @@ import 'package:viewport_scroll/viewport_scroll.dart' show ViewportScrollRouter;
 
 import 'chat_actions_fake.dart';
 import 'fake_soft_keyboard.dart';
+import 'test_composer.dart';
 
 /// One chat's input set and bottom chrome under the app's scopes, as the chat
 /// screen lays them out, over a filler where the chat is.
@@ -44,8 +44,8 @@ import 'fake_soft_keyboard.dart';
 final class InputRig {
   InputRig._(this.dependencies, this.keyboard, this.selection);
 
-  /// The app's dependencies; the rig disposes none of them.
-  final Dependencies dependencies;
+  /// The composer's groups; the rig disposes none of them.
+  final TestComposer dependencies;
 
   /// The soft keyboard.
   final FakeSoftKeyboard keyboard;
@@ -135,7 +135,7 @@ final class InputRig {
   /// is [chatId] with [messages], its unsent text kept in [drafts].
   static Future<InputRig> pump(
     WidgetTester tester, {
-    required Dependencies dependencies,
+    required TestComposer dependencies,
     PanelPresentationPolicy? policy,
     ChatSelectionPolicy? selectionPolicy,
     Size size = const Size(400, 800),
@@ -183,7 +183,7 @@ final class InputRig {
         debugShowCheckedModeBanner: false,
         navigatorObservers: navigatorObservers,
         builder: (context, child) =>
-            AppChrome(dependencies: dependencies, child: child!),
+            AppChrome(dependencies: dependencies.chrome, child: child!),
         home: _Screen(
           rig: rig,
           policy: policy,
@@ -287,7 +287,9 @@ final class _RigActions extends ChatActions$Fake {
 
   @override
   ChatActionOutcome editLibrary(LibraryEdit edit) => ChatActionOutcome.done(
-    ChatActionNotice.libraryEdited(rig.dependencies.libraryShown.apply(edit)),
+    ChatActionNotice.libraryEdited(
+      rig.dependencies.panel.packs.libraryShown.apply(edit),
+    ),
   );
 
   @override

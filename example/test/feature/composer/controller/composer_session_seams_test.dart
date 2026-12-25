@@ -21,7 +21,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../support/chat_actions_fake.dart';
 import '../../../support/draft_store_fake.dart';
 import '../../../support/fake_soft_keyboard.dart';
-import '../../../support/test_dependencies.dart';
+import '../../../support/test_composer.dart';
 
 const _chat = ChatId('chat');
 
@@ -80,7 +80,7 @@ void main() {
     ComposerDraft? saved,
     GeneratedChatDataSource? messages,
   }) async {
-    final app = (await tester.runAsync(createTestDependencies))!;
+    final app = (await tester.runAsync(TestComposer.open))!;
     addTearDown(app.dispose);
     final keyboard = FakeSoftKeyboard();
     addTearDown(keyboard.dispose);
@@ -90,8 +90,6 @@ void main() {
         panel: app.panel,
         mentions: const _Ann(),
         clipboard: app.clipboard,
-        keyboardHeights: app.keyboardHeights,
-        dockWidths: app.dockWidths,
       ),
       view: tester.view,
       keyboard: keyboard,

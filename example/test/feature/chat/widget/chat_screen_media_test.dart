@@ -91,7 +91,10 @@ void main() {
         ChatDemoApp(
           start: StartDestination.chatList,
           softKeyboard: keyboard,
-          chats: ChatRepository$Lab(dependencies, source: () async => _chat()),
+          chats: ChatRepository$Lab(
+            dependencies.chat,
+            source: () async => _chat(),
+          ),
         ),
       ),
     );

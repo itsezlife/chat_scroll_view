@@ -10,6 +10,7 @@ import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_ac
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_settings.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_outcome.dart';
+import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_stores.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show PeekController;
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -62,9 +63,9 @@ final class ChatListRig {
         changes: rig.tops,
       ),
     );
-    await rig.dependencies.archiveHidden.set(archiveHidden);
-    await rig.dependencies.archiveHintShown.set(archiveHintShown);
-    await rig.dependencies.archiveHelpShown.set(archiveHelpShown);
+    await rig.dependencies.stores.archiveHidden.set(archiveHidden);
+    await rig.dependencies.stores.archiveHintShown.set(archiveHintShown);
+    await rig.dependencies.stores.archiveHelpShown.set(archiveHelpShown);
     return rig;
   }
 
@@ -116,10 +117,12 @@ final class ChatListRig {
       accountCommands: server ?? AccountCommands$Answering(),
       unsent: unsent,
       isSaved: (chat) => chat == saved,
-      archiveHidden: hidden,
-      archiveHintShown: hint,
-      archiveHelpShown: help,
-      swipeAction: swipe,
+      stores: ChatListStores(
+        archiveHidden: hidden,
+        archiveHintShown: hint,
+        archiveHelpShown: help,
+        swipeAction: swipe,
+      ),
       peeks: PeekController(),
       connection: ValueNotifier(ConnectionStatus.online),
     );

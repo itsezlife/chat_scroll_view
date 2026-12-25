@@ -16,7 +16,6 @@ import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfac
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/lottie_sticker_pack.dart';
@@ -24,7 +23,6 @@ import 'package:chat_scroll_view_example/src/feature/packs/data/static_sticker_p
 import 'package:chat_scroll_view_example/src/feature/packs/data/video_sticker_pack.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
-import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' hide RichText;
@@ -40,13 +38,13 @@ import '../../../support/chat_actions_fake.dart';
 import '../../../support/disposal_watch.dart';
 import '../../../support/fake_soft_keyboard.dart';
 import '../../../support/input_harness.dart';
-import '../../../support/test_dependencies.dart';
+import '../../../support/test_composer.dart';
 import '../../../support/test_l10n.dart';
 
 const _thumbsUp = '\u{1F44D}';
 
-Future<Dependencies> _services(WidgetTester tester) async {
-  final dependencies = (await tester.runAsync(createTestDependencies))!;
+Future<TestComposer> _services(WidgetTester tester) async {
+  final dependencies = (await tester.runAsync(TestComposer.open))!;
   addTearDown(dependencies.dispose);
   return dependencies;
 }
@@ -59,7 +57,7 @@ PanelVisibility _state(InputRig rig) => rig.set.presentation.state.value;
 
 Future<InputRig> _mobileRig(
   WidgetTester tester, {
-  Dependencies? dependencies,
+  TestComposer? dependencies,
 }) async => InputRig.pump(
   tester,
   dependencies: dependencies ?? await _services(tester),
@@ -151,7 +149,9 @@ void main() {
       expect(rig.set.ime.samples.value.height, 344);
       expect(rig.set.ime.samples.value.animating, isFalse);
       expect(
-        rig.dependencies.keyboardHeights.heightFor(PanelOrientation.portrait),
+        rig.dependencies.panel.keyboardHeights.heightFor(
+          PanelOrientation.portrait,
+        ),
         310,
       );
     });
@@ -923,7 +923,7 @@ void main() {
     Future<InputRig> desktop(
       WidgetTester tester, {
       Size size = const Size(1000, 800),
-      Dependencies? dependencies,
+      TestComposer? dependencies,
     }) async => InputRig.pump(
       tester,
       dependencies: dependencies ?? await _services(tester),
@@ -948,7 +948,9 @@ void main() {
       testWidgets('stands in a window with the room, with no click, and the '
           'chat gives up its width', (tester) async {
         final dependencies = await _services(tester);
-        await dependencies.preferences.setDockPreferred(preferred: true);
+        await dependencies.panel.emoji.preferences.setDockPreferred(
+          preferred: true,
+        );
 
         final rig = await desktop(
           tester,
@@ -964,7 +966,9 @@ void main() {
       testWidgets('goes when the window narrows past the room, and the '
           'choice stays', (tester) async {
         final dependencies = await _services(tester);
-        await dependencies.preferences.setDockPreferred(preferred: true);
+        await dependencies.panel.emoji.preferences.setDockPreferred(
+          preferred: true,
+        );
         final rig = await desktop(
           tester,
           dependencies: dependencies,
@@ -1316,9 +1320,10 @@ void main() {
         text.entities.single.kind,
         EntityKind.inlineContent(emojiKey(_thumbsUp)),
       );
-      expect(rig.dependencies.recents.recents(SemanticKind.unicodeEmoji), [
-        emojiKey(_thumbsUp),
-      ]);
+      expect(
+        rig.dependencies.panel.recents.recents(SemanticKind.unicodeEmoji),
+        [emojiKey(_thumbsUp)],
+      );
 
       await rig.tapAction(tester, ChatComposerActions.primary);
       await tester.pump();
@@ -1345,9 +1350,10 @@ void main() {
       final text = rig.set.composer.richText;
       expect(text.plain, '🚀');
       expect(text.entities.single.kind, EntityKind.inlineContent(rocket.key));
-      expect(rig.dependencies.recents.recents(SemanticKind.unicodeEmoji), [
-        rocket.key,
-      ]);
+      expect(
+        rig.dependencies.panel.recents.recents(SemanticKind.unicodeEmoji),
+        [rocket.key],
+      );
     });
 
     testWidgets('of a sticker sends it as a message, keeps the panel open and '
@@ -1366,8 +1372,13 @@ void main() {
       expect(rig.sent, [StickerMessageBody.of(sticker)]);
       expect(_state(rig), isA<PanelVisibility$Shown>());
       expect(rig.set.composer.text.text, 'half a thought');
-      expect(rig.dependencies.library.recentStickers.value, [sticker.key]);
-      expect(rig.dependencies.recents.recents(SemanticKind.sticker), isEmpty);
+      expect(rig.dependencies.panel.packs.library.recentStickers.value, [
+        sticker.key,
+      ]);
+      expect(
+        rig.dependencies.panel.recents.recents(SemanticKind.sticker),
+        isEmpty,
+      );
     });
 
     testWidgets('of a GIF sends it as a message and saves it, first among '
@@ -1381,8 +1392,8 @@ void main() {
 
       expect(rig.sent, [StickerMessageBody.of(gif)]);
       expect(_state(rig), isA<PanelVisibility$Shown>());
-      expect(rig.dependencies.library.savedGifs.value, [gif.key]);
-      expect(rig.dependencies.recents.recents(SemanticKind.gif), isEmpty);
+      expect(rig.dependencies.panel.packs.library.savedGifs.value, [gif.key]);
+      expect(rig.dependencies.panel.recents.recents(SemanticKind.gif), isEmpty);
     });
 
     // Every sticker sent is recorded and every GIF sent is saved,
@@ -1404,7 +1415,9 @@ void main() {
       await tester.pump();
 
       expect(rig.sent, [StickerMessageBody.of(sticker)]);
-      expect(rig.dependencies.library.recentStickers.value, [sticker.key]);
+      expect(rig.dependencies.panel.packs.library.recentStickers.value, [
+        sticker.key,
+      ]);
     });
 
     testWidgets('of a GIF from search is sent and saved', (tester) async {
@@ -1418,7 +1431,7 @@ void main() {
       await tester.pump();
 
       expect(rig.sent, [StickerMessageBody.of(gif)]);
-      expect(rig.dependencies.library.savedGifs.value, [gif.key]);
+      expect(rig.dependencies.panel.packs.library.savedGifs.value, [gif.key]);
     });
 
     testWidgets('from search results is not recorded', (tester) async {
@@ -1436,7 +1449,7 @@ void main() {
 
       expect(rig.set.composer.richText.plain, _thumbsUp);
       expect(
-        rig.dependencies.recents.recents(SemanticKind.unicodeEmoji),
+        rig.dependencies.panel.recents.recents(SemanticKind.unicodeEmoji),
         isEmpty,
       );
     });
@@ -1456,7 +1469,7 @@ void main() {
       tester,
     ) async {
       final rig = await _mobileRig(tester);
-      await rig.dependencies.recents.record(
+      await rig.dependencies.panel.recents.record(
         emojiKey(_thumbsUp),
         kind: SemanticKind.unicodeEmoji,
       );
@@ -1470,7 +1483,7 @@ void main() {
 
       expect(rig.clearAsked, [SemanticKind.unicodeEmoji]);
       expect(
-        rig.dependencies.recents.recents(SemanticKind.unicodeEmoji),
+        rig.dependencies.panel.recents.recents(SemanticKind.unicodeEmoji),
         isEmpty,
       );
     });
@@ -1480,7 +1493,7 @@ void main() {
       final rig = await _mobileRig(tester);
       final star = LottieStickerPack.stickers.first.key;
       final sun = StaticStickerPack.stickers.first.key;
-      rig.dependencies.library
+      rig.dependencies.panel.packs.library
         ..apply(LibraryEdit.addRecentSticker(star))
         ..apply(LibraryEdit.addRecentSticker(sun))
         ..apply(LibraryEdit.favouriteSticker(sun));
@@ -1493,9 +1506,17 @@ void main() {
       await tester.pump();
 
       expect(rig.clearAsked, [SemanticKind.sticker]);
-      expect(rig.dependencies.library.recentStickers.value, isEmpty);
-      expect(rig.dependencies.library.favouriteStickers.value, [sun]);
-      expect(rig.dependencies.libraryShown.recentStickers.value, isEmpty);
+      expect(
+        rig.dependencies.panel.packs.library.recentStickers.value,
+        isEmpty,
+      );
+      expect(rig.dependencies.panel.packs.library.favouriteStickers.value, [
+        sun,
+      ]);
+      expect(
+        rig.dependencies.panel.packs.libraryShown.recentStickers.value,
+        isEmpty,
+      );
     });
   });
 
@@ -1510,7 +1531,9 @@ void main() {
           .requestLibraryEdit(LibraryEdit.favouriteSticker(sun));
       await tester.pump();
 
-      expect(rig.dependencies.library.favouriteStickers.value, [sun]);
+      expect(rig.dependencies.panel.packs.library.favouriteStickers.value, [
+        sun,
+      ]);
     });
 
     // What the host's bulletin reads: the edit, and the key it pushed out.
@@ -1558,7 +1581,9 @@ void main() {
       final star = LottieStickerPack.stickers.first.key;
       final moon = LottieStickerPack.stickers[1].key;
       final sun = StaticStickerPack.stickers.first.key;
-      rig.dependencies.library.apply(LibraryEdit.favouriteSticker(star));
+      rig.dependencies.panel.packs.library.apply(
+        LibraryEdit.favouriteSticker(star),
+      );
       await _open(tester, rig);
       // Sent while the panel is open: waits for the next opening.
       rig.set.shell.hostFor('stickers').pick(moon, kind: SemanticKind.sticker);
@@ -1569,11 +1594,14 @@ void main() {
           .requestLibraryEdit(LibraryEdit.favouriteSticker(sun));
       await tester.pump();
 
-      expect(rig.dependencies.libraryShown.favouriteStickers.value, [
-        sun,
-        star,
-      ]);
-      expect(rig.dependencies.libraryShown.recentStickers.value, isEmpty);
+      expect(
+        rig.dependencies.panel.packs.libraryShown.favouriteStickers.value,
+        [sun, star],
+      );
+      expect(
+        rig.dependencies.panel.packs.libraryShown.recentStickers.value,
+        isEmpty,
+      );
     });
 
     testWidgets('a saved GIF is listed first in the open panel at once; a '
@@ -1585,15 +1613,23 @@ void main() {
 
       rig.set.shell.hostFor('gif').pick(sent, kind: SemanticKind.gif);
       await tester.pump();
-      expect(rig.dependencies.libraryShown.savedGifs.value, isEmpty);
+      expect(
+        rig.dependencies.panel.packs.libraryShown.savedGifs.value,
+        isEmpty,
+      );
 
       rig.set.shell
           .hostFor('gif')
           .requestLibraryEdit(LibraryEdit.saveGif(saved));
       await tester.pump();
 
-      expect(rig.dependencies.libraryShown.savedGifs.value, [saved]);
-      expect(rig.dependencies.library.savedGifs.value, [saved, sent]);
+      expect(rig.dependencies.panel.packs.libraryShown.savedGifs.value, [
+        saved,
+      ]);
+      expect(rig.dependencies.panel.packs.library.savedGifs.value, [
+        saved,
+        sent,
+      ]);
     });
 
     testWidgets('"View pack" reaches the host\'s pack hook', (tester) async {
@@ -1658,12 +1694,12 @@ void main() {
         ),
         assets: rig.dependencies.assets,
         actions: const ContentPreviewActions(),
-        controller: rig.dependencies.previews,
+        controller: rig.dependencies.panel.packs.previews,
       );
       await tester.pump();
 
       expect(await rig.set.handleBack(), isTrue);
-      expect(rig.dependencies.previews.isOpen.value, isFalse);
+      expect(rig.dependencies.panel.packs.previews.isOpen.value, isFalse);
       expect(rig.set.isPanelVisible, isTrue);
       await tester.pump(ContentPreviewSession.showDuration);
       await tester.pump(const Duration(milliseconds: 16));
@@ -1682,8 +1718,7 @@ void main() {
           .requestCopy(emojiKey(_thumbsUp), kind: SemanticKind.unicodeEmoji);
       await tester.pump();
 
-      final held = await (rig.dependencies.clipboard as FakeRichClipboard)
-          .read();
+      final held = await rig.dependencies.clipboard.read();
       expect(held!.richOrPlain, const RichText.plain(_thumbsUp));
     });
 
@@ -1697,8 +1732,7 @@ void main() {
           .requestCopy(rocket.key, kind: SemanticKind.customEmoji);
       await tester.pump();
 
-      final held = await (rig.dependencies.clipboard as FakeRichClipboard)
-          .read();
+      final held = await rig.dependencies.clipboard.read();
       expect(held!.plain, rocket.sequence);
       expect(
         held.rich,
@@ -1719,7 +1753,7 @@ void main() {
         Uint8List.fromList(const [1, 2, 3]),
         mimeType: 'image/png',
       );
-      (rig.dependencies.clipboard as FakeRichClipboard).putMedia([image]);
+      rig.dependencies.clipboard.putMedia([image]);
 
       expect(await rig.set.composer.paste(), isTrue);
 
@@ -1740,8 +1774,7 @@ void main() {
       );
 
       expect(await rig.set.composer.copySelection(), isTrue);
-      final held = await (rig.dependencies.clipboard as FakeRichClipboard)
-          .read();
+      final held = await rig.dependencies.clipboard.read();
       expect(held!.rich, rig.set.composer.richText);
     });
 
@@ -1749,14 +1782,14 @@ void main() {
       final rig = await _mobileRig(tester);
       const heart = '\u{2764}\u{FE0F}';
       for (final glyph in [_thumbsUp, heart]) {
-        await rig.dependencies.recents.record(
+        await rig.dependencies.panel.recents.record(
           emojiKey(glyph),
           kind: SemanticKind.unicodeEmoji,
         );
       }
 
-      rig.dependencies.recentsShown.commit();
-      await rig.dependencies.recents.record(
+      rig.dependencies.panel.recentsShown.commit();
+      await rig.dependencies.panel.recents.record(
         emojiKey('\u{1F525}'),
         kind: SemanticKind.unicodeEmoji,
       );
@@ -1771,13 +1804,14 @@ void main() {
 
       // The list the panel shows loses it at once and does not take in the
       // pick that is waiting for the next open.
-      expect(rig.dependencies.recentsShown.recents(SemanticKind.unicodeEmoji), [
-        emojiKey(heart),
-      ]);
-      expect(rig.dependencies.recents.recents(SemanticKind.unicodeEmoji), [
-        emojiKey('\u{1F525}'),
-        emojiKey(heart),
-      ]);
+      expect(
+        rig.dependencies.panel.recentsShown.recents(SemanticKind.unicodeEmoji),
+        [emojiKey(heart)],
+      );
+      expect(
+        rig.dependencies.panel.recents.recents(SemanticKind.unicodeEmoji),
+        [emojiKey('\u{1F525}'), emojiKey(heart)],
+      );
     });
   });
 
@@ -1787,45 +1821,54 @@ void main() {
       final rig = await _mobileRig(tester);
       final star = LottieStickerPack.stickers.first.key;
       final sun = StaticStickerPack.stickers.first.key;
-      rig.dependencies.library
+      rig.dependencies.panel.packs.library
         ..apply(LibraryEdit.addRecentSticker(star))
         ..apply(LibraryEdit.addRecentSticker(sun));
       rig.dependencies
-        ..recentsShown.commit()
-        ..libraryShown.commit();
+        ..panel.recentsShown.commit()
+        ..panel.packs.libraryShown.commit();
 
       rig.set.shell
           .hostFor('stickers')
           .requestRemoveRecent(star, kind: SemanticKind.sticker);
       await tester.pump();
 
-      expect(rig.dependencies.library.recentStickers.value, [sun]);
-      expect(rig.dependencies.libraryShown.recentStickers.value, [sun]);
+      expect(rig.dependencies.panel.packs.library.recentStickers.value, [sun]);
+      expect(rig.dependencies.panel.packs.libraryShown.recentStickers.value, [
+        sun,
+      ]);
     });
 
     testWidgets('a removal of a recent GIF unsaves it', (tester) async {
       final rig = await _mobileRig(tester);
       final gif = VideoStickerPack.gifs.first.key;
-      rig.dependencies.library.apply(LibraryEdit.saveGif(gif));
+      rig.dependencies.panel.packs.library.apply(LibraryEdit.saveGif(gif));
 
       rig.set.shell
           .hostFor('gif')
           .requestRemoveRecent(gif, kind: SemanticKind.gif);
       await tester.pump();
 
-      expect(rig.dependencies.library.savedGifs.value, isEmpty);
+      expect(rig.dependencies.panel.packs.library.savedGifs.value, isEmpty);
     });
 
     testWidgets('the panel opening shows what was sent since it last '
         'opened', (tester) async {
       final rig = await _mobileRig(tester);
       final star = LottieStickerPack.stickers.first.key;
-      rig.dependencies.library.apply(LibraryEdit.addRecentSticker(star));
-      expect(rig.dependencies.libraryShown.recentStickers.value, isEmpty);
+      rig.dependencies.panel.packs.library.apply(
+        LibraryEdit.addRecentSticker(star),
+      );
+      expect(
+        rig.dependencies.panel.packs.libraryShown.recentStickers.value,
+        isEmpty,
+      );
 
       await _open(tester, rig);
 
-      expect(rig.dependencies.libraryShown.recentStickers.value, [star]);
+      expect(rig.dependencies.panel.packs.libraryShown.recentStickers.value, [
+        star,
+      ]);
     });
   });
 
@@ -1972,8 +2015,8 @@ void main() {
       expect(set.presentation.isDisposed, isTrue);
       expect(dependencies.isDisposed, isFalse);
       var notified = 0;
-      dependencies.recents.changes.addListener(() => notified++);
-      await dependencies.recents.record(
+      dependencies.panel.recents.changes.addListener(() => notified++);
+      await dependencies.panel.recents.record(
         emojiKey(_thumbsUp),
         kind: SemanticKind.unicodeEmoji,
       );

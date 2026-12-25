@@ -271,7 +271,7 @@ void main() {
           ),
         ),
       );
-      expect(rig.dependencies.archiveHintShown.value.value, isTrue);
+      expect(rig.dependencies.stores.archiveHintShown.value.value, isTrue);
       expect(
         swipe(ChatSwipeForm.archive, 2),
         done(archived(1, archived: true), undo: true),
@@ -284,7 +284,7 @@ void main() {
         swipe(ChatSwipeForm.archive),
         done(archived(1, archived: true), undo: true),
       );
-      expect(rig.dependencies.archiveHintShown.value.value, isFalse);
+      expect(rig.dependencies.stores.archiveHintShown.value.value, isFalse);
     });
   });
 

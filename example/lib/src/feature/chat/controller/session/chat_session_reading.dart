@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/util/mapped_value_listenable.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
-import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
+import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_open_state.dart'
     show ChatOpenMissed;
@@ -23,8 +23,8 @@ final class ChatSession$Reading {
   /// The reading of [chat], whose list [scroll] moves: puts it at the
   /// position the chat opens at, and gives it to [reader] until the chat
   /// closes. A send of [actions] clears the unread boundary. [store] keeps
-  /// the reading position; [accountSync] has the server's unread count, null
-  /// for an app without it. [missed] is what happened while the chat opened.
+  /// the reading position; [account] has the server's unread count, where it
+  /// is synced. [missed] is what happened while the chat opened.
   ChatSession$Reading(
     TeardownStack teardowns, {
     required OpenedChat chat,
@@ -33,7 +33,7 @@ final class ChatSession$Reading {
     required ChatActions actions,
     required ChatReader reader,
     required ChatCenterBandStore store,
-    required AccountSync? accountSync,
+    required Account account,
     required ChatOpenMissed missed,
   }) : _scroll = scroll {
     final OpenedChat(:source, :readMark, :position) = chat;
@@ -81,9 +81,12 @@ final class ChatSession$Reading {
         : null;
     if (missed.historyStale) reader.lookForUnread();
     if (missed.readElsewhere) boundary.clear();
-    final serverUnread = chat.followsAccount
-        ? accountSync?.unreadOf(chat.chatId)
-        : null;
+    final serverUnread = switch (account) {
+      Account$Synced(:final sync) when chat.followsAccount => sync.unreadOf(
+        chat.chatId,
+      ),
+      _ => null,
+    };
     if (serverUnread != null) teardowns.add(serverUnread.dispose);
     // Last: where no read mark is known, it counts everything as seen.
     pageDown = teardowns.own(

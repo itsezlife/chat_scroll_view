@@ -10,9 +10,7 @@ library;
 
 import 'dart:io';
 
-import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/giphy_client.dart';
@@ -27,18 +25,16 @@ import 'package:http/testing.dart';
 import 'package:panel_presentation/panel_presentation.dart';
 
 import '../../../support/input_harness.dart';
-import '../../../support/test_dependencies.dart';
+import '../../../support/test_composer.dart';
 
 import '../../../support/test_l10n.dart';
 
 Future<InputRig> _openOn(
   WidgetTester tester,
   String pageId, {
-  Future<Dependencies> Function()? create,
+  Future<TestComposer> Function()? create,
 }) async {
-  final dependencies = (await tester.runAsync(
-    create ?? createTestDependencies,
-  ))!;
+  final dependencies = (await tester.runAsync(create ?? TestComposer.open))!;
   addTearDown(dependencies.dispose);
   final rig = await InputRig.pump(
     tester,
@@ -89,7 +85,7 @@ void main() {
     final rig = await _openOn(
       tester,
       'stickers',
-      create: () => createTestDependencies(corpus: corpus),
+      create: () => TestComposer.open(corpus: corpus),
     );
     // Picked by folder: a developer may have linked corpus files into the
     // (gitignored) bundled assets folder, which add packs.
@@ -133,8 +129,10 @@ void main() {
       tester,
       'stickers',
       create: () async {
-        final dependencies = await createTestDependencies();
-        dependencies.library.apply(LibraryEdit.addRecentSticker(sticker.key));
+        final dependencies = await TestComposer.open();
+        dependencies.panel.packs.library.apply(
+          LibraryEdit.addRecentSticker(sticker.key),
+        );
         return dependencies;
       },
     );
@@ -157,8 +155,8 @@ void main() {
       tester,
       'stickers',
       create: () async {
-        final dependencies = await createTestDependencies();
-        dependencies.library
+        final dependencies = await TestComposer.open();
+        dependencies.panel.packs.library
           ..apply(LibraryEdit.addRecentSticker(recent.key))
           ..apply(LibraryEdit.favouriteSticker(favourite.key));
         return dependencies;
@@ -175,7 +173,7 @@ void main() {
     await tester.pump();
 
     expect(rig.sent, [StickerMessageBody.of(favourite)]);
-    expect(rig.dependencies.library.recentStickers.value, [
+    expect(rig.dependencies.panel.packs.library.recentStickers.value, [
       favourite.key,
       recent.key,
     ]);
@@ -202,10 +200,7 @@ void main() {
         _openOn(
           tester,
           'gif',
-          create: () => createTestDependencies(
-            config: const AppConfig(giphyApiKey: 'test-key'),
-            giphyHttpClient: client ?? giphy(),
-          ),
+          create: () => TestComposer.open(giphyClient: client ?? giphy()),
         );
 
     testWidgets('a tap on a trending clip sends it as a lone document that '
@@ -219,7 +214,7 @@ void main() {
       await tester.pump();
 
       expect(rig.sent, ['![happy cat](document:giphy:abc123)']);
-      expect(rig.dependencies.library.savedGifs.value, [
+      expect(rig.dependencies.panel.packs.library.savedGifs.value, [
         const ContentKey.document('giphy:abc123'),
       ]);
       for (final label in _demoLabels) {

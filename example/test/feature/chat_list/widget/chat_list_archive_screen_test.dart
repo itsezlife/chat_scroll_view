@@ -104,7 +104,7 @@ void main() {
       // The first time on the device, the help sheet says what it is.
       expect(find.byType(ChatListArchiveHelp), findsOneWidget);
       expectChromeText(tester, within: find.byType(ChatListArchiveHelp));
-      expect(dependencies.archiveHelpShown.value.value, isTrue);
+      expect(dependencies.chatListStores.archiveHelpShown.value.value, isTrue);
       await tester.tap(find.byKey(ChatListArchiveHelp.doneKey));
       await _settle(tester);
       expect(find.byType(ChatListArchiveHelp), findsNothing);
@@ -146,7 +146,7 @@ void main() {
       expect(find.text(strings.hide), findsOneWidget);
       await tester.tap(find.text(strings.hide));
       await _settle(tester);
-      expect(dependencies.archiveHidden.value.value, isTrue);
+      expect(dependencies.chatListStores.archiveHidden.value.value, isTrue);
       expect(find.text(strings.hidden), findsOneWidget);
       expect(find.text(strings.hiddenHint), findsOneWidget);
     });

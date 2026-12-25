@@ -83,7 +83,8 @@ final class ChatListSession {
     this.folder = ChatFolder.main,
   }) : _navigation = navigation,
        _$archiveRow =
-           folder == ChatFolder.main && dependencies.archiveHidden.value.value
+           folder == ChatFolder.main &&
+               dependencies.stores.archiveHidden.value.value
            ? ChatListArchiveRow.hidden
            : ChatListArchiveRow.pinned {
     final ChatListDependencies(:localChanges, :actionLog, :accountCommands) =
@@ -111,7 +112,7 @@ final class ChatListSession {
       policy: policy,
     );
     if (!isArchive) _$stopSettling = actionLog.follow(localChanges);
-    dependencies.swipeAction.value.addListener(_onSwipeAction);
+    dependencies.stores.swipeAction.value.addListener(_onSwipeAction);
   }
 
   /// The host's parts.
@@ -174,7 +175,7 @@ final class ChatListSession {
     _$changeListeners.clear();
     _$outcomeListeners.clear();
     dependencies.unsent.changes.removeListener(_syncOutgoing);
-    dependencies.swipeAction.value.removeListener(_onSwipeAction);
+    dependencies.stores.swipeAction.value.removeListener(_onSwipeAction);
     _$stopSettling?.call();
     filterWrites.removeNotTakenListener(_onFolderWriteNotTaken);
     editing.dispose();
@@ -228,7 +229,7 @@ final class ChatListSession {
     final controller = ChatListController(
       scope: scope,
       archiveHidden: main && _$archiveRow.isHidden,
-      swipeAction: dependencies.swipeAction.value.value,
+      swipeAction: dependencies.stores.swipeAction.value.value,
       onSwipe: (swipe) => _ended(actions.swipe(swipe)),
       onOpen: (summary) {
         opened(summary.chat);
@@ -244,7 +245,7 @@ final class ChatListSession {
   // The next touch takes the action picked, and the pager takes the drag or
   // gives it up by it.
   void _onSwipeAction() {
-    pages.swipeAction = dependencies.swipeAction.value.value;
+    pages.swipeAction = dependencies.stores.swipeAction.value.value;
     _changed();
   }
 
@@ -303,7 +304,7 @@ final class ChatListSession {
   void _onArchiveRow(ChatListArchiveRow row) {
     final was = _$archiveRow;
     _$archiveRow = row;
-    unawaited(dependencies.archiveHidden.set(row.isHidden));
+    unawaited(dependencies.stores.archiveHidden.set(row.isHidden));
     _changed();
     if (was == ChatListArchiveRow.pinned && row == ChatListArchiveRow.hidden) {
       _ended(
@@ -352,7 +353,7 @@ final class ChatListSession {
   /// Whether the archive's help is due on this page: never shown on the
   /// device, and there are chats to explain. Due, it is marked shown.
   bool takeArchiveHelp() {
-    final shown = dependencies.archiveHelpShown;
+    final shown = dependencies.stores.archiveHelpShown;
     if (_$disposed ||
         !isArchive ||
         shown.value.value ||

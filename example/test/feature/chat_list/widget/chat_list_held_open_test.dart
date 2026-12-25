@@ -39,14 +39,14 @@ void main() {
     ))!;
     addTearDown(dependencies.dispose);
     if (requested != null) {
-      dependencies.chatOpens.request(requested);
+      dependencies.notifications.opens.request(requested);
     }
     await tester.pumpWidget(
       dependencies.inject(
         ChatDemoApp(
           start: StartDestination.chatList,
           softKeyboard: keyboard,
-          chats: ChatRepository$Lab(dependencies, source: load),
+          chats: ChatRepository$Lab(dependencies.chat, source: load),
         ),
       ),
     );

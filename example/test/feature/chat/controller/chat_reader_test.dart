@@ -38,8 +38,7 @@ void main() {
   ChatReader make({ValueListenable<bool>? preview, bool routeCurrent = true}) =>
       made = ChatReader(
         chatId: _chat,
-        self: () => dependencies.backend.session.user,
-        accountSync: dependencies.accountSync,
+        account: dependencies.account,
         notifications: dependencies.notifications,
         preview: preview,
         routeCurrent: routeCurrent,
@@ -47,7 +46,7 @@ void main() {
       );
 
   // The one chat no notice shows for.
-  Object? visible() => dependencies.notifications!.visibleChat.value.value;
+  Object? visible() => dependencies.notices.visibleChat.value.value;
 
   test('the chat is the visible one before it is open, and not while another '
       'page covers it', () {
@@ -100,7 +99,7 @@ void main() {
       'another page nothing is read, nor once closed', () async {
     final source = GeneratedChatDataSource(messageCount: 50);
     final chat = await ChatRepository$Lab(
-      dependencies,
+      dependencies.chat,
       source: () async => source,
     ).open(_chat);
     final scroll = ChatScrollController();
@@ -111,7 +110,7 @@ void main() {
       isSelfMessage: (_) => false,
     );
     addTearDown(boundary.dispose);
-    int? readUpTo() => switch (dependencies.accountSync!.localChanges.changeOf(
+    int? readUpTo() => switch (dependencies.accountSync.localChanges.changeOf(
       _chat,
       ChatListLocalSlot.read,
     )) {

@@ -1,10 +1,9 @@
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/common/model/self_user.dart';
-import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
+import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_read_sink_account.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart';
-import 'package:chat_scroll_view_example/src/feature/notifications/controller/account_notifications.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
 import 'package:chat_ui/chat_ui.dart'
     show ChatReadGate, ChatReadTracker, UnreadBoundaryController;
 import 'package:flutter/foundation.dart';
@@ -27,29 +26,29 @@ final class ChatReader {
   /// A reader of [chatId] as its screen stands now: in [preview], or null
   /// outside one, and its route the current one or not ([routeCurrent]).
   ///
-  /// Its reads go to [accountSync] and [notifications], each null for an app
-  /// without it; [self] is the user, whose own messages are no reads.
+  /// Its reads go to [account], whose user's own messages are no reads, and
+  /// to [notifications].
   /// [onHidden] runs when the app hides, after the gate closed and the read
   /// marks held back went: the app may not come back.
   ChatReader({
     required ChatId chatId,
-    required SelfUser? Function() self,
-    required AccountSync? accountSync,
-    required AccountNotifications? notifications,
+    required Account account,
+    required NotificationsGroup notifications,
     ValueListenable<bool>? preview,
     bool routeCurrent = true,
     VoidCallback? onHidden,
   }) : gate = ChatReadGate(previewing: preview, routeCurrent: routeCurrent),
        _sink = ChatReadSink$Account(
          chatId: chatId,
-         accountSync: accountSync,
+         account: account,
          notifications: notifications,
        ) {
     _tracker = ChatReadTracker(
       baseline: baseline,
       gate: gate,
       sink: _sink,
-      isSelfMessage: (message) => message.isFrom(self()?.id),
+      isSelfMessage: (message) =>
+          message.isFrom(account.backend.session.user?.id),
     );
     _lifecycle = AppLifecycleListener(
       onHide: () {

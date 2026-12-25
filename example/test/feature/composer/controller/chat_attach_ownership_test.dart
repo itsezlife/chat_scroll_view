@@ -1,7 +1,7 @@
 /// Who owns the text, the keyboard and back while the attach sheet is up
 /// over the chat, and after it closes.
 ///
-/// **Seam:** [ChatAttach.open] over the app's test dependencies, its keyboard
+/// **Seam:** [ChatAttach.open] over [TestComposer]'s groups, its keyboard
 /// hand-off a stand-in for the chat's input set (a
 /// claim stands in for the panel's); back is the native pre-IME back.
 library;
@@ -15,7 +15,6 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:content_model/content_model.dart' show RichText;
 import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter/services.dart';
@@ -23,7 +22,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/attach_underlay_fake.dart';
 import '../../../support/chat_actions_fake.dart';
-import '../../../support/test_dependencies.dart';
+import '../../../support/test_composer.dart';
 import '../../../support/test_l10n.dart';
 
 Future<void> _settle(WidgetTester tester) async {
@@ -37,7 +36,7 @@ Future<void> _settle(WidgetTester tester) async {
 final class _Chat {
   _Chat(this.dependencies);
 
-  final Dependencies dependencies;
+  final TestComposer dependencies;
   final composer = ComposerController();
   ChatPreImeBackClaim? panelClaim;
   int panelBacks = 0;
@@ -69,7 +68,7 @@ final class _Chat {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) =>
-            AppChrome(dependencies: dependencies, child: child!),
+            AppChrome(dependencies: dependencies.chrome, child: child!),
         home: Scaffold(
           body: Builder(
             builder: (context) {
@@ -118,7 +117,7 @@ void main() {
       ..physicalSize = const Size(400, 800)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final dependencies = (await tester.runAsync(createTestDependencies))!;
+    final dependencies = (await tester.runAsync(TestComposer.open))!;
     addTearDown(dependencies.dispose);
     chat = _Chat(dependencies);
     await chat.pump(tester);

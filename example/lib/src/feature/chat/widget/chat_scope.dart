@@ -14,12 +14,12 @@ import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_reader
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_session.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_texture_warmer.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_repository.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_session_environment.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_surfaces_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart'
     show AttachPicker;
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/reference_media_sizes.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/document_embed.dart';
 import 'package:chat_ui/chat_ui.dart';
@@ -68,7 +68,7 @@ class ChatScope extends StatefulWidget {
   });
 
   /// The app's long-lived dependencies; the scope disposes none of them.
-  final Dependencies dependencies;
+  final ChatDependencies dependencies;
 
   /// The chat.
   final ChatId chatId;
@@ -142,7 +142,8 @@ class _ChatScopeState extends State<ChatScope> {
   late final ChatSurfaces$Screen _surfaces = ChatSurfaces$Screen(
     context: () => mounted ? context : null,
     l10n: () => _l10n,
-    dependencies: widget.dependencies,
+    packs: widget.dependencies.composer.panel.packs,
+    journal: widget.dependencies.journal,
   );
 
   @override
@@ -150,11 +151,13 @@ class _ChatScopeState extends State<ChatScope> {
     super.initState();
     final dependencies = widget.dependencies;
     // Opening the chat shows its reactions: the list's heart goes.
-    unawaited(dependencies.backend.commands.reactionsSeen(widget.chatId));
+    unawaited(
+      dependencies.account.backend.commands.reactionsSeen(widget.chatId),
+    );
     _open = ChatOpenController(
       chatId: widget.chatId,
       chats: widget.chats,
-      outbox: dependencies.outbox.chat(widget.chatId),
+      outbox: dependencies.account.outbox.chat(widget.chatId),
       warmPreviews: dependencies.warmPreviews,
       kind: widget.kind,
     )..addListener(_onOpenChanged);
@@ -191,8 +194,7 @@ class _ChatScopeState extends State<ChatScope> {
     final dependencies = widget.dependencies;
     return ChatReader(
       chatId: widget.chatId,
-      self: () => dependencies.backend.session.user,
-      accountSync: dependencies.accountSync,
+      account: dependencies.account,
       notifications: dependencies.notifications,
       preview: preview,
       routeCurrent: routeCurrent,

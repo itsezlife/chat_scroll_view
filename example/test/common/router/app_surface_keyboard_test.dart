@@ -22,10 +22,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:panel_presentation/panel_presentation.dart';
 
 import '../../support/input_harness.dart';
-import '../../support/test_dependencies.dart';
+import '../../support/test_composer.dart';
 
 Future<InputRig> _rig(WidgetTester tester) async {
-  final dependencies = (await tester.runAsync(createTestDependencies))!;
+  final dependencies = (await tester.runAsync(TestComposer.open))!;
   addTearDown(dependencies.dispose);
   return InputRig.pump(
     tester,

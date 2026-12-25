@@ -64,7 +64,10 @@ void main() {
       dependencies.inject(
         ChatDemoApp(
           softKeyboard: keyboard,
-          chats: ChatRepository$Lab(dependencies, source: () async => source),
+          chats: ChatRepository$Lab(
+            dependencies.chat,
+            source: () async => source,
+          ),
         ),
       ),
     );
@@ -96,7 +99,7 @@ void main() {
             key: ValueKey(outlives),
             softKeyboard: keyboard,
             chats: ChatRepository$Lab(
-              dependencies,
+              dependencies.chat,
               source: () async => GeneratedChatDataSource(messageCount: 50),
               outlivesLaunch: outlives,
             ),
@@ -136,7 +139,10 @@ void main() {
         ChatDemoApp(
           start: StartDestination.chatList,
           softKeyboard: keyboard,
-          chats: ChatRepository$Lab(dependencies, source: () async => source),
+          chats: ChatRepository$Lab(
+            dependencies.chat,
+            source: () async => source,
+          ),
         ),
       ),
     );
@@ -198,7 +204,10 @@ void main() {
       dependencies.inject(
         ChatDemoApp(
           softKeyboard: keyboard,
-          chats: ChatRepository$Lab(dependencies, source: () => read.future),
+          chats: ChatRepository$Lab(
+            dependencies.chat,
+            source: () => read.future,
+          ),
         ),
       ),
     );
@@ -311,7 +320,7 @@ void main() {
           ChatDemoApp(
             softKeyboard: FakeSoftKeyboard(),
             chats: ChatRepository$Lab(
-              dependencies,
+              dependencies.chat,
               source: () async => source = await connect(invoke),
             ),
           ),
@@ -392,7 +401,9 @@ void main() {
       addTearDown(dependencies.dispose);
       await openChat(tester);
 
-      final chat = dependencies.outbox.chat(dependencies.backend.chats.start);
+      final chat = dependencies.account.outbox.chat(
+        dependencies.account.backend.chats.start,
+      );
       final [message] = chat.sendPlanned(
         [PlannedSend.single(AttachItems.photo('p'), form: SendForm.media)],
         bodies: ['A caption'],
@@ -478,7 +489,7 @@ void main() {
           ChatDemoApp(
             softKeyboard: FakeSoftKeyboard(),
             chats: ChatRepository$Lab(
-              dependencies,
+              dependencies.chat,
               source: () async =>
                   source = await connect(slowInvoke, cache: cache),
             ),

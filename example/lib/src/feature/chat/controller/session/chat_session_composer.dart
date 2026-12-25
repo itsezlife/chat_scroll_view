@@ -8,6 +8,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
 import 'package:chat_scroll_view_example/src/common/util/mapped_value_listenable.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
+import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_presence_feed.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
@@ -15,13 +16,13 @@ import 'package:chat_scroll_view_example/src/feature/chat/controller/session/cha
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_media.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_rights.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_link_previews.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/media_panel_pages.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:content_model/content_model.dart' show PackId;
 import 'package:flutter/foundation.dart' show Listenable;
 import 'package:flutter/widgets.dart' show EdgeInsets;
@@ -39,7 +40,7 @@ final class ChatSession$Composer {
     TeardownStack teardowns, {
     required OpenedChat chat,
     required String title,
-    required Dependencies dependencies,
+    required ChatDependencies dependencies,
     required FlutterView view,
     required SoftKeyboardPort softKeyboard,
     required PanelPresentationPolicy? presentationPolicy,
@@ -69,7 +70,10 @@ final class ChatSession$Composer {
           messages: chat.source,
           // A chat that does not outlive a relaunch keeps no unsent text.
           drafts: chat.outlivesLaunch
-              ? ComposerDrafts(store: dependencies.drafts, saved: chat.draft)
+              ? ComposerDrafts(
+                  store: dependencies.stores.drafts,
+                  saved: chat.draft,
+                )
               : null,
           selection: selection,
           // The composer's length follows the chat's limits.
@@ -88,7 +92,7 @@ final class ChatSession$Composer {
       ),
       (input) => input.dispose(),
     );
-    if (dependencies.presence case final presence?) {
+    if (dependencies.account case Account$Synced(:final presence?)) {
       final feed = teardowns.own(
         ChatPresenceFeed(
           presence: presence,

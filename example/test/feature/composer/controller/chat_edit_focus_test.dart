@@ -20,7 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:panel_presentation/panel_presentation.dart';
 
 import '../../../support/input_harness.dart';
-import '../../../support/test_dependencies.dart';
+import '../../../support/test_composer.dart';
 
 const _mobile = PanelPresentationPolicy$Mobile();
 const _desktop = PanelPresentationPolicy$Desktop();
@@ -55,7 +55,7 @@ Future<InputRig> _pump(
   WidgetTester tester, {
   required PanelPresentationPolicy policy,
 }) async {
-  final dependencies = (await tester.runAsync(createTestDependencies))!;
+  final dependencies = (await tester.runAsync(TestComposer.open))!;
   addTearDown(dependencies.dispose);
   final rig = await InputRig.pump(
     tester,
@@ -173,7 +173,7 @@ void main() {
           const ComposerDraft(markdown: 'hello', editing: 7),
         );
         final dependencies = (await tester.runAsync(
-          () => createTestDependencies(storage: storage),
+          () => TestComposer.open(storage: storage),
         ))!;
         addTearDown(dependencies.dispose);
         // What an empty composer opens with.
@@ -256,7 +256,7 @@ void main() {
           const ComposerDraft(markdown: 'hello', editing: 7),
         );
         final dependencies = (await tester.runAsync(
-          () => createTestDependencies(storage: storage),
+          () => TestComposer.open(storage: storage),
         ))!;
         addTearDown(dependencies.dispose);
         // What an empty composer opens with.

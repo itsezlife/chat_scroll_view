@@ -7,22 +7,21 @@ import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfac
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_rights.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_media_saves.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_save_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_strings.dart';
+import 'package:chat_scroll_view_example/src/feature/media_save/model/device_files.dart';
 import 'package:flutter/widgets.dart' show FocusManager;
 
 /// What of the open chat goes to the device: the saves of its media, and its
 /// files opened, shared and shown in their folder.
 final class ChatSession$Files {
-  /// The files of [chat] through the app's saver, opener and local content,
-  /// all of [dependencies].
+  /// The files of [chat], through the app's [files].
   ChatSession$Files(
     TeardownStack teardowns, {
     required OpenedChat chat,
-    required Dependencies dependencies,
+    required DeviceFiles files,
     required ChatSession$Feedback feedback,
     required ChatSession$Rights rights,
     required ChatSurfaces surfaces,
@@ -30,8 +29,8 @@ final class ChatSession$Files {
     actions = teardowns.own(
       ChatFileActions(
         chatId: chat.chatId,
-        opener: dependencies.fileOpener,
-        localContent: dependencies.localContent,
+        opener: files.opener,
+        localContent: files.localContent,
         bulletins: feedback.bulletinSurfaces,
         strings: () => ChatFileStrings.of(feedback.l10n),
         share: ChatFileShares.shareSheet,
@@ -53,7 +52,7 @@ final class ChatSession$Files {
     );
     saves = teardowns.own(
       ChatMediaSaves(
-        saver: dependencies.saver,
+        saver: files.saver,
         chatId: chat.chatId,
         entries: ChatSaveEntries.current(),
         mediaOf: (id) => chat.source.getMessage(id)?.media ?? const [],

@@ -121,7 +121,7 @@ void main() {
       findsOneWidget,
     );
     expectChromeText(tester);
-    expect(dependencies.previews.isOpen.value, isTrue);
+    expect(dependencies.panel.packs.previews.isOpen.value, isTrue);
 
     // Back closes the card, not the list.
     await tester.binding.handlePopRoute();
@@ -229,7 +229,7 @@ void main() {
     expect(route, isA<AppPageRoute<void>>());
     expect((route! as AppPageRoute<void>).expanded, isTrue);
     expect(route.isCurrent, isTrue);
-    expect(dependencies.previews.isOpen.value, isFalse);
+    expect(dependencies.panel.packs.previews.isOpen.value, isFalse);
 
     // Back returns to the list.
     await tester.binding.handlePopRoute();

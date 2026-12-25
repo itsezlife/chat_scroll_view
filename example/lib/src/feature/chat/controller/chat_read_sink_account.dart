@@ -1,9 +1,9 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatListLocalChange;
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
-import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
+import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart';
-import 'package:chat_scroll_view_example/src/feature/notifications/controller/account_notifications.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatReadSink;
 
 /// Where the reads of one chat go: its outbox's action log, which holds a
@@ -11,19 +11,19 @@ import 'package:chat_ui/chat_ui.dart' show ChatReadSink;
 /// connection or a restart; the chat list, which shows the read at once; and
 /// the chat's notifications, which go at once too.
 final class ChatReadSink$Account implements ChatReadSink {
-  /// The reads of [chatId], shown in the list of [accountSync] and taken off
-  /// [notifications]; each null for an app without it.
+  /// The reads of [chatId], shown in the chat list of [account] and taken
+  /// off [notifications], where each is synced.
   ChatReadSink$Account({
     required ChatId chatId,
-    required AccountSync? accountSync,
-    required AccountNotifications? notifications,
+    required Account account,
+    required NotificationsGroup notifications,
   }) : _chatId = chatId,
-       _accountSync = accountSync,
+       _account = account,
        _notifications = notifications;
 
   final ChatId _chatId;
-  final AccountSync? _accountSync;
-  final AccountNotifications? _notifications;
+  final Account _account;
+  final NotificationsGroup _notifications;
 
   /// The chat being read; null until it is open. Nothing is sent of a chat
   /// whose read marks no server keeps ([OpenedChat.sendsReadMarks]).
@@ -43,11 +43,15 @@ final class ChatReadSink$Account implements ChatReadSink {
   @override
   void markRead(int upTo, {required Set<int> incoming}) {
     _sending?.outbox.markRead(upTo);
-    _accountSync?.localChanges.put(
-      _chatId,
-      ChatListLocalChange.readUpTo(upTo, read: incoming),
-    );
-    _notifications?.notifications.readHere(_chatId, upTo);
+    if (_account case Account$Synced(:final sync)) {
+      sync.localChanges.put(
+        _chatId,
+        ChatListLocalChange.readUpTo(upTo, read: incoming),
+      );
+    }
+    if (_notifications case NotificationsGroup$Synced(:final messages)) {
+      messages.notifications.readHere(_chatId, upTo);
+    }
   }
 
   @override
@@ -56,11 +60,12 @@ final class ChatReadSink$Account implements ChatReadSink {
   // The chat being read is the one no notice shows for.
   @override
   void visibilityChanged({required bool visible}) {
-    final shown = _notifications?.visibleChat;
-    if (visible) {
-      shown?.shown(_chatId);
-    } else {
-      shown?.hidden(_chatId);
+    if (_notifications case NotificationsGroup$Synced(:final messages)) {
+      if (visible) {
+        messages.visibleChat.shown(_chatId);
+      } else {
+        messages.visibleChat.hidden(_chatId);
+      }
     }
   }
 }

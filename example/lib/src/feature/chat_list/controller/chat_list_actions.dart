@@ -322,7 +322,7 @@ final class ChatListActions {
   // Due once on the device, and not while the archive row is hidden
   // already. Due, it is marked shown.
   bool _takeArchiveHint() {
-    final shown = _session.dependencies.archiveHintShown;
+    final shown = _session.dependencies.stores.archiveHintShown;
     if (shown.value.value || _session.archiveRow.isHidden) return false;
     unawaited(shown.set(true));
     return true;

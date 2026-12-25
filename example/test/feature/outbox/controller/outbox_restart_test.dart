@@ -4,7 +4,7 @@
 /// store) and the same demo server state, and the chat opens again on its
 /// bundled history.
 ///
-/// **Seam:** `Dependencies.create` twice over one `FakeKeyValueStore` and
+/// **Seam:** `$initializeDependencies` twice over one `FakeKeyValueStore` and
 /// one `FakeOutboxTransfers` (the engine's jobs, which outlive the run),
 /// each chat bound as the chat screen binds it (`AppOutbox.chat(...)
 /// .attach`).
@@ -63,7 +63,7 @@ void main() {
       ),
     ))!;
     final source = GeneratedChatDataSource(messageCount: history);
-    final bound = dependencies.outbox.chat(chat);
+    final bound = dependencies.account.outbox.chat(chat);
     await tester.runAsync(() => bound.bind(source).restore());
     return (dependencies, bound, source);
   }

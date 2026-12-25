@@ -297,6 +297,8 @@ import 'feature/initialization/data/initialize_dependencies_test.dart'
     as initialize_dependencies_test;
 import 'feature/initialization/data/listener_errors_test.dart'
     as listener_errors_test;
+import 'feature/initialization/model/dependencies_test.dart'
+    as dependencies_test;
 import 'feature/lab/controller/capabilities_switcher_test.dart'
     as capabilities_switcher_test;
 import 'feature/lab/controller/lab_texture_host_test.dart'
@@ -725,6 +727,10 @@ void main() {
   group(
     'feature/initialization/data/initialize_dependencies_test.dart',
     initialize_dependencies_test.main,
+  );
+  group(
+    'feature/initialization/model/dependencies_test.dart',
+    dependencies_test.main,
   );
   group(
     'common/router/app_surface_keyboard_test.dart',

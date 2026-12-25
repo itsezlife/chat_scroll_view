@@ -70,7 +70,10 @@ void main() {
       dependencies.inject(
         ChatDemoApp(
           softKeyboard: keyboard,
-          chats: ChatRepository$Lab(dependencies, source: () async => source),
+          chats: ChatRepository$Lab(
+            dependencies.chat,
+            source: () async => source,
+          ),
         ),
       ),
     );
@@ -116,7 +119,9 @@ void main() {
     WidgetTester tester,
     Dependencies dependencies,
   ) async {
-    LabBackend(dependencies).server!.script(chat, DemoServerScript.reject);
+    LabBackend(
+      dependencies.account,
+    ).server!.script(chat, DemoServerScript.reject);
     await sendFromComposer(tester, 'not this time');
   }
 
@@ -124,7 +129,7 @@ void main() {
       'the second only when the server says it was read', (tester) async {
     final semantics = tester.ensureSemantics();
     final dependencies = await pumpApp(tester);
-    final outbox = dependencies.outbox.chat(chat);
+    final outbox = dependencies.account.outbox.chat(chat);
 
     final message = outbox.sendText('on its way')!;
     await tester.pump();
@@ -136,7 +141,7 @@ void main() {
 
     await settle(tester);
     expect(
-      dependencies.outbox.outbox
+      dependencies.account.outbox.outbox
           .byClientMessageId(chat, message.clientMessageId)
           ?.status,
       const OutgoingStatus.sent(),
@@ -147,7 +152,7 @@ void main() {
       contains(TestL10n.en.deliverySent),
     );
 
-    LabBackend(dependencies).server!.markRead(chat, history);
+    LabBackend(dependencies.account).server!.markRead(chat, history);
     await tester.pump();
     expect(deliveryOf(tester, 'on its way'), DeliveryGlyph.read);
     semantics.dispose();
@@ -181,7 +186,7 @@ void main() {
     testWidgets('$kind shows the clock while sending, one check once sent '
         'and two once read', (tester) async {
       final dependencies = await pumpApp(tester);
-      final outbox = dependencies.outbox.chat(chat);
+      final outbox = dependencies.account.outbox.chat(chat);
 
       outbox.sendText(body);
       await tester.pump();
@@ -190,7 +195,7 @@ void main() {
       await settle(tester);
       expect(markOf(tester, body), EmojiSendState.sent);
 
-      LabBackend(dependencies).server!.markRead(chat, history);
+      LabBackend(dependencies.account).server!.markRead(chat, history);
       await tester.pump();
       expect(markOf(tester, body), EmojiSendState.read);
     });
@@ -360,7 +365,7 @@ void main() {
     final dependencies = await pumpApp(tester);
     tester.takeAnnouncements();
 
-    dependencies.outbox.chat(chat).sendText('announced');
+    dependencies.account.outbox.chat(chat).sendText('announced');
     await settle(tester);
 
     expect(

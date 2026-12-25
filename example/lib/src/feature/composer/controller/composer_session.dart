@@ -206,7 +206,7 @@ final class ComposerSession implements AttachUnderlay {
       final keyboardStrategy = owned(
         KeyboardReplacementStrategy(
           ime: ime,
-          heights: dependencies.keyboardHeights,
+          heights: panel.keyboardHeights,
           window: window,
         ),
         (strategy) => strategy.dispose(),
@@ -289,7 +289,7 @@ final class ComposerSession implements AttachUnderlay {
           strategies: [keyboardStrategy, popup, docked],
           window: window.value,
           preferences: emoji.preferences,
-          dockWidths: dependencies.dockWidths,
+          dockWidths: panel.dockWidths,
         ),
         (presentation) => presentation.dispose(),
       );

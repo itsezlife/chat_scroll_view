@@ -53,9 +53,7 @@ void main() {
     addTearDown(dependencies.dispose);
     await settle(tester);
     // Hidden: the notice posts as the system's.
-    dependencies.notifications!.notifications.foregroundChanged(
-      foreground: false,
-    );
+    dependencies.notices.notifications.foregroundChanged(foreground: false);
     sink.clearLog();
   }
 
@@ -73,7 +71,7 @@ void main() {
     expect(post.alert, const NoticeAlert.system());
     final id = post.chat.newest.messageId;
 
-    LabBackend(dependencies).server!.markReadByUser(ada, id);
+    LabBackend(dependencies.account).server!.markReadByUser(ada, id);
     await settle(tester);
 
     expect(sink.removals, [ada]);
@@ -96,7 +94,7 @@ void main() {
 
   testWidgets('the chat being read shows nothing', (tester) async {
     await start(tester);
-    final notifications = dependencies.notifications!;
+    final notifications = dependencies.notices;
     notifications.notifications.foregroundChanged(foreground: true);
     notifications.visibleChat.shown(ada);
 
@@ -109,7 +107,7 @@ void main() {
   testWidgets('a kind turned off on the account is followed and stays '
       'quiet', (tester) async {
     await start(tester);
-    final settings = dependencies.notificationSettings!;
+    final settings = dependencies.notificationSettings;
 
     await tester.runAsync(
       () => settings.setKind(
@@ -134,7 +132,7 @@ void main() {
     await start(tester);
     dependencies.serverLog.postPeer(ada, body: 'Are you there?');
     await settle(tester);
-    final chat = dependencies.outbox.chat(ada);
+    final chat = dependencies.account.outbox.chat(ada);
     expect(chat.bindingOrNull, isNull, reason: 'nothing opened it');
 
     await tester.runAsync(() async {
@@ -149,7 +147,10 @@ void main() {
     });
 
     final opened = (await tester.runAsync(
-      () => dependencies.chats.open(ada, kind: ChatDeliveryKind.privateChat),
+      () => dependencies.account.chats.open(
+        ada,
+        kind: ChatDeliveryKind.privateChat,
+      ),
     ))!;
     final newest = opened.source.getMessage(opened.source.newestKnownId!);
     expect(newest?.text, 'On my way');

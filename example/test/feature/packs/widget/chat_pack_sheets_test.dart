@@ -278,7 +278,7 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) =>
-              AppChrome(dependencies: dependencies, child: child!),
+              AppChrome(dependencies: dependencies.chrome, child: child!),
           home: Scaffold(
             body: BulletinHost(
               controller: bulletins,
@@ -300,7 +300,7 @@ void main() {
       await pump(tester);
       const pack = AnimatedEmojiPack.packId;
       expect(
-        dependencies.library.installStateOf(pack),
+        dependencies.panel.packs.library.installStateOf(pack),
         PackInstallState.installed,
       );
 
@@ -320,7 +320,7 @@ void main() {
       await _settle(tester);
 
       expect(
-        dependencies.library.installStateOf(pack),
+        dependencies.panel.packs.library.installStateOf(pack),
         PackInstallState.notInstalled,
       );
       expect(find.textContaining(AnimatedEmojiPack.title), findsOneWidget);
@@ -329,7 +329,7 @@ void main() {
       await _settle(tester);
 
       expect(
-        dependencies.library.installStateOf(pack),
+        dependencies.panel.packs.library.installStateOf(pack),
         PackInstallState.installed,
       );
     });
@@ -360,7 +360,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        dependencies.library.installStateOf(pack),
+        dependencies.panel.packs.library.installStateOf(pack),
         PackInstallState.installed,
       );
 
@@ -368,7 +368,7 @@ void main() {
       await _settle(tester);
 
       expect(
-        dependencies.library.installStateOf(pack),
+        dependencies.panel.packs.library.installStateOf(pack),
         PackInstallState.notInstalled,
       );
       expect(bulletins.current.value, isNull);
@@ -419,7 +419,7 @@ void main() {
       expect(dims(tester), 1);
       expect(closed, isFalse);
       expect(
-        dependencies.library.installStateOf(pack),
+        dependencies.panel.packs.library.installStateOf(pack),
         PackInstallState.installed,
       );
     });
@@ -447,7 +447,7 @@ void main() {
       await tester.pump();
 
       expect(
-        dependencies.library.installStateOf(pack),
+        dependencies.panel.packs.library.installStateOf(pack),
         PackInstallState.notInstalled,
       );
       // The layer fades out with the confirmation on it; the box is not
@@ -472,13 +472,15 @@ void main() {
     ) async {
       await pump(tester);
       const pack = AnimatedEmojiPack.packId;
-      dependencies.library.apply(
+      dependencies.panel.packs.library.apply(
         const LibraryEdit.installPack(PackId('b'), PackKind.emoji),
       );
-      dependencies.library.apply(
+      dependencies.panel.packs.library.apply(
         const LibraryEdit.installPack(PackId('a'), PackKind.emoji),
       );
-      final before = dependencies.library.installedPacks(PackKind.emoji).value;
+      final before = dependencies.panel.packs.library
+          .installedPacks(PackKind.emoji)
+          .value;
       expect(before.indexOf(pack), 2);
 
       ChatPackSheets.open(
@@ -500,7 +502,10 @@ void main() {
       await tester.tap(find.text('Отменить'));
       await _settle(tester);
 
-      expect(dependencies.library.installedPacks(PackKind.emoji).value, before);
+      expect(
+        dependencies.panel.packs.library.installedPacks(PackKind.emoji).value,
+        before,
+      );
       expect(find.text('Отменить'), findsNothing);
     });
 
@@ -526,7 +531,7 @@ void main() {
 
       expect(find.text('Отменить'), findsNothing);
       expect(
-        dependencies.library.installStateOf(pack),
+        dependencies.panel.packs.library.installStateOf(pack),
         PackInstallState.notInstalled,
       );
     });
@@ -536,7 +541,7 @@ void main() {
       final pack = LottieStickerPack.pack.id;
       // The demo packs are installed on the first run: removed, it is one
       // not installed.
-      dependencies.library.apply(
+      dependencies.panel.packs.library.apply(
         LibraryEdit.removePack(pack, PackKind.stickers),
       );
 
@@ -553,7 +558,7 @@ void main() {
       await _settle(tester);
 
       expect(
-        dependencies.library.installStateOf(pack),
+        dependencies.panel.packs.library.installStateOf(pack),
         PackInstallState.installed,
       );
       expect(find.text('Стикеры добавлены.'), findsOneWidget);
@@ -641,7 +646,7 @@ void main() {
       await tester.pump();
 
       final sheet = tester.widget<EmojiPackSheet>(find.byType(EmojiPackSheet));
-      expect(sheet.previews, same(dependencies.previews));
+      expect(sheet.previews, same(dependencies.panel.packs.previews));
       final item = (
         item: const ContentDescriptor(
           key: ContentKey.document('copied'),

@@ -24,13 +24,14 @@ import 'package:chat_scroll_view_example/src/feature/chat/controller/session/cha
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_search.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_viewport.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_session_environment.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/debug_tools.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart'
     show AttachPicker;
+import 'package:chat_scroll_view_example/src/feature/composer/model/composer_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_draft_preview_bubble.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:flutter/foundation.dart';
 import 'package:panel_presentation/panel_presentation.dart'
     show PanelPresentationPolicy;
@@ -117,7 +118,7 @@ final class ChatSession {
   /// Feedback goes to [bulletinSurfaces], questions and
   /// sheets to [surfaces]. [watch] hears each group made and freed.
   factory ChatSession({
-    required Dependencies dependencies,
+    required ChatDependencies dependencies,
     required OpenedChat chat,
     required ChatOpenMissed missed,
     required ChatDeliveryKind kind,
@@ -132,6 +133,8 @@ final class ChatSession {
     AttachPicker? attachPicker,
     @visibleForTesting ChatSessionWatch? watch,
   }) {
+    final ChatDependencies(:account, :stores, :assets) = dependencies;
+    final ComposerDependencies(:panel, :clipboard) = dependencies.composer;
     final teardowns = TeardownStack();
     // The group's own teardown stands in the session's before the group is
     // made: one that fails halfway frees what it had made.
@@ -153,7 +156,7 @@ final class ChatSession {
           teardowns,
           bulletinSurfaces: bulletinSurfaces,
           surfaces: surfaces,
-          libraryLimits: dependencies.library.limits,
+          libraryLimits: panel.packs.library.limits,
         ),
       );
       // The calls that go up the order, each from a callback of the running
@@ -165,9 +168,9 @@ final class ChatSession {
         (teardowns) => ChatSession$Viewport(
           teardowns,
           chatId: chat.chatId,
-          clipboard: dependencies.clipboard,
-          scrolling: dependencies.scrolling,
-          clock: dependencies.assets.clock,
+          clipboard: clipboard,
+          scrolling: panel.emoji.scrolling,
+          clock: assets.clock,
           onInteraction: (interaction) => commands.onInteraction(interaction),
         ),
       );
@@ -176,10 +179,10 @@ final class ChatSession {
         (teardowns) => ChatSession$Rights(
           teardowns,
           chat: chat,
-          initial: dependencies.backend.chats.capabilitiesOf(
+          initial: account.backend.chats.capabilitiesOf(
             chat.chatId,
             kind: kind,
-            messageLength: dependencies.config.messageLengthMax,
+            messageLength: dependencies.messageLengthMax,
             now: DateTime.now(),
           ),
           feedback: feedback,
@@ -191,7 +194,7 @@ final class ChatSession {
         (teardowns) => ChatSession$Messages(
           teardowns,
           chat: chat,
-          self: () => dependencies.backend.session.user,
+          self: () => account.backend.session.user,
           feedback: feedback,
           rights: rights,
           surfaces: surfaces,
@@ -202,7 +205,7 @@ final class ChatSession {
         (teardowns) => ChatSession$Files(
           teardowns,
           chat: chat,
-          dependencies: dependencies,
+          files: dependencies.files,
           feedback: feedback,
           rights: rights,
           surfaces: surfaces,
@@ -221,10 +224,10 @@ final class ChatSession {
             files: files.actions,
             selection: viewport.selection,
             scroll: viewport.scroll,
-            clipboard: dependencies.clipboard,
-            packs: dependencies.packs,
-            library: dependencies.library,
-            libraryShown: dependencies.libraryShown,
+            clipboard: clipboard,
+            packs: panel.packs.source,
+            library: panel.packs.library,
+            libraryShown: panel.packs.libraryShown,
           ),
           (actions) => actions.dispose(),
         ),
@@ -237,7 +240,9 @@ final class ChatSession {
           teardowns,
           chat: chat,
           kind: kind,
-          dependencies: dependencies,
+          library: dependencies.attach.library,
+          sendOrigin: account.outbox.outbox.takeSendOrigin,
+          resolveHistoryLinkPreviews: dependencies.resolveHistoryLinkPreviews,
           feedback: feedback,
           rights: rights,
           files: files,
@@ -271,7 +276,7 @@ final class ChatSession {
           draftBubble: (context, preview) => ChatDraftPreviewBubble(
             preview: preview,
             bodies: bodies.host,
-            sender: dependencies.backend.session.user?.name ?? '',
+            sender: account.backend.session.user?.name ?? '',
             chatId: chat.chatId,
           ),
         ),
@@ -291,7 +296,7 @@ final class ChatSession {
         ),
       );
       final debugTools = group(ChatSessionGroup.debugTools, (teardowns) {
-        final tools = dependencies.lab?.debugTools?.ofChat(
+        final tools = dependencies.lab.debugTools?.ofChat(
           ChatDebugSubject(chatId: chat.chatId, rights: rights.host),
         );
         if (tools == null) return null;
@@ -304,7 +309,7 @@ final class ChatSession {
         (teardowns) => ChatSession$Commands(
           teardowns,
           chat: chat,
-          dependencies: dependencies,
+          panel: panel,
           actions: actions,
           feedback: feedback,
           rights: rights,
@@ -337,8 +342,8 @@ final class ChatSession {
           messages: messages,
           actions: actions,
           reader: reader,
-          store: dependencies.centerBands,
-          accountSync: dependencies.accountSync,
+          store: stores.centerBands,
+          account: account,
           missed: missed,
         ),
       );

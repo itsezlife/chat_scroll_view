@@ -6,11 +6,12 @@ import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_media.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_rights.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/document_embed.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/settings/model/settings_groups.dart';
 import 'package:chat_ui/chat_ui.dart'
     show EmojiInteractionBatch, EmojiInteractionBatcher, EmojiInteractionSink;
 import 'package:content_model/content_model.dart' show ContentKey;
@@ -26,14 +27,14 @@ final class ChatSession$Bodies {
   ChatSession$Bodies(
     TeardownStack teardowns, {
     required ChatDeliveryKind kind,
-    required Dependencies dependencies,
+    required ChatDependencies dependencies,
     required ChatSession$Feedback feedback,
     required ChatSession$Rights rights,
     required ChatSession$Media media,
     required ValueListenable<bool> held,
     required MediaStageStyle stages,
     required DocumentRowStyle documentStyle,
-  }) : _dependencies = dependencies,
+  }) : _settings = dependencies.stores.messages,
        _rights = rights {
     // A `ValueNotifier` tells only when the policy (a value) really changed.
     final emojiPolicy = teardowns.own(
@@ -44,8 +45,8 @@ final class ChatSession$Bodies {
     final stickers = rights.stickers..addListener(refresh);
     teardowns.add(() => stickers.removeListener(refresh));
     for (final setting in <Listenable>[
-      dependencies.largeEmoji.value,
-      dependencies.largeEmojiDesktopLimit.value,
+      _settings.largeEmoji.value,
+      _settings.largeEmojiDesktopLimit.value,
     ]) {
       setting.addListener(refresh);
       teardowns.add(() => setting.removeListener(refresh));
@@ -65,18 +66,18 @@ final class ChatSession$Bodies {
     host = MessageBodyContext(
       assets: dependencies.assets,
       policy: emojiPolicy,
-      describe: dependencies.describe,
+      describe: dependencies.composer.panel.describe,
       held: held,
       downloadContext: kind.downloadContext,
       stages: _$stages,
       documents: (id) =>
-          dependencies.backend.chats.documentOf(id) ??
-          dependencies.sentDocuments.document(id),
+          dependencies.account.backend.chats.documentOf(id) ??
+          dependencies.stores.sentDocuments.document(id),
       documentStyle: _$documentStyle,
       stickerFor: AnimatedEmojiPack.stickerFor,
       media: media.host,
-      plainText: dependencies.tuning.plainText,
-      trace: dependencies.mediaTrace,
+      plainText: dependencies.lab.tuning.plainText,
+      trace: dependencies.lab.trace,
     );
   }
 
@@ -84,7 +85,7 @@ final class ChatSession$Bodies {
   // admin of it (its stickers right is the capabilities').
   static const bool _isChatAdmin = false;
 
-  final Dependencies _dependencies;
+  final MessageSettingsGroup _settings;
   final ChatSession$Rights _rights;
 
   /// What the message bodies take from the chat.
@@ -102,10 +103,10 @@ final class ChatSession$Bodies {
   // The chat's emoji decision now: the setting's two choices and the chat's
   // own facts.
   LargeEmojiPolicy _emojiPolicy() => LargeEmojiPolicy(
-    enabled: _dependencies.largeEmoji.value.value,
+    enabled: _settings.largeEmoji.value.value,
     stickers: _rights.stickers.value,
     isAdmin: _isChatAdmin,
-    desktopRegularLimit: _dependencies.largeEmojiDesktopLimit.value.value,
+    desktopRegularLimit: _settings.largeEmojiDesktopLimit.value.value,
   );
 
   /// Draws the bodies, those already in the chat too, in [stages] and

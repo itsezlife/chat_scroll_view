@@ -9,8 +9,7 @@ import 'package:http/http.dart' as http;
 /// What the lab puts into the app: an implementation for each seam the
 /// features read, and nothing the features know the lab by.
 ///
-/// A build without the lab has none (`Dependencies.lab` is null) and every
-/// seam keeps its own default.
+/// A build without the lab has [none]: every seam keeps its own default.
 @immutable
 final class AppLab {
   /// The lab's part of each seam; a null one leaves the feature as it ships.
@@ -25,6 +24,9 @@ final class AppLab {
     this.showcaseBodies = const [],
     this.firstGifs,
   });
+
+  /// A build without the lab, or with every tool of it off.
+  static const AppLab none = AppLab();
 
   /// The values playback runs with.
   final PlaybackTuning tuning;

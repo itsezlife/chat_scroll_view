@@ -12,7 +12,6 @@ import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outc
 import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/address_link_preview_resolver.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/http_open_graph_resolver.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_media_saves.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart'
     show DeviceLibrary;
@@ -41,14 +40,18 @@ typedef ChatItemMenuOpener =
 /// The open chat's media: what its cells remember, the lookups of its link
 /// previews, and the viewer over its lists.
 final class ChatSession$Media implements MessageMediaTaps {
-  /// The media of [chat], a chat of [kind], over the app's outbox and players
-  /// of [dependencies]. A viewer's action is one of [actions], its outcome
+  /// The media of [chat], a chat of [kind], its clips played by
+  /// [library]'s players. An item just sent flies in from [sendOrigin]; with
+  /// [resolveHistoryLinkPreviews] a message that came without a page has its
+  /// links looked up. A viewer's action is one of [actions], its outcome
   /// heard by [onOutcome]; [openItemMenu] opens an item's options.
   ChatSession$Media(
     TeardownStack teardowns, {
     required OpenedChat chat,
     required ChatDeliveryKind kind,
-    required Dependencies dependencies,
+    required DeviceLibrary library,
+    required MediaItemRect sendOrigin,
+    required bool resolveHistoryLinkPreviews,
     required ChatSession$Feedback feedback,
     required ChatSession$Rights rights,
     required ChatSession$Files files,
@@ -58,7 +61,7 @@ final class ChatSession$Media implements MessageMediaTaps {
     required ChatItemMenuOpener openItemMenu,
   }) : _chat = chat,
        _kind = kind,
-       _library = dependencies.deviceLibrary,
+       _library = library,
        _feedback = feedback,
        _rights = rights,
        _files = files,
@@ -71,7 +74,7 @@ final class ChatSession$Media implements MessageMediaTaps {
         ? const AddressLinkPreviewResolver()
         : HttpOpenGraphResolver(client: client, chatId: chat.chatId);
     state = teardowns.own(
-      MessageMediaState(sendOrigin: dependencies.outbox.outbox.takeSendOrigin),
+      MessageMediaState(sendOrigin: sendOrigin),
       (state) => state.dispose(),
     );
     teardowns.add(() => _$history?.dispose());
@@ -80,8 +83,7 @@ final class ChatSession$Media implements MessageMediaTaps {
         chatId: chat.chatId,
         resolver: linkPreviews,
         downloadContext: kind.downloadContext,
-        resolveHistoryLinkPreviews:
-            dependencies.config.resolveHistoryLinkPreviews,
+        resolveHistoryLinkPreviews: resolveHistoryLinkPreviews,
         taps: this,
       ),
       (host) => host.dispose(),

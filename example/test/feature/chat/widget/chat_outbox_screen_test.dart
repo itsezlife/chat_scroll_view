@@ -67,7 +67,10 @@ void main() {
       dependencies.inject(
         ChatDemoApp(
           softKeyboard: keyboard,
-          chats: ChatRepository$Lab(dependencies, source: () async => source),
+          chats: ChatRepository$Lab(
+            dependencies.chat,
+            source: () async => source,
+          ),
         ),
       ),
     );
@@ -94,7 +97,7 @@ void main() {
 
   OutgoingMessage outgoing(Dependencies dependencies) {
     final id = transfers.requests.last.idempotencyKey!;
-    return dependencies.outbox.outbox.byClientMessageId(
+    return dependencies.account.outbox.outbox.byClientMessageId(
       chat,
       ClientMessageId(id),
     )!;
@@ -137,9 +140,11 @@ void main() {
   testWidgets('a peer posting during an upload rebases the row with no twin '
       'and no jump', (tester) async {
     final dependencies = await pumpApp(tester);
-    LabBackend(dependencies).server!.script(chat, DemoServerScript.peer);
+    LabBackend(
+      dependencies.account,
+    ).server!.script(chat, DemoServerScript.peer);
 
-    dependencies.outbox
+    dependencies.account.outbox
         .chat(chat)
         .sendPlanned(
           [photo('p1')],
@@ -177,7 +182,9 @@ void main() {
   testWidgets('a peer the server stored first is delivered below the sent '
       'message, which stays where it was sent', (tester) async {
     final dependencies = await pumpApp(tester);
-    LabBackend(dependencies).server!.script(chat, DemoServerScript.conflict);
+    LabBackend(
+      dependencies.account,
+    ).server!.script(chat, DemoServerScript.conflict);
 
     await sendFromComposer(tester, 'after a conflict');
 
@@ -189,7 +196,9 @@ void main() {
 
   testWidgets('a rejection shows the message failed', (tester) async {
     final dependencies = await pumpApp(tester);
-    LabBackend(dependencies).server!.script(chat, DemoServerScript.reject);
+    LabBackend(
+      dependencies.account,
+    ).server!.script(chat, DemoServerScript.reject);
 
     await sendFromComposer(tester, 'rejected one');
 
@@ -203,7 +212,9 @@ void main() {
   testWidgets("the chat's debug tools open the outbox debug panel on the "
       'chat', (tester) async {
     final dependencies = await pumpApp(tester);
-    LabBackend(dependencies).server!.script(chat, DemoServerScript.reject);
+    LabBackend(
+      dependencies.account,
+    ).server!.script(chat, DemoServerScript.reject);
     await sendFromComposer(tester, 'kept in the tail');
 
     await tester.tap(find.byKey(ChatHeader.menuKey));
@@ -221,7 +232,7 @@ void main() {
     expect(panel.chatId, chat);
     expect(
       panel.actions,
-      same((dependencies.lab!.debugTools! as DebugTools$Lab).outboxActions),
+      same((dependencies.lab.debugTools! as DebugTools$Lab).outboxActions),
     );
     // The tail's rows are below the actions.
     final row = find.byKey(
@@ -244,7 +255,7 @@ void main() {
 
   testWidgets('after a restart pendingFor restores the rows', (tester) async {
     final first = await pumpApp(tester);
-    first.outbox
+    first.account.outbox
         .chat(chat)
         .sendPlanned(
           [photo('p1')],
@@ -261,7 +272,7 @@ void main() {
     source = GeneratedChatDataSource(messageCount: history);
     final dependencies = await pumpApp(tester);
 
-    final restored = dependencies.outbox.outbox.byClientMessageId(
+    final restored = dependencies.account.outbox.outbox.byClientMessageId(
       chat,
       ClientMessageId(clientMessageId),
     )!;

@@ -127,7 +127,7 @@ void main() {
     final dependencies = await createTestDependencies();
     addTearDown(dependencies.dispose);
 
-    final source = dependencies.emojiPageSource;
+    final source = dependencies.panel.emoji.collections;
     expect(source.collections.value, isNotEmpty);
     for (final collection in source.collections.value) {
       expect(
@@ -194,7 +194,7 @@ void main() {
         'when the sources are', () async {
       final storage = FakeKeyValueStore();
       final first = await createTestDependencies(storage: storage);
-      await first.recents.record(
+      await first.panel.recents.record(
         const ContentKey.unicode('\u{1F44D}'),
         kind: SemanticKind.unicodeEmoji,
       );
@@ -203,12 +203,12 @@ void main() {
       final second = await createTestDependencies(storage: storage);
       addTearDown(second.dispose);
 
-      expect(second.recents.recents(SemanticKind.unicodeEmoji), [
+      expect(second.panel.recents.recents(SemanticKind.unicodeEmoji), [
         const ContentKey.unicode('\u{1F44D}'),
       ]);
-      await second.emojiSource.load(CollectionId.recent);
+      await second.panel.emoji.emoji.load(CollectionId.recent);
       await Future<void>.value();
-      final recent = second.emojiSource.collections.value.firstWhere(
+      final recent = second.panel.emoji.emoji.collections.value.firstWhere(
         (collection) => collection.id == CollectionId.recent,
       );
       expect(recent.contents, isA<CollectionContents$Loaded>());
@@ -222,7 +222,7 @@ void main() {
       addTearDown(dependencies.dispose);
 
       expect(
-        dependencies.library.limits,
+        dependencies.panel.packs.library.limits,
         const LibraryLimits(
           favouriteStickers: 5,
           savedGifs: 200,
@@ -237,8 +237,10 @@ void main() {
       final sticker = LottieStickerPack.stickers.first.key;
       final gif = VideoStickerPack.gifs.first.key;
       final outcomes = [
-        first.library.apply(LibraryEdit.favouriteSticker(sticker)).outcome,
-        first.library.apply(LibraryEdit.saveGif(gif)).outcome,
+        first.panel.packs.library
+            .apply(LibraryEdit.favouriteSticker(sticker))
+            .outcome,
+        first.panel.packs.library.apply(LibraryEdit.saveGif(gif)).outcome,
       ];
       expect(await Future.wait(outcomes), [
         EditOutcome.committed,
@@ -249,8 +251,8 @@ void main() {
       final second = await createTestDependencies(storage: storage);
       addTearDown(second.dispose);
 
-      expect(second.library.favouriteStickers.value, [sticker]);
-      expect(second.library.savedGifs.value, [gif]);
+      expect(second.panel.packs.library.favouriteStickers.value, [sticker]);
+      expect(second.panel.packs.library.savedGifs.value, [gif]);
     });
   });
 
@@ -260,7 +262,9 @@ void main() {
       addTearDown(dependencies.dispose);
       final sticker = LottieStickerPack.stickers.first;
 
-      final lookup = await dependencies.packs.lookup(sticker.descriptor.pack!);
+      final lookup = await dependencies.panel.packs.source.lookup(
+        sticker.descriptor.pack!,
+      );
 
       expect(lookup, PackLookup.found(LottieStickerPack.pack));
     });
@@ -278,7 +282,7 @@ void main() {
       addTearDown(dependencies.dispose);
       final fox = corpus.packs.singleWhere((pack) => pack.folder == 'fox');
 
-      final lookup = await dependencies.packs.lookup(
+      final lookup = await dependencies.panel.packs.source.lookup(
         fox.stickers.single.descriptor.pack!,
       );
 
@@ -290,7 +294,7 @@ void main() {
       addTearDown(dependencies.dispose);
 
       expect(
-        await dependencies.packs.lookup(const PackId('nowhere')),
+        await dependencies.panel.packs.source.lookup(const PackId('nowhere')),
         PackLookup.notFound,
       );
     });
@@ -354,7 +358,7 @@ void main() {
       addTearDown(dependencies.dispose);
 
       expect(givenClock, same(dependencies.assets.clock));
-      expect(givenPressure, same(dependencies.memoryPressure));
+      expect(givenPressure, same(dependencies.panel.emoji.memoryPressure));
       final sticker = LottieStickerPack.stickers.first;
       final binding = dependencies.assets.attach(
         sticker.key,
@@ -487,7 +491,10 @@ void main() {
 
       expect(dependencies.assets.clock, isNotNull);
       expect(decoder.decodes, isEmpty);
-      expect(dependencies.emojiPageSource.collections.value, isNotEmpty);
+      expect(
+        dependencies.panel.emoji.collections.collections.value,
+        isNotEmpty,
+      );
     });
   });
 
@@ -524,7 +531,7 @@ void main() {
       addTearDown(dependencies.dispose);
 
       expect(givenClock, same(dependencies.assets.clock));
-      expect(givenPressure, same(dependencies.memoryPressure));
+      expect(givenPressure, same(dependencies.panel.emoji.memoryPressure));
       final item = VideoStickerPack.stickers.first;
       final binding = dependencies.assets.attach(
         item.key,
@@ -583,7 +590,10 @@ void main() {
       addTearDown(dependencies.dispose);
 
       expect(decoder.decodes, isEmpty);
-      expect(dependencies.emojiPageSource.collections.value, isNotEmpty);
+      expect(
+        dependencies.panel.emoji.collections.collections.value,
+        isNotEmpty,
+      );
     });
   });
 
@@ -830,7 +840,7 @@ void main() {
       structure.complete();
       final dependencies = await run;
       addTearDown(dependencies.dispose);
-      expect(dependencies.catalog.entries, isNotEmpty);
+      expect(dependencies.panel.emoji.catalog.entries, isNotEmpty);
     });
   });
 
@@ -1045,11 +1055,11 @@ void main() {
       final dependencies = await createTestDependencies();
       addTearDown(dependencies.dispose);
       // The first section after the recents.
-      final first = dependencies.emojiSource.collections.value[1].id;
-      await dependencies.emojiSource.load(first);
+      final first = dependencies.panel.emoji.emoji.collections.value[1].id;
+      await dependencies.panel.emoji.emoji.load(first);
 
       final loaded =
-          dependencies.emojiSource.collections.value
+          dependencies.panel.emoji.emoji.collections.value
                   .firstWhere((c) => c.id == first)
                   .contents
               as CollectionContents$Loaded;
@@ -1069,12 +1079,13 @@ void main() {
     Future<(Dependencies, List<Collection>)> loaded() async {
       final dependencies = await createTestDependencies();
       addTearDown(dependencies.dispose);
-      for (final collection in dependencies.emojiSource.collections.value) {
-        await dependencies.emojiSource.load(collection.id);
+      for (final collection
+          in dependencies.panel.emoji.emoji.collections.value) {
+        await dependencies.panel.emoji.emoji.load(collection.id);
       }
       // Loaded is published a microtask after the ask.
       await Future<void>.delayed(Duration.zero);
-      return (dependencies, dependencies.emojiSource.collections.value);
+      return (dependencies, dependencies.panel.emoji.emoji.collections.value);
     }
 
     test('lists every catalogue entry once, in palette order', () async {
@@ -1082,36 +1093,40 @@ void main() {
 
       final plan = EmojiPanelPage.planGlyphs(
         collections,
-        catalog: dependencies.catalog,
-        emojiSource: dependencies.emojiSource,
+        catalog: dependencies.panel.emoji.catalog,
+        emojiSource: dependencies.panel.emoji.emoji,
       );
 
       expect(plan, isNotNull);
       expect(plan!.glyphs, [
-        for (final entry in dependencies.catalog.entries) entry.base.sequence,
+        for (final entry in dependencies.panel.emoji.catalog.entries)
+          entry.base.sequence,
       ]);
     });
 
     test('plans a chosen skin tone in the place of its emoji', () async {
       final (dependencies, _) = await loaded();
-      final entry = dependencies.catalog.entries.firstWhere(
+      final entry = dependencies.panel.emoji.catalog.entries.firstWhere(
         (entry) => entry.hasToneVariants,
       );
-      final place = dependencies.catalog.entries.indexOf(entry);
+      final place = dependencies.panel.emoji.catalog.entries.indexOf(entry);
 
-      await dependencies.emojiSource.chooseVariant(
+      await dependencies.panel.emoji.emoji.chooseVariant(
         entry,
         entry.variants.first.key,
       );
       final plan = EmojiPanelPage.planGlyphs(
-        dependencies.emojiSource.collections.value,
-        catalog: dependencies.catalog,
-        emojiSource: dependencies.emojiSource,
+        dependencies.panel.emoji.emoji.collections.value,
+        catalog: dependencies.panel.emoji.catalog,
+        emojiSource: dependencies.panel.emoji.emoji,
       );
 
       expect(plan!.glyphs[place], entry.variants.first.key.sequence);
       expect(plan.glyphs, isNot(contains(entry.base.sequence)));
-      expect(plan.glyphs.length, dependencies.catalog.entries.length);
+      expect(
+        plan.glyphs.length,
+        dependencies.panel.emoji.catalog.entries.length,
+      );
     });
 
     test('there is none while a collection is still loading', () async {
@@ -1120,9 +1135,9 @@ void main() {
 
       expect(
         EmojiPanelPage.planGlyphs(
-          dependencies.emojiSource.collections.value,
-          catalog: dependencies.catalog,
-          emojiSource: dependencies.emojiSource,
+          dependencies.panel.emoji.emoji.collections.value,
+          catalog: dependencies.panel.emoji.catalog,
+          emojiSource: dependencies.panel.emoji.emoji,
         ),
         isNull,
       );
@@ -1180,7 +1195,7 @@ void main() {
 
     // Fetches the still and the file of [clip], as the pipeline would.
     Future<void> fetch(Dependencies dependencies) async {
-      final giphy = dependencies.giphy!..remember([clip]);
+      final giphy = dependencies.panel.media.giphy!..remember([clip]);
       await giphy.prepareStills([clip], within: const Duration(seconds: 1));
       await giphy
           .fetcher(otherwise: const _NoFetcher())
@@ -1208,7 +1223,7 @@ void main() {
 
       await fetch(dependencies);
 
-      expect(dependencies.glyphCache, isNotNull);
+      expect(dependencies.panel.emoji.glyphCache, isNotNull);
       // A fetch does not wait for its disk write, so wait for the files the
       // bytes store keeps under the clip's media key rather than a fixed
       // time: its still and its file.
@@ -1228,7 +1243,7 @@ void main() {
 
         await fetch(dependencies);
 
-        expect(dependencies.glyphCache, isNull);
+        expect(dependencies.panel.emoji.glyphCache, isNull);
         expect(await files(), isEmpty);
       },
     );
@@ -1298,7 +1313,7 @@ void main() {
       final dependencies = await createTestDependencies();
       addTearDown(dependencies.dispose);
 
-      expect(ids(dependencies.stickerPageSource), [
+      expect(ids(dependencies.panel.media.stickers), [
         CollectionId.faved,
         CollectionId.recent,
         CollectionId.set(LottieStickerPack.packId.value),
@@ -1310,7 +1325,7 @@ void main() {
     test('a removed demo pack stays removed on the next run', () async {
       final storage = FakeKeyValueStore();
       final first = await createTestDependencies(storage: storage);
-      first.library.apply(
+      first.panel.packs.library.apply(
         const LibraryEdit.removePack(
           LottieStickerPack.packId,
           PackKind.stickers,
@@ -1322,7 +1337,7 @@ void main() {
       addTearDown(second.dispose);
 
       expect(
-        second.library.installStateOf(LottieStickerPack.packId),
+        second.panel.packs.library.installStateOf(LottieStickerPack.packId),
         PackInstallState.notInstalled,
       );
     });
@@ -1333,22 +1348,22 @@ void main() {
       addTearDown(dependencies.dispose);
       const pack = CollectionId.set('noto_animated_emoji');
 
-      expect(ids(dependencies.emojiPageSource), contains(pack));
+      expect(ids(dependencies.panel.emoji.collections), contains(pack));
       expect(
-        dependencies.library.installStateOf(
+        dependencies.panel.packs.library.installStateOf(
           const PackId('noto_animated_emoji'),
         ),
         PackInstallState.installed,
       );
 
-      dependencies.library.apply(
+      dependencies.panel.packs.library.apply(
         const LibraryEdit.removePack(
           PackId('noto_animated_emoji'),
           PackKind.emoji,
         ),
       );
 
-      expect(ids(dependencies.emojiPageSource), isNot(contains(pack)));
+      expect(ids(dependencies.panel.emoji.collections), isNot(contains(pack)));
     });
 
     test(
@@ -1356,7 +1371,7 @@ void main() {
       () async {
         final storage = FakeKeyValueStore();
         final first = await createTestDependencies(storage: storage);
-        first.library.apply(
+        first.panel.packs.library.apply(
           const LibraryEdit.removePack(
             PackId('noto_animated_emoji'),
             PackKind.emoji,
@@ -1371,7 +1386,9 @@ void main() {
         addTearDown(second.dispose);
 
         expect(
-          second.library.installStateOf(const PackId('noto_animated_emoji')),
+          second.panel.packs.library.installStateOf(
+            const PackId('noto_animated_emoji'),
+          ),
           PackInstallState.notInstalled,
         );
       },
@@ -1393,15 +1410,15 @@ void main() {
       // Pick the on-disk pack by folder: a developer may have linked corpus
       // files into the (gitignored) bundled assets folder, which add packs.
       final fox = corpus.packs.singleWhere((pack) => pack.folder == 'fox');
-      expect(ids(dependencies.stickerPageSource), [
+      expect(ids(dependencies.panel.media.stickers), [
         CollectionId.faved,
         CollectionId.recent,
         for (final pack in corpus.packs) pack.id,
         for (final id in const ['demo_lottie', 'demo_still', 'demo_video'])
           CollectionId.set(id),
       ]);
-      expect(ids(dependencies.stickerPageSource), contains(fox.id));
-      expect(dependencies.describe(fox.stickers.single.key), isNotNull);
+      expect(ids(dependencies.panel.media.stickers), contains(fox.id));
+      expect(dependencies.panel.describe(fox.stickers.single.key), isNotNull);
     });
 
     test('list Giphy\'s trending after the recents when there is a key, and '
@@ -1412,12 +1429,12 @@ void main() {
       );
       addTearDown(dependencies.dispose);
 
-      expect(ids(dependencies.gifPageSource), [
+      expect(ids(dependencies.panel.media.gifs), [
         CollectionId.recent,
         GiphyGifSource.id,
       ]);
-      expect(dependencies.gifSearch, isNotNull);
-      expect(dependencies.giphy, isNotNull);
+      expect(dependencies.panel.media.gifSearch, isNotNull);
+      expect(dependencies.panel.media.giphy, isNotNull);
     });
 
     test('suggest Giphy\'s trending alone to a search with no text', () async {
@@ -1427,7 +1444,9 @@ void main() {
       );
       addTearDown(dependencies.dispose);
 
-      expect(ids(dependencies.gifSuggestions!), [GiphyGifSource.id]);
+      expect(ids(dependencies.panel.media.gifSuggestions!), [
+        GiphyGifSource.id,
+      ]);
     });
 
     test('list the recent GIFs alone without a key: no search, no bundled '
@@ -1435,10 +1454,10 @@ void main() {
       final dependencies = await createTestDependencies();
       addTearDown(dependencies.dispose);
 
-      expect(ids(dependencies.gifPageSource), [CollectionId.recent]);
-      expect(dependencies.gifSearch, isNull);
-      expect(dependencies.gifSuggestions, isNull);
-      expect(dependencies.giphy, isNull);
+      expect(ids(dependencies.panel.media.gifs), [CollectionId.recent]);
+      expect(dependencies.panel.media.gifSearch, isNull);
+      expect(dependencies.panel.media.gifSuggestions, isNull);
+      expect(dependencies.panel.media.giphy, isNull);
     });
 
     List<ContentKey> keysOf(CollectionSource source, CollectionId id) =>
@@ -1457,16 +1476,18 @@ void main() {
       addTearDown(dependencies.dispose);
       final sticker = LottieStickerPack.stickers.first;
 
-      dependencies.library.apply(LibraryEdit.addRecentSticker(sticker.key));
+      dependencies.panel.packs.library.apply(
+        LibraryEdit.addRecentSticker(sticker.key),
+      );
       expect(
-        keysOf(dependencies.stickerPageSource, CollectionId.recent),
+        keysOf(dependencies.panel.media.stickers, CollectionId.recent),
         isEmpty,
       );
 
       dependencies
-        ..recentsShown.commit()
-        ..libraryShown.commit();
-      expect(keysOf(dependencies.stickerPageSource, CollectionId.recent), [
+        ..panel.recentsShown.commit()
+        ..panel.packs.libraryShown.commit();
+      expect(keysOf(dependencies.panel.media.stickers, CollectionId.recent), [
         sticker.key,
       ]);
     });
@@ -1479,18 +1500,18 @@ void main() {
         final star = LottieStickerPack.stickers.first.key;
         final sun = StaticStickerPack.stickers.first.key;
 
-        dependencies.library
+        dependencies.panel.packs.library
           ..apply(LibraryEdit.addRecentSticker(star))
           ..apply(LibraryEdit.addRecentSticker(sun))
           ..apply(LibraryEdit.favouriteSticker(star));
         dependencies
-          ..recentsShown.commit()
-          ..libraryShown.commit();
+          ..panel.recentsShown.commit()
+          ..panel.packs.libraryShown.commit();
 
-        expect(keysOf(dependencies.stickerPageSource, CollectionId.faved), [
+        expect(keysOf(dependencies.panel.media.stickers, CollectionId.faved), [
           star,
         ]);
-        expect(keysOf(dependencies.stickerPageSource, CollectionId.recent), [
+        expect(keysOf(dependencies.panel.media.stickers, CollectionId.recent), [
           sun,
         ]);
       },
@@ -1502,16 +1523,16 @@ void main() {
       addTearDown(dependencies.dispose);
       final clip = VideoStickerPack.clips.first;
 
-      dependencies.library.apply(LibraryEdit.saveGif(clip.key));
+      dependencies.panel.packs.library.apply(LibraryEdit.saveGif(clip.key));
       dependencies
-        ..recentsShown.commit()
-        ..libraryShown.commit();
+        ..panel.recentsShown.commit()
+        ..panel.packs.libraryShown.commit();
 
-      expect(keysOf(dependencies.gifPageSource, CollectionId.recent), [
+      expect(keysOf(dependencies.panel.media.gifs, CollectionId.recent), [
         clip.key,
       ]);
       expect(
-        keysOf(dependencies.stickerPageSource, CollectionId.recent),
+        keysOf(dependencies.panel.media.stickers, CollectionId.recent),
         isEmpty,
       );
     });
@@ -1524,7 +1545,8 @@ void main() {
       addTearDown(dependencies.dispose);
 
       final ids = [
-        for (final collection in dependencies.emojiPageSource.collections.value)
+        for (final collection
+            in dependencies.panel.emoji.collections.collections.value)
           collection.id,
       ];
       expect(ids.first, CollectionId.recent);
@@ -1544,20 +1566,21 @@ void main() {
       final dependencies = await createTestDependencies();
       addTearDown(dependencies.dispose);
       final rocket = AnimatedEmojiPack.emoji.last;
-      await dependencies.recents.record(
+      await dependencies.panel.recents.record(
         const ContentKey.unicode('😀'),
         kind: SemanticKind.unicodeEmoji,
       );
-      await dependencies.recents.record(
+      await dependencies.panel.recents.record(
         rocket.key,
         kind: SemanticKind.unicodeEmoji,
       );
-      dependencies.recentsShown.commit();
+      dependencies.panel.recentsShown.commit();
 
-      await dependencies.emojiPageSource.load(CollectionId.recent);
+      await dependencies.panel.emoji.collections.load(CollectionId.recent);
       await Future<void>.delayed(Duration.zero);
 
-      final recents = dependencies.emojiPageSource.collections.value.first;
+      final recents =
+          dependencies.panel.emoji.collections.collections.value.first;
       final items = (recents.contents as CollectionContents$Loaded).items;
       expect(items.map((item) => item.key), [
         rocket.key,
@@ -1727,7 +1750,7 @@ void main() {
       await pumpEventQueue();
 
       expect(made, hasLength(1));
-      expect(dependencies.saver, same(made.single));
+      expect(dependencies.files.saver, same(made.single));
       expect(transfersGiven, [null], reason: 'a fake outbox opens no engine');
       final wired = diagnostics.events.singleWhere(
         (event) => event.op == ChatSaveOp.saverWired,
@@ -1744,7 +1767,7 @@ void main() {
       );
       addTearDown(dependencies.dispose);
 
-      final job = await (dependencies.lab!.debugTools! as DebugTools$Lab)
+      final job = await (dependencies.lab.debugTools! as DebugTools$Lab)
           .saveActions
           .saveDemoTo(ChatSaveWiring.downloads);
       await job!.results;
@@ -1757,7 +1780,7 @@ void main() {
     test('it frees what it made and is idempotent', () async {
       final dependencies = await createTestDependencies();
       var notified = 0;
-      dependencies.recents.changes.addListener(() => notified++);
+      dependencies.panel.recents.changes.addListener(() => notified++);
 
       dependencies
         ..dispose()
@@ -1773,7 +1796,7 @@ void main() {
         throwsStateError,
         reason: 'the asset cache is closed',
       );
-      await dependencies.recents.record(
+      await dependencies.panel.recents.record(
         const ContentKey.unicode('\u{1F44D}'),
         kind: SemanticKind.unicodeEmoji,
       );
@@ -1783,7 +1806,7 @@ void main() {
     test('what a host hands in is left alone', () async {
       final storage = FakeKeyValueStore();
       final dependencies = await createTestDependencies(storage: storage);
-      await dependencies.preferences.setSelectedPageId('emoji');
+      await dependencies.panel.emoji.preferences.setSelectedPageId('emoji');
 
       dependencies.dispose();
 
@@ -1805,8 +1828,11 @@ void main() {
       final probed = await createTestDependencies();
       addTearDown(probed.dispose);
 
-      expect(await dependencies.glyphArtVersion.read(), 'os-2');
-      expect(probed.glyphArtVersion, isNot(isA<FixedGlyphArtVersion>()));
+      expect(await dependencies.panel.emoji.glyphArtVersion.read(), 'os-2');
+      expect(
+        probed.panel.emoji.glyphArtVersion,
+        isNot(isA<FixedGlyphArtVersion>()),
+      );
     },
   );
 }
