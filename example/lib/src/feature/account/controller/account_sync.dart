@@ -8,6 +8,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatListLocalChanges,
         ChatListLocalSlot;
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/util/mapped_value_listenable.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ValueListenableBridge;
@@ -97,11 +98,11 @@ final class AccountSync {
 
   /// The server's unread count of [chatId] (null while the list has no
   /// summary of it): the page-down counter's. The caller disposes it.
-  MappedValueListenable<List<ChatSummary>, int?> unreadOf(String chatId) =>
+  MappedValueListenable<List<ChatSummary>, int?> unreadOf(ChatId chatId) =>
       summaries.map(
         (chats) => switch ([
           for (final summary in chats)
-            if (summary.chat.value == chatId) summary,
+            if (summary.chat == chatId) summary,
         ]) {
           [final summary, ...] => summary.unreadCount,
           _ => null,
@@ -111,10 +112,10 @@ final class AccountSync {
   /// The read mark of [chatId] as far as this device knows (a server
   /// message id): the server's, or a read made here it has not confirmed
   /// yet ([localChanges]); null while the list has no summary of it.
-  int? readMarkOf(String chatId) {
+  int? readMarkOf(ChatId chatId) {
     final summary = [
       for (final summary in summaries.value)
-        if (summary.chat.value == chatId) summary,
+        if (summary.chat == chatId) summary,
     ].firstOrNull;
     if (summary == null) return null;
     return switch (localChanges.changeOf(

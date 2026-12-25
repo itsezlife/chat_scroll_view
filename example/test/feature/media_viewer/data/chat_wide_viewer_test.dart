@@ -16,6 +16,7 @@ import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/media_viewer/data/chat_media_entries.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
@@ -177,7 +178,7 @@ void main() {
     addTearDown(source.dispose);
     addTearDown(history.dispose);
     final media = ChatMediaHost(
-      chatId: 'chat-1',
+      chatId: const ChatId('chat-1'),
       resolver: FakeLinkPreviewResolver(),
       policy: const MessageMediaPolicy.android(),
       onOpenViewer: (context, request, items) => ChatMediaViewer.open(
@@ -225,6 +226,7 @@ void main() {
                   messageBuilder: (context, id, message, status, runLayout) =>
                       switch (message) {
                         final message? => DemoMessageBubble(
+                          isOutgoing: false,
                           message: message,
                           selection: selection,
                           host: host,

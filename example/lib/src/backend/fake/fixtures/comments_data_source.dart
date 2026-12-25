@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'dart:convert';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_history.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/placed_rows.dart';
@@ -98,9 +99,11 @@ class CommentsDataSource extends ChatDataSource
     final baseTime = DateTime.now();
     for (var i = 0; i < tailBodies.length; i++) {
       final id = manifest.totalMessages + i;
+      final sender = manifest.senders[i % manifest.senders.length];
       _tailOverrides[id] = UserChatMessage(
         id: id,
-        sender: manifest.senders[i % manifest.senders.length],
+        sender: sender,
+        senderId: AccountSession$Fake.idOf(sender),
         createdAt: baseTime,
         updatedAt: baseTime,
         content: ChatBodyMarkdown.received(tailBodies[i]),
@@ -118,9 +121,12 @@ class CommentsDataSource extends ChatDataSource
     for (var i = 0; i < closingBodies.length; i++) {
       final id =
           manifest.totalMessages + tailBodies.length + tailMedia.length + i;
+      final sender =
+          closingSender ?? manifest.senders[id % manifest.senders.length];
       _tailOverrides[id] = UserChatMessage(
         id: id,
-        sender: closingSender ?? manifest.senders[id % manifest.senders.length],
+        sender: sender,
+        senderId: AccountSession$Fake.idOf(sender),
         createdAt: baseTime,
         updatedAt: baseTime,
         content: ChatBodyMarkdown.received(closingBodies[i]),
@@ -405,6 +411,7 @@ class CommentsDataSource extends ChatDataSource
     final message = UserChatMessage(
       id: id,
       sender: sender,
+      senderId: AccountSession$Fake.idOf(sender),
       createdAt: now,
       updatedAt: now,
       content: content,
@@ -424,6 +431,7 @@ class CommentsDataSource extends ChatDataSource
       UserChatMessage(
         id: message.id,
         sender: message.sender,
+        senderId: message.senderId,
         createdAt: message.createdAt,
         updatedAt: DateTime.now(),
         content: newContent,
@@ -454,6 +462,7 @@ List<IChatMessage> _parseChunk((String, DateTime) chunk) {
       UserChatMessage(
         id: item['id']! as int,
         sender: item['sender']! as String,
+        senderId: AccountSession$Fake.idOf(item['sender']! as String),
         createdAt:
             DateTime.tryParse(item['createdAt'] as String? ?? '') ?? baseTime,
         updatedAt:

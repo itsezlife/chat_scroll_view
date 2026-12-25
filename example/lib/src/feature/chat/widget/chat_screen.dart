@@ -17,7 +17,8 @@ import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
-import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/util/chat_copy_feedback.dart';
@@ -104,36 +105,34 @@ import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/demo_wallp
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart'
-    as model
-    show ChatKind, RichText;
-import 'package:content_model/content_model.dart'
     show
         AppliedEdit,
-        CachedChatId,
         ChatCorrelation,
         ChatDiagnostics,
         ChatEventCategory,
         ChatEventLevel,
+        ChatKind,
         ChatSummary,
         ContentDescriptor,
         ContentKey,
         LibraryPackEdit,
         LinkPreview,
-        LinkPreviewResolver,
         LinkPreviewMediaSlot,
+        LinkPreviewResolver,
         LinkPreviewWire,
         MediaItem,
         MediaItemId,
         MediaItemKind,
         PackId,
-        PackKind,
         PackInstallState,
+        PackKind,
         PackLookup$Found,
         PastedMedia,
+        RichText,
         SemanticKind;
 import 'package:control/control.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter/services.dart';
 import 'package:flutter_md/flutter_md.dart'
@@ -170,12 +169,12 @@ class WidgetChatScreen extends StatefulWidget {
   /// Demo route wiring [ChatScrollView], composer, panel and selection chrome.
   const WidgetChatScreen({
     required this.dependencies,
+    required this.chatId,
     this.dataSourceLoader,
     this.softKeyboard = const PlatformSoftKeyboard(),
     this.presentationPolicy,
-    this.kind = ChatKind.standard,
+    this.kind = ChatDeliveryKind.standard,
     this.title,
-    this.chatId = 'chat',
     this.outlivesLaunch = true,
     this.rights,
     this.attachPicker,
@@ -212,15 +211,15 @@ class WidgetChatScreen extends StatefulWidget {
   final PanelPresentationPolicy? presentationPolicy;
 
   /// The class of the conversation: its media attach with its download
-  /// context ([ChatKind.downloadContext]).
-  final ChatKind kind;
+  /// context ([ChatDeliveryKind.downloadContext]).
+  final ChatDeliveryKind kind;
 
   /// The chat's name: where attached media go (the picker viewer's title);
   /// the app's word for a chat when null.
   final String? title;
 
   /// The chat's id: every capabilities event of the chat carries it.
-  final String chatId;
+  final ChatId chatId;
 
   /// What the user may do in the chat, resolved into its capabilities; null
   /// for the rights of its [kind] (`DemoChatRights.forKind`).
@@ -667,7 +666,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       draftBubble: (context, preview) => ChatDraftPreviewBubble(
         preview: preview,
         bodies: _bodies,
-        sender: _demoSender,
+        sender: widget.dependencies.backend.session.user?.name ?? '',
         chatId: _rights.chatId,
       ),
     );
@@ -704,7 +703,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
             input.shell.selectedPageId.value == MediaPanelPages.stickersId;
         _presenceFeed = ChatPresenceFeed(
           presence: presence,
-          chat: CachedChatId(widget.chatId),
+          chat: widget.chatId,
           text: input.composer.text,
           hasText: () => !input.composer.richText.isEmpty,
           editing: input.editing,
@@ -840,7 +839,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   void _reportVisible() {
     final visible = widget.dependencies.notifications?.visibleChat;
     if (visible == null) return;
-    final chat = CachedChatId(widget.chatId);
+    final chat = widget.chatId;
     if (_readGate.value) {
       visible.shown(chat);
     } else {
@@ -1216,9 +1215,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   void _onMediaAction(int messageId, MediaItem item, MediaItemAction action) {
     switch ((action, item.descriptor.fileName)) {
       case (MediaItemAction.copyFileName, final name?):
-        unawaited(
-          widget.dependencies.clipboard.write(model.RichText.plain(name)),
-        );
+        unawaited(widget.dependencies.clipboard.write(RichText.plain(name)));
         _showNotice(_l10n.noticeFileNameCopied);
       case (MediaItemAction.share, _) when !item.kind.isPicture:
         unawaited(_files.share(messageId, item));
@@ -1249,9 +1246,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       _outboxChat?.flushActions();
     }
     _pillLastSeenBaseline.dispose();
-    widget.dependencies.notifications?.visibleChat.hidden(
-      CachedChatId(widget.chatId),
-    );
+    widget.dependencies.notifications?.visibleChat.hidden(widget.chatId);
     _readGate
       ..removeListener(_onReadGateChanged)
       ..dispose();
@@ -1664,13 +1659,13 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _readSent = baseline;
     _outboxChat?.markRead(upTo);
     widget.dependencies.accountSync?.localChanges.put(
-      CachedChatId(widget.chatId),
+      widget.chatId,
       ChatListLocalChange.readUpTo(upTo, read: read),
     );
     // The read's notifications go at once too, not when the server's read
     // comes back.
     widget.dependencies.notifications?.notifications.readHere(
-      CachedChatId(widget.chatId),
+      widget.chatId,
       upTo,
     );
   }
@@ -1741,11 +1736,10 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     return true;
   }
 
-  static const String _demoSender = 'Hixie';
-
-  /// Demo "signed-in user" — same predicate for viewport follow-tail and FAB.
-  static bool _isSelfMessage(IChatMessage message) =>
-      message.sender == _demoSender;
+  /// Whether [message] is the user's own: what the row's side, the follow of
+  /// the tail and the unread count all ask.
+  bool _isSelfMessage(IChatMessage message) =>
+      message.isFrom(widget.dependencies.backend.session.user?.id);
 
   /// The demo chat: the bundled comments, then the media messages as the
   /// newest.
@@ -1857,6 +1851,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         UserChatMessage.preParsed(
           id: message.id,
           sender: message.sender,
+          senderId: message.senderId,
           createdAt: message.createdAt,
           updatedAt: DateTime.now(),
           body: message.body,
@@ -1881,6 +1876,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         UserChatMessage(
           id: message.id,
           sender: message.sender,
+          senderId: message.senderId,
           createdAt: message.createdAt,
           updatedAt: DateTime.now(),
           content: text,
@@ -1970,6 +1966,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       message,
       status,
       runLayout,
+      isOutgoing: message != null && _isSelfMessage(message),
       selection: _selection,
       host: _bodies,
       outbox: _outboxChat,
@@ -2472,6 +2469,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
                     controller: _controller,
                     dataSource: _dataSource!,
                     selection: _selection,
+                    isOutgoing: _isSelfMessage,
                     embedResolver: _bodies.embedResolver,
                     child: MessageMediaStateScope(
                       state: _mediaState,
@@ -2737,14 +2735,17 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   Future<bool> _headerBack() async => _runBack(ChatBackTrigger.header);
 
   /// What the header says under the chat's name while online: the demo has
-  /// no presence or member counts of its own, so a line of its [ChatKind].
+  /// no presence or member counts of its own, so a line of its
+  /// [ChatDeliveryKind].
   String? get _headerSubtitle => switch (widget.kind) {
-    ChatKind.privateChat => _l10n.presenceLastSeenRecently,
-    ChatKind.savedMessages => null,
-    ChatKind.group => _l10n.presenceMembers(
+    ChatDeliveryKind.privateChat => _l10n.presenceLastSeenRecently,
+    ChatDeliveryKind.savedMessages => null,
+    ChatDeliveryKind.group => _l10n.presenceMembers(
       DemoPresence.membersOf(widget.chatId),
     ),
-    ChatKind.channel => _l10n.chatSubscribers(widget.chatId.length * 113 + 9),
+    ChatDeliveryKind.channel => _l10n.chatSubscribers(
+      widget.chatId.length * 113 + 9,
+    ),
   };
 
   /// The header's subtitle over the account's presence: a send action, the
@@ -2752,22 +2753,23 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   Widget Function(TextStyle style)? _presenceSubtitle() {
     final presence = widget.dependencies.presence;
     if (presence == null) return null;
-    final chat = CachedChatId(widget.chatId);
+    final chat = widget.chatId;
     final kind = switch (widget.kind) {
-      ChatKind.privateChat || ChatKind.savedMessages => model.ChatKind.direct,
-      ChatKind.group => model.ChatKind.group,
-      ChatKind.channel => model.ChatKind.channel,
+      ChatDeliveryKind.privateChat ||
+      ChatDeliveryKind.savedMessages => ChatKind.direct,
+      ChatDeliveryKind.group => ChatKind.group,
+      ChatDeliveryKind.channel => ChatKind.channel,
     };
     return (style) => ChatPresenceSubtitle(
       presence: presence.presence,
       chat: chat,
       kind: kind,
       peer: presence.peerOf(chat),
-      saved: widget.kind == ChatKind.savedMessages,
+      saved: widget.kind == ChatDeliveryKind.savedMessages,
       // A direct chat whose peer is not known yet says nothing rather
       // than a guess.
       fallback: switch (widget.kind) {
-        ChatKind.privateChat => null,
+        ChatDeliveryKind.privateChat => null,
         _ => _headerSubtitle,
       },
       connection: widget.dependencies.connection.status,

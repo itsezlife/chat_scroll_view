@@ -528,7 +528,6 @@ _dependencySteps = <String, _InitializationStep>{
           store: context.environment.accountSync
               ? dependencies.keyValueStore
               : null,
-          user: DemoOutbox.defaultSender,
           link: dependencies.connection.serverLink,
           reachable: dependencies.connection.serverReachable,
           cut: () =>
@@ -562,6 +561,7 @@ _dependencySteps = <String, _InitializationStep>{
     final outbox = await OutboxComposition.open(
       teardowns: context.teardowns,
       storage: dependencies.keyValueStore,
+      session: dependencies.backend.session,
       server: context.chatServer,
       uploads: dependencies.backend.uploads,
       networkCut: context.networkCut,

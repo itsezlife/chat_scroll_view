@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:ui' show DartPluginRegistrant, IsolateNameServer;
 
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -182,7 +183,7 @@ final class NoticePayload {
       final json = jsonDecode(source);
       return switch (json) {
         {'c': final String chat, 'm': final int id} => NoticePayload(
-          CachedChatId(chat),
+          ChatId(chat),
           id,
           action: switch (json) {
             {'a': final String action} => action,

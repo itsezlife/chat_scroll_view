@@ -9,7 +9,7 @@ import 'package:mpx_core/mpx_core.dart';
 /// the chat (its bodies' embeds, its stickers and GIFs) attaches with the
 /// tag of the chat it shows; the panel attaches with its catalogue's own tag
 /// (`PanelCatalogViewport.catalogDownloadContext`).
-enum ChatKind {
+enum ChatDeliveryKind {
   /// A one-to-one chat.
   privateChat(AutoDownloadContext.privateChats, DeliveryChat.peer),
 
@@ -22,10 +22,10 @@ enum ChatKind {
   /// A channel.
   channel(AutoDownloadContext.channels, DeliveryChat.channel);
 
-  const ChatKind(this.downloadContext, this.delivery);
+  const ChatDeliveryKind(this.downloadContext, this.delivery);
 
   /// The kind of a chat the host opens without naming one.
-  static const ChatKind standard = group;
+  static const ChatDeliveryKind standard = group;
 
   /// The tag this kind's surfaces attach with.
   final AutoDownloadContext downloadContext;

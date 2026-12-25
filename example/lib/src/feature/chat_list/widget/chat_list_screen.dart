@@ -39,6 +39,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         SyncChatListDataSource;
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
@@ -78,12 +79,12 @@ import 'package:content_model/content_model.dart'
         ChatFilterId,
         ChatFilters,
         ChatFolder,
+        ChatKind,
         ChatList,
         ChatMute,
         ChatSummary,
         ChatTopMessage,
         ConnectionStatus;
-import 'package:content_model/content_model.dart' as model show ChatKind;
 import 'package:flutter/foundation.dart'
     show TargetPlatform, ValueListenable, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
@@ -263,16 +264,16 @@ class ChatListScreen extends StatelessWidget {
 
   /// The status of an unsent message the outbox holds for a chat (by its
   /// id), for the mark of the chat's own top message; null for none.
-  final OutgoingStatus? Function(String chatId)? unsentStatusOf;
+  final OutgoingStatus? Function(ChatId chatId)? unsentStatusOf;
 
   /// The newest message of each chat still on its way or failed (by chat
   /// id), shown as the chat's top message until the server has it; null
   /// for none.
-  final Map<String, ChatTopMessage> Function()? unsentTops;
+  final Map<ChatId, ChatTopMessage> Function()? unsentTops;
 
   /// Whether the last message of a chat (by its id) that stopped being
   /// unsent was sent (false: cancelled).
-  final bool Function(String chatId)? unsentWasSent;
+  final bool Function(ChatId chatId)? unsentWasSent;
 
   /// Notifies when [unsentStatusOf] or [unsentTops] may answer otherwise.
   final Listenable? unsentChanges;
@@ -485,7 +486,7 @@ class _ChatListPageState extends State<_ChatListPage>
   }
 
   /// The chats whose message on its way shows as their top message.
-  final Set<String> _outgoing = {};
+  final Set<ChatId> _outgoing = {};
 
   // Each chat's newest message on its way shown in its row's top message's
   // place; one that left is settled (sent: until the server's copy shows)
@@ -493,13 +494,13 @@ class _ChatListPageState extends State<_ChatListPage>
   void _syncOutgoing() {
     final tops = _screen.unsentTops?.call() ?? const {};
     for (final MapEntry(key: chat, value: top) in tops.entries) {
-      _local.putOutgoing(CachedChatId(chat), top);
+      _local.putOutgoing(chat, top);
     }
     for (final chat in _outgoing.difference(tops.keys.toSet())) {
       if (_screen.unsentWasSent?.call(chat) ?? false) {
-        _local.settleOutgoing(CachedChatId(chat));
+        _local.settleOutgoing(chat);
       } else {
-        _local.withdrawOutgoing(CachedChatId(chat));
+        _local.withdrawOutgoing(chat);
       }
     }
     _outgoing
@@ -871,7 +872,9 @@ class _ChatListPageState extends State<_ChatListPage>
       null => null,
     },
     deliveryOf: switch (_screen.unsentStatusOf) {
-      final unsentOf? => (summary) => switch (unsentOf(summary.chat.value)) {
+      final unsentOf? => (summary) => switch (unsentOf(
+        ChatId.ofAccount(summary.chat),
+      )) {
         OutgoingStatus$Failed() => ChatDeliveryMark.failed,
         null => null,
         _ => ChatDeliveryMark.sending,
@@ -1523,9 +1526,9 @@ class _ChatListPageState extends State<_ChatListPage>
     bulletins.show(
       Bulletin(
         message: switch (answer.entries.toList()) {
-          [MapEntry(key: ChatSummary(kind: model.ChatKind.group))] =>
+          [MapEntry(key: ChatSummary(kind: ChatKind.group))] =>
             strings.leftGroup,
-          [MapEntry(key: ChatSummary(kind: model.ChatKind.channel))] =>
+          [MapEntry(key: ChatSummary(kind: ChatKind.channel))] =>
             strings.leftChannel,
           [_] => strings.chatDeleted,
           _ => strings.chatsDeleted,

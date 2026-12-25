@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bulletins/bulletins.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_strings.dart';
@@ -101,7 +102,7 @@ final class ChatSaveFeedback {
   };
 
   /// The chat the events name.
-  final String chatId;
+  final ChatId chatId;
 
   /// The words of the bulletins, read for each: the language may change
   /// while a save runs.

@@ -5,11 +5,12 @@ library;
 
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
@@ -32,7 +33,7 @@ import '../../../support/test_dependencies.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const chat = 'chat';
+  const chat = ChatId('chat');
   const history = 200;
 
   late FakeSoftKeyboard keyboard;
@@ -92,7 +93,7 @@ void main() {
   OutgoingMessage outgoing(Dependencies dependencies) {
     final id = transfers.requests.last.idempotencyKey!;
     return dependencies.outbox.outbox.byClientMessageId(
-      const ChatId(chat),
+      chat,
       ClientMessageId(id),
     )!;
   }
@@ -259,7 +260,7 @@ void main() {
     final dependencies = await pumpApp(tester);
 
     final restored = dependencies.outbox.outbox.byClientMessageId(
-      const ChatId(chat),
+      chat,
       ClientMessageId(clientMessageId),
     )!;
     expect(restored.status, const OutgoingStatus.uploading());

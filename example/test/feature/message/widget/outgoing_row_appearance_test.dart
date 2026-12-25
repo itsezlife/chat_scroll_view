@@ -14,12 +14,15 @@ library;
 
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_row_frame.dart';
@@ -35,7 +38,7 @@ import 'package:mpx_core/mpx_core.dart';
 import '../../../support/test_l10n.dart';
 
 void main() {
-  const chat = 'c1';
+  const chat = ChatId('c1');
   const history = 30;
   const me = 'Hixie';
 
@@ -54,6 +57,7 @@ void main() {
       transfers: transfers,
       server: DemoChatServer(peerDelay: Duration.zero),
       appearance: appearance,
+      session: const AccountSession$Fake(),
     );
     addTearDown(demo.dispose);
     source = GeneratedChatDataSource(
@@ -97,6 +101,7 @@ void main() {
                 messageBuilder: (context, id, message, status, runLayout) =>
                     switch (message) {
                       final message? => DemoMessageBubble(
+                        isOutgoing: message.isFrom(AccountSession$Fake.me.id),
                         message: message,
                         selection: selection,
                         outbox: bound,

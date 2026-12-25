@@ -16,8 +16,8 @@ import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizat
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
-import 'package:content_model/content_model.dart' as content;
-import 'package:flutter/material.dart';
+import 'package:content_model/content_model.dart' show RichText;
+import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -143,7 +143,7 @@ void main() {
       'up, the caption shows it, and an unchanged cancel leaves the field '
       'as it was', (tester) async {
     final chat = await start(tester);
-    chat.composer.restore(const content.RichText.plain('hello'));
+    chat.composer.restore(const RichText.plain('hello'));
     await chat.open(tester);
     expect(chat.composer.richText.plain, 'hello', reason: 'not cleared');
 
@@ -157,7 +157,7 @@ void main() {
     tester,
   ) async {
     final chat = await start(tester);
-    chat.composer.restore(const content.RichText.plain('hello'));
+    chat.composer.restore(const RichText.plain('hello'));
     await chat.open(tester);
     // The caption shows only with a selection.
     final selection = tester
@@ -169,7 +169,7 @@ void main() {
       tester.element(find.byType(AttachCaptionBar).first),
     );
     expect(caption(tester).richText.plain, 'hello', reason: 'the same text');
-    caption(tester).restore(const content.RichText.plain('hello there'));
+    caption(tester).restore(const RichText.plain('hello there'));
     selection.clear();
     await _settle(tester);
     // Its future ends with the close's motion, which only pumping runs.

@@ -1,8 +1,9 @@
 import 'dart:convert';
 
 import 'package:chat_composer/chat_composer.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/chat_draft_store.dart';
-import 'package:content_model/content_model.dart' hide ChatDraft;
+import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -15,76 +16,94 @@ void main() {
     'a draft reads back per chat and survives reopening the store',
     () async {
       final store = ChatDraftStore(storage);
-      const draft = ChatDraft(markdown: 'hi **there**\n\nsecond line  ');
+      const draft = ComposerDraft(markdown: 'hi **there**\n\nsecond line  ');
 
-      await store.write('backend.1', draft);
+      await store.write(const ChatId('backend.1'), draft);
 
-      expect(await store.read('backend.1'), draft);
-      expect(await store.read('comments'), isNull);
-      expect(await ChatDraftStore(storage).read('backend.1'), draft);
+      expect(await store.read(const ChatId('backend.1')), draft);
+      expect(await store.read(const ChatId('comments')), isNull);
+      expect(
+        await ChatDraftStore(storage).read(const ChatId('backend.1')),
+        draft,
+      );
     },
   );
 
   test('the message being edited is stored beside the markdown', () async {
     final store = ChatDraftStore(storage);
-    const draft = ChatDraft(markdown: 'edited', editing: 17);
+    const draft = ComposerDraft(markdown: 'edited', editing: 17);
 
-    await store.write('comments', draft);
+    await store.write(const ChatId('comments'), draft);
 
-    expect(await ChatDraftStore(storage).read('comments'), draft);
-    expect(draft, isNot(const ChatDraft(markdown: 'edited')));
+    expect(await ChatDraftStore(storage).read(const ChatId('comments')), draft);
+    expect(draft, isNot(const ComposerDraft(markdown: 'edited')));
   });
 
   test(
     'a markdown body that holds line breaks and digits reads back whole',
     () async {
       final store = ChatDraftStore(storage);
-      const draft = ChatDraft(markdown: '12\n34\n\n', editing: 5);
+      const draft = ComposerDraft(markdown: '12\n34\n\n', editing: 5);
 
-      await store.write('comments', draft);
+      await store.write(const ChatId('comments'), draft);
 
-      expect(await ChatDraftStore(storage).read('comments'), draft);
+      expect(
+        await ChatDraftStore(storage).read(const ChatId('comments')),
+        draft,
+      );
     },
   );
 
   test('writing null removes the stored key', () async {
     final store = ChatDraftStore(storage);
-    await store.write('comments', const ChatDraft(markdown: 'x'));
+    await store.write(
+      const ChatId('comments'),
+      const ComposerDraft(markdown: 'x'),
+    );
 
-    await store.write('comments', null);
+    await store.write(const ChatId('comments'), null);
 
     expect(await storage.read(ChatDraftStore.namespace, 'comments'), isNull);
-    expect(await ChatDraftStore(storage).read('comments'), isNull);
+    expect(
+      await ChatDraftStore(storage).read(const ChatId('comments')),
+      isNull,
+    );
   });
 
   test('a write is readable before its future completes', () async {
     final store = ChatDraftStore(storage);
 
-    final pending = store.write('comments', const ChatDraft(markdown: 'x'));
+    final pending = store.write(
+      const ChatId('comments'),
+      const ComposerDraft(markdown: 'x'),
+    );
 
-    expect(await store.read('comments'), const ChatDraft(markdown: 'x'));
+    expect(
+      await store.read(const ChatId('comments')),
+      const ComposerDraft(markdown: 'x'),
+    );
     await pending;
   });
 
   test('each write listener hears a write and a removal at once, until '
       'removed', () async {
     final store = ChatDraftStore(storage);
-    final first = <(String, ChatDraft?)>[];
-    final second = <(String, ChatDraft?)>[];
-    void hearFirst(String chatId, ChatDraft? draft) =>
+    final first = <(String, ComposerDraft?)>[];
+    final second = <(String, ComposerDraft?)>[];
+    void hearFirst(String chatId, ComposerDraft? draft) =>
         first.add((chatId, draft));
-    void hearSecond(String chatId, ChatDraft? draft) =>
+    void hearSecond(String chatId, ComposerDraft? draft) =>
         second.add((chatId, draft));
-    const draft = ChatDraft(markdown: 'x');
+    const draft = ComposerDraft(markdown: 'x');
     store
       ..addWriteListener(hearFirst)
       ..addWriteListener(hearSecond);
 
-    final written = store.write('ada', draft);
+    final written = store.write(const ChatId('ada'), draft);
     expect(first, [('ada', draft)]);
     await written;
     store.removeWriteListener(hearFirst);
-    await store.write('ada', null);
+    await store.write(const ChatId('ada'), null);
 
     expect(first, [('ada', draft)]);
     expect(second, [('ada', draft), ('ada', null)]);
@@ -110,16 +129,25 @@ void main() {
       const StoredValue('abc\nx', version: ChatDraftStore.legacyVersion),
     );
 
-    expect(await ChatDraftStore(storage).read('comments'), isNull);
-    expect(await ChatDraftStore(storage).read('backend.1'), isNull);
-    expect(await ChatDraftStore(storage).read('backend.2'), isNull);
+    expect(
+      await ChatDraftStore(storage).read(const ChatId('comments')),
+      isNull,
+    );
+    expect(
+      await ChatDraftStore(storage).read(const ChatId('backend.1')),
+      isNull,
+    );
+    expect(
+      await ChatDraftStore(storage).read(const ChatId('backend.2')),
+      isNull,
+    );
   });
 
   group('link preview fields', () {
     final url = Uri.parse('https://a.example/x');
 
     test('the options, invertMedia and the dismissal read back', () async {
-      final draft = ChatDraft(
+      final draft = ComposerDraft(
         markdown: 'see https://a.example/x',
         editing: 3,
         linkPreview: ChatLinkPreviewDraft(
@@ -132,15 +160,18 @@ void main() {
         ),
       );
 
-      await ChatDraftStore(storage).write('comments', draft);
+      await ChatDraftStore(storage).write(const ChatId('comments'), draft);
 
-      expect(await ChatDraftStore(storage).read('comments'), draft);
+      expect(
+        await ChatDraftStore(storage).read(const ChatId('comments')),
+        draft,
+      );
     });
 
     test('the record is one object with the wire field names', () async {
       await ChatDraftStore(storage).write(
-        'comments',
-        ChatDraft(
+        const ChatId('comments'),
+        ComposerDraft(
           markdown: 'x',
           linkPreview: ChatLinkPreviewDraft(
             options: LinkPreviewOptions(url: url),
@@ -168,8 +199,8 @@ void main() {
       );
 
       expect(
-        await ChatDraftStore(storage).read('comments'),
-        const ChatDraft(markdown: 'old **text**', editing: 7),
+        await ChatDraftStore(storage).read(const ChatId('comments')),
+        const ComposerDraft(markdown: 'old **text**', editing: 7),
       );
     });
 
@@ -181,8 +212,8 @@ void main() {
       );
 
       expect(
-        await ChatDraftStore(storage).read('comments'),
-        const ChatDraft(markdown: 'just *text*'),
+        await ChatDraftStore(storage).read(const ChatId('comments')),
+        const ComposerDraft(markdown: 'just *text*'),
       );
     });
 
@@ -194,7 +225,10 @@ void main() {
         const StoredValue('{"editing": 3}', version: ChatDraftStore.version),
       );
 
-      expect(await ChatDraftStore(storage).read('comments'), isNull);
+      expect(
+        await ChatDraftStore(storage).read(const ChatId('comments')),
+        isNull,
+      );
       expect(diagnostics.whereOp(ChatDraftOp.draftDecodeFailed), [
         isChatEvent(
           level: ChatEventLevel.warning,

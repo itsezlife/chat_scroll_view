@@ -158,6 +158,7 @@ void main() {
                     message,
                     status,
                     runLayout,
+                    isOutgoing: false,
                     selection: selection,
                     host: bodies ?? host,
                   ),

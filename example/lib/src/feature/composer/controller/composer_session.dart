@@ -13,6 +13,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatSelectionController,
         RemoveBatchMutation;
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_panel_availability.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_viewport_insets.dart';
@@ -40,7 +41,7 @@ import 'package:chat_scroll_view_example/src/feature/message/model/message_edita
 import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
-import 'package:content_model/content_model.dart' hide ChatDraft;
+import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/widgets.dart' hide RichText;
@@ -187,7 +188,7 @@ final class ChatInputSet {
     listen.ValueListenable<ChatCapabilities>? capabilities,
     CapabilityFeedback capabilityFeedback = CapabilityFeedback.none,
     CapabilityFeedback? panelFeedback,
-    String? chatId,
+    ChatId? chatId,
     ComposerPanelActionResolver? accessAction,
     LinkPreviewResolver linkPreviewResolver =
         const AddressLinkPreviewResolver(),
@@ -422,7 +423,7 @@ final class ChatInputSet {
     required this.presentation,
     required PanelPlaybackHold playbackHold,
     required this.insets,
-    required String? chatId,
+    required ChatId? chatId,
     required LinkPreviewResolver linkPreviewResolver,
     required LinkPreviewDismissalPolicy linkPreviewDismissal,
     required this.onLinkPreviewOpen,
@@ -820,10 +821,10 @@ final class ChatInputSet {
   /// mode for the same message. From here on every change is saved after a
   /// pause (see [ChatDraftSync]), a send clears the record, and [dispose]
   /// saves what is pending. Call it once, when the chat is known.
-  Future<void> bindDrafts(ChatDraftStore store, String chatId) async {
+  Future<void> bindDrafts(ChatDraftStore store, ChatId chatId) async {
     if (_disposed || _bindingDrafts) return;
     _bindingDrafts = true;
-    ChatDraft? stored;
+    ComposerDraft? stored;
     try {
       stored = await store.read(chatId);
     } on Object catch (error, stackTrace) {
@@ -874,7 +875,7 @@ final class ChatInputSet {
   /// app hiding).
   void flushDraft() => _draftSync?.flush();
 
-  void _restoreDraft(ChatDraft draft) {
+  void _restoreDraft(ComposerDraft draft) {
     final text = ChatBodyMarkdown.decodeDraft(draft.markdown);
     composer.restore(
       text,

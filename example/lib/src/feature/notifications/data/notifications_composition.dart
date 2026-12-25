@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatListLocalChange;
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/util/start_work.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
@@ -84,11 +85,12 @@ abstract final class NotificationsComposition {
         engine: sync.engine,
         chats: () => sync.chatList.value,
         opens: opens,
-        reply: (chat, text) => outbox.chat(chat.value).sendText(text),
+        reply: (chat, text) =>
+            outbox.chat(ChatId.ofAccount(chat)).sendText(text),
         // The list shows the read at once (its counter drops before the
         // server answers), as a read in the open chat does.
         read: (chat, upTo) {
-          outbox.chat(chat.value).markRead(upTo);
+          outbox.chat(ChatId.ofAccount(chat)).markRead(upTo);
           sync.localChanges.put(chat, ChatListLocalChange.readUpTo(upTo));
         },
       ),

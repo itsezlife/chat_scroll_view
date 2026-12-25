@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_link_preview.dart'
     show ChatLinkPreviewOp;
 import 'package:content_model/content_model.dart';
@@ -42,7 +43,7 @@ final class HttpOpenGraphResolver implements LinkPreviewResolver {
   final http.Client _client;
 
   /// The chat the events name; null for none.
-  final String? chatId;
+  final ChatId? chatId;
 
   /// How long one fetch may take.
   final Duration timeout;

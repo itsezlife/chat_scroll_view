@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/placed_rows.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/showcase_bodies.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
@@ -176,6 +177,7 @@ class GeneratedChatDataSource extends ChatDataSource
     final message = UserChatMessage(
       id: id,
       sender: sender,
+      senderId: AccountSession$Fake.idOf(sender),
       createdAt: now,
       updatedAt: now,
       content: content,
@@ -194,6 +196,7 @@ class GeneratedChatDataSource extends ChatDataSource
       UserChatMessage(
         id: message.id,
         sender: message.sender,
+        senderId: message.senderId,
         createdAt: message.createdAt,
         updatedAt: DateTime.now(),
         content: newContent,
@@ -220,13 +223,15 @@ class GeneratedChatDataSource extends ChatDataSource
       GeneratedMessageStyle.showcase => showcase[id % showcase.length],
       GeneratedMessageStyle.sizeMix => _sizeMixContent(rng, id),
     };
+    // A size mix keeps one sender for a few messages, so a run of one-line
+    // bodies groups into one-line bubbles as a live chat does.
+    final sender =
+        senders[(style == GeneratedMessageStyle.sizeMix ? id ~/ 5 : id) %
+            senders.length];
     return UserChatMessage(
       id: id,
-      // A size mix keeps one sender for a few messages, so a run of one-line
-      // bodies groups into one-line bubbles as a live chat does.
-      sender:
-          senders[(style == GeneratedMessageStyle.sizeMix ? id ~/ 5 : id) %
-              senders.length],
+      sender: sender,
+      senderId: AccountSession$Fake.idOf(sender),
       createdAt: time,
       updatedAt: time,
       // Receive fallback — same seam as asset/backend ingest (ADR 017).

@@ -4,10 +4,11 @@
 /// guarded against a burst.
 library;
 
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
@@ -36,7 +37,7 @@ import '../../../support/test_l10n.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const chat = 'chat';
+  const chat = ChatId('chat');
   const history = 200;
 
   late FakeSoftKeyboard keyboard;
@@ -139,7 +140,7 @@ void main() {
     await settle(tester);
     expect(
       dependencies.outbox.outbox
-          .byClientMessageId(const ChatId(chat), message.clientMessageId)
+          .byClientMessageId(chat, message.clientMessageId)
           ?.status,
       const OutgoingStatus.sent(),
     );

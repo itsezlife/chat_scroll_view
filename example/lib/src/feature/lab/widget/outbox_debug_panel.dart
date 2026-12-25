@@ -1,8 +1,9 @@
 import 'dart:async';
 
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view_example/src/backend/fake/away_posts.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
@@ -58,7 +59,7 @@ class OutboxDebugPanel extends StatefulWidget {
   final DemoOutbox outbox;
 
   /// The open chat.
-  final String chatId;
+  final ChatId chatId;
 
   /// The actions, and the engine's snapshot.
   final OutboxDebugActions actions;
@@ -119,7 +120,7 @@ class OutboxDebugPanel extends StatefulWidget {
   /// The panel as a route, under a chrome text root.
   static Route<void> route({
     required DemoOutbox outbox,
-    required String chatId,
+    required ChatId chatId,
     required OutboxDebugActions actions,
     required DiagnosticsJournal journal,
     DemoUploadTransport? transport,
@@ -156,7 +157,7 @@ class _OutboxDebugPanelState extends State<OutboxDebugPanel> {
   static const List<int> _latencies = [0, 300, 1000, 3000];
 
   OutboxDebugSnapshot _readOutbox() =>
-      widget.outbox.outbox.debugSnapshot(ChatId(widget.chatId));
+      widget.outbox.outbox.debugSnapshot(widget.chatId);
 
   @override
   void initState() {
