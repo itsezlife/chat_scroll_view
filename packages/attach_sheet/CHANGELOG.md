@@ -14,7 +14,7 @@ package is pre-1.0.
   without a word.
 
 - A box that is given up while it prepares a send ends once: the preparation
-  that ended after it closed the page under the box.
+  that ended while the box was leaving closed the page under it.
 
 ### Added (a box of the host's own)
 
