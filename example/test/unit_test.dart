@@ -167,6 +167,10 @@ import 'feature/chat/widget/outgoing_status_screen_test.dart'
     as outgoing_status_screen_test;
 import 'feature/chat/widget/unread_separator_test.dart'
     as unread_separator_test;
+import 'feature/chat_list/controller/chat_list_actions_test.dart'
+    as chat_list_actions_test;
+import 'feature/chat_list/controller/chat_list_session_test.dart'
+    as chat_list_session_test;
 import 'feature/chat_list/data/chat_list_filter_writes_test.dart'
     as chat_list_filter_writes_test;
 import 'feature/chat_list/data/chat_list_settings_test.dart'
@@ -951,6 +955,14 @@ void main() {
     chat_list_sync_test.main,
   );
   group('backend/fake/sync_source_fake_test.dart', sync_source_fake_test.main);
+  group(
+    'feature/chat_list/controller/chat_list_actions_test.dart',
+    chat_list_actions_test.main,
+  );
+  group(
+    'feature/chat_list/controller/chat_list_session_test.dart',
+    chat_list_session_test.main,
+  );
   group(
     'feature/chat_list/data/chat_list_filter_writes_test.dart',
     chat_list_filter_writes_test.main,
