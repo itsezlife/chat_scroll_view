@@ -59,6 +59,7 @@ import 'common/l10n/app_language_setting_test.dart'
     as app_language_setting_test;
 import 'common/l10n/arb_keys_test.dart' as arb_keys_test;
 import 'common/l10n/chrome_strings_l10n_test.dart' as chrome_strings_l10n_test;
+import 'common/l10n/no_text_literals_test.dart' as no_text_literals_test;
 import 'common/model/chat_message_markdown_test.dart'
     as chat_message_markdown_test;
 import 'common/platform/cache_directory_test.dart' as cache_directory_test;
@@ -1498,4 +1499,5 @@ void main() {
     'common/l10n/chrome_strings_l10n_test.dart',
     chrome_strings_l10n_test.main,
   );
+  group('common/l10n/no_text_literals_test.dart', no_text_literals_test.main);
 }
