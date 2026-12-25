@@ -1,6 +1,8 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatScrollController;
 import 'package:chat_scroll_view_example/src/backend/fake/away_posts.dart';
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart'
+    show AppBackend;
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/debug_tools.dart';
@@ -14,6 +16,7 @@ import 'package:chat_scroll_view_example/src/feature/lab/controller/scroll_lab.d
 import 'package:chat_scroll_view_example/src/feature/lab/data/lab_backend.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/capabilities_switcher_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_debug_sheet.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_open_failure_hints.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/demo_server_script_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/notifications_debug_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/outbox_debug_panel.dart';
@@ -261,6 +264,18 @@ final class ChatDebugTools$Lab implements ChatDebugTools {
   @override
   Future<void> show(BuildContext context) =>
       ChatDebugSheet.show(context, tools: tools);
+
+  @override
+  Widget openFailure(Object error) {
+    final config = lab._dependencies.config;
+    return ChatOpenFailureHints(
+      error: error,
+      supabaseUrl: switch (config.backend) {
+        AppBackend.supabase => config.supabaseUrl,
+        AppBackend.fake => null,
+      },
+    );
+  }
 
   @override
   void followScroll(ChatScrollController controller) =>

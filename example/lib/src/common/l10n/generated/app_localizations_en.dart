@@ -2535,13 +2535,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backendUnavailable => 'Backend unavailable';
 
   @override
-  String backendConfigured(String url) {
-    return 'Configured Supabase: $url';
-  }
+  String get chatOpenFailed => 'Couldn\'t open the chat';
 
   @override
-  String get backendStartLocally =>
-      'Start locally:\n  ./scripts/dev.sh\n  or:\n  supabase start\n  supabase db reset\n  supabase functions serve';
+  String get chatOpenFailedHint => 'Check the connection and try again.';
 
   @override
   String get appStartFailed => 'The app could not start';

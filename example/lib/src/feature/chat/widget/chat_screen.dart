@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:developer' as dev;
 import 'dart:math' as math;
 
 import 'package:attach_model/attach_model.dart' show AttachItemId, PlannedSend;
@@ -8,11 +7,7 @@ import 'package:bulletins/bulletins.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_composer/chat_composer.dart' show ComposerBottomFade;
 import 'package:chat_outbox/chat_outbox.dart'
-    show
-        EditSettlement,
-        EditSettlement$Rejected,
-        OutboxSendPhase,
-        OutgoingMessage;
+    show EditSettlement, EditSettlement$Rejected, OutboxSendPhase;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
@@ -32,6 +27,8 @@ import 'package:chat_scroll_view_example/src/feature/capabilities/controller/cha
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_protection.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_file_actions.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_open_controller.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_open_state.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_presence_feed.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_reading_position.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_search_controller.dart';
@@ -41,7 +38,6 @@ import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_viewpo
 import 'package:chat_scroll_view_example/src/feature/chat/controller/emoji_interaction_batcher.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/unread_boundary_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/android_clipboard_toast.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/data/chat_open_window.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_repository.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_back_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_copy.dart';
@@ -54,12 +50,12 @@ import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart
 import 'package:chat_scroll_view_example/src/feature/chat/model/unread_boundary_sender_run_layout.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_dialogs.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_open_failed_page.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_presence_subtitle.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_search_field.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_selection_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_top_fade.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/date_separator.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/demo_backend_error.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/scroll_to_bottom_button.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/side_controls/chat_side_controls.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/unread_separator.dart';
@@ -101,6 +97,7 @@ import 'package:chat_scroll_view_example/src/feature/outbox/controller/message_d
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_edit.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/model/outbox_notice.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/widget/source_lost_prompt.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/chat_pack_targets.dart';
@@ -184,14 +181,6 @@ class WidgetChatScreen extends StatefulWidget {
     super.key,
   });
 
-  /// How long the chat prepares its messages before a spinner shows: a
-  /// chat read from the device (the bundled history, the message cache)
-  /// is ready well within it and opens with no spinner at all, its
-  /// wallpaper alone until the rows land. Opened held from the chat list,
-  /// it slides in only once it is ready (`HeldOpenScope.ready`) or the
-  /// hold's timeout passes, so the wallpaper alone shows only past that.
-  static const Duration spinnerGrace = Duration(milliseconds: 600);
-
   /// Picks what to send in place of the attach sheet and the confirm box
   /// ([ChatAttach.picker]), so a harness sends through the real attach flow
   /// without a device library's grid. The app leaves this null.
@@ -229,9 +218,13 @@ class WidgetChatScreen extends StatefulWidget {
 }
 
 class _WidgetChatScreenState extends State<WidgetChatScreen> {
+  /// Opens the chat, and hears its outbox until the chat shows.
+  late final ChatOpenController _open;
+
   /// The chat once its data is ready; null while it opens and after an open
   /// that failed.
-  OpenedChat? _opened;
+  OpenedChat? get _opened =>
+      _open.state.mapOrNull(opened: (state) => state.chat);
 
   ChatDataSource? get _dataSource => _opened?.source;
 
@@ -338,13 +331,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// account's presence; null without one.
   ChatPresenceFeed? _presenceFeed;
 
-  bool _loading = true;
-
-  /// Whether the open has outlasted [WidgetChatScreen.spinnerGrace]: only
-  /// then does the loading page show a spinner.
-  bool _loadingLong = false;
-  Timer? _$spinnerGrace;
-  String? _errorMessage;
   MessageMenu? _messageMenu;
 
   /// Highest message id counted as read for [ChatScrollToBottomButton]. Seeded
@@ -606,7 +592,14 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       // up with it.
       onShow: () => _readGate.appShown = true,
     );
-    _init();
+    _open = ChatOpenController(
+      chatId: widget.chatId,
+      chats: widget.chats,
+      outbox: widget.dependencies.outbox.chat(widget.chatId),
+      warmPreviews: widget.dependencies.warmPreviews,
+      kind: widget.kind,
+    )..addListener(_onOpenChanged);
+    unawaited(_open.open());
   }
 
   /// The chat's emoji decision now: the setting's two choices and the chat's
@@ -1225,7 +1218,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
 
   @override
   void dispose() {
-    _$spinnerGrace?.cancel();
+    _open.removeListener(_onOpenChanged);
     _flightLink.dispose();
     _pillLastSeenBaseline.removeListener(_onPillBaselineChanged);
     _lifecycle.dispose();
@@ -1272,6 +1265,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _presenceFeed?.dispose();
     _inputSet?.dispose();
     _leaveOutbox();
+    _open.dispose();
     _messageMenu = null;
     _bulletinObstruction?.dispose();
     _attach.dispose();
@@ -1286,204 +1280,171 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     }
   }
 
-  Future<void> _init() async {
-    final sinceOpen = Stopwatch()..start();
-    setState(() {
-      _loading = true;
-      _loadingLong = false;
-      _errorMessage = null;
-    });
-    _$spinnerGrace?.cancel();
-    _$spinnerGrace = Timer(WidgetChatScreen.spinnerGrace, () {
-      if (mounted && _loading) setState(() => _loadingLong = true);
-    });
-
-    try {
-      final opened = await widget.chats.open(widget.chatId, kind: widget.kind);
-      // Popped while the chat was read: the outbox holds what was opened.
-      if (!mounted) return;
-      _opened = opened;
-      final OpenedChat(source: backend, :position) = opened;
-      final outbox = opened.outbox.binding;
-      _rights.followSendInFlight(outbox.sendInFlight);
-      _enterOutbox(opened);
-      // An edit ends when its message is deleted.
-      _input.bindMessages(backend);
-      // The composer keeps this chat's unsent text; a chat that does not
-      // outlive a relaunch keeps none.
-      if (opened.outlivesLaunch) {
-        _input.keepDraft(
-          widget.dependencies.drafts,
-          widget.chatId,
-          saved: opened.draft,
-        );
-      }
-
-      _messageMenu = MessageMenu(
-        dataSource: backend,
-        clipboard: widget.dependencies.clipboard,
-        selection: _selection,
-        canEdit: _canEdit,
-        actions: MessageMenuActions(
-          onDelete: (messageId) => _handleDeleteSelected([messageId]),
-          onDeleteSelected: _handleDeleteSelected,
-          onEdit: _beginEdit,
-          onCopy: (text) => _showCopied(ChatCopyKind.messages, text),
-          onCopySelected: (text) =>
-              _showCopied(ChatCopyKind.textSelection, text),
-          onCopyLink: (text) => _showCopied(ChatCopyKind.link, text),
-          onCopyCode: (text) => _showCopied(ChatCopyKind.code, text),
-          onEmojiPacks: (packs) => unawaited(_openEmojiPacks(packs)),
-          onViewPack: (pack) => unawaited(_openPack(pack)),
-          onLibraryEdit: (edit) =>
-              _onLibraryEdited(widget.dependencies.libraryShown.apply(edit)),
-          onNotBuilt: _showNotBuilt,
-          onMessageLogs: _hasDebugTools ? _openMessageLogs : null,
-          onMediaAction: _onMediaAction,
-          onMediaSave: (messageId, items, entry) => _saves.save(
-            messageId,
-            items,
-            entry,
-            source: items.length > 1
-                ? ChatSaveSource.album
-                : ChatSaveSource.menu,
-          ),
-          onRetry: (messageId) => unawaited(_delivery?.retry(messageId)),
-          onDeleteUnsent: outbox.deleteOutgoingAt,
-          onCancelSending: (messageId, item) =>
-              outbox.cancelItemAt(messageId, item.id),
-          onCancelEditing: outbox.cancelEditAt,
-          onForwardItem: (_, _) => _showNotBuilt(NotBuilt.forward),
-          onDeleteItem: _deleteMediaItem,
-          onDenied: (actionId, messageId) =>
-              _protection.reportDenied(switch (actionId) {
-                MessageMenuActionId.forward => CapabilityAction.forward,
-                MessageMenuActionId.saveGif => CapabilityAction.save,
-                _ => CapabilityAction.copy,
-              }, messageId),
-        ),
-        protectionOf: _protection.flagsOfAll,
-        writeAccess: () => _rights.capabilities.value.writeAccess,
-        delivery: _delivery,
-        mediaOf: (id) => backend.getMessage(id)?.media ?? const [],
-        itemActionsOf: _menuItemActionsOf,
-        saveEntryOf: _saves.entryFor,
-        cardMediaOf: (id) => _cardMediaOf(backend.getMessage(id)),
-        linkPreviewUrlOf: (id) => _linkPreviewUrlOf(backend.getMessage(id)),
-        contentOf: (id) => switch (backend.getMessage(id)?.text) {
-          final text? => _menuContentOf(text),
-          null => null,
-        },
-        emojiPacks: MessageEmojiPacks(
-          of: (id) => switch (backend.getMessage(id)?.text) {
-            final text? => ChatPackTargets.emojiPacksOf(
-              text,
-              widget.dependencies.describe,
-            ),
-            null => const [],
-          },
-          source: widget.dependencies.packs,
-        ),
-      );
-      _search?.dispose();
-      _search = ChatSearchController(dataSource: backend);
-      final newest = backend.newestKnownId;
-      final lastRead = opened.readMark;
-      // The baseline the chat opens with is where its reads start from,
-      // not a read itself.
-      _readSent = null;
-      _pillLastSeenBaseline.value =
-          lastRead != null && newest != null && lastRead < newest
-          ? lastRead
-          : null;
-      _readSent = _pillLastSeenBaseline.value;
-      _unreadBoundary?.dispose();
-      final boundary = _unreadBoundary = UnreadBoundaryController(
-        dataSource: backend,
-        controller: _controller,
-        isSelfMessage: _isSelfMessage,
-        readElsewhere: opened.readElsewhere,
-        boundary: switch (position) {
-          ChatOpenPosition$Message(:final unreadBoundary) => unreadBoundary,
-          ChatOpenPosition$CenterBand() => null,
-        },
-      );
-      if (opened.followsAccount) {
-        _serverUnread ??= widget.dependencies.accountSync?.unreadOf(
-          widget.chatId,
-        );
-      }
-      switch (position) {
-        case ChatOpenPosition$Message(
-          :final anchor,
-          :final alignment,
-          :final tailFitFraction,
-          :final pixelOffset,
-        ):
-          _controller.jumpTo(
-            anchor,
-            alignment: alignment,
-            tailFitFraction: tailFitFraction,
-            pixelOffset: pixelOffset,
-          );
-        case ChatOpenPosition$CenterBand(
-          :final centerBand,
-          :final pendingBoundaryFrom,
-        ):
-          if (pendingBoundaryFrom case final fromId?) {
-            boundary.setPendingBoundary(fromId);
-          }
-          _controller.jumpToCenterBand(
-            centerBand.messageId,
-            centerBand.offsetFromMessageTop,
-          );
-      }
-      _readingPosition?.dispose();
-      _readingPosition = opened.outlivesLaunch
-          ? ChatReadingPositionKeeper(
-              store: widget.dependencies.centerBands,
-              chatId: widget.chatId,
-              saved: opened.centerBand,
-              centerBand: _controller.centerBand,
-              isAtTail: _controller.isAtTail,
-              readMark: _pillLastSeenBaseline,
-            )
-          : null;
-      // The rows the chat opens at, and their media's previews, before it
-      // shows: each media cell draws its preview on its first frame.
-      await ChatOpenWindow.prepare(
-        source: opened.window,
-        anchor: switch (position) {
-          ChatOpenPosition$Message(:final anchor) => anchor,
-          ChatOpenPosition$CenterBand(:final centerBand) =>
-            centerBand.messageId,
-        },
-        warmPreviews: widget.dependencies.warmPreviews,
-        sinceOpen: sinceOpen,
-        correlation: ChatCorrelation(chatId: widget.chatId),
-      );
-    } on Object catch (error, stackTrace) {
-      dev.log(
-        'Error initializing chat screen',
-        error: error,
-        stackTrace: stackTrace,
-      );
-      if (!mounted) return;
-      _unreadBoundary?.dispose();
-      _unreadBoundary = null;
-      _readingPosition?.dispose();
-      _readingPosition = null;
-      _leaveOutbox();
-      _opened = null;
-      _messageMenu = null;
-      _errorMessage = error.toString();
+  void _onOpenChanged() {
+    switch (_open.state) {
+      case ChatOpenState$Opening():
+        setState(() {});
+        return;
+      case ChatOpenState$Opened(:final chat, :final missed):
+        _enter(chat, missed);
+        setState(() {});
+      case ChatOpenState$Failed():
+        setState(() {});
     }
-
-    _$spinnerGrace?.cancel();
-    if (!mounted) return;
-    setState(() => _loading = false);
     // A chat pushed held slides in now, its rows built in this frame.
     HeldOpenScope.ready(context);
+  }
+
+  // Makes what the screen keeps for the chat it opened. Called in the
+  // notification of the opened state: from here on the screen hears the
+  // chat's outbox itself, with [missed] what the open heard for it.
+  void _enter(OpenedChat opened, ChatOpenMissed missed) {
+    final OpenedChat(source: backend, :position) = opened;
+    final outbox = opened.outbox.binding;
+    _rights.followSendInFlight(outbox.sendInFlight);
+    _enterOutbox(opened);
+    // An edit ends when its message is deleted.
+    _input.bindMessages(backend);
+    // The composer keeps this chat's unsent text; a chat that does not
+    // outlive a relaunch keeps none.
+    if (opened.outlivesLaunch) {
+      _input.keepDraft(
+        widget.dependencies.drafts,
+        widget.chatId,
+        saved: opened.draft,
+      );
+    }
+
+    _messageMenu = MessageMenu(
+      dataSource: backend,
+      clipboard: widget.dependencies.clipboard,
+      selection: _selection,
+      canEdit: _canEdit,
+      actions: MessageMenuActions(
+        onDelete: (messageId) => _handleDeleteSelected([messageId]),
+        onDeleteSelected: _handleDeleteSelected,
+        onEdit: _beginEdit,
+        onCopy: (text) => _showCopied(ChatCopyKind.messages, text),
+        onCopySelected: (text) => _showCopied(ChatCopyKind.textSelection, text),
+        onCopyLink: (text) => _showCopied(ChatCopyKind.link, text),
+        onCopyCode: (text) => _showCopied(ChatCopyKind.code, text),
+        onEmojiPacks: (packs) => unawaited(_openEmojiPacks(packs)),
+        onViewPack: (pack) => unawaited(_openPack(pack)),
+        onLibraryEdit: (edit) =>
+            _onLibraryEdited(widget.dependencies.libraryShown.apply(edit)),
+        onNotBuilt: _showNotBuilt,
+        onMessageLogs: _hasDebugTools ? _openMessageLogs : null,
+        onMediaAction: _onMediaAction,
+        onMediaSave: (messageId, items, entry) => _saves.save(
+          messageId,
+          items,
+          entry,
+          source: items.length > 1 ? ChatSaveSource.album : ChatSaveSource.menu,
+        ),
+        onRetry: (messageId) => unawaited(_delivery?.retry(messageId)),
+        onDeleteUnsent: outbox.deleteOutgoingAt,
+        onCancelSending: (messageId, item) =>
+            outbox.cancelItemAt(messageId, item.id),
+        onCancelEditing: outbox.cancelEditAt,
+        onForwardItem: (_, _) => _showNotBuilt(NotBuilt.forward),
+        onDeleteItem: _deleteMediaItem,
+        onDenied: (actionId, messageId) =>
+            _protection.reportDenied(switch (actionId) {
+              MessageMenuActionId.forward => CapabilityAction.forward,
+              MessageMenuActionId.saveGif => CapabilityAction.save,
+              _ => CapabilityAction.copy,
+            }, messageId),
+      ),
+      protectionOf: _protection.flagsOfAll,
+      writeAccess: () => _rights.capabilities.value.writeAccess,
+      delivery: _delivery,
+      mediaOf: (id) => backend.getMessage(id)?.media ?? const [],
+      itemActionsOf: _menuItemActionsOf,
+      saveEntryOf: _saves.entryFor,
+      cardMediaOf: (id) => _cardMediaOf(backend.getMessage(id)),
+      linkPreviewUrlOf: (id) => _linkPreviewUrlOf(backend.getMessage(id)),
+      contentOf: (id) => switch (backend.getMessage(id)?.text) {
+        final text? => _menuContentOf(text),
+        null => null,
+      },
+      emojiPacks: MessageEmojiPacks(
+        of: (id) => switch (backend.getMessage(id)?.text) {
+          final text? => ChatPackTargets.emojiPacksOf(
+            text,
+            widget.dependencies.describe,
+          ),
+          null => const [],
+        },
+        source: widget.dependencies.packs,
+      ),
+    );
+    _search = ChatSearchController(dataSource: backend);
+    final newest = backend.newestKnownId;
+    final lastRead = opened.readMark;
+    // The baseline the chat opens with is where its reads start from,
+    // not a read itself.
+    _readSent = null;
+    _pillLastSeenBaseline.value =
+        lastRead != null && newest != null && lastRead < newest
+        ? lastRead
+        : null;
+    _readSent = _pillLastSeenBaseline.value;
+    final boundary = _unreadBoundary = UnreadBoundaryController(
+      dataSource: backend,
+      controller: _controller,
+      isSelfMessage: _isSelfMessage,
+      readElsewhere: opened.readElsewhere,
+      boundary: switch (position) {
+        ChatOpenPosition$Message(:final unreadBoundary) => unreadBoundary,
+        ChatOpenPosition$CenterBand() => null,
+      },
+    );
+    if (opened.followsAccount) {
+      _serverUnread = widget.dependencies.accountSync?.unreadOf(widget.chatId);
+    }
+    switch (position) {
+      case ChatOpenPosition$Message(
+        :final anchor,
+        :final alignment,
+        :final tailFitFraction,
+        :final pixelOffset,
+      ):
+        _controller.jumpTo(
+          anchor,
+          alignment: alignment,
+          tailFitFraction: tailFitFraction,
+          pixelOffset: pixelOffset,
+        );
+      case ChatOpenPosition$CenterBand(
+        :final centerBand,
+        :final pendingBoundaryFrom,
+      ):
+        if (pendingBoundaryFrom case final fromId?) {
+          boundary.setPendingBoundary(fromId);
+        }
+        _controller.jumpToCenterBand(
+          centerBand.messageId,
+          centerBand.offsetFromMessageTop,
+        );
+    }
+    _readingPosition = opened.outlivesLaunch
+        ? ChatReadingPositionKeeper(
+            store: widget.dependencies.centerBands,
+            chatId: widget.chatId,
+            saved: opened.centerBand,
+            centerBand: _controller.centerBand,
+            isAtTail: _controller.isAtTail,
+            readMark: _pillLastSeenBaseline,
+          )
+        : null;
+    if (missed.historyStale) _onHistoryStale();
+    if (missed.readElsewhere) boundary.clear();
+    if (missed.notices.isNotEmpty) {
+      // The chat's bulletins are a surface once its first frame is built.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) missed.notices.forEach(_onOutboxNotice);
+      });
+    }
   }
 
   /// The most rows one read counts off the chat list's unread count.
@@ -1736,17 +1697,12 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     return menu.takesLongPress(context, request);
   }
 
-  // What this screen hears of the chat's outbox while it is open; safe to
-  // call again on a retried open.
+  // What this screen hears of the chat's outbox while it is open.
   void _enterOutbox(OpenedChat opened) {
     final outbox = opened.outbox.binding;
-    _stopCapabilities?.call();
     _stopCapabilities = outbox.followCapabilities(_rights.capabilities);
     _delivery = MessageDelivery$Outbox(outbox, askForSource: _askForLostSource);
-    outbox
-      ..addDeniedListener(_rights.showDenied)
-      ..addSendPhaseListener(_announceOutgoing)
-      ..addEditSettledListener(_onEditSettled);
+    opened.outbox.addNoticeListener(_onOutboxNotice);
     opened.historyStale.addListener(_onHistoryStale);
   }
 
@@ -1755,10 +1711,18 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     final opened = _opened;
     if (opened == null) return;
     opened.historyStale.removeListener(_onHistoryStale);
-    opened.outbox.binding
-      ..removeDeniedListener(_rights.showDenied)
-      ..removeSendPhaseListener(_announceOutgoing)
-      ..removeEditSettledListener(_onEditSettled);
+    opened.outbox.removeNoticeListener(_onOutboxNotice);
+  }
+
+  void _onOutboxNotice(OutboxNotice notice) {
+    switch (notice) {
+      case OutboxNotice$SendPhase(:final phase):
+        _announceOutgoing(phase);
+      case OutboxNotice$Denied(:final action, :final reason):
+        _rights.showDenied(action, reason);
+      case OutboxNotice$EditSettled(:final settlement):
+        _onEditSettled(settlement);
+    }
   }
 
   // A refused edit: the message went back to its text; the notice shows on
@@ -1770,7 +1734,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   }
 
   // A send's start and end, spoken by assistive technology.
-  void _announceOutgoing(OutgoingMessage _, OutboxSendPhase phase) {
+  void _announceOutgoing(OutboxSendPhase phase) {
     if (!mounted) return;
     final delivery = switch (phase) {
       OutboxSendPhase.started => DeliveryGlyph.sending,
@@ -2076,7 +2040,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   Widget _buildScreen(BuildContext context) {
     final chat = _buildChat(context);
     final drop = _attach.dropSource;
-    if (drop == null || _loading || _dataSource == null) return chat;
+    if (drop == null || _opened == null) return chat;
     // Desktop and web: files dragged over the chat open (or add to) the
     // confirm box, by the zone they are dropped in.
     return AttachDropOverlay(
@@ -2090,25 +2054,25 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     );
   }
 
-  Widget _buildChat(BuildContext context) {
-    if (_errorMessage != null) {
-      return DemoBackendError(
-        message: _errorMessage!,
-        supabaseUrl: widget.dependencies.config.supabaseUrl,
-        onRetry: _init,
-      );
-    }
-    if (_loading || _dataSource == null || _search == null) {
-      // A chat read from the device is ready within the grace: its wallpaper
-      // alone shows until the rows land, never a spinner.
-      return Scaffold(
-        body: DemoChatWallpaper(
-          child: _loadingLong
-              ? const Center(child: CircularProgressIndicator())
-              : const SizedBox.expand(),
-        ),
-      );
-    }
+  Widget _buildChat(BuildContext context) => switch (_open.state) {
+    ChatOpenState$Failed(:final error) => ChatOpenFailedPage(
+      error: error,
+      hints: _debugTools?.openFailure(error),
+      onRetry: () => unawaited(_open.open()),
+    ),
+    // A chat read from the device is ready within the grace: its wallpaper
+    // alone shows until the rows land, never a spinner.
+    ChatOpenState$Opening(:final isLong) => Scaffold(
+      body: DemoChatWallpaper(
+        child: isLong
+            ? const Center(child: CircularProgressIndicator())
+            : const SizedBox.expand(),
+      ),
+    ),
+    ChatOpenState$Opened() => _buildOpened(context),
+  };
+
+  Widget _buildOpened(BuildContext context) {
     final chatScrollTheme = ChatScrollTheme.of(context);
     final messageTheme = chatScrollTheme.message;
     final search = _search!;

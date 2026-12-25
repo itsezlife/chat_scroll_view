@@ -3500,17 +3500,17 @@ abstract class AppLocalizations {
   /// **'Сервер недоступен'**
   String get backendUnavailable;
 
-  /// No description provided for @backendConfigured.
+  /// No description provided for @chatOpenFailed.
   ///
   /// In ru, this message translates to:
-  /// **'Настроен Supabase: {url}'**
-  String backendConfigured(String url);
+  /// **'Не удалось открыть чат'**
+  String get chatOpenFailed;
 
-  /// No description provided for @backendStartLocally.
+  /// No description provided for @chatOpenFailedHint.
   ///
   /// In ru, this message translates to:
-  /// **'Запустите локально:\n  ./scripts/dev.sh\n  или:\n  supabase start\n  supabase db reset\n  supabase functions serve'**
-  String get backendStartLocally;
+  /// **'Проверьте подключение и попробуйте ещё раз.'**
+  String get chatOpenFailedHint;
 
   /// No description provided for @appStartFailed.
   ///

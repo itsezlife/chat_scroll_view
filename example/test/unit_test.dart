@@ -133,6 +133,8 @@ import 'feature/chat/controller/chat_file_actions_test.dart'
     as chat_file_actions_test;
 import 'feature/chat/controller/chat_open_at_last_read_test.dart'
     as chat_open_at_last_read_test;
+import 'feature/chat/controller/chat_open_controller_test.dart'
+    as chat_open_controller_test;
 import 'feature/chat/controller/chat_reading_position_test.dart'
     as chat_reading_position_test;
 import 'feature/chat/controller/chat_texture_warmer_test.dart'
@@ -158,6 +160,8 @@ import 'feature/chat/widget/chat_edit_focus_screen_test.dart'
 import 'feature/chat/widget/chat_header_screen_test.dart'
     as chat_header_screen_test;
 import 'feature/chat/widget/chat_header_test.dart' as chat_header_test;
+import 'feature/chat/widget/chat_open_screen_test.dart'
+    as chat_open_screen_test;
 import 'feature/chat/widget/chat_outbox_screen_test.dart'
     as chat_outbox_screen_test;
 import 'feature/chat/widget/chat_preview_expand_test.dart'
@@ -1167,6 +1171,14 @@ void main() {
   group(
     'feature/chat/data/chat_repository_test.dart',
     chat_repository_test.main,
+  );
+  group(
+    'feature/chat/controller/chat_open_controller_test.dart',
+    chat_open_controller_test.main,
+  );
+  group(
+    'feature/chat/widget/chat_open_screen_test.dart',
+    chat_open_screen_test.main,
   );
   group(
     'feature/chat/controller/chat_reading_position_test.dart',

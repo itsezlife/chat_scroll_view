@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:ui' show Rect;
 
 import 'package:attach_model/attach_model.dart';
+import 'package:chat_capabilities/chat_capabilities.dart'
+    show CapabilityFeedback;
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
@@ -9,6 +11,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_attachments.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_edit.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/model/outbox_notice.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/outgoing_payload.dart';
 import 'package:content_model/content_model.dart';
 import 'package:mpx_core/mpx_core.dart' show PreparedMedia;
@@ -82,6 +85,54 @@ final class OutboxChat {
       _$binding ??
       (throw StateError('Chat $chatId has no message source bound.'));
 
+  // --- Notices ---------------------------------------------------------------
+
+  final List<void Function(OutboxNotice notice)> _$noticeListeners = [];
+
+  /// Adds [listener] to hear the chat's sends start and end, its refused
+  /// sends and its ended edits. The chat needs no source yet: what an earlier
+  /// run left sending may be answered before [bind].
+  void addNoticeListener(void Function(OutboxNotice notice) listener) {
+    if (!_$noticeListeners.contains(listener)) _$noticeListeners.add(listener);
+  }
+
+  /// Stops [listener].
+  void removeNoticeListener(void Function(OutboxNotice notice) listener) =>
+      _$noticeListeners.remove(listener);
+
+  void _tell(OutboxNotice notice) {
+    for (final listener in List.of(_$noticeListeners, growable: false)) {
+      listener(notice);
+    }
+  }
+
+  /// Where the outbox reports the chat's denials, bound or not.
+  CapabilityFeedback get feedback => _$binding?.feedback ?? _$unboundFeedback;
+
+  late final CapabilityFeedback _$unboundFeedback = CapabilityFeedback(
+    onDenied: (action, reason) => _tell(OutboxNotice.denied(action, reason)),
+  );
+
+  /// The outbox's `onStatusChanged`, for this chat's messages. The binding
+  /// tells a send's end itself; before [bind] there is no row to move, only
+  /// the end to tell.
+  void onStatusChanged(OutgoingMessage message) {
+    if (_$binding case final binding?) return binding.onStatusChanged(message);
+    switch (message.status) {
+      case OutgoingStatus$Sent():
+        _tell(OutboxNotice.sendPhase(message, OutboxSendPhase.sent));
+      case OutgoingStatus$Failed():
+        _tell(OutboxNotice.sendPhase(message, OutboxSendPhase.failed));
+      case OutgoingStatus$Preparing() ||
+          OutgoingStatus$Uploading() ||
+          OutgoingStatus$Publishing() ||
+          OutgoingStatus$Cancelled():
+        break;
+    }
+  }
+
+  // --- The binding -----------------------------------------------------------
+
   /// The binding, or null before [bind].
   OutboxBinding? get bindingOrNull => _$binding;
 
@@ -100,7 +151,16 @@ final class OutboxChat {
       return binding..delivery = delivery;
     }
     // Held once bound: a source the outbox refused stays the caller's.
-    final binding = _$binding = _makeBinding(source, delivery);
+    final binding = _$binding = _makeBinding(source, delivery)
+      ..addSendPhaseListener(
+        (message, phase) => _tell(OutboxNotice.sendPhase(message, phase)),
+      )
+      ..addDeniedListener(
+        (action, reason) => _tell(OutboxNotice.denied(action, reason)),
+      )
+      ..addEditSettledListener(
+        (settlement) => _tell(OutboxNotice.editSettled(settlement)),
+      );
     _$source = source;
     // Before the restore puts any row in: the server counts on from the
     // history the source holds.
@@ -338,6 +398,7 @@ final class OutboxChat {
     _$stopReadPoint?.call();
     _$stopReadPoint = null;
     _$binding?.dispose();
+    _$noticeListeners.clear();
   }
 
   /// Frees the chat's message source, once the outbox is disposed.
