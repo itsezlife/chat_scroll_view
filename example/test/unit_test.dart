@@ -106,6 +106,7 @@ import 'common/model/sticker_message_body_test.dart'
     as sticker_message_body_test;
 import 'common/platform/cache_directory_test.dart' as cache_directory_test;
 import 'common/router/app_navigator_test.dart' as app_navigator_test;
+import 'common/router/app_page_route_test.dart' as app_page_route_test;
 import 'common/router/app_sheet_test.dart' as app_sheet_test;
 import 'common/router/app_surface_keyboard_test.dart'
     as app_surface_keyboard_test;
@@ -191,6 +192,8 @@ import 'feature/chat/widget/chat_outbox_screen_test.dart'
     as chat_outbox_screen_test;
 import 'feature/chat/widget/chat_overlay_back_test.dart'
     as chat_overlay_back_test;
+import 'feature/chat/widget/chat_page_gestures_test.dart'
+    as chat_page_gestures_test;
 import 'feature/chat/widget/chat_preview_expand_test.dart'
     as chat_preview_expand_test;
 import 'feature/chat/widget/chat_preview_screen_test.dart'
@@ -375,6 +378,8 @@ import 'feature/media_editor/data/attach_edits_test.dart' as attach_edits_test;
 import 'feature/media_editor/data/kept_edits_test.dart' as kept_edits_test;
 import 'feature/media_editor/data/moving_content_test.dart'
     as moving_content_test;
+import 'feature/media_editor/model/editor_typefaces_test.dart'
+    as editor_typefaces_test;
 import 'feature/media_editor/widget/app_editor_skin_test.dart'
     as app_editor_skin_test;
 import 'feature/media_editor/widget/chat_media_edit_screen_test.dart'
@@ -819,6 +824,7 @@ void main() {
   group('common/storage/stored_setting_test.dart', stored_setting_test.main);
   group('common/storage/database_test.dart', database_test.main);
   group('common/router/app_navigator_test.dart', app_navigator_test.main);
+  group('common/router/app_page_route_test.dart', app_page_route_test.main);
   group('common/router/app_sheet_test.dart', app_sheet_test.main);
   group(
     'feature/chat_list/widget/header_tap_burst_test.dart',
@@ -1834,6 +1840,10 @@ void main() {
     moving_content_test.main,
   );
   group(
+    'feature/media_editor/model/editor_typefaces_test.dart',
+    editor_typefaces_test.main,
+  );
+  group(
     'feature/media_editor/widget/app_editor_skin_test.dart',
     app_editor_skin_test.main,
   );
@@ -1885,6 +1895,10 @@ void main() {
   group(
     'feature/chat/widget/chat_overlay_back_test.dart',
     chat_overlay_back_test.main,
+  );
+  group(
+    'feature/chat/widget/chat_page_gestures_test.dart',
+    chat_page_gestures_test.main,
   );
   group(
     'feature/chat_list/widget/chat_unread_reactions_test.dart',

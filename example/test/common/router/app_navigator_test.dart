@@ -164,13 +164,16 @@ void main() {
     var builds = 0;
     late BuildContext home;
     await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) {
-            builds++;
-            home = context;
-            return const SizedBox();
-          },
+      ChromeThemeScope(
+        palette: const ChromePalette.dark(),
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) {
+              builds++;
+              home = context;
+              return const SizedBox();
+            },
+          ),
         ),
       ),
     );

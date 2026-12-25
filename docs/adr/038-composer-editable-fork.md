@@ -59,3 +59,24 @@ copies.
   this one.
 - Text selection chrome inside message bodies is a different system
   ([ADR 013](013-viewport-owns-markdown-text-selection.md)).
+
+## Amendment (2026-12-13): a horizontal touch drag over a caret is not the field's
+
+The example's pages close by a drag from any point (squid stack, dismissible
+pages). Stock Android claims a horizontal touch drag on the field at the
+touch slop to move the caret, ahead of the page's swipe region (0.4 cm), so
+a back swipe could not start on the composer. The reference starts its back
+swipe there: `ActionBarLayout.onTouchEvent` intercepts from the parent
+(`Telegram/TMessagesProj/.../ui/ActionBar/ActionBarLayout.java:1150`,
+`:1545-1556`), refused only by a horizontally scrolling child
+(`findScrollingChild`, `:3487`) or a field that scrolls sideways
+(`EditTextBoldCursor.onScrollChanged` → `requestDisallowInterceptTouchEvent`,
+`ui/Components/EditTextBoldCursor.java:628-632`); the platform field moves
+the caret by its handle only. While a text selection's action mode is up the
+back swipe does not start at all (`inActionMode`, `ActionBarLayout.java:1523`,
+`:3295-3307`).
+
+Decided: on Android and iOS the field claims a horizontal touch drag at once
+only while it has a selection; otherwise it wins the drag only when nothing
+around it takes it (divergence M in `DIVERGENCES.md`). Handles keep their
+drags (they are in the overlay, outside the field's gesture area).

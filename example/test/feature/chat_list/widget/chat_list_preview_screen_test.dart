@@ -74,7 +74,7 @@ void main() {
 
   ChatListActionStrings stringsOf(WidgetTester tester) =>
       ChromeStringsScope.chatListOf(
-        tester.element(find.byType(ChatListScreen)),
+        tester.element(find.byType(ChatListScreen, skipOffstage: false)),
       ).actions;
 
   // Holds a press on [id]'s avatar until its card is up, then lifts: the
@@ -247,7 +247,7 @@ void main() {
     expect(pushed.animation!.status, AnimationStatus.completed);
     expect(bounce(), 1);
     final listRoute = ModalRoute.of(
-      tester.element(find.byType(ChatListScreen)),
+      tester.element(find.byType(ChatListScreen, skipOffstage: false)),
     )!;
     expect(
       listRoute.secondaryAnimation!.isAnimating,
@@ -377,6 +377,26 @@ void main() {
     expect(tester.getRect(find.byKey(ChatTopFade.fadeKey)).top, 0);
     await tester.binding.handlePopRoute();
     await _settle(tester);
+  });
+
+  testWidgets('the chat opened fully closes by a drag from the middle, as a '
+      'chat opened from its row', (tester) async {
+    await pumpList(tester);
+    await preview(tester, 'ada');
+    await tester.tapAt(tester.getRect(find.byType(ChatScrollView)).center);
+    await _settle(tester);
+    expect(find.byType(ComposerView), findsOneWidget);
+
+    final gesture = await tester.startGesture(const Offset(200, 430));
+    for (var i = 0; i < 20; i++) {
+      await gesture.moveBy(const Offset(13, 0));
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    await tester.pump(const Duration(milliseconds: 200));
+    await gesture.up();
+    await _settle(tester);
+    expect(find.byType(ChatScreen), findsNothing);
+    expect(find.byType(ChatListScreen), findsOneWidget);
   });
 
   testWidgets('back from a chat opened from the card plays as back from one '

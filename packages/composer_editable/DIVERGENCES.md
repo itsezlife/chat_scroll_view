@@ -25,7 +25,7 @@ Against its baseline, each vendored file changed by (git diff, lines):
 | Vendored file | Lines added | Lines removed |
 | --- | ---: | ---: |
 | `lib/src/widget/editable_text.dart` | 484 | 561 |
-| `lib/src/widget/text_selection.dart` | 1679 | 635 |
+| `lib/src/widget/text_selection.dart` | 1718 | 646 |
 | `lib/src/widget/_web_browser_detection_io.dart` | 0 | 0 |
 | `lib/src/widget/_web_browser_detection_web.dart` | 0 | 0 |
 | `lib/src/material/text_field.dart` | 162 | 50 |
@@ -303,6 +303,21 @@ messenger over the platform's that answers the query from its first reply.
 A host returns it from its binding's `createBinaryMessenger` (through
 `ComposerView.shareTextActions`, since a host reaches this package only
 through the composer).
+
+### M. A horizontal touch drag is the field's only over a selection
+
+Stock claims a horizontal touch drag at the touch slop on Android (it moves
+the caret, with the magnifier) and never early on iOS. A platform text field
+moves the caret by its handle only: a horizontal drag that starts on it over
+a caret goes to what holds the field, a page's back swipe among them, while a
+drag over a selection (or on a handle) stays the field's. The touch drag
+recognizer (`_TouchDragRecognizer`) asks on each pointer down, through
+`ExtendedTextSelectionGestureDetector.claimsTouchDrag`, whether the drag is
+the field's at once; the builder answers true while a selection is up. On
+Android and iOS alike the field then claims a drag over a selection at the
+slop and otherwise wins a drag only when nothing around it takes it, as
+stock iOS does. Handles live in the overlay, outside the field's gesture
+area, and keep their drags. Desktop platforms are unchanged.
 
 ### Seams not in stock
 

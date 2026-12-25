@@ -3,14 +3,17 @@
 /// underlined debug style.
 ///
 /// **Seam:** [AppChrome] as the app's builder, a bare route pushed over it,
-/// read with `expectChromeText`.
+/// read with `expectChromeText`. An editor opened there has the app's
+/// typefaces.
 library;
 
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/model/editor_typefaces.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mpx_editor/mpx_editor.dart' show EditPolicyScope;
 
 import '../../../support/test_dependencies.dart';
 
@@ -43,5 +46,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expectChromeText(tester, within: find.byKey(const ValueKey('popup')));
+    expect(
+      EditPolicyScope.resolve(
+        tester.element(find.byKey(const ValueKey('popup'))),
+      ).entities?.typefaces,
+      EditorTypefaces.all,
+    );
   });
 }
