@@ -76,7 +76,7 @@ ChatListView(
 | `ChatListView` | The rows, moving when the order changes, the archive row, paging near the end, the retry row; taps and long presses go to the controller (a long press on the avatar to the `preview` when one is given), the `actionPolicy` names the saved chat (its avatar is a bookmark on the tokens' saved gradient) and the pin limits, the offset is kept in it, and what plays in the rows pauses while the list scrolls (the content scope clock's `fastScroll` layer). |
 | `ChatListPreview`, `ChatPreviewMenu`, `ChatPreviewAction`, `ChatPreviewHit` | The **chat preview** from the list (`ChatListView.preview`): a long press on a row's leading 60 (the trailing 60 right to left) shows the chat's real screen in a card over the list (the peek core's card), while nothing is selected and no open runs; elsewhere the long press selects. Portrait: the lift keeps the card with its menu (`ChatPreviewMenu.$Android`: read or unread, pin or unpin (none past the folder's pin limit), mute or unmute (not for the saved chat), delete; `$IOS` adds archive), a row closes the card and then hands its action to the host (a pin 100 ms later), a tap on the card opens the chat fully. Landscape: no menu, a pull of 60 opens it, the lift closes it. Opening fully moves the same screen, under one global key, into the route the host pushes with no transition: its state, source and loaded rows stay, and the preview ends there. |
 | `ChatListPreviewLine` | A row's second line in words: the prefix ("Draft", "You", a name), the thumbs, the body (a caption, a media name such as "3 photos" or "🦆 Sticker", the words), and whether it is in the media colour. |
-| `ChatListPreviewSpans` | Draws it: prefix colours, 18 × 18 thumbs (blurred under a spoiler, a play glyph on what plays), inline styles, spoilers masked, inline emoji through the content scope. |
+| `ChatListPreviewText` | Draws it: prefix colours, 18 × 18 thumbs (blurred under a spoiler, a play glyph on what plays), inline styles, spoilers masked, inline emoji through the content scope. |
 | `ChatListMediaWarmup` | Warms the media of the list's first chats' top messages ahead of their rows: each thumb's descriptor told to the pipeline, its picture preloaded at the row thumb's size (`ChatListPreviewText.thumbPreset`), at preload priority, once per top message. `ChatListView` runs one (`warmMedia`, 20 chats). |
 | `ChatListCell` | One row from its parts; `ChatListRowCell` and `ChatListArchiveCell` fill it from a chat and from the archive; `ChatListSelectedCheck` marks a selected chat. |
 | `ChatListCellStyle` | Geometry, type sizes and which parts show; `$Android` for the main list, the archive and pickers, `$AndroidSearch` for results. |
@@ -225,3 +225,71 @@ HeldOpenScope.ready(context);
 
 `HeldOpenPolicy` holds the table. A route mixing in `HeldOpenRoute` but
 pushed another way (a deep link, a restored route) opens at once.
+
+## The message menu
+
+The viewport (`chat_scroll_view`) reports a menu gesture as a
+`ChatMessageMenuRequest`, and `ChatMessageMenu.show` presents rows over the
+message. Between them,
+`MessageMenuPolicy` decides, with no widget, what the menu offers:
+
+```dart
+const policy = MessageMenuPolicy.android();
+final query = MessageMenuQuery(
+  subject: const MessageMenuSubject(hasText: true, editable: true),
+  point: MessageMenuPoint.bubble,
+  writeAccess: capabilities.writeAccess,
+);
+
+if (policy.outcomeOf(MessageMenuGesture.tap, query) ==
+    MessageMenuGestureOutcome.menu) {
+  final answer = policy.answer(query);
+  // answer.entries in order, answer.reactions: draw them as you like.
+}
+```
+
+| Platform | Pick it by |
+| --- | --- |
+| `android()`, `iOS()`, `desktop()` | the app's platform |
+| `web(touch:)` | the input the user drives the browser with now, never the desktop preset |
+
+`answer` with no entries opens no menu. Labels, icons, the rows of a pressed
+media item (`MessageMenuEntry.media` marks their place) and what a chosen
+entry does are the host's.
+
+## An open chat without its widgets
+
+The rules of an open chat's screen, each a plain Dart type over the host's
+seam: a skin draws the state and calls the methods.
+
+| Type | Role | Host's seam |
+| --- | --- | --- |
+| `UnreadBoundaryController` | Where the unread messages start in one open: the row the "unread" line goes above, and where the list opens to show it. | the chat's data source and scroll controller |
+| `ChatReadingPositionKeeper` | Keeps where the reader stood in a chat, for its next open. | `ChatReadingPositionStore` |
+| `ChatReadTracker` | Tells the server what was read: the user's own newest and the incoming messages up to the baseline, while `ChatReadGate` says the chat can be seen. | `ChatReadSink` |
+| `PageDownController` | The page-down control: when it shows, its unread badge, which rows count as read (`PageDownReadPolicy`), a press. | `PageDownViewport` |
+| `ChatBackLadder` | One back closes one layer of the chat, the innermost first, then leaves (`ChatBackPolicy`). | `ChatBackSurfaces` |
+| `ChatHeaderController` | The header's modes (chat, search, selection), the selection it still draws as it fades out, one action at a time (`HeaderTapGuard`). | — |
+| `EmojiInteractionBatcher` | Taps on a message's large emoji, sent to the other user in batches of a second at most. | `EmojiInteractionSink` |
+
+```dart
+final pageDown = PageDownController(
+  viewport: PageDownViewport.of(scrollController),
+  dataSource: source,
+  baseline: baseline, // shared with the ChatReadTracker
+  reading: readGate,
+);
+
+ValueListenableBuilder(
+  valueListenable: pageDown,
+  builder: (context, state, _) => MyButton(
+    visible: state.isShown,
+    count: state.count,
+    onTap: pageDown.press,
+  ),
+);
+```
+
+`testing.dart` has a fake for each seam (`PageDownViewport$Fake`,
+`ChatReadSink$Fake`, `ChatBackSurfaces$Fake`, …), hand-run frames
+(`PageDownFrames$Fake`) and `ChatHeaderRecorder`.

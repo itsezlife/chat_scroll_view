@@ -1,21 +1,20 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:flutter/services.dart';
 
-/// Example [ChatPreImeBackNative] over a [MethodChannel].
+/// The [ChatPreImeBackNative] over a [MethodChannel].
 ///
 /// [acquire] / [release] toggle the Activity intercept. Incoming `onBack`
 /// is forwarded to [ChatPreImeBackBinding.handleNativeBack]. A missing
 /// native implementation (desktop, tests) is a no-op so Dart overlay
 /// back still works.
-final class ExamplePreImeBackNative implements ChatPreImeBackNative {
+final class ChatPreImeBackNative$Channel implements ChatPreImeBackNative {
   /// Creates an adapter on [channel].
-  ExamplePreImeBackNative({MethodChannel? channel, this.onBack})
-    : _channel = channel ?? const MethodChannel(_kExamplePreImeBackChannel) {
+  ChatPreImeBackNative$Channel({MethodChannel? channel, this.onBack})
+    : _channel = channel ?? const MethodChannel(_channelName) {
     _channel.setMethodCallHandler(_onMethodCall);
   }
 
-  static const String _kExamplePreImeBackChannel =
-      'chat_scroll_view_example/pre_ime_back';
+  static const String _channelName = 'chat_scroll_view_example/pre_ime_back';
 
   /// Told of each Back claimed before the IME (the scroll lab's tape).
   final void Function()? onBack;
@@ -43,8 +42,8 @@ final class ExamplePreImeBackNative implements ChatPreImeBackNative {
     }
     throw MissingPluginException(call.method);
   }
-}
 
-/// Assigns [ChatPreImeBackBinding.native] for this example.
-void bindExamplePreImeBack({void Function()? onBack}) =>
-    ChatPreImeBackBinding.native = ExamplePreImeBackNative(onBack: onBack);
+  /// Makes the app's adapter the one [ChatPreImeBackBinding] drives.
+  static void bind({void Function()? onBack}) => ChatPreImeBackBinding.native =
+      ChatPreImeBackNative$Channel(onBack: onBack);
+}

@@ -1,21 +1,28 @@
 /// Message reactions against the demo backend: what each action calls, each
 /// refusal as the denial it is, and the two lists read from the server.
 ///
-/// **Seam:** `BackendChatStateWriter`, `BackendReactorsSource` and
-/// `BackendUnreadReactionsSource` over `FakeBackendServer`; the refusal
-/// codes over `SupabaseBackendTransport` with an HTTP client that answers
+/// **Seam:** the action sender of `AccountMessages$Supabase` and
+/// `AccountReactions$Supabase` over `BackendServer$Fake`; the refusal
+/// codes over `BackendTransport$Supabase` with an HTTP client that answers
 /// as PostgREST does.
 library;
 
 import 'dart:convert';
 
 import 'package:chat_capabilities/chat_capabilities.dart';
-import 'package:chat_outbox/chat_outbox.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_state_writer.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_reaction_sources.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
+import 'package:chat_scroll_view_example/src/backend/backend.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
+import 'package:chat_scroll_view_example/src/backend/reaction_refusal.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/account_messages_supabase.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/account_reactions_supabase.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_client.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_reactions_adapter.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/supabase_backend_transport.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport_supabase.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,28 +30,49 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
-import '../../support/fake_backend_server.dart';
+import '../../support/backend_server_fake.dart';
 
-const _chat = CachedChatId('backend.1');
+const _chat = ChatId('backend.1');
 const _thumb = Reaction.emoji('\u{1F44D}');
 const _custom = Reaction.custom(ContentKey.document('77'));
 
-Future<FakeBackendServer> _signedIn() async {
-  final server = FakeBackendServer();
+Future<BackendServer$Fake> _signedIn() async {
+  final server = BackendServer$Fake();
   await server.signInAnonymously();
   await server.rpc('join_demo', {'p_as_user': 1});
   server.calls.clear();
   return server;
 }
 
+ChatActionSender _senderOver(BackendTransport transport) {
+  final client = BackendClient(transport);
+  return AccountMessages$Supabase(
+    client,
+    session: const AccountSession$Fake(),
+    commands: AccountCommands$Supabase(client),
+  ).actions;
+}
+
+Future<ChatActionAnswer> _sent(ChatActionSender sender, ChatAction action) =>
+    sender.send(
+      ChatActionRequest(
+        chatId: _chat,
+        id: const ActionId('a-1'),
+        action: action,
+      ),
+    );
+
+AccountReactions _reactionsOf(BackendServer$Fake server) =>
+    AccountReactions$Supabase(server.client);
+
 void main() {
   group('the actions', () {
-    late FakeBackendServer server;
-    late BackendChatStateWriter writer;
+    late BackendServer$Fake server;
+    late ChatActionSender sender;
 
     setUp(() async {
       server = await _signedIn();
-      writer = BackendChatStateWriter(server);
+      sender = _senderOver(server);
     });
 
     final cases = <String, (ChatAction, (String, Map<String, Object?>))>{
@@ -93,10 +121,7 @@ void main() {
     };
     for (final MapEntry(key: name, value: (action, call)) in cases.entries) {
       test(name, () async {
-        expect(
-          await writer.write('1', action),
-          const ChatActionAnswer.applied(),
-        );
+        expect(await _sent(sender, action), const ChatActionAnswer.applied());
         expect(server.calls, hasLength(1));
         expect(server.calls.single.$1, call.$1);
         expect(server.calls.single.$2, call.$2);
@@ -107,8 +132,8 @@ void main() {
       server.reachable = false;
 
       expect(
-        await writer.write('1', const ChatAction.readAllReactions()),
-        const ChatActionAnswer.unreachable(),
+        await _sent(sender, const ChatAction.readAllReactions()),
+        isA<ChatActionAnswer$Unreachable>(),
       );
     });
   });
@@ -134,7 +159,7 @@ void main() {
         ),
       );
       addTearDown(client.dispose);
-      return SupabaseBackendTransport(
+      return BackendTransport$Supabase(
         client,
         health: Uri.parse('http://backend.invalid/health'),
         apiKey: 'key',
@@ -159,14 +184,14 @@ void main() {
     ];
     for (final (code, message, denial) in refusals) {
       test('$code $message', () async {
-        final writer = BackendChatStateWriter(refusing(code, message));
+        final sender = _senderOver(refusing(code, message));
 
-        final answer = await writer.write('1', react);
+        final answer = await _sent(sender, react);
 
         expect(
           answer,
           isA<ChatActionAnswer$Rejected>().having(
-            (rejected) => BackendReactionsAdapter.denialOf(rejected.code),
+            (rejected) => ReactionRefusal.denialOf(rejected.code),
             'denial',
             denial,
           ),
@@ -175,16 +200,13 @@ void main() {
     }
 
     test('a failure of the server is no refusal', () async {
-      final writer = BackendChatStateWriter(refusing('40P01', 'deadlock'));
+      final sender = _senderOver(refusing('40P01', 'deadlock'));
 
-      expect(
-        await writer.write('1', react),
-        const ChatActionAnswer.unreachable(),
-      );
+      expect(await _sent(sender, react), isA<ChatActionAnswer$Unreachable>());
     });
   });
 
-  group('BackendReactorsSource', () {
+  group(r'AccountReactions$Supabase.reactors', () {
     final at = DateTime.utc(2026, 12, 8, 10);
     final reactors = [
       Reactor(
@@ -201,7 +223,7 @@ void main() {
       Reactor(user: const UserId(1), reaction: _thumb, date: at, mine: true),
     ];
 
-    Future<FakeBackendServer> serverWithReactors() async =>
+    Future<BackendServer$Fake> serverWithReactors() async =>
         (await _signedIn())
           ..reactors[(1, 41)] = [
             for (final reactor in reactors)
@@ -216,7 +238,7 @@ void main() {
 
     ReactorsSourceContract.run(
       () async => ReactorsSourceHarness(
-        source: BackendReactorsSource(await serverWithReactors()),
+        source: _reactionsOf(await serverWithReactors()).reactors,
         chat: _chat,
         message: 41,
         reactors: reactors,
@@ -226,7 +248,7 @@ void main() {
 
     test('a server not reached is unreachable; a refusal is not', () async {
       final server = await serverWithReactors();
-      final source = BackendReactorsSource(server);
+      final source = _reactionsOf(server).reactors;
 
       server.reachable = false;
       await expectLater(
@@ -239,24 +261,24 @@ void main() {
         ..refuse['get_message_reactors'] = 'forbidden';
       await expectLater(
         source.page(_chat, 41, limit: 10),
-        throwsA(isA<BackendRefused>()),
+        throwsA(isA<BackendFailure$Refused>()),
       );
     });
 
     test('asks for no more than the server gives at once', () async {
       final server = await serverWithReactors();
-      await BackendReactorsSource(server).page(_chat, 41, limit: 500);
+      await _reactionsOf(server).reactors.page(_chat, 41, limit: 500);
 
       expect(server.calls.single.$2['p_limit'], 100);
     });
   });
 
-  group('BackendUnreadReactionsSource', () {
+  group(r'AccountReactions$Supabase.unread', () {
     UnreadReactionsSourceContract.run(
       () async => UnreadReactionsSourceHarness(
-        source: BackendUnreadReactionsSource(
+        source: _reactionsOf(
           (await _signedIn())..oldestUnreadReaction[1] = 7,
-        ),
+        ).unread,
         chat: _chat,
         oldest: 7,
         readChat: const CachedChatId('backend.2'),
@@ -268,17 +290,17 @@ void main() {
       server.reachable = false;
 
       await expectLater(
-        BackendUnreadReactionsSource(server).oldest(_chat),
+        _reactionsOf(server).unread.oldest(_chat),
         throwsA(isA<ReactionsUnreachable>()),
       );
     });
   });
 
-  group('BackendReactionRulesSource', () {
+  group(r'AccountReactions$Supabase.rightsIn', () {
     Future<ReactionCapabilities> read(Map<String, dynamic>? rules) async {
       final server = await _signedIn();
       if (rules != null) server.reactionRules[1] = rules;
-      return BackendReactionRulesSource(server).rightsIn(_chat);
+      return _reactionsOf(server).rightsIn(_chat)!;
     }
 
     test('a chat that set nothing allows everything', () async {
@@ -332,7 +354,7 @@ void main() {
       final server = await _signedIn();
       server.reachable = false;
       await expectLater(
-        BackendReactionRulesSource(server).rightsIn(_chat),
+        _reactionsOf(server).rightsIn(_chat)!,
         throwsA(isA<ReactionsUnreachable>()),
       );
     });

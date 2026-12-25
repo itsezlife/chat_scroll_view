@@ -1,7 +1,9 @@
 import 'dart:async';
 
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_message.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/account_notifications.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/push_notices.dart';
@@ -37,13 +39,13 @@ class NotificationsDebugSheet extends StatelessWidget {
   final AccountNotifications notifications;
 
   /// The demo server's account log.
-  final DemoUpdateLog log;
+  final SyncSource$Fake log;
 
   /// The demo server.
-  final DemoChatServer server;
+  final ChatServer$Fake server;
 
   /// The open chat.
-  final String chatId;
+  final ChatId chatId;
 
   /// How long a drive waits before its peer posts.
   static const Duration delay = Duration(seconds: 5);
@@ -53,14 +55,14 @@ class NotificationsDebugSheet extends StatelessWidget {
   static ValueKey<String> driveKey(String id) =>
       ValueKey('notifications-drive-$id');
 
-  /// Shows the sheet over [context]'s navigator ([ExampleSheet]).
+  /// Shows the sheet over [context]'s navigator ([AppSheet]).
   static Future<void> show(
     BuildContext context, {
     required AccountNotifications notifications,
-    required DemoUpdateLog log,
-    required DemoChatServer server,
-    required String chatId,
-  }) => ExampleSheet.show<void>(
+    required SyncSource$Fake log,
+    required ChatServer$Fake server,
+    required ChatId chatId,
+  }) => AppSheet.show<void>(
     context,
     builder: (_) => NotificationsDebugSheet(
       notifications: notifications,
@@ -71,11 +73,11 @@ class NotificationsDebugSheet extends StatelessWidget {
   );
 
   // The newest message a peer posted to the chat on the server, if any.
-  DemoServerMessage? _newestIncoming() {
+  ChatServerMessage? _newestIncoming() {
     if (!server.isOpen(chatId)) return null;
     final incoming = server
         .history(chatId)
-        .where((message) => message.sender != log.user);
+        .where((message) => message.senderId != log.self.id);
     return incoming.isEmpty ? null : incoming.last;
   }
 
@@ -109,7 +111,7 @@ class NotificationsDebugSheet extends StatelessWidget {
       key: key,
       keyId: NoticePayloadCodec.keyIdOf(key),
     );
-    final chat = CachedChatId(chatId);
+    final chat = chatId;
     final summary = notifications.notifications.board.value.of(chat);
     final notice = MessageNotice(
       chat: chat,

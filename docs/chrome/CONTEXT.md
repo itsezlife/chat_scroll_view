@@ -352,6 +352,18 @@ _Avoid_: Popup menu (alone), a popup route for a glass control
 The card look of a **chrome menu** (`ClassicMenuLook`): a raised card over or beside its control, opening from the corner at the control by the platform's appear motion (the classic reveal on both phones, the context popup where a site names it).
 _Avoid_: Material popup menu, dropdown (alone)
 
+**Confirm box**:
+The modal of the desktop and the web that every way of bringing a file leads to (the dialog, a drop, a paste): previews of what goes as it will go, the send options, a caption, the button that ends it. One per chat at a time; a later file is added to the open one. The box of a message being edited is the same box saying Save (`ConfirmBox`, `ConfirmBoxController` in `attach_sheet`).
+_Avoid_: Send dialog, attach sheet (that is the phones' container), preview popup
+
+**Drop zone**:
+What letting files go at a place means: send as media, as files, add to the open box (`DropZone`, chosen by the `DropZonePolicy` from what is dragged). It is there only during a drag, and has a **drop card** for its look.
+_Avoid_: Drop target (a place that leads to a chat, such as a list row, `DropTargetsPolicy`), drop area
+
+**Drop card**:
+How a **drop zone** looks: a card over the chat with a title and a line that say what it does, lit while the pointer is over it (`DropZoneCard`, `DropZoneStyle`).
+_Avoid_: Drop overlay (that is the layer all cards of a region lie in), drop zone for the look
+
 **Composer editable**:
 The composer's one editable: the package `composer_editable`, a patched copy of the framework's text field kept as a patch series over a baseline of the pinned SDK. It supplies the touch gesture matrix, the handle and magnifier motion and the toolbar fade; a host reaches it only through the composer view.
 _Avoid_: Extended text, a stock text field fallback, a second editable beside it
@@ -359,7 +371,7 @@ _Avoid_: Extended text, a stock text field fallback, a second editable beside it
 ### Wallpaper
 
 **Chat wallpaper**:
-What a chat draws behind its messages: a value of one fill kind (solid, linear, freeform) with an optional pattern over it. Equal values paint equal pixels.
+What a chat draws behind its messages: a value of one fill kind (solid, linear, freeform) with an optional pattern over it, or a wallpaper picture. Equal values paint equal pixels.
 _Avoid_: Background image, chat theme
 
 **Freeform fill**:
@@ -369,6 +381,10 @@ _Avoid_: Mesh gradient, animated gradient
 **Wallpaper pattern**:
 Monochrome artwork named by slug, drawn over a fill with soft light or as a mask onto black. Rasterized once per display and scaled to the window when drawn ([ADR 040](../adr/040-chat-wallpaper.md)).
 _Avoid_: Wallpaper image, overlay
+
+**Wallpaper picture**:
+The user's own picture behind a chat, named by id and drawn cover-fit over its average colour, which stands for it wherever the wallpaper's colours are asked for ([ADR 040](../adr/040-chat-wallpaper.md)). The host has the image.
+_Avoid_: Photo background, custom wallpaper
 
 **Service fill**:
 Service chrome (day headers, system pills) filled with the part of the freeform gradient behind it, shaded, so it moves with the wallpaper.

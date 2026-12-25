@@ -10,14 +10,15 @@ library;
 import 'package:chat_composer/chat_composer.dart' show ComposerView;
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_selection_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_selection_actions.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/test_dependencies.dart';
 
 Future<void> _frames(WidgetTester tester, [int count = 20]) async {
@@ -29,14 +30,16 @@ Future<void> _frames(WidgetTester tester, [int count = 20]) async {
 Future<void> _openChat(WidgetTester tester) async {
   final dependencies = (await tester.runAsync(createTestDependencies))!;
   addTearDown(dependencies.dispose);
-  final keyboard = FakeSoftKeyboard();
+  final keyboard = SoftKeyboardPort$Fake();
   addTearDown(keyboard.dispose);
   await tester.pumpWidget(
     dependencies.inject(
-      ChatDemoApp(
+      App(
         softKeyboard: keyboard,
-        chatDataSourceLoader: () async =>
-            GeneratedChatDataSource(messageCount: 200),
+        chats: ChatRepository$Lab(
+          dependencies.chat,
+          source: () async => GeneratedChatDataSource(messageCount: 200),
+        ),
       ),
     ),
   );
@@ -68,7 +71,7 @@ void main() {
       // A long press selects the message and the selection bar replaces the
       // composer.
       await tester.longPress(
-        find.byType(DemoMessageBubble).last,
+        find.byType(MessageBubble).last,
         warnIfMissed: false,
       );
       await _frames(tester);
@@ -100,7 +103,7 @@ void main() {
       controller.unfocus();
       await tester.pump();
 
-      final bubble = find.byType(DemoMessageBubble).last;
+      final bubble = find.byType(MessageBubble).last;
       await tester.tap(
         bubble,
         buttons: kSecondaryButton,

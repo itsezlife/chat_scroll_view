@@ -1,15 +1,17 @@
-/// The real chat screen as a perf subject: `ChatDemoApp` through
+/// The real chat screen as a perf subject: `App` through
 /// `chatDataSourceLoader`, production bubbles and widgets, on generated
 /// messages (no backend, no network).
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialize_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart';
@@ -32,6 +34,8 @@ final class RealChatHost implements PerfHost {
       // The platform's parts, everything in memory, and the process left as
       // the test binding set it up.
       environment: InitializationEnvironment(
+        // The build's defines, so a suite measures the arm it was built as.
+        config: AppConfig.fromEnvironment(),
         ownsProcess: false,
         cacheDirectory: null,
         glyphCache: () => (cache: null, artVersion: null),
@@ -40,15 +44,17 @@ final class RealChatHost implements PerfHost {
     );
     await tester.pumpWidget(
       dependencies.inject(
-        ChatDemoApp(
+        App(
           softKeyboard: softKeyboard ?? const PlatformSoftKeyboard(),
-          chatDataSourceLoader: () async =>
-              GeneratedChatDataSource(messageCount: history),
+          chats: ChatRepository$Lab(
+            dependencies.chat,
+            source: () async => GeneratedChatDataSource(messageCount: history),
+          ),
         ),
       ),
     );
     final deadline = DateTime.now().add(const Duration(seconds: 30));
-    while (find.byType(DemoMessageBubble).evaluate().isEmpty) {
+    while (find.byType(MessageBubble).evaluate().isEmpty) {
       if (DateTime.now().isAfter(deadline)) {
         fail('chat screen showed no message within 30 s');
       }

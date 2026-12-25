@@ -33,11 +33,18 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 /// it never gives the original of an item that goes out re-encoded. An
 /// item whose job ends its preparation with no file (a reuse of an earlier
 /// upload, a failure, a cancel) answers nothing.
-final class DemoSentFiles implements LocalContentSource {
-  /// The sent files, kept in [store].
-  DemoSentFiles(this._store);
+///
+/// An item no message shows any more (an edit replaced it, or the edit that
+/// brought it came to nothing) takes its file with it ([letGo]).
+final class SentFiles implements LocalContentSource {
+  /// The sent files, kept in [store]. The preparation writes in
+  /// [workDirectory]: only files in it are ever deleted, since an item sent
+  /// as it is goes out as the user's own file.
+  SentFiles(this._store, {Future<String> Function()? workDirectory})
+    : _workDirectory = workDirectory;
 
   final KeyValueStore _store;
+  final Future<String> Function()? _workDirectory;
 
   /// The store namespace the files live under: one value per media key,
   /// the file's path as written (user content: never logged).
@@ -46,11 +53,24 @@ final class DemoSentFiles implements LocalContentSource {
   /// The schema version of a written value.
   static const int version = 1;
 
+  // The store key of an item's thumbnail file: its file's, and this.
+  static const String _thumbnailSuffix = '.thumbnail';
+
   // Learnt in this run; the store holds the rest.
   final Map<MediaKey, String> _$paths = {};
 
+  final Map<MediaKey, String> _$thumbnails = {};
+
   // The items whose preparation runs: a read of one waits here.
   final Map<MediaKey, Completer<void>> _$pending = {};
+
+  // The items seen in a job, and the reads of one not seen yet.
+  final Set<MediaKey> _$seen = {};
+  final Map<MediaKey, Completer<void>> _$expected = {};
+
+  /// How long [whenSent] waits for a job of an item no job had yet: a row can
+  /// ask for its content a moment before the engine tells of its job.
+  static const Duration jobWait = Duration(seconds: 2);
 
   /// Learns each item's sent file from [jobs] (the engine's `watchJobs`)
   /// until the subscription is cancelled.
@@ -62,11 +82,13 @@ final class DemoSentFiles implements LocalContentSource {
     final preparing = <MediaKey>{};
     for (final job in jobs) {
       for (final item in job.items) {
+        _$seen.add(item.key);
         switch (item) {
           case PublishItemSnapshot(
-            sent: PreparedMedia(:final path, bytes: null),
+            sent: PreparedMedia(:final path, bytes: null, :final thumbnailPath),
           ):
             _keep(item.key, path);
+            if (thumbnailPath != null) _keepThumbnail(item.key, thumbnailPath);
           case PublishItemSnapshot(
             state: PublishItemState$Waiting() || PublishItemState$Preparing(),
           ):
@@ -83,6 +105,34 @@ final class DemoSentFiles implements LocalContentSource {
       if (preparing.contains(key)) continue;
       _$pending.remove(key)?.complete();
     }
+    for (final key in [..._$expected.keys]) {
+      if (_$seen.contains(key)) _$expected.remove(key)?.complete();
+    }
+  }
+
+  /// The path of the file [key] went out as, once its preparation is over;
+  /// null when that made none, or when the file is gone.
+  Future<String?> whenSent(MediaKey key) async {
+    final path = await _pathOf(key, expectsJob: true);
+    return path != null && await $isLocalFile(path) ? path : null;
+  }
+
+  Future<String?> _pathOf(MediaKey key, {bool expectsJob = false}) async {
+    while (true) {
+      await _$pending[key]?.future;
+      if (_$paths[key] ?? await _read(key) case final path?) return path;
+      // Its job can have come up during the read.
+      if (_$pending.containsKey(key)) continue;
+      if (!expectsJob || _$seen.contains(key)) return _$paths[key];
+      final expected = _$expected[key] ??= Completer();
+      final timer = Timer(jobWait, () {
+        _$expected.remove(key);
+        if (!expected.isCompleted) expected.complete();
+      });
+      await expected.future;
+      timer.cancel();
+      if (!_$seen.contains(key)) return null;
+    }
   }
 
   void _keep(MediaKey key, String path) {
@@ -91,11 +141,60 @@ final class DemoSentFiles implements LocalContentSource {
     unawaited(_write(key, path));
   }
 
-  Future<void> _write(MediaKey key, String path) async {
+  void _keepThumbnail(MediaKey key, String path) {
+    if (_$thumbnails[key] == path) return;
+    _$thumbnails[key] = path;
+    unawaited(_write(key, path, suffix: _thumbnailSuffix));
+  }
+
+  /// Deletes what the preparation of each of [keys] wrote, and forgets it.
+  Future<void> letGo(Set<MediaKey> keys) async {
+    final directory = await _workDirectory?.call();
+    for (final key in keys) {
+      final files = [
+        _$paths.remove(key) ?? await _stored(key),
+        _$thumbnails.remove(key) ??
+            await _stored(key, suffix: _thumbnailSuffix),
+      ];
+      try {
+        for (final suffix in ['', _thumbnailSuffix]) {
+          await _store.remove(namespace, '${_keyOf(key)}$suffix');
+        }
+        if (directory == null || directory.isEmpty) continue;
+        for (final path in files.nonNulls) {
+          if (path.startsWith('$directory/')) await $deleteLocalFile(path);
+        }
+      } on Object {
+        // The file stays in the work folder, a cache the system may empty.
+      }
+    }
+  }
+
+  /// The paths the item [key] went out as, its thumbnail's among them; none
+  /// for one that has none yet. Fails when they cannot be read: whether there
+  /// are any is then not known.
+  Future<Set<String>> pathsOf(MediaKey key) async => {
+    for (final (known, suffix) in [
+      (_$paths[key], ''),
+      (_$thumbnails[key], _thumbnailSuffix),
+    ])
+      ?known ?? await _named(key, suffix),
+  };
+
+  Future<String?> _named(MediaKey key, String suffix) async =>
+      switch (await _store.read(namespace, '${_keyOf(key)}$suffix')) {
+        null => null,
+        StoredValue(:final value, version: version) => value,
+        StoredValue(:final version) => throw FormatException(
+          'A sent file of version $version',
+        ),
+      };
+
+  Future<void> _write(MediaKey key, String path, {String suffix = ''}) async {
     try {
       await _store.write(
         namespace,
-        _keyOf(key),
+        '${_keyOf(key)}$suffix',
         StoredValue(path, version: version),
       );
     } on Object catch (error, stackTrace) {
@@ -122,8 +221,7 @@ final class DemoSentFiles implements LocalContentSource {
   Future<FetchedContent?> localContentOf(MediaKey key) async {
     final began = DateTime.now();
     final pending = _$pending[key];
-    if (pending != null) await pending.future;
-    final path = _$paths[key] ?? await _read(key);
+    final path = await _pathOf(key);
     final waitedMs = DateTime.now().difference(began).inMilliseconds;
     final present = path != null && await $isLocalFile(path);
     if (path != null || pending != null) {
@@ -141,16 +239,30 @@ final class DemoSentFiles implements LocalContentSource {
     return present ? FetchedContent.file(path) : null;
   }
 
-  Future<String?> _read(MediaKey key) async {
+  /// Where the file [key] was sent as is on the device; null for a key not
+  /// known here, or whose file is gone. Waits for nothing: a list of files
+  /// asks for many at once, and one still being prepared has no file yet.
+  Future<String?> pathOf(MediaKey key) async =>
+      switch (_$paths[key] ?? await _read(key)) {
+        final path? when await $isLocalFile(path) => path,
+        _ => null,
+      };
+
+  Future<String?> _read(MediaKey key) async => switch (await _stored(key)) {
+    final path? => _$paths[key] = path,
+    null => null,
+  };
+
+  Future<String?> _stored(MediaKey key, {String suffix = ''}) async {
     final StoredValue? stored;
     try {
-      stored = await _store.read(namespace, _keyOf(key));
+      stored = await _store.read(namespace, '${_keyOf(key)}$suffix');
     } on Object {
       return null;
     }
     return switch (stored) {
       StoredValue(:final value, version: version) when value.isNotEmpty =>
-        _$paths[key] = value,
+        value,
       _ => null,
     };
   }

@@ -26,6 +26,9 @@ enum CapabilityConsumer {
   /// The outbox: a server refusal of a sent message.
   outbox,
 
+  /// The full screen media viewer.
+  viewer,
+
   /// The reaction controls: a chip, the menu's strip, the reaction picker,
   /// the quick reaction.
   reactions,

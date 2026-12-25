@@ -3,14 +3,17 @@
 /// a caption, on every platform's policy and both sides, every cell is
 /// drawn within the bubble's painted rect.
 ///
-/// **Seam:** `DemoMessageBubble` rows of a mounted `ChatScrollView`, each a
+/// **Seam:** `MessageBubble` rows of a mounted `ChatScrollView`, each a
 /// media message; each cell's rect against the bubble's painted rect.
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
+import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
@@ -23,6 +26,8 @@ import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 import 'package:mpx_core/testing.dart';
+
+import '../../../support/test_l10n.dart';
 
 final class _Source extends ChatDataSource {
   _Source(IChatMessage message) {
@@ -42,7 +47,7 @@ final class _Source extends ChatDataSource {
   }) async => const <IChatMessage>[];
 }
 
-DemoMediaPart _photo(DemoPhoto photo, {MediaItemKind? kind}) =>
+SeedMediaPart _photo(BundledPhoto photo, {MediaItemKind? kind}) =>
     (descriptor: photo.descriptor, kind: kind, spoiler: false);
 
 void main() {
@@ -63,16 +68,22 @@ void main() {
     WidgetTester tester, {
     required MessageMediaPolicy policy,
     required String sender,
-    required DemoMediaMessage message,
+    required SeedMediaMessage message,
     required double width,
   }) async {
-    final media = ChatMediaHost(
-      chatId: 'chat-1',
+    final media = MessageMediaBinding(
+      chatId: const ChatId('chat-1'),
       resolver: FakeLinkPreviewResolver(),
       policy: policy,
     );
     addTearDown(media.dispose);
-    final host = ChatBodyHost(assets: scope, policy: emoji, media: media);
+    final host = MessageBodyContext(
+      documents: BundledDocuments.document,
+      stickerFor: AnimatedEmojiPack.stickerFor,
+      assets: scope,
+      policy: emoji,
+      media: media,
+    );
     final selection = ChatSelectionController(chatId: 'chat-1');
     final controller = ChatScrollController()..jumpTo(0);
     final source = _Source(
@@ -87,9 +98,11 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => ChromeThemeScope(
           palette: const ChromePalette.dark(),
-          child: ChromeStringsScope(strings: demoChromeStrings, child: child!),
+          child: ChromeStringsScope(strings: TestL10n.chrome, child: child!),
         ),
         home: ContentAssetProvider(
           scope: scope,
@@ -102,7 +115,8 @@ void main() {
                 selectionController: selection,
                 messageBuilder: (context, id, message, status, runLayout) =>
                     switch (message) {
-                      final message? => DemoMessageBubble(
+                      final message? => MessageBubble(
+                        isOutgoing: message.sender == 'Hixie',
                         message: message,
                         selection: selection,
                         host: host,
@@ -135,15 +149,16 @@ void main() {
         .first,
   );
 
-  final shapes = <String, List<DemoMediaPart>>{
-    for (final photo in DemoPhotos.all) 'photo ${photo.name}': [_photo(photo)],
-    'album of 2': [for (final p in DemoPhotos.all.take(2)) _photo(p)],
-    'album of 3': [for (final p in DemoPhotos.all.take(3)) _photo(p)],
-    'album of 5': [for (final p in DemoPhotos.all.take(5)) _photo(p)],
-    'album of 8': [for (final p in DemoPhotos.all) _photo(p)],
-    'file': [_photo(DemoPhotos.harbour, kind: MediaItemKind.file)],
+  final shapes = <String, List<SeedMediaPart>>{
+    for (final photo in BundledPhotos.all)
+      'photo ${photo.name}': [_photo(photo)],
+    'album of 2': [for (final p in BundledPhotos.all.take(2)) _photo(p)],
+    'album of 3': [for (final p in BundledPhotos.all.take(3)) _photo(p)],
+    'album of 5': [for (final p in BundledPhotos.all.take(5)) _photo(p)],
+    'album of 8': [for (final p in BundledPhotos.all) _photo(p)],
+    'file': [_photo(BundledPhotos.harbour, kind: MediaItemKind.file)],
     'file stack': [
-      for (final p in DemoPhotos.all.take(3))
+      for (final p in BundledPhotos.all.take(3))
         _photo(p, kind: MediaItemKind.file),
     ],
   };
@@ -165,7 +180,7 @@ void main() {
                 tester,
                 policy: policy,
                 sender: sender,
-                message: DemoMediaMessage(body: body, parts: parts),
+                message: SeedMediaMessage(body: body, parts: parts),
                 width: width,
               );
               final view = find.byType(MessageMediaView);

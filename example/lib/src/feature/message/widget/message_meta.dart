@@ -1,8 +1,11 @@
 import 'dart:math' as math;
 
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_time.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/cached_label.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/widget/delivery_mark_motion.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/delivery_mark_motion.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -16,12 +19,12 @@ import 'package:flutter/rendering.dart';
 /// elements and hashed three text styles for each row a scroll brought in.
 ///
 /// With a [motion] the status glyph moves between statuses as the
-/// platform does (`DemoStatusMotion`): the render object repaints on it, so
+/// platform does (`DeliveryMarkMotion`): the render object repaints on it, so
 /// a frame of motion lays nothing out. At rest it paints exactly what it
 /// paints without one.
-class DemoMessageMeta extends LeafRenderObjectWidget {
-  /// Creates the demo meta row.
-  const DemoMessageMeta({
+class MessageMeta extends LeafRenderObjectWidget {
+  /// Creates the meta row.
+  const MessageMeta({
     required this.createdAt,
     required this.color,
     required this.delivery,
@@ -32,7 +35,7 @@ class DemoMessageMeta extends LeafRenderObjectWidget {
   });
 
   /// The status motion the glyph follows; null paints the status at rest.
-  final DemoStatusMotion? motion;
+  final DeliveryMarkMotion? motion;
 
   /// Timestamp for the time label.
   final DateTime createdAt;
@@ -45,21 +48,13 @@ class DemoMessageMeta extends LeafRenderObjectWidget {
   /// message shows no glyph here: the error badge beside the time is its.
   /// The user's own message keeps the glyph's height whatever the status.
   /// The status is also spoken after the time.
-  final DemoDelivery? delivery;
+  final DeliveryGlyph? delivery;
 
   /// When true, show the edited label (subject to [editedOpacity]).
   final bool edited;
 
   /// Opacity of the “edited” prefix (0→1 during edited-enter).
   final double editedOpacity;
-
-  /// `HH:mm` of [dt] in local time.
-  static String formatTime(DateTime dt) {
-    final local = dt.toLocal();
-    final h = local.hour.toString().padLeft(2, '0');
-    final m = local.minute.toString().padLeft(2, '0');
-    return '$h:$m';
-  }
 
   static const double _editedGap = 4;
 
@@ -96,13 +91,13 @@ class DemoMessageMeta extends LeafRenderObjectWidget {
   static Size sizeOf(
     BuildContext context, {
     required DateTime createdAt,
-    required DemoDelivery? delivery,
+    required DeliveryGlyph? delivery,
     required bool edited,
-  }) => DemoMessageMeta(
+  }) => MessageMeta(
     createdAt: createdAt,
-    // The colour picks no metric; white is the pill's, so the labels are
-    // the ones the pill's meta caches.
-    color: const Color(0xFFFFFFFF),
+    // The colour picks no metric; the pill's makes the labels the ones the
+    // pill's meta caches.
+    color: MessageTokensScope.of(context).media.foreground,
     delivery: delivery,
     edited: edited,
   )._labels(context).size;
@@ -110,9 +105,9 @@ class DemoMessageMeta extends LeafRenderObjectWidget {
   /// Whether a meta of [delivery] shows a status glyph after its time: the
   /// user's own message on its way, sent or read. A failed one's badge is
   /// beside the meta, not in it.
-  static bool showsStatus(DemoDelivery? delivery) => switch (delivery) {
-    DemoDelivery.sending || DemoDelivery.sent || DemoDelivery.read => true,
-    DemoDelivery.notSent || null => false,
+  static bool showsStatus(DeliveryGlyph? delivery) => switch (delivery) {
+    DeliveryGlyph.sending || DeliveryGlyph.sent || DeliveryGlyph.read => true,
+    DeliveryGlyph.notSent || null => false,
   };
 
   _MetaLabels _labels(BuildContext context) {
@@ -144,17 +139,17 @@ class DemoMessageMeta extends LeafRenderObjectWidget {
     );
     // Every glyph a status shows, so a motion can paint the one it leaves.
     final glyphs = delivery == null
-        ? const <DemoDelivery, TextPainter>{}
+        ? const <DeliveryGlyph, TextPainter>{}
         : {
-            DemoDelivery.sending: glyph(Icons.schedule),
-            DemoDelivery.sent: glyph(Icons.done),
-            DemoDelivery.read: glyph(Icons.done_all),
+            DeliveryGlyph.sending: glyph(Icons.schedule),
+            DeliveryGlyph.sent: glyph(Icons.done),
+            DeliveryGlyph.read: glyph(Icons.done_all),
           };
     return _MetaLabels(
       direction: direction,
-      time: label(formatTime(createdAt)),
-      edited: edited ? label('edited') : null,
-      status: delivery?.label,
+      time: label(MessageTime.clock(createdAt)),
+      edited: edited ? label(context.l10n.messageEdited) : null,
+      status: delivery?.label(context.l10n),
       delivery: delivery,
       glyphs: glyphs,
       color: color,
@@ -162,7 +157,7 @@ class DemoMessageMeta extends LeafRenderObjectWidget {
   }
 
   @override
-  RenderBox createRenderObject(BuildContext context) => _RenderDemoMessageMeta(
+  RenderBox createRenderObject(BuildContext context) => _RenderMessageMeta(
     labels: _labels(context),
     editedOpacity: editedOpacity,
     motion: motion,
@@ -173,7 +168,7 @@ class DemoMessageMeta extends LeafRenderObjectWidget {
     BuildContext context,
     // The render object is this widget's own: private with its labels.
     // ignore: library_private_types_in_public_api
-    covariant _RenderDemoMessageMeta renderObject,
+    covariant _RenderMessageMeta renderObject,
   ) {
     renderObject
       ..labels = _labels(context)
@@ -193,10 +188,10 @@ class DemoMessageMeta extends LeafRenderObjectWidget {
 /// keeps the meta's layout box where the bubble puts it, so the bubble's
 /// size does not change, and draws (and hits) the meta moved by the
 /// difference, measured from the meta's own baseline.
-class DemoMetaOnBodyLine extends SingleChildRenderObjectWidget {
+class MetaOnBodyLine extends SingleChildRenderObjectWidget {
   /// [child], a meta, set on the last line of a body laid out in
   /// [bodyStyle] under [bodyScaler].
-  const DemoMetaOnBodyLine({
+  const MetaOnBodyLine({
     required this.bodyStyle,
     required this.bodyScaler,
     required Widget super.child,
@@ -229,14 +224,6 @@ class DemoMetaOnBodyLine extends SingleChildRenderObjectWidget {
     required TextScaler bodyScaler,
   }) => _measuresOf(context, bodyStyle, bodyScaler).timeBelowBodyBaseline;
 
-  /// How far below its last baseline a body line in [bodyStyle] ends under
-  /// [bodyScaler], with the style's line height.
-  static double bodyLineBelowBaseline(
-    BuildContext context, {
-    required TextStyle bodyStyle,
-    required TextScaler bodyScaler,
-  }) => _measuresOf(context, bodyStyle, bodyScaler).bodyLineBelowBaseline;
-
   static _OnBodyLineMeasures _measuresOf(
     BuildContext context,
     TextStyle bodyStyle,
@@ -255,7 +242,7 @@ class DemoMetaOnBodyLine extends SingleChildRenderObjectWidget {
       timeBelowBodyBaseline:
           lineBottomDrop +
           _descent(bodyStyle, bodyStyle.fontSize ?? 14, bodyScaler) -
-          _descent(time, DemoMessageMeta.fontSize, timeScaler),
+          _descent(time, MessageMeta.fontSize, timeScaler),
     );
   }
 
@@ -313,7 +300,7 @@ typedef _OnBodyLineMeasures = ({
   double timeBelowBodyBaseline,
 });
 
-/// Render object of [DemoMetaOnBodyLine]: lays out as its child, draws it
+/// Render object of [MetaOnBodyLine]: lays out as its child, draws it
 /// [_drop] lower.
 class _RenderMetaOnBodyLine extends RenderProxyBox {
   _RenderMetaOnBodyLine({
@@ -404,10 +391,10 @@ class _MetaLabels {
   final String? status;
 
   /// The status shown; null for another's message.
-  final DemoDelivery? delivery;
+  final DeliveryGlyph? delivery;
 
   /// The glyph of each status, for the user's own message.
-  final Map<DemoDelivery, TextPainter> glyphs;
+  final Map<DeliveryGlyph, TextPainter> glyphs;
 
   /// The glyph at rest: none for a failed message (its badge is beside).
   TextPainter? get ticks => glyphs[delivery];
@@ -422,12 +409,12 @@ class _MetaLabels {
   Size get size {
     var width = time.width;
     if (edited case final edited?) {
-      width += edited.width + DemoMessageMeta._editedGap;
+      width += edited.width + MessageMeta._editedGap;
     }
-    if (ticks != null) width += DemoMessageMeta.statusWidth;
+    if (ticks != null) width += MessageMeta.statusWidth;
     final height = math.max(
       math.max(time.height, edited?.height ?? 0),
-      delivery == null ? 0.0 : DemoMessageMeta.statusSize,
+      delivery == null ? 0.0 : MessageMeta.statusSize,
     );
     return Size(width, height);
   }
@@ -439,24 +426,24 @@ class _MetaLabels {
       status == other.status &&
       delivery == other.delivery &&
       color == other.color &&
-      DemoDelivery.values.every(
+      DeliveryGlyph.values.every(
         (status) => identical(glyphs[status], other.glyphs[status]),
       );
 }
 
-/// Render object of [DemoMessageMeta]: the labels in a row, each centred on
+/// Render object of [MessageMeta]: the labels in a row, each centred on
 /// its height, ticks in a square box.
-class _RenderDemoMessageMeta extends RenderBox {
-  _RenderDemoMessageMeta({
+class _RenderMessageMeta extends RenderBox {
+  _RenderMessageMeta({
     required _MetaLabels labels,
     required double editedOpacity,
-    DemoStatusMotion? motion,
+    DeliveryMarkMotion? motion,
   }) : _labels = labels,
        _editedOpacity = editedOpacity.clamp(0.0, 1.0),
        _motion = motion;
 
-  DemoStatusMotion? _motion;
-  set motion(DemoStatusMotion? value) {
+  DeliveryMarkMotion? _motion;
+  set motion(DeliveryMarkMotion? value) {
     if (identical(value, _motion)) return;
     if (attached) _motion?.removeListener(markNeedsPaint);
     _motion = value;
@@ -525,15 +512,15 @@ class _RenderDemoMessageMeta extends RenderBox {
     var x = 0.0;
     if (_labels.edited case final edited?) {
       _editedX = x;
-      x += edited.width + DemoMessageMeta._editedGap;
+      x += edited.width + MessageMeta._editedGap;
     }
     _timeX = x;
-    x += _labels.time.width + DemoMessageMeta.statusGap;
+    x += _labels.time.width + MessageMeta.statusGap;
     _ticksX = x;
   }
 
   // The time's baseline, so a row can line a mark up on the time's digits
-  // (`DemoMessageMeta.lineMiddleAboveBaseline`).
+  // (`MessageMeta.lineMiddleAboveBaseline`).
   @override
   double? computeDistanceToActualBaseline(TextBaseline baseline) {
     final time = _labels.time;
@@ -594,7 +581,7 @@ class _RenderDemoMessageMeta extends RenderBox {
     }
     label(context.canvas, offset, _labels.time, _timeX);
     if (_labels.delivery != null) {
-      const box = DemoMessageMeta.statusSize;
+      const box = MessageMeta.statusSize;
       _paintStatus(
         context.canvas,
         offset +
@@ -619,8 +606,8 @@ class _RenderDemoMessageMeta extends RenderBox {
     final glyphs = _labels.glyphs;
     final motion = _motion;
     switch (motion?.transition) {
-      case DemoStatusTransition(
-        kind: DemoStatusMotionKind.crossFade,
+      case DeliveryMarkTransition(
+        kind: DeliveryMarkMotionKind.crossFade,
         :final from,
         :final to,
         :final progress,
@@ -641,12 +628,12 @@ class _RenderDemoMessageMeta extends RenderBox {
           scale: scaleFrom + (1 - scaleFrom) * t,
           opacity: t,
         );
-      case DemoStatusTransition(
-        kind: DemoStatusMotionKind.checkSlide,
+      case DeliveryMarkTransition(
+        kind: DeliveryMarkMotionKind.checkSlide,
         :final progress,
       ):
         final t = Curves.ease.transform(progress);
-        final check = glyphs[DemoDelivery.sent];
+        final check = glyphs[DeliveryGlyph.sent];
         final size = check?.height ?? 0;
         // The single check moves aside; the second is at its place at once.
         _paintGlyph(
@@ -659,8 +646,8 @@ class _RenderDemoMessageMeta extends RenderBox {
           check,
           center.translate(_frontCheckShift * size, 0),
         );
-      case DemoStatusTransition(
-        kind: DemoStatusMotionKind.checkPop,
+      case DeliveryMarkTransition(
+        kind: DeliveryMarkMotionKind.checkPop,
         :final to,
         :final progress,
       ):
@@ -674,7 +661,7 @@ class _RenderDemoMessageMeta extends RenderBox {
       case null:
         if (motion != null &&
             motion.turning &&
-            _labels.delivery == DemoDelivery.sending) {
+            _labels.delivery == DeliveryGlyph.sending) {
           _paintTurningClock(canvas, center, motion);
         } else {
           _paintGlyph(canvas, _labels.ticks, center);
@@ -722,9 +709,9 @@ class _RenderDemoMessageMeta extends RenderBox {
   void _paintTurningClock(
     Canvas canvas,
     Offset center,
-    DemoStatusMotion motion,
+    DeliveryMarkMotion motion,
   ) {
-    const radius = (DemoMessageMeta.statusSize - 2) * 0.4;
+    const radius = (MessageMeta.statusSize - 2) * 0.4;
     final stroke = Paint()
       ..color = _labels.color
       ..style = PaintingStyle.stroke
@@ -753,9 +740,10 @@ class _RenderDemoMessageMeta extends RenderBox {
   void describeSemanticsConfiguration(SemanticsConfiguration config) {
     super.describeSemanticsConfiguration(config);
     final time = _labels.time.plainText;
-    final shown = _labels.edited != null && _editedOpacity > 0
-        ? 'edited $time'
-        : time;
+    final shown = switch (_labels.edited) {
+      final edited? when _editedOpacity > 0 => '${edited.plainText} $time',
+      _ => time,
+    };
     config
       ..label = switch (_labels.status) {
         final status? => '$shown, $status',

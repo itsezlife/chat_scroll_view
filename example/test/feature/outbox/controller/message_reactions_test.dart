@@ -3,19 +3,25 @@
 /// refuses it; a burst is sent once, as its last set; a peer's reaction
 /// reaches the open chat through account sync.
 ///
-/// **Seam:** `DemoOutboxChat.reactions` of a generated chat, over
-/// `FakeOutboxTransfers`, one `DemoChatServer` and, where a peer reacts,
+/// **Seam:** `OutboxChat.reactions` of a generated chat, over
+/// `FakeOutboxTransfers`, one `ChatServer$Fake` and, where a peer reacts,
 /// `AccountSync` over the demo's update log.
 library;
 
 import 'package:chat_capabilities/chat_capabilities.dart';
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/model/message_edit.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart' as foundation;
@@ -23,32 +29,30 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:listen/listen.dart' as listen;
 import 'package:mpx_transfer/mpx_transfer.dart';
 
-const _chat = 'c1';
+import '../../../support/test_outbox.dart';
+
+const _chat = ChatId('c1');
 const _history = 20;
 const _message = 5;
 const _thumb = Reaction.emoji('👍');
 const _heart = Reaction.emoji('❤️');
-const _peer = UserId(DemoSyncChat.firstPeer);
+const _peer = UserId(SyncChatSeed.firstPeer);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late FakeOutboxTransfers transfers;
-  late DemoChatServer server;
+  late ChatServer$Fake server;
   late foundation.ValueNotifier<bool> cut;
 
   setUp(() {
     transfers = FakeOutboxTransfers();
-    server = DemoChatServer(peerDelay: Duration.zero);
+    server = ChatServer$Fake(peerDelay: Duration.zero);
     cut = foundation.ValueNotifier(false);
   });
 
-  DemoOutbox outboxOver() => DemoOutbox(
-    transfers: transfers,
-    server: server,
-    networkCut: cut,
-    editLatency: Duration.zero,
-  );
+  AppOutbox outboxOver() =>
+      TestOutbox.over(transfers, server: server, networkCut: cut);
 
   Iterable<PublishJobSnapshot> jobs() =>
       transfers.jobs.where((job) => job.publisher == ChatActions.publisherId);
@@ -61,13 +65,13 @@ void main() {
     }
   }
 
-  Map<Reaction, int> countsAt(DemoOutboxChat chat, [int id = _message]) => {
+  Map<Reaction, int> countsAt(OutboxChat chat, [int id = _message]) => {
     for (final ReactionCount(:reaction, :count)
         in chat.reactions.effectiveAt(id).counts)
       reaction: count,
   };
 
-  List<Reaction> ownAt(DemoOutboxChat chat) =>
+  List<Reaction> ownAt(OutboxChat chat) =>
       chat.reactions.effectiveAt(_message).own;
 
   // The shipped rows in the source, as the viewport's fetch leaves them.
@@ -80,8 +84,8 @@ void main() {
   }
 
   group('without account sync', () {
-    late DemoOutbox demo;
-    late DemoOutboxChat chat;
+    late AppOutbox demo;
+    late OutboxChat chat;
     final denied = <DenialReason>[];
 
     Future<void> open({
@@ -90,13 +94,12 @@ void main() {
       denied.clear();
       demo = outboxOver();
       chat = demo.chat(_chat);
-      await chat.attach(
-        await loaded(),
-        capabilities: listen.ValueNotifier(
-          ChatCapabilities(reactions: reactions),
-        ),
-        onDenied: (_, reason) => denied.add(reason),
-      );
+      chat.bind(await loaded())
+        ..followCapabilities(
+          listen.ValueNotifier(ChatCapabilities(reactions: reactions)),
+        )
+        ..addDeniedListener((_, reason) => denied.add(reason));
+      await chat.restore();
     }
 
     test('a choice shows at once and stays once the server took it', () async {
@@ -167,7 +170,7 @@ void main() {
         'why', () async {
       await open();
       addTearDown(demo.dispose);
-      server.script(_chat, DemoServerScript.rejectReaction);
+      server.script(_chat, ChatServerScript.rejectReaction);
 
       chat.reactions.react(_message, _heart, ReactionTrigger.pick);
       expect(countsAt(chat), {_heart: 1});
@@ -234,24 +237,24 @@ void main() {
       chat.reactions.react(_message, _heart, ReactionTrigger.pick);
       await pumpEventQueue();
 
-      chat.edit(_message, 'another text');
+      chat.binding.edit(_message, const MessageEdit(body: 'another text'));
       await pumpEventQueue();
       expect(countsAt(chat), {_heart: 1});
     });
   });
 
   group('with account sync', () {
-    late DemoOutbox demo;
-    late DemoOutboxChat chat;
-    late DemoUpdateLog log;
+    late AppOutbox demo;
+    late OutboxChat chat;
+    late SyncSource$Fake log;
     late AccountSync sync;
 
     setUp(() async {
       demo = outboxOver();
-      log = await DemoUpdateLog.load(
+      log = await SyncSource$Fake.load(
         server: server,
         chats: [
-          DemoSyncChat(
+          SyncChatSeed(
             id: _chat,
             title: _chat,
             kind: ChatKind.group,
@@ -259,21 +262,20 @@ void main() {
             date: DateTime.utc(2026),
           ),
         ],
-        user: demo.sender,
         latency: Duration.zero,
+        self: AccountSession$Fake.me,
+        describe: BundledPacks.describe,
       );
       sync = AccountSync(
         source: log,
-        log: log,
         store: FakeSyncStore(),
         outbox: demo.outbox,
-        awayDelay: Duration.zero,
-        awayPace: Duration.zero,
       );
       demo.followSync(sync.engine, sync.receipts);
       sync.start();
       chat = demo.chat(_chat);
-      await chat.attach(await loaded());
+      chat.bind(await loaded());
+      await chat.restore();
       await pumpEventQueue();
     });
 
@@ -288,7 +290,7 @@ void main() {
       await pumpEventQueue();
       expect(countsAt(chat), {_heart: 1});
 
-      const other = UserId(DemoSyncChat.firstPeer + 1);
+      const other = UserId(SyncChatSeed.firstPeer + 1);
       log.peerReacts(_chat, _message, peer: other, reactions: const [_heart]);
       await pumpEventQueue();
       expect(countsAt(chat), {_heart: 2});
@@ -306,10 +308,12 @@ void main() {
 
     test('a shipped message read after the reaction shows it', () async {
       final source = GeneratedChatDataSource(messageCount: _history);
-      final late = demo.chat('late');
-      server.open('late', nextId: _history);
-      server.react('late', 2, user: _peer, reactions: const [_heart]);
-      await late.attach(source);
+      const lateChat = ChatId('late');
+      final late = demo.chat(lateChat);
+      server.open(lateChat, nextId: _history);
+      server.react(lateChat, 2, user: _peer, reactions: const [_heart]);
+      late.bind(source);
+      await late.restore();
       expect(countsAt(late, 2), isEmpty);
 
       source.upsertMessages(
@@ -326,7 +330,7 @@ void main() {
       await pumpEventQueue();
       log.peerReacts(
         _chat,
-        chat.serverIdOf(_history),
+        chat.binding.serverIdOf(_history),
         peer: _peer,
         reactions: const [_heart],
         toUser: true,

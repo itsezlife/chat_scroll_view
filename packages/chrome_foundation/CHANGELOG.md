@@ -6,6 +6,82 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (the attach overflow menu)
+
+- Stock icon ids `preview`, `openExternal`, `ungroup` and `highQuality` (the
+  Lucide glyphs `eye`, `external-link`, `ungroup`, `image-up`); the bundled
+  font is subset again with them.
+- `AttachStrings.showPreview` (required).
+- `ChromeMenuStyle.detailDrop`: how far a row's detail stands below its label.
+- `ChromePillButton.scale`: how the button shrinks under a press.
+
+### Added (the failed library read)
+
+- `AttachStrings.libraryFailed` and `libraryRetry` (required): the words and
+  the button of a photo library that could not be read.
+
+### Added (media and paging icons)
+
+- Stock icon ids `camera`, `video`, `audio`, `file`, `spoiler`, `next` and
+  `previous`, painted by the Lucide glyphs `camera`, `film`, `music`,
+  `file`, `sparkles`, `chevron-right` and `chevron-left`. The bundled font
+  is subset again with them, the stroke glyphs and font icons regenerated,
+  and the licence notice lists the ones from Feather.
+
+### Added (attach file browser)
+
+- `AttachStrings.files` (required): `AttachFilesStrings`, the words of the
+  attach sheet's file browser and the units of a file's size. A host's
+  `AttachStrings` must now supply them, `pickedElsewhere`,
+  `searchFailedTitle` and `searchFailedText` among them.
+- `AttachTokens.files` (required): `AttachFilesTokens`, its cards, root discs
+  and file badges; `fromPalette` derives them.
+
+### Fixed
+
+- A page that hears its own shortcuts hears them again once a route, box, sheet,
+  menu or peek over it closes: `SurfaceKeyboard` lets go of a field or a button
+  and leaves a scope its focus (`SurfaceKeyboard.letGo`), a menu gives it back.
+
+### Added (the send box)
+
+- `ChromeIconId.timer` and `hide` (an eye crossed out), with Lucide's glyphs.
+- `ChromeIconPainter.draw`: an icon on a canvas, for a painter that has no widget
+  to put.
+- `ChromeBoxLayer` takes a `transition`, a `barrierCurve` and a
+  `reverseTransitionDuration`.
+- `AttachStrings.box` (required): `AttachBoxStrings`, the words of the confirm
+  box's own controls: one document, rename, a file's caption, the edit hint,
+  several files brought to an edit.
+- `ChromeGlyphTiming.pictureAction`: an action's glyph over a small picture
+  under the pointer.
+
+### Changed (drop cards)
+
+- `AttachStrings.drop` (required): `AttachDropStrings`, the titles and second
+  lines of the cards files are dropped on, by what is dragged. It replaces
+  `dropAsFiles`, `dropAsMedia` and `dropAdd`.
+- `AttachTokens.dropCard`, `dropText`, `dropTextTarget` and `dropShadow`
+  (required; `fromPalette` maps them).
+- `ChatListTokens.dropTarget`: the row files are dragged over; `pressed` by
+  default.
+
+### Added (replacing media)
+
+- `AttachStrings.replacePhoto`, `replaceVideo`, `replaceFile` and `replaceGif`
+  (required): the confirm box's titles while it replaces a sent item.
+
+### Fixed (box layer)
+
+- A box of a `ChromeBoxLayer` that makes room for the keyboard itself (the
+  pack box) was lifted by it twice. The layer makes the room, and its boxes
+  read no keyboard in their `MediaQuery`.
+
+### Added (photo editor)
+
+- `AttachStrings.libraryEdited` (required): what a screen reader adds to an
+  edited photo.
+
 ### Fixed (a box over a raised keyboard)
 
 - `ChromeBoxLayer` makes room for the keyboard once: its boxes read no keyboard inset. A box with a `ChromeSheetRoot` (the pack box) rose twice as high.

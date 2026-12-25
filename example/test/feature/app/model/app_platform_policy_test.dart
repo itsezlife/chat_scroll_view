@@ -4,8 +4,11 @@
 /// **Seam:** [AppPlatformPolicy] directly; pure.
 library;
 
+import 'package:chat_capabilities/chat_capabilities.dart'
+    show MessageEditPolicy;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_look.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_chrome.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/foundation.dart';
@@ -13,6 +16,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:panel_shell/panel_shell.dart';
 
 void main() {
+  test('each platform edits sent messages by its own preset', () {
+    expect(
+      [
+        const AppPlatformPolicy.android().messageEditPolicy,
+        const AppPlatformPolicy.iOS().messageEditPolicy,
+        const AppPlatformPolicy.desktop().messageEditPolicy,
+        const AppPlatformPolicy.web().messageEditPolicy,
+      ],
+      [
+        MessageEditPolicy.android,
+        MessageEditPolicy.ios,
+        MessageEditPolicy.desktop,
+        MessageEditPolicy.web,
+      ],
+    );
+  });
+
   group('the family', () {
     test('is mobile on Android and iOS, a desktop on every other system', () {
       expect(
@@ -127,14 +147,12 @@ void main() {
     test('an iPhone\'s sheet takes the Android chrome', () {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      expect(
-        MessageMenuChrome.isAndroidSheet(ChatMessageMenuPresentation.sheet),
-        isTrue,
+      final chrome = MessageMenuChrome(
+        look: AppPlatformPolicy.current().messageMenuLook,
+        presentation: ChatMessageMenuPresentation.sheet,
       );
-      expect(
-        MessageMenuChrome.itemBuilderFor(ChatMessageMenuPresentation.sheet),
-        isNotNull,
-      );
+      expect(chrome.isAndroidSheet, isTrue);
+      expect(chrome.itemBuilder, isNotNull);
     });
 
     const touch = ChatSelectionPolicy.mobile();

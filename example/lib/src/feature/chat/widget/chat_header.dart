@@ -1,52 +1,25 @@
 import 'dart:async';
 import 'dart:ui' show lerpDouble;
 
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
+import 'package:chat_scroll_view_example/src/common/theme/glass_header_metrics.dart';
 import 'package:chat_scroll_view_example/src/common/widget/glass_header.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_header_commands.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_header_action.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/cap_hit_shake.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header_motion.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/selection_cap_haptic.dart';
-import 'package:chat_ui/chat_ui.dart' show ChatAvatar, ConnectionStatusLine;
+import 'package:chat_ui/chat_ui.dart'
+    show
+        ChatAvatar,
+        ChatHeaderController,
+        ChatHeaderMode,
+        ChatHeaderState,
+        ConnectionStatusLine;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart' show ConnectionStatus;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
-
-/// One button of the header's end pill.
-@immutable
-final class ChatHeaderAction {
-  /// A button named [label] showing [icon] that runs [onPressed].
-  const ChatHeaderAction({
-    required this.id,
-    required this.label,
-    required this.icon,
-    required this.onPressed,
-  });
-
-  /// Which action it is: a key for its button ([ChatHeader.actionKey]) and
-  /// what an action that comes or goes is followed by.
-  final String id;
-
-  /// What the button is called to assistive technology.
-  final String label;
-
-  /// The glyph.
-  final Widget icon;
-
-  /// What the button does.
-  final VoidCallback onPressed;
-}
-
-/// What the header shows: the chat, the search or the message selection.
-enum ChatHeaderMode {
-  /// The chat's back, avatar and title, search and more options.
-  chat,
-
-  /// The search field across the bar, after the back.
-  search,
-
-  /// An X, the count of selected messages and the actions on them.
-  selection,
-}
 
 /// The chat's header: three floating glass pills over the top of the chat,
 /// back, the middle one and the end one, in each of its modes
@@ -59,39 +32,35 @@ enum ChatHeaderMode {
 ///   end. The more-options button opens
 ///   [menu] growing out of the end pill ([ChromeMenuAnchor]), on a tap or a
 ///   held press that then slides over the rows.
-/// - **Search** ([searchOpen]): the title fades to 0.95 of its size as the
+/// - **Search**: the title fades to 0.95 of its size as the
 ///   middle pill stretches over the end pill's room as it narrows away;
 ///   [searchField] fades in over the middle pill.
-/// - **Selection** ([selectionCount] above 0): the back arrow turns into an
-///   X, the title fades out as the count fades in over the middle pill, and the end pill takes [selectionActions], rising into place,
-///   its width following them. An action that comes or goes with the
+/// - **Selection**: the back arrow turns into an X, the title fades out as
+///   the count fades in over the middle pill, and the end pill takes the
+///   selection's actions, rising into place, its width following them. An action that comes or goes with the
 ///   selection fades, and the others move over it. Leaving, the count and
 ///   the actions stay as they were while they fade.
 ///
-/// The back button calls [onBack] in every mode: the host decides what a
+/// [controller] says which mode shows; the header moves between them.
+///
+/// The back button calls [ChatHeaderCommands.back] in every mode: the host decides what a
 /// back from the header does (ends the selection, ends the search, leaves).
 /// A burst of taps on it acts once, and a back that left the page keeps it
-/// shut ([HeaderTapGuard]).
+/// shut ([ChatHeaderController.back]).
 class ChatHeader extends StatefulWidget {
   /// The header of the chat [title].
   const ChatHeader({
+    required ChatHeaderController<ChatHeaderAction> this.controller,
     required this.title,
     required this.status,
     required this.chat,
-    this.avatarVersion,
     this.subtitle,
-    this.subtitleBuilder,
-    this.onBack,
+    this.subtitleLine,
+    this.commands,
     this.backInChat = true,
-    this.onSearch,
-    this.searchOpen = false,
     this.searchField,
     this.menu = const [],
-    this.onMenuOpenChanged,
-    this.selectionCount = 0,
-    this.selectionActions = const [],
     this.selectionCapHits,
-    this.onTitleTap,
     this.underStatusBar = true,
     super.key,
   }) : preview = false;
@@ -104,21 +73,15 @@ class ChatHeader extends StatefulWidget {
     required this.title,
     required this.status,
     required this.chat,
-    this.avatarVersion,
     this.subtitle,
-    this.subtitleBuilder,
+    this.subtitleLine,
     super.key,
   }) : preview = true,
-       onTitleTap = null,
-       onBack = null,
+       controller = null,
+       commands = null,
        backInChat = false,
-       onSearch = null,
-       searchOpen = false,
        searchField = null,
        menu = const [],
-       onMenuOpenChanged = null,
-       selectionCount = 0,
-       selectionActions = const [],
        selectionCapHits = null,
        underStatusBar = false;
 
@@ -157,6 +120,10 @@ class ChatHeader extends StatefulWidget {
   static ValueKey<String> actionKey(String id) =>
       ValueKey<String>('chat-header-action-$id');
 
+  /// The mode, the selection shown and the guard on the back; null in a
+  /// preview, which only shows the chat.
+  final ChatHeaderController<ChatHeaderAction>? controller;
+
   /// The chat's name.
   final String title;
 
@@ -164,9 +131,10 @@ class ChatHeader extends StatefulWidget {
   /// null for none.
   final String? subtitle;
 
-  /// The whole subtitle line in the header's [TextStyle], the connection
-  /// status included (a presence line); over [subtitle] when given.
-  final Widget Function(TextStyle style)? subtitleBuilder;
+  /// The whole subtitle line, the connection status included (a presence
+  /// line), under the header's text style ([DefaultTextStyle]); over
+  /// [subtitle] when given.
+  final Widget? subtitleLine;
 
   /// The connection status shown (after the platform's grace).
   final ValueListenable<ConnectionStatus> status;
@@ -177,43 +145,22 @@ class ChatHeader extends StatefulWidget {
   /// chat (`ChatIdentityScope`).
   final String chat;
 
-  /// Changes whenever the chat's picture changes; null when it has none.
-  final int? avatarVersion;
-
-  /// The header's back, in every mode; completes with whether it left the
-  /// page. No back button when null.
-  final Future<bool> Function()? onBack;
+  /// What the header's buttons do; no back and no search button when null.
+  final ChatHeaderCommands? commands;
 
   /// Whether the back button shows in the chat mode (a pushed chat); the
   /// search and the selection always show theirs.
   final bool backInChat;
 
-  /// Opens the search; no search button when null.
-  final VoidCallback? onSearch;
-
-  /// Whether the search is open.
-  final bool searchOpen;
-
-  /// The search field, shown while [searchOpen].
+  /// The search field, shown while the search is open; no search button when
+  /// null.
   final Widget? searchField;
 
   /// The rows of the more-options menu; no button when empty.
   final List<ChromeMenuEntry> menu;
 
-  /// Called as the more-options menu opens (true) and once it has gone.
-  final ValueChanged<bool>? onMenuOpenChanged;
-
-  /// How many messages are selected; 0 outside the selection.
-  final int selectionCount;
-
-  /// The actions on the selected messages, in order.
-  final List<ChatHeaderAction> selectionActions;
-
   /// Each tick is a selection that could not grow: the count shakes.
   final ValueListenable<int>? selectionCapHits;
-
-  /// A tap on the avatar and the title in the chat mode; none when null.
-  final VoidCallback? onTitleTap;
 
   /// Whether the bar sits under the status bar (its top inset added).
   final bool underStatusBar;
@@ -221,42 +168,33 @@ class ChatHeader extends StatefulWidget {
   /// Whether it is a preview's header ([ChatHeader.preview]).
   final bool preview;
 
-  /// The mode of a header with these values: the selection over the search
-  /// over the chat.
-  ChatHeaderMode get mode => switch ((selectionCount > 0, searchOpen)) {
-    (true, _) => ChatHeaderMode.selection,
-    (false, true) => ChatHeaderMode.search,
-    (false, false) => ChatHeaderMode.chat,
-  };
-
   @override
   State<ChatHeader> createState() => _ChatHeaderState();
 }
 
 class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
-  final HeaderTapGuard _guard = HeaderTapGuard();
-  late final AnimationController _$search = _controller(widget.searchOpen);
-  late final AnimationController _$field = _controller(widget.searchOpen);
-  late final AnimationController _$selection = _controller(_selecting);
+  late final AnimationController _$search = _controller(_state.searchOpen);
+  late final AnimationController _$field = _controller(_state.searchOpen);
+  late final AnimationController _$selection = _controller(_state.selecting);
   late final AnimationController _$rise = _controller(true);
   late final AnimationController _$end = _controller(true);
   late double _endFrom = _endTarget;
   late double _endTo = _endFrom;
 
-  // The count and the actions shown: frozen while the selection fades out.
-  late int _count = widget.selectionCount;
-  late List<ChatHeaderAction> _actions = widget.selectionActions;
-  // A new row of actions for each selection, so the first ones rise in
-  // together rather than one by one.
-  int _selectionRun = 0;
+  ChatHeaderState<ChatHeaderAction> get _state => _stateOf(widget);
 
-  bool get _selecting => widget.selectionCount > 0;
+  static ChatHeaderState<ChatHeaderAction> _stateOf(ChatHeader header) =>
+      header.controller?.value ?? const ChatHeaderState();
 
   AnimationController _controller(bool on) =>
       AnimationController(vsync: this, value: on ? 1 : 0);
 
+  // What the search button calls; null without one.
+  ChatHeaderCommands? get _searches =>
+      widget.searchField == null ? null : widget.commands;
+
   int get _chatActionCount =>
-      (widget.onSearch == null ? 0 : 1) + (widget.menu.isEmpty ? 0 : 1);
+      (_searches == null ? 0 : 1) + (widget.menu.isEmpty ? 0 : 1);
 
   static double _pillWidthOf(int buttons) => switch (buttons) {
     0 => 0,
@@ -266,10 +204,10 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
           (GlassHeaderMetrics.pillHeight - GlassHeaderMetrics.actionExtent),
   };
 
-  double get _endTarget => switch (widget.mode) {
+  double get _endTarget => switch (_state.mode) {
     ChatHeaderMode.chat => _pillWidthOf(_chatActionCount),
     ChatHeaderMode.search => 0,
-    ChatHeaderMode.selection => _pillWidthOf(widget.selectionActions.length),
+    ChatHeaderMode.selection => _pillWidthOf(_state.selection.actions.length),
   };
 
   double get _endWidth => lerpDouble(
@@ -291,36 +229,65 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
   }
 
   @override
+  void initState() {
+    super.initState();
+    _listenTo(widget.controller);
+  }
+
+  @override
   void didUpdateWidget(ChatHeader oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final wasSelecting = oldWidget.selectionCount > 0;
-    if (_selecting) {
-      _count = widget.selectionCount;
-      _actions = widget.selectionActions;
+    // A preview that became the chat has a controller now.
+    if (!identical(oldWidget.controller, widget.controller)) {
+      _stopListeningTo(oldWidget.controller);
+      _listenTo(widget.controller);
+      _onTransition(_stateOf(oldWidget), _state);
     }
-    if (wasSelecting != _selecting) {
-      _play(_$selection, ChatHeaderMotion.selection, _selecting);
-      if (_selecting) {
-        _selectionRun++;
+    _fitEndPill();
+  }
+
+  void _listenTo(ChatHeaderController<ChatHeaderAction>? controller) =>
+      controller
+        ?..addListener(_onChanged)
+        ..addTransitionListener(_onTransition);
+
+  void _stopListeningTo(ChatHeaderController<ChatHeaderAction>? controller) =>
+      controller
+        ?..removeListener(_onChanged)
+        ..removeTransitionListener(_onTransition);
+
+  void _onChanged() => setState(_fitEndPill);
+
+  void _onTransition(
+    ChatHeaderState<ChatHeaderAction> from,
+    ChatHeaderState<ChatHeaderAction> to,
+  ) {
+    if (from.selecting != to.selecting) {
+      _play(_$selection, ChatHeaderMotion.selection, to.selecting);
+      if (to.selecting) {
         _$rise.duration = _scaled(ChatHeaderMotion.actionsRise);
         unawaited(_$rise.forward(from: 0));
       }
     }
-    if (oldWidget.searchOpen != widget.searchOpen) {
-      _play(_$search, ChatHeaderMotion.search, widget.searchOpen);
-      _play(_$field, ChatHeaderMotion.searchField, widget.searchOpen);
+    if (from.searchOpen != to.searchOpen) {
+      _play(_$search, ChatHeaderMotion.search, to.searchOpen);
+      _play(_$field, ChatHeaderMotion.searchField, to.searchOpen);
     }
+  }
+
+  // The end pill's width follows its buttons.
+  void _fitEndPill() {
     final target = _endTarget;
-    if (target != _endTo) {
-      _endFrom = _endWidth;
-      _endTo = target;
-      _$end.duration = _scaled(ChatHeaderMotion.endPillWidth);
-      unawaited(_$end.forward(from: 0));
-    }
+    if (target == _endTo) return;
+    _endFrom = _endWidth;
+    _endTo = target;
+    _$end.duration = _scaled(ChatHeaderMotion.endPillWidth);
+    unawaited(_$end.forward(from: 0));
   }
 
   @override
   void dispose() {
+    _stopListeningTo(widget.controller);
     for (final controller in [_$search, _$field, _$selection, _$rise, _$end]) {
       controller.dispose();
     }
@@ -328,8 +295,8 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
   }
 
   void _back() {
-    if (widget.onBack case final onBack?) {
-      _guard.run(onBack, leaves: widget.mode == ChatHeaderMode.chat);
+    if (widget.commands case final commands?) {
+      widget.controller?.back(commands.back);
     }
   }
 
@@ -366,11 +333,12 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
   );
 
   Widget _bar(BuildContext context) {
-    final mode = widget.mode;
+    final l10n = context.l10n;
+    final ChatHeaderState(:mode, :selecting, :searchOpen) = _state;
     final s = _searchFactor;
     final a = _selectionFactor;
     final field = _fieldFactor;
-    final hasBack = widget.onBack != null;
+    final hasBack = widget.commands != null;
     final backPresence = !hasBack
         ? 0.0
         : widget.backInChat
@@ -396,14 +364,14 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
                     child: GlassHeaderButton(
                       key: ChatHeader.backKey,
                       label: switch (mode) {
-                        ChatHeaderMode.selection => 'Clear selection',
-                        ChatHeaderMode.search => 'Close search',
-                        ChatHeaderMode.chat => 'Back',
+                        ChatHeaderMode.selection => l10n.actionClearSelection,
+                        ChatHeaderMode.search => l10n.actionCloseSearch,
+                        ChatHeaderMode.chat => l10n.actionBack,
                       },
                       lone: true,
                       icon: AnimatedChromeGlyph(
                         glyph: ChatHeader.backGlyph,
-                        state: _selecting
+                        state: selecting
                             ? ChromeBackGlyphState.close
                             : ChromeBackGlyphState.back,
                       ),
@@ -438,17 +406,17 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
                 // as it lifts, held or moved, and is not the title's.
                 child: PeekExpandsOnLift(
                   enabled: widget.preview,
-                  child: GestureDetector(
+                  // Opaque: the gaps around the title are the pill's too, so
+                  // a press on one is not the messages' below it.
+                  child: Listener(
                     key: ChatHeader.titleKey,
                     behavior: HitTestBehavior.opaque,
-                    onTap: widget.onTitleTap,
                     child: _ChatTitle(
                       title: widget.title,
                       subtitle: widget.subtitle,
-                      subtitleBuilder: widget.subtitleBuilder,
+                      subtitleLine: widget.subtitleLine,
                       status: widget.status,
                       chat: widget.chat,
-                      avatarVersion: widget.avatarVersion,
                     ),
                   ),
                 ),
@@ -463,11 +431,10 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
         LayoutId(
           id: _Slot.field,
           child: switch (widget.searchField) {
-            final searchField? when field > 0 || widget.searchOpen =>
-              IgnorePointer(
-                ignoring: mode != ChatHeaderMode.search,
-                child: Opacity(opacity: field, child: searchField),
-              ),
+            final searchField? when field > 0 || searchOpen => IgnorePointer(
+              ignoring: mode != ChatHeaderMode.search,
+              child: Opacity(opacity: field, child: searchField),
+            ),
             _ => const SizedBox.shrink(),
           },
         ),
@@ -478,7 +445,7 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
 
   Widget _countOf(BuildContext context, double shown) {
     final palette = ChromeThemeScope.paletteOf(context);
-    final text = _count == 1 ? '1 message' : '$_count messages';
+    final text = context.l10n.chatMessagesSelected(_state.selection.count);
     final count = ChromeRollingText(
       key: ChatHeader.countKey,
       text: text,
@@ -499,7 +466,7 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
       child: switch (widget.selectionCapHits) {
         final hits? => CapHitShake(
           hits: hits,
-          onHit: playSelectionCapHaptic,
+          onHit: SelectionCapHaptic.play,
           child: count,
         ),
         null => count,
@@ -511,20 +478,20 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
     final count = _chatActionCount;
     final lone = count == 1;
     final buttons = [
-      if (widget.onSearch case final onSearch?)
+      if (_searches case final commands?)
         GlassHeaderButton(
           key: interactive ? ChatHeader.searchKey : null,
-          label: 'Search',
+          label: context.l10n.actionSearch,
           lone: lone,
           icon: const ChromeIcon(ChromeIconId.search),
-          onPressed: onSearch,
+          onPressed: commands.openSearch,
         ),
       if (widget.menu.isNotEmpty)
         ChromeMenuTrigger(
           child: Builder(
             builder: (context) => GlassHeaderButton(
               key: interactive ? ChatHeader.menuKey : null,
-              label: 'More options',
+              label: context.l10n.actionMoreOptions,
               lone: lone,
               icon: const ChromeIcon(ChromeIconId.more),
               onPressed: () => unawaited(ChromeMenuAnchor.of(context).open()),
@@ -574,8 +541,8 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
                     alignment: Alignment.center,
                     transform: Matrix4.diagonal3Values(1, rise, 1),
                     child: _SelectionActions(
-                      key: ValueKey<int>(_selectionRun),
-                      actions: _actions,
+                      key: ValueKey<int>(_state.selection.run),
+                      actions: _state.selection.actions,
                     ),
                   ),
                 ),
@@ -587,8 +554,8 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
     if (widget.menu.isEmpty) return pill;
     return ChromeMenuAnchor(
       entries: () => widget.menu,
-      onOpenChanged: widget.onMenuOpenChanged,
-      dismissLabel: 'Close menu',
+      onOpenChanged: (open) => widget.commands?.onMenu(open: open),
+      dismissLabel: context.l10n.actionCloseMenu,
       look: GlassMenuLook(
         // The menu grows out of the end pill in the header's colours,
         // keeping the menu's own shape and frost.
@@ -856,10 +823,9 @@ class _ChatTitle extends StatelessWidget {
   const _ChatTitle({
     required this.title,
     required this.subtitle,
-    required this.subtitleBuilder,
+    required this.subtitleLine,
     required this.status,
     required this.chat,
-    required this.avatarVersion,
   });
 
   /// The avatar's diameter, 2 in from the pill's edge.
@@ -876,10 +842,9 @@ class _ChatTitle extends StatelessWidget {
 
   final String title;
   final String? subtitle;
-  final Widget Function(TextStyle style)? subtitleBuilder;
+  final Widget? subtitleLine;
   final ValueListenable<ConnectionStatus> status;
   final String chat;
-  final int? avatarVersion;
 
   @override
   Widget build(BuildContext context) {
@@ -901,7 +866,6 @@ class _ChatTitle extends StatelessWidget {
               title: title,
               size: avatarSize,
               savedIconSize: ChatAvatar.headerSavedIconSize,
-              avatarVersion: avatarVersion,
             ),
           ),
           const SizedBox(width: titleGap),
@@ -922,8 +886,8 @@ class _ChatTitle extends StatelessWidget {
                     height: 1.2,
                   ),
                 ),
-                if (subtitleBuilder case final build?)
-                  build(subtitleStyle)
+                if (subtitleLine case final line?)
+                  DefaultTextStyle(style: subtitleStyle, child: line)
                 else
                   ConnectionStatusLine(
                     status: status,

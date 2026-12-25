@@ -7,7 +7,7 @@
 library;
 
 import 'package:chat_capabilities/chat_capabilities.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_reaction_set.dart';
+import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/quick_reaction_setting.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:content_model/content_model.dart';
@@ -17,7 +17,7 @@ import 'package:panel_shell/panel_shell.dart';
 
 import '../../../support/reaction_chat_rig.dart';
 
-final List<Reaction> _set = const DemoReactionSet().order;
+final List<Reaction> _set = const AppReactionSet().order;
 
 void main() {
   List<Reaction> ownOn(ReactionChatRig rig) =>
@@ -131,7 +131,7 @@ void main() {
         await rig.heard();
         await tester.pump(const Duration(seconds: 3));
 
-        await rig.setting.setAction(
+        await rig.setting.action.set(
           reacts ? DoublePressAction.reply : DoublePressAction.react,
         );
         await rig.pressTwice();
@@ -174,8 +174,8 @@ void main() {
             rights: rights,
             reactions: reactions,
           );
-          await rig.setting.setAction(DoublePressAction.react);
-          await rig.setting.setReaction(_set.first);
+          await rig.setting.action.set(DoublePressAction.react);
+          await rig.setting.reaction.set(_set.first);
           await rig.pressTwice();
           await tester.pump(const Duration(milliseconds: 400));
           expect(

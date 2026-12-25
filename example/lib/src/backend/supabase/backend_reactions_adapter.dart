@@ -39,18 +39,6 @@ abstract final class BackendReactionsAdapter {
   /// [reaction] as the backend names it.
   static String textOf(Reaction reaction) => reaction.key.encoded;
 
-  /// Why a reaction was refused, by the slug an action was rejected with;
-  /// null for a refusal that is not the chat's rules (the message is gone,
-  /// the user is not in the chat).
-  static ReactionDenial? denialOf(String slug) => switch (slug) {
-    'reactions_off' => ReactionDenial.off,
-    'reaction_not_allowed' => ReactionDenial.notAllowed,
-    'reaction_not_in_list' => ReactionDenial.notInChatList,
-    'custom_reaction_unavailable' => ReactionDenial.customUnavailable,
-    'reaction_limit' => ReactionDenial.distinctLimit,
-    _ => null,
-  };
-
   /// The chat's rules as the user's reaction rights. A mode this build does
   /// not know offers everything: the server refuses what it does not allow.
   static ReactionCapabilities rightsOf(BackendReactionRulesDto dto) {

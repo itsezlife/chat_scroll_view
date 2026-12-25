@@ -26,6 +26,7 @@ final class ChromeMenuStyle {
     this.checkSize = 22,
     this.detailFontSize = 13,
     this.detailGap = 8,
+    this.detailDrop = 0,
     this.minWidth = 196,
     this.maxWidth = double.infinity,
     this.screenMargin = 8,
@@ -79,6 +80,9 @@ final class ChromeMenuStyle {
   /// From a row's label to its detail.
   final double detailGap;
 
+  /// How far a row's detail stands below the middle of its label.
+  final double detailDrop;
+
   /// The narrowest the menu gets.
   final double minWidth;
 
@@ -105,6 +109,7 @@ final class ChromeMenuStyle {
     double? checkSize,
     double? detailFontSize,
     double? detailGap,
+    double? detailDrop,
     double? minWidth,
     double? maxWidth,
     double? screenMargin,
@@ -122,6 +127,7 @@ final class ChromeMenuStyle {
     checkSize: checkSize ?? this.checkSize,
     detailFontSize: detailFontSize ?? this.detailFontSize,
     detailGap: detailGap ?? this.detailGap,
+    detailDrop: detailDrop ?? this.detailDrop,
     minWidth: minWidth ?? this.minWidth,
     maxWidth: maxWidth ?? this.maxWidth,
     screenMargin: screenMargin ?? this.screenMargin,
@@ -143,6 +149,7 @@ final class ChromeMenuStyle {
       other.checkSize == checkSize &&
       other.detailFontSize == detailFontSize &&
       other.detailGap == detailGap &&
+      other.detailDrop == detailDrop &&
       other.minWidth == minWidth &&
       other.maxWidth == maxWidth &&
       other.screenMargin == screenMargin &&
@@ -162,6 +169,7 @@ final class ChromeMenuStyle {
     checkSize,
     detailFontSize,
     detailGap,
+    detailDrop,
     minWidth,
     maxWidth,
     screenMargin,

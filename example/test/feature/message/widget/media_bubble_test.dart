@@ -1,8 +1,8 @@
 /// The demo's media messages in a chat list: their items and cards render
 /// through the message media bubble, and a tap on each reaches the host.
 ///
-/// **Seam:** `DemoMessageBubble` rows of a mounted `ChatScrollView` whose
-/// body host carries a `ChatMediaHost` with recording callbacks, over a
+/// **Seam:** `MessageBubble` rows of a mounted `ChatScrollView` whose
+/// body host carries a `MessageMediaBinding` with recording callbacks, over a
 /// `ContentAssetScope` with a `FakeAssetProducer`; a received preview
 /// without a page is looked up through a `FakeLinkPreviewResolver`.
 library;
@@ -10,9 +10,12 @@ library;
 import 'dart:math' as math;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
+import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
@@ -28,6 +31,9 @@ import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 import 'package:mpx_core/testing.dart';
+
+import '../../../support/message_media_taps_fake.dart';
+import '../../../support/test_l10n.dart';
 
 final class _Source extends ChatDataSource {
   _Source(List<IChatMessage> messages) {
@@ -59,38 +65,41 @@ void main() {
   late ValueNotifier<LargeEmojiPolicy> emoji;
   late MessageMediaState state;
   late FakeLinkPreviewResolver resolver;
-  late List<MediaViewerRequest> opened;
-  late List<(int, LinkPreviewHitPart)> cards;
+  late MessageMediaTaps$Fake taps;
 
   setUp(() {
     scope = ContentAssetScope.withMedia(producer: FakeAssetProducer());
     emoji = ValueNotifier(const LargeEmojiPolicy(enabled: true));
     state = MessageMediaState();
     resolver = FakeLinkPreviewResolver();
-    opened = [];
-    cards = [];
+    taps = MessageMediaTaps$Fake();
     addTearDown(scope.dispose);
     addTearDown(emoji.dispose);
     addTearDown(state.dispose);
   });
 
-  Future<ChatMediaHost> pump(
+  Future<MessageMediaBinding> pump(
     WidgetTester tester,
-    List<DemoMediaMessage> messages, {
+    List<SeedMediaMessage> messages, {
     String sender = 'Alice',
     MessageRunLayout? run,
     MessageMediaPolicy policy = const MessageMediaPolicy.android(),
     double width = 420,
   }) async {
-    final media = ChatMediaHost(
-      chatId: 'chat-1',
+    final media = MessageMediaBinding(
+      chatId: const ChatId('chat-1'),
       resolver: resolver,
       policy: policy,
-      onOpenViewer: (context, request, items) => opened.add(request),
-      onLinkPreview: (id, part, page) => cards.add((id, part)),
+      taps: taps,
     );
     addTearDown(media.dispose);
-    final host = ChatBodyHost(assets: scope, policy: emoji, media: media);
+    final host = MessageBodyContext(
+      documents: BundledDocuments.document,
+      stickerFor: AnimatedEmojiPack.stickerFor,
+      assets: scope,
+      policy: emoji,
+      media: media,
+    );
     final selection = ChatSelectionController(chatId: 'chat-1');
     final controller = ChatScrollController()..jumpTo(messages.length - 1);
     final source = _Source([
@@ -106,9 +115,11 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => ChromeThemeScope(
           palette: const ChromePalette.dark(),
-          child: ChromeStringsScope(strings: demoChromeStrings, child: child!),
+          child: ChromeStringsScope(strings: TestL10n.chrome, child: child!),
         ),
         home: ContentAssetProvider(
           scope: scope,
@@ -121,7 +132,10 @@ void main() {
                 selectionController: selection,
                 messageBuilder: (context, id, message, status, runLayout) =>
                     switch (message) {
-                      final message? => DemoMessageBubble(
+                      final message? => MessageBubble(
+                        isOutgoing:
+                            message.sender == 'gnprice' ||
+                            message.sender == 'Hixie',
                         message: message,
                         runLayout: run ?? runLayout,
                         selection: selection,
@@ -145,20 +159,20 @@ void main() {
   testWidgets('an album renders a cell per item, and a tap on one opens the '
       'viewer on the album at its index', (tester) async {
     await pump(tester, [
-      DemoMediaMessage(
+      SeedMediaMessage(
         body: 'Three',
         parts: [
           for (final photo in [
-            DemoPhotos.harbour,
-            DemoPhotos.cliff,
-            DemoPhotos.meadow,
+            BundledPhotos.harbour,
+            BundledPhotos.cliff,
+            BundledPhotos.meadow,
           ])
             (descriptor: photo.descriptor, kind: null, spoiler: false),
         ],
       ),
     ]);
 
-    expect(find.byType(DemoMediaBubble), findsOneWidget);
+    expect(find.byType(MediaBubble), findsOneWidget);
     expect(find.byType(MessageMediaBubbleLayout), findsOneWidget);
     for (final id in ['0.0', '0.1', '0.2']) {
       expect(cellOf(id), findsOneWidget, reason: id);
@@ -169,8 +183,8 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(opened, hasLength(1));
-    final request = opened.single;
+    expect(taps.opened, hasLength(1));
+    final request = taps.opened.single;
     expect(request.messageId, 0);
     expect(request.items, [
       const MediaItemId('0.0'),
@@ -184,10 +198,10 @@ void main() {
   testWidgets('the time over the media fades with the cell the viewer '
       'hides, and comes back when it lets go', (tester) async {
     await pump(tester, [
-      DemoMediaMessage(
+      SeedMediaMessage(
         parts: [
           (
-            descriptor: DemoPhotos.harbour.descriptor,
+            descriptor: BundledPhotos.harbour.descriptor,
             kind: null,
             spoiler: false,
           ),
@@ -198,7 +212,7 @@ void main() {
         .widget<FadeTransition>(
           find
               .ancestor(
-                of: find.byType(DemoMessageMeta),
+                of: find.byType(MessageMeta),
                 matching: find.byType(FadeTransition),
               )
               .first,
@@ -220,7 +234,7 @@ void main() {
   testWidgets('a card the sender attached renders, and a tap on it reaches '
       'the host with its part', (tester) async {
     await pump(tester, [
-      DemoMediaMessage(
+      SeedMediaMessage(
         body: 'Read https://site.example/a',
         linkPreview: MessageLinkPreview(
           options: LinkPreviewOptions(url: _page.url),
@@ -233,9 +247,9 @@ void main() {
     await tester.tap(find.text('A page'));
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(cards, hasLength(1));
-    expect(cards.single.$1, 0);
-    expect(cards.single.$2.zone, LinkPreviewZone.body);
+    expect(taps.cards, hasLength(1));
+    expect(taps.cards.single.$1, 0);
+    expect(taps.cards.single.$2.zone, LinkPreviewZone.body);
     expect(resolver.calls, isEmpty);
   });
 
@@ -243,7 +257,7 @@ void main() {
       'loads', (tester) async {
     resolver.answer([_page.url], _page);
     await pump(tester, [
-      DemoMediaMessage(
+      SeedMediaMessage(
         body: 'Looked up: https://site.example/a',
         linkPreview: MessageLinkPreview(
           options: LinkPreviewOptions(url: _page.url),
@@ -268,9 +282,13 @@ void main() {
   testWidgets('a hidden spoiler takes the first tap, which the chat state '
       'remembers', (tester) async {
     await pump(tester, [
-      DemoMediaMessage(
+      SeedMediaMessage(
         parts: [
-          (descriptor: DemoPhotos.lagoon.descriptor, kind: null, spoiler: true),
+          (
+            descriptor: BundledPhotos.lagoon.descriptor,
+            kind: null,
+            spoiler: true,
+          ),
         ],
       ),
     ]);
@@ -279,12 +297,12 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     expect(state.isSpoilerRevealed(const MediaItemId('0.0')), isTrue);
-    expect(opened, isEmpty);
+    expect(taps.opened, isEmpty);
   });
 
   test('every demo media message carries ids from its message, file names '
       'and media types', () {
-    for (final (id, template) in DemoMediaMessages.all.indexed) {
+    for (final (id, template) in SeedMediaMessages.all.indexed) {
       final message = template.toMessage(
         id: id,
         sender: 'Alice',
@@ -305,15 +323,15 @@ void main() {
     await pump(
       tester,
       [
-        DemoMediaMessage(
+        SeedMediaMessage(
           parts: [
             (
-              descriptor: DemoPhotos.cliff.descriptor,
+              descriptor: BundledPhotos.cliff.descriptor,
               kind: null,
               spoiler: false,
             ),
             (
-              descriptor: DemoPhotos.meadow.descriptor,
+              descriptor: BundledPhotos.meadow.descriptor,
               kind: null,
               spoiler: false,
             ),
@@ -326,7 +344,7 @@ void main() {
         isLastInSenderRun: false,
       ),
     );
-    final bubble = tester.widget<DemoMediaBubble>(find.byType(DemoMediaBubble));
+    final bubble = tester.widget<MediaBubble>(find.byType(MediaBubble));
     expect(bubble.isOutgoing, isTrue);
     final outline = bubble.borderRadius;
     // The bubble's group pins its right corners (the sender's side).
@@ -363,15 +381,15 @@ void main() {
       spoiler: false,
     );
     await pump(tester, [
-      const DemoMediaMessage(parts: [file]),
+      const SeedMediaMessage(parts: [file]),
     ], sender: 'gnprice');
-    final bubble = tester.widget<DemoMediaBubble>(find.byType(DemoMediaBubble));
+    final bubble = tester.widget<MediaBubble>(find.byType(MediaBubble));
     expect(bubble.isOutgoing, isTrue);
     expect(discOf('0.0').color, bubble.textStyle.color);
     expect(discOf('0.0').iconColor, bubble.color);
 
     await pump(tester, [
-      const DemoMediaMessage(parts: [file]),
+      const SeedMediaMessage(parts: [file]),
     ]);
     expect(discOf('0.0').color, const ChromePalette.dark().accent);
     expect(discOf('0.0').iconColor, const Color(0xFFFFFFFF));
@@ -390,15 +408,15 @@ void main() {
         await pump(
           tester,
           [
-            DemoMediaMessage(
+            SeedMediaMessage(
               parts: [
                 for (final photo in [
-                  DemoPhotos.harbour,
-                  DemoPhotos.cliff,
-                  DemoPhotos.meadow,
-                  DemoPhotos.skyline,
-                  DemoPhotos.tower,
-                  DemoPhotos.dunes,
+                  BundledPhotos.harbour,
+                  BundledPhotos.cliff,
+                  BundledPhotos.meadow,
+                  BundledPhotos.skyline,
+                  BundledPhotos.tower,
+                  BundledPhotos.dunes,
                 ])
                   (descriptor: photo.descriptor, kind: null, spoiler: false),
               ],
@@ -411,7 +429,7 @@ void main() {
         final bubble = tester.getRect(
           find
               .descendant(
-                of: find.byType(DemoMediaBubble),
+                of: find.byType(MediaBubble),
                 matching: find.byType(DecoratedBox),
               )
               .first,

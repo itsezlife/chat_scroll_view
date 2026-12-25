@@ -13,6 +13,7 @@ import 'dart:async';
 
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// A host page with one field, its keyboard raised, under a navigator.
@@ -257,6 +258,117 @@ void main() {
       expect(host.focus.hasFocus, isTrue);
       host.navigator.pop();
       await tester.pumpAndSettle();
+    });
+  });
+
+  group('a page whose keys are heard by a scope of its own', () {
+    Future<(BuildContext, List<LogicalKeyboardKey>)> pump(
+      WidgetTester tester,
+    ) async {
+      final keys = <LogicalKeyboardKey>[];
+      late BuildContext page;
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorObservers: [SurfaceKeyboardObserver()],
+          builder: (context, child) => ChromeThemeScope(
+            palette: const ChromePalette.light(),
+            child: child!,
+          ),
+          home: FocusScope(
+            autofocus: true,
+            onKeyEvent: (_, event) {
+              if (event case KeyDownEvent(:final logicalKey)) {
+                keys.add(logicalKey);
+              }
+              return KeyEventResult.handled;
+            },
+            child: Builder(
+              builder: (context) {
+                page = context;
+                return const SizedBox.expand();
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return (page, keys);
+    }
+
+    for (final MapEntry(key: kind, value: open) in {
+      ..._kinds,
+      'a box layer': (BuildContext host) => ChromeBoxLayer.open<void>(
+        host,
+        barrierColor: const Color(0x7F000000),
+        transitionDuration: const Duration(milliseconds: 200),
+        builder: (_) => const SizedBox(width: 200, height: 100),
+      ),
+    }.entries) {
+      testWidgets('hears them again after $kind', (tester) async {
+        final (page, keys) = await pump(tester);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+        expect(keys, [LogicalKeyboardKey.keyA]);
+
+        unawaited(open(page));
+        await tester.pumpAndSettle();
+        Navigator.of(page).pop();
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
+        expect(keys, [LogicalKeyboardKey.keyA, LogicalKeyboardKey.keyB]);
+      });
+    }
+
+    testWidgets('hears them again after a chrome menu', (tester) async {
+      final (page, keys) = await pump(tester);
+      final menu = ChromeMenu.show(
+        page,
+        anchor: const Rect.fromLTWH(100, 100, 40, 40),
+        look: const ChromeMenuLook.classic(),
+        entries: [
+          ChromeMenuEntry.action(id: 'one', label: 'One', onSelected: () {}),
+        ],
+      );
+      await tester.pumpAndSettle();
+      menu.close();
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
+      expect(keys, [LogicalKeyboardKey.keyB]);
+    });
+
+    testWidgets('leaves the focus where the chosen row put it', (tester) async {
+      final (page, keys) = await pump(tester);
+      final field = FocusNode();
+      addTearDown(field.dispose);
+      final menu = ChromeMenu.show(
+        page,
+        anchor: const Rect.fromLTWH(100, 100, 40, 40),
+        look: const ChromeMenuLook.classic(),
+        entries: [
+          ChromeMenuEntry.action(
+            id: 'one',
+            label: 'One',
+            onSelected: () => unawaited(
+              Navigator.of(page).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => Scaffold(
+                    body: TextField(focusNode: field, autofocus: true),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+      await tester.pumpAndSettle();
+      // The menu measures a double tap in real time.
+      await tester.runAsync(
+        () => Future<void>.delayed(ChromeMenu.doubleTapWindow),
+      );
+      await tester.tap(find.text('One'));
+      await tester.pumpAndSettle();
+      expect(menu.isOpen, isFalse);
+      expect(field.hasPrimaryFocus, isTrue);
+      expect(keys, isEmpty);
     });
   });
 }

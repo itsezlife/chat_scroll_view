@@ -12,15 +12,18 @@ import 'package:chat_composer/chat_composer.dart'
     show ComposerBottomFade, ComposerView;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatScrollView;
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
-import 'package:chat_scroll_view_example/src/common/widget/glass_header.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/theme/glass_header_metrics.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
-import 'package:chat_scroll_view_example/src/feature/app/widget/demo_chat_theme.dart';
+import 'package:chat_scroll_view_example/src/feature/app/widget/chat_width_theme.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_top_fade.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/scroll_to_bottom_button.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/demo_markdown_theme.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_markdown_theme.dart';
 import 'package:chat_ui/chat_ui.dart'
     show ChatPreviewController, ChatPreviewScope;
 import 'package:chrome_foundation/chrome_foundation.dart'
@@ -28,20 +31,22 @@ import 'package:chrome_foundation/chrome_foundation.dart'
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/test_dependencies.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late Dependencies dependencies;
-  late FakeSoftKeyboard keyboard;
+  late SoftKeyboardPort$Fake keyboard;
   late ChatPreviewController preview;
 
   Future<void> pumpPreview(WidgetTester tester) async {
-    keyboard = FakeSoftKeyboard();
+    keyboard = SoftKeyboardPort$Fake();
     addTearDown(keyboard.dispose);
-    dependencies = (await tester.runAsync(createTestDependencies))!;
+    dependencies = (await tester.runAsync(
+      () => createTestDependencies(accountSync: true),
+    ))!;
     addTearDown(dependencies.dispose);
     preview = ChatPreviewController();
     addTearDown(preview.dispose);
@@ -49,15 +54,21 @@ void main() {
     await tester.pumpWidget(
       dependencies.inject(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) => AppChrome(
-            dependencies: dependencies,
-            child: DemoMarkdownTheme(child: DemoChatTheme(child: child!)),
+            dependencies: dependencies.chrome,
+            child: MessageMarkdownTheme(child: ChatWidthTheme(child: child!)),
           ),
           home: ChatPreviewScope(
             controller: preview,
-            child: WidgetChatScreen(
-              dependencies: dependencies,
-              dataSourceLoader: () async => source,
+            child: ChatScreen(
+              dependencies: dependencies.chat,
+              chatId: const ChatId('chat'),
+              chats: ChatRepository$Lab(
+                dependencies.chat,
+                source: () async => source,
+              ),
               softKeyboard: keyboard,
               title: 'Ada',
             ),
@@ -70,8 +81,9 @@ void main() {
     }
   }
 
-  ChatScrollToBottomButton pageDown(WidgetTester tester) => tester
-      .widget<ChatScrollToBottomButton>(find.byType(ChatScrollToBottomButton));
+  // The chat being read: the one no notice shows for.
+  bool isRead() =>
+      dependencies.notices.visibleChat.value.value == const ChatId('chat');
 
   testWidgets('in preview: no composer, no fade, the preview header, the '
       'page-down kept, nothing read; its first frame opens the card', (
@@ -86,17 +98,22 @@ void main() {
     expect(find.byKey(ChatHeader.searchKey), findsNothing);
     expect(find.byKey(ChatHeader.menuKey), findsNothing);
     expect(find.byType(ChatScrollToBottomButton), findsOneWidget);
-    expect(pageDown(tester).reading!.value, isFalse, reason: 'not read');
+    expect(isRead(), isFalse);
     expect(preview.isReady, isTrue, reason: 'the chat said it is ready');
     expect(
       FocusManager.instance.primaryFocus?.context?.widget,
       isNot(isA<EditableText>()),
     );
 
-    final title = tester.widget<GestureDetector>(
-      find.byKey(ChatHeader.titleKey),
+    expect(
+      find.descendant(
+        of: find.byKey(ChatHeader.titleKey),
+        matching: find.byType(GestureDetector),
+        matchRoot: true,
+      ),
+      findsNothing,
+      reason: 'the title takes no tap: the card expands on it',
     );
-    expect(title.onTap, isNull, reason: 'the card expands on it');
     expect(
       find.ancestor(
         of: find.byKey(ChatHeader.titleKey),
@@ -124,7 +141,7 @@ void main() {
     expect(find.byType(ComposerView), findsOneWidget);
     expect(find.byKey(ChatHeader.searchKey), findsOneWidget);
     expect(find.byKey(ChatHeader.menuKey), findsOneWidget);
-    expect(pageDown(tester).reading!.value, isTrue);
+    expect(isRead(), isTrue);
     expect(find.byKey(ChatTopFade.fadeKey), findsOneWidget);
   });
 }

@@ -1,5 +1,5 @@
+import 'package:chat_scroll_view_example/src/backend/notify_settings_server.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notification_settings_store.dart';
-import 'package:chat_scroll_view_example/src/feature/notifications/data/notify_settings_server.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';

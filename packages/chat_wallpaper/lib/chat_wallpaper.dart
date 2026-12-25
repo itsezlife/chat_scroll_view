@@ -10,6 +10,7 @@ export 'src/motion/chat_wallpaper_motion_scope.dart';
 export 'src/render/freeform_gradient.dart';
 export 'src/render/wallpaper_pattern_image.dart';
 export 'src/widget/chat_wallpaper_patterns.dart';
+export 'src/widget/chat_wallpaper_pictures.dart';
 export 'src/widget/chat_wallpaper_surface.dart';
 export 'src/widget/chat_wallpaper_theme.dart';
 export 'src/widget/chat_wallpaper_view.dart';

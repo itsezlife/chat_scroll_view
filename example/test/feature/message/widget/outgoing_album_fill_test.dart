@@ -2,9 +2,9 @@
 /// picture is painted over its whole slot (cropped to cover it), and the
 /// slots tile the media, so no bubble colour shows between or beside them.
 ///
-/// **Seam:** `DemoMessageBubble` rows of a mounted `ChatScrollView` over a
-/// chat bound to a `DemoOutbox` whose items are routed by the app's
-/// `DemoOutgoingMedia`, drawn by an `AssetPipeline` with the real image
+/// **Seam:** `MessageBubble` rows of a mounted `ChatScrollView` over a
+/// chat bound to a `AppOutbox` whose items are routed by the app's
+/// `OutgoingMedia`, drawn by an `AssetPipeline` with the real image
 /// codec; the pictures are read where the cells paint them.
 library;
 
@@ -14,15 +14,21 @@ import 'dart:ui' as ui;
 import 'package:attach_model/attach_model.dart';
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/message_delivery_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/testing.dart' show FakeLinkPreviewResolver;
@@ -31,6 +37,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
+
+import '../../../support/test_l10n.dart';
+import '../../../support/test_outbox.dart';
 
 /// The device's library as a fetcher: each asset's picture (its thumbnail
 /// and its content alike) is a PNG of the asset's own proportion.
@@ -53,7 +62,7 @@ final class _Library implements ContentFetcher {
 }
 
 void main() {
-  const chat = 'c1';
+  const chat = ChatId('c1');
 
   AttachItem item(String id, AttachKind kind, int width, int height) =>
       AttachItem(
@@ -121,7 +130,7 @@ void main() {
           },
         );
         late final AssetPipeline known;
-        final media = DemoOutgoingMedia(
+        final media = OutgoingMedia(
           know: (descriptor) => known.know(descriptor),
         );
         final pipeline = known = AssetPipeline(
@@ -138,20 +147,27 @@ void main() {
         );
         final emoji = ValueNotifier(const LargeEmojiPolicy(enabled: true));
         final state = MessageMediaState();
-        final demo = DemoOutbox(
-          transfers: FakeOutboxTransfers(),
-          server: DemoChatServer(peerDelay: Duration.zero),
+        final demo = TestOutbox.over(
+          FakeOutboxTransfers(),
+          server: ChatServer$Fake(peerDelay: Duration.zero),
           media: media,
+          latency: AccountMessages$Fake.defaultLatency,
         );
         final bound = demo.chat(chat);
         final source = GeneratedChatDataSource(messageCount: 3);
-        await tester.runAsync(() => bound.attach(source));
-        final host = ChatMediaHost(
+        await tester.runAsync(() => bound.bind(source).restore());
+        final host = MessageMediaBinding(
           chatId: chat,
           resolver: FakeLinkPreviewResolver(),
           policy: policy,
         );
-        final body = ChatBodyHost(assets: scope, policy: emoji, media: host);
+        final body = MessageBodyContext(
+          documents: BundledDocuments.document,
+          stickerFor: AnimatedEmojiPack.stickerFor,
+          assets: scope,
+          policy: emoji,
+          media: host,
+        );
         final selection = ChatSelectionController(chatId: chat);
         final controller = ChatScrollController();
         tester.view
@@ -160,10 +176,12 @@ void main() {
         addTearDown(tester.view.reset);
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             builder: (context, child) => ChromeThemeScope(
               palette: const ChromePalette.dark(),
               child: ChromeStringsScope(
-                strings: demoChromeStrings,
+                strings: TestL10n.chrome,
                 child: child!,
               ),
             ),
@@ -178,11 +196,14 @@ void main() {
                     selectionController: selection,
                     messageBuilder: (context, id, message, status, runLayout) =>
                         switch (message) {
-                          final message? => DemoMessageBubble(
+                          final message? => MessageBubble(
+                            isOutgoing: message.isFrom(
+                              AccountSession$Fake.me.id,
+                            ),
                             message: message,
                             selection: selection,
                             host: body,
-                            outbox: bound,
+                            delivery: MessageDelivery$Outbox(bound),
                           ),
                           null => const SizedBox(height: 40),
                         },

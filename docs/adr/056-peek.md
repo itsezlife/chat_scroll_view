@@ -211,7 +211,7 @@ card's content is that same widget. When the expand's bounce is over, the
 site calls the host's `onExpand(chat, screen)` (through
 `ChatListController.openWith`, the list's one-open guard), which pushes a
 route whose page is `screen` with no push transition (the example's
-`ChatPageRoute.expanded`: zero forward, the usual 220 ms back); in the same
+`AppPageRoute.expanded`: zero forward, the usual 220 ms back); in the same
 frame the peek removes its entry. The global key moves the element, so the
 screen's state, its data source, anchor, loaded rows and controllers
 survive (Flutter retakes a keyed element from its old parent when the new
@@ -288,7 +288,7 @@ and no fade under the header. Traced again from the reference
 | Menu shadow | `popup_fixed_alert4.9.png`: a 1 px edge at alpha 33 / 255 over a tail of ≤ 16 / 255 fading over 3 dp (top, sides) to 5 dp (bottom), `MULTIPLY`-tinted by the menu background (black stays black) | `PeekCardFrame.menuShadow`: `0x21000000` hairline (1/3 spread) and `0x1F000000` blur 3 offset 1, both themes |
 | Top fade | `ChatActivityFadeView`: top zone = action bar height + 1 (+ top panels), `setFadeHeightTop(dp(48))`, in preview too | `ChatTopFade` (example): the composer fade's ramp upside down over `topPadding + 1`, 48 ramp, both modes |
 | Expand | `expandPreviewFragment`: margins snap to 0, `setInPreviewMode(false)` at once (composer, back arrow, status bar), the 1.05 bounce; the list relayouts | the preview ends as the expand starts (`ChatListPreview` hears the phase); the example's screen holds its rows (`PreviewExpandHold`: a floor under the bottom inset at the card's band edge, and off the tail a scroll for the box's move), then lets the floor down over 250 ms ease-out-quint after the bounce, so the rows come down to the composer instead of jumping |
-| Back from the expanded chat | an ordinary pop | `ChatPageRoute.expanded` pops as a tapped chat does: a test compares the two frame by frame |
+| Back from the expanded chat | an ordinary pop | `AppPageRoute.expanded` pops as a tapped chat does: a test compares the two frame by frame |
 
 The selection haptic: `RecyclerListView` plays `LONG_PRESS` for an
 accepted long press (selection or preview, one each); a tap that toggles in

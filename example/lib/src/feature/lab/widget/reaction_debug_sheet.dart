@@ -1,5 +1,5 @@
 import 'package:chat_capabilities/chat_capabilities.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/demo_reaction_peers.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/reaction_peers.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -49,14 +49,14 @@ class ReactionDebugSheet extends StatelessWidget {
   });
 
   /// The chat's capabilities.
-  final ChatCapabilitiesHost rights;
+  final ChatCapabilitiesBinding rights;
 
   /// The reactions of the set, in order: the lists the modes allow are cut
   /// from it.
   final List<Reaction> order;
 
   /// The chat's peers; null where no demo server has any.
-  final DemoReactionPeers? peers;
+  final ReactionPeers? peers;
 
   /// Has the server refuse the user's next reaction.
   final VoidCallback? onRefuseNext;
@@ -92,14 +92,14 @@ class ReactionDebugSheet extends StatelessWidget {
   /// The raised limit of the user's reactions on one message.
   static const int ownLimit = 3;
 
-  /// Shows the sheet over [context]'s navigator ([ExampleSheet]).
+  /// Shows the sheet over [context]'s navigator ([AppSheet]).
   static Future<void> show(
     BuildContext context, {
-    required ChatCapabilitiesHost rights,
+    required ChatCapabilitiesBinding rights,
     required List<Reaction> order,
     required VoidCallback? onRefuseNext,
-    DemoReactionPeers? peers,
-  }) => ExampleSheet.show<void>(
+    ReactionPeers? peers,
+  }) => AppSheet.show<void>(
     context,
     builder: (_) => ReactionDebugSheet(
       rights: rights,

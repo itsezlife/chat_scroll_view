@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:chat_capabilities/chat_capabilities.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart' show ChatCorrelation;
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
@@ -28,7 +29,7 @@ final class ChatPanelAvailability {
     required this.feedback,
     required this.stickersPageId,
     required this.gifPageId,
-    String? chatId,
+    ChatId? chatId,
     PageUnavailableForm? form,
   }) : form = form ?? platformForm(defaultTargetPlatform, isWeb: kIsWeb),
        _correlation = ChatCorrelation(chatId: chatId) {

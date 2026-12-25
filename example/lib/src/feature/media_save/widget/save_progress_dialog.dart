@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_save_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_strings.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -14,11 +16,7 @@ abstract final class SaveProgressDialog {
 
   /// Shows [progress] over [context]'s root navigator; answers what closes
   /// it, which does nothing once the dialog is gone.
-  static VoidCallback show(
-    BuildContext context,
-    ChatSaveProgress progress, {
-    ChatSaveStrings strings = ChatSaveStrings.demo,
-  }) {
+  static VoidCallback show(BuildContext context, ChatSaveProgress progress) {
     final navigator = Navigator.of(context, rootNavigator: true);
     final route = ChromeBoxLayer(
       barrierColor: ChromeAlert.barrier,
@@ -26,10 +24,9 @@ abstract final class SaveProgressDialog {
         context,
       ).specOf(MotionRole.popupShow).duration,
       barrierDismissible: false,
-      builder: (context) =>
-          ChromeTextRoot(child: _SaveProgressBody(progress, strings)),
+      builder: (context) => ChromeTextRoot(child: _SaveProgressBody(progress)),
     );
-    unawaited(navigator.push(route));
+    unawaited(AppNavigator.raise(navigator, route));
     return () {
       if (!route.isActive) return;
       if (route.isCurrent) {
@@ -42,13 +39,13 @@ abstract final class SaveProgressDialog {
 }
 
 class _SaveProgressBody extends StatelessWidget {
-  const _SaveProgressBody(this.progress, this.strings);
+  const _SaveProgressBody(this.progress);
 
   final ChatSaveProgress progress;
-  final ChatSaveStrings strings;
 
   @override
   Widget build(BuildContext context) {
+    final strings = ChatSaveStrings.of(context.l10n);
     final palette = ChromeThemeScope.paletteOf(context);
     final text = ChromeTypography.of(
       context,

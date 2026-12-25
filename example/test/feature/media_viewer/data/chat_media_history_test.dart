@@ -4,13 +4,14 @@
 ///
 /// **Seam:** `ScanningChatMediaHistory` over the demo's `CommentsDataSource`
 /// and `GeneratedChatDataSource` (both `ChatMessageArchive`s), with
-/// `ChatMediaEntries.of`; `searchAllMessageIds` over the same sources.
+/// `ChatMediaEntries.of`; `ChatMessageSearch.allIds` over the same sources.
 library;
 
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_data_source.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_message_search.dart';
 import 'package:chat_scroll_view_example/src/feature/media_viewer/data/chat_media_entries.dart';
@@ -28,7 +29,7 @@ void main() {
 
     setUpAll(() async {
       source = await CommentsDataSource.load(
-        tailMedia: DemoMediaMessages.all,
+        tailMedia: SeedMediaMessages.all,
         fetchDelay: Duration.zero,
       );
       history = ScanningChatMediaHistory(
@@ -81,7 +82,7 @@ void main() {
     test('a photo sent at the tail is the newest picture', () async {
       final id = source.nextInsertId;
       source.insertMessage(
-        UserChatMessage(
+        ChatMessage$User(
           id: id,
           sender: 'Ada',
           createdAt: DateTime(2026),
@@ -90,7 +91,7 @@ void main() {
           media: [
             MediaItem(
               id: MediaItemId('$id.0'),
-              descriptor: DemoPhotos.harbour.descriptor,
+              descriptor: BundledPhotos.harbour.descriptor,
             ),
           ],
         ),
@@ -120,7 +121,7 @@ void main() {
       );
       addTearDown(source.dispose);
 
-      final hits = await searchAllMessageIds(
+      final hits = await ChatMessageSearch.allIds(
         source,
         'Message 555:',
         isCancelled: () => false,

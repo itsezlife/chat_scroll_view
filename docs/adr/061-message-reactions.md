@@ -369,6 +369,8 @@ own look. `RCL` is `ReactionsContainerLayout.java`, `CEW`
 
 ### Backend contract (the example's server)
 
+The host's `AccountReactions` (`backend/backend.dart`) names it, with the
+senders of `AccountMessages`; both servers of the example implement it.
 One function sets the user's set on a message and checks the chat's mode,
 both limits and the custom capability, refusing with a typed reason. The
 picture is built per receiver and written to the update log as its own

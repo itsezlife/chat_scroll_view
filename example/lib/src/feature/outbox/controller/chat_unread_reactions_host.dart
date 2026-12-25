@@ -1,4 +1,5 @@
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:content_model/content_model.dart' show MessageReactions;
 import 'package:flutter/rendering.dart' show Rect;
@@ -22,7 +23,7 @@ final class ChatUnreadReactionsHost implements UnreadReactionsHost {
   final ChatId chatId;
 
   /// The app's action log.
-  final ChatActions Function() actions;
+  final ChatActions actions;
 
   /// See [UnreadReactionsHost.followReactions].
   final void Function() Function(
@@ -50,7 +51,7 @@ final class ChatUnreadReactionsHost implements UnreadReactionsHost {
 
   @override
   UnreadReactionReads get pending {
-    final reads = actions().reactionReadsOf(chatId);
+    final reads = actions.reactionReadsOf(chatId);
     return (messages: reads.messages, all: reads.all);
   }
 
@@ -61,10 +62,10 @@ final class ChatUnreadReactionsHost implements UnreadReactionsHost {
 
   @override
   void read(Set<int> messages) =>
-      actions().put(chatId, ChatAction.readReactions(messages));
+      actions.put(chatId, ChatAction.readReactions(messages));
 
   @override
-  void readAll() => actions().put(chatId, const ChatAction.readAllReactions());
+  void readAll() => actions.put(chatId, const ChatAction.readAllReactions());
 
   @override
   Future<void> goTo(int message) => scrollTo(message);

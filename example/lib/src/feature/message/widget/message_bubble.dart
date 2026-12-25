@@ -1,175 +1,39 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/feature/app/widget/demo_chat_theme.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/controller/scroll_lab.dart';
+import 'package:chat_scroll_view_example/src/common/widget/app_text_button.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/document_embed.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/demo_emoji_message.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/demo_markdown_theme.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/document_embed.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_tokens.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/delivery_mark_motion.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_chrome.dart'
     show EmojiSendState;
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_row_hover.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/failed_badge.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/media_bubble.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_markdown_theme.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_reactions.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_row_frame.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/row_entrance.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/widget/delivery_mark_motion.dart';
 import 'package:chat_ui/chat_ui.dart' show ReactionChips, ReactionsBelow;
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeTypography;
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart'
     show EmojiOnly, MessageReactions;
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_md/flutter_md.dart';
 
-/// Builds a demo message widget for the widget-based [ChatScrollView].
-///
-/// Returns a shimmer placeholder while [message] is `null` (chunk loading),
-/// and a [DemoMessageBubble] once the message has been fetched.
-///
-/// The bubble uses [ChatMessageChangeTransition] for text + time/status packing
-/// and edit morph — the same host API apps should wire inside their own
-/// `messageBuilder`.
-///
-/// For run-grouped rendering (avatar on the **last** message, sender name on
-/// the **first**) use [MessageRunLayout] from the viewport — see
-/// `widget_chat_screen.dart`.
-///
-/// When [selection] is set, the body registers with [ChatSelectionController]
-/// and mounts [MarkdownWidget] with engine-owned markdown text selection.
-/// [host] connects the bodies to the chat screen's asset cache: with it the
-/// markdown body paints inline embeds and an emoji-only message gets
-/// [DemoEmojiMessage]; without it every image shows its alt text.
-Widget buildDemoMessage(
-  BuildContext context,
-  int id,
-  IChatMessage? message,
-  ChatMessageStatus status,
-  MessageRunLayout runLayout, {
-  ChatSelectionController? selection,
-  ChatBodyHost? host,
-  DemoOutboxChat? outbox,
-  void Function(String sender)? onAvatarTap,
-  void Function(String sender)? onSenderTap,
-}) {
-  if (message == null) return const DemoShimmerBubble();
-  return DemoMessageBubble(
-    message: message,
-    runLayout: runLayout,
-    selection: selection,
-    host: host,
-    outbox: outbox,
-    onAvatarTap: onAvatarTap,
-    onSenderTap: onSenderTap,
-  );
-}
-
 ChatMessageThemeData _layoutOf(BuildContext context) =>
     ChatScrollTheme.messageOf(context);
-
-/// Senders treated as "team members" — right-aligned, distinct bubble color.
-/// In a real chat this would be "is the current user" — the team list just
-/// gives the demo two visually-distinct columns to compare.
-const Set<String> _teamMembers = {
-  'Hixie',
-  'justinmc',
-  'jonahwilliams',
-  'chunhtai',
-  'tvolkert',
-  'goderbauer',
-  'zanderso',
-  'liyuqian',
-  'aam',
-  'gspencergoog',
-  'mit-mit',
-  'xster',
-  'AlexV525',
-  'maheshj01',
-  'darshankawar',
-  'gaaclarke',
-  'knopp',
-  'mraleph',
-  'jmagman',
-  'danagbemava-nc',
-  'huycozy',
-  'slightfoot',
-  'guidezpl',
-  'pedromassango',
-  'abarth',
-  'gnprice',
-  'cbracken',
-  'exaby73',
-  'loic-sharma',
-  'nt4f04uNd',
-  'jason-simmons',
-  'ColdPaleLight',
-};
-
-bool _isOutgoing(String sender) => _teamMembers.contains(sender);
-
-/// Whether a message from [sender] is drawn as outgoing.
-bool isDemoOutgoing(String sender) => _isOutgoing(sender);
-
-/// The body text style of an outgoing or incoming bubble.
-TextStyle demoBubbleTextStyle({required bool outgoing}) => TextStyle(
-  color: outgoing ? _kOutgoingText : _kIncomingText,
-  fontSize: 15,
-  height: 1.35,
-);
-
-/// The markdown theme of an outgoing or incoming bubble body under
-/// [context]: one instance per app theme, side and text style, as the
-/// engine keeps a body's laid-out text only while its theme is the same
-/// instance.
-MarkdownThemeData demoBubbleMarkdownTheme(
-  BuildContext context, {
-  required bool outgoing,
-  TextStyle? textStyle,
-}) {
-  final style = textStyle ?? demoBubbleTextStyle(outgoing: outgoing);
-  final base = MarkdownTheme.maybeOf(context) ?? demoDarkMarkdownTheme(context);
-  return (_bubbleThemes[base] ??= {})[(outgoing, style)] ??= base.copyWith(
-    textStyle: style,
-    // On the outgoing bubble the blue of a link would vanish.
-    linkColor: outgoing ? const Color(0xFFBBDEFB) : null,
-    mentionColor: outgoing ? const Color(0xFFBBDEFB) : null,
-  );
-}
-
-const List<Color> _senderColors = <Color>[
-  Color(0xFF42A5F5),
-  Color(0xFF66BB6A),
-  Color(0xFFEF5350),
-  Color(0xFFAB47BC),
-  Color(0xFFFF7043),
-  Color(0xFF26C6DA),
-  Color(0xFFFFCA28),
-  Color(0xFFEC407A),
-  Color(0xFF8D6E63),
-  Color(0xFF78909C),
-];
-
-Color _colorForSender(String sender) =>
-    _senderColors[sender.hashCode.abs() % _senderColors.length];
-
-// --- Palette --------------------------------------------------------------
-
-const Color _kOutgoingBg = DemoMessageColors.outgoingBubble;
-const Color _kOutgoingSelectedBg = Color(0xFF1D68B2);
-const Color _kIncomingBg = Color(0xFF2A2A2C);
-const Color _kIncomingSelectedBg = Color(0xFF2B5278);
-const Color _kOutgoingText = Color(0xFFFFFFFF);
-const Color _kIncomingText = Color(0xFFE6E7EB);
-const Color _kShimmer = Color(0xFF2C2C2E);
 
 // --- Bubble ---------------------------------------------------------------
 
@@ -187,30 +51,60 @@ const Color _kShimmer = Color(0xFF2C2C2E);
 /// [runLayout] drives chrome: **sender name on first** in the run, **avatar
 /// on last** (incoming), column top inset on first, and bubble corner
 /// clustering via [ChatBubbleMetrics].
-class DemoMessageBubble extends StatelessWidget {
+class MessageBubble extends StatelessWidget {
   /// Renders [message] as an incoming or outgoing bubble row.
-  const DemoMessageBubble({
+  const MessageBubble({
     required this.message,
+    required this.isOutgoing,
     this.runLayout = const MessageRunLayout(
       isFirstInSenderRun: true,
       isLastInSenderRun: true,
     ),
     this.selection,
     this.host,
-    this.outbox,
+    this.delivery,
     this.onAvatarTap,
     this.onSenderTap,
     this.registersMedia = true,
     super.key,
   });
 
-  /// The chat's outbox binding, which says what the time pill of the
-  /// user's own message shows ([DemoOutboxChat.deliveryOf]); without one an
-  /// own message shows two checks.
-  final DemoOutboxChat? outbox;
+  /// The row of [message]: its bubble once it is fetched, a skeleton while
+  /// its chunk still loads (null).
+  static Widget orSkeleton(
+    IChatMessage? message, {
+    required bool isOutgoing,
+    required MessageRunLayout runLayout,
+    ChatSelectionController? selection,
+    MessageBodyContext? host,
+    MessageDelivery? delivery,
+    void Function(String sender)? onAvatarTap,
+    void Function(String sender)? onSenderTap,
+  }) => switch (message) {
+    final message? => MessageBubble(
+      message: message,
+      isOutgoing: isOutgoing,
+      runLayout: runLayout,
+      selection: selection,
+      host: host,
+      delivery: delivery,
+      onAvatarTap: onAvatarTap,
+      onSenderTap: onSenderTap,
+    ),
+    null => const MessageSkeleton(),
+  };
 
-  /// Message to display — drives sender alignment and bubble styling.
+  /// What the time pill of the user's own message shows, how its row appears
+  /// and its retry; without one an own message shows two checks.
+  final MessageDelivery? delivery;
+
+  /// Message to display.
   final IChatMessage message;
+
+  /// Whether the message is the user's own
+  /// ([ChatMessageExtension.isFrom]): it drives the row's side, the
+  /// bubble's styling and the delivery mark.
+  final bool isOutgoing;
 
   /// Sender-run position from the viewport — do not recompute from neighbors.
   final MessageRunLayout runLayout;
@@ -220,7 +114,7 @@ class DemoMessageBubble extends StatelessWidget {
 
   /// The chat screen's seams to the asset cache and its emoji decisions; null
   /// shows no embed and no emoji-only body.
-  final ChatBodyHost? host;
+  final MessageBodyContext? host;
 
   /// Optional tap callback for the sender avatar.
   final void Function(String sender)? onAvatarTap;
@@ -237,7 +131,7 @@ class DemoMessageBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MessageReactionsBuilder(
     message: message,
-    outbox: outbox,
+    chat: host?.reactions.chat,
     builder: _content,
   );
 
@@ -245,28 +139,24 @@ class DemoMessageBubble extends StatelessWidget {
     // The pill of the user's own message follows its status, which may
     // change while the row stays as it is; a fresh one appears as its
     // platform does.
-    if (outbox case final outbox? when _isOutgoing(message.sender)) {
-      return DemoOutgoingRowAppearance(
-        outbox: outbox,
+    if (delivery case final delivery? when isOutgoing) {
+      return RowEntrance(
+        delivery: delivery,
         messageId: message.id,
         child: ListenableBuilder(
-          listenable: outbox.deliveryChanges,
+          listenable: delivery.changes,
           builder: (context, _) =>
-              _build(context, reactions, outbox.deliveryOf(message.id)),
+              _build(context, reactions, delivery.glyphOf(message.id)),
         ),
       );
     }
-    return _build(
-      context,
-      reactions,
-      _isOutgoing(message.sender) ? DemoDelivery.read : null,
-    );
+    return _build(context, reactions, isOutgoing ? DeliveryGlyph.read : null);
   }
 
   Widget _build(
     BuildContext context,
     MessageReactions reactions,
-    DemoDelivery? delivery,
+    DeliveryGlyph? glyph,
   ) {
     final host = this.host;
     // Only a message whose text is emoji-only follows the setting, live.
@@ -278,7 +168,7 @@ class DemoMessageBubble extends StatelessWidget {
           final platform = policy.family();
           final emojiOnly = policy.emojiOnlyOf(message, platform: platform);
           if (emojiOnly == null) {
-            return _row(context, reactions, delivery: delivery);
+            return _row(context, reactions, glyph: glyph);
           }
           // A platform whose emoji-only layout does not mirror keeps its
           // sides in a right-to-left chat: the row stays left to right.
@@ -294,14 +184,14 @@ class DemoMessageBubble extends StatelessWidget {
                 reactions,
                 emojiOnly: emojiOnly,
                 hovered: hovered,
-                delivery: delivery,
+                glyph: glyph,
               ),
             ),
           );
         },
       );
     }
-    return _row(context, reactions, delivery: delivery);
+    return _row(context, reactions, glyph: glyph);
   }
 
   Widget _row(
@@ -309,35 +199,35 @@ class DemoMessageBubble extends StatelessWidget {
     MessageReactions reactions, {
     EmojiOnly? emojiOnly,
     bool hovered = false,
-    DemoDelivery? delivery,
+    DeliveryGlyph? glyph,
   }) {
-    final content = message.text ?? 'Message #${message.id}';
+    final content = message.text ?? context.l10n.messageNumber(message.id);
     // Prefer the host pre-parsed AST — parsing belongs at ingest, not mount.
     final markdown = message.markdownBody;
-    final outgoing = _isOutgoing(message.sender);
+    final outgoing = isOutgoing;
     final layout = _layoutOf(context);
+    final tokens = MessageTokensScope.of(context);
     final isFirstInRun = runLayout.isFirstInSenderRun;
     final isLastInRun = runLayout.isLastInSenderRun;
 
     final edited = message.updatedAt != message.createdAt;
-    final errorBadge = DemoErrorBadgeStyle.of(context);
-    final onRetry = switch (outbox) {
-      final outbox? => () => unawaited(outbox.retryAt(message.id)),
+    final errorBadge = FailedBadgeStyle.of(context);
+    final onRetry = switch (delivery) {
+      final delivery? => () => unawaited(delivery.retry(message.id)),
       null => null,
     };
     final reacted = switch (host) {
-      final host? => DemoMessageReactions(
+      final host? => MessageRowReactions(
         messageId: message.id,
         reactions: reactions,
         own: outgoing,
-        host: host,
-        outbox: outbox,
+        chat: host.reactions,
         selection: selection,
       ),
       null => null,
     };
     final bubble = switch ((emojiOnly, selection, host)) {
-      (null, final controller?, ChatBodyHost(media: final media?))
+      (null, final controller?, MessageBodyContext(media: final media?))
           when message.hasMedia =>
         _mediaBubble(
           context,
@@ -348,11 +238,12 @@ class DemoMessageBubble extends StatelessWidget {
           sender: isFirstInRun ? message.sender : null,
           edited: edited,
           layout: layout,
-          delivery: delivery,
+          tokens: tokens,
+          glyph: glyph,
           errorBadge: errorBadge,
           reactions: reacted,
         ),
-      (final emoji?, final controller?, final host?) => DemoEmojiMessage(
+      (final emoji?, final controller?, final host?) => EmojiMessage(
         messageId: message.id,
         emojiOnly: emoji,
         selection: controller,
@@ -363,11 +254,11 @@ class DemoMessageBubble extends StatelessWidget {
         hovered: hovered,
         reactions: reacted,
         // The same mark as a bubble's, drawn on the pill.
-        sendState: switch (delivery) {
-          DemoDelivery.sending => EmojiSendState.sending,
-          DemoDelivery.sent => EmojiSendState.sent,
-          DemoDelivery.read => EmojiSendState.read,
-          DemoDelivery.notSent => EmojiSendState.error,
+        sendState: switch (glyph) {
+          DeliveryGlyph.sending => EmojiSendState.sending,
+          DeliveryGlyph.sent => EmojiSendState.sent,
+          DeliveryGlyph.read => EmojiSendState.read,
+          DeliveryGlyph.notSent => EmojiSendState.error,
           null => EmojiSendState.none,
         },
       ),
@@ -381,15 +272,17 @@ class DemoMessageBubble extends StatelessWidget {
         isOutgoing: outgoing,
         runLayout: runLayout,
         theme: layout,
+        tokens: tokens,
         selection: selection,
         embedResolver: host?.embedResolver,
+        plainText: host?.plainText,
         onSenderTap: onSenderTap,
-        delivery: delivery,
+        delivery: glyph,
         onRetry: onRetry,
         errorBadge: errorBadge,
         // Mounted with none too: the first chip appears, the last one leaves.
         reactions: switch (reacted) {
-          final reacted? => DemoReactionChips(
+          final reacted? => MessageReactionChips(
             of: reacted,
             kind: ReactionMessageKind.text,
           ),
@@ -402,21 +295,21 @@ class DemoMessageBubble extends StatelessWidget {
     // a text bubble's badge goes beside it here where the look says so.
     final placed = switch ((
       bubble,
-      delivery,
+      glyph,
       selection,
       onRetry,
       errorBadge.placement,
     )) {
       (
         _Bubble(),
-        DemoDelivery.notSent,
+        DeliveryGlyph.notSent,
         final selection?,
         final onRetry?,
-        DemoErrorBadgePlacement.besideBubble,
+        FailedBadgePlacement.besideBubble,
       ) =>
-        DemoErrorBadgeBeside(
+        FailedBadgeBeside(
           bubble: bubble,
-          badge: DemoErrorBadge(
+          badge: FailedBadge(
             messageId: message.id,
             selection: selection,
             onRetry: onRetry,
@@ -424,7 +317,11 @@ class DemoMessageBubble extends StatelessWidget {
           ),
         ),
       (_Bubble(), _, _, _, _) =>
-        host?.quickReaction(id: message.id, own: outgoing, bubble: bubble) ??
+        host?.reactions.quickReaction(
+              id: message.id,
+              own: outgoing,
+              bubble: bubble,
+            ) ??
             bubble,
       _ => bubble,
     };
@@ -432,12 +329,12 @@ class DemoMessageBubble extends StatelessWidget {
       theme: layout,
       outgoing: outgoing,
       runLayout: runLayout,
-      bubble: DemoOutgoingRowAppearance.bubble(context, placed),
+      bubble: RowEntrance.bubble(context, placed),
       avatar: !outgoing && isLastInRun
           ? MessageAvatar(
               sender: message.sender,
               size: layout.avatarSize,
-              color: _colorForSender(message.sender),
+              color: tokens.senderColor(message.sender),
               onTap: switch (onAvatarTap) {
                 final tap? => () => tap(message.sender),
                 null => null,
@@ -448,29 +345,31 @@ class DemoMessageBubble extends StatelessWidget {
   }
 }
 
-extension on DemoMessageBubble {
+extension on MessageBubble {
   // A message with media or a link preview: its items, card, caption,
   // header and time in one media bubble.
   Widget _mediaBubble(
     BuildContext context, {
-    required ChatMediaHost host,
+    required MessageMediaBinding host,
     required ChatSelectionController selection,
     required Markdown? markdown,
     required bool outgoing,
     required String? sender,
     required bool edited,
     required ChatMessageThemeData layout,
-    required DemoDelivery? delivery,
-    required DemoErrorBadgeStyle errorBadge,
-    required DemoMessageReactions? reactions,
+    required MessageTokens tokens,
+    required DeliveryGlyph? glyph,
+    required FailedBadgeStyle errorBadge,
+    required MessageRowReactions? reactions,
   }) {
-    final textStyle = demoBubbleTextStyle(outgoing: outgoing);
+    final colors = tokens.bubble(outgoing: outgoing);
+    final textStyle = colors.bodyStyle;
     final body = markdown?.markdown ?? '';
-    return DemoMediaBubble(
+    return MediaBubble(
       messageId: message.id,
       items: message.media,
       payload: switch (message) {
-        UserChatMessage(:final payload) => payload,
+        ChatMessage$User(:final payload) => payload,
         _ => const {},
       },
       body: body,
@@ -478,10 +377,8 @@ extension on DemoMessageBubble {
       createdAt: message.createdAt,
       edited: edited,
       isOutgoing: outgoing,
-      color: outgoing ? _kOutgoingBg : _kIncomingBg,
-      metaColor: outgoing
-          ? _kOutgoingText.withValues(alpha: 0.78)
-          : _kIncomingText.withValues(alpha: 0.55),
+      color: colors.fill,
+      metaColor: colors.meta,
       textStyle: textStyle,
       borderRadius: ChatBubbleMetrics.bubbleBorderRadius(
         theme: layout,
@@ -492,10 +389,10 @@ extension on DemoMessageBubble {
         theme: layout,
       ).resolve(Directionality.of(context)),
       selection: registersMedia ? selection : null,
-      delivery: delivery,
+      delivery: glyph,
       errorBadge: errorBadge,
-      quickReaction: switch (this.host) {
-        final host? => (bubble) => host.quickReaction(
+      quickReaction: switch (this.host?.reactions) {
+        final chat? => (bubble) => chat.quickReaction(
           id: message.id,
           own: outgoing,
           bubble: bubble,
@@ -503,8 +400,8 @@ extension on DemoMessageBubble {
         null => null,
       },
       reactions: reactions,
-      onRetry: switch (outbox) {
-        final outbox? => () => unawaited(outbox.retryAt(message.id)),
+      onRetry: switch (delivery) {
+        final delivery? => () => unawaited(delivery.retry(message.id)),
         null => null,
       },
       caption: switch (markdown) {
@@ -515,6 +412,7 @@ extension on DemoMessageBubble {
           textStyle: textStyle,
           isOutgoing: outgoing,
           embedResolver: this.host?.embedResolver,
+          plainText: this.host?.plainText,
         ),
         _ => null,
       },
@@ -524,7 +422,7 @@ extension on DemoMessageBubble {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: ChromeTypography.of(context).copyWith(
-            color: _colorForSender(name),
+            color: tokens.senderColor(name),
             fontWeight: FontWeight.w600,
             fontSize: 13,
             height: 1.15,
@@ -552,13 +450,15 @@ class _Bubble extends StatelessWidget {
     required this.isOutgoing,
     required this.runLayout,
     required this.theme,
+    required this.tokens,
+    required this.plainText,
     this.markdown,
     this.selection,
     this.embedResolver,
     this.onSenderTap,
     this.delivery,
     this.onRetry,
-    this.errorBadge = const DemoErrorBadgeStyle.android(),
+    this.errorBadge = const FailedBadgeStyle.android(),
     this.reactions,
     this.reactionsShown,
   });
@@ -575,11 +475,11 @@ class _Bubble extends StatelessWidget {
 
   /// How a failed message looks: its badge goes beside the time only where
   /// the look puts it in the time.
-  final DemoErrorBadgeStyle errorBadge;
+  final FailedBadgeStyle errorBadge;
 
   /// What the time pill shows for the user's own message; null for
   /// another's.
-  final DemoDelivery? delivery;
+  final DeliveryGlyph? delivery;
 
   /// Sends a failed message again: its error badge's retry action.
   final VoidCallback? onRetry;
@@ -596,7 +496,7 @@ class _Bubble extends StatelessWidget {
   /// Send timestamp; formatted by meta for the meta slot.
   final DateTime createdAt;
 
-  /// When true, meta shows an “edited” label (demo: `updatedAt != createdAt`).
+  /// When true, meta shows an “edited” label (`updatedAt != createdAt`).
   final bool edited;
 
   /// When true, right-column colors and a delivery tick in meta.
@@ -608,6 +508,9 @@ class _Bubble extends StatelessWidget {
   /// Layout + bubble chrome tokens from [ChatScrollTheme.messageOf].
   final ChatMessageThemeData theme;
 
+  /// The colours and gaps the bubble is drawn with.
+  final MessageTokens tokens;
+
   /// When set, content is [_RegisteredChatMdBody]; otherwise plain [Text].
   final ChatSelectionController? selection;
 
@@ -615,22 +518,22 @@ class _Bubble extends StatelessWidget {
   /// alt text.
   final InlineEmbedResolver? embedResolver;
 
+  /// Shows the body as plain text while on; null never does.
+  final ValueListenable<bool>? plainText;
+
   /// Optional tap callback for the sender name header.
   final void Function(String sender)? onSenderTap;
 
   @override
   Widget build(BuildContext context) {
-    final bg = isOutgoing ? _kOutgoingBg : _kIncomingBg;
-    final metaColor = isOutgoing
-        ? _kOutgoingText.withValues(alpha: 0.78)
-        : _kIncomingText.withValues(alpha: 0.55);
+    final colors = tokens.bubble(outgoing: isOutgoing);
     final radius = ChatBubbleMetrics.bubbleBorderRadius(
       theme: theme,
       outgoing: isOutgoing,
       run: runLayout,
     );
     final padding = ChatBubbleMetrics.bubbleContentPadding(theme: theme);
-    final textStyle = demoBubbleTextStyle(outgoing: isOutgoing);
+    final textStyle = colors.bodyStyle;
     final body = switch ((selection, markdown)) {
       (final controller?, final md?) => _RegisteredChatMdBody(
         selection: controller,
@@ -639,13 +542,14 @@ class _Bubble extends StatelessWidget {
         textStyle: textStyle,
         isOutgoing: isOutgoing,
         embedResolver: embedResolver,
+        plainText: plainText,
       ),
       _ => Text(content, style: textStyle),
     };
     // The style and scale the body's text lays out in: the markdown
     // theme's, or the ambient ones a plain text merges into.
     final (bodyStyle, bodyScaler) = switch (body) {
-      _RegisteredChatMdBody() => switch (demoBubbleMarkdownTheme(
+      _RegisteredChatMdBody() => switch (MessageMarkdownTheme.bubbleOf(
         context,
         outgoing: isOutgoing,
         textStyle: textStyle,
@@ -669,8 +573,7 @@ class _Bubble extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: radius),
         child: _bubbleChrome(
           context,
-          bg: bg,
-          metaColor: metaColor,
+          colors: colors,
           radius: radius,
           padding: padding,
           body: body,
@@ -680,8 +583,7 @@ class _Bubble extends StatelessWidget {
       ),
       null => _bubbleChrome(
         context,
-        bg: bg,
-        metaColor: metaColor,
+        colors: colors,
         radius: radius,
         padding: padding,
         body: body,
@@ -693,8 +595,7 @@ class _Bubble extends StatelessWidget {
 
   Widget _bubbleChrome(
     BuildContext context, {
-    required Color bg,
-    required Color metaColor,
+    required MessageBubbleTokens colors,
     required BorderRadiusGeometry radius,
     required EdgeInsetsGeometry padding,
     required Widget body,
@@ -705,19 +606,17 @@ class _Bubble extends StatelessWidget {
     boundsIdentity: ReactionChips.animatesIn(context) ? reactionsShown : null,
     outgoing: isOutgoing,
     edited: edited,
-    color: bg,
-    selectedColor: isOutgoing ? _kOutgoingSelectedBg : _kIncomingSelectedBg,
+    color: colors.fill,
+    selectedColor: colors.selectedFill,
     borderRadius: radius,
     padding: padding,
-    spacing: 8,
-    boxShadow: const <BoxShadow>[
-      BoxShadow(color: Color(0x33000000), blurRadius: 4, offset: Offset(0, 1)),
-    ],
+    spacing: tokens.metaGap,
+    boxShadow: tokens.bubbleShadow,
     header: switch (sender) {
       final name? when name.isNotEmpty => Padding(
-        padding: const EdgeInsets.only(bottom: 3),
+        padding: EdgeInsets.only(bottom: tokens.senderGap),
         child: ChatTapHighlight(
-          color: _colorForSender(name),
+          color: tokens.senderColor(name),
           onTap: switch (onSenderTap) {
             final c? => () => c(name),
             null => null,
@@ -725,7 +624,7 @@ class _Bubble extends StatelessWidget {
           child: Text(
             name,
             style: TextStyle(
-              color: _colorForSender(name),
+              color: tokens.senderColor(name),
               fontWeight: FontWeight.w600,
               fontSize: 13,
               height: 1.15,
@@ -746,9 +645,9 @@ class _Bubble extends StatelessWidget {
     // neither a toggle of the row nor a message tap.
     metaBuilder: (context, editedOpacity) {
       final time = ChatMessageTapBarrier(
-        child: DemoDeliveryMeta(
+        child: DeliveryMeta(
           createdAt: createdAt,
-          color: metaColor,
+          color: colors.meta,
           delivery: delivery,
           edited: edited,
           editedOpacity: editedOpacity,
@@ -757,19 +656,19 @@ class _Bubble extends StatelessWidget {
       // The badge sits beside the time, outside the barrier: a click on it
       // is the badge's, and it opens the menu. The time stands on the
       // body's last line, with or without it.
-      return DemoMetaOnBodyLine(
+      return MetaOnBodyLine(
         bodyStyle: bodyStyle,
         bodyScaler: bodyScaler,
         child: switch ((delivery, selection, onRetry, errorBadge.placement)) {
           (
-            DemoDelivery.notSent,
+            DeliveryGlyph.notSent,
             final selection?,
             final onRetry?,
-            DemoErrorBadgePlacement.time,
+            FailedBadgePlacement.time,
           ) =>
-            DemoErrorBadgeAfterTime(
+            FailedBadgeAfterTime(
               time: time,
-              badge: DemoErrorBadge(
+              badge: FailedBadge(
                 messageId: messageId,
                 selection: selection,
                 onRetry: onRetry,
@@ -794,6 +693,7 @@ class _RegisteredChatMdBody extends StatefulWidget {
     required this.markdown,
     required this.textStyle,
     required this.isOutgoing,
+    required this.plainText,
     this.embedResolver,
   });
 
@@ -803,17 +703,11 @@ class _RegisteredChatMdBody extends StatefulWidget {
   final TextStyle textStyle;
   final bool isOutgoing;
   final InlineEmbedResolver? embedResolver;
+  final ValueListenable<bool>? plainText;
 
   @override
   State<_RegisteredChatMdBody> createState() => _RegisteredChatMdBodyState();
 }
-
-/// The bubble themes over each app theme, one per side and text style: the
-/// engine keeps a body's laid-out text only while its theme is the same
-/// instance, and a theme made per build laid every rebuilt or returning
-/// bubble out again.
-final Expando<Map<(bool, TextStyle), MarkdownThemeData>> _bubbleThemes =
-    Expando<Map<(bool, TextStyle), MarkdownThemeData>>('demo bubble themes');
 
 class _RegisteredChatMdBodyState extends State<_RegisteredChatMdBody> {
   Object? _token;
@@ -861,7 +755,7 @@ class _RegisteredChatMdBodyState extends State<_RegisteredChatMdBody> {
 
   @override
   Widget build(BuildContext context) {
-    final bubbleMarkdownTheme = demoBubbleMarkdownTheme(
+    final bubbleMarkdownTheme = MessageMarkdownTheme.bubbleOf(
       context,
       outgoing: widget.isOutgoing,
       textStyle: widget.textStyle,
@@ -892,11 +786,12 @@ class _RegisteredChatMdBodyState extends State<_RegisteredChatMdBody> {
         },
       ),
     );
-    // Only a lab build listens for its plain-text switch: every row would
-    // otherwise join and leave one shared notifier as it scrolls.
-    if (!DemoConfig.scrollLab) return body;
+    // Without a switch nothing is listened to: every row would otherwise
+    // join and leave one shared notifier as it scrolls.
+    final plainText = widget.plainText;
+    if (plainText == null) return body;
     return ValueListenableBuilder<bool>(
-      valueListenable: ScrollLab.plainText,
+      valueListenable: plainText,
       builder: (context, plain, _) => plain
           ? Text(widget.markdown.markdown, style: widget.textStyle)
           : body,
@@ -909,13 +804,14 @@ class _RegisteredChatMdBodyState extends State<_RegisteredChatMdBody> {
 /// Placeholder shown for a message whose chunk is still loading. Mirrors the
 /// real bubble layout — avatar circle + bubble silhouette — so the chat
 /// doesn't jump when data lands.
-class DemoShimmerBubble extends StatelessWidget {
-  /// Placeholder silhouette matching [DemoMessageBubble] layout dimensions.
-  const DemoShimmerBubble({super.key});
+class MessageSkeleton extends StatelessWidget {
+  /// Placeholder silhouette matching [MessageBubble] layout dimensions.
+  const MessageSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) {
     final layout = _layoutOf(context);
+    final tokens = MessageTokensScope.of(context).placeholder;
     return LayoutBuilder(
       builder: (context, constraints) => Align(
         alignment: layout.columnAlignment(
@@ -935,8 +831,8 @@ class DemoShimmerBubble extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: <Widget>[
                 DecoratedBox(
-                  decoration: const BoxDecoration(
-                    color: _kShimmer,
+                  decoration: BoxDecoration(
+                    color: tokens.skeleton,
                     shape: BoxShape.circle,
                   ),
                   child: SizedBox(
@@ -945,17 +841,15 @@ class DemoShimmerBubble extends StatelessWidget {
                   ),
                 ),
                 SizedBox(width: layout.avatarGap),
-                const DecoratedBox(
+                DecoratedBox(
                   decoration: BoxDecoration(
-                    color: _kShimmer,
-                    borderRadius: BorderRadius.only(
-                      topLeft: Radius.circular(4),
-                      topRight: Radius.circular(16),
-                      bottomLeft: Radius.circular(16),
-                      bottomRight: Radius.circular(16),
-                    ),
+                    color: tokens.skeleton,
+                    borderRadius: BorderRadius.circular(tokens.skeletonRadius)
+                        .copyWith(
+                          topLeft: Radius.circular(tokens.skeletonPinnedRadius),
+                        ),
                   ),
-                  child: SizedBox(width: 240, height: 52),
+                  child: const SizedBox(width: 240, height: 52),
                 ),
               ],
             ),
@@ -971,9 +865,9 @@ class DemoShimmerBubble extends StatelessWidget {
 /// Failure tile shown in place of an entire chunk whose fetch errored. One
 /// per chunk (not 64 per-message slots), tapping "Retry" cancels the
 /// running backoff and re-fetches the chunk immediately.
-class DemoChunkErrorTile extends StatelessWidget {
+class ChunkErrorTile extends StatelessWidget {
   /// One tile covering the id range `[firstId, lastId]` for a failed chunk.
-  const DemoChunkErrorTile({
+  const ChunkErrorTile({
     required this.firstId,
     required this.lastId,
     required this.onRetry,
@@ -995,10 +889,12 @@ class DemoChunkErrorTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final label = attempt > 1
-        ? 'Failed to load messages $firstId–$lastId (attempt $attempt)'
-        : 'Failed to load messages $firstId–$lastId';
+        ? l10n.messagesFailedAgain(firstId, lastId, attempt)
+        : l10n.messagesFailed(firstId, lastId);
     final layout = _layoutOf(context);
+    final tokens = MessageTokensScope.of(context).placeholder;
     return LayoutBuilder(
       builder: (context, constraints) => Align(
         alignment: Alignment.center,
@@ -1015,36 +911,31 @@ class DemoChunkErrorTile extends StatelessWidget {
             ),
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: const Color(0xFF3A2A2A),
-                border: Border.all(color: const Color(0xFF6B3A3A)),
-                borderRadius: BorderRadius.circular(12),
+                color: tokens.errorFill,
+                border: Border.all(color: tokens.errorBorder),
+                borderRadius: BorderRadius.circular(tokens.errorRadius),
               ),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+                padding: tokens.errorPadding,
                 child: Row(
                   children: <Widget>[
-                    const Icon(
+                    Icon(
                       Icons.error_outline_rounded,
                       size: 20,
-                      color: Color(0xFFE57373),
+                      color: tokens.errorAccent,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         label,
-                        style: const TextStyle(
-                          color: Color(0xFFE6E7EB),
-                          fontSize: 13,
-                        ),
+                        style: TextStyle(color: tokens.errorText, fontSize: 13),
                       ),
                     ),
-                    TextButton(
+                    AppTextButton(
                       onPressed: onRetry,
-                      style: TextButton.styleFrom(
-                        foregroundColor: const Color(0xFFE57373),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      child: const Text('Retry'),
+                      color: tokens.errorAccent,
+                      density: VisualDensity.compact,
+                      label: l10n.actionRetry,
                     ),
                   ],
                 ),
@@ -1061,33 +952,36 @@ class DemoChunkErrorTile extends StatelessWidget {
 
 /// Full-viewport empty state. Shown when the data source reports
 /// [ChatDataSource.isEmpty] — the conversation has no messages.
-class DemoEmptyState extends StatelessWidget {
+class ChatEmptyState extends StatelessWidget {
   /// Centered copy shown when [ChatDataSource.isEmpty] is true.
-  const DemoEmptyState({super.key});
+  const ChatEmptyState({super.key});
 
   @override
-  Widget build(BuildContext context) => const Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        Icon(Icons.forum_outlined, size: 48, color: Color(0xFF6E7280)),
-        SizedBox(height: 12),
-        Text(
-          'No messages yet',
-          style: TextStyle(
-            color: Color(0xFFE6E7EB),
-            fontSize: 16,
-            fontWeight: FontWeight.w500,
+  Widget build(BuildContext context) {
+    final tokens = MessageTokensScope.of(context).placeholder;
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(Icons.forum_outlined, size: 48, color: tokens.emptyIcon),
+          const SizedBox(height: 12),
+          Text(
+            context.l10n.messagesEmptyTitle,
+            style: TextStyle(
+              color: tokens.emptyTitle,
+              fontSize: 16,
+              fontWeight: FontWeight.w500,
+            ),
           ),
-        ),
-        SizedBox(height: 4),
-        Text(
-          'Start the conversation below.',
-          style: TextStyle(color: Color(0xFF8E94A2), fontSize: 13),
-        ),
-      ],
-    ),
-  );
+          const SizedBox(height: 4),
+          Text(
+            context.l10n.messagesEmptyHint,
+            style: TextStyle(color: tokens.emptyHint, fontSize: 13),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 // --- Initial loading skeleton --------------------------------------------
@@ -1096,28 +990,30 @@ class DemoEmptyState extends StatelessWidget {
 /// shimmer bubbles standing in for the message list, plus a small spinner —
 /// fills the viewport so the user sees layout structure immediately instead
 /// of waiting on a blank screen.
-class DemoInitialSkeleton extends StatelessWidget {
+class ChatSkeleton extends StatelessWidget {
   /// Shimmer stack shown while [ChatDataSource.isInitialLoading] is true.
-  const DemoInitialSkeleton({super.key});
+  const ChatSkeleton({super.key});
 
   @override
-  Widget build(BuildContext context) => const Column(
+  Widget build(BuildContext context) => Column(
     children: <Widget>[
-      SizedBox(height: 24),
-      DemoShimmerBubble(),
-      DemoShimmerBubble(),
-      DemoShimmerBubble(),
-      DemoShimmerBubble(),
-      SizedBox(height: 24),
+      const SizedBox(height: 24),
+      const MessageSkeleton(),
+      const MessageSkeleton(),
+      const MessageSkeleton(),
+      const MessageSkeleton(),
+      const SizedBox(height: 24),
       SizedBox(
         width: 22,
         height: 22,
         child: CircularProgressIndicator(
           strokeWidth: 2,
-          valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF8E94A2)),
+          valueColor: AlwaysStoppedAnimation<Color>(
+            MessageTokensScope.of(context).placeholder.spinner,
+          ),
         ),
       ),
-      SizedBox(height: 32),
+      const SizedBox(height: 32),
     ],
   );
 }

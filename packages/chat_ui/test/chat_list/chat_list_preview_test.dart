@@ -73,6 +73,9 @@ final class _Site {
   final actions = <(CachedChatId, ChatPreviewAction)>[];
   final expanded = <CachedChatId>[];
   final peeks = PeekController();
+
+  /// Whether the list is there.
+  final shown = ValueNotifier(true);
   late ChatListRig rig;
 
   ChatListPreview preview({ChatPreviewMenu menu = ChatPreviewMenu.$Android}) =>
@@ -96,9 +99,6 @@ final class _Site {
 
 // The list's context, for the expand's navigator.
 BuildContext? _listContext;
-
-// Whether the list is in the tree: a host may take it out under a finger.
-final ValueNotifier<bool> _listShown = ValueNotifier(true);
 
 void main() {
   final strings = ChromeStringsPresets.english.chatList.actions;
@@ -235,7 +235,6 @@ void main() {
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       _ScreenState.created.clear();
-      _listShown.value = true;
       site = _Site();
       addTearDown(site.peeks.dispose);
       final rig = site.rig = await ChatListRig.create(
@@ -259,17 +258,17 @@ void main() {
               child: Builder(
                 builder: (context) {
                   _listContext = context;
-                  final list = ChatListView(
-                    dataSource: rig.data,
-                    controller: rig.controller,
-                    now: () => chatListNow,
-                    preview: site.preview(),
-                    actionPolicy: policy,
-                  );
                   return ValueListenableBuilder(
-                    valueListenable: _listShown,
-                    builder: (context, shown, _) =>
-                        shown ? list : const SizedBox.expand(),
+                    valueListenable: site.shown,
+                    builder: (context, shown, list) =>
+                        shown ? list! : const SizedBox.shrink(),
+                    child: ChatListView(
+                      dataSource: rig.data,
+                      controller: rig.controller,
+                      now: () => chatListNow,
+                      preview: site.preview(),
+                      actionPolicy: policy,
+                    ),
                   );
                 },
               ),
@@ -346,6 +345,24 @@ void main() {
       expectChromeText(tester);
     });
 
+    testWidgets('the rows go under a held finger: the card stays, as if the '
+        'finger had lifted', (tester) async {
+      await pump(tester);
+      final gesture = await hold(tester, avatarOf(tester, 1));
+
+      site.shown.value = false;
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Screen of Chat 1: 0'), findsOneWidget);
+      expect(site.peeks.isOpen.value, isTrue);
+      await tester.pump();
+      expect(find.text(strings.delete), findsOneWidget);
+      await gesture.up();
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a long press past the avatar selects, with no card', (
       tester,
     ) async {
@@ -379,7 +396,7 @@ void main() {
         'it stays, and a tap outside closes it', (tester) async {
       await pump(tester);
       final gesture = await hold(tester, avatarOf(tester, 1));
-      _listShown.value = false;
+      site.shown.value = false;
       await tester.pump();
       expect(tester.takeException(), isNull);
       await tester.pump(const Duration(milliseconds: 16));

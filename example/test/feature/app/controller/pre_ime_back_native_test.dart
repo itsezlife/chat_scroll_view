@@ -27,7 +27,7 @@ void main() {
   });
 
   test('acquire and release invoke the native channel', () async {
-    final native = ExamplePreImeBackNative(channel: channel);
+    final native = ChatPreImeBackNative$Channel(channel: channel);
 
     await native.acquire();
     await native.release();
@@ -36,7 +36,7 @@ void main() {
   });
 
   test('incoming onBack is delivered to the top claim', () async {
-    ExamplePreImeBackNative(channel: channel);
+    ChatPreImeBackNative$Channel(channel: channel);
     var handled = false;
     ChatPreImeBackClaim.push(() async {
       handled = true;
@@ -55,7 +55,7 @@ void main() {
   test('missing native plugin does not throw on acquire or release', () async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
-    final native = ExamplePreImeBackNative(channel: channel);
+    final native = ChatPreImeBackNative$Channel(channel: channel);
 
     await expectLater(native.acquire(), completes);
     await expectLater(native.release(), completes);

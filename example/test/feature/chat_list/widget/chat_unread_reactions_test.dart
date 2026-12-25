@@ -8,8 +8,9 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatScrollView;
-import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_ui/chat_ui.dart';
@@ -19,18 +20,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/test_dependencies.dart';
+import '../../../support/test_l10n.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const chatId = 'ada';
-  const chat = CachedChatId(chatId);
+  const chat = ChatId('ada');
 
   late Dependencies dependencies;
 
-  DemoUpdateLog log() => dependencies.accountSync!.log!;
+  SyncSource$Fake log() => dependencies.serverLog;
 
   Future<void> idle(WidgetTester tester, Duration time) async {
     await tester.runAsync(() => Future<void>.delayed(time));
@@ -40,7 +41,7 @@ void main() {
   }
 
   void react(int message) => log().peerReacts(
-    chatId,
+    chat,
     message,
     peer: const UserId(900001),
     reactions: const [Reaction.emoji('❤️')],
@@ -53,7 +54,7 @@ void main() {
       ..physicalSize = const Size(400, 860)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final keyboard = FakeSoftKeyboard();
+    final keyboard = SoftKeyboardPort$Fake();
     addTearDown(keyboard.dispose);
     dependencies = (await tester.runAsync(
       () => createTestDependencies(accountSync: true),
@@ -61,7 +62,7 @@ void main() {
     addTearDown(dependencies.dispose);
     await tester.pumpWidget(
       dependencies.inject(
-        ChatDemoApp(start: DemoStart.chatList, softKeyboard: keyboard),
+        App(start: StartDestination.chatList, softKeyboard: keyboard),
       ),
     );
     await idle(tester, const Duration(milliseconds: 600));
@@ -83,10 +84,10 @@ void main() {
 
   // A way to a message far off loads its rows first.
   Future<void> untilUnread(WidgetTester tester, int left) async {
-    for (var i = 0; i < 20 && log().unreadReactionsOf(chatId) != left; i++) {
+    for (var i = 0; i < 20 && log().unreadReactionsOf(chat) != left; i++) {
       await idle(tester, const Duration(milliseconds: 100));
     }
-    expect(log().unreadReactionsOf(chatId), left);
+    expect(log().unreadReactionsOf(chat), left);
     await idle(tester, const Duration(milliseconds: 300));
   }
 
@@ -101,10 +102,10 @@ void main() {
     react(3);
     react(20);
     await idle(tester, const Duration(milliseconds: 300));
-    expect(log().unreadReactionsOf(chatId), 2);
+    expect(log().unreadReactionsOf(chat), 2);
 
     await open(tester);
-    expect(log().unreadReactionsOf(chatId), 2);
+    expect(log().unreadReactionsOf(chat), 2);
     expect(count(tester), 2);
 
     await tester.tap(control);
@@ -131,19 +132,19 @@ void main() {
       4000,
     );
     await idle(tester, const Duration(seconds: 1));
-    final newest = dependencies.accountSync!.summaries.value
+    final newest = dependencies.accountSync.summaries.value
         .firstWhere((summary) => summary.chat == chat)
         .topMessage!
         .id;
     react(newest);
     await idle(tester, const Duration(milliseconds: 300));
     await idle(tester, const Duration(milliseconds: 300));
-    expect(log().unreadReactionsOf(chatId), 2, reason: 'the older two');
+    expect(log().unreadReactionsOf(chat), 2, reason: 'the older two');
     expect(count(tester), 2);
 
     await tester.longPress(control);
     await idle(tester, const Duration(milliseconds: 100));
-    await tester.tap(find.text(demoChromeStrings.reaction.readAll));
+    await tester.tap(find.text(TestL10n.chrome.reaction.readAll));
     await tester.pump();
     expect(count(tester), 0, reason: 'at once');
     await untilUnread(tester, 0);

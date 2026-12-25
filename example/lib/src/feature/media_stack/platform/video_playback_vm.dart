@@ -1,4 +1,6 @@
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/video_playback.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/model/playback_tuning.dart';
 import 'package:flutter/foundation.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_player/native.dart' show PlatformStillDecoder;
@@ -16,10 +18,14 @@ Future<VideoPlayback?> $startVideoPlayback({
   required PlaybackClock clock,
   required Listenable memoryPressure,
   FrameTexturePool? textures,
+  PlaybackTuning tuning = PlaybackTuning.standard,
+  MediaTrace trace = MediaTrace.none,
   Future<VideoEngine> Function() spawn = IsolateVideoEngine.spawn,
 }) => VideoPlayback.startPixel(
   clock: clock,
   memoryPressure: memoryPressure,
+  tuning: tuning,
+  trace: trace,
   engineFactory: spawn,
   textureWriter: textures == null
       ? null
@@ -34,3 +40,6 @@ Future<VideoPlayback?> $startVideoPlayback({
     _ => null,
   },
 );
+
+/// The VM hook behind [VideoPlayback.startEngine]: decode isolates of its own.
+Future<VideoEngine> $startVideoEngine() => IsolateVideoEngine.spawn();

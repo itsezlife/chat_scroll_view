@@ -133,7 +133,8 @@ enum OutboxOp implements DiagnosticOp {
   replayRebased,
 
   /// The server asked for an item's upload again (warning): one event per
-  /// item, its media item id in the ids, with `items`, their count.
+  /// item, its media item id in the ids, with `items`, their count. An
+  /// edit's items make one event.
   reuploadRequested,
 
   /// The server rejected the message (warning): `reason`'s form
@@ -259,11 +260,14 @@ enum OutboxOp implements DiagnosticOp {
 
   /// An edit became a pending action (info): `replaced`, whether it took
   /// the place of an edit of the same message still queued, and
-  /// `behindCall`, whether an earlier edit of it is in its server call.
+  /// `behindCall`, whether an earlier edit of it is in its server call; for
+  /// an edit with media `items`, their count, and `dependent` for a text
+  /// edit queued behind one whose media it shows.
   editQueued,
 
   /// An edit's server call goes out (debug): `waitedForSend`, whether it
-  /// waited for its message's own send first.
+  /// waited for its message's own send first, and `remoteRefs`, the items
+  /// of an edit with media.
   editAttempt,
 
   /// The server applied an edit (info): `superseded` when a later edit of
@@ -335,4 +339,25 @@ enum OutboxOp implements DiagnosticOp {
   /// A pending action's journal record could not be read (error):
   /// `errorType`; the job is left alone.
   actionRecordUnreadable,
+
+  // --- A chat's binding (`OutboxChatBinding`) --------------------------------
+
+  /// A stored message was given its row (debug): `why` (`restored` at its
+  /// kept local id, `placed` at the next one), with the row's scroll id and
+  /// the server message id as `serverMessageId`.
+  storedPlaced,
+
+  /// The messages the server stores could not be read from the host's
+  /// history (error): `errorType` and `whole`, whether the chat's whole
+  /// history was asked. Read again at the next restore.
+  historyReadFailed,
+
+  /// The kept local ids could not be read back after a restart (error):
+  /// `errorType`. The stored messages go at the end, and nothing is written
+  /// over the kept map in this run until a restore reads it.
+  idsReadFailed,
+
+  /// The local ids could not be written to the host's store (error):
+  /// `errorType`. The next change writes the whole map again.
+  idsWriteFailed,
 }

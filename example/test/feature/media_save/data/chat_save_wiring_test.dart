@@ -1,8 +1,8 @@
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_documents.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_record.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_wiring.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.dart';
 import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -103,6 +103,53 @@ void main() {
     );
   });
 
+  group('the folder saves land in', () {
+    const paths = MethodChannel('chat_scroll_view_example/paths');
+
+    void answer(Future<Object?> Function(MethodCall call)? handler) {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final messenger =
+          TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(paths, handler);
+      addTearDown(() => messenger.setMockMethodCallHandler(paths, null));
+    }
+
+    Iterable<ChatEvent> unknown() => diagnostics.events.where(
+      (event) => event.op == ChatSaveOp.folderUnknown,
+    );
+
+    test("is the example's own in the platform's Downloads", () async {
+      answer((_) async => '/downloads');
+      expect(
+        await ChatSaveWiring.savesFolder(),
+        '/downloads/${ChatSaveWiring.subfolder}',
+      );
+      expect(unknown(), isEmpty);
+    });
+
+    test('is none, and reported by type and code, when the platform '
+        'fails', () async {
+      answer(
+        (_) async => throw PlatformException(code: 'boom', message: '/secret'),
+      );
+      expect(await ChatSaveWiring.savesFolder(), isNull);
+      final event = unknown().single;
+      expect(event.level, ChatEventLevel.warning);
+      expect(event.stackTrace, isNotNull);
+      expect(event.fields, {
+        'errorType': 'PlatformException',
+        'errorCode': 'boom',
+      });
+    });
+
+    test('is none, and reported, when nothing answers', () async {
+      answer(null);
+      expect(await ChatSaveWiring.savesFolder(), isNull);
+      expect(unknown().single.fields, {'errorType': 'MissingPluginException'});
+    });
+  });
+
   group('bundled content', () {
     late FakeTrackedTransfers engine;
     late TrackedTransfers transfers;
@@ -111,13 +158,14 @@ void main() {
     setUp(() {
       // The bundle is read through the binding's asset channel.
       TestWidgetsFlutterBinding.ensureInitialized();
+      final known = KnownContent(items: BundledDocuments.all);
       engine = FakeTrackedTransfers();
       transfers = ChatSaveWiring.withLocal(
         engine,
         sources: [
           ChatSaveWiring.bundled(
             bundle: rootBundle,
-            pathOf: (key) => BundledPacks.of(key)?.assetPath,
+            pathOf: (key) => known.itemOf(key)?.assetPath,
           ),
         ],
       );
@@ -139,7 +187,7 @@ void main() {
       return job.results;
     }
 
-    SaveRequest requestOf(DemoDocument document) => SaveRequest(
+    SaveRequest requestOf(BundledDocument document) => SaveRequest(
       document.key.mediaKey,
       name: document.name,
       mimeType: document.mimeType,
@@ -148,7 +196,7 @@ void main() {
 
     test('a bundled demo document saves from its bytes in the bundle, '
         'with no download asked of the engine', () async {
-      final notes = DemoDocuments.all.singleWhere((d) => d.id == 'notes');
+      final notes = BundledDocuments.all.singleWhere((d) => d.id == 'notes');
 
       final results = await saveAll([requestOf(notes)]);
 

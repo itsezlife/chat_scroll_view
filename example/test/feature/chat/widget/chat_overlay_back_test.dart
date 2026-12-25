@@ -5,7 +5,9 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatScrollView;
-import 'package:chat_scroll_view_example/src/common/router/chat_page_route.dart';
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
@@ -16,7 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/test_dependencies.dart';
 
 const _heart = Reaction.emoji('❤️');
@@ -39,7 +41,7 @@ void main() {
       ..physicalSize = const Size(400, 860)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final keyboard = FakeSoftKeyboard();
+    final keyboard = SoftKeyboardPort$Fake();
     addTearDown(keyboard.dispose);
     dependencies = (await tester.runAsync(
       () => createTestDependencies(accountSync: true),
@@ -47,20 +49,20 @@ void main() {
     addTearDown(dependencies.dispose);
     await tester.pumpWidget(
       dependencies.inject(
-        ChatDemoApp(start: DemoStart.chatList, softKeyboard: keyboard),
+        App(start: StartDestination.chatList, softKeyboard: keyboard),
       ),
     );
     await idle(tester, const Duration(milliseconds: 600));
 
-    final sync = dependencies.accountSync!;
+    final sync = dependencies.accountSync;
     final group = sync.summaries.value.firstWhere(
       (summary) =>
           summary.kind == ChatKind.group &&
           tester.any(find.byKey(ValueKey<Object>(summary.chat))),
     );
     for (final message in [3, group.topMessage!.id]) {
-      sync.log!.peerReacts(
-        group.chat.value,
+      dependencies.serverLog.peerReacts(
+        ChatId.ofAccount(group.chat),
         message,
         peer: const UserId(900001),
         reactions: const [_heart],
@@ -80,7 +82,7 @@ void main() {
     await idle(tester, const Duration(seconds: 1));
   }
 
-  final chat = find.byType(WidgetChatScreen);
+  final chat = find.byType(ChatScreen);
   final popup = find.byType(ReactorsList);
 
   Future<void> holdChip(WidgetTester tester) async {
@@ -104,7 +106,7 @@ void main() {
       await openGroup(tester);
       await holdChip(tester);
       final page =
-          ModalRoute.of(tester.element(chat))! as ChatPageRoute<dynamic>;
+          ModalRoute.of(tester.element(chat))! as AppPageRoute<dynamic>;
       expect(page.popGestureEnabled, isFalse, reason: 'no slide under it');
 
       expect(await tester.binding.handlePopRoute(), isTrue);

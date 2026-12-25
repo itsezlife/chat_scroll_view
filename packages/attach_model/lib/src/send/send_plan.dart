@@ -58,6 +58,12 @@ enum ItemCaptions {
   /// selected or not, and sends it.
   forced,
 
+  /// The shared caption is the last item's; every other item that goes as a
+  /// file carries its own, one that goes as media none. The last item
+  /// removed, the one before it takes the field with its own caption where
+  /// the field is empty.
+  files,
+
   /// One caption for the batch; items carry none.
   sharedOnly,
 }
@@ -97,7 +103,8 @@ final class PlannedSend$Single extends PlannedSend {
   const PlannedSend$Single(this.item, {required this.form, this.caption})
     : super._();
 
-  /// The item, as it is sent (timers cleared when sent as a file).
+  /// The item, as it is sent (what does not apply to its form
+  /// cleared: a file's timer).
   final AttachItem item;
 
   /// How it goes.
@@ -241,6 +248,10 @@ int _codePoints(RichText? text) => text?.plain.runes.length ?? 0;
 /// never grouped, and [AttachPolicy.ungroupsBatch] can turn grouping off for
 /// the whole batch. Under "as files", timers are cleared. Spoilers never
 /// change the grouping.
+///
+/// An item of kind file goes as a file whatever the options say, a library
+/// photo or video picked that way too: it groups with files, and a timer or
+/// a spoiler set on it is cleared.
 SendPlan planSend(
   SendRequest request,
   AttachPolicy policy,
@@ -289,7 +300,12 @@ SendPlan planSend(
     grouped: grouped,
     maxSize: min(policy.maxGroupSize, limits.albumSize),
   );
-  final own = _ownCaptions(items, caption, policy.itemCaptions);
+  final own = _ownCaptions(
+    items,
+    caption,
+    policy.itemCaptions,
+    asFiles: asFiles,
+  );
   return SendPlan$Ready(
     sends: _placeCaption(
       runs,
@@ -311,23 +327,30 @@ typedef _Run = ({List<AttachItem> items, SendForm form});
 /// Each item's own caption as it is sent, by item id: under
 /// [ItemCaptions.firstItem] every item's but the first's (the batch caption
 /// is that one, when set); under [ItemCaptions.forced] every item's while
-/// no batch caption is set; under [ItemCaptions.sharedOnly] none.
+/// no batch caption is set; under [ItemCaptions.files] those of the items sent
+/// as files, but for the last (the batch caption is that one, when set); under
+/// [ItemCaptions.sharedOnly] none.
 Map<AttachItemId, RichText> _ownCaptions(
   List<AttachItem> items,
   RichText caption,
-  ItemCaptions rule,
-) {
-  final skip = switch (rule) {
-    ItemCaptions.sharedOnly => true,
-    ItemCaptions.forced => !caption.isEmpty,
-    ItemCaptions.firstItem => false,
+  ItemCaptions rule, {
+  required bool asFiles,
+}) {
+  bool takes(int i) => switch (rule) {
+    ItemCaptions.sharedOnly => false,
+    ItemCaptions.forced => caption.isEmpty,
+    ItemCaptions.firstItem => i > 0 || caption.isEmpty,
+    ItemCaptions.files =>
+      _formOf(items[i], asFiles: asFiles) != SendForm.media &&
+          (i < items.length - 1 || caption.isEmpty),
   };
-  if (skip) return const {};
   return {
     for (var i = 0; i < items.length; i++)
-      if (items[i].caption case final own? when !own.isEmpty)
-        if (!(rule == ItemCaptions.firstItem && i == 0 && !caption.isEmpty))
-          items[i].id: own,
+      if (takes(i))
+        items[i].id: ?switch (items[i].caption) {
+          final own? when !own.isEmpty => own,
+          _ => null,
+        },
   };
 }
 
@@ -336,8 +359,10 @@ AttachItem _asSent(
   required bool asFiles,
   required AttachLimits limits,
 }) {
-  final clearTimer = asFiles || !limits.timerAllowed;
-  final clearSpoiler = !limits.spoilerAllowed;
+  // Neither applies to an item that is a file of its own kind.
+  final isFile = item.kind == AttachKind.file;
+  final clearTimer = asFiles || isFile || !limits.timerAllowed;
+  final clearSpoiler = isFile || !limits.spoilerAllowed;
   if (!(clearTimer && item.timer != null) && !(clearSpoiler && item.spoiler)) {
     return item;
   }
@@ -348,7 +373,7 @@ AttachItem _asSent(
 }
 
 SendForm _formOf(AttachItem item, {required bool asFiles}) =>
-    switch (item.kind) {
+    switch (item.effectiveKind) {
       AttachKind.audio => SendForm.audio,
       AttachKind.file => SendForm.file,
       AttachKind.photo ||

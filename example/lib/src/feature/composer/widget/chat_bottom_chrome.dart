@@ -6,6 +6,7 @@ import 'package:chat_scroll_view_example/src/common/widget/listen_value_builder.
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header_motion.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/controller/chat_media_edit.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -30,13 +31,16 @@ class ChatBottomChrome extends StatefulWidget {
     this.bulletins,
     this.onAttachPressed,
     this.onVoicePressed,
+    this.mediaEdit,
+    this.onOpenMessage,
+    this.onEditLast,
     this.searching,
     this.searchPanel,
     super.key,
   });
 
   /// The chat's input set.
-  final ChatInputSet input;
+  final ComposerSession input;
 
   /// While a selection is active the composer is hidden on touch platforms.
   final ChatSelectionController selection;
@@ -56,6 +60,16 @@ class ChatBottomChrome extends StatefulWidget {
   /// The voice button.
   final VoidCallback? onVoicePressed;
 
+  /// What of the edited message's media may change; see
+  /// [ChatComposer.mediaEdit].
+  final ChatMediaEdit? mediaEdit;
+
+  /// [ChatComposer.onOpenMessage].
+  final ValueChanged<int>? onOpenMessage;
+
+  /// The up arrow in an empty field; see [ChatComposer.onEditLast].
+  final bool Function()? onEditLast;
+
   /// Whether the search is open: [searchPanel] takes the composer's place,
   /// the two cross-fading ([ChatHeaderMotion.searchPanel]). The composer
   /// stays laid out under it, its room in the chat kept.
@@ -66,7 +80,7 @@ class ChatBottomChrome extends StatefulWidget {
 
   /// Whether the panel replaces the soft keyboard under [input]'s policy, in
   /// the window it was last told of.
-  static bool replacesKeyboard(ChatInputSet input) =>
+  static bool replacesKeyboard(ComposerSession input) =>
       input.panelInKeyboardPlace;
 
   @override
@@ -173,6 +187,9 @@ class _ChatBottomChromeState extends State<ChatBottomChrome>
       bulletins: widget.bulletins,
       onAttachPressed: widget.onAttachPressed,
       onVoicePressed: widget.onVoicePressed,
+      mediaEdit: widget.mediaEdit,
+      onOpenMessage: widget.onOpenMessage,
+      onEditLast: widget.onEditLast,
     );
     return Column(
       mainAxisSize: MainAxisSize.min,

@@ -3,7 +3,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatMessageMenuExpandSlot,
         ChatMessageMenuReactionBuilder,
         ChatMessageMenuStripLayout;
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_reaction_set.dart';
+import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
 import 'package:chat_ui/chat_ui.dart'
     show
         ReactionFlight,
@@ -59,7 +59,7 @@ class MessageMenuReaction extends StatelessWidget {
 
   Widget _picture(BuildContext context) => ReactionStripPicture(
     reaction: reaction,
-    set: const DemoReactionSet(),
+    set: const AppReactionSet(),
     extent: layout.picture,
     decoded: picker?.pictureSideOn(MediaQuery.sizeOf(context)),
   );

@@ -13,7 +13,7 @@ import 'package:mpx_core/testing.dart';
 
 import '../chat_message.dart';
 
-IChatMessage _msg(int id) => UserChatMessage(
+IChatMessage _msg(int id) => ChatMessage$User(
   id: id,
   sender: 'User',
   createdAt: DateTime(2026),

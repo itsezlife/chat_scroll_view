@@ -70,10 +70,10 @@ final class PanelPlaybackHold {
   /// Holds the chat until the claim is released (idempotent); claims count.
   /// Releasing one after [dispose] does nothing.
   ChatPlaybackClaim holdChat() {
-    if (_disposed) return ChatPlaybackClaim._(null);
+    if (_disposed) return ChatPlaybackClaim(null);
     _claims++;
     _updateChat();
-    return ChatPlaybackClaim._(() {
+    return ChatPlaybackClaim(() {
       if (_disposed) return;
       _claims--;
       _updateChat();
@@ -125,7 +125,8 @@ final class PanelPlaybackHold {
 
 /// One open claim on the chat's playback ([PanelPlaybackHold.holdChat]).
 final class ChatPlaybackClaim {
-  ChatPlaybackClaim._(this._onRelease);
+  /// A claim whose release runs the given callback, once; null holds nothing.
+  ChatPlaybackClaim(this._onRelease);
 
   void Function()? _onRelease;
 

@@ -257,7 +257,7 @@ appear for a chat that only has a cursor).
 ## Amendment (2026-12-01): the app-owned database
 
 The cache's tables move into the host's own database, which the example
-owns (`example/lib/src/common/database/`), shaped after a reference app the
+owns (`example/lib/src/common/storage/`), shaped after a reference app the
 maintainer chose (an SQL-first drift database with a key-value table and an
 app migrator).
 
@@ -347,3 +347,19 @@ second version beside drift's, for tables the host already versions).
   too long, and later for a big chat with its own box (S12). Its cursor
   table and `changes_since` stay. The open chat's own realtime channel and
   its reconnect re-read retire when the engine is wired (S9).
+
+## Amendment (2026-12-25, proposed): one history for every server
+
+- **One source.** The example's chats open through one `ChatHistory` over
+  the account's `ChatHistoryRemote` and the message cache, whichever server
+  the account is on. The in-process server's bundled messages are what its
+  chats start with, so those chats open from the cache first too.
+- **Rows the device numbers.** Where the outbox numbers the sent messages
+  itself (`OutboxNumbering.local`), an id past the last message the server
+  shares means one thing in the log's rows and another in the chat. The
+  history then reads and writes the cache up to that message only, and
+  serves the rows past it from those the outbox placed. Where the server
+  numbers them the whole cache is the chat's.
+- **Reads beside the viewport's.** A search or a media list takes a span the
+  cache holds whole (`cachedSpan`) and hands the server's answer back to it
+  otherwise (`rememberSpan`).

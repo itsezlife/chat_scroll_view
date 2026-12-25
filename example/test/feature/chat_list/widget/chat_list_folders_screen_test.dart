@@ -10,6 +10,8 @@ library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatListPages, ChatListScope;
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_folders_page.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
@@ -24,7 +26,7 @@ import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/test_dependencies.dart';
 
 const _personal = ChatListScope.filter(ChatFilterId(2));
@@ -35,8 +37,13 @@ void main() {
 
   late Dependencies dependencies;
 
+  Finder row(String id) => find.byKey(ValueKey<Object>(CachedChatId(id)));
+
+  Finder tab(ChatListScope scope) =>
+      find.byKey(ChatListFilterTabs.tabKey(scope));
+
   Future<void> pumpList(WidgetTester tester) async {
-    final keyboard = FakeSoftKeyboard();
+    final keyboard = SoftKeyboardPort$Fake();
     addTearDown(keyboard.dispose);
     dependencies = (await tester.runAsync(
       () => createTestDependencies(accountSync: true),
@@ -44,11 +51,17 @@ void main() {
     addTearDown(dependencies.dispose);
     await tester.pumpWidget(
       dependencies.inject(
-        ChatDemoApp(start: DemoStart.chatList, softKeyboard: keyboard),
+        App(start: StartDestination.chatList, softKeyboard: keyboard),
       ),
     );
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 600)),
+    // The chats and the folders come with the account's first answer, whenever
+    // that is.
+    await _until(
+      tester,
+      () =>
+          tab(_unread).hitTestable().evaluate().isNotEmpty &&
+          row('design-review').hitTestable().evaluate().isNotEmpty,
+      what: 'the tabs and the chats',
     );
     await _settle(tester);
   }
@@ -63,11 +76,6 @@ void main() {
       await tester.pump();
     }
   }
-
-  Finder row(String id) => find.byKey(ValueKey<Object>(CachedChatId(id)));
-
-  Finder tab(ChatListScope scope) =>
-      find.byKey(ChatListFilterTabs.tabKey(scope));
 
   ChatListStrings stringsOf(WidgetTester tester) =>
       ChromeStringsScope.chatListOf(
@@ -113,14 +121,22 @@ void main() {
       'chats", then leaves', (tester) async {
     await pumpList(tester);
     await tester.tap(tab(_personal));
-    await _settle(tester);
-    expect(pagesOf(tester).current, _personal);
+    await _until(
+      tester,
+      () =>
+          pagesOf(tester).current == _personal &&
+          row('design-review').evaluate().isEmpty,
+      what: "the folder's page",
+    );
     // Direct chats only.
     expect(row('ada'), findsOneWidget);
     expect(row('design-review'), findsNothing);
     await tester.binding.handlePopRoute();
-    await _settle(tester);
-    expect(pagesOf(tester).current, ChatListScope.main);
+    await _until(
+      tester,
+      () => pagesOf(tester).current == ChatListScope.main,
+      what: 'all the chats again',
+    );
     expect(find.byType(ChatListScreen), findsOneWidget);
   });
 
@@ -198,10 +214,10 @@ void main() {
     await _settle(tester);
     await gesture.up();
     await _settle(tester);
-    expect(dependencies.previews.isOpen.value, isTrue);
+    expect(dependencies.panel.packs.previews.isOpen.value, isTrue);
 
     await tester.binding.handlePopRoute();
-    expect(dependencies.previews.isOpen.value, isFalse);
+    expect(dependencies.panel.packs.previews.isOpen.value, isFalse);
     expect(pagesOf(tester).current, _personal);
     await _settle(tester);
     expect(pagesOf(tester).current, _personal);
@@ -244,7 +260,7 @@ void main() {
     await tester.tap(find.byKey(ChatListScreen.doneKey));
     await _settle(tester);
     await letServerAnswer(tester);
-    expect(dependencies.accountSync!.log!.chatFilters.ids, [
+    expect(dependencies.serverLog.chatFilters.ids, [
       const ChatFilterId(3),
       const ChatFilterId(2),
     ]);
@@ -266,7 +282,7 @@ void main() {
     await _settle(tester);
     expect(find.text(strings.folders.addedTo(1, 'Personal')), findsOneWidget);
     await letServerAnswer(tester);
-    final personal = dependencies.accountSync!.log!.chatFilters.byId(
+    final personal = dependencies.serverLog.chatFilters.byId(
       const ChatFilterId(2),
     )!;
     expect(personal.always, contains(const CachedChatId('design-review')));
@@ -293,7 +309,7 @@ void main() {
     await tester.tap(find.text('Groups').last);
     await _settle(tester);
     await letServerAnswer(tester);
-    final log = dependencies.accountSync!.log!;
+    final log = dependencies.serverLog;
     final groups = log.chatFilters.all.last;
     expect(groups.title, 'Groups');
     expect(groups.kinds, ChatFilterKinds.groups);
@@ -327,8 +343,8 @@ void main() {
   testWidgets('the contacts\' page: a contact removed after the question, '
       'and added back', (tester) async {
     await pumpList(tester);
-    final log = dependencies.accountSync!.log!;
-    expect(log.isContact('ada'), isTrue);
+    final log = dependencies.serverLog;
+    expect(log.isContact(const ChatId('ada')), isTrue);
     await tester.tap(find.byKey(ChatListScreen.settingsKey));
     await _settle(tester);
     await openSettingsRow(tester, SettingsPage.contactsKey);
@@ -345,7 +361,7 @@ void main() {
     await tester.tap(find.text('Remove').last);
     await _settle(tester);
     await letServerAnswer(tester);
-    expect(log.isContact('ada'), isFalse);
+    expect(log.isContact(const ChatId('ada')), isFalse);
 
     await tester.tap(find.byKey(ContactsPage.addKey));
     await _settle(tester);
@@ -364,8 +380,23 @@ void main() {
     );
     await _settle(tester);
     await letServerAnswer(tester);
-    expect(log.isContact('ada'), isTrue);
+    expect(log.isContact(const ChatId('ada')), isTrue);
   });
+}
+
+// Frames, and real time between them for the server, until [isThere].
+Future<void> _until(
+  WidgetTester tester,
+  bool Function() isThere, {
+  required String what,
+}) async {
+  for (var i = 0; !isThere(); i++) {
+    if (i == 1000) fail('Never there: $what.');
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump(const Duration(milliseconds: 20));
+  }
 }
 
 // A few frames: the list's moves and the surfaces' opens run to their end.

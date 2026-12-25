@@ -1,21 +1,28 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
+import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/demo_emoji_message.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_reactions_binding.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_header_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_reactions.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_reactions.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
-import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/testing.dart';
+
+import 'chat_actions_fake.dart';
+import 'menu_surfaces.dart';
+import 'test_l10n.dart';
 
 /// The reply a decorated message carries.
 const EmojiHeaderData emojiMenuReply = EmojiHeaderData.reply(
@@ -32,7 +39,7 @@ final MessageReactions emojiMenuReactions = MessageReactions(const [
 class _OneMessageSource extends ChatDataSource {
   _OneMessageSource() {
     upsertMessages(<IChatMessage>[
-      UserChatMessage(
+      ChatMessage$User(
         id: 1,
         sender: 'User',
         createdAt: DateTime(2026),
@@ -58,7 +65,7 @@ class _OneMessageSource extends ChatDataSource {
 /// copies into the request. Dispose it with the test.
 final class EmojiMenuRig {
   /// Creates the rig and its dependencies.
-  EmojiMenuRig({this.stickerFor, this.reactions, this.excludeActionIds})
+  EmojiMenuRig({this.stickerFor, this.strip = true, this.excludeActionIds})
     : _assets = ContentAssetScope.withMedia(producer: FakeAssetProducer()),
       _policy = ValueNotifier(const LargeEmojiPolicy(enabled: true)),
       selection = ChatSelectionController(
@@ -66,26 +73,31 @@ final class EmojiMenuRig {
       ),
       _dataSource = _OneMessageSource() {
     host = stickerFor == null
-        ? ChatBodyHost(assets: _assets, policy: _policy)
-        : ChatBodyHost(
+        ? MessageBodyContext(
+            documents: BundledDocuments.document,
+            stickerFor: AnimatedEmojiPack.stickerFor,
+            assets: _assets,
+            policy: _policy,
+          )
+        : MessageBodyContext(
+            documents: BundledDocuments.document,
             assets: _assets,
             policy: _policy,
             stickerFor: stickerFor!,
           );
-    _menu = MessageMenu(
+    _menu = MessageMenuSession(
       dataSource: _dataSource,
       selection: selection,
-      actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
-      clipboard: FakeRichClipboard(),
-      reactionsOf: switch (reactions) {
-        final reactions? => (_) => (
-          reactions: reactions,
-          expands: false,
-          flatGrid: false,
-        ),
-        null => null,
-      },
+      actions: ChatActions$Fake(),
+      onOutcome: (_) {},
+      reactions: strip
+          ? null
+          : MessageMenuReactions(
+              binding: const MessageReactionsBinding(),
+              recents: () => const [],
+            ),
       excludeActionIds: excludeActionIds,
+      surfaces: MenuSurfaces(),
     );
   }
 
@@ -93,8 +105,8 @@ final class EmojiMenuRig {
   /// null.
   final ContentKey? Function(ContentKey key)? stickerFor;
 
-  /// The reaction strip of the menu; the whole set's when null.
-  final List<Reaction>? reactions;
+  /// Whether the menu has its reaction strip, the whole set's.
+  final bool strip;
 
   /// Rows the menu leaves out; none when null.
   final List<String>? excludeActionIds;
@@ -103,7 +115,7 @@ final class EmojiMenuRig {
   final ChatSelectionController selection;
 
   /// The screen's seams to the asset cache and its sticker decisions.
-  late final ChatBodyHost host;
+  late final MessageBodyContext host;
 
   /// The screen's size.
   static const Size screen = Size(360, 640);
@@ -114,7 +126,7 @@ final class EmojiMenuRig {
   final ContentAssetScope _assets;
   final ValueNotifier<LargeEmojiPolicy> _policy;
   final _OneMessageSource _dataSource;
-  late final MessageMenu _menu;
+  late final MessageMenuSession _menu;
 
   /// The key of the row, for the root key to find a context in.
   final GlobalKey rowKey = GlobalKey();
@@ -134,7 +146,7 @@ final class EmojiMenuRig {
       ..physicalSize = screen
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final message = DemoEmojiMessage(
+    final message = EmojiMessage(
       messageId: 1,
       emojiOnly: emojiOnly,
       selection: selection,
@@ -143,11 +155,11 @@ final class EmojiMenuRig {
       isOutgoing: outgoing,
       header: decorated ? emojiMenuReply : null,
       reactions: decorated
-          ? DemoMessageReactions(
+          ? MessageRowReactions(
               messageId: 1,
               reactions: emojiMenuReactions,
               own: outgoing,
-              host: host,
+              chat: host.reactions,
               selection: selection,
             )
           : null,
@@ -159,8 +171,10 @@ final class EmojiMenuRig {
       ChromeThemeScope(
         palette: const ChromePalette.dark(),
         child: ChromeStringsScope(
-          strings: demoChromeStrings,
+          strings: TestL10n.chrome,
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             debugShowCheckedModeBanner: false,
             theme: ThemeData.dark(),
             home: Directionality(

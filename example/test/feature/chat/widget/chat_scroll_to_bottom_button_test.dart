@@ -6,16 +6,20 @@ import 'package:chat_scroll_view/src/chat_scroll/chat_selection_controller.dart'
 import 'package:chat_scroll_view/src/chat_scroll/chat_sender_run_layout.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_scroll_view.dart';
 import 'package:chat_scroll_view/src/chat_widgets/render_chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/common/widget/measure_size.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/date_separator.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/scroll_to_bottom_button.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-IChatMessage _msg(int i) => UserChatMessage(
+import '../../../support/page_down_rig.dart';
+
+IChatMessage _msg(int i) => ChatMessage$User(
   id: i,
   sender: 'User',
   createdAt: DateTime(2026),
@@ -23,7 +27,7 @@ IChatMessage _msg(int i) => UserChatMessage(
   content: 'content $i',
 );
 
-IChatMessage _longMsg(int i) => UserChatMessage(
+IChatMessage _longMsg(int i) => ChatMessage$User(
   id: i,
   sender: 'Hixie',
   createdAt: DateTime(2026, 1, i),
@@ -90,8 +94,8 @@ class _PreloadedLikeSource extends ChatDataSource {
   }) async => const <IChatMessage>[];
 }
 
-class _DemoLongUnreadSource extends ChatDataSource {
-  _DemoLongUnreadSource(int count, {required this.longFrom}) {
+class _LongUnreadSource extends ChatDataSource {
+  _LongUnreadSource(int count, {required this.longFrom}) {
     for (var i = 0; i < count; i++) {
       upsertMessage(i >= longFrom ? _longMsg(i) : _msg(i));
     }
@@ -157,6 +161,8 @@ Widget _scaffoldWithTallPill({
 }) {
   final lastSeen = lastSeenNewestId ?? ValueNotifier<int?>(lastRead);
   return MaterialApp(
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
     builder: _withChrome,
     home: Scaffold(
       body: Center(
@@ -179,7 +185,7 @@ Widget _scaffoldWithTallPill({
                     ),
                 loadingBuilder: (ctx) => const Center(child: Text('loading')),
               ),
-              ChatScrollToBottomButton(
+              PageDownRig(
                 controller: controller,
                 dataSource: dataSource,
                 lastSeenNewestId: lastSeen,
@@ -222,7 +228,7 @@ Future<void> _mountNearTailTall({
   await tester.pump();
 }
 
-/// Demo-like stack: viewport + [MeasureSize] [ChatComposer] feeding [bottomInset].
+/// Demo-like stack: viewport + [_MeasureSize] [ChatComposer] feeding [bottomInset].
 Widget _scaffoldWithPill({
   required ChatDataSource dataSource,
   required ChatScrollController controller,
@@ -232,8 +238,8 @@ Widget _scaffoldWithPill({
   double messageHeight = 60,
   bool reverse = true,
   ChatMessageBuilder? messageBuilder,
-  bool useDemoMessages = false,
-}) => _DemoPillScaffold(
+  bool useAppMessages = false,
+}) => _PillScaffold(
   dataSource: dataSource,
   controller: controller,
   cacheExtent: cacheExtent,
@@ -242,12 +248,12 @@ Widget _scaffoldWithPill({
   messageHeight: messageHeight,
   reverse: reverse,
   messageBuilder: messageBuilder,
-  useDemoMessages: useDemoMessages,
+  useAppMessages: useAppMessages,
 );
 
-/// Mirrors [WidgetChatScreen]'s viewport + measured composer stack.
-class _DemoPillScaffold extends StatefulWidget {
-  const _DemoPillScaffold({
+/// Mirrors [ChatScreen]'s viewport + measured composer stack.
+class _PillScaffold extends StatefulWidget {
+  const _PillScaffold({
     required this.dataSource,
     required this.controller,
     this.cacheExtent = 1000,
@@ -256,7 +262,7 @@ class _DemoPillScaffold extends StatefulWidget {
     this.messageHeight = 60,
     this.reverse = true,
     this.messageBuilder,
-    this.useDemoMessages = false,
+    this.useAppMessages = false,
   });
 
   final ChatDataSource dataSource;
@@ -267,13 +273,13 @@ class _DemoPillScaffold extends StatefulWidget {
   final double messageHeight;
   final bool reverse;
   final ChatMessageBuilder? messageBuilder;
-  final bool useDemoMessages;
+  final bool useAppMessages;
 
   @override
-  State<_DemoPillScaffold> createState() => _DemoPillScaffoldState();
+  State<_PillScaffold> createState() => _PillScaffoldState();
 }
 
-class _DemoPillScaffoldState extends State<_DemoPillScaffold> {
+class _PillScaffoldState extends State<_PillScaffold> {
   late final ChatSelectionController _selection = ChatSelectionController();
   ValueNotifier<double>? _ownedBottomInset;
 
@@ -313,7 +319,7 @@ class _DemoPillScaffoldState extends State<_DemoPillScaffold> {
       );
     }
 
-    Widget buildDemoMessage(
+    Widget buildAppMessage(
       BuildContext context,
       int id,
       IChatMessage? message,
@@ -321,11 +327,17 @@ class _DemoPillScaffoldState extends State<_DemoPillScaffold> {
       MessageRunLayout runLayout,
     ) {
       if (status.isAbsent) return const SizedBox.shrink();
-      if (message == null) return const DemoShimmerBubble();
-      return DemoMessageBubble(message: message, runLayout: runLayout);
+      if (message == null) return const MessageSkeleton();
+      return MessageBubble(
+        isOutgoing: message.sender == 'Hixie',
+        message: message,
+        runLayout: runLayout,
+      );
     }
 
     return MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       builder: _withChrome,
       home: Scaffold(
         body: SizedBox(
@@ -339,15 +351,15 @@ class _DemoPillScaffoldState extends State<_DemoPillScaffold> {
                 controller: widget.controller,
                 cacheExtent: widget.cacheExtent,
                 bottomPadding: _bottomInset,
-                dateSeparatorBuilder: widget.useDemoMessages
+                dateSeparatorBuilder: widget.useAppMessages
                     ? (context, bucket, date) => DateSeparator(date: date)
                     : null,
-                messageBuilder: widget.useDemoMessages
-                    ? buildDemoMessage
+                messageBuilder: widget.useAppMessages
+                    ? buildAppMessage
                     : buildMessage,
                 loadingBuilder: (ctx) => const Center(child: Text('loading')),
               ),
-              ChatScrollToBottomButton(
+              PageDownRig(
                 controller: widget.controller,
                 dataSource: widget.dataSource,
                 lastSeenNewestId: widget.lastSeenNewestId,
@@ -357,7 +369,7 @@ class _DemoPillScaffoldState extends State<_DemoPillScaffold> {
                 left: 0,
                 right: 0,
                 bottom: 0,
-                child: MeasureSize(
+                child: _MeasureSize(
                   onChange: (size) => _bottomInset.value = size.height,
                   // Stands for the composer: a bar of the height the real island
                   // takes, for the pill to sit above.
@@ -372,7 +384,7 @@ class _DemoPillScaffoldState extends State<_DemoPillScaffold> {
   }
 }
 
-Future<void> _pumpDemoPillOpen(
+Future<void> _pumpPillOpen(
   WidgetTester tester, {
   required Widget widget,
 }) async {
@@ -401,7 +413,7 @@ String _expectedPillLabel(int count) =>
     count == 1 ? '1 new message' : '$count new messages';
 
 bool _fabVisible(WidgetTester tester) =>
-    find.byKey(chatScrollToBottomVisibleKey).evaluate().isNotEmpty;
+    find.byKey(ChatScrollToBottomButton.visibleKey).evaluate().isNotEmpty;
 
 Finder _fabTapTarget() =>
     find.byKey(const ValueKey<String>('scroll_to_bottom'));
@@ -479,6 +491,8 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           builder: _withChrome,
           home: Scaffold(
             body: Center(
@@ -498,7 +512,7 @@ void main() {
                             ),
                           ),
                     ),
-                    ChatScrollToBottomButton(
+                    PageDownRig(
                       controller: controller,
                       dataSource: ds,
                       lastSeenNewestId: lastSeen,
@@ -535,7 +549,7 @@ void main() {
         addTearDown(lastSeen.dispose);
         addTearDown(bottomInset.dispose);
 
-        await _pumpDemoPillOpen(
+        await _pumpPillOpen(
           tester,
           widget: _scaffoldWithPill(
             dataSource: ds,
@@ -608,6 +622,8 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             builder: _withChrome,
             home: Scaffold(
               body: Center(
@@ -630,7 +646,7 @@ void main() {
                               );
                             },
                       ),
-                      ChatScrollToBottomButton(
+                      PageDownRig(
                         controller: controller,
                         dataSource: ds,
                         lastSeenNewestId: lastSeen,
@@ -671,6 +687,8 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             builder: _withChrome,
             home: Scaffold(
               body: Center(
@@ -694,7 +712,7 @@ void main() {
                               );
                             },
                       ),
-                      ChatScrollToBottomButton(
+                      PageDownRig(
                         controller: controller,
                         dataSource: ds,
                         lastSeenNewestId: lastSeen,
@@ -734,7 +752,7 @@ void main() {
       addTearDown(lastSeen.dispose);
       addTearDown(bottomInset.dispose);
 
-      await _pumpDemoPillOpen(
+      await _pumpPillOpen(
         tester,
         widget: _scaffoldWithPill(
           dataSource: ds,
@@ -768,7 +786,7 @@ void main() {
         addTearDown(lastSeen.dispose);
         addTearDown(bottomInset.dispose);
 
-        await _pumpDemoPillOpen(
+        await _pumpPillOpen(
           tester,
           widget: _scaffoldWithPill(
             dataSource: ds,
@@ -807,7 +825,7 @@ void main() {
         addTearDown(lastSeen.dispose);
         addTearDown(bottomInset.dispose);
 
-        await _pumpDemoPillOpen(
+        await _pumpPillOpen(
           tester,
           widget: _scaffoldWithPill(
             dataSource: ds,
@@ -844,7 +862,7 @@ void main() {
         addTearDown(lastSeen.dispose);
         addTearDown(bottomInset.dispose);
 
-        await _pumpDemoPillOpen(
+        await _pumpPillOpen(
           tester,
           widget: _scaffoldWithPill(
             dataSource: ds,
@@ -872,7 +890,7 @@ void main() {
       (tester) async {
         const count = 10;
         const lastRead = count - 3;
-        final ds = _DemoLongUnreadSource(count, longFrom: lastRead + 1);
+        final ds = _LongUnreadSource(count, longFrom: lastRead + 1);
         final controller = ChatScrollController()
           ..jumpTo(lastRead, alignment: 0.8);
         final lastSeen = ValueNotifier<int?>(lastRead);
@@ -882,14 +900,14 @@ void main() {
         addTearDown(lastSeen.dispose);
         addTearDown(bottomInset.dispose);
 
-        await _pumpDemoPillOpen(
+        await _pumpPillOpen(
           tester,
           widget: _scaffoldWithPill(
             dataSource: ds,
             controller: controller,
             lastSeenNewestId: lastSeen,
             bottomInset: bottomInset,
-            useDemoMessages: true,
+            useAppMessages: true,
           ),
         );
 
@@ -916,7 +934,7 @@ void main() {
         addTearDown(lastSeen.dispose);
         addTearDown(bottomInset.dispose);
 
-        await _pumpDemoPillOpen(
+        await _pumpPillOpen(
           tester,
           widget: _scaffoldWithPill(
             dataSource: ds,
@@ -926,7 +944,7 @@ void main() {
             messageBuilder: (context, id, message, status, runLayout) {
               final height = switch (id) {
                 final n when n == lastRead + 1 => 80.0,
-                // Must fill the paint band after MeasureSize shrinks the
+                // Must fill the paint band after _MeasureSize shrinks the
                 // composer inset below the initial 96 (band can exceed 504).
                 final n when n >= lastRead + 2 => _viewportHeight,
                 _ => 60.0,
@@ -974,7 +992,7 @@ void main() {
         addTearDown(lastSeen.dispose);
         addTearDown(bottomInset.dispose);
 
-        await _pumpDemoPillOpen(
+        await _pumpPillOpen(
           tester,
           widget: _scaffoldWithPill(
             dataSource: ds,
@@ -1034,7 +1052,7 @@ void main() {
         addTearDown(lastSeen.dispose);
         addTearDown(bottomInset.dispose);
 
-        await _pumpDemoPillOpen(
+        await _pumpPillOpen(
           tester,
           widget: _scaffoldWithPill(
             dataSource: ds,
@@ -1097,7 +1115,7 @@ void main() {
         addTearDown(lastSeen.dispose);
         addTearDown(bottomInset.dispose);
 
-        await _pumpDemoPillOpen(
+        await _pumpPillOpen(
           tester,
           widget: _scaffoldWithPill(
             dataSource: ds,
@@ -1149,7 +1167,7 @@ void main() {
         addTearDown(lastSeen.dispose);
         addTearDown(bottomInset.dispose);
 
-        await _pumpDemoPillOpen(
+        await _pumpPillOpen(
           tester,
           widget: _scaffoldWithPill(
             dataSource: ds,
@@ -1193,7 +1211,7 @@ void main() {
         addTearDown(lastSeen.dispose);
         addTearDown(bottomInset.dispose);
 
-        await _pumpDemoPillOpen(
+        await _pumpPillOpen(
           tester,
           widget: _scaffoldWithPill(
             dataSource: ds,
@@ -1227,7 +1245,7 @@ void main() {
         addTearDown(lastSeen.dispose);
         addTearDown(bottomInset.dispose);
 
-        await _pumpDemoPillOpen(
+        await _pumpPillOpen(
           tester,
           widget: _scaffoldWithPill(
             dataSource: ds,
@@ -1258,6 +1276,8 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             builder: _withChrome,
             home: Scaffold(
               body: Center(
@@ -1280,7 +1300,7 @@ void main() {
                               );
                             },
                       ),
-                      ChatScrollToBottomButton(
+                      PageDownRig(
                         controller: controller,
                         dataSource: ds,
                         lastSeenNewestId: lastSeen,
@@ -1326,6 +1346,8 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             builder: _withChrome,
             home: Scaffold(
               body: Center(
@@ -1346,7 +1368,7 @@ void main() {
                                   ),
                                 ),
                       ),
-                      ChatScrollToBottomButton(
+                      PageDownRig(
                         controller: controller,
                         dataSource: ds,
                         lastSeenNewestId: lastSeen,
@@ -1389,6 +1411,8 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           builder: _withChrome,
           home: Scaffold(
             body: Center(
@@ -1409,7 +1433,7 @@ void main() {
                             ),
                           ),
                     ),
-                    ChatScrollToBottomButton(
+                    PageDownRig(
                       controller: controller,
                       dataSource: ds,
                       lastSeenNewestId: lastSeen,
@@ -2291,3 +2315,46 @@ void main() {
 /// The glass button needs the chrome theme the app supplies above its home.
 Widget _withChrome(BuildContext context, Widget? child) =>
     ChromeThemeScope(palette: const ChromePalette.dark(), child: child!);
+
+/// Reports its [child]'s laid-out size through [onChange] whenever it changes.
+///
+/// The callback is deferred to after the current frame, so it is safe to use
+/// it to drive a `ValueNotifier` / `setState` that dirties other render
+/// objects (e.g. feeding a composer's measured height into a scroll view's
+/// bottom inset).
+class _MeasureSize extends SingleChildRenderObjectWidget {
+  /// Lays out [child] and reports size changes through [onChange].
+  const _MeasureSize({required this.onChange, required Widget super.child});
+
+  /// Called with the child's size after every layout in which it changed.
+  final ValueChanged<Size> onChange;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderMeasureSize(onChange);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) {
+    (renderObject as _RenderMeasureSize).onChange = onChange;
+  }
+}
+
+class _RenderMeasureSize extends RenderProxyBox {
+  _RenderMeasureSize(this.onChange);
+
+  ValueChanged<Size> onChange;
+  Size? _reported;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final next = size;
+    if (next == _reported) return;
+    _reported = next;
+    // Reporting synchronously would dirty other render objects mid-layout;
+    // defer to the end of the frame instead.
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (attached) onChange(next);
+    });
+  }
+}

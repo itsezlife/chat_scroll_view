@@ -1,10 +1,13 @@
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/src/host/attach_caption_dock.dart';
+import 'package:attach_sheet/src/host/attach_caption_popup.dart';
 import 'package:attach_sheet/src/host/attach_discard_question.dart';
 import 'package:attach_sheet/src/panel/attach_interaction.dart';
 import 'package:attach_sheet/src/policy/attach_sheet_policy.dart';
 import 'package:chat_composer/chat_composer.dart';
-import 'package:flutter/widgets.dart';
+import 'package:content_model/content_model.dart';
+import 'package:flutter/widgets.dart' hide RichText;
+import 'package:mpx_library/mpx_library.dart';
 
 /// What the host knew when it opened the sheet.
 @immutable
@@ -80,6 +83,20 @@ base class AttachSheetHost {
   /// Null for no panel and no button: the bar stands on the safe area and
   /// on the keyboard's inset.
   AttachCaptionDock? createCaptionDock(ComposerController caption) => null;
+
+  /// The emoji panel that floats over a confirm box for its [caption]; the box
+  /// disposes it. Null for none: the caption then has no emoji button.
+  AttachCaptionPopup? createCaptionPopup(ComposerController caption) => null;
+
+  /// The clipboard of a confirm box's caption; null leaves the caption on the
+  /// platform's plain text, and nothing but text is pasted into it.
+  RichClipboard? get captionClipboard => null;
+
+  /// The files of [media] pasted into the caption of a confirm box, which
+  /// takes them as it takes a drop. What cannot be read is left out, and the
+  /// host tells it.
+  Future<List<IntakeFile>> filesOfPasted(List<PastedMedia> media) async =>
+      const [];
 
   /// Ask whether to drop a non-empty selection, in [wording]; true drops it
   /// and closes the sheet. The default shows [AttachDiscardQuestion].

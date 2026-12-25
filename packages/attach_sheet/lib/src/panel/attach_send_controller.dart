@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/src/debug/attach_log.dart';
 import 'package:attach_sheet/src/debug/attach_send_op.dart';
+import 'package:attach_sheet/src/edit/attach_editor.dart';
 import 'package:attach_sheet/src/header/attach_selection_header.dart';
 import 'package:attach_sheet/src/host/attach_caption_dock.dart';
 import 'package:attach_sheet/src/host/attach_sheet_host.dart';
@@ -13,9 +14,9 @@ import 'package:attach_sheet/src/policy/attach_panel_style.dart';
 import 'package:attach_sheet/src/policy/attach_sheet_policy.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' hide RichText;
-import 'package:meta/meta.dart';
 
 /// The state behind the **attach panel**: the caption, the send options, the
 /// menus' entries, and the send itself.
@@ -28,7 +29,9 @@ import 'package:meta/meta.dart';
 /// and goes back in `AttachOutcome.cancelled`. The options start from the
 /// [store] (when given) and are written back on send.
 final class AttachSendController {
-  /// A controller over [selection] for [policy].
+  /// A controller over [selection] for [policy]. The caption copies and
+  /// pastes through [clipboard], and hands media pasted into it to
+  /// [onPastedMedia].
   AttachSendController({
     required this.selection,
     required this.policy,
@@ -37,7 +40,10 @@ final class AttachSendController {
     RichText initialCaption = RichText.empty,
     SendOptions initialOptions = const SendOptions(),
     this.store,
+    this.editor,
     AttachCapabilities? capabilities,
+    RichClipboard? clipboard,
+    Future<bool> Function(List<PastedMedia> media)? onPastedMedia,
   }) : options = ValueNotifier(initialOptions),
        capabilities = switch (capabilities) {
          final given? => AttachCapabilityGate(given, selection: selection),
@@ -47,6 +53,8 @@ final class AttachSendController {
     caption = ComposerController(
       text: _captionText,
       focusNode: _CaptionFocusNode(),
+      clipboard: clipboard,
+      onPastedMedia: onPastedMedia,
     );
     AttachLog.log(
       AttachLog.caption,
@@ -54,6 +62,18 @@ final class AttachSendController {
     );
     caption.restore(initialCaption);
     selection.caption = caption.richText;
+    editor?.onRefused ??= refused;
+    editor?.onUnfinished ??= () =>
+        host.interaction(const AttachInteraction.editNotFinished());
+    editor?.onMotionLost ??= (loss) =>
+        host.interaction(AttachInteraction.motionLost(loss));
+    // Once the surface is there to say it on.
+    if (editor case AttachEditor(lostEdits: final lost) when lost > 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_$disposed) return;
+        host.interaction(AttachInteraction.editsLost(items: lost));
+      });
+    }
     caption.focusNode.addListener(_captionFocus);
     caption.text.addListener(_captionChanged);
     selection.captionChanges.addListener(_sharedCaptionChanged);
@@ -80,6 +100,9 @@ final class AttachSendController {
 
   /// Where the options are remembered; null for nowhere.
   final SendOptionStore? store;
+
+  /// The open's editor, the host's to dispose; null for none.
+  final AttachEditor? editor;
 
   /// The chat's rights over this open, when the host gave them: they narrow
   /// the selection's limits live, and the pages read them to draw a denied
@@ -220,6 +243,10 @@ final class AttachSendController {
 
   bool _$disposed = false;
 
+  /// Whether a send waits for the last edit to be finished.
+  ValueListenable<bool> get isWaiting => _waiting;
+  final ValueNotifier<bool> _waiting = ValueNotifier(false);
+
   /// The caption's limit in code points.
   int get captionLimit => selection.limits.captionLength;
 
@@ -254,13 +281,22 @@ final class AttachSendController {
         item,
   ];
 
-  /// The overflow menu's entries that show now, in the policy's order.
-  List<AttachOverflowItem> get overflow {
+  /// The overflow menu's entries that show now, in the policy's groups and
+  /// order; a group with none is left out.
+  List<List<AttachOverflowItem>> get overflow => [
+    for (final group in policy.panel.overflow)
+      if (_shownOf(group) case final shown when shown.isNotEmpty) shown,
+  ];
+
+  List<AttachOverflowItem> _shownOf(List<AttachOverflowItem> group) {
     final shown = visibility;
     final some = selection.isNotEmpty;
+    final AttachSelectionHeaderValue(:canOpenPreview, :previewing) =
+        header.value;
     return [
-      for (final item in policy.panel.overflow)
+      for (final item in group)
         if (switch (item) {
+          AttachOverflowItem.preview => canOpenPreview && !previewing,
           AttachOverflowItem.openExternal => !some,
           AttachOverflowItem.sendAsFiles => some && shown.sendAsFile,
           AttachOverflowItem.withoutGrouping => shown.withoutGrouping,
@@ -285,15 +321,33 @@ final class AttachSendController {
   /// selection and caption, while an item of a kind the chat denies is
   /// selected (the host's `onDenied`), and in one-send mode when the
   /// selection would go as more than one send
-  /// ([AttachInteraction.oneSendRefused]). Nothing selected and no caption
+  /// ([AttachInteraction.oneSendRefused]). So is one with an edited item that
+  /// would be over the size limit ([AttachRefusal.fileTooLarge]): it joined
+  /// before the edit, or came with a draft. Nothing selected and no caption
   /// is no send: nothing happens (a viewer whose shown item was refused has
   /// already reported it), and the sheet never closes on an empty request.
-  /// Returns whether it was sent.
+  ///
+  /// While an accepted edit is still becoming a file the press is held and
+  /// goes on by itself once it has ([isWaiting]); a second press meanwhile is
+  /// ignored. An edit that could not be made ends the wait without a send.
+  /// Returns whether it was sent now.
   bool send([SendOptions Function(SendOptions options)? change]) {
     // One send per open: a second press (a spammed Send, the send menu
     // after Send) is ignored.
     if (_$disposed) return false;
     if (this.sent != null) return _pressed('alreadySent');
+    if (_waiting.value) return _pressed('waiting');
+    if (editor case final editor? when editor.isBusy) {
+      _waiting.value = true;
+      unawaited(
+        editor.settled.then((finished) {
+          if (_$disposed) return;
+          _waiting.value = false;
+          if (finished) send(change);
+        }),
+      );
+      return _pressed('waiting');
+    }
     final over = caption.length - captionLimit;
     if (over > 0) {
       _refuse();
@@ -306,6 +360,11 @@ final class AttachSendController {
     if (capabilities?.refusesSend(selection.items) ?? false) {
       _refuse();
       return _pressed('denied');
+    }
+    if (_tooLarge case final item?) {
+      _refuse();
+      refused(item, AttachRefusal.fileTooLarge);
+      return _pressed('tooLarge');
     }
     final sent = change == null ? options.value : change(options.value);
     final request = SendRequest(
@@ -326,6 +385,17 @@ final class AttachSendController {
     _pressed('accepted');
     onSend(request);
     return true;
+  }
+
+  // The first item over the limit. One is held against it as it joins, but its
+  // edit or a file put in its place may be larger.
+  AttachItem? get _tooLarge {
+    final limit = selection.limits.fileSizeLimit;
+    if (limit == null) return null;
+    for (final item in selection.items) {
+      if ((item.effectiveByteSize ?? 0) > limit) return item;
+    }
+    return null;
   }
 
   // Reports a press of Send that ended in [result]; answers whether it was
@@ -394,6 +464,8 @@ final class AttachSendController {
   /// Runs the overflow menu's [item].
   void runOverflow(AttachOverflowItem item) {
     switch (item) {
+      case AttachOverflowItem.preview:
+        header.togglePreview();
       case AttachOverflowItem.openExternal:
         host.openExternalPicker();
       case AttachOverflowItem.sendAsFiles:
@@ -450,6 +522,7 @@ final class AttachSendController {
     caption.focusNode.dispose();
     _captionText?.dispose();
     options.dispose();
+    _waiting.dispose();
     refusals.dispose();
   }
 }

@@ -4,20 +4,25 @@
 /// away" is caught up from the log when the app comes back.
 ///
 /// **Seam:** `AccountSync` over the demo server's update log and the
-/// fake account cache, with a `DemoOutbox` chat bound to a generated
+/// fake account cache, with a `AppOutbox` chat bound to a generated
 /// source; the app's visibility through the test binding's lifecycle.
 library;
 
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_reaction_set.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_reactions.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/away_posts.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
+import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/chat_unread_reactions_host.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -25,49 +30,44 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
-const _chat = 'c1';
-const _other = 'c2';
+import '../../../support/test_outbox.dart';
+
+const _chat = ChatId('c1');
+const _other = ChatId('c2');
 const _history = 20;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late DemoChatServer server;
+  late ChatServer$Fake server;
   late FakeOutboxTransfers transfers;
-  late DemoOutbox demo;
-  late DemoUpdateLog log;
+  late AppOutbox demo;
+  late SyncSource$Fake log;
   late AccountSync sync;
   late GeneratedChatDataSource source;
 
   setUp(() async {
-    server = DemoChatServer(peerDelay: Duration.zero);
-    demo = DemoOutbox(
-      transfers: transfers = FakeOutboxTransfers(),
-      server: server,
-      sender: 'Hixie',
-      editLatency: Duration.zero,
-    );
-    log = await DemoUpdateLog.load(
+    server = ChatServer$Fake(peerDelay: Duration.zero);
+    demo = TestOutbox.over(transfers = FakeOutboxTransfers(), server: server);
+    log = await SyncSource$Fake.load(
       server: server,
       chats: [
         for (final id in [_chat, _other])
-          DemoSyncChat(
+          SyncChatSeed(
             id: id,
             title: id,
             shippedCount: _history,
             date: DateTime.utc(2026),
           ),
       ],
-      user: 'Hixie',
       latency: Duration.zero,
+      self: AccountSession$Fake.me,
+      describe: BundledPacks.describe,
     );
     sync = AccountSync(
       source: log,
-      log: log,
       store: FakeSyncStore(),
       outbox: demo.outbox,
-      awayDelay: Duration.zero,
-      awayPace: Duration.zero,
     );
     demo.followSync(sync.engine, sync.receipts);
     sync.start();
@@ -81,9 +81,9 @@ void main() {
     await demo.dispose();
   });
 
-  Future<DemoOutboxChat> openChat() async {
+  Future<OutboxChat> openChat() async {
     final bound = demo.chat(_chat);
-    await bound.attach(source);
+    await bound.bind(source).restore();
     await _settle();
     return bound;
   }
@@ -99,7 +99,7 @@ void main() {
     await _settle();
 
     expect(source.newestKnownId, _history);
-    expect(source.getMessage(_history)!.sender, DemoChatServer.peerName);
+    expect(source.getMessage(_history)!.sender, ChatServer$Fake.peerName);
     expect(summaryOf(_chat).unreadCount, 1);
     expect(summaryOf(_chat).topMessage?.preview, MessagePreview.text('hello'));
   });
@@ -112,9 +112,7 @@ void main() {
 
     expect(source.newestKnownId, _history, reason: 'no twin');
     expect(
-      demo.outbox
-          .byClientMessageId(const ChatId(_chat), message.clientMessageId)
-          ?.status,
+      demo.outbox.byClientMessageId(_chat, message.clientMessageId)?.status,
       const OutgoingStatus.sent(),
     );
     expect(summaryOf(_chat).topMessage?.outgoing, isTrue);
@@ -124,19 +122,19 @@ void main() {
     final bound = await openChat();
     bound.sendText('mine');
     await _settle();
-    expect(bound.deliveryOf(_history), DemoDelivery.sent);
+    expect(bound.binding.deliveryOf(_history), DeliveryMark.sent);
 
     server.markRead(_chat, _history);
     await _settle();
 
-    expect(bound.deliveryOf(_history), DemoDelivery.read);
+    expect(bound.binding.deliveryOf(_history), DeliveryMark.read);
   });
 
   test('a read mark of this device lowers the server\'s count and is not a '
       'read elsewhere; a higher one from the log is', () async {
     final bound = await openChat();
     var elsewhere = 0;
-    bound.readElsewhere.addListener(() => elsewhere++);
+    bound.binding.addReadElsewhereListener((_) => elsewhere++);
     final peer = log.postPeer(_chat, body: 'one');
     await _settle();
 
@@ -159,8 +157,10 @@ void main() {
     await openChat();
     final binding = TestWidgetsFlutterBinding.instance;
 
-    sync.sendWhileAway(3);
-    expect(sync.awayArmed, isTrue);
+    final away = AwayPosts(log, delay: Duration.zero, pace: Duration.zero)
+      ..arm(3);
+    addTearDown(away.dispose);
+    expect(away.armed, isTrue);
     binding
       ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
       ..handleAppLifecycleStateChanged(AppLifecycleState.hidden);
@@ -207,10 +207,10 @@ void main() {
 
     final counted = sync.unreadReactionsOf(_chat);
     final reading = ValueNotifier(true);
-    final flight = ReactionFlight(set: const DemoReactionSet());
+    final flight = ReactionFlight(set: const AppReactionSet());
     final host = ChatUnreadReactionsHost(
-      chatId: const ChatId(_chat),
-      actions: () => demo.actions,
+      chatId: _chat,
+      actions: demo.actions,
       follow: (told) => sync.followReactionsOf(_chat, told),
       clipOf: () => null,
       moving: () => false,
@@ -218,11 +218,11 @@ void main() {
       scrollBy: (_) async {},
     );
     final controller = UnreadReactionsController(
-      chat: const CachedChatId(_chat),
+      chat: _chat,
       kind: ChatKind.direct,
       server: counted,
       reading: reading,
-      source: demo.unreadReactions,
+      source: UnreadReactionsSource$Fake(server),
       host: host,
       flight: flight,
     );

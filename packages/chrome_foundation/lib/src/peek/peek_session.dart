@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:chrome_foundation/src/backdrop/chrome_scrim.dart';
 import 'package:chrome_foundation/src/backdrop/chrome_scrim_preset.dart';
+import 'package:chrome_foundation/src/keyboard/surface_keyboard.dart';
 import 'package:chrome_foundation/src/menu/chrome_back_claim.dart';
 import 'package:chrome_foundation/src/menu/overlay_back_button_listener.dart';
 import 'package:chrome_foundation/src/motion/chrome_haptics.dart';
@@ -265,7 +266,7 @@ final class PeekSession<S extends Object> {
     final scopes = ChromeOverlayScopes.capture(context);
     // The peek closes the keyboard and gives none back (think §10.2), unless
     // it stands over a panel that replaced the keyboard.
-    if (policy.closesKeyboard) FocusManager.instance.primaryFocus?.unfocus();
+    if (policy.closesKeyboard) SurfaceKeyboard.letGo();
     final session = PeekSession<S>._(
       source: source,
       policy: policy,

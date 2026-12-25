@@ -4,13 +4,16 @@
 /// outline in the bubble's coordinates.
 ///
 /// **Seam:** `ChatDraftPreviewBubble` under the app's chrome and media
-/// scopes, over a `ChatBodyHost` whose media host lays the card out with the
+/// scopes, over a `MessageBodyContext` whose media host lays the card out with the
 /// Android media policy.
 library;
 
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatMarkdownBody;
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
+import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_draft_options.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_draft_preview_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
@@ -28,6 +31,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 import 'package:mpx_core/testing.dart' show FakeAssetProducer;
 
+import '../../../support/test_l10n.dart';
+
 final _url = Uri.parse('https://site.example/a');
 
 final _page = LinkPreview(
@@ -41,19 +46,25 @@ void main() {
   late ContentAssetScope scope;
   late ValueNotifier<LargeEmojiPolicy> emoji;
   late MessageMediaState state;
-  late ChatBodyHost bodies;
+  late MessageBodyContext bodies;
   late List<(String, Path)> taps;
 
   setUp(() {
     scope = ContentAssetScope.withMedia(producer: FakeAssetProducer());
     emoji = ValueNotifier(const LargeEmojiPolicy(enabled: true));
     state = MessageMediaState();
-    final media = ChatMediaHost(
-      chatId: 'chat-1',
+    final media = MessageMediaBinding(
+      chatId: const ChatId('chat-1'),
       resolver: FakeLinkPreviewResolver(),
       policy: const MessageMediaPolicy.android(),
     );
-    bodies = ChatBodyHost(assets: scope, policy: emoji, media: media);
+    bodies = MessageBodyContext(
+      documents: BundledDocuments.document,
+      stickerFor: AnimatedEmojiPack.stickerFor,
+      assets: scope,
+      policy: emoji,
+      media: media,
+    );
     taps = [];
     addTearDown(scope.dispose);
     addTearDown(emoji.dispose);
@@ -83,10 +94,12 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => ChromeThemeScope(
           palette: const ChromePalette.dark(),
           child: ChromeStringsScope(
-            strings: demoChromeStrings,
+            strings: TestL10n.chrome,
             child: ChromeTextRoot(child: child!),
           ),
         ),
@@ -100,7 +113,8 @@ void main() {
                 child: ChatDraftPreviewBubble(
                   preview: preview,
                   bodies: bodies,
-                  chatId: 'chat-1',
+                  sender: 'Hixie',
+                  chatId: const ChatId('chat-1'),
                 ),
               ),
             ),

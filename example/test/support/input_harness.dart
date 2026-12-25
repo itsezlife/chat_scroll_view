@@ -11,13 +11,21 @@ import 'package:chat_composer/chat_composer.dart'
         LinkPreviewDismissalPolicy;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/util/mapped_value_listenable.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_media.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/address_link_preview_resolver.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/chat_outgoing_message.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/composer_chat.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/composer_link_previews.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_bottom_chrome.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/widget/link_url_dialog.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/controller/library_actions.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart';
@@ -26,7 +34,10 @@ import 'package:listen/listen.dart' as listen;
 import 'package:panel_presentation/panel_presentation.dart';
 import 'package:viewport_scroll/viewport_scroll.dart' show ViewportScrollRouter;
 
-import 'fake_soft_keyboard.dart';
+import 'chat_actions_fake.dart';
+import 'soft_keyboard_port_fake.dart';
+import 'test_composer.dart';
+import 'test_l10n.dart';
 
 /// One chat's input set and bottom chrome under the app's scopes, as the chat
 /// screen lays them out, over a filler where the chat is.
@@ -37,11 +48,11 @@ import 'fake_soft_keyboard.dart';
 final class InputRig {
   InputRig._(this.dependencies, this.keyboard, this.selection);
 
-  /// The app's dependencies; the rig disposes none of them.
-  final Dependencies dependencies;
+  /// The composer's groups; the rig disposes none of them.
+  final TestComposer dependencies;
 
   /// The soft keyboard.
-  final FakeSoftKeyboard keyboard;
+  final SoftKeyboardPort$Fake keyboard;
 
   /// The chat's selection, which hides the composer on touch and which back clears
   /// before the panel.
@@ -52,6 +63,7 @@ final class InputRig {
   LinkPreviewDismissalPolicy? _linkPreviewDismissal;
   listen.ValueListenable<ChatCapabilities>? _capabilities;
   DraftOptionsPolicy? _draftOptionsPolicy;
+  Future<ContentKey?> Function()? _onCreateSticker;
   DraftOptionsBubbleBuilder? _draftBubble;
 
   /// Bodies sent.
@@ -62,6 +74,12 @@ final class InputRig {
 
   /// Edits saved, as `id:body`.
   final List<String> edited = <String>[];
+
+  /// Whether an edit may be saved; asked before each.
+  bool maySave = true;
+
+  /// When set, every send is refused with it.
+  ChatActionOutcome? sendDenied;
 
   /// Kinds the user was asked to clear and agreed to.
   final List<SemanticKind> clearAsked = <SemanticKind>[];
@@ -84,10 +102,30 @@ final class InputRig {
   final List<AppliedEdit> libraryEdits = <AppliedEdit>[];
 
   /// The set under test, once the first frame is built.
-  late ChatInputSet set;
+  late ComposerSession set;
 
   /// The screen's bulletins, mounted over the stack as the chat mounts its.
   late BulletinController bulletins;
+
+  // What the chat's own teller does with an outcome, as far as the set waits
+  // for it or a test reads it.
+  Future<void> _carryOut(ChatActionOutcome outcome) async {
+    switch (outcome) {
+      case ChatActionOutcome$OpensPack():
+        final sheet = Completer<void>();
+        packSheets.add(sheet);
+        await sheet.future;
+      case ChatActionOutcome$Done(
+        notice: ChatActionNotice$LibraryEdited(:final applied),
+      ):
+        libraryEdits.add(applied);
+      case _:
+    }
+  }
+
+  late ChatId _chatId;
+  ChatDataSource? _chatMessages;
+  ComposerDrafts? _drafts;
 
   final GlobalKey _island = GlobalKey();
   final GlobalKey _space = GlobalKey();
@@ -101,16 +139,17 @@ final class InputRig {
   /// (none: everything allowed). The strip opens the draft options of
   /// [draftOptionsPolicy] (the platform's), drawing the live preview with
   /// [draftBubble] (none: the set's stand-in). [navigatorObservers] go on
-  /// the app's navigator (the app's keyboard observer, for one).
+  /// the app's navigator (the app's keyboard observer, for one). The chat
+  /// is [chatId] with [messages], its unsent text kept in [drafts].
   static Future<InputRig> pump(
     WidgetTester tester, {
-    required Dependencies dependencies,
+    required TestComposer dependencies,
     PanelPresentationPolicy? policy,
     ChatSelectionPolicy? selectionPolicy,
     Size size = const Size(400, 800),
-    FakeSoftKeyboard? keyboard,
+    SoftKeyboardPort$Fake? keyboard,
     bool Function()? failSends,
-    int? messageLengthLimit = DemoConfig.messageLengthMax,
+    int? messageLengthLimit = AppConfig.defaultMessageLengthMax,
     Widget? chat,
     LinkPreviewResolver? linkPreviewResolver,
     LinkPreviewDismissalPolicy? linkPreviewDismissal,
@@ -118,11 +157,15 @@ final class InputRig {
     DraftOptionsPolicy? draftOptionsPolicy,
     DraftOptionsBubbleBuilder? draftBubble,
     List<NavigatorObserver> navigatorObservers = const [],
+    Future<ContentKey?> Function()? onCreateSticker,
+    ChatId chatId = const ChatId('rig-chat'),
+    ChatDataSource? messages,
+    ComposerDrafts? drafts,
   }) async {
     final rig =
         InputRig._(
             dependencies,
-            keyboard ?? FakeSoftKeyboard(),
+            keyboard ?? SoftKeyboardPort$Fake(),
             ChatSelectionController(policy: selectionPolicy),
           )
           .._failSends = failSends
@@ -130,7 +173,11 @@ final class InputRig {
           .._linkPreviewDismissal = linkPreviewDismissal
           .._capabilities = capabilities
           .._draftOptionsPolicy = draftOptionsPolicy
-          .._draftBubble = draftBubble;
+          .._draftBubble = draftBubble
+          .._onCreateSticker = onCreateSticker
+          .._chatId = chatId
+          .._chatMessages = messages
+          .._drafts = drafts;
     addTearDown(() async {
       rig.selection.dispose();
       await rig.keyboard.dispose();
@@ -141,10 +188,12 @@ final class InputRig {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         debugShowCheckedModeBanner: false,
         navigatorObservers: navigatorObservers,
         builder: (context, child) =>
-            AppChrome(dependencies: dependencies, child: child!),
+            AppChrome(dependencies: dependencies.chrome, child: child!),
         home: _Screen(
           rig: rig,
           policy: policy,
@@ -205,6 +254,113 @@ final class InputRig {
   }
 }
 
+/// The chat's commands, logged by the rig.
+final class _RigActions extends ChatActions$Fake {
+  _RigActions(this.rig);
+
+  final InputRig rig;
+
+  @override
+  Future<ChatActionOutcome> sendComposed(ChatOutgoingMessage message) async {
+    if (rig._failSends?.call() ?? false) throw Exception('network');
+    if (rig.sendDenied case final denied?) return denied;
+    rig.sent.add(message.body);
+    rig.messages.add(message);
+    return const ChatActionOutcome.quiet();
+  }
+
+  @override
+  Future<ChatActionOutcome> edit(
+    int messageId,
+    String text, {
+    Map<MediaItemId, bool> spoilers = const {},
+  }) async {
+    rig.edited.add('$messageId:$text');
+    return const ChatActionOutcome.quiet();
+  }
+
+  @override
+  ChatActionOutcome sendPasted(List<PastedMedia> media) {
+    rig.pastedMedia.add(media);
+    return const ChatActionOutcome.quiet();
+  }
+
+  @override
+  LibraryActions get library => _RigLibraryActions(rig);
+}
+
+final class _RigLibraryActions extends Fake implements LibraryActions {
+  _RigLibraryActions(this.rig);
+
+  final InputRig rig;
+
+  @override
+  Future<ChatActionOutcome> openPack(
+    PackId? id, {
+    ContentKey? previewEmoji,
+  }) async {
+    if (id == null) return const ChatActionOutcome.quiet();
+    rig.packsAsked.add(id);
+    return ChatActionOutcome.opensPack(
+      id,
+      kind: PackKind.stickers,
+      canPick: true,
+    );
+  }
+
+  @override
+  ChatActionOutcome edit(LibraryEdit edit) => ChatActionOutcome.done(
+    ChatActionNotice.libraryEdited(
+      rig.dependencies.panel.packs.libraryShown.apply(edit),
+    ),
+  );
+
+  @override
+  ChatActionOutcome editPack(LibraryPackEdit edit) => this.edit(edit);
+}
+
+/// The questions of the chat, answered by the rig.
+final class _RigSurfaces extends Fake implements ChatSurfaces {
+  _RigSurfaces(this.rig);
+
+  final InputRig rig;
+
+  @override
+  Future<bool> confirmClearRecents(SemanticKind kind) async {
+    rig.clearAsked.add(kind);
+    return rig.clearAnswer?.future ?? Future.value(true);
+  }
+
+  @override
+  Future<String?> askForLink(BuildContext field, String? currentUrl) =>
+      LinkUrlDialog.promptOver(rig.dependencies.clipboard)(field, currentUrl);
+
+  @override
+  AppLocalizations get l10n => TestL10n.ru;
+
+  @override
+  Future<ContentKey?> createSticker() async => rig._onCreateSticker?.call();
+
+  @override
+  Future<bool> confirmPastedMedia(List<PastedMedia> media) async => true;
+}
+
+/// The media half of the rig's edits: none of it changes.
+final class _RigMedia implements ComposerMedia {
+  _RigMedia(this.rig);
+
+  final InputRig rig;
+
+  @override
+  bool maySaveText(int id) => rig.maySave;
+
+  @override
+  Map<MediaItemId, bool> spoilersOf(int id) => const {};
+
+  @override
+  Future<bool?> takePasted(List<PastedMedia> media) async => null;
+}
+
 class _Screen extends StatefulWidget {
   const _Screen({
     required this.rig,
@@ -223,7 +379,7 @@ class _Screen extends StatefulWidget {
 }
 
 class _ScreenState extends State<_Screen> {
-  ChatInputSet? _input;
+  ComposerSession? _input;
 
   late final BulletinController _bulletins = _rig.bulletins =
       BulletinController();
@@ -237,42 +393,32 @@ class _ScreenState extends State<_Screen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final input = _input ??= _rig.set = ChatInputSet(
-      dependencies: _rig.dependencies,
+    final input = _input ??= _rig.set = ComposerSession(
+      dependencies: _rig.dependencies.composer,
       view: View.of(context),
-      send: (message) async {
-        if (_rig._failSends?.call() ?? false) throw Exception('network');
-        _rig.sent.add(message.body);
-        _rig.messages.add(message);
-      },
-      edit: (id, body) async => _rig.edited.add('$id:$body'),
-      confirmClearRecents: (kind) async {
-        _rig.clearAsked.add(kind);
-        return _rig.clearAnswer?.future ?? Future.value(true);
-      },
-      onPastedMedia: (media) async {
-        _rig.pastedMedia.add(media);
-        return true;
-      },
-      onPackRequested: (id) {
-        _rig.packsAsked.add(id);
-        final sheet = Completer<void>();
-        _rig.packSheets.add(sheet);
-        return sheet.future;
-      },
-      onLibraryEdited: _rig.libraryEdits.add,
-      selection: _rig.selection,
+      actions: _RigActions(_rig),
+      surfaces: _RigSurfaces(_rig),
+      media: _RigMedia(_rig),
+      createsStickers: _rig._onCreateSticker != null,
+      onOutcome: _rig._carryOut,
       keyboard: _rig.keyboard,
       policy: widget.policy,
       messageLengthLimit: widget.messageLengthLimit,
-      chatId: 'rig-chat',
-      linkPreviewResolver:
-          _rig._linkPreviewResolver ?? const AddressLinkPreviewResolver(),
-      linkPreviewDismissal: _rig._linkPreviewDismissal,
-      capabilities: _rig._capabilities,
-      draftOptionsPolicy: _rig._draftOptionsPolicy,
-      draftBubble: _rig._draftBubble,
-      draftOptionsClock: const _TestClock(),
+      chat: ComposerChat(
+        id: _rig._chatId,
+        messages: _rig._chatMessages,
+        drafts: _rig._drafts,
+        selection: _rig.selection,
+        capabilities: _rig._capabilities,
+      ),
+      linkPreviews: ComposerLinkPreviews(
+        resolver:
+            _rig._linkPreviewResolver ?? const AddressLinkPreviewResolver(),
+        dismissal: _rig._linkPreviewDismissal,
+        optionsPolicy: _rig._draftOptionsPolicy,
+        optionsBubble: _rig._draftBubble,
+        optionsClock: const _TestClock(),
+      ),
     );
     _obstruction ??= input.insets.bottomPadding.map(
       (bottom) => EdgeInsets.only(bottom: bottom),

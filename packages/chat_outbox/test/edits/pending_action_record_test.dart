@@ -53,14 +53,37 @@ void main() {
     });
   });
 
+  test('an edit that builds on another is version 5 and names it', () {
+    final dependent = PendingActionRecord(
+      kind: PendingActionKind.edit,
+      chatId: const ChatId('c1'),
+      target: 's:42',
+      id: 'e2',
+      payload: Uint8List(0),
+      base: Uint8List(0),
+      after: 'e1',
+    );
+    final bytes = codec.encode(dependent);
+    expect(codec.decode(bytes), dependent);
+    expect(codec.decode(bytes).after, 'e1');
+    final json = jsonDecode(utf8.decode(bytes)) as Map<String, Object?>;
+    expect(json['v'], 5);
+    expect(json['after'], 'e1');
+    expect(
+      () => codec.decode(encodeJson(json..['after'] = 7)),
+      throwsFormatException,
+    );
+  });
+
   final bad = <String, Map<String, Object?> Function()>{
-    'v': () => stored()..['v'] = 6,
+    'v': () => stored()..['v'] = 7,
     'kind': () => stored()..['kind'] = 'react',
     'chat': () => stored()..remove('chat'),
     'target': () => stored()..['target'] = 7,
     'id': () => stored()..['id'] = 'a:b',
     'payload': () => stored()..['payload'] = '%%%',
     'base': () => stored()..['base'] = null,
+    'after': () => stored()..['after'] = 'e0',
   };
   for (final MapEntry(key: field, value: json) in bad.entries) {
     test('a bad "$field" throws a FormatException naming it', () {
@@ -93,7 +116,7 @@ void main() {
         PendingActionKind.markUnread || PendingActionKind.deleteChat => 3,
         PendingActionKind.pinnedOrder => 4,
         PendingActionKind.readReactions ||
-        PendingActionKind.readAllReactions => 5,
+        PendingActionKind.readAllReactions => 6,
         _ => 2,
       });
       expect(json['kind'], kind.name);
@@ -138,13 +161,13 @@ void main() {
     );
   });
 
-  test('version 4 does not hold the kinds version 5 added', () {
+  test('version 5 does not hold the kinds version 6 added', () {
     for (final kind in ['readReactions', 'readAllReactions']) {
       expect(
         () => codec.decode(
           encodeJson(
             stored()
-              ..['v'] = 4
+              ..['v'] = 5
               ..['kind'] = kind
               ..['target'] = 'chat',
           ),

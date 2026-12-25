@@ -6,6 +6,33 @@ is pre-1.0.
 
 ## [Unreleased]
 
+### Added (an island by the host's measures)
+
+- `ComposerIslandStyle` (`ComposerView.island`): the island's height, radius,
+  side gap, text size, pads and most lines, for a field outside the chat (a
+  caption). The defaults are the chat's own.
+- `ComposerView.trailing`: the host's widget at the row's end, inside the
+  island.
+- `ComposerFieldLayout.island` takes the style.
+
+### Changed
+
+- The pencil over the picture of an edited message is 24 on desktops, not 18.
+
+### Added (the desktop's bar of an edit)
+
+- `ComposerHeader.edit` takes a `style` (`ComposerEditBarStyle`, with
+  `$Desktop` and `forPlatform`), `media` (the message's picture: a press edits
+  it, under the pointer a pencil) and `onMenu` (a secondary click on the bar).
+  Without a style the strip is what it was.
+
+### Added (media of an edited message)
+
+- `ComposerHeader.edit` takes `actions` (buttons in place of its two lines),
+  `onOpen` (a tap on the lines) and `timeLeft` (a countdown at its end). One
+  tap per `ComposerHeaderStrip.tapGuard` over all of the strip, its dismiss
+  control included.
+
 ### Changed (change signals are Flutter foundation's)
 
 - **Breaking:** `listen` is no longer a dependency; every signal the

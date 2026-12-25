@@ -1,11 +1,9 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:attach_sheet/src/header/attach_selection_header.dart';
 import 'package:attach_sheet/src/policy/attach_selection_header_style.dart';
 import 'package:attach_sheet/src/sheet/attach_sheet.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
-import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/physics.dart';
 import 'package:flutter/widgets.dart';
 
@@ -23,6 +21,8 @@ final class GalleryHeaderParts {
     required this.style,
     required this.albumSwitcher,
     required this.overflow,
+    this.hasOverflow = true,
+    this.titleBuilder,
   });
 
   /// The header's state and the preview toggle.
@@ -36,6 +36,17 @@ final class GalleryHeaderParts {
 
   /// The overflow (⋮) button.
   final Widget overflow;
+
+  /// Whether [overflow] has a menu to open.
+  final bool hasOverflow;
+
+  /// The album switcher in a text style of the header's own; null where there
+  /// is only [albumSwitcher].
+  final Widget Function(BuildContext context, TextStyle style)? titleBuilder;
+
+  /// The album switcher in [style], where it can be drawn so.
+  Widget titleIn(BuildContext context, TextStyle style) =>
+      titleBuilder?.call(context, style) ?? albumSwitcher;
 }
 
 /// Builds a Gallery header (the resting one, or the pinned bar's items)
@@ -177,10 +188,11 @@ class _AttachSelectionHeaderState extends State<AttachSelectionHeader>
         });
   }
 
-  void _tap() {
-    if (!_style.opensFrom(AttachPreviewEntry.header)) return;
-    _header.togglePreview();
-  }
+  bool get _leadsToPreview =>
+      _style.opensFrom(AttachPreviewEntry.header) &&
+      (_header.value.canOpenPreview || _header.value.previewing);
+
+  void _tap() => _header.togglePreview();
 
   @override
   void dispose() {
@@ -192,16 +204,6 @@ class _AttachSelectionHeaderState extends State<AttachSelectionHeader>
     _$shown.dispose();
     _$mix.dispose();
     super.dispose();
-  }
-
-  String _label(AttachStrings strings) {
-    final n = math.max(1, _words.count);
-    return switch (_words.kinds) {
-      AttachSelectionKinds.videos => strings.selectedVideos(n),
-      AttachSelectionKinds.media => strings.selectedMedia(n),
-      AttachSelectionKinds.photos ||
-      AttachSelectionKinds.none => strings.selectedPhotos(n),
-    };
   }
 
   @override
@@ -256,10 +258,13 @@ class _AttachSelectionHeaderState extends State<AttachSelectionHeader>
                 height: 22,
                 child: IgnorePointer(
                   ignoring: !live,
-                  child: GestureDetector(
+                  child: ChromeInk(
                     key: const ValueKey('attach-selection-header-tap'),
-                    behavior: HitTestBehavior.opaque,
-                    onTap: _tap,
+                    color: ChromeButtonInks.pressOf(palette),
+                    hoverColor: ChromeButtonInks.hoverOf(palette),
+                    borderRadius: BorderRadius.circular(8),
+                    // Where a tap leads nowhere, nothing presses.
+                    onTap: _leadsToPreview ? _tap : null,
                     child: Padding(
                       padding: const EdgeInsetsDirectional.only(
                         start: 23,
@@ -283,7 +288,7 @@ class _AttachSelectionHeaderState extends State<AttachSelectionHeader>
                                     children: [
                                       Flexible(
                                         child: Text(
-                                          _label(strings),
+                                          _words.wordsIn(strings),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: text,
@@ -300,10 +305,10 @@ class _AttachSelectionHeaderState extends State<AttachSelectionHeader>
                                                 start: 4,
                                                 top: 1,
                                               ),
-                                          child: Icon(
+                                          child: ChromeIcon(
                                             rtl
-                                                ? Icons.chevron_left_rounded
-                                                : Icons.chevron_right_rounded,
+                                                ? ChromeIconId.previous
+                                                : ChromeIconId.next,
                                             size: 20,
                                             color: palette.onSurface,
                                           ),
@@ -327,10 +332,10 @@ class _AttachSelectionHeaderState extends State<AttachSelectionHeader>
                                               top: 1,
                                               end: 4,
                                             ),
-                                        child: Icon(
+                                        child: ChromeIcon(
                                           rtl
-                                              ? Icons.chevron_right_rounded
-                                              : Icons.chevron_left_rounded,
+                                              ? ChromeIconId.next
+                                              : ChromeIconId.previous,
                                           size: 20,
                                           color: palette.onSurface,
                                         ),
@@ -426,13 +431,18 @@ class AttachPinnedBar extends StatelessWidget {
   /// The bar over [items].
   const AttachPinnedBar({
     required this.style,
+    required this.height,
     required this.onClose,
     this.items,
+    this.itemsLead = false,
     super.key,
   });
 
-  /// The header style: whether the close button leads, the bar's height.
+  /// The header style: whether the close button leads.
   final AttachSelectionHeaderStyle style;
+
+  /// The bar's height (the policy's `pinnedBarHeight`).
+  final double height;
 
   /// A tap on the close button.
   final VoidCallback onClose;
@@ -440,31 +450,40 @@ class AttachPinnedBar extends StatelessWidget {
   /// The page's items; null for none.
   final Widget? items;
 
+  /// Whether [items] lead with a back button of their own, in the place of
+  /// the close button.
+  final bool itemsLead;
+
   @override
   Widget build(BuildContext context) {
     final palette = ChromeThemeScope.paletteOf(context);
     final strings = ChromeStringsScope.attachOf(context);
     final rtl = Directionality.of(context) == TextDirection.rtl;
     return SizedBox(
-      height: style.pinnedBarHeight,
+      height: height,
       child: Row(
         children: [
-          if (style.closeInPinnedBar)
+          if (style.closeInPinnedBar && !itemsLead)
             Semantics(
               button: true,
               label: strings.closeSheet,
-              child: GestureDetector(
+              child: ChromeInk(
                 key: const ValueKey('attach-pinned-close'),
-                behavior: HitTestBehavior.opaque,
+                color: ChromeButtonInks.pressOf(palette),
+                hoverColor: ChromeButtonInks.hoverOf(palette),
+                circleRadius: 20,
                 onTap: onClose,
                 child: SizedBox(
                   width: 54,
-                  height: style.pinnedBarHeight,
-                  child: Icon(
-                    rtl
-                        ? Icons.arrow_forward_rounded
-                        : Icons.arrow_back_rounded,
-                    color: palette.onSurface,
+                  height: height,
+                  // The back arrow points the way back: to the right in a
+                  // right-to-left layout.
+                  child: Transform.flip(
+                    flipX: rtl,
+                    child: ChromeIcon(
+                      ChromeIconId.back,
+                      color: palette.onSurface,
+                    ),
                   ),
                 ),
               ),

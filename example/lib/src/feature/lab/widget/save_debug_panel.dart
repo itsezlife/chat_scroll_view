@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/save_debug_actions.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
@@ -28,7 +29,8 @@ class SaveDebugPanel extends StatelessWidget {
 
   /// The panel as a route, under a chrome text root.
   static Route<void> route({required SaveDebugActions actions}) =>
-      MaterialPageRoute<void>(
+      AppPageRoute<void>(
+        overChat: true,
         settings: const RouteSettings(name: 'save/debug'),
         builder: (_) => ChromeTextRoot(child: SaveDebugPanel(actions: actions)),
       );

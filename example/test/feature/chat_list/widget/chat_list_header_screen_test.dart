@@ -10,6 +10,7 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatListScope;
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
@@ -20,7 +21,7 @@ import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/test_dependencies.dart';
 
 const double _width = 400;
@@ -34,7 +35,7 @@ void main() {
       ..physicalSize = const Size(_width, 800)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final keyboard = FakeSoftKeyboard();
+    final keyboard = SoftKeyboardPort$Fake();
     addTearDown(keyboard.dispose);
     final dependencies = (await tester.runAsync(
       () => createTestDependencies(accountSync: true),
@@ -42,7 +43,7 @@ void main() {
     addTearDown(dependencies.dispose);
     await tester.pumpWidget(
       dependencies.inject(
-        ChatDemoApp(start: DemoStart.chatList, softKeyboard: keyboard),
+        App(start: StartDestination.chatList, softKeyboard: keyboard),
       ),
     );
     await tester.runAsync(

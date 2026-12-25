@@ -56,6 +56,13 @@ enum CapabilityAction {
   /// Saving a message's media.
   save,
 
+  /// Editing a sent message's text or caption.
+  editText,
+
+  /// Changing a sent message's media: another file in its place, or its own
+  /// picture edited.
+  editMedia,
+
   /// Reacting to a message.
   react;
 

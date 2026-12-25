@@ -1,5 +1,5 @@
 import 'package:chat_capabilities/chat_capabilities.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
 
 /// One on / off row of the debug switcher: a right (on is allowed), the
@@ -119,8 +119,12 @@ enum CapabilityToggle {
       this != slowModePending || value.slowMode.isActive;
 
   /// [value] with this row flipped, at [now] (a slow mode turned on waits an
-  /// interval from it).
-  ChatCapabilities flip(ChatCapabilities value, DateTime now) {
+  /// interval from it); the tight limits turned off give back [limits].
+  ChatCapabilities flip(
+    ChatCapabilities value,
+    DateTime now, {
+    required ChatLimits limits,
+  }) {
     final on = !isOn(value);
     if (_mediaKind case final kind?) {
       final media = value.sending.media;
@@ -151,8 +155,8 @@ enum CapabilityToggle {
       slowMode => value.copyWith(
         slowMode: on
             ? SlowMode.active(
-                interval: DemoChatRights.slowModeInterval,
-                nextSendAt: now.add(DemoChatRights.slowModeInterval),
+                interval: SeedChatRights.slowModeInterval,
+                nextSendAt: now.add(SeedChatRights.slowModeInterval),
               )
             : SlowMode.none,
       ),
@@ -175,7 +179,7 @@ enum CapabilityToggle {
       captureBlocked => value.copyWith(
         protection: protection.copyWith(captureBlocked: on),
       ),
-      tightLimits => value.copyWith(limits: on ? tight : DemoChatRights.limits),
+      tightLimits => value.copyWith(limits: on ? tight : limits),
       // The media rows returned above.
       _ => throw StateError('$this is a media row'),
     };
@@ -203,7 +207,7 @@ enum WriteAccessChoice {
   /// The ban bar with the lift action: the chat's boost lifts it.
   unlockable(
     'Banned, boost lifts',
-    WriteAccess.restricted(DenialReason.unlockable(DemoChatRights.boostUnlock)),
+    WriteAccess.restricted(DenialReason.unlockable(SeedChatRights.boostUnlock)),
   ),
 
   /// A replacement the host draws, by tag.
@@ -239,24 +243,28 @@ final class CapabilitiesSwitcher {
     this.host, {
     this.guard = defaultGuard,
     DateTime Function() now = DateTime.now,
-  }) : _now = now;
+  }) : _now = now,
+       _limits = host.value.limits;
 
   /// How long after a row's flip a second flip of it is ignored.
   static const defaultGuard = Duration(milliseconds: 400);
 
   /// The chat whose capabilities the rows change.
-  final ChatCapabilitiesHost host;
+  final ChatCapabilitiesBinding host;
 
   /// The repeat window of each row.
   final Duration guard;
 
   final DateTime Function() _now;
+
+  // The chat's own limits, which the tight ones stand in for.
+  final ChatLimits _limits;
   final Map<Object, DateTime> _lastFlip = {};
 
   /// Flips [row]; false when its guard ignored it or the row is disabled.
   bool toggle(CapabilityToggle row) {
     if (!row.enabledIn(host.value) || !_pass(row)) return false;
-    host.set(row.flip(host.value, _now()));
+    host.set(row.flip(host.value, _now(), limits: _limits));
     return true;
   }
 

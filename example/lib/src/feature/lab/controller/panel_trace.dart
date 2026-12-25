@@ -2,15 +2,13 @@ import 'package:chat_scroll_view_example/src/feature/composer/controller/compose
 import 'package:flutter/foundation.dart';
 import 'package:l/l.dart';
 
-/// Whether the panel's signals are logged: `--dart-define=PANEL_TRACE=true`.
-const bool kPanelTrace = bool.fromEnvironment('PANEL_TRACE');
-
 /// Logs every change of the signals that make up the chat's bottom space, in
 /// the order they happen, so a frame-level problem (a jump, a dip, a late
 /// keyboard) can be read from a log instead of guessed at from the screen.
 ///
 /// Each line is `panel <ms> <signal> <value>`, with `<ms>` from the moment the
 /// trace was attached. Read it with `adb logcat -s flutter | grep "panel "`.
+/// A build logs it with `--dart-define=PANEL_TRACE=true`.
 /// The trace follows the input set's own notifiers and owns none of them;
 /// [dispose] stops it.
 final class PanelTrace {
@@ -42,7 +40,7 @@ final class PanelTrace {
   }
 
   /// The traced set.
-  final ChatInputSet input;
+  final ComposerSession input;
 
   final _stopwatch = Stopwatch()..start();
   final _undo = <VoidCallback>[];

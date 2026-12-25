@@ -1,7 +1,9 @@
-import 'dart:developer' as dev;
+import 'dart:convert';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ReactionChipPolicy, ReactionChipPolicy$Mobile;
+import 'package:chat_scroll_view_example/src/common/storage/setting_codecs.dart';
+import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 
@@ -31,107 +33,79 @@ enum DoublePressAction {
 
 /// The user's quick reaction on this device: which one it is, what a double
 /// press does, and whether a message under the pointer shows its control.
-/// Kept in the host's [KeyValueStore] across launches, one choice for every
-/// account (ADR 023: the host owns persistence).
-///
-/// Created already loaded: the values answer at once, a change is reflected
-/// before its future completes, and the future completes when it is saved.
+/// One choice for every account.
+@immutable
 final class QuickReactionSetting {
-  QuickReactionSetting._(
-    this._storage, {
-    required DoublePressAction? action,
-    required Reaction? reaction,
-    required bool control,
-  }) : _action = ValueNotifier(action ?? DoublePressAction.byPlatform),
-       _reaction = ValueNotifier(reaction),
-       _control = ValueNotifier(control);
+  /// The settings, as their declarations here load them.
+  const QuickReactionSetting({
+    required this.action,
+    required this.reaction,
+    required this.control,
+  });
 
   /// The key-value namespace of the records.
   static const String namespace = 'message_quick_reaction';
 
-  /// The key of [action]'s record.
-  static const String actionKey = 'double_press';
-
-  /// The key of [reaction]'s record.
-  static const String reactionKey = 'reaction';
-
-  /// The key of [control]'s record.
-  static const String controlKey = 'pointer_control';
-
-  /// The schema version of the records; one of another version is ignored.
-  static const int version = 1;
-
-  final KeyValueStore _storage;
-  final ValueNotifier<DoublePressAction> _action;
-  final ValueNotifier<Reaction?> _reaction;
-  final ValueNotifier<bool> _control;
-
   /// What a double press does.
-  ValueListenable<DoublePressAction> get action => _action;
+  static final SettingDeclaration<DoublePressAction> actionSetting =
+      SettingDeclaration(
+        namespace: namespace,
+        key: 'double_press',
+        codec: const EnumNameCodec(DoublePressAction.values),
+        fallback: DoublePressAction.byPlatform,
+      );
 
-  /// The quick reaction; null for the first one a chat offers.
-  ValueListenable<Reaction?> get reaction => _reaction;
+  /// The quick reaction.
+  static const SettingDeclaration<Reaction?> reactionSetting =
+      SettingDeclaration(
+        namespace: namespace,
+        key: 'reaction',
+        codec: ReactionCodec(),
+        fallback: null,
+      );
 
   /// Whether a message under the pointer shows the quick reaction's control.
-  ValueListenable<bool> get control => _control;
+  static const SettingDeclaration<bool> controlSetting = SettingDeclaration(
+    namespace: namespace,
+    key: 'pointer_control',
+    codec: FlagCodec(on: 'true', off: 'false'),
+    fallback: true,
+  );
 
-  /// Reads the choices from [storage]. A record that is missing, of another
-  /// version or damaged leaves its default.
-  static Future<QuickReactionSetting> load(KeyValueStore storage) async {
-    Future<String?> read(String key) async {
-      try {
-        final stored = await storage.read(namespace, key);
-        return stored?.version == version ? stored?.value : null;
-      } on Object catch (error, stackTrace) {
-        dev.log(
-          'Reading the quick reaction setting failed',
-          name: namespace,
-          error: error,
-          stackTrace: stackTrace,
-        );
-        return null;
-      }
-    }
+  /// What a double press does.
+  final StoredSetting<DoublePressAction> action;
 
-    final (action, reaction, control) = await (
-      read(actionKey),
-      read(reactionKey),
-      read(controlKey),
-    ).wait;
-    return QuickReactionSetting._(
-      storage,
-      action: DoublePressAction.values.asNameMap()[action],
-      reaction: switch (ContentKey.tryParse(reaction)) {
-        final key? => Reaction.ofKey(key),
-        null => null,
-      },
-      control: control != 'false',
-    );
-  }
+  /// The quick reaction; null for the first one a chat offers.
+  final StoredSetting<Reaction?> reaction;
 
-  /// Makes a double press do [action].
-  Future<void> setAction(DoublePressAction action) =>
-      _set(_action, action, actionKey, action.name);
+  /// Whether a message under the pointer shows the quick reaction's control.
+  final StoredSetting<bool> control;
+}
 
-  /// Makes [reaction] the quick reaction.
-  Future<void> setReaction(Reaction reaction) =>
-      _set(_reaction, reaction, reactionKey, reaction.key.encoded);
+/// A reaction ↔ its content key's text.
+///
+/// Decoding a text that is no key throws a [FormatException].
+final class ReactionCodec extends Codec<Reaction, String> {
+  /// The codec.
+  const ReactionCodec();
 
-  /// Shows the pointer's control when [shown].
-  Future<void> setControl({required bool shown}) =>
-      _set(_control, shown, controlKey, '$shown');
+  @override
+  Converter<Reaction, String> get encoder => const _ReactionEncoder();
 
-  // Choosing what is already chosen writes nothing.
-  Future<void> _set<T>(ValueNotifier<T> to, T value, String key, String text) {
-    if (to.value == value) return Future.value();
-    to.value = value;
-    return _storage.write(namespace, key, StoredValue(text, version: version));
-  }
+  @override
+  Converter<String, Reaction> get decoder => const _ReactionDecoder();
+}
 
-  /// Releases the listeners.
-  void dispose() {
-    _action.dispose();
-    _reaction.dispose();
-    _control.dispose();
-  }
+final class _ReactionEncoder extends Converter<Reaction, String> {
+  const _ReactionEncoder();
+
+  @override
+  String convert(Reaction input) => input.key.encoded;
+}
+
+final class _ReactionDecoder extends Converter<String, Reaction> {
+  const _ReactionDecoder();
+
+  @override
+  Reaction convert(String input) => Reaction.ofKey(ContentKey.parse(input));
 }

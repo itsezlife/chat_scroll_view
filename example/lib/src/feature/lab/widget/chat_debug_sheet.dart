@@ -1,62 +1,9 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/debug_tools.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
-
-/// The ids of the chat's debug tools, for their rows' keys.
-abstract final class ChatDebugToolId {
-  /// The fake server's scripts.
-  static const String fakeServer = 'fake-server';
-
-  /// The outbox's debug panel.
-  static const String outbox = 'outbox';
-
-  /// The chat rights switcher.
-  static const String chatRights = 'chat-rights';
-
-  /// The saves' debug panel.
-  static const String saves = 'saves';
-
-  /// The demo presence's drives.
-  static const String presence = 'presence';
-
-  /// The reactions' drives: the peers', the server's refusal, the chat's
-  /// mode and limits.
-  static const String reaction = 'reaction';
-
-  /// The demo notifications' drives.
-  static const String notifications = 'notifications';
-}
-
-/// One tool of a chat's debug sheet: what it is called, what it is for in
-/// a line, and how it opens over the chat.
-@immutable
-final class ChatDebugTool {
-  /// A tool named [title], described by [description], that [open] opens.
-  const ChatDebugTool({
-    required this.id,
-    required this.icon,
-    required this.title,
-    required this.description,
-    required this.open,
-  });
-
-  /// The tool's name for a test ([ChatDebugSheet.toolKey]).
-  final String id;
-
-  /// The row's glyph.
-  final IconData icon;
-
-  /// The tool's name.
-  final String title;
-
-  /// What the tool does, in a line or two.
-  final String description;
-
-  /// Opens the tool over the chat; called after the sheet has gone, with
-  /// the chat's context.
-  final Future<void> Function() open;
-}
 
 /// The chat's debug tools in one sheet, each one tap away: a row per tool
 /// with its name and what it is for. A row closes the sheet and opens its
@@ -73,25 +20,28 @@ class ChatDebugSheet extends StatelessWidget {
   static const String title = 'Debug tools';
 
   /// The tools, in order.
-  final List<ChatDebugTool> tools;
+  final List<DebugTool> tools;
 
   /// Opens the sheet of [tools] over [context]'s chat; the chosen tool opens
   /// once the sheet has gone. Completes when the tool has been opened, or
   /// when the sheet was dismissed.
   static Future<void> show(
     BuildContext context, {
-    required List<ChatDebugTool> tools,
+    required List<DebugTool> tools,
   }) async {
-    final chosen = await ChromeSheetRoute.show<ChatDebugTool>(
+    final chosen = await AppNavigator.open(
       context,
-      opening: const ChromeSheetOpening.slide(
-        open: Duration(milliseconds: 300),
-        close: Duration(milliseconds: 220),
+      () => ChromeSheetRoute.show<DebugTool>(
+        context,
+        opening: const ChromeSheetOpening.slide(
+          open: Duration(milliseconds: 300),
+          close: Duration(milliseconds: 220),
+        ),
+        barrierColor: const Color(0x66000000),
+        builder: (context) => ChatDebugSheet(tools: tools),
       ),
-      barrierColor: const Color(0x66000000),
-      builder: (context) => ChatDebugSheet(tools: tools),
     );
-    if (chosen != null) unawaited(chosen.open());
+    if (chosen != null && context.mounted) unawaited(chosen.open(context));
   }
 
   @override
@@ -135,7 +85,7 @@ class ChatDebugSheet extends StatelessWidget {
 class _ToolRow extends StatelessWidget {
   const _ToolRow({required this.tool, required this.onTap, super.key});
 
-  final ChatDebugTool tool;
+  final DebugTool tool;
   final VoidCallback onTap;
 
   @override

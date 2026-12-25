@@ -5,11 +5,13 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
-import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart' hide RichText;
@@ -17,7 +19,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 import 'package:mpx_ui/mpx_ui.dart' show MediaViewer;
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
+import '../../../support/synced_chat_list.dart';
 import '../../../support/test_dependencies.dart';
 
 final class _Source extends ChatDataSource {
@@ -40,14 +43,22 @@ final class _Source extends ChatDataSource {
 
 _Source _chat() => _Source([
   for (final (id, template) in [
-    DemoMediaMessage(
+    SeedMediaMessage(
       parts: [
-        (descriptor: DemoPhotos.lagoon.descriptor, kind: null, spoiler: true),
+        (
+          descriptor: BundledPhotos.lagoon.descriptor,
+          kind: null,
+          spoiler: true,
+        ),
       ],
     ),
-    DemoMediaMessage(
+    SeedMediaMessage(
       parts: [
-        (descriptor: DemoPhotos.harbour.descriptor, kind: null, spoiler: false),
+        (
+          descriptor: BundledPhotos.harbour.descriptor,
+          kind: null,
+          spoiler: false,
+        ),
       ],
     ),
   ].indexed)
@@ -58,9 +69,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late Dependencies dependencies;
-  late FakeSoftKeyboard keyboard;
+  late SoftKeyboardPort$Fake keyboard;
 
-  setUp(() => keyboard = FakeSoftKeyboard());
+  setUp(() => keyboard = SoftKeyboardPort$Fake());
   tearDown(() => keyboard.dispose());
 
   Future<void> settle(WidgetTester tester) async {
@@ -70,7 +81,7 @@ void main() {
   }
 
   Future<void> openChat(WidgetTester tester) async {
-    await tester.tap(find.byKey(ChatListScreen.tileKey(0)));
+    await tester.tap(SyncedChatList.row(BundledAccount.chats.first.id));
     await settle(tester);
   }
 
@@ -79,18 +90,23 @@ void main() {
       ..physicalSize = const Size(500, 2400)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    dependencies = (await tester.runAsync(createTestDependencies))!;
+    dependencies = (await tester.runAsync(
+      () => createTestDependencies(accountSync: true),
+    ))!;
     addTearDown(dependencies.dispose);
     await tester.pumpWidget(
       dependencies.inject(
-        ChatDemoApp(
-          start: DemoStart.chatList,
+        App(
+          start: StartDestination.chatList,
           softKeyboard: keyboard,
-          chatDataSourceLoader: () async => _chat(),
+          chats: ChatRepository$Lab(
+            dependencies.chat,
+            source: () async => _chat(),
+          ),
         ),
       ),
     );
-    await tester.pump();
+    await SyncedChatList.load(tester);
     await openChat(tester);
   }
 

@@ -16,8 +16,11 @@ selection, camera slot, album switcher, access states and picker-mode viewer
 what a message is.
 
 **Status**: Accepted (decided with the maintainer 2026-11-20; package split
-revised the same day, see *Resolved questions*)  
-**Date**: 2026-11-20  
+revised the same day, see *Resolved questions*; amended by
+[ADR 062](062-file-browser-on-the-files-page.md) on 2026-12-24: the Files
+page hosts mpx's file browser, and "send as file" is also an item's own
+kind)  
+**Date**: 2026-11-20, amended 2026-12-24 (the media editor)  
 **Relates to**: [ADR 012](012-cross-platform-selection-policies.md) (policy shape),
 [ADR 020](020-package-topology.md) (two packages added, below),
 [ADR 023](023-data-layering-and-persistence.md) (`KeyValueStore` for send
@@ -141,7 +144,7 @@ selection order.
 
 | Area | Decision |
 | ---- | -------- |
-| Mobile | An **attach sheet** with pages and a bottom panel. The panel is the container's: the tab bar, and once anything is selected, the caption field and a counter send button in its place. The page owns its content and tells the container its offsets, header items and whether it may be dismissed. |
+| Mobile | An **attach sheet** with pages and a bottom panel. The iOS Gallery has a header floating over its grid (one state table in the policy). The panel is the container's: the tab bar, and once anything is selected, the caption field and a counter send button in its place. The page owns its content and tells the container its offsets, header items and whether it may be dismissed. |
 | Desktop and web | No grid. The attach button opens the file dialog (a menu when the host registers more pages); Ctrl/Cmd+O, drop and paste lead to the same **confirm box**; every route adds to the box when one is open. Drop and paste come from `mpx_library`'s intake (over `super_drag_and_drop` on desktop, DOM events on the web); a paste in the composer arrives through `ComposerController.onPastedMedia` ([ADR 032](032-rich-clipboard.md)) and is mapped to intake files. |
 | Confirm box previews | A run of photos and videos is drawn by a host-supplied group preview builder; without one the box draws a plain thumbnail strip. The mosaic is the chat's message album layout (out of scope here). |
 | Policy | `AttachSheetPolicy.$Android` / `$IOS` / `$Desktop` / `$Web`: pure values for geometry, motion, gestures, thresholds, discard rule, caption counter threshold and over-limit feedback, menu visibility. `forPlatform` maps the OS; a browser is `$Web` on every device. A host may pick any. |
@@ -169,7 +172,7 @@ open from its rights; the package registers Gallery and Files as stock pages.
 | Page | Decision |
 | ---- | -------- |
 | Gallery | Hosts `mpx_ui`'s library grid with `LibraryGridPolicy.forPlatform`. Implements the grid's picker selection seam over the attach selection, so library picks, captures and files share one order; the gate refuses by the attach limits and the policy's cap and raises attach interactions. Fills the camera slot with `mpx_capture`'s session preview; a tap opens the capture surface, a long-press (Android) or an unavailable session opens the system camera through `mpx_library`; captured items join the selection first. Fills the picker-mode viewer's bottom slot with the panel's caption and send button; Send with nothing checked sends the current item. |
-| Files | Rows "Choose from gallery" (the Gallery page in file mode: picks send as files) and "Choose from files" (`mpx_library`'s file dialog, multi-select unless single select); a recent-files section from a host `RecentFilesSource`, which the example leaves empty. |
+| Files | Rows "Choose from gallery" (the Gallery page in file mode: picks send as files) and "Choose from files" (`mpx_library`'s file dialog, multi-select unless single select); a recent-files section from a host `RecentFilesSource`, which the example leaves empty. Amended by [ADR 062](062-file-browser-on-the-files-page.md): the page hosts mpx's file browser. |
 
 ### What stays in the host
 
@@ -212,6 +215,30 @@ of focus) are its policy's, the stacking of claims is the host's.
 | 7 | Album mosaic home | The chat's message rendering, a follow-up outside the picker |
 | 8 | Recent files on the Files page | A host source, empty in the example |
 | - | Package split | Library, intake, grid, preparation and camera in mpx (`mpx_library`, `mpx_ui`, `mpx_capture`); the chat keeps `attach_model` and `attach_sheet` |
+
+### Deliberate differences from the reference (maintainer, 2026-12-25)
+
+| Reference | Here | Why |
+| --- | --- | --- |
+| iOS: the close button closes with items selected and asks nothing; only a pan down asks | The close button asks too, as every other dismissal does | A selection is work; one rule for every way out |
+| iOS: the check's touch area is 29 | 45 | A miss opens the viewer in place of selecting |
+| iOS: grey cells while the first page is read | The sheet's spinner while the access is asked for and the albums are read, on both platforms | One waiting state, which scrolls and stands like the other states |
+| A failed library read has no form of its own | The empty state's form with its own words and a retry | An empty gallery would be untrue, a bare spinner endless |
+| The album title and the count text press without feedback | The chrome's ink; none on the photo cells and the camera cell | Every control that leads somewhere shows its press |
+| The number in the check is set in a rounded face (iOS) | The host's own face | The chrome has one typeface |
+| iOS: the states without a grid are centred in the sheet's full content | Centred in what the sheet at rest shows | One layout for every state, clear of the bars |
+| iOS: an album without items makes the title inert | The title still opens the list | Otherwise there is no way out of an empty album |
+| iOS: a state without a grid never fades under the header | It does, as the grid | A state scrolls with the sheet here |
+| iOS: a variable blur under the header's fade, and a blur as the tab bar leaves | The fade alone | A blur of the grid read again every frame, over glass |
+| iOS: menus in the system's glass look | The classic chrome menu on both platforms | One menu look (ADR 054) |
+| iOS: the sheet's bottom corners follow the screen's radius | As a screen radius of 47 with a home indicator, 24 without | The platform gives no public radius |
+| iOS: the bottom bar shrinks with the sheet at rest | The bar keeps its size | It is a layer over the sheet, shared with the other platforms |
+| iOS: a live photo toggle in the header | None | Live photos are sent as photos |
+| iOS: the camera link of the no access state dims under a press | The chrome's ink | As every control |
+| Android: the last cell of a row takes the pixels left over | Cells are equal | No visible difference |
+| Android: the preview numbers its items by a drawn bitmap | The grid's own check | One check component |
+| Android: the album tile without a cover is dark on any theme | The theme's placeholder | A light menu |
+| Android: a restricted library is the no access page | The same page without a button | Nothing the button could open would lift it |
 
 ## Why
 
@@ -259,3 +286,47 @@ of focus) are its policy's, the stacking of claims is the host's.
   lands, the example passes it to the confirm box as the group preview.
 - The edited-item slot is in the model from v1, so an editor adds a writer
   and no model change.
+
+## Amendment: edits and the editor's entries (2026-12-24)
+
+[ADR 060](060-media-editor-wiring.md) adds the editor v1 left out.
+
+- An item's `edits` is the editor's encoded result, opaque to the model;
+  `derived` describes what preparation sends in its place.
+- Preparation reads `derived` in place of the source, as this ADR already
+  requires.
+- The picker's viewer page, the camera's review and the confirm box are the
+  editor's entries. No picker package imports the panel (unchanged): the host
+  bridges.
+- Edited items show their edited thumbnail and a mark in the grid, the strip
+  and the box. A reuse fingerprint is never taken for an edited item.
+
+## Amendment: the desktop's confirm box as it is (2026-12-25)
+
+- **The box waits for what it shows, not the other way round.** A picked file has
+  no size and no length. The box asks for them (`ConfirmBoxController.readFacts`)
+  and comes in when they are there, or after 200 ms; what comes later takes its
+  place at once, together with all read with it. Settling, which moves pictures
+  across one another, is for an edit and for a drop. Rejected: settling as each
+  ratio gets known, which crossed pictures for the first 200 ms of every album.
+- **A photo is never enlarged, what moves is.** The reference shows a small photo
+  as it is and draws a video or a GIF as large as the box lets it. The least
+  width of either is 20.
+- **The list scrolls under a held picture**, near its edge, up to 600 a second.
+  The desktop reference scrolls only by the wheel there; in a long album a
+  picture could not be carried from one end to the other.
+- **A press on a checkbox shows on the box and its words**, not in a circle around
+  the box: both are pressed.
+- **A video says how long it is** in the box, which the reference does not.
+- **On macOS a held picture has the closed hand** (`AttachSheetPolicy.macOS`). The
+  four arrows of the other desktops do not exist there.
+- **A click on a picture shows no press**, as in the reference: the cursor tells
+  that it opens the editor. The buttons over it show theirs, also when a finger
+  lands beside one.
+- **What arrives while the box prepares a send is refused aloud.** The reference
+  takes such files along, as its send waits for them. Ours is fixed at the
+  press, and preparing one can take long.
+- **The box is a box of the chrome's layer** (`ChromeBoxLayer`), with a transition,
+  a barrier curve and a time out of its own.
+- Not built: keys held during a drop, folders and archives, the caption above the
+  picture (a message of ours has no such place).

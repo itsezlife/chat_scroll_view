@@ -3,14 +3,15 @@
 /// made it.
 library;
 
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_documents.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/showcase_bodies.dart';
+import 'package:chat_scroll_view_example/src/common/content/lottie_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/common/content/static_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/common/content/video_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/lottie_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/static_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/video_sticker_pack.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -40,7 +41,7 @@ void main() {
 
   group('GeneratedChatDataSource showcase', () {
     late GeneratedChatDataSource ds;
-    late List<UserChatMessage> messages;
+    late List<ChatMessage$User> messages;
 
     setUp(() async {
       final count = ShowcaseBodies.all.length;
@@ -50,12 +51,12 @@ void main() {
       );
       messages = [
         for (final message in await ds.fetchRange(fromId: 0, toId: count - 1))
-          message as UserChatMessage,
+          message as ChatMessage$User,
       ];
     });
     tearDown(() => ds.dispose());
 
-    Iterable<EntityKind> kinds(UserChatMessage message) =>
+    Iterable<EntityKind> kinds(ChatMessage$User message) =>
         ChatBodyMarkdown.decode(message.content).entities.map((e) => e.kind);
 
     test('serves each body in turn', () {
@@ -97,17 +98,14 @@ void main() {
       // Between the text bodies and the documents at the end.
       final emoji = messages.sublist(
         10,
-        messages.length - DemoDocuments.all.length,
+        messages.length - BundledDocuments.all.length,
       );
       expect(
         [for (final message in emoji) message.emojiOnly?.items.length],
         [
           // The unicode emoji, the animated one, the four Lottie stickers, the
-          // four static ones and the ten video items; the frame counter line
-          // and its nine clips.
+          // four static ones and the ten video items.
           ...List.filled(20, 1),
-          null,
-          ...List.filled(9, 1),
           3, 5, 12, 3,
         ],
       );
@@ -120,14 +118,14 @@ void main() {
 
     test('ends with each demo document, sent as a document row', () {
       final documents = messages.skip(
-        messages.length - DemoDocuments.all.length,
+        messages.length - BundledDocuments.all.length,
       );
 
       expect(
         [for (final message in documents) message.content],
         [
-          for (final document in DemoDocuments.all)
-            ChatBodyMarkdown.received(DemoDocuments.bodyOf(document.id)),
+          for (final document in BundledDocuments.all)
+            ChatBodyMarkdown.received(BundledDocuments.bodyOf(document.id)),
         ],
       );
       expect(documents.every((message) => message.emojiOnly == null), isTrue);

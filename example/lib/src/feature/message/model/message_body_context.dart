@@ -5,22 +5,16 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatMediaKind,
         ChatMediaOverlayBuilder,
         ChatMediaSizePolicy,
-        ChatStickerPlayback,
-        ReactionChipPerson;
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_documents.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_reaction_set.dart';
-import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/controller/lab_media_trace.dart';
+        ChatStickerPlayback;
+import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_document.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/document_embed.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_reactions_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/reference_media_sizes.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/sticker_play_memory.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/document_embed.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart'
-    show DescribeContent;
-import 'package:chat_ui/chat_ui.dart'
-    show QuickReactionArea, ReactionFlight, UnreadReactionsController;
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
@@ -35,11 +29,15 @@ import 'package:mpx_core/mpx_core.dart';
 /// One per chat screen, created with it (ADR 029: per-chat controllers), and
 /// kept for its life. The embed seams are stable instances because a body
 /// disposes and re-makes every embed when handed a different one.
-final class ChatBodyHost {
+final class MessageBodyContext {
   /// Connects the bodies to [assets] and weighs [policy] for each message.
   ///
-  /// [stickerFor] is the host's `unicode` to `document` map for a lone emoji;
-  /// by default the animated pack's. [plays] is the memory of what already
+  /// [documents] answers what the row of a document a message names by id
+  /// shows, null for an id nobody knows; [documentPreviews] is the policy of
+  /// SVG previews on those rows, null for none.
+  ///
+  /// [stickerFor] is the host's `unicode` to `document` map for a lone emoji.
+  /// [plays] is the memory of what already
   /// played on this screen. [playbackFor] is the host's choice of how the
   /// sticker of an emoji plays, from the kind of asset and the user's
   /// animation settings; by default a unicode emoji plays once and rests on
@@ -50,7 +48,8 @@ final class ChatBodyHost {
   /// custom emoji waits behind a quiet rounded square. Without it every
   /// document is the latter.
   ///
-  /// [downloadContext] is the class of the chat (`ChatKind.downloadContext`):
+  /// [downloadContext] is the class of the chat
+  /// (`ChatDeliveryKind.downloadContext`):
   /// every embed attaches with it, so the auto-download policy weighs the
   /// chat's media by the conversation it is in. [stages] is how every embed
   /// draws an outline preview (`ContentEmbed.stages`): the screen's loading
@@ -67,16 +66,15 @@ final class ChatBodyHost {
   /// [media] is how a message with media or a link preview is drawn; without
   /// it such a message shows its text alone.
   ///
-  /// [reactionSet] draws the messages' reactions, whose chips are ordered for
-  /// a chat of [kind] and show [ownName] and [peerName]'s initials.
-  /// [reactionFlight] is the chat's, whose runs land at them,
-  /// [unreadReactions] reads those in view, and [quickReactionsOf] what a message offers at its corner under a pointer.
-  /// A person pressed in a list of who reacted goes to [onOpenUser].
-  ChatBodyHost({
+  /// [reactions] is what the messages' reactions are drawn and pressed with.
+  ///
+  /// [trace] is told what the chat embeds. [plainText], where given, shows
+  /// the bodies as the plain text of their markdown while it is on.
+  MessageBodyContext({
     required ContentAssetScope assets,
     required this.policy,
-    ContentKey? Function(ContentKey key) stickerFor =
-        AnimatedEmojiPack.stickerFor,
+    required ChatDocument? Function(String id) documents,
+    required ContentKey? Function(ContentKey key) stickerFor,
     StickerPlayMemory? plays,
     this.playbackFor = ChatStickerPlayback.defaultFor,
     DescribeContent? describe,
@@ -84,19 +82,13 @@ final class ChatBodyHost {
     ChatMediaSizePolicy? mediaSizes,
     AutoDownloadContext? downloadContext,
     ValueListenable<MediaStageStyle>? stages,
-    ChatDocument? Function(String id) documents = DemoDocuments.document,
-    SvgDocumentPreview? documentPreviews = DemoDocuments.previews,
+    SvgDocumentPreview? documentPreviews = const SvgDocumentPreview(),
     ValueListenable<DocumentRowStyle>? documentStyle,
     this.media,
-    this.reactionSet = const DemoReactionSet(),
-    this.reactionFlight,
-    this.unreadReactions,
-    this.quickReactionsOf,
-    this.kind = ChatKind.direct,
-    this.ownName = 'Я',
-    this.peerName = 'Собеседник',
-    this.onOpenUser,
-  }) : embedResolver = _resolverFor(
+    this.plainText,
+    this.reactions = const MessageReactionsBinding(),
+    MediaTrace trace = MediaTrace.none,
+  }) : embedResolver = trace.chatResolver(
          DocumentEmbedResolver(
            scope: assets,
            documents: documents,
@@ -112,8 +104,7 @@ final class ChatBodyHost {
          ),
        ),
        embedFactory = ((content, preset) {
-         // The lab tells the chat's uploads and decodes from the panel's.
-         if (DemoConfig.scrollLab) LabMediaTrace.noteChat(content);
+         trace.chatContent(content);
          return ContentEmbed(
            scope: assets,
            content: content,
@@ -138,10 +129,6 @@ final class ChatBodyHost {
        mediaSizes = mediaSizes ?? ReferenceMediaSizes.forPlatform(),
        _stickerFor = stickerFor,
        _describe = describe;
-
-  // The chat's resolver, noting what it embeds in a scroll lab build.
-  static InlineEmbedResolver _resolverFor(InlineEmbedResolver resolver) =>
-      DemoConfig.scrollLab ? _LabChatResolver(resolver) : resolver;
 
   /// What lies over the art of a lone GIF: the status control (cancel and an
   /// arc while it downloads, download while it waits for a tap or failed,
@@ -178,48 +165,13 @@ final class ChatBodyHost {
 
   /// The chat's media seams: the message media policy, the link preview
   /// lookups and where a tap on media goes; null draws no media.
-  final ChatMediaHost? media;
+  final MessageMediaBinding? media;
 
-  /// What the messages' reactions are drawn with.
-  final ReactionSet reactionSet;
+  /// The chat's reaction seams.
+  final MessageReactionsBinding reactions;
 
-  /// Takes a chosen reaction to its chip; null for a chat without one.
-  final ReactionFlight? reactionFlight;
-
-  /// The chat's unread reactions; null for a chat without a count of them.
-  final UnreadReactionsController? unreadReactions;
-
-  /// What the quick reaction control of a message offers now, the quick
-  /// reaction first; without it a message has no control.
-  final List<Reaction> Function(int id)? quickReactionsOf;
-
-  /// The bubble of the message at row [id], [own] when it is the user's,
-  /// with its quick reaction control.
-  Widget quickReaction({
-    required int id,
-    required bool own,
-    required Widget bubble,
-  }) => switch (quickReactionsOf) {
-    final of? => QuickReactionArea(
-      message: id,
-      onLeft: own,
-      reactionsOf: () => of(id),
-      child: bubble,
-    ),
-    null => bubble,
-  };
-
-  /// The kind of the chat.
-  final ChatKind kind;
-
-  /// The user's name, whose initial is on their reaction chips' picture.
-  final String ownName;
-
-  /// The other user's name in a direct chat.
-  final String peerName;
-
-  /// Opens a person who reacted; null opens nobody.
-  final ValueChanged<ReactionChipPerson>? onOpenUser;
+  /// Whether the bodies show as plain text, live; null never does.
+  final ValueListenable<bool>? plainText;
 
   /// The host's decision for each message, live: the user's setting changes
   /// it while the screen is open.
@@ -265,21 +217,4 @@ final class ChatBodyHost {
     },
     _ => null,
   };
-}
-
-/// The chat's resolver in a scroll lab build: notes each content key the
-/// markdown bodies embed, so the lab tells the chat's uploads and decodes
-/// from the panel's.
-final class _LabChatResolver implements InlineEmbedResolver {
-  _LabChatResolver(this._resolver);
-
-  final InlineEmbedResolver _resolver;
-
-  @override
-  InlineEmbed? resolve(InlineEmbedTarget target, InlineEmbedMetrics metrics) {
-    if (ContentKey.tryParse('${target.scheme}:${target.id}') case final key?) {
-      LabMediaTrace.noteChat(key);
-    }
-    return _resolver.resolve(target, metrics);
-  }
 }

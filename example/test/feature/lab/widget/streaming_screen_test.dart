@@ -22,15 +22,18 @@ void main() {
     final live = state.body!;
     expect(find.byType(ChatStreamingBody), findsOneWidget);
     expect(live.value.markdown, isNotEmpty);
-    expect(live.value.markdown.length, lessThan(streamingDemoReply.length));
+    expect(live.value.markdown.length, lessThan(StreamingScreen.reply.length));
 
     for (var i = 0; i < 200 && state.busy; i++) {
       await tester.pump(const Duration(milliseconds: 20));
     }
     await tester.pump(const Duration(milliseconds: 300));
     expect(live.isSettled, isTrue);
-    expect(live.value.markdown, streamingDemoReply);
-    expect(state.selection.bodyOf(state.liveId!)?.markdown, streamingDemoReply);
+    expect(live.value.markdown, StreamingScreen.reply);
+    expect(
+      state.selection.bodyOf(state.liveId!)?.markdown,
+      StreamingScreen.reply,
+    );
   });
 
   testWidgets('plain toggle streams literally with the [Nn] hook', (

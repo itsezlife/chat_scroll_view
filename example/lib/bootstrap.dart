@@ -26,7 +26,7 @@ void bootstrap() => l.capture<void>(
       l.e('Initialization failed: $error', stackTrace);
       runApp(AppError(error: error, stackTrace: stackTrace));
     }
-  }, reportTopLevelError),
+  }, ErrorLog.report),
   // Every log goes through `print`, so `adb logcat -s flutter`, `flutter run`
   // and `grep` all see it. Verbose levels follow `l`'s defaults.
   const LogOptions(

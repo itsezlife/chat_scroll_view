@@ -2,32 +2,38 @@
 /// bottom, under an emoji-only message; a press on a chip and a choice in
 /// the menu's strip.
 ///
-/// **Seam:** `DemoMessageBubble` rows of a mounted `ChatScrollView` over a
-/// chat bound to a `DemoOutbox` (fake transfers, the fake server) and the
-/// example's `MessageMenu`; observed through the widget tree and what the
+/// **Seam:** `MessageBubble` rows of a mounted `ChatScrollView` over a
+/// chat bound to a `AppOutbox` (fake transfers, the fake server) and the
+/// example's `MessageMenuSession`; observed through the widget tree and what the
 /// server stores.
 library;
 
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_reaction_set.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/message/controller/message_quick_reaction.dart';
 import 'package:chat_scroll_view_example/src/feature/message/controller/message_reaction_choice.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/quick_reaction_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_reactions_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/media_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_reactors.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_reactions.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_reaction.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart' show expectChromeText;
@@ -41,7 +47,14 @@ import 'package:message_media/message_media.dart';
 import 'package:mpx_core/testing.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
-const _chat = 'c1';
+import '../../../support/chat_actions_fake.dart';
+import '../../../support/menu_surfaces.dart';
+import '../../../support/reacting_chat_actions.dart';
+import '../../../support/test_l10n.dart';
+import '../../../support/test_outbox.dart';
+import '../../../support/test_quick_reaction.dart';
+
+const _chat = ChatId('c1');
 const _heart = Reaction.emoji('❤️');
 const _thumb = Reaction.emoji('👍');
 const _peer = UserId(7);
@@ -50,10 +63,10 @@ void main() {
   late ContentAssetScope scope;
   late ValueNotifier<LargeEmojiPolicy> emoji;
   late MessageMediaState state;
-  late DemoChatServer server;
+  late ChatServer$Fake server;
   late FakeOutboxTransfers transfers;
-  late DemoOutbox demo;
-  late DemoOutboxChat bound;
+  late AppOutbox demo;
+  late OutboxChat bound;
   late GeneratedChatDataSource source;
   late ChatSelectionController selection;
   late ValueNotifier<bool> cut;
@@ -66,27 +79,22 @@ void main() {
   late bool busy;
   late List<ReactionChipPerson> opened;
   late List<int> clicked;
+  late MessageReactionsBinding binding;
 
   setUp(() async {
-    setting = await QuickReactionSetting.load(FakeKeyValueStore());
-    addTearDown(() => setting.dispose());
+    setting = await TestQuickReaction.load(FakeKeyValueStore());
     replied = [];
     busy = false;
     scope = ContentAssetScope.withMedia(producer: FakeAssetProducer());
     emoji = ValueNotifier(const LargeEmojiPolicy(enabled: true));
     state = MessageMediaState();
-    server = DemoChatServer(peerDelay: Duration.zero);
+    server = ChatServer$Fake(peerDelay: Duration.zero);
     transfers = FakeOutboxTransfers();
     cut = ValueNotifier(false);
-    demo = DemoOutbox(
-      transfers: transfers,
-      server: server,
-      networkCut: cut,
-      editLatency: Duration.zero,
-    );
+    demo = TestOutbox.over(transfers, server: server, networkCut: cut);
     source = GeneratedChatDataSource(messageCount: 1);
     tapped = [];
-    flight = ReactionFlight(set: const DemoReactionSet());
+    flight = ReactionFlight(set: const AppReactionSet());
     addTearDown(() => flight.dispose());
     opened = [];
     clicked = [];
@@ -96,11 +104,11 @@ void main() {
     addTearDown(demo.dispose);
   });
 
-  UserChatMessage message(
+  ChatMessage$User message(
     String content, {
     String sender = 'Ann',
     List<MediaItem> media = const [],
-  }) => UserChatMessage(
+  }) => ChatMessage$User(
     id: 0,
     sender: sender,
     createdAt: DateTime(2026, 1, 1, 9, 5),
@@ -111,13 +119,14 @@ void main() {
 
   Future<void> show(
     WidgetTester tester,
-    UserChatMessage message, {
+    ChatMessage$User message, {
     TextDirection direction = TextDirection.ltr,
     double width = 420,
   }) async {
     source.upsertMessages([message]);
     bound = demo.chat(_chat);
-    await tester.runAsync(() => bound.attach(source));
+    bound.bind(source);
+    await tester.runAsync(bound.restore);
     quick = MessageQuickReaction(
       setting: setting,
       choice: MessageReactionChoice(reactions: bound.reactions, flight: flight),
@@ -130,20 +139,25 @@ void main() {
           quick.pressControl(id as int, reaction, picture),
     );
     addTearDown(control.dispose);
-    final media = ChatMediaHost(
+    final media = MessageMediaBinding(
       chatId: _chat,
       resolver: FakeLinkPreviewResolver(),
       policy: const MessageMediaPolicy.android(),
     );
-    final host = ChatBodyHost(
+    final host = MessageBodyContext(
+      documents: BundledDocuments.document,
+      stickerFor: AnimatedEmojiPack.stickerFor,
       assets: scope,
       policy: emoji,
       media: media,
-      kind: ChatKind.group,
-      reactionFlight: flight,
-      quickReactionsOf: (id) =>
-          selection.isSelectionMode ? const [] : quick.offeredAt(id),
-      onOpenUser: (person) => opened.add(person),
+      reactions: binding = MessageReactionsBinding(
+        chat: bound.reactions,
+        kind: ChatKind.group,
+        flight: flight,
+        offeredAt: (id) =>
+            selection.isSelectionMode ? const [] : quick.offeredAt(id),
+        onOpenUser: (person) => opened.add(person),
+      ),
     );
     selection = ChatSelectionController(
       policy: ChatSelectionPolicy.forPlatform(),
@@ -158,9 +172,11 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => ChromeThemeScope(
           palette: const ChromePalette.light(),
-          child: ChromeStringsScope(strings: demoChromeStrings, child: child!),
+          child: ChromeStringsScope(strings: TestL10n.chrome, child: child!),
         ),
         home: Directionality(
           textDirection: direction,
@@ -173,7 +189,7 @@ void main() {
                   flight: flight,
                   child: QuickReactionLayer(
                     controller: control,
-                    set: const DemoReactionSet(),
+                    set: const AppReactionSet(),
                     child: ChatScrollView(
                       hasDoublePress: quick.isPossibleAt,
                       onDoublePress: (press) =>
@@ -188,11 +204,15 @@ void main() {
                       messageBuilder:
                           (context, id, message, status, runLayout) =>
                               switch (message) {
-                                final message? => DemoMessageBubble(
+                                final message? => MessageBubble(
                                   message: message,
                                   selection: selection,
                                   host: host,
-                                  outbox: bound,
+                                  isOutgoing: switch (message) {
+                                    ChatMessage$User(:final sender) =>
+                                      sender == 'You',
+                                    _ => false,
+                                  },
                                 ),
                                 null => const SizedBox(height: 40),
                               },
@@ -211,7 +231,7 @@ void main() {
   Finder chip(Reaction reaction) => find.byKey(ReactionChips.chipKey(reaction));
 
   void showReactions(MessageReactions? reactions) => source.updateMessage(
-    (source.getMessage(0)! as UserChatMessage).withReactions(reactions),
+    (source.getMessage(0)! as ChatMessage$User).withReactions(reactions),
   );
 
   Future<void> peerChooses(WidgetTester tester, List<Reaction> set) async {
@@ -224,7 +244,7 @@ void main() {
       );
     }
     source.updateMessage(
-      (source.getMessage(0)! as UserChatMessage).withReactions(
+      (source.getMessage(0)! as ChatMessage$User).withReactions(
         server.reactionsOf(_chat, 0),
       ),
     );
@@ -244,7 +264,7 @@ void main() {
 
   // Whether the time and the chips are all drawn and apart.
   void expectApart(WidgetTester tester, List<Reaction> reactions) {
-    final time = tester.getRect(find.byType(DemoMessageMeta));
+    final time = tester.getRect(find.byType(MessageMeta));
     final row = find.byType(ReactionChips);
     // A phone's row hangs 2 out of the text at its start.
     final box = tester.getRect(row);
@@ -305,9 +325,9 @@ void main() {
       expectApart(tester, const [_heart, _thumb]);
       final media = tester.getRect(find.byType(MessageMediaBubbleLayout));
       expect(tester.getRect(chip(_heart)).top, greaterThan(media.top + 50));
-      expect(find.byType(DemoMediaBubble), findsOneWidget);
+      expect(find.byType(MediaBubble), findsOneWidget);
       if (caption.isNotEmpty) {
-        expect(find.byType(DemoMessageMeta), findsOneWidget);
+        expect(find.byType(MessageMeta), findsOneWidget);
       }
     }
     expect(tester.takeException(), isNull);
@@ -369,7 +389,7 @@ void main() {
         testWidgets('$name of $sender', (tester) async {
           await show(tester, message(content, media: media, sender: sender));
           await tester.pumpAndSettle();
-          final bubble = find.byType(DemoMessageBubble);
+          final bubble = find.byType(MessageBubble);
           double height() => tester.getSize(bubble).height;
           final plain = height();
           final mounted = tester.state(find.byType(body));
@@ -409,9 +429,9 @@ void main() {
         await tester.pumpAndSettle();
         showReactions(reactions);
         await tester.pump();
-        final height = tester.getSize(find.byType(DemoMessageBubble)).height;
+        final height = tester.getSize(find.byType(MessageBubble)).height;
         await tester.pumpAndSettle();
-        expect(tester.getSize(find.byType(DemoMessageBubble)).height, height);
+        expect(tester.getSize(find.byType(MessageBubble)).height, height);
       },
       variant: TargetPlatformVariant.only(TargetPlatform.macOS),
     );
@@ -568,19 +588,17 @@ void main() {
         'the menu and a person closes it, then opens', (tester) async {
       await show(tester, message('hello'));
       await peerChooses(tester, const [_heart, _thumb, _thumb]);
-      final context = tester.element(find.byType(DemoMessageBubble));
-      final host = tester
-          .widget<DemoMessageBubble>(find.byType(DemoMessageBubble))
-          .host!;
-      final menu = MessageMenu(
+      final context = tester.element(find.byType(MessageBubble));
+      final menu = MessageMenuSession(
         dataSource: source,
         selection: selection,
-        clipboard: FakeRichClipboard(),
-        reactors: MessageMenuReactors(
-          of: (id) => bound.reactions.reactorsAt(id, kind: ChatKind.group),
-          host: host,
+        reactions: MessageMenuReactions(
+          binding: binding,
+          recents: () => const [],
         ),
-        actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
+        actions: ChatActions$Fake(),
+        onOutcome: (_) {},
+        surfaces: MenuSurfaces(),
       );
       Future<void> open() async {
         menu
@@ -630,28 +648,23 @@ void main() {
   testWidgets('a choice in the menu\'s strip shows as a chip at once; the '
       'server refusing it takes it off', (tester) async {
     await show(tester, message('hello'));
-    server.script(_chat, DemoServerScript.rejectReaction);
-    final slots = <Rect>[];
-    final menu = MessageMenu(
+    server.script(_chat, ChatServerScript.rejectReaction);
+    final actions = ReactingChatActions$Fake(
+      MessageReactionChoice(reactions: bound.reactions, flight: flight),
+    );
+    final menu = MessageMenuSession(
       dataSource: source,
       selection: selection,
-      clipboard: FakeRichClipboard(),
-      reactionsOf: (id) =>
-          bound.reactions.stripAt(id, setOrder: const [_thumb, _heart]),
-      actions: MessageMenuActions(
-        onDelete: (_) {},
-        onEdit: (_) {},
-        onReact: (id, reaction, picture, _) {
-          slots.add(picture);
-          MessageReactionChoice(
-            reactions: bound.reactions,
-            flight: flight,
-          ).choose(id, reaction, ReactionTrigger.pick, origin: picture);
-        },
+      reactions: MessageMenuReactions(
+        binding: binding,
+        recents: () => const [],
       ),
+      actions: actions,
+      onOutcome: (_) {},
+      surfaces: MenuSurfaces(),
     );
     final opened = menu.present(
-      tester.element(find.byType(DemoMessageBubble)),
+      tester.element(find.byType(MessageBubble)),
       const ChatMessageMenuRequest(
         gesture: ChatMessageMenuGesture.primaryTap,
         messageId: 0,
@@ -681,7 +694,10 @@ void main() {
     }
     await tester.pumpAndSettle();
     await opened;
-    expect(slots.single.center, within(distance: 1, from: rect.center));
+    expect(
+      actions.origins.single!.center,
+      within(distance: 1, from: rect.center),
+    );
 
     await heard(tester);
     await tester.pumpAndSettle();
@@ -694,7 +710,7 @@ void main() {
   });
 
   group('the quick reaction', () {
-    Finder text() => find.byType(DemoMessageBubble);
+    Finder text() => find.byType(MessageBubble);
 
     Future<void> twice(WidgetTester tester) async {
       await tester.tap(text());
@@ -721,7 +737,7 @@ void main() {
     });
 
     testWidgets("replaces the user's other reaction", (tester) async {
-      await setting.setReaction(_heart);
+      await setting.reaction.set(_heart);
       await show(tester, message('hello there'));
       bound.reactions.react(0, _thumb, ReactionTrigger.pick);
       await tester.pumpAndSettle();
@@ -743,11 +759,11 @@ void main() {
     testWidgets('at once when a double press does nothing: the setting, the '
         'distinct limit, an edit', (tester) async {
       await show(tester, message('hello there'));
-      await setting.setAction(DoublePressAction.nothing);
+      await setting.action.set(DoublePressAction.nothing);
       await tester.tap(text());
       expect(tapped, [0]);
 
-      await setting.setAction(DoublePressAction.react);
+      await setting.action.set(DoublePressAction.react);
       busy = true;
       await tester.tap(text());
       expect(tapped, [0, 0]);
@@ -761,7 +777,7 @@ void main() {
     });
 
     testWidgets('replies where the user chose it', (tester) async {
-      await setting.setAction(DoublePressAction.reply);
+      await setting.action.set(DoublePressAction.reply);
       await show(tester, message('hello there'));
       await twice(tester);
       expect(replied, [0]);
@@ -802,19 +818,17 @@ void main() {
 
     test('is kept on the device', () async {
       final store = FakeKeyValueStore();
-      final first = await QuickReactionSetting.load(store);
-      expect(first.action.value, DoublePressAction.react);
-      expect(first.reaction.value, isNull);
-      expect(first.control.value, isTrue);
-      await first.setAction(DoublePressAction.nothing);
-      await first.setReaction(_heart);
-      await first.setControl(shown: false);
-      first.dispose();
-      final again = await QuickReactionSetting.load(store);
-      addTearDown(again.dispose);
-      expect(again.action.value, DoublePressAction.nothing);
-      expect(again.reaction.value, _heart);
-      expect(again.control.value, isFalse);
+      final first = await TestQuickReaction.load(store);
+      expect(first.action.value.value, DoublePressAction.react);
+      expect(first.reaction.value.value, isNull);
+      expect(first.control.value.value, isTrue);
+      await first.action.set(DoublePressAction.nothing);
+      await first.reaction.set(_heart);
+      await first.control.set(false);
+      final again = await TestQuickReaction.load(store);
+      expect(again.action.value.value, DoublePressAction.nothing);
+      expect(again.reaction.value.value, _heart);
+      expect(again.control.value.value, isFalse);
     });
   });
 }

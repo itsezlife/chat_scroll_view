@@ -2,15 +2,19 @@ import 'dart:async';
 
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_reaction_set.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_chat_rights.dart';
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_surface_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
@@ -19,11 +23,14 @@ import 'package:chat_scroll_view_example/src/feature/message/controller/message_
 import 'package:chat_scroll_view_example/src/feature/message/data/quick_reaction_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_reactions_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_picker.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_reactions.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_reaction.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/model/outbox_notice.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
@@ -37,6 +44,12 @@ import 'package:message_media/message_media.dart';
 import 'package:mpx_core/testing.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 import 'package:panel_catalog/panel_catalog.dart';
+
+import 'menu_surfaces.dart';
+import 'reacting_chat_actions.dart';
+import 'test_l10n.dart';
+import 'test_outbox.dart';
+import 'test_quick_reaction.dart';
 
 /// One message of a chat under the app's surfaces, with its chips, its
 /// message menu, the full reaction picker and the double press, over the fake
@@ -60,13 +73,13 @@ final class ReactionChatRig {
         source: PickSource.collection,
       );
     }
-    rig.setting = await QuickReactionSetting.load(FakeKeyValueStore());
+    rig.setting = await TestQuickReaction.load(FakeKeyValueStore());
     await rig._mount(rights, reactions);
     return rig;
   }
 
   /// The chat's id.
-  static const String chatId = 'c1';
+  static const ChatId chatId = ChatId('c1');
 
   /// The custom emoji of the one installed pack.
   static const Reaction custom = Reaction.custom(ContentKey.document('cat'));
@@ -78,7 +91,7 @@ final class ReactionChatRig {
   final FakeRecentsStore recents = FakeRecentsStore();
 
   /// The server.
-  final DemoChatServer server = DemoChatServer(peerDelay: Duration.zero);
+  final ChatServer$Fake server = ChatServer$Fake(peerDelay: Duration.zero);
 
   /// Whether the server cannot be reached.
   final ValueNotifier<bool> cut = ValueNotifier(false);
@@ -87,7 +100,7 @@ final class ReactionChatRig {
   final FakeOutboxTransfers transfers = FakeOutboxTransfers();
 
   /// The flights.
-  final ReactionFlight flight = ReactionFlight(set: const DemoReactionSet());
+  final ReactionFlight flight = ReactionFlight(set: const AppReactionSet());
 
   /// What the user chose a double press to do; the platform's default until
   /// changed.
@@ -103,31 +116,30 @@ final class ReactionChatRig {
   final BulletinSurfaces surfaces = BulletinSurfaces();
 
   /// The chat's rights and denial feedback.
-  late final ChatCapabilitiesHost rights;
+  late final ChatCapabilitiesBinding rights;
 
   /// The chat.
-  late final DemoOutboxChat chat;
+  late final OutboxChat chat;
 
   /// What the action log still has on its way.
   List<PendingAction> get pending => _demo.actions.pendingIn(chat.chatId);
 
-  late final DemoOutbox _demo;
-  late final MessageMenu _menu;
+  late final AppOutbox _demo;
+  late final MessageMenuSession _menu;
   late final MessageReactionChoice _choice;
 
   Future<void> _mount(ReactionCapabilities can, List<Reaction> peers) async {
     final scope = ContentAssetScope.withMedia(producer: FakeAssetProducer());
     final emoji = ValueNotifier(const LargeEmojiPolicy(enabled: true));
     final media = MessageMediaState();
-    final demo = _demo = DemoOutbox(
-      transfers: transfers,
+    final demo = _demo = TestOutbox.over(
+      transfers,
       server: server,
       networkCut: cut,
-      editLatency: Duration.zero,
     );
     final source = GeneratedChatDataSource(messageCount: 1)
       ..upsertMessages([
-        UserChatMessage(
+        ChatMessage$User(
           id: 0,
           sender: 'Ann',
           createdAt: DateTime(2026, 1, 1, 9, 5),
@@ -135,12 +147,16 @@ final class ReactionChatRig {
           content: 'hello',
         ),
       ]);
-    rights = ChatCapabilitiesHost(
+    rights = ChatCapabilitiesBinding(
       chatId: chatId,
-      initial: DemoChatRights.member
-          .resolve(DateTime(2026))
+      initial: SeedChatRights.member
+          .resolve(
+            DateTime(2026),
+            messageLength: AppConfig.defaultMessageLengthMax,
+          )
           .copyWith(reactions: can),
       bulletins: surfaces,
+      strings: () => ChatDenialStrings.of(TestL10n.en),
       hintBulletins: true,
     );
     final bulletins = BulletinController(
@@ -157,7 +173,7 @@ final class ReactionChatRig {
     ]);
     final search = FakeSearchSource({
       'x': FakePages([
-        [CollectionItem.bare(const DemoReactionSet().order[20].key)],
+        [CollectionItem.bare(const AppReactionSet().order[20].key)],
       ]),
     });
     final selection = ChatSelectionController(
@@ -165,18 +181,20 @@ final class ReactionChatRig {
     );
     final scroll = ChatScrollController();
     chat = demo.chat(chatId);
-    await tester.runAsync(
-      () => chat.attach(
-        source,
-        capabilities: rights.capabilities,
-        onDenied: rights.showDenied,
-      ),
-    );
+    final unfollow = chat.bind(source).followCapabilities(rights.capabilities);
+    void tell(OutboxNotice notice) {
+      if (notice case OutboxNotice$Denied(:final action, :final reason)) {
+        rights.showDenied(action, reason);
+      }
+    }
+
+    chat.addNoticeListener(tell);
+    await tester.runAsync(chat.restore);
     for (final (index, reaction) in peers.indexed) {
       server.react(chatId, 0, user: UserId(100 + index), reactions: [reaction]);
     }
     source.updateMessage(
-      (source.getMessage(0)! as UserChatMessage).withReactions(
+      (source.getMessage(0)! as ChatMessage$User).withReactions(
         server.reactionsOf(chatId, 0),
       ),
     );
@@ -185,34 +203,27 @@ final class ReactionChatRig {
       flight: flight,
       recents: recents,
     );
-    final order = const DemoReactionSet().order;
-    _menu = MessageMenu(
+    final order = const AppReactionSet().order;
+    final binding = MessageReactionsBinding(
+      chat: chat.reactions,
+      kind: ChatKind.group,
+      flight: flight,
+    );
+    _menu = MessageMenuSession(
       dataSource: source,
       selection: selection,
-      clipboard: FakeRichClipboard(),
-      reactionFlight: flight,
-      reactionsOf: (id) =>
-          chat.reactions.stripAt(id, setOrder: order, recents: _choice.recent),
-      chosenOf: (id) => chat.reactions.effectiveAt(id).own.toSet(),
-      picker: MessageMenuPicker(
-        set: const DemoReactionSet(),
-        assets: scope,
-        packs: packs,
-        search: search,
-        resultOf: chat.reactions.resultOfPick,
-        onDenied: chat.reactions.deny,
-      ),
-      actions: MessageMenuActions(
-        onDelete: (_) {},
-        onEdit: (_) {},
-        onReact: (id, reaction, picture, source) => _choice.choose(
-          id,
-          reaction,
-          ReactionTrigger.pick,
-          origin: picture,
-          source: source,
+      reactions: MessageMenuReactions(
+        binding: binding,
+        recents: () => _choice.recent,
+        picker: MessageMenuPickerContent(
+          assets: scope,
+          packs: packs,
+          search: search,
         ),
       ),
+      actions: ReactingChatActions$Fake(_choice),
+      onOutcome: (_) {},
+      surfaces: MenuSurfaces(),
     );
     final quick = MessageQuickReaction(
       setting: setting,
@@ -221,15 +232,17 @@ final class ReactionChatRig {
       isBusy: (_) => false,
       onReply: replied.add,
     );
-    final host = ChatBodyHost(
+    final host = MessageBodyContext(
+      documents: BundledDocuments.document,
+      stickerFor: AnimatedEmojiPack.stickerFor,
       assets: scope,
       policy: emoji,
-      kind: ChatKind.group,
-      reactionFlight: flight,
+      reactions: binding,
     );
     addTearDown(() {
+      chat.removeNoticeListener(tell);
+      unfollow();
       rights.dispose();
-      setting.dispose();
       demo.dispose();
       cut.dispose();
       flight.dispose();
@@ -249,10 +262,12 @@ final class ReactionChatRig {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => ChromeThemeScope(
           palette: const ChromePalette.light(),
           child: ChromeStringsScope(
-            strings: demoChromeStrings,
+            strings: TestL10n.chrome,
             child: ChatSurfaceBulletins.scope(
               surfaces: surfaces,
               child: ContentAssetProvider(scope: scope, child: child!),
@@ -275,11 +290,14 @@ final class ReactionChatRig {
                   onIdleMessageTap: (request) => tapped.add(request.messageId),
                   messageBuilder: (context, id, message, status, runLayout) =>
                       switch (message) {
-                        final message? => DemoMessageBubble(
+                        final message? => MessageBubble(
                           message: message,
                           selection: selection,
                           host: host,
-                          outbox: chat,
+                          isOutgoing: switch (message) {
+                            ChatMessage$User(:final sender) => sender == 'You',
+                            _ => false,
+                          },
                         ),
                         null => const SizedBox(height: 40),
                       },
@@ -316,7 +334,7 @@ final class ReactionChatRig {
   Future<void> openMenu() async {
     unawaited(
       _menu.present(
-        tester.element(find.byType(DemoMessageBubble)),
+        tester.element(find.byType(MessageBubble)),
         ChatMessageMenuRequest(
           gesture: switch (defaultTargetPlatform) {
             TargetPlatform.android ||
@@ -341,7 +359,7 @@ final class ReactionChatRig {
         PointerDeviceKind.touch,
       ),
       _ => (
-        tester.getRect(find.byType(DemoMessageBubble)).centerRight -
+        tester.getRect(find.byType(MessageBubble)).centerRight -
             const Offset(10, 0),
         PointerDeviceKind.mouse,
       ),
@@ -367,7 +385,7 @@ final class ReactionChatRig {
 
   /// The words of [denial].
   Finder told(ReactionDenial denial) =>
-      find.text(ChatDenialStrings.demo.reaction(denial));
+      find.text(ChatDenialStrings.of(TestL10n.en).reaction(denial));
 
   /// The words of [denial], on the chat's own bulletin host.
   Finder toldOnChat(ReactionDenial denial) =>

@@ -1,6 +1,6 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_data_source.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +18,15 @@ void main() {
         HistoryChange.revised(
           editedAt: at,
           removedItems: const {'item:1', 'item:2'},
+        ),
+        HistoryChange.revised(
+          editedAt: at,
+          media: const {
+            'item:1': {
+              'key': 'k',
+              'sizes': [1, 2],
+            },
+          },
         ),
       ];
 
@@ -48,6 +57,48 @@ void main() {
         }),
         naming('removedItems'),
       );
+      for (final media in [
+        1,
+        {'item:1': 1},
+      ]) {
+        expect(
+          () =>
+              codec.decode({'kind': 'revised', 'editedAt': 1, 'media': media}),
+          naming('media'),
+        );
+      }
+    });
+
+    test('new media stay over later edits; a removed item is out, and back '
+        'once an edit brings it again', () {
+      const first = {'n': 1};
+      const second = {'n': 2};
+      final changes = HistoryChanges();
+      HistoryChange$Revised after(HistoryChange change) {
+        changes.record(1, change);
+        return changes.all[1]! as HistoryChange$Revised;
+      }
+
+      after(
+        HistoryChange.revised(
+          editedAt: at,
+          media: const {'item:a': first, 'item:b': first},
+        ),
+      );
+      expect(after(HistoryChange.revised(editedAt: at, body: 'x')).media, {
+        'item:a': first,
+        'item:b': first,
+      });
+      final removed = after(
+        HistoryChange.revised(editedAt: at, removedItems: const {'item:a'}),
+      );
+      expect(removed.media, {'item:b': first});
+      expect(removed.removedItems, {'item:a'});
+      final again = after(
+        HistoryChange.revised(editedAt: at, media: const {'item:a': second}),
+      );
+      expect(again.media, {'item:b': first, 'item:a': second});
+      expect(again.removedItems, isEmpty);
     });
 
     test('a delete wins over any edit; a later edit keeps the earlier text '
@@ -82,15 +133,15 @@ void main() {
     late int newest;
 
     setUp(() async {
-      source = await CommentsDataSource.load(tailMedia: DemoMediaMessages.all);
+      source = await CommentsDataSource.load(tailMedia: SeedMediaMessages.all);
       newest = source.newestKnownId!;
     });
 
     tearDown(() => source.dispose());
 
-    UserChatMessage? read(List<IChatMessage> messages, int id) =>
+    ChatMessage$User? read(List<IChatMessage> messages, int id) =>
         switch (messages.where((message) => message.id == id).firstOrNull) {
-          final UserChatMessage message => message,
+          final ChatMessage$User message => message,
           _ => null,
         };
 

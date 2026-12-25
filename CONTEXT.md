@@ -496,6 +496,10 @@ _Avoid_: Context menu event (as our term), right-click handler, onSecondaryTap a
 The exclusive lifetime of a **message menu** for one **message menu request** (id and slot rect captured at entry). IME visibility is frozen for that lifetime when an IME is in play. Ends without an action on dismiss, or when a host-provided presence signal says that id is absent. Does not retarget.
 _Avoid_: Overlay entry, popup lifetime, live tracking, context-menu route
 
+**Message menu policy**:
+The one table of what a **message menu** offers: which gesture opens it at a point, and for a message in a given state, a press, the live selections and the chat's rights, the ordered entries and whether the reaction row shows, per platform. It names entries, never labels, icons or commands, which are the host's.
+_Avoid_: Menu builder, action catalog, row list
+
 **Message menu presentation**:
 How a **message menu session** is drawn: mobile uses a dimmed scrim that leaves only the target's **message surface** undimmed, in the outline the host reported (one outline for a bubble; for a message without a bubble, the union of its painted parts, `ChatMessageSurfaceParts`, so the gaps between them stay dimmed) and clipped to the **scroll band** (the whole slot when no surface is reported), with the action column anchored to that slot; desktop/web uses a light popup at the pointer with no viewport dim and no message outline lift. Defaults from **selection policy** (`$Mobile` → scrim sheet, `$Desktop` → pointer popup); the host may override for a given present. Same session contract; not a second product concept.
 _Avoid_: Two menu products, ContextMenu vs ActionSheet split, host-only desktop shell

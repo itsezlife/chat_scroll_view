@@ -13,7 +13,7 @@ Decisions: [ADR 049](../../docs/adr/049-chat-capabilities.md). Glossary:
 
 | Type | Role |
 | --- | --- |
-| `ChatCapabilities` | One immutable, value-equal value per chat, one field per group. `const ChatCapabilities()` allows everything with the default limits, which is what a consumer assumes without a value. `brokenRules` names the rules a value breaks; `debugDescribe()` describes it without user content. |
+| `ChatCapabilities` | One immutable, value-equal value per chat, one field per group. `const ChatCapabilities()` allows everything with the default limits, and editing the user's own messages for 48 hours; a consumer assumes it without a value. `brokenRules` names the rules a value breaks; `debugDescribe()` describes it without user content. |
 | `Capability` | `allowed` or `denied(reason)`; `isAllowed`. Carries no text. |
 | `DenialReason` | `everyone`, `restricted(until:)` (null until is for good), `unlockable(kind)` (an opaque host string for what lifts it), `other(tag)`; `diagnosticForm` names the form for events. |
 | `SendingCapabilities` | `text`, `media`, `stickers`, `linkPreviews`, `polls`, `inline`. |
@@ -24,6 +24,7 @@ Decisions: [ADR 049](../../docs/adr/049-chat-capabilities.md). Glossary:
 | `ChatProtection` | Chat-level `copy`, `forward`, `save` (allowed by default) and `captureBlocked`, read from its `flags` (the one source; `ChatProtection.of(flags)`), and `forMessage(messageProtected:)`, which adds a protected message's copy, forward and save to the chat's flags. |
 | `ProtectionFlags` | A bit flag set of restrictions: `copy`, `forward`, `save`, `captureBlocked`. |
 | `ChatLimits` | `messageLength` 4096 and `captionLength` 1024 code points, `fileSize` unlimited (null), `albumSize` 10. |
+| `EditingCapabilities` | `text` and `media` (a `Capability` each), `everyMessage` (false: the user's own only) and `window` (48 hours; null for no limit). `EditingCapabilities.unrestricted` is every message at any time. |
 | `ReactionCapabilities` | `reactions`: `reactionsMode` (all, a list, none), `ownReactionsMax` 1, `distinctReactionsMax` 11 (both as `limits`), `customReactions`, `canReact`; `reasonFor(denial)` gives the host's feedback the reason of a `ReactionDenial`. |
 | `custom` | Host rules the packages do not model, by host key. |
 
@@ -49,6 +50,34 @@ first listener and unsubscribes after its last, so it needs no disposal. A
 consumer that derives a value and reports it (the picker's limits) passes
 `onValue`, called with each distinct group before the listeners hear of it.
 `withDiagnostics` passes the value through and reports it (below).
+
+## Editing a sent message
+
+`MessageEditPolicy` answers for one message, from the chat's value, the
+message's facts and the caller's clock. Take the platform's preset
+(`android`, `ios`, `desktop`, `web`; a browser takes `web` at every width).
+
+```dart
+final facts = EditableMessage(
+  content: EditableContent.photo,
+  sentAt: message.sentAt,
+  isOwn: message.isOwn,
+);
+final edit = policy.textEdit(chat, facts, now: now);
+```
+
+| Question | Answers |
+| --- | --- |
+| `textEdit` | may its text or caption be edited |
+| `replacement(kind:)` | may a file of this kind take the place of its media |
+| `replacements` | the kinds a picker offers while it is edited |
+| `mediaEdit(isDownloaded:, entry:)` | may its own picture open in the editor, from the edit bar or the viewer |
+| `timeToSave` | how long an open edit can still be saved; null for no limit |
+
+Do not show an entry that is denied. Ask again when the edit is saved, with
+`moment: EditMoment.save`: a right may have gone, and the window may have
+passed (Android gives 5 more minutes, elsewhere the server decides). Report
+what the user did try through `onDenied`, as `editText` or `editMedia`.
 
 ## Denial feedback
 
@@ -79,10 +108,11 @@ the hook skipped); the hook itself sees only the action and the reason. A
 package names where it draws a text with its own `DenialForm` enum.
 
 `DenialReason` has the host's forms (`everyone`, `restricted`, `unlockable`,
-`other`) and three the packages raise: `noWriteAccess(access)` for a panel
+`other`) and four the packages raise: `noWriteAccess(access)` for a panel
 that replaces the input row, `sendPending()` for slow mode holding a send
-behind a message still sending, and `reaction(denial)` for a reaction the
-chat's rules refused.
+behind a message still sending, `notEditable(obstacle)` for a message whose
+own state keeps it from being edited, and `reaction(denial)` for a reaction
+the chat's rules refused.
 
 ## Diagnostics
 

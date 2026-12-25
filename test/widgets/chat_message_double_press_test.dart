@@ -11,7 +11,7 @@ final class _Source extends ChatDataSource {
   _Source() {
     upsertMessages([
       for (var id = 0; id < _count; id++)
-        UserChatMessage(
+        ChatMessage$User(
           id: id,
           sender: 'User',
           createdAt: DateTime(2026),

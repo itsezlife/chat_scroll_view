@@ -1,3 +1,7 @@
+import 'package:chrome_foundation/src/strings/attach_box_strings.dart';
+import 'package:chrome_foundation/src/strings/attach_drop_strings.dart';
+import 'package:chrome_foundation/src/strings/attach_files_strings.dart';
+
 /// Strings of the attach sheet's own chrome: the questions asked before a
 /// selection is thrown away, and its stock page labels.
 ///
@@ -9,6 +13,7 @@ final class AttachStrings {
   const AttachStrings({
     required this.discardSelectionTitle,
     required this.libraryHighQuality,
+    required this.libraryEdited,
     required this.discardSelectionMessage,
     required this.discardSelectionConfirm,
     required this.discardSelectionKeep,
@@ -26,6 +31,7 @@ final class AttachStrings {
     required this.sendWhenOnline,
     required this.captionAbove,
     required this.captionBelow,
+    required this.showPreview,
     required this.openExternal,
     required this.sendAsFile,
     required this.sendAsFiles,
@@ -43,13 +49,20 @@ final class AttachStrings {
     required this.libraryNoAccess,
     required this.libraryAllowAccess,
     required this.libraryEmpty,
+    required this.libraryFailed,
+    required this.libraryRetry,
     required this.chooseFromGallery,
     required this.chooseFromFiles,
     required this.recentFiles,
+    required this.files,
     required this.sendPhoto,
     required this.sendVideo,
     required this.sendFile,
     required this.sendGif,
+    required this.replacePhoto,
+    required this.replaceVideo,
+    required this.replaceFile,
+    required this.replaceGif,
     required this.groupItems,
     required this.sendAsDocuments,
     required this.remember,
@@ -62,9 +75,8 @@ final class AttachStrings {
     required this.sendAsMedia,
     required this.groupAll,
     required this.ungroupAll,
-    required this.dropAsFiles,
-    required this.dropAsMedia,
-    required this.dropAdd,
+    required this.box,
+    required this.drop,
     required this.photosSelected,
     required this.filesSelected,
     required this.sendPhotos,
@@ -112,6 +124,9 @@ final class AttachStrings {
 
   /// The mark on a checked photo sent in high quality ("HD").
   final String libraryHighQuality;
+
+  /// What a screen reader adds to a photo the user edited.
+  final String libraryEdited;
 
   /// The line under it ("Do you want to close the attach menu?").
   final String discardSelectionMessage;
@@ -164,6 +179,9 @@ final class AttachStrings {
   /// The menu entry that moves the caption below the media.
   final String captionBelow;
 
+  /// The overflow entry that shows the selected items as they will arrive.
+  final String showPreview;
+
   /// The overflow entry that opens the system picker.
   final String openExternal;
 
@@ -203,7 +221,7 @@ final class AttachStrings {
   /// The spoken action that selects a cell.
   final String librarySelect;
 
-  /// The badge of a GIF cell.
+  /// The mark of a GIF in the confirm box.
   final String libraryGif;
 
   /// The Gallery page without access to the library.
@@ -215,6 +233,12 @@ final class AttachStrings {
   /// The Gallery page with an empty library.
   final String libraryEmpty;
 
+  /// A library whose albums could not be read.
+  final String libraryFailed;
+
+  /// The button that reads the library again.
+  final String libraryRetry;
+
   /// The Files page row that picks from the gallery as files.
   final String chooseFromGallery;
 
@@ -223,6 +247,9 @@ final class AttachStrings {
 
   /// The header of the Files page's recent files.
   final String recentFiles;
+
+  /// The file browser and its file rows.
+  final AttachFilesStrings files;
 
   /// The confirm box title for one photo.
   final String sendPhoto;
@@ -235,6 +262,18 @@ final class AttachStrings {
 
   /// The confirm box title for one GIF.
   final String sendGif;
+
+  /// The confirm box title for a photo that takes a sent item's place.
+  final String replacePhoto;
+
+  /// The confirm box title for a video that takes a sent item's place.
+  final String replaceVideo;
+
+  /// The confirm box title for a file that takes a sent item's place.
+  final String replaceFile;
+
+  /// The confirm box title for a GIF that takes a sent item's place.
+  final String replaceGif;
 
   /// The confirm box checkbox that groups items.
   final String groupItems;
@@ -272,14 +311,11 @@ final class AttachStrings {
   /// The More menu entry that sends each item on its own.
   final String ungroupAll;
 
-  /// The drop zone that sends files without compression.
-  final String dropAsFiles;
+  /// The words of the confirm box's own controls.
+  final AttachBoxStrings box;
 
-  /// The drop zone that sends media.
-  final String dropAsMedia;
-
-  /// The drop zone over an open confirm box.
-  final String dropAdd;
+  /// The words on the cards files are dropped on.
+  final AttachDropStrings drop;
 
   /// The confirm box title for several photos and videos.
   final String Function(int n) photosSelected;

@@ -1,13 +1,16 @@
 import 'package:bulletins/bulletins.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_file_actions.dart';
 import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mpx_core/mpx_core.dart' show ContentFileLease, MediaKey;
+import 'package:mpx_core/testing.dart' show FakeTrackedTransfers;
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_library/testing.dart';
+
+import '../../../support/test_l10n.dart';
 
 MediaItem _file(String id, {String? name = 'report.pdf'}) => MediaItem(
   id: MediaItemId(id),
@@ -26,9 +29,7 @@ void main() {
   late FakeFileOpener opener;
   late BulletinController chat;
   late BulletinSurfaces surfaces;
-  late Map<MediaKey, String> files;
-  late List<String> released;
-  late List<MediaKey> downloads;
+  late FakeTrackedTransfers local;
   late List<({String path, String name, String mimeType})> shares;
   late int keyboardCloses;
 
@@ -38,27 +39,18 @@ void main() {
     chat = BulletinController();
     addTearDown(chat.dispose);
     surfaces = BulletinSurfaces()..register(chat);
-    files = {};
-    released = [];
-    downloads = [];
+    local = FakeTrackedTransfers();
     shares = [];
     keyboardCloses = 0;
   });
 
   ChatFileActions actionsOf({bool share = true}) {
     final actions = ChatFileActions(
-      chatId: 'c',
+      chatId: const ChatId('c'),
       opener: opener,
       bulletins: surfaces,
-      strings: ChatFileStrings.english,
-      lease: (key) async => switch (files[key]) {
-        final path? => ContentFileLease(
-          path: path,
-          onRelease: () async => released.add(path),
-        ),
-        null => null,
-      },
-      download: downloads.add,
+      strings: () => ChatFileStrings.of(TestL10n.en),
+      localContent: local,
       closeKeyboard: () => keyboardCloses++,
       share: share
           ? (path, {required name, required mimeType}) async =>
@@ -76,7 +68,7 @@ void main() {
     test('a local file goes to the system under the name the user knows, '
         'its lease given back', () async {
       final report = _file('1');
-      files[report.descriptor.key.mediaKey] = '/cache/9f3a';
+      local.setFile(report.descriptor.key.mediaKey, '/cache/9f3a');
 
       final result = await actionsOf().open(7, report);
 
@@ -86,7 +78,8 @@ void main() {
         name: 'report.pdf',
         mimeType: 'application/pdf',
       ));
-      expect(released, ['/cache/9f3a']);
+      expect(local.leases, hasLength(1));
+      expect(local.leasesHeld, 0);
       expect(shownOn(chat), isNull);
       expect(keyboardCloses, 1, reason: 'another app takes the screen');
       expect(
@@ -112,7 +105,9 @@ void main() {
       final result = await actionsOf().open(7, report);
 
       expect(result, isNull);
-      expect(downloads, [report.descriptor.key.mediaKey]);
+      expect(local.downloads.map((call) => call.key), [
+        report.descriptor.key.mediaKey,
+      ]);
       expect(opener.opens, isEmpty);
       expect(shownOn(chat), isNull);
       expect(
@@ -123,14 +118,14 @@ void main() {
 
     test('no app for the type says so, with the type', () async {
       final report = _file('1');
-      files[report.descriptor.key.mediaKey] = '/cache/a';
+      local.setFile(report.descriptor.key.mediaKey, '/cache/a');
       opener.result = FileOpenResult.noHandler;
 
       await actionsOf().open(7, report);
 
       expect(
         shownOn(chat),
-        ChatFileStrings.english.noHandler('application/pdf'),
+        ChatFileStrings.of(TestL10n.en).noHandler('application/pdf'),
       );
       expect(shownOn(chat), contains('application/pdf'));
     });
@@ -139,23 +134,23 @@ void main() {
       final actions = actionsOf();
       final a = _file('1');
       final b = _file('2');
-      files[a.descriptor.key.mediaKey] = '/cache/a';
-      files[b.descriptor.key.mediaKey] = '/cache/b';
+      local.setFile(a.descriptor.key.mediaKey, '/cache/a');
+      local.setFile(b.descriptor.key.mediaKey, '/cache/b');
 
       opener.result = FileOpenResult.missing;
       await actions.open(7, a);
-      expect(shownOn(chat), ChatFileStrings.english.missing);
+      expect(shownOn(chat), ChatFileStrings.of(TestL10n.en).missing);
 
       opener.result = FileOpenResult.unavailable;
       await actions.open(7, b);
-      expect(shownOn(chat), ChatFileStrings.english.openFailed);
+      expect(shownOn(chat), ChatFileStrings.of(TestL10n.en).openFailed);
     });
 
     test('a burst of taps on one file opens it once', () {
       fakeAsync((async) {
         final actions = actionsOf();
         final report = _file('1');
-        files[report.descriptor.key.mediaKey] = '/cache/a';
+        local.setFile(report.descriptor.key.mediaKey, '/cache/a');
 
         for (var i = 0; i < 5; i++) {
           actions.open(7, report);
@@ -180,7 +175,7 @@ void main() {
       addTearDown(sheet.dispose);
       final registration = surfaces.register(sheet)!;
       final report = _file('1');
-      files[report.descriptor.key.mediaKey] = '/cache/a';
+      local.setFile(report.descriptor.key.mediaKey, '/cache/a');
       opener.result = FileOpenResult.noHandler;
 
       await actionsOf().open(7, report);
@@ -194,7 +189,7 @@ void main() {
     test('after dispose nothing opens', () async {
       final actions = actionsOf();
       final report = _file('1');
-      files[report.descriptor.key.mediaKey] = '/cache/a';
+      local.setFile(report.descriptor.key.mediaKey, '/cache/a');
       actions.dispose();
 
       expect(await actions.open(7, report), isNull);
@@ -207,7 +202,7 @@ void main() {
       'a local file goes to the share sheet, its lease given back',
       () async {
         final report = _file('1');
-        files[report.descriptor.key.mediaKey] = '/cache/a';
+        local.setFile(report.descriptor.key.mediaKey, '/cache/a');
 
         await actionsOf().share(7, report);
 
@@ -216,7 +211,8 @@ void main() {
           name: 'report.pdf',
           mimeType: 'application/pdf',
         ));
-        expect(released, ['/cache/a']);
+        expect(local.leases, hasLength(1));
+        expect(local.leasesHeld, 0);
       },
     );
 

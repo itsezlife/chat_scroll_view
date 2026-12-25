@@ -8,8 +8,10 @@ a scope widget, and the host builds one composition root.
 
 Each package README ends its contract in a **Host contract** table (what the
 host provides, what it must not do). This guide is the order those tables
-apply in. The demo app under `example/` is the working host; the last section
-maps each step to its file.
+apply in. The app under `example/` is the working host.
+[Section 13](#13-host-map) maps each step to its file, and
+[section 14](#14-taking-this-host-into-an-app) says what an app that starts
+from that code implements, keeps and replaces.
 
 Terms: [Chat chrome](chrome/CONTEXT.md), [Content and Assets](content/CONTEXT.md),
 [Panel Catalog](panel-catalog/CONTEXT.md).
@@ -110,7 +112,7 @@ notification stops at that listener, the others are never called, and the
 notifier is left mid-dispatch. Set it once at startup to report and not
 rethrow, so one faulty listener cannot starve the rest or interrupt the code
 that changed the state. The demo host routes it to
-`FlutterError.reportError` (`reportListenerErrors`, installed by an
+`FlutterError.reportError` (`ListenerErrors.install`, installed by an
 initialization step of the app's start).
 The same hook receives the debug assertions `package:listen` adds for a
 notifier used after `dispose`. Typed events (the panel event, scroll events)
@@ -1180,8 +1182,9 @@ and an interaction (the host's). The viewport ships the seams, not the effect:
   the first tap, a random effect index from an injected source, and the JSON
   `{"v":1,"a":[{"i":n,"t":seconds}]}` carried with the emoji and message id.
   Keep the window at 1.0 s so every offset is within `[0, 1]` and increasing,
-  which the strictest receiving client requires. The example's
-  `StickerInteractionStub` shows the batch it would send and sends nothing.
+  which the strictest receiving client requires. `chat_ui`'s
+  `EmojiInteractionBatcher` does this over an `EmojiInteractionSink`; the
+  example's sink sends nothing and says the effects are not built.
 
 Surfaces that share one cache entry (the same content at the same size) share
 one playback and replay together; two identical emoji-only messages visible at
@@ -1244,6 +1247,132 @@ the package README has every duty). In order:
 The outbox keeps no store, so its lifetime is the app's; the jobs run on in
 the engine after `dispose()`. A chat's data source outlives its screen while a
 publish can still settle a row.
+
+An edit may bring media (`ChatEdits.edit(items: ...)`, from `outbox.edits`):
+the edit's own job prepares and uploads it. The edit's codec then carries the
+message's whole media, so a revert is exact; the server applies text and media
+in one call, idempotent by the request's id; and files go only once `onLetGo`
+says so. Ask the edit policy and `acceptsEditItem` first.
+
+The entries are the host's: the strip's buttons (`ComposerHeader.edit`), the
+viewer's (`ChatViewerChrome.actionsFor(onEdit:)`), a picker held to one item
+(`AttachLimits.singleSelect`) and what is pasted or dropped while a message is
+edited (`DropZonePolicy.edit`; several files at once are the host's to refuse). Ask `MessageEditPolicy` as each shows and again at Done; hold the
+message's file from the entry until its job has ended; keep the attach draft of
+an ordinary send out of it. On a desktop give the strip a
+`ComposerEditBarStyle` and the picture, and let the editor's Done open the
+confirm box with the result (`isReplacing`): its Save makes the edit, and
+`saveDenial` says there why it cannot. "Send as new" is a send, so it asks `sending` and
+slow mode, not `editing`.
+
+### Files dragged to a chat
+
+One `PlatformIntake.dropSource(directory:)` per region (the chat, each chat
+list): pictures without a file are written into `directory`, so give the attach
+work folder, whose sweep deletes them. Over a chat list wrap the rows in
+`AttachDropTargets`; open the chat at `onRelease` and hand it the files of
+`onDrop` when it can show its confirm box, as a promised file may come seconds
+later. Tell every `onRefused`, on the surface on top: once a drop has opened the
+chat, in the chat. The web preset takes no drops on rows, as a browser tells its
+drags to the whole page.
+
+### Editing picked photos and videos
+
+A host whose attach sheet edits media ([ADR 060](adr/060-media-editor-wiring.md))
+depends on `mpx_editor` itself, or its shaders are not bundled, and wires:
+
+1. **A folder that outlives the app**, holding nothing else, as mpx's
+   `EditFiles.directory`. One `AttachEditFiles` over it for the app; its `sent`
+   answers every file a publish job or a message still reads, and throws when
+   it cannot tell.
+2. **The pictures**: `EditedFetcher(files)` in the pipeline's fetcher chain,
+   for the keys `EditedFetcher.handles` accepts.
+3. **The preparation**: `AttachPreparation.withPreparer(edits: files)`, for
+   the attach host and for the publish jobs alike.
+4. **An outgoing row** reads `AttachItem.derived.localKey` before the item's
+   source, the `effective*` getters, and `AttachPreparation.fileNameOf`.
+5. **Each open of the picker**: read the `AttachDraftSession` with `remake`
+   (`AttachSentEdits.makeOf`) and `onEditsLost`, restore the selection, make
+   the `AttachEditor`, then `follow`. Its `skin` has labels in your language
+   over `EditorLook.forEnvironment`, which picks the platform's form (no skin:
+   the editor picks it itself); your stickers go through `slots.pickEntity` and
+   `entityPicture`, the lost count through `lostEdits`, which the picker tells.
+   After the close `discard`, or, once every message is journaled, `handOver`;
+   then dispose the editor.
+6. **At start**, `AttachEditFiles.sweep` with the files of every chat's draft.
+   A key-value store lists no keys: keep the chats that have drafts yourself.
+7. **Videos**, optionally: `AttachEditor(video: AttachVideoEditing(...))` over
+   the pool the viewer plays on, its sources wrapped by
+   `AttachVideoFiles.route`, and a transcoder's `probe`. A publish job applies
+   the edit: give the engine an `AttachMediaPreparation` and send every item
+   that is not among `AttachOutcome$Send.prepared` with
+   `AttachPreparation.inputOf` and `intentOf`. Until the job is done the row
+   shows `derived.thumbnailKey`; its content is the file the job made, never
+   the source. `sent` names every file of a job, not only the cover.
+   `allowsCover` says whether this chat takes covers.
+   With `excerpts` (mpx's `CaptureVideoExcerpts` on the same transcoder, in a
+   folder of the cache; Android, iOS and macOS) a chosen quality is shown.
+   Sweep that folder at start: `AttachWorkFiles(folder).sweep()`.
+   The folder the preparation writes to is swept the same way, with every path
+   a draft (`AttachDraftStore.pathsOf`), a job or a message names; fail when one
+   cannot be read, and nothing is deleted. Give both the moment before the
+   transfer engine opened as `startedAt`.
+8. **A photo's file that goes missing**: one `AttachSentEdits` for the app.
+   `keep` each edited item as its message goes in, `drop` its files once its job
+   is over, add `filesOf` to what `sent` answers while it runs, and give `make`
+   to the preparation as `remakeEdited`. On a retry of a lost source call `make`
+   first; only for `lost` ask for another photo, saying that the edit is gone,
+   and put it in place with `replace`.
+9. **Content that moves**: `entityPicture` answers `HostPicture.animated` for
+   it, drawn by renderers of the editor's own: the chat's playback drops frames
+   that come late, an export needs each. Count the pictures given out and end
+   the renderers when the last one is back, which may be after the editor
+   (`AttachEditor.onDisposed`). A photo it lies over goes as a muted video, an
+   animation in every rule; in the outgoing row it is a video in the form of a
+   GIF (`AttachEditResults.isMadeAsVideo`).
+10. **The emoji of a text**: your panel as `EditSlots.textPanel`, one for each
+    editor, over the same keyboard replacement as under the composer
+    (`KeyboardPanelDock` with the text as its field).
+
+The confirm box of a desktop or the web draws what was picked through the same
+pipeline: one `IntakeItems` for the app, its `route` in the fetcher chain and
+itself in every `ConfirmBoxController`.
+Give the controller `readFacts` (`AttachFactsReader(probe: transcoder.probe).read`):
+files come without a size or a length, and with it no picture moves as the box
+opens and a video shows how long it is.
+
+#### On a desktop: what a host changes, and where
+
+| To change | Where |
+| --- | --- |
+| The drop cards | `DropZoneStyle`, and which zones there are in `DropZonePolicy` |
+| The send box: sizes, motion | `ConfirmBoxStyle.$Desktop.copyWith(...)` from your `AttachSheetPolicy.confirmBox`, part by part (`single`, `group`, `pill`, `field`, `buttons`, `edit`, ...) |
+| Its colours | `ConfirmBoxStyle.colors`, over `ConfirmBoxColors.desktop` |
+| The footer as an island, an album in your own layout, particles on a spoiler | `ConfirmBoxStyle.footer`, `ConfirmBoxSlots.groupLayout`, `ConfirmBoxSlots.spoiler` |
+| The list scrolling under a held picture | `ConfirmBoxGroupStyle.scrollEdge`, `scrollSpeed` (0 is off) |
+| The strip of an edited message | `ComposerEditBarStyle` |
+| The editor's window: bars, signs, colours | `EditorLook.$Desktop.copyWith(tokens: ...)` in the skin |
+| Its keys, menus and behaviour | `EditPolicy.$Desktop.copyWith(...)` |
+| Another button beside Done | `EditorEndSlot` |
+| Pasting a picture into the editor | `EditSlots.paste`: read your clipboard, answer `EntityPick.photo` |
+| Your stickers beside their button | `EditSlots.pickEntity`: `request.anchor` is the button on the screen; null, open a sheet |
+
+Not there: keys held during a drop that change how the files go; more than one
+sticker or text selected at once in the editor; folders and several files sent
+as one archive; the caption above the picture; the editing of videos on Windows
+and Linux, where mpx has neither a player nor an encoder (`mpx_player` and
+`mpx_capture` have Android, iOS and macOS): `VideoEditPolicy.forEnvironment` is
+null there, a video opens no editor and goes as it is.
+
+A picture edited for the app itself (a profile picture, a wallpaper, a sticker)
+goes through `MediaEditor.open` with its `EditScenario`. Give it a hold of the
+same folder (`AttachEditFiles.hold`), store the result's `stillFile` in a record
+of yours, dispose the hold after that, and let `sent` answer the record's files
+too. As a wallpaper it is a `ChatWallpaper.picture`, whose image
+`ChatWallpaperPictures` holds. A sticker that moves needs an
+`animationEncoder`: read `EditResult.kind`, keep `animationFile` beside the
+still, which is its thumbnail, and show `EditResult.motionLoss` yourself, as the
+editor is closed by then.
 
 ### Saving media
 
@@ -1498,41 +1627,142 @@ Decisions a migrating host makes once:
   alone get its default copy formatter, which writes the codec's dialect back;
   they change nothing.
 
-## 13. Demo host map
+## 13. Host map
 
-The demo app under `example/` is the working host. It registers the emoji page,
-the stickers page and the GIF page, fetches nothing from a network (its animated emoji are bundled), and does
-not use the hover-open toggle region.
+The app under `example/` is the working host. It registers the emoji page, the
+stickers page and the GIF page, and does not use the hover-open toggle region.
+A name with no folder is in the folder named before it.
 
 | Step | File |
 | --- | --- |
-| Process start: the log, the guarded zone, the binding, the failure screen | `example/lib/bootstrap.dart`, `example/lib/src/feature/initialization/app_error.dart` |
-| Initialization: `$initializeApp`, the steps timed, the transient context, the environment a test replaces, the controller observer | `example/lib/src/feature/initialization/` (`initialization.dart`, `initialization_context.dart`, `initialization_environment.dart`, `initialization_metrics.dart`, `controller_observer.dart`) |
-| Composition root, disposal: the container, the steps in order, the teardowns freed in reverse | `example/lib/src/feature/initialization/dependencies.dart`, `initialize_dependencies.dart`, `example/lib/src/common/util/teardown_stack.dart` |
-| Step helpers, one per owner: the stores; the bytes store, decoders and auto-download; the asset pipeline, the device library and its route; the outbox and its engine; the corpus, Giphy and the panel's page sources | `example/lib/src/feature/app/data/app_stores.dart`, `example/lib/src/feature/media_stack/data/media_stack_setup.dart`, `media_pipeline_setup.dart`, `example/lib/src/feature/outbox/data/outbox_setup.dart`, `example/lib/src/feature/packs/data/packs_setup.dart` |
-| Video decoder probe and start (VM and web forks) | `example/lib/src/app/video_playback.dart`, `environment_specific/video_playback.dart`, `video_playback_vm.dart`, `video_playback_js.dart` |
-| Lottie decoder probe and start, the frame cache and its folder (VM and web forks) | `example/lib/src/app/lottie_playback.dart`, `environment_specific/lottie_playback.dart`, `lottie_playback_vm.dart`, `lottie_playback_js.dart`, `cache_directory_vm.dart`, `cache_directory_js.dart` |
-| Bundled packs: one lookup, fetcher and resolver, the packs the pack source serves, one collection source, the authored Lottie and static stickers | `example/lib/src/features/chat/data/bundled_packs.dart`, `bundled_pack_source.dart`, `lottie_sticker_pack.dart`, `static_sticker_pack.dart` |
-| `Listenable.onError` policy, installed at boot | `example/lib/src/feature/initialization/listener_errors.dart`, `example/lib/src/feature/initialization/initialize_dependencies.dart` |
-| App scopes | `example/lib/src/app/app_chrome.dart` |
-| Per-chat controller set, event handler, back, hand-off | `example/lib/src/features/chat/input/chat_input_set.dart` |
-| Emoji page composition (atlas host factory, planner) | `example/lib/src/features/chat/input/emoji_panel_page.dart` |
-| Stickers and GIF pages (sources of the library's lists, the local sticker corpus and Giphy; sending on a pick, editability) | `example/lib/src/features/chat/input/media_panel_pages.dart`, `data/library_content_source.dart`, `data/deferred_library_view.dart`, `data/corpus_sticker_pack.dart`, `data/giphy_gif_source.dart`, `utils/sticker_message_body.dart`, `utils/message_editability.dart` |
-| Composer spec | `example/lib/src/features/chat/input/chat_composer_spec.dart` |
-| Inset aggregation | `example/lib/src/features/chat/utils/chat_viewport_insets.dart` |
-| IME readings and keyboard commands | `example/lib/src/common/soft_keyboard_port.dart` |
-| Glyph probe and atlas wiring | `example/lib/src/common/emoji_glyph_probe.dart` |
-| `RichText`, markdown and detection | `example/lib/src/features/chat/utils/chat_body_markdown.dart` |
-| Embed seams, sticker lookup, playback policy, played-once ledger | `example/lib/src/features/chat/utils/chat_body_host.dart`, `sticker_play_memory.dart` |
-| Stand-in for the peer broadcast of a sticker tap | `example/lib/src/features/chat/utils/sticker_interaction_stub.dart` |
-| Large-emoji setting and gate | `example/lib/src/features/chat/data/large_emoji_setting.dart`, `utils/large_emoji_policy.dart` |
-| Emoji-only message chrome | `example/lib/src/features/chat/widgets/demo_emoji_message.dart` and `emoji_message/` (placement per platform: `emoji_chrome.dart`) |
-| Message bodies, interaction handlers | `example/lib/src/features/chat/widgets/demo_message.dart`, `view/widget_chat_screen.dart` |
-| The chat-wide media viewer: a cell's tap opens `chat_ui`'s `ChatMediaViewer` over the chat's lists (`ScanningChatMediaHistory` per screen), the demo's messages read as entries, and the archive search and the media lists share; the flight is cut to the list's visible band (`ChatMediaViewerContext.visibleBand`: the list's box less its top and bottom reserves, as drawn), and the list alone is the viewer's `ViewerBackdropZoom` content layer, inside the screen's surface one | `example/lib/src/features/chat/view/widget_chat_screen.dart` (`_openMediaViewer`), `data/chat_media_entries.dart`, `data/chat_message_search.dart`; the media host the bodies take stays in `utils/chat_media_host.dart` |
-| Showcase conversation (`--dart-define=CHAT_SOURCE=showcase`) | `example/lib/src/features/chat/data/showcase_bodies.dart` |
-| Popup anchor, composer view, apply-formatting toast | `example/lib/src/features/chat/widgets/chat_composer.dart` |
-| Link prompt dialog, notes field with lists | `example/lib/src/features/chat/widgets/link_url_dialog.dart`, `example/lib/src/features/chat/widgets/notes_dialog.dart` |
-| Suggestion panels, link preview, apply-formatting offer | `example/lib/src/features/chat/widgets/chat_suggestion_bar.dart`, `example/lib/src/features/chat/input/chat_link_preview.dart`, `example/lib/src/features/chat/input/chat_format_offer.dart` |
-| Media save: the saver wiring, the per-kind entries, the saves of a menu, selection and viewer, the feedback and the debug panel | `example/lib/src/features/chat/save/` (`chat_save_wiring.dart`, `chat_save_entries.dart`, `chat_media_saves.dart`, `chat_save_feedback.dart`, `chat_save_strings.dart`, `save_progress_dialog.dart`, `save_debug_panel.dart`); launch needs the declarations in `example/README.md` |
-| Outgoing messages: the engine, the outbox, the fake accept-if-next server, the time pill and its motion, the error badge, the debug panel | `example/lib/src/features/chat/outbox/` (`demo_transfers.dart`, `demo_outbox.dart`, `demo_chat_server.dart`, `demo_delivery.dart`, `demo_status_motion.dart`, `outbox_debug_panel.dart`); launch flags in `example/README.md` |
-| Panel box and shortcuts | `example/lib/src/features/chat/widgets/chat_bottom_chrome.dart` |
+| Process start: the log, the guarded zone, the binding, the failure screen | `example/lib/bootstrap.dart`, `example/lib/src/feature/initialization/data/app_binding.dart`, `example/lib/src/feature/initialization/widget/app_error.dart` |
+| Initialization: `$initializeApp`, the steps timed, the transient context, the environment a test replaces, the controller observer | `example/lib/src/feature/initialization/data/` (`initialization.dart`, `initialization_context.dart`, `initialization_environment.dart`, `initialization_metrics.dart`, `controller_observer.dart`) |
+| Composition root, disposal: the container, the steps in order, the teardowns freed in reverse | `example/lib/src/feature/initialization/model/dependencies.dart`, `example/lib/src/feature/initialization/data/initialize_dependencies.dart`, `example/lib/src/common/util/teardown_stack.dart` |
+| The backend: the bundle of seams one server answers (session, update log, presence, history, senders, account commands, notification settings, push, uploads, link, the chats, the mention directory), the in-process server's and Supabase's; one is built in the step "Connect the backend" and nothing else reads the choice | `example/lib/src/backend/backend.dart`, `example/lib/src/backend/account_commands.dart`, `example/lib/src/backend/fake/` (`AccountBackend$Fake`), `example/lib/src/backend/supabase/account_backend_supabase.dart` |
+| Step helpers, one per owner: the stores; the diagnostics journal; the bytes store, decoders, auto-download, asset cache and glyph probe; the asset pipeline, the device library and its route; the outbox and its engine; the connection status, account sync and presence; the notifications; the emoji sources, the corpus, Giphy and the panel's page sources | `example/lib/src/feature/app/data/app_stores.dart`, `example/lib/src/feature/diagnostics/data/diagnostics_composition.dart`, `example/lib/src/feature/media_stack/data/media_stack_composition.dart`, `media_pipeline_composition.dart`, `example/lib/src/feature/outbox/data/outbox_composition.dart`, `example/lib/src/feature/account/data/account_composition.dart`, `example/lib/src/feature/notifications/data/notifications_composition.dart`, `example/lib/src/feature/packs/data/packs_composition.dart` |
+| Video decoder probe and start (VM and web forks) | `example/lib/src/feature/media_stack/data/video_playback.dart`, `example/lib/src/feature/media_stack/platform/` (`video_playback.dart`, `video_playback_vm.dart`, `video_playback_js.dart`) |
+| Lottie decoder probe and start, the frame cache and its folder (VM and web forks) | `example/lib/src/feature/media_stack/data/lottie_playback.dart`, `example/lib/src/feature/media_stack/platform/` (`lottie_playback.dart`, `lottie_playback_vm.dart`, `lottie_playback_js.dart`), `example/lib/src/common/platform/` (`cache_directory.dart`, `cache_directory_vm.dart`, `cache_directory_js.dart`) |
+| Bundled packs: one lookup, fetcher and resolver, the packs the pack source serves, one collection source, the authored Lottie and static stickers | `example/lib/src/feature/packs/data/bundled_packs.dart`, `bundled_pack_source.dart`, `lottie_sticker_pack.dart`, `static_sticker_pack.dart` |
+| `Listenable.onError` policy, installed at boot | `example/lib/src/feature/initialization/data/listener_errors.dart`, `example/lib/src/feature/initialization/data/initialize_dependencies.dart` |
+| App scopes | `example/lib/src/feature/app/widget/app_chrome.dart` |
+| Opening a chat: the open as a process (its states, the spinner's grace, retry, what the outbox tells before the chat shows); its source, read mark, open position, draft and what it offers, as one value; the steps every repository shares; the account's chats, and a harness's own | `example/lib/src/feature/chat/controller/` (`chat_open_controller.dart`, `chat_open_state.dart`), `example/lib/src/feature/outbox/model/outbox_notice.dart`, `example/lib/src/feature/chat/data/` (`chat_repository.dart`, `chat_opening.dart`, `chat_open_position_resolver.dart`, `chat_composition.dart`), `example/lib/src/feature/chat/model/` (`opened_chat.dart`, `chat_open_position.dart`), `example/lib/src/feature/lab/data/chat_repository_lab.dart` |
+| Per-chat controller set, event handler, back, hand-off | `example/lib/src/feature/composer/controller/composer_session.dart` |
+| Emoji page composition (atlas host factory, planner) | `example/lib/src/feature/composer/data/emoji_panel_page.dart` |
+| Stickers and GIF pages (sources of the library's lists, the local sticker corpus and Giphy; sending on a pick, editability) | `example/lib/src/feature/composer/data/media_panel_pages.dart`, `example/lib/src/feature/packs/data/` (`library_content_source.dart`, `deferred_library_view.dart`, `corpus_sticker_pack.dart`, `giphy_gif_source.dart`), `example/lib/src/feature/message/model/` (`sticker_message_body.dart`, `message_editability.dart`) |
+| Composer spec | `example/lib/src/feature/composer/widget/chat_composer_spec.dart` |
+| Inset aggregation | `example/lib/src/feature/chat/controller/chat_viewport_insets.dart` |
+| IME readings and keyboard commands | `example/lib/src/common/util/soft_keyboard_port.dart` |
+| Glyph probe and atlas wiring | `example/lib/src/feature/media_stack/data/emoji_glyph_probe.dart` |
+| `RichText`, markdown and detection | `example/lib/src/common/model/chat_body_markdown.dart` |
+| Embed seams, sticker lookup, playback policy, played-once ledger | `example/lib/src/feature/message/model/message_body_context.dart`, `sticker_play_memory.dart` |
+| Stand-in for the peer broadcast of a sticker tap | `example/lib/src/feature/chat/controller/session/chat_session_bodies.dart` (the sink of `chat_ui`'s `EmojiInteractionBatcher`) |
+| One-value settings kept on the device, each a declaration in its feature; the records kept per chat | `example/lib/src/common/storage/` (`stored_setting.dart`, `setting_codecs.dart`, `chat_records.dart`), `example/lib/src/feature/message/data/message_settings.dart`, `example/lib/src/feature/chat_list/data/chat_list_settings.dart`, `example/lib/src/common/model/last_seen_privacy.dart` |
+| Large-emoji setting and gate | `example/lib/src/feature/message/data/message_settings.dart`, `example/lib/src/feature/message/model/large_emoji_policy.dart` |
+| Emoji-only message chrome | `example/lib/src/feature/message/widget/emoji_message.dart` and `emoji_message/` (placement per platform: `emoji_chrome.dart`) |
+| One open chat: everything that lives from its open to its close, by group, made and freed in one stated order; its scope in the tree; what it asks the screen to show | `example/lib/src/feature/chat/controller/chat_session.dart` and `session/`, `example/lib/src/feature/chat/widget/chat_scope.dart`, `example/lib/src/feature/chat/controller/chat_surfaces.dart` |
+| Reading a chat: whether it is seen, its read marks and where they go; the page-down, the header and the back of the open chat, each over `chat_ui`'s own controller; the search | `example/lib/src/feature/chat/controller/` (`chat_reader.dart`, `chat_read_sink_account.dart`, `session/chat_session_reading.dart`, `session/chat_session_header.dart`, `chat_search_controller.dart`, `chat_search_state.dart`), `example/lib/src/feature/chat/widget/` (`scroll_to_bottom_button.dart`, `chat_header.dart`, `chat_back_surfaces_screen.dart`) |
+| Message bodies, interaction handlers | `example/lib/src/feature/message/widget/message_bubble.dart`, `example/lib/src/feature/chat/controller/session/chat_session_commands.dart` |
+| The chat-wide media viewer: a cell's tap opens `chat_ui`'s `ChatMediaViewer` over the chat's lists (`ScanningChatMediaHistory` per open chat), the chat's messages read as entries, and the archive search and the media lists share; the flight is cut to the list's visible band (`ChatMediaViewerContext.visibleBand`: the list's box less its top and bottom reserves, as drawn), and the list alone is the viewer's `ViewerBackdropZoom` content layer, inside the screen's surface one | `example/lib/src/feature/chat/controller/session/chat_session_media.dart`, `example/lib/src/feature/chat/widget/chat_viewer_stage_scope.dart`, `example/lib/src/feature/media_viewer/data/chat_media_entries.dart`, `example/lib/src/feature/chat/data/chat_message_search.dart`; the media host the bodies take stays in `example/lib/src/feature/message/model/message_media_binding.dart` |
+| Showcase conversation (`--dart-define=CHAT_SOURCE=showcase`) | `example/lib/src/backend/fake/fixtures/showcase_bodies.dart` |
+| Popup anchor, composer view, apply-formatting toast | `example/lib/src/feature/composer/widget/chat_composer.dart` |
+| Link prompt dialog, notes field with lists | `example/lib/src/feature/composer/widget/link_url_dialog.dart`, `example/lib/src/feature/settings/widget/notes_dialog.dart` |
+| Suggestion panels, link preview, apply-formatting offer | `example/lib/src/feature/composer/widget/chat_suggestion_bar.dart`, `example/lib/src/backend/mention_directory.dart`, `example/lib/src/feature/composer/controller/chat_link_preview.dart`, `example/lib/src/feature/composer/controller/chat_format_offer.dart` |
+| Media save: the saver wiring, the per-kind entries, the saves of a menu, selection and viewer, the feedback and the debug panel | `example/lib/src/feature/media_save/` (`data/chat_save_wiring.dart`, `model/chat_save_entries.dart`, `controller/chat_media_saves.dart`, `controller/chat_save_feedback.dart`, `model/chat_save_strings.dart`, `widget/save_progress_dialog.dart`), `example/lib/src/feature/lab/widget/save_debug_panel.dart`; launch needs the declarations in `example/README.md` |
+| Outgoing messages: the engine, the outbox, the in-process server that answers it, the time pill and its motion, the error badge, the debug panel | `example/lib/src/feature/outbox/` (`data/app_transfers.dart`, `controller/app_outbox.dart` and `outbox_chat.dart`, `data/outbox_row_adapter.dart`), `example/lib/src/backend/fake/` (`ChatServer$Fake`), `example/lib/src/feature/message/` (`model/message_delivery.dart`, `widget/delivery_mark_motion.dart`, `widget/failed_badge.dart`), `example/lib/src/feature/lab/widget/outbox_debug_panel.dart`; launch flags in `example/README.md` |
+| Panel box and shortcuts | `example/lib/src/feature/composer/widget/chat_bottom_chrome.dart` |
+| Account sync and the account's cache: the engine over the update log, the chat list, the receipts; whose log filled the cache | `example/lib/src/feature/account/controller/account_sync.dart`, `example/lib/src/feature/account/data/account_cache_owner.dart`, `example/lib/src/feature/account/model/account.dart`, `example/lib/src/common/storage/database.dart` |
+| The connection status and what the headers show of it | `example/lib/src/feature/account/controller/account_connection.dart` |
+| Presence: who types and who is online, the device's own status, who sees the last seen time | `example/lib/src/feature/account/controller/account_presence.dart`, `example/lib/src/feature/account/data/last_seen_privacy_publisher.dart`, `example/lib/src/feature/chat/controller/chat_presence_feed.dart` |
+| Chat list: its session, the commands and their outcomes, the folder writes, what the screen is handed, the screen | `example/lib/src/feature/chat_list/controller/` (`chat_list_session.dart`, `chat_list_actions.dart`), `example/lib/src/feature/chat_list/data/` (`chat_list_action_log.dart`, `chat_list_filter_writes.dart`), `example/lib/src/feature/chat_list/model/` (`chat_list_dependencies.dart`, `chat_list_outcome.dart`), `example/lib/src/feature/chat_list/widget/chat_list_screen.dart` |
+| Folders | `example/lib/src/feature/chat_list/controller/chat_folders_controller.dart`, `example/lib/src/feature/chat_list/widget/chat_folders_page.dart` |
+| Contacts | `example/lib/src/feature/contacts/controller/contacts_controller.dart`, `example/lib/src/feature/contacts/widget/contacts_page.dart` |
+| The user's commands on an open chat's messages, each with its outcome; the commands on the library's packs and content; the header's | `example/lib/src/feature/chat/controller/chat_actions.dart`, `example/lib/src/feature/chat/model/chat_action_outcome.dart`, `example/lib/src/feature/packs/controller/library_actions.dart`, `example/lib/src/feature/chat/controller/chat_header_commands.dart` |
+| The chats' wallpaper: which one, its artwork, the scopes above the navigator and a chat's layer | `example/lib/src/feature/wallpaper/data/app_wallpaper.dart`, `example/lib/src/feature/wallpaper/widget/app_wallpaper_scope.dart` |
+| The message menu over `chat_ui`'s `MessageMenuPolicy`: the session, the labels and icons, the look | `example/lib/src/feature/message_menu/` (`controller/message_menu_session.dart`, `model/message_menu_catalog.dart`, `widget/message_menu_presenter.dart`) |
+| Settings: the page, and the groups it shows | `example/lib/src/feature/settings/widget/settings_page.dart`, `example/lib/src/feature/settings/model/settings_groups.dart` |
+| Notifications: the app's sink over the platform's, the permission, the settings, a tapped notice's chat | `example/lib/src/feature/notifications/` (`controller/app_notification_sink.dart`, `controller/notification_access_port.dart`, `data/platform_notifications.dart`, `data/notification_settings_store.dart`), `example/lib/src/feature/app/controller/chat_open_router.dart` |
+| Pages, sheets and alerts, one per tap | `example/lib/src/common/router/` (`app_navigator.dart`, `app_page_route.dart`, `app_sheet.dart`) |
+| Launch flags, the app's strings, the message tokens | `example/lib/src/common/config/app_config.dart`, `example/lib/src/common/l10n/` (`app_en.arb`, `app_ru.arb`), `example/lib/src/feature/message/model/message_tokens.dart` |
+| The lab: its one entry, what it fills, the seams' do-nothing defaults | `example/lib/src/feature/lab/data/lab_composition.dart`, `example/lib/src/feature/app/model/app_lab.dart`, `example/lib/src/feature/media_stack/model/` (`playback_tuning.dart`, `media_trace.dart`), `example/lib/src/feature/chat/model/debug_tools.dart` |
+
+## 14. Taking this host into an app
+
+The host under `example/` is written so that an app can start from its code:
+implement the interfaces below and keep the features as they are
+([ADR 029](adr/029-host-integration.md), amendment of 2026-12-25). Its
+[README](../example/README.md#layout) lists what each feature owns.
+
+### The interfaces, in the order to implement them
+
+One object, `AccountBackend`, holds everything asked of the server. Each step
+below makes one more part of the app work. "Can wait" names the value to
+return until the real one exists.
+
+| # | Implement | Needed for | Can wait |
+| --- | --- | --- | --- |
+| 1 | `link`: a `TransportLink` on the app's `ConnectionMonitor` | the connection status; it is made before the calls that report to it | no |
+| 2 | `session`: `AccountSession` | everything. `signIn` runs before any chat opens, and `account` names the cache, which is dropped when the account changes | no |
+| 3 | `chats`: `AccountChats` | the chat opened by default, and the user's rights in each | `bundled` empty, `isSaved` false, `documentOf` null |
+| 4 | `history`: `ChatHistoryRemote` | reading a chat, from the device's cache first | `changes` null: a cached chat then does not catch up by itself after a log too long to list |
+| 5 | `messages`: `AccountMessages` | sending, editing, deleting, read marks | `openChat` null when account sync brings the chat's changes |
+| 6 | `sync`: `SyncSource`, with `feed` | the chat list, unread counts, live changes, notifications | `feed` null when it drops together with `link` |
+| 7 | `commands`: `AccountCommands` | the chat list's commands, folders, contacts | answer `refused` |
+| 8 | `uploads`: an mpx `UploadTransport` | sending media | deny media in the message sender, so that the chat says so |
+| 9 | `presence`: `PresenceRemote` | typing, online, last seen | no: the bundle always has one, and the app starts it with sync |
+| 10 | `notifySettings`: `NotifySettingsServer` | the settings per kind of chat on every device | no: the settings store reads it at the start |
+| 11 | `mentions`: `MentionDirectory` | `@` and `#` suggestions | `MentionDirectory.none()` |
+| 12 | `push`: `AccountPush` | nothing yet: push is not wired | `PushRegistry$None` and `NoPushTokens` |
+
+Rules the interfaces do not show in their signatures:
+
+- **Row numbers.** `AccountMessages.numbering` is `OutboxNumbering.server()`
+  for a server that answers a send with the message's id. `history` and `sync`
+  must then name a message by that same id. `OutboxNumbering.local` is for a
+  server whose sent rows the device numbers; `history` must leave those
+  messages out.
+- **Failures.** `history` throws `ChatHistoryUnreachable` when asking again may
+  work, and anything else for a refusal. The senders and `commands` never
+  throw for either: they answer `unreachable`, or `rejected` / `refused` with
+  a code. The outbox sends an `unreachable` message again, so a refusal
+  reported as `unreachable` is retried without end.
+- **Whose message.** Every message carries its sender's id, and
+  `session.user` says which id is the user's. Alignment, unread counts and
+  following the tail all read that one comparison.
+- **Drafts.** The composer's draft goes to `commands.draft` for the chats in
+  `chats.bundled` alone. A server that lists none there keeps drafts on the
+  device, and drafts from other devices still show in the list.
+
+Test `sync` and `presence` with `SyncSourceContract` and
+`PresenceSourceContract` from `content_model/testing.dart`. For `messages`,
+`commands` and `history`, add the new class to the contract tests in
+`example/test/backend/`, which run once per server.
+
+### The interfaces beside the server
+
+| Interface | Shipped implementation | Replace it when |
+| --- | --- | --- |
+| `DraftStore` | `DraftStore$Stored`, over the `KeyValueStore` | drafts live somewhere else. The composer and the chat's opening take the interface; `ChatStores` and account sync name the stored class, whose write listener they use |
+| `PlatformNotifications`, which gives the `NotificationSink` and the `NotificationAccessPort` | the device's plugin and the browser's, picked by a conditional import | the app has its own notification plugin. Pass a starter as `InitializationEnvironment.notifications`, and test the sink with `NotificationSinkContract` |
+| `PlaybackTuning`, `MediaTrace`, `DebugTools` | `PlaybackTuning.standard`, `MediaTrace.none`, no tools | never for a shipped build: `AppLab.none` is all of them at their defaults |
+| `KeyValueStore`, `MediaSaver`, `FileOpener`, `MediaLibrary` | the platform's | the app already has one; each is a parameter of `InitializationEnvironment` |
+
+### Folders to keep, adapt and leave behind
+
+| What to do | Folders under `example/lib/src/` | Why |
+| --- | --- | --- |
+| Keep | `feature/account/`, `feature/chat/`, `feature/chat_list/`, `feature/composer/`, `feature/message/`, `feature/message_menu/`, `feature/outbox/`, `feature/capabilities/`, `feature/contacts/`, `feature/diagnostics/`, `feature/media_save/`, `feature/media_viewer/`, `feature/notifications/`, `feature/settings/`, `common/` | they import no server and no lab. They import each other, so take them together |
+| Keep the code, replace the content | `feature/packs/`, `feature/media_stack/`, `feature/wallpaper/`, `common/l10n/`, `common/theme/` | the packs, clips, photos and pictures are bundled samples; the words and colours are this app's |
+| Edit | `feature/initialization/`, `feature/app/`, `common/config/` | the start names both servers and the lab; `AppConfig` has flags an app will not want |
+| Replace | `backend/supabase/` | another server's client. `backend/backend.dart` and `backend/account_commands.dart` stay: they are the interfaces |
+| Keep for tests and offline work, or delete | `backend/fake/` | only the initialization, the lab and the tests import it |
+| Delete for a build without debug tools | `feature/lab/` | only the step "Compose the lab" imports it. `LAB=false` already leaves its code out of a build |
+
+What the shipped chats show (their photos, documents, member counts and the
+authors of their discussion) is in `example/lib/src/backend/fake/fixtures/` and
+reaches the app through `AccountBackend.chats`; a server of your own answers
+nothing there.
+
+To remove the in-process server, take out its case in "Connect the backend"
+and the parts of `InitializationContext` and
+`InitializationEnvironment` that name it. The initialization and backend tests
+then need another server to run on.

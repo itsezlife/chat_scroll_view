@@ -43,7 +43,7 @@ const int _perDay = 8;
 /// `count` messages, [_perDay] per calendar day starting 2026-01-01.
 List<IChatMessage> _generate(int count) => <IChatMessage>[
   for (var i = 0; i < count; i++)
-    UserChatMessage(
+    ChatMessage$User(
       id: i,
       sender: 'User',
       createdAt: DateTime(2026, 1, 1 + i ~/ _perDay, 9, i % _perDay),
@@ -154,7 +154,7 @@ void main() {
         'separator', (tester) async {
       final messages = <IChatMessage>[
         for (var i = 0; i < 3; i++)
-          UserChatMessage(
+          ChatMessage$User(
             id: i,
             sender: 'User',
             createdAt: DateTime(2026, 12, 1, 23, 58, i),
@@ -174,7 +174,7 @@ void main() {
       // the date the server stored it at.
       final stored = DateTime(2026, 12, 2, 0, 0, 0, 400);
       source.updateMessage(
-        UserChatMessage(
+        ChatMessage$User(
           id: 2,
           sender: 'User',
           createdAt: stored,
@@ -433,7 +433,7 @@ void main() {
       const count = 24;
       final messages = <IChatMessage>[
         for (var i = 0; i < count; i++)
-          UserChatMessage(
+          ChatMessage$User(
             id: i,
             sender: 'User',
             createdAt: DateTime(2026, 1, 1).add(Duration(hours: i)),

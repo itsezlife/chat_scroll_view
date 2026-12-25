@@ -42,8 +42,8 @@ final class SendingCapabilities {
   /// Why these rights deny [action], or null when they allow it or
   /// [action] is not a sending right.
   ///
-  /// `sendNow` is slow mode's and `copy`, `forward` and `save` are
-  /// protection's, so they read null here.
+  /// `sendNow` is slow mode's, `copy`, `forward` and `save` are protection's,
+  /// `editText` and `editMedia` the editing group's, so they read null here.
   DenialReason? reasonFor(CapabilityAction action) => switch (action) {
     CapabilityAction.sendText => text.reason,
     CapabilityAction.sendPhoto => media.reasonFor(MediaKind.photo),
@@ -61,6 +61,8 @@ final class SendingCapabilities {
     CapabilityAction.copy ||
     CapabilityAction.forward ||
     CapabilityAction.save ||
+    CapabilityAction.editText ||
+    CapabilityAction.editMedia ||
     CapabilityAction.react => null,
   };
 

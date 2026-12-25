@@ -211,6 +211,22 @@ BackendChatFilterDto _$BackendChatFilterDtoFromJson(
   },
 );
 
+Map<String, dynamic> _$BackendChatFilterDtoToJson(
+  BackendChatFilterDto instance,
+) => <String, dynamic>{
+  'id': instance.id,
+  'title': instance.title,
+  'include_kinds': instance.includeKinds
+      .map((e) => _$BackendChatFilterKindEnumMap[e]!)
+      .toList(),
+  'exclude_muted': instance.excludeMuted,
+  'exclude_read': instance.excludeRead,
+  'exclude_archived': instance.excludeArchived,
+  'always': instance.always,
+  'never': instance.never,
+  'pinned': instance.pinned,
+};
+
 const _$BackendChatFilterKindEnumMap = {
   BackendChatFilterKind.contacts: 'contacts',
   BackendChatFilterKind.nonContacts: 'non_contacts',
@@ -271,6 +287,12 @@ BackendMessageDto _$BackendMessageDtoFromJson(Map<String, dynamic> json) =>
           clientMessageId: $checkedConvert(
             'client_message_id',
             (v) => v as String?,
+          ),
+          reactions: $checkedConvert(
+            'reactions',
+            (v) => v == null
+                ? null
+                : BackendReactionsDto.fromJson(v as Map<String, dynamic>),
           ),
         );
         return val;
@@ -599,6 +621,20 @@ BackendPayloadDto$Filters _$BackendPayloadDto$FiltersFromJson(
       (v) => (v as List<dynamic>)
           .map((e) => BackendChatFilterDto.fromJson(e as Map<String, dynamic>))
           .toList(),
+    ),
+  );
+  return val;
+});
+
+BackendPayloadDto$NotifySettings _$BackendPayloadDto$NotifySettingsFromJson(
+  Map<String, dynamic> json,
+) => $checkedCreate(r'BackendPayloadDto$NotifySettings', json, (
+  $checkedConvert,
+) {
+  final val = BackendPayloadDto$NotifySettings(
+    settings: $checkedConvert(
+      'settings',
+      (v) => BackendNotifySettingsDto.fromJson(v as Map<String, dynamic>),
     ),
   );
   return val;

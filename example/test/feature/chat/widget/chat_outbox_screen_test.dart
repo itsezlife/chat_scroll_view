@@ -5,16 +5,20 @@ library;
 
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/controller/debug_tools_lab.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/lab_backend.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_debug_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/outbox_debug_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
@@ -25,21 +29,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/test_dependencies.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const chat = 'chat';
+  const chat = ChatId('chat');
   const history = 200;
 
-  late FakeSoftKeyboard keyboard;
+  late SoftKeyboardPort$Fake keyboard;
   late FakeOutboxTransfers transfers;
   late GeneratedChatDataSource source;
 
   setUp(() {
-    keyboard = FakeSoftKeyboard();
+    keyboard = SoftKeyboardPort$Fake();
     transfers = FakeOutboxTransfers();
     source = GeneratedChatDataSource(messageCount: history);
   });
@@ -61,9 +65,12 @@ void main() {
     addTearDown(dependencies.dispose);
     await tester.pumpWidget(
       dependencies.inject(
-        ChatDemoApp(
+        App(
           softKeyboard: keyboard,
-          chatDataSourceLoader: () async => source,
+          chats: ChatRepository$Lab(
+            dependencies.chat,
+            source: () async => source,
+          ),
         ),
       ),
     );
@@ -90,8 +97,8 @@ void main() {
 
   OutgoingMessage outgoing(Dependencies dependencies) {
     final id = transfers.requests.last.idempotencyKey!;
-    return dependencies.outbox.outbox.byClientMessageId(
-      const ChatId(chat),
+    return dependencies.account.outbox.outbox.byClientMessageId(
+      chat,
       ClientMessageId(id),
     )!;
   }
@@ -100,7 +107,7 @@ void main() {
   // the message it draws.
   Finder bubbleOf(String text) => find.byWidgetPredicate(
     (widget) => switch (widget) {
-      DemoMessageBubble(message: UserChatMessage(:final content)) =>
+      MessageBubble(message: ChatMessage$User(:final content)) =>
         content.contains(text),
       _ => false,
     },
@@ -133,9 +140,11 @@ void main() {
   testWidgets('a peer posting during an upload rebases the row with no twin '
       'and no jump', (tester) async {
     final dependencies = await pumpApp(tester);
-    dependencies.outbox.server.script(chat, DemoServerScript.peer);
+    LabBackend(
+      dependencies.account,
+    ).server!.script(chat, ChatServerScript.peer);
 
-    dependencies.outbox
+    dependencies.account.outbox
         .chat(chat)
         .sendPlanned(
           [photo('p1')],
@@ -173,7 +182,9 @@ void main() {
   testWidgets('a peer the server stored first is delivered below the sent '
       'message, which stays where it was sent', (tester) async {
     final dependencies = await pumpApp(tester);
-    dependencies.outbox.server.script(chat, DemoServerScript.conflict);
+    LabBackend(
+      dependencies.account,
+    ).server!.script(chat, ChatServerScript.conflict);
 
     await sendFromComposer(tester, 'after a conflict');
 
@@ -185,7 +196,9 @@ void main() {
 
   testWidgets('a rejection shows the message failed', (tester) async {
     final dependencies = await pumpApp(tester);
-    dependencies.outbox.server.script(chat, DemoServerScript.reject);
+    LabBackend(
+      dependencies.account,
+    ).server!.script(chat, ChatServerScript.reject);
 
     await sendFromComposer(tester, 'rejected one');
 
@@ -199,7 +212,9 @@ void main() {
   testWidgets("the chat's debug tools open the outbox debug panel on the "
       'chat', (tester) async {
     final dependencies = await pumpApp(tester);
-    dependencies.outbox.server.script(chat, DemoServerScript.reject);
+    LabBackend(
+      dependencies.account,
+    ).server!.script(chat, ChatServerScript.reject);
     await sendFromComposer(tester, 'kept in the tail');
 
     await tester.tap(find.byKey(ChatHeader.menuKey));
@@ -215,7 +230,10 @@ void main() {
       find.byType(OutboxDebugPanel),
     );
     expect(panel.chatId, chat);
-    expect(panel.actions, same(dependencies.debugActions));
+    expect(
+      panel.actions,
+      same((dependencies.lab.debugTools! as DebugTools$Lab).outboxActions),
+    );
     // The tail's rows are below the actions.
     final row = find.byKey(
       OutboxDebugPanel.rowKey(outgoing(dependencies).clientMessageId),
@@ -237,7 +255,7 @@ void main() {
 
   testWidgets('after a restart pendingFor restores the rows', (tester) async {
     final first = await pumpApp(tester);
-    first.outbox
+    first.account.outbox
         .chat(chat)
         .sendPlanned(
           [photo('p1')],
@@ -254,8 +272,8 @@ void main() {
     source = GeneratedChatDataSource(messageCount: history);
     final dependencies = await pumpApp(tester);
 
-    final restored = dependencies.outbox.outbox.byClientMessageId(
-      const ChatId(chat),
+    final restored = dependencies.account.outbox.outbox.byClientMessageId(
+      chat,
       ClientMessageId(clientMessageId),
     )!;
     expect(restored.status, const OutgoingStatus.uploading());

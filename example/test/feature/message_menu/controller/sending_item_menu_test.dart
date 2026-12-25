@@ -2,7 +2,7 @@
 /// Cancel sending (with Copy above it when the message has text), and the
 /// choice drops that one item while the rest send.
 ///
-/// **Seam:** a presented [MessageMenu] over a chat bound to a `DemoOutbox`
+/// **Seam:** a presented [MessageMenuSession] over a chat bound to a `AppOutbox`
 /// (fake transfers, the fake server), wired as the chat screen wires it
 /// (`isSending`, `onCancelSending`), opened from the options part of an
 /// item (`MediaHitPart` with `MediaPart.options`); observed through the
@@ -13,42 +13,49 @@ import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
-import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 import 'package:mpx_core/mpx_core.dart'
     show MediaDimensions, PreparedKind, PreparedMedia;
 
+import '../../../support/chat_actions_rig.dart';
+import '../../../support/menu_surfaces.dart';
+import '../../../support/test_outbox.dart';
+
 // The options dots are Android's.
 final _android = TargetPlatformVariant.only(TargetPlatform.android);
 
 void main() {
-  const chat = 'c1';
+  const chat = ChatActionsRig.chat;
 
   late FakeOutboxTransfers transfers;
-  late DemoOutbox demo;
+  late AppOutbox demo;
   late GeneratedChatDataSource source;
-  late DemoOutboxChat bound;
-  late MessageMenu menu;
+  late OutboxChat bound;
+  late MessageMenuSession menu;
 
   List<MediaItem> mediaOf(int id) => switch (source.getMessage(id)) {
-    UserChatMessage(:final media) => media,
+    ChatMessage$User(:final media) => media,
     _ => const [],
   };
 
   setUp(() {
     transfers = FakeOutboxTransfers();
-    demo = DemoOutbox(
-      transfers: transfers,
-      server: DemoChatServer(peerDelay: Duration.zero),
+    demo = TestOutbox.over(
+      transfers,
+      server: ChatServer$Fake(peerDelay: Duration.zero),
+      latency: AccountMessages$Fake.defaultLatency,
     );
     source = GeneratedChatDataSource(messageCount: 3);
   });
@@ -58,18 +65,13 @@ void main() {
     String body = '',
   }) async {
     bound = demo.chat(chat);
-    await tester.runAsync(() => bound.attach(source));
-    menu = MessageMenu(
+    await tester.runAsync(() => bound.bind(source).restore());
+    final rig = ChatActionsRig(source, outbox: demo);
+    menu = MessageMenuSession(
       dataSource: source,
-      clipboard: FakeRichClipboard(),
-      actions: MessageMenuActions(
-        onDelete: (_) {},
-        onEdit: (_) {},
-        onCancelSending: (id, item) => bound.cancelItemAt(id, item.id),
-        onDeleteUnsent: (id) => bound.deleteAt(id),
-      ),
-      isSending: bound.isSendingAt,
-      mediaOf: mediaOf,
+      actions: rig.actions,
+      onOutcome: rig.hear,
+      surfaces: MenuSurfaces(),
     );
     final message = bound
         .sendPlanned(
@@ -126,6 +128,8 @@ void main() {
       ChromeThemeScope(
         palette: const ChromePalette.dark(),
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: Builder(
               builder: (context) => TextButton(
@@ -208,7 +212,7 @@ void main() {
 
     expect(transfers.cancelled, [job]);
     expect(transfers.removedItems, isEmpty);
-    expect(source.getMessage(sent.id), isNot(isA<UserChatMessage>()));
+    expect(source.getMessage(sent.id), isNot(isA<ChatMessage$User>()));
     await tester.runAsync(demo.dispose);
   }, variant: _android);
 }

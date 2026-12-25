@@ -5,6 +5,7 @@ import 'package:chat_wallpaper/src/motion/chat_wallpaper_motion_controller.dart'
 import 'package:chat_wallpaper/src/motion/chat_wallpaper_motion_scope.dart';
 import 'package:chat_wallpaper/src/render/wallpaper_pattern_image.dart';
 import 'package:chat_wallpaper/src/widget/chat_wallpaper_patterns.dart';
+import 'package:chat_wallpaper/src/widget/chat_wallpaper_pictures.dart';
 import 'package:chat_wallpaper/src/widget/chat_wallpaper_view.dart';
 import 'package:chat_wallpaper/src/widget/patterned_fill.dart';
 import 'package:flutter/widgets.dart';
@@ -31,6 +32,9 @@ import 'package:flutter/widgets.dart';
 /// Rasterizing is asynchronous: a view mounted before its raster lands waits
 /// for it as it would without the host. The rasters live as long as the
 /// host; mounted above the navigator, as long as the app.
+///
+/// The image of a [ChatWallpaper$Picture] that the nearest
+/// [ChatWallpaperPictures] lists is held the same way.
 ///
 /// ## Keyframes
 ///
@@ -73,7 +77,7 @@ import 'package:flutter/widgets.dart';
 /// ## Requirements and failures
 ///
 /// A [MediaQuery] must be an ancestor whenever a listed pattern has artwork.
-/// The host attaches no error listener, so a raster that fails to rasterize
+/// The host attaches no error listener, so a raster or a picture that fails
 /// is still reported through [FlutterError.reportError].
 class ChatWallpaperWarmUp extends StatefulWidget {
   /// Keeps [wallpapers]' pattern rasters and freeform keyframes ready for
@@ -95,7 +99,7 @@ class ChatWallpaperWarmUp extends StatefulWidget {
 }
 
 class _ChatWallpaperWarmUpState extends State<ChatWallpaperWarmUp> {
-  late final ImageStreamListener _listener = ImageStreamListener(_onPattern);
+  late final ImageStreamListener _listener = ImageStreamListener(_onImage);
 
   @override
   void initState() {
@@ -104,8 +108,9 @@ class _ChatWallpaperWarmUpState extends State<ChatWallpaperWarmUp> {
     unawaited(PatternedFillProgram.load().then<void>((_) {}, onError: (_) {}));
   }
 
-  /// Held rasters, each with the stream the listener is attached to.
-  final Map<WallpaperPatternImage, ImageStream> _patterns = {};
+  /// Held rasters and pictures, each with the stream the listener is attached
+  /// to.
+  final Map<ImageProvider, ImageStream> _images = {};
 
   /// Controller [_heldFills] are held on; `null` without a motion scope.
   ChatWallpaperMotionController? _motion;
@@ -136,27 +141,32 @@ class _ChatWallpaperWarmUpState extends State<ChatWallpaperWarmUp> {
   }
 
   void _warm() {
-    _warmPatterns();
+    _warmImages();
     _warmKeyframes();
   }
 
-  /// Holds exactly the rasters [ChatWallpaperWarmUp.wallpapers] need now.
+  /// Holds exactly the rasters and pictures [ChatWallpaperWarmUp.wallpapers] need now.
   /// Diffing by provider keeps a raster that is still needed on its existing
   /// stream.
-  void _warmPatterns() {
-    final wanted = {
+  void _warmImages() {
+    final wanted = <ImageProvider>{
       for (final wallpaper in widget.wallpapers)
-        if (wallpaper case ChatWallpaper$Patterned(:final pattern))
-          ?ChatWallpaperPatterns.imageOf(context, pattern.slug),
+        ?switch (wallpaper) {
+          ChatWallpaper$Patterned(:final pattern) =>
+            ChatWallpaperPatterns.imageOf(context, pattern.slug),
+          ChatWallpaper$Picture(:final id) => ChatWallpaperPictures.pictureOf(
+            context,
+            id,
+          ),
+          ChatWallpaper$ColorFill() => null,
+        },
     };
     for (final image
-        in _patterns.keys.where((image) => !wanted.contains(image)).toList()) {
-      _patterns.remove(image)?.removeListener(_listener);
+        in _images.keys.where((image) => !wanted.contains(image)).toList()) {
+      _images.remove(image)?.removeListener(_listener);
     }
-    for (final image in wanted.where(
-      (image) => !_patterns.containsKey(image),
-    )) {
-      _patterns[image] = image.resolve(ImageConfiguration.empty)
+    for (final image in wanted.where((image) => !_images.containsKey(image))) {
+      _images[image] = image.resolve(ImageConfiguration.empty)
         ..addListener(_listener);
     }
   }
@@ -192,16 +202,16 @@ class _ChatWallpaperWarmUpState extends State<ChatWallpaperWarmUp> {
   }
 
   /// Each delivery hands this listener its own handle on the image; the
-  /// stream's completer keeps the raster itself, so the handle is disposed
+  /// stream's completer keeps the image itself, so the handle is disposed
   /// straight away.
-  void _onPattern(ImageInfo pattern, bool synchronousCall) => pattern.dispose();
+  void _onImage(ImageInfo image, bool synchronousCall) => image.dispose();
 
   @override
   void dispose() {
-    for (final stream in _patterns.values) {
+    for (final stream in _images.values) {
       stream.removeListener(_listener);
     }
-    _patterns.clear();
+    _images.clear();
     _releaseKeyframes();
     super.dispose();
   }

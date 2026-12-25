@@ -1,3 +1,6 @@
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
+import 'package:chat_scroll_view_example/src/common/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
 /// What the app shows when it could not start: that it could not, and why,
@@ -14,13 +17,10 @@ class AppError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: Colors.blue,
-        brightness: Brightness.dark,
-      ),
-    ),
+    theme: AppTheme.material(AppTheme.palette),
     home: Builder(
       builder: (context) {
         final textTheme = Theme.of(context).textTheme;
@@ -35,7 +35,7 @@ class AppError extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     Text(
-                      'The app could not start',
+                      context.l10n.appStartFailed,
                       style: textTheme.titleLarge,
                       textAlign: TextAlign.center,
                     ),

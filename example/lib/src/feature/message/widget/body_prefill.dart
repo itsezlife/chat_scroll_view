@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_markdown_theme.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
@@ -27,6 +27,7 @@ class BodyPrefill extends StatefulWidget {
     required this.controller,
     required this.dataSource,
     required this.selection,
+    required this.isOutgoing,
     required this.child,
     this.embedResolver,
     super.key,
@@ -43,6 +44,10 @@ class BodyPrefill extends StatefulWidget {
 
   /// The selection the bodies register with.
   final ChatSelectionController selection;
+
+  /// Whether a message is the user's own: its bubble has another theme and
+  /// width.
+  final bool Function(IChatMessage message) isOutgoing;
 
   /// The bodies' inline embed resolver.
   final InlineEmbedResolver? embedResolver;
@@ -123,18 +128,18 @@ class _BodyPrefillState extends State<BodyPrefill> {
         return;
       }
       final message = widget.dataSource.getMessage(id);
-      if (message case UserChatMessage(
+      if (message case ChatMessage$User(
         :final markdownBody?,
         emojiOnly: null,
       ) when !widget.cache.holds(markdownBody)) {
-        final outgoing = isDemoOutgoing(message.sender);
+        final outgoing = widget.isOutgoing(message);
         final done = widget.cache.prepare(
           markdownBody,
           theme: ChatMarkdownBody.resolvedTheme(
             context,
             controller: widget.selection,
             messageId: id,
-            theme: demoBubbleMarkdownTheme(context, outgoing: outgoing),
+            theme: MessageMarkdownTheme.bubbleOf(context, outgoing: outgoing),
           ),
           maxWidth: widths[outgoing] ??= _bodyWidth(
             box.size.width,

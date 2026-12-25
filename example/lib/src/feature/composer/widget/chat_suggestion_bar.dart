@@ -1,5 +1,5 @@
 import 'package:chat_composer/chat_composer.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/data/chat_directory.dart';
+import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart' hide RichText;
@@ -8,30 +8,21 @@ import 'package:flutter/widgets.dart' hide RichText;
 typedef ChatSuggestionPick =
     void Function(ComposerInputQuery query, RichText replacement);
 
-/// The demo's panel for the `@` and `#` queries: a row of chips in the
-/// composer's header strip.
+/// The panel for the composer's `@` and `#` queries: a row of chips in its
+/// header strip.
 abstract final class ChatSuggestions {
-  /// The header for [query], or null when no panel is due: no query, a kind
-  /// this host did not register, or nothing that matches.
+  /// The header for [query] with what [mentions] suggest for it, or null
+  /// when no panel is due: no query, or nothing that matches.
   ///
   /// The panel is transient, so it takes the strip over a link preview or an
   /// edit while the token is open; they come back when it closes.
   static ComposerHeader? header(
     ComposerInputQuery? query, {
+    required MentionDirectory mentions,
     required ChatSuggestionPick onPick,
   }) {
     if (query == null) return null;
-    final chips = switch (query.kind.id) {
-      ChatDirectory.usernameQuery => [
-        for (final user in ChatDirectory.matchUsers(query.text))
-          (label: user.mentionText, replacement: ChatDirectory.mention(user)),
-      ],
-      ChatDirectory.hashtagQuery => [
-        for (final tag in ChatDirectory.matchTags(query.text))
-          (label: '#$tag', replacement: ChatDirectory.hashtag(tag)),
-      ],
-      _ => const <({String label, RichText replacement})>[],
-    };
+    final chips = mentions.suggestionsOf(query.kind.id, query.text);
     if (chips.isEmpty) return null;
     return ComposerHeader.suggestion(
       builder: (context) => _ChipRow(
@@ -71,8 +62,10 @@ class _ChipRow extends StatelessWidget {
         final chip = chips[index];
         // A tap that is not a focus change: the field keeps its caret, and
         // the keyboard stays up under the pick.
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        return ChromeInk(
+          color: tokens.replyName.withAlpha(0x24),
+          hoverColor: tokens.replyName.withAlpha(0x12),
+          borderRadius: BorderRadius.circular(6),
           onTap: chip.onTap,
           child: Center(
             child: Text(

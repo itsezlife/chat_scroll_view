@@ -7,8 +7,8 @@
 library;
 
 import 'package:chat_capabilities/chat_capabilities.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_reaction_set.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
+import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/testing.dart' show expectChromeText;
 import 'package:content_model/content_model.dart';
@@ -18,7 +18,7 @@ import 'package:panel_catalog/panel_catalog.dart';
 
 import '../../../support/reaction_chat_rig.dart';
 
-final List<Reaction> _set = const DemoReactionSet().order;
+final List<Reaction> _set = const AppReactionSet().order;
 const _custom = ReactionChatRig.custom;
 
 void main() {
@@ -324,7 +324,7 @@ void main() {
         final rig = await ReactionChatRig.open(tester, reactions: [_set[4]]);
         rig.server
           ..reactionRefusal = slug
-          ..script(ReactionChatRig.chatId, DemoServerScript.rejectReaction);
+          ..script(ReactionChatRig.chatId, ChatServerScript.rejectReaction);
         await rig.openMenu();
         rig.cut.value = true;
         await tester.tap(rig.slot(_set.first));

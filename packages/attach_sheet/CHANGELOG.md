@@ -6,6 +6,479 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (the floating Gallery header on iOS)
+
+- `AttachFloatingHeader` over the iOS Gallery: close (back from the
+  preview), the album's name in the middle, the count of the selection and
+  the menu, the grid fading out under them. Its values and its state table
+  are `AttachFloatingHeaderStyle`; `AttachSelectionHeaderStyle.ios` carries
+  it in the new `floating`. The preview opens from the count and cross-fades.
+- The overflow menu starts with "Show preview" from two picks, has an icon on
+  every row and a gap between groups; the send menu has icons too.
+- `AttachGalleryStyle` (`AttachSheetPolicy.galleryStyle`): the banners, the
+  states, the cell placeholder and the camera icon of the Gallery per platform.
+  iOS shows a camera button under the access one and a settings button when
+  the access is restricted; Android shows a denied camera as one row over the
+  grid; the live camera cell has its icon.
+- `AttachSheetFloat` (`AttachSheetPolicy.floatFor`): the iOS sheet at rest
+  stands off the sides with round bottom corners.
+
+### Changed (metrics and motion)
+
+- Send is a capsule inside the caption field: 52 x 38 with the count at its
+  corner on Android, 40 x 34 without a count on iOS. The iOS caption is a 40
+  high field that fades in where it stands; the Android one grows to 4 lines.
+- Android: corners 24; the header fades over 380 ms (ease out quint); the
+  pinned bar is 48 in a phone's landscape and 58 on a tablet.
+- iOS: the sheet rests and expands 10 under the status bar; the card is 620
+  high; the tab bar is 20 from the sides, full width with two tabs, with
+  larger icons and smaller labels, and leaves shrinking toward the start.
+- The album list: the count 6 after the name and a little lower; the picture
+  icon for an album without a cover.
+- **Breaking:** `AttachPanelStyle.sendButtonSize` is `send`
+  (`AttachSendButtonStyle`), `overflow` and `AttachSendController.overflow`
+  are lists of groups, `AttachCaptionBar.fieldStartInset` is
+  `AttachPanelStyle.captionStartInset`.
+- **Breaking:** `AttachSheetPolicy.pinnedBarHeight` takes the size (it left
+  `AttachSelectionHeaderStyle`), `expandedTop` the size and the padding, and
+  `topBleed`, `pinnedWithin` and `pinSnapZone` the size.
+- A header that is always there (`headerFade` null) floats with no fill of
+  its own: a page's `headerItems` draw theirs.
+
+### Fixed (every state of the gallery)
+
+- Every state without a grid, on the Gallery page and on the Files page's
+  gallery level, scrolls with the sheet and stands in what the sheet shows,
+  clear of the pinned header and the bar: the access being asked for and the
+  albums being read (a spinner), a failed read (its own words and a retry; it
+  used to spin for ever), media not allowed, no access, an empty album.
+  `AttachDeniedPage` does the same.
+- The banners over the grid (some items allowed, the camera denied) are drawn
+  with the chrome's type, colours and ink, scroll with the grid, and the
+  "Manage" menu is the sheet's own.
+- A burst of taps is one request on every button of a state or banner, on the
+  camera cell and on a picture of the selected-items preview. The camera
+  opens once, whichever way it is asked for.
+- A swipe over the grid past the cap reports the refusal once, not for every
+  cell; on iOS a double tap on a check is one tap.
+- On Android "Allow access" asks again after a first refusal, and leads to the
+  settings only once the system would not ask.
+- The camera cell shows the camera icon while there is no picture, or with the
+  camera denied. It was blank.
+- The album switcher leaves the pinned bar with the access, and comes back
+  with it.
+- The overflow button is not there while its menu would be empty (iOS with
+  nothing selected).
+- The library grid takes all its colours and type from the chrome theme: its
+  dark defaults no longer show in a light sheet.
+- The album title and the count text press with the chrome's ink; the count
+  text only where a tap opens the preview.
+
+### Added (state pictures)
+
+- `GalleryStatePicture`: `GalleryPage.create(statePicture:)` and
+  `FilesPage.create(galleryPicture:)` put the host's picture over a state's
+  words; null keeps the package's glyph.
+
+### Changed
+
+- **Breaking:** `AttachFileSkin.gridTokensOf` is gone; both pages take the
+  grid's tokens from one internal skin. `AttachFileSkin.press` takes mpx's
+  renamed `MpxPress`.
+
+### Fixed (the Gallery page's states)
+
+- The Files page's gallery level shows the same states as the Gallery page
+  (denied, restricted, an empty album): they scroll with the sheet, stand
+  where it shows them and press with the chrome's ink. Before, the library
+  picker's own stood in the middle of the level's full height, under the bar.
+- Media the host does not allow says so in the same way.
+- A burst of taps on a state's button, the access button or the camera's, is
+  one tap, also where the request is answered before the settings or the
+  camera come up. The Gallery page opens one camera at a time.
+- An empty album is the Gallery page's own state too, drawn through the
+  library picker's `statusBuilder` like the no-access state: its text
+  stands centred in what the sheet at rest shows above the tab bar (not in
+  the middle of the page's full height), under a camera tile at the
+  top-start corner where the grid's camera cell stands, which opens the
+  camera. It scrolls on the sheet's controller, so a drag on it raises,
+  lowers or closes the sheet, and text taller than the room scrolls up
+  clear of the bar.
+- Every icon is a chrome icon: the confirm box's more button, check rows,
+  item pills (spoiler, delete) and item kinds, the send button, the
+  overflow button, the selection header's chevrons and the pinned bar's
+  back arrow. The no-access state's camera button and tile show the camera
+  icon.
+- The Gallery page draws its own state while the device library cannot be
+  read (denied: title, text, the access button and the camera button;
+  restricted: the text), in place of the library picker's centred one. The
+  content stands at the page's top, where the sheet at rest shows it, not
+  in the middle of the page's full height (under the tab bar); it scrolls
+  on the page's controller with the bar's height as bottom room, so a drag
+  on it raises, lowers or closes the sheet and content taller than the
+  sheet shows (a short screen, large text) scrolls up clear of the bar. The
+  buttons are 44 high pills of one width (the widest label's, 40 at either
+  side), the access button filled; on iOS the access button opens the
+  settings and the camera is a tile at the top-start corner. A burst of
+  taps on the access button asks once while the request is open.
+- Every tappable of the sheet's own presses with the chrome's ink: the send
+  button and its count, the overflow button, the pinned bar's close, and
+  the confirm box's buttons, check rows and item pills.
+
+### Fixed (the confirm box)
+
+- `ConfirmBox.show` opens nothing when every file was refused. Before, an
+  empty box came up with a send button.
+
+### Fixed (the wide-screen card)
+
+- The card shows the page's header and, at its bottom edge, the tab bar, the
+  page's bottom slot and the attach panel. Before, it drew the page alone: no
+  way to another page, and nothing to send a selection with. What stands at the
+  bottom rises over a keyboard by the part of it that covers the card.
+
+### Changed (the Files page's refusals and look)
+
+- `AttachFileSelection` says each refusal as `FileRefusal.host` of its
+  `AttachRefusal`, and `attachRefusalOf` reads it back unchanged. `picks` names
+  the files and the library items picked through it; `orderOf` answers for
+  every pick.
+- A picked file that does not open is refused first, as
+  `AttachRefusal.unreadable`. `FilesPage.create(opens:)` and
+  `AttachFileSelection(opens:)` replace the check (a test over files that are
+  nowhere on the disk).
+- `AttachFileSkin.of`, `tokensOf` and `labelsOf` take the browser's `style`
+  in place of its `policy`; `AttachSheetPolicy.fileBrowserStyle` is new.
+- Files picked from elsewhere are listed at the root, and a search that did
+  not run says so.
+
+### Added (the Files page's refusals and look)
+
+- `FilesPage.create(noticePicture:)`: the host's picture over the page's own
+  words in an empty state.
+
+### Changed (the Files page is a file browser)
+
+- `FilesPage.create` hosts `mpx_ui`'s file browser and requires a `source`
+  (`FileSource`); `recent` is now `recents`, a list of `RecentFiles` asked in
+  order. New and optional: `search`, `actions`, `thumbnailOf`, `notice`,
+  `onOpenSettings`. `RecentFilesSource` is removed.
+- A photo or video of the gallery root joins as a file and no longer turns the
+  whole send into files. Where the platform sends a tapped file at once, and
+  in an open for one item, the page selects it and sends.
+- `AttachInteraction.filesUnavailable` (a folder or the system file picker
+  did not open): a host's exhaustive `switch` gains a case.
+
+### Added (the Files page is a file browser)
+
+- `AttachFileSelection`, `AttachFileSkin`, `AttachSheetPolicy.fileBrowser`.
+- `AttachPageScope.headerLeads`: the page's header items bring their own back
+  button, so the pinned bar draws no close button. Code that implements
+  `AttachPageScope` gains a setter.
+- `AttachMenu.show(byHold:)`: the long-press feedback for a menu a held press
+  opened.
+
+### Changed (the confirm box's file rows)
+
+- A file in the confirm box is drawn on mpx's `FileRow`: a badge in the
+  colour of its extension (or the host's picture, for media sent as a
+  document), the name cut in the middle and clear of the remove control, and
+  the size under it. Before, it was a grey tile with an icon and the name
+  alone, cut at its end. `ConfirmBoxSlots.thumbnail` is no longer asked
+  for a document's or an audio file's picture.
+- Its colours are the attach tokens' (`AttachTokens.files`), the Files page's
+  own.
+- `ConfirmBoxRowStyle` has `height`, `badge` and the row's measures from them
+  (`file`), in place of the two layouts, the disc and the name and size styles
+  (`ConfirmBoxRowLayout` is gone). A larger text scale grows the row; its
+  buttons stand in the middle of it.
+
+### Added (what a page places at the sheet's bottom)
+
+- `AttachPageScope.bottomSlot`: the page's widget over the soft keyboard (or
+  the safe area) and above the attach panel, which it rises with as the
+  first item is selected. `AttachPageScope.tabBarHidden`: the tab bar away
+  while the page is shown, on its hide motion. Both are the page's own, so a
+  page can put a search field at the bottom without touching the others.
+  Code that implements `AttachPageScope` gains two setters.
+- `AttachPanelReveal.slot`: what stands above the panel's place.
+
+### Added (a library item of kind file)
+
+- A library photo or video picked to go as a file (`AttachItem.asFile`) is
+  prepared from its original as it is, whatever the send options say, beside
+  media prepared as media.
+- The download of such an original from the cloud is its progress:
+  the handle of `AttachPreparation.startSource` tells it, `prepareInput` takes
+  an `onProgress`,
+  `prepareAll` counts it into the share done, and `AttachMediaPreparation`
+  tells it on the publish job's handle. Before, the item stood at nothing
+  until it was whole.
+
+### Fixed
+
+- `AttachEditor` without a `textLook` starts a text as the platform's policy
+  has it, smaller on desktops. It gave every platform the phone's size.
+
+- While a box prepares a send no drop cards come over it, and files that arrive
+  then, dropped, promised, pasted or picked, are told to
+  `ConfirmBoxController.onDropRefused` (`DropRefusal.notHere`). They were lost
+  without a word.
+
+- A box that is given up while it prepares a send ends once: the preparation
+  that ended while the box was leaving closed the page under it.
+
+### Added (a box of the host's own)
+
+- `ConfirmBoxStyle.shortcuts` (`ConfirmBoxShortcut`, with `EditKeys` of
+  `mpx_editor`): the keys of the box, as `EditPolicy.shortcuts` are the
+  editor's. On a Mac Cmd+O adds, no longer Ctrl+O; elsewhere the other way
+  round.
+- `ConfirmBoxController.onOutcome` and `cancel`: the controller remembers the
+  options, prepares the items and ends the box, so a host's own box only
+  listens.
+- `ConfirmBoxAlbum` is exported, with `ConfirmBoxAlbumDrag`: the clock, the
+  scrolling at the edge of the list and the drop into the selection.
+- Breaking: `DropTargetsPolicy.copyWith(opensAfter:)` takes a getter, so that
+  `() => null` clears it.
+- Breaking: the full constructor of `ConfirmBoxStyle` takes `shortcuts`, that of
+  `ConfirmBoxGroupStyle` `heldCursor`, that of `ConfirmBoxColors` `selection`.
+
+### Changed (the parts of the box)
+
+- `AttachSheetPolicy.macOS`, which `forPlatform` picks there: the closed hand on a
+  held picture is its `ConfirmBoxGroupStyle.heldCursor`. A host that extends
+  `AttachSheetPolicy$Desktop` for macOS too extends `AttachSheetPolicy$MacOS` to
+  keep it.
+- The box is a box of a `ChromeBoxLayer`.
+- A finger that lands beside a button over a picture sees the button's press.
+- The icons are the chrome's (`ChromeIconId.image`, `video`, `music`, `file`,
+  `timer`, `spoiler`, `delete`), so a host's registry changes them.
+- The room beside a file's name follows the buttons there are: the box of an
+  edited message has one.
+- The web's options menu opens at its button, not at the corner of the window.
+
+### Changed (what the send box knows, and its numbers)
+
+- `ConfirmBoxController.readFacts` reads the size of a picture and the size and
+  length of a video that was dropped or pasted; `AttachFactsReader` does it for
+  files. The box waits for it for at most `ConfirmBoxStyle.wait` before it comes
+  in, so no picture changes its place as the box opens.
+- A photo smaller than the box is shown as large as it is; a video or a GIF is
+  still enlarged (`ConfirmBoxSingleStyle.fit`, `minWidth`).
+- The list scrolls while a picture is held near its edge
+  (`ConfirmBoxGroupStyle.scrollEdge`, `scrollSpeed`), and a held picture stays in
+  the hand when the wheel scrolls.
+- The scrollbar has a track (`ConfirmBoxColors.track`, `trackHover`). Lighter
+  plates on pictures and a lighter shadow; 13 for what is typed; corners of 4 on
+  the buttons.
+- The caption's caret and selection have the accent, not the app theme's colour.
+- Breaking: the full constructors of `ConfirmBoxStyle`, `ConfirmBoxSingleStyle`,
+  `ConfirmBoxGroupStyle` and `ConfirmBoxColors` take the new values.
+- Breaking: `ConfirmBoxDialogStyle.text` is `name` and `caption`.
+
+### Changed (the editor's form)
+
+- Breaking: `AttachEditor.skin` is nullable. Without one the editor opens in the
+  platform's own form: a window with floating bars on desktops, the phone's or
+  the web's form elsewhere. A host's skin starts from
+  `EditorLook.forEnvironment` to keep it.
+
+### Changed (the album in the send box)
+
+- A picture of a group is dragged both ways: all shrink, their buttons fade, the
+  two beside the gap go apart, and the drop settles into its place. It can be
+  caught again on its way. A finger holds it first.
+- Pictures and the box's height settle as a ratio gets known.
+- Pictures show play, their length, GIF, HD, the chosen quality, the timer and a
+  spoiler's blur; `ConfirmBoxSlots.spoiler` lays particles over it.
+- The words of the footer are cut only where they do not fit in the row.
+- `ConfirmBoxStyle.group`, `badges` and `spoiler` hold the values.
+- Breaking: `ConfirmBoxStyle.reorders`, `AttachSheetPolicy.boxReorder` and
+  `ConfirmBoxReorder` are `ConfirmBoxStyle.group` (`ConfirmBoxGroupStyle`).
+- Breaking: `ConfirmBoxGroup.nearest` is gone.
+
+### Changed (the desktop's box of an edited message)
+
+- With `isReplacing` the desktop's box says Save and has no title, no Add, no
+  delete and no send menu; `ConfirmBoxStyle.edit` (required;
+  `ConfirmBoxEditStyle`) holds its values, null keeps the titled box, as on
+  the web.
+- `ConfirmBoxController.saveDenial` is asked at Save: its words show under the
+  caption (`error`) and the box stays open.
+- One file dropped, pasted or picked takes the item's place under the same
+  spoiler; several take none. Ctrl/Cmd+E opens the editor, Ctrl/Cmd+O the
+  item's menu.
+- `ConfirmBoxController.submit` is the button that ends the box, as a value.
+
+### Changed (the send box on the desktop)
+
+- Files dropped on the open box and media pasted into its caption are added to
+  it (`ConfirmBoxController.dropSource`, `onDropRefused`,
+  `AttachSheetHost.captionClipboard`, `filesOfPasted`).
+- The footer is a line field with Add, Cancel and Send. `footer:
+  ConfirmBoxFooter.island` brings the island back; the web keeps it.
+- A photo or video on its own keeps its ratio. A file shows its size and own
+  caption; a click on its name renames it.
+- An item has a menu (its button or a right click): replace, edit, rename,
+  caption, spoiler, timer, delete, and a host's own entries. A click on a photo
+  or video edits it.
+- The dots at the top and a right click on Send open the send menu.
+- The title counts photos only when all are photos; else it counts files.
+- `AttachSheetHost.createCaptionPopup` gives the caption an emoji panel.
+- `hintStore` counts how often the editor was opened: the hint that a photo can
+  be edited goes after a few times.
+
+### Changed (the style of the box)
+
+- `ConfirmBoxStyle` holds every size, colour, text style and motion of the box,
+  in parts (`ConfirmBoxHeaderStyle`, `ConfirmBoxRowStyle`,
+  `ConfirmBoxFieldStyle` and others), each with `copyWith` and a `$Desktop`
+  preset.
+- Breaking: its `singleMediaMaxHeight` is `single.maxHeight`; `fileRowHeight`
+  and `fileThumb` are `row.height` and `row.badge`.
+- Breaking: `ConfirmBox.show` takes `slots: ConfirmBoxSlots(...)` in place of
+  `groupPreview` and `thumbnail`. `groupLayout` gives the places of a group's
+  pictures; the box draws them.
+- `AttachMenuEntry.checked` puts a tick on an entry.
+
+### Fixed (drops)
+
+- `AttachDropOverlay` lays its cards over its child, not over all the room the
+  child was offered.
+
+### Changed (the drop cards)
+
+- `AttachDropOverlay` shows the cards that fit what is dragged: two for photos
+  and videos, one for a file, mixed files or a folder, none for a link or a
+  file over the limit. They fade in and out from where they are, and hide at
+  once on a drop. Where the words of one do not fit, all cards' words shrink
+  alike.
+- `DropZonePolicy` picks the cards, `DropZoneStyle` their look and motion,
+  `cardBuilder` replaces a card. `AttachSheetPolicy` has the presets:
+  `dropZones`, `boxDropZones`, `dropZoneStyle`.
+- Breaking: `boxOpen` is gone (give `policy.boxDropZones(...)` as `zones`), and
+  `onDrop` gets the `DropZone`, whose `meaning.asFiles` is the former `asFiles`.
+- A picture without a file and a file its source writes only after the drop get
+  cards of their kind.
+- `AttachDropOverlay.onRefused` hears of every refusal: files let go where no
+  card takes them, too large ones and things that do not go together too. A
+  link is still refused by the pointer alone.
+
+### Added (files dragged over a chat list)
+
+- `AttachDropTargets`: the place under a drag is lit, opens when the drag rests
+  on it, and takes the files let go on it. `DropTargetsPolicy`
+  (`AttachSheetPolicy.dropTargets`) says whether and after how long;
+  `DropTargetsSession` is the same without widgets.
+
+### Fixed (edited videos)
+
+- The size of an edited video is held to the limit with the margin of the
+  policy its editor had, not always the phone's.
+- A muted video names no cover: it goes as an animation.
+
+### Fixed (the confirm box)
+
+- A file put in the place of an item is held against the size limit as it is
+  sent.
+- Under a finger an item's buttons take the touches around them.
+
+### Changed (a kept draft)
+
+- A draft that could not be read is left alone: the open neither writes over it
+  nor drops it.
+- `AttachDraftSession.read` asks `remake` for a photo whose file is gone
+  (`AttachSentEdits.makeOf`) and gives the items whose edit stays lost to
+  `onEditsLost`. With `AttachEditor.lostEdits` the sheet and the box tell it,
+  as `AttachInteraction.editsLost` (breaking for a host that switches over the
+  interactions).
+
+### Added (a photo with something moving)
+
+- A photo with an animated sticker or emoji over it goes as a short video
+  without sound: an animation in the limits, the albums and the confirm box.
+  It is made from the edit's own files, so its original may be gone.
+  `AttachEditResults.isMadeAsVideo` tells which items a publish job makes into
+  a video.
+- Without `AttachVideoEditing`, or where the selection takes no animations,
+  what moves stands still in the photo.
+  `AttachInteraction.motionLost` says so for the confirm box's editor
+  (breaking for a host that switches over the interactions).
+- `AttachEditor.onDisposed`: called once the editor is gone with its surfaces,
+  for what the host made for it.
+
+### Added (a lost edit)
+
+- `AttachSentEdits` keeps the edits of what is sent until it is uploaded, so an
+  edited photo whose rendered file is gone is made again from its recipe and
+  its original: give its `make` to `AttachPreparation` as `remakeEdited`. Where
+  it cannot be made it answers `lost`; ask for another photo only then, and say
+  that the edit is gone.
+
+### Added (the confirm box's pictures and titles)
+
+- The confirm box draws the picture of what was picked, photos, GIFs and
+  videos, sent as media or as files: give it an `IntakeItems` whose `route` is
+  in the asset pipeline's fetcher chain. Without one it shows an icon.
+- `ConfirmBoxController.isReplacing`: the title says what takes a sent item's
+  place.
+
+### Added (a chosen quality is shown)
+
+- `AttachVideoEditing.excerpts` shows a video in the quality the user chooses,
+  over the original while it plays; `AttachVideoFiles.route` finds its files.
+- `AttachWorkFiles.sweep` deletes the files an earlier run left in a work
+  folder, unless something names them.
+- The still of an edited video is the thumbnail of the prepared file.
+- `AttachEditor.onUnfinished` also tells of what was made in a tool still open
+  when its page went: say that the change was not kept.
+
+### Changed (a confirm box of one item)
+
+- `ConfirmBoxController.addFiles` takes the first file where the limits allow
+  one item, and takes a picture as a file where they allow no media.
+- `ConfirmBox.show(onGone:)` tells when the box is off the screen: dispose its
+  controller there. Disposed with the outcome, it could be drawn once more.
+
+### Added (video editor)
+
+- Videos are edited where they are picked too: an `AttachEditor` with
+  `AttachVideoEditing` (the viewer's players and a probe) takes videos of the
+  library, of the camera and of the confirm box (`AttachVideoFiles`).
+- `AttachPreparation` prepares an edited video from its source with its edits,
+  after a retry and a restart too, and fails it when they cannot be applied:
+  it is never sent as it was picked. `AttachPreparation.started` and
+  `startSource` tell the progress and take a cancel, and so does
+  `AttachMediaPreparation`; edited videos are prepared there one at a time,
+  beside the photos.
+- The confirm box leaves edited videos to the publish jobs
+  (`prepareAll(leavesEditedVideos: true)`): a host prepares the items that are
+  not among `AttachOutcome$Send.prepared`.
+- An edited item over the file size limit is refused at the send.
+- `AttachInteraction.editNotFinished` (a new case for exhaustive switches).
+
+### Changed
+
+- A chat's rights are read by what an item is sent as: a video muted in the
+  editor is an animation.
+
+### Added (photo editor)
+
+- Photos are edited where they are picked: in the Gallery's viewer, the
+  camera's viewer and the confirm box, through the `AttachEditor` a host
+  passes to `AttachSheet.show` or `ConfirmBoxController`. The grid, the
+  selected preview, the viewer and the box show the edited photo, and the
+  edited photo is what is sent.
+- Send and close wait for an edit still being finished; a send whose edit
+  failed does not go.
+- `AttachEditFiles`, `AttachDraftSession`, `AttachEditResults`,
+  `AttachEditOp`; `AttachPreparation.withPreparer(edits:)` and
+  `AttachPreparation.fileNameOf`.
+- `AttachInteraction.editNotOpened` (a new case for exhaustive switches).
+- The captures of a restored draft are listed ahead of the library.
+
+
 - A back with a menu over the sheet (the send menu, the overflow menu, the
   albums) closes the menu alone; it closed the sheet too.
 - The attach sheet's route opts out of the chrome sheet's default pull

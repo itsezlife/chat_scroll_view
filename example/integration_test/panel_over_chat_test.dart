@@ -1,9 +1,11 @@
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialize_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
@@ -100,7 +102,7 @@ void main() {
   });
 }
 
-/// The real [ChatDemoApp] on generated messages, started from clean storage.
+/// The real [App] on generated messages, started from clean storage.
 final class _ChatHarness {
   _ChatHarness._(this._tester, this._services);
 
@@ -115,6 +117,8 @@ final class _ChatHarness {
       // The platform's parts, everything in memory, and the process left as
       // the test binding set it up.
       environment: InitializationEnvironment(
+        // The build's defines, so a suite measures the arm it was built as.
+        config: AppConfig.fromEnvironment(),
         ownsProcess: false,
         cacheDirectory: null,
         glyphCache: () => (cache: null, artVersion: null),
@@ -124,9 +128,12 @@ final class _ChatHarness {
 
     await tester.pumpWidget(
       dependencies.inject(
-        ChatDemoApp(
-          chatDataSourceLoader: () async =>
-              GeneratedChatDataSource(messageCount: _messageCount),
+        App(
+          chats: ChatRepository$Lab(
+            dependencies.chat,
+            source: () async =>
+                GeneratedChatDataSource(messageCount: _messageCount),
+          ),
         ),
       ),
     );
@@ -134,7 +141,7 @@ final class _ChatHarness {
     // The chat resolves its open position asynchronously; measuring before
     // the first messages are on screen would time the load, not the panel.
     final deadline = DateTime.now().add(const Duration(seconds: 30));
-    while (find.byType(DemoMessageBubble).evaluate().isEmpty) {
+    while (find.byType(MessageBubble).evaluate().isEmpty) {
       if (DateTime.now().isAfter(deadline)) {
         fail('chat screen showed no message within 30 s');
       }

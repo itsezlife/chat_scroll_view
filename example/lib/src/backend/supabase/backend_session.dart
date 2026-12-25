@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_client.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_sync_dto.dart';
 import 'package:content_model/content_model.dart'
     show KeyValueStore, StoredValue;
@@ -19,15 +20,15 @@ import 'package:content_model/content_model.dart'
 /// Single flight: callers during a join share it; a failed join is asked
 /// again by the next caller.
 final class BackendSession {
-  /// The session of [transport], its user kept in [store].
+  /// The session of [client], its user kept in [store].
   BackendSession({
-    required BackendTransport transport,
+    required BackendClient client,
     required KeyValueStore store,
     this.asUser = 1,
-  }) : _transport = transport,
+  }) : _client = client,
        _store = store;
 
-  final BackendTransport _transport;
+  final BackendClient _client;
   final KeyValueStore _store;
 
   /// The seeded demo user a device joins as when it is free.
@@ -44,27 +45,27 @@ final class BackendSession {
   int? get knownUserId => _$userId;
 
   /// The device's demo user id: signs in and joins when it must. Throws
-  /// [BackendUnreachable] offline without a stored user, [BackendRefused]
-  /// when the backend will not join it.
+  /// [BackendFailure$Unreachable] offline without a stored user,
+  /// [BackendFailure$Refused] when the backend will not join it.
   Future<int> userId() {
-    if (_$userId case final id? when _transport.signedIn) {
+    if (_$userId case final id? when _client.signedIn) {
       return Future.value(id);
     }
     return _$joining ??= _join().whenComplete(() => _$joining = null);
   }
 
   Future<int> _join() async {
-    if (_transport.signedIn) {
+    if (_client.signedIn) {
       if (await _stored() case final id?) return _$userId = id;
     } else {
-      await _transport.signInAnonymously();
+      await _client.signInAnonymously();
     }
     final BackendJoinDto joined;
     try {
-      joined = await _joinAs({'p_as_user': asUser});
-    } on BackendRefused catch (refusal) {
+      joined = await _client.join(asUser: asUser);
+    } on BackendFailure$Refused catch (refusal) {
       if (refusal.slug != 'user_taken') rethrow;
-      return _keep(await _joinAs(const {}));
+      return _keep(await _client.join());
     }
     return _keep(joined);
   }
@@ -77,12 +78,6 @@ final class BackendSession {
     );
     return _$userId = joined.userId;
   }
-
-  Future<BackendJoinDto> _joinAs(Map<String, Object?> params) async =>
-      switch (await _transport.rpc('join_demo', params)) {
-        final Map<String, dynamic> json => BackendJoinDto.fromJson(json),
-        final other => throw FormatException('join_demo answered $other'),
-      };
 
   /// The user id a join stored, without asking the server; null before
   /// the first join.

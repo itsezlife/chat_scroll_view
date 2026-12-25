@@ -47,13 +47,15 @@ final class MessageQuickReaction {
 
   /// The quick reaction in this chat: the user's, or the first the chat
   /// offers; null where reactions are off.
-  Reaction? get reaction =>
-      _reactions.quickReaction(setting.reaction.value, setOrder: setOrder);
+  Reaction? get reaction => _reactions.quickReaction(
+    setting.reaction.value.value,
+    setOrder: setOrder,
+  );
 
   /// Whether a double press on the message at row [id] does anything now.
   bool isPossibleAt(int id) {
     if (_reactions.serverIdAt(id) == null || isBusy(id)) return false;
-    return switch (setting.action.value) {
+    return switch (setting.action.value.value) {
       DoublePressAction.nothing => false,
       DoublePressAction.reply => true,
       DoublePressAction.react => switch (reaction) {
@@ -89,7 +91,7 @@ final class MessageQuickReaction {
   /// The user pressed the message at row [id] twice.
   void pressTwice(int id) {
     if (!isPossibleAt(id)) return;
-    switch ((setting.action.value, reaction)) {
+    switch ((setting.action.value.value, reaction)) {
       case (DoublePressAction.reply, _):
         onReply(id);
       case (DoublePressAction.react, final reaction?):

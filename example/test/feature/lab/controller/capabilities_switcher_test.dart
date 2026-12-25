@@ -2,7 +2,7 @@
 /// burst of flips is one, and a flip reaches the composer and the picker as
 /// the backend's change would.
 ///
-/// **Seams:** [CapabilitiesSwitcher] over a [ChatCapabilitiesHost]; the
+/// **Seams:** [CapabilitiesSwitcher] over a [ChatCapabilitiesBinding]; the
 /// composer as [ComposerView] given the host's signal and feedback; the
 /// picker as an [AttachCapabilityGate] over the host's `attach`; the sheet as
 /// [CapabilitiesSwitcherSheet.show] pushes it.
@@ -13,8 +13,9 @@ import 'package:attach_sheet/attach_sheet.dart';
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_composer/chat_composer.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_chat_rights.dart';
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart';
@@ -26,11 +27,13 @@ import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/test_l10n.dart';
+
 final _start = DateTime(2026, 11, 27, 12);
 
 void main() {
   late BulletinController bulletins;
-  late ChatCapabilitiesHost host;
+  late ChatCapabilitiesBinding host;
   late DateTime now;
   late CapabilitiesSwitcher switcher;
 
@@ -38,11 +41,14 @@ void main() {
     RecordingDiagnostics.install();
     now = _start;
     bulletins = BulletinController();
-    host = ChatCapabilitiesHost.forRights(
-      DemoChatRights.member,
-      chatId: 'chat-1',
+    host = ChatCapabilitiesBinding(
+      initial: SeedChatRights.member.resolve(
+        now,
+        messageLength: AppConfig.defaultMessageLengthMax,
+      ),
+      chatId: const ChatId('chat-1'),
       bulletins: BulletinSurfaces()..register(bulletins),
-      strings: ChatDenialStrings.english,
+      strings: () => ChatDenialStrings.of(TestL10n.en),
       now: () => now,
     );
     switcher = CapabilitiesSwitcher(host, now: () => now);
@@ -145,7 +151,7 @@ void main() {
       home: ChromeThemeScope(
         palette: const ChromePalette.light(),
         child: ChromeStringsScope(
-          strings: demoChromeStrings,
+          strings: TestL10n.chrome,
           child: Scaffold(
             body: Align(
               alignment: Alignment.bottomCenter,
@@ -198,7 +204,10 @@ void main() {
 
       switcher.choose(WriteAccessChoice.readOnly);
       await tester.pump();
-      expect(find.text(ChatDenialStrings.english.readOnly), findsOneWidget);
+      expect(
+        find.text(ChatDenialStrings.of(TestL10n.en).readOnly),
+        findsOneWidget,
+      );
 
       later();
       switcher.choose(WriteAccessChoice.unlockable);
@@ -257,7 +266,7 @@ void main() {
       final gate = AttachCapabilityGate(host.attach, selection: selection);
       addTearDown(gate.dispose);
       expect(selection.limits.allows(AttachKind.photo), isTrue);
-      expect(selection.limits.fileSizeLimit, DemoChatRights.fileSizeLimit);
+      expect(selection.limits.fileSizeLimit, SeedChatRights.fileSizeLimit);
 
       switcher.toggle(CapabilityToggle.photo);
       expect(selection.limits.allows(AttachKind.photo), isFalse);

@@ -9,18 +9,21 @@ library;
 
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_selection_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_selection_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_media_saves.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:message_media/message_media.dart';
 import 'package:mpx_library/testing.dart';
 
+import '../../../support/chat_actions_fake.dart';
+import '../../../support/chat_actions_rig.dart';
 import '../../../support/selection_header.dart';
+import '../../../support/test_l10n.dart';
 
 MediaItem _file(String id) => MediaItem(
   id: MediaItemId(id),
@@ -36,44 +39,54 @@ final Finder save = find.byKey(
   ChatHeader.actionKey(ChatSelectionActions.saveId),
 );
 
+class _Source extends ChatDataSource {
+  _Source(Map<int, List<MediaItem>> media) {
+    upsertMessages(<IChatMessage>[
+      for (final MapEntry(key: id, value: items) in media.entries)
+        ChatMessage$User(
+          id: id,
+          sender: 'User',
+          createdAt: DateTime(2026),
+          updatedAt: DateTime(2026),
+          content: '',
+          media: items,
+        ),
+    ]);
+  }
+
+  @override
+  Future<List<IChatMessage>> fetchRange({
+    required int fromId,
+    required int toId,
+  }) async => const <IChatMessage>[];
+}
+
 void main() {
   final media = {
     2: [_file('2.0')],
     3: [_file('3.0'), _file('3.1')],
   };
 
-  late FakeMediaSaver saver;
-  late ChatProtection protection;
+  late _Source source;
+  late ChatActionsRig rig;
   late ChatSelectionController selection;
-  late ChatMediaSaves saves;
   late RecordingDiagnostics diagnostics;
 
   setUp(() {
     diagnostics = RecordingDiagnostics.install();
-    saver = FakeMediaSaver();
-    protection = const ChatProtection();
+    source = _Source(media);
+    addTearDown(source.dispose);
     selection = ChatSelectionController(chatId: 'chat-1');
     addTearDown(selection.dispose);
   });
 
   Future<void> pumpBar(WidgetTester tester, ChatSaveEntries entries) async {
-    saves = ChatMediaSaves(
-      saver: saver,
-      chatId: 'chat-1',
-      entries: entries,
-      mediaOf: (id) => media[id] ?? const [],
-      allowedOf: (id, item) => MediaItemAction.allowedItemActions(
-        item,
-        protection: protection,
-        messageProtected: false,
-      ),
-      reportDenied: (_) {},
-    );
-    addTearDown(saves.dispose);
+    rig = ChatActionsRig(source, selection: selection, entries: entries);
     final actions = ChatSelectionActions(
       selection: selection,
-      saveEntryOf: saves.selectionEntryOf,
-      onSave: (entry) => saves.saveSelection(selection.selectedIds, entry),
+      l10n: () => TestL10n.en,
+      actions: rig.actions,
+      onOutcome: rig.hear,
     );
     addTearDown(actions.dispose);
     await tester.pumpWidget(selectionHeader(actions));
@@ -93,10 +106,10 @@ void main() {
       await tester.tap(save);
       await tester.pump(const Duration(milliseconds: 40));
     }
-    final batch = saver.contentBatches.single;
+    final batch = rig.saver.contentBatches.single;
     expect(batch.requests, hasLength(3));
     expect(batch.destination, ChatSaveWiring.downloads);
-    expect(diagnostics.whereOp(ChatSaveOp.saveDropped), hasLength(4));
+    expect(selection.isSelectionMode, isFalse, reason: 'a save ends it');
     await tester.pump(ChatMediaSaves.guardWindow);
   });
 
@@ -104,9 +117,9 @@ void main() {
     await pumpBar(tester, ChatSaveEntries.android);
     expect(save, findsOneWidget);
 
-    protection = const ChatProtection(save: false);
-    // What the chat's protection host does on a change.
-    selection.reapplyCanCopy();
+    rig.rights.set(
+      const ChatCapabilities(protection: ChatProtection(save: false)),
+    );
     // It fades out, then the pill closes up over it.
     await tester.pumpAndSettle();
     expect(save, findsNothing);
@@ -121,11 +134,14 @@ void main() {
     var asked = 0;
     final actions = ChatSelectionActions(
       selection: selection,
-      saveEntryOf: (ids) {
-        asked++;
-        return ChatSaveEntries.android.selection;
-      },
-      onSave: (_) {},
+      l10n: () => TestL10n.en,
+      actions: ChatActions$Fake(
+        selectionSave: (_) {
+          asked++;
+          return ChatSaveEntries.android.selection;
+        },
+      ),
+      onOutcome: (_) {},
     );
     addTearDown(actions.dispose);
     await tester.pumpWidget(selectionHeader(actions));

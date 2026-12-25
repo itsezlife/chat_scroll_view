@@ -5,6 +5,7 @@ import 'dart:ui' show lerpDouble;
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/src/debug/attach_log.dart';
 import 'package:attach_sheet/src/debug/attach_send_op.dart';
+import 'package:attach_sheet/src/edit/attach_editor.dart';
 import 'package:attach_sheet/src/host/attach_sheet_host.dart';
 import 'package:attach_sheet/src/limits/attach_capabilities.dart';
 import 'package:attach_sheet/src/page/attach_page.dart';
@@ -101,7 +102,8 @@ class AttachSheet extends StatefulWidget {
   /// cancel returns the caption as it is then. [optionStore] remembers the
   /// send options per the selection's attach policy. [capabilities] are
   /// the chat's rights, applied over the selection's limits while the sheet
-  /// is up (`AttachCapabilities`).
+  /// is up (`AttachCapabilities`). [editor] edits photos in the pages'
+  /// viewers; the host disposes it once what was sent is journaled.
   static Future<AttachOutcome> show(
     BuildContext context, {
     required AttachSheetPolicy policy,
@@ -112,6 +114,7 @@ class AttachSheet extends StatefulWidget {
     RichText initialCaption = RichText.empty,
     SendOptionStore? optionStore,
     AttachCapabilities? capabilities,
+    AttachEditor? editor,
   }) async {
     final outcome = await Navigator.of(context).push(
       _attachSheetRoute(
@@ -124,6 +127,7 @@ class AttachSheet extends StatefulWidget {
           initialCaption: initialCaption,
           optionStore: optionStore,
           capabilities: capabilities,
+          editor: editor,
           onClosed: (outcome) => _closeRoute(context, outcome),
         ),
       ),
@@ -305,6 +309,7 @@ class _AttachSheetState extends State<AttachSheet>
   // The highest the edge goes: the expanded top less the policy's bleed.
   double _floorTop = 0;
   Rect? _card;
+  AttachSheetFloat? _float;
   // The keyboard the sheet answers to: a keyboard raised inside it (a
   // focused field), not the host's.
   double _keyboard = 0;
@@ -884,7 +889,7 @@ class _AttachSheetState extends State<AttachSheet>
     if (fade == null || !_opened || _closing) return;
     // Crossing the policy's line (or reaching the top without one) turns
     // the pinned bar on, and leaving it off, either way at once.
-    final within = _policy.pinnedWithin;
+    final within = _policy.pinnedWithin(_size);
     final pinnedNow = within == null
         ? isExpanded
         : _$top.value - _floorTop <= within + 0.5;
@@ -892,13 +897,9 @@ class _AttachSheetState extends State<AttachSheet>
     if (_headerTarget == target) return;
     _headerTarget = target;
     final spec = fade.withSpeed(_speed);
-    // The whole fade takes the spec's time; a part of it, its share.
-    final share = (target - _$header.value).abs();
-    _$header.animateTo(
-      target,
-      duration: spec.duration * share,
-      curve: spec.curve,
-    );
+    // The spec's time whatever is left of the way: a turned fade eases out
+    // as a whole one does.
+    _$header.animateTo(target, duration: spec.duration, curve: spec.curve);
   }
 
   double _headerTarget = 0;
@@ -934,11 +935,14 @@ class _AttachSheetState extends State<AttachSheet>
     _barStill = false;
     if (_$discardPending) return 0;
     _$sheetMoved = true;
-    final next = _$top.value + delta;
+    // The page's own pixels are as large as the sheet is drawn; the top
+    // moves by the finger's.
+    final scale = _floatAt(_$top.value)?.scale ?? 1;
+    final next = _$top.value + delta * scale;
     if (delta < 0) {
       final clamped = math.max(next, _expandedTop);
       _$top.value = clamped;
-      return next - clamped;
+      return (next - clamped) / scale;
     }
     _$top.value = next;
     final threshold = _policy.discardPanThreshold;
@@ -1071,7 +1075,7 @@ class _AttachSheetState extends State<AttachSheet>
   }
 
   Future<void> _snap() async {
-    final zone = _policy.pinSnapZone;
+    final zone = _policy.pinSnapZone(_size);
     final above = _$top.value - _expandedTop;
     // From the edge as the content puts it (a page header's growth over
     // the top counted), to the edge's highest.
@@ -1109,6 +1113,7 @@ class _AttachSheetState extends State<AttachSheet>
         widget.opening.anchor ??
         Rect.fromLTWH(_size.width / 2, _size.height, 0, 0);
     _card = _policy.cardFor(_size, padding, anchor: anchor);
+    _float = _policy.floatFor(_size, padding);
     final card = _card;
     if (card != null) {
       _collapsedTop = card.top;
@@ -1120,10 +1125,13 @@ class _AttachSheetState extends State<AttachSheet>
           ? Size(_size.width, _size.height - keyboard)
           : _size;
       _collapsedTop = _$restTop ?? _policy.collapsedTop(over, padding);
-      _floorTop = math.min(_policy.expandedTop(padding), _collapsedTop);
+      _floorTop = math.min(_policy.expandedTop(_size, padding), _collapsedTop);
       // Docked below the edge's highest by the bleed: the content starts
       // there, the edge bleeds up over the last of the way.
-      _expandedTop = math.min(_floorTop + _policy.topBleed, _collapsedTop);
+      _expandedTop = math.min(
+        _floorTop + _policy.topBleed(_size),
+        _collapsedTop,
+      );
       if (_policy.restRisesWithKeyboard) _followRest();
     }
     if (!_opened) {
@@ -1182,9 +1190,11 @@ class _AttachSheetState extends State<AttachSheet>
             final stack = Stack(
               children: [
                 Positioned.fill(child: _scrim(tokens)),
-                if (card != null)
-                  sampled([_cardLayer(card, tokens)])
-                else ...[
+                if (card != null) ...[
+                  sampled([_cardLayer(card, tokens)]),
+                  if (widget.bottomBar case final bar?)
+                    _cardBarLayer(card, bar),
+                ] else ...[
                   sampled([_bandLayer(tokens), _sheetLayer(tokens)]),
                   if (widget.bottomBar case final bar?) _barLayer(bar),
                 ],
@@ -1217,10 +1227,8 @@ class _AttachSheetState extends State<AttachSheet>
   }
 
   Widget _sheetLayer(AttachTokens tokens) {
-    final radius = _policy.cornerRadiusFor(_size);
     final grabber = _policy.grabber;
     final header = widget.header;
-    final squares = _policy.squaresCornersWhenPinned;
     final content = PrimaryScrollController(
       controller: _$scroll,
       child: Builder(builder: (context) => widget.builder(context, _$scroll)),
@@ -1235,10 +1243,8 @@ class _AttachSheetState extends State<AttachSheet>
               content,
               cover ?? _uncovered,
               extension ?? _uncovered,
-              radius: radius,
               grabber: grabber,
               header: header,
-              squares: squares,
             ),
           ),
     );
@@ -1249,10 +1255,8 @@ class _AttachSheetState extends State<AttachSheet>
     Widget content,
     ValueListenable<double> cover,
     ValueListenable<double> extension, {
-    required double radius,
     required AttachSheetGrabber? grabber,
     required Widget? header,
-    required bool squares,
   }) => AnimatedBuilder(
     animation: Listenable.merge([
       _$top,
@@ -1266,11 +1270,14 @@ class _AttachSheetState extends State<AttachSheet>
       final pinned = _$header.value;
       final (:contentTop, :top) = _edge(extension.value, pinned);
       final inset = contentTop - top;
+      // At rest the sheet may stand off the screen's edges.
+      final float = _floatAt(top);
+      final edge = top + (float?.topOffset ?? 0);
       final target = Rect.fromLTWH(
         0,
-        top,
+        edge,
         _size.width,
-        math.max(0, _size.height - top),
+        math.max(0, _size.height - edge),
       );
       final rect = _morphed(target);
       // The content is laid out once at the sheet's full height and the
@@ -1284,89 +1291,83 @@ class _AttachSheetState extends State<AttachSheet>
         0,
         _size.height - _expandedTop + (_shownTop - contentTop),
       );
-      final band = _bandAt(top, _$header.value);
-      final corner = _morphedRadius(
-        (squares ? radius * (1 - pinned) : radius) * band.radiusShare,
-      );
+      final corner = _cornerAt(pinned);
+      // The band above is one shape with the sheet: the round corners are
+      // the band's top's, not the sheet's own under it.
+      final lift = top - _bandAt(top, pinned);
       // Growing out of the button the sheet is round at every corner;
       // at rest only its top corners are.
       final radii = _morphing
           ? BorderRadius.circular(corner)
-          : BorderRadius.vertical(top: Radius.circular(corner));
+          : BorderRadius.vertical(
+              top: Radius.circular(corner),
+              bottom: Radius.circular(float?.bottomRadius ?? 0),
+            );
       return Positioned.fromRect(
         key: const ValueKey('attach-sheet'),
         rect: rect,
-        child: ClipRRect(
-          borderRadius: radii,
-          child: ColoredBox(
-            color: tokens.background,
-            child: Stack(
-              children: [
-                // The sheet starts below the status bar: its content
-                // takes no top inset. While it morphs the content keeps
-                // the sheet's size and fades in.
-                Positioned.fill(
-                  top: inset,
-                  bottom: -inset,
-                  child: Opacity(
-                    opacity: _contentOpacity,
-                    child: OverflowBox(
-                      alignment: Alignment.topCenter,
-                      minWidth: target.width,
-                      maxWidth: target.width,
-                      minHeight: contentHeight,
-                      maxHeight: contentHeight,
-                      child: _ContentInsets(
-                        barExtent: widget.bottomBar == null
-                            ? null
-                            : _$barExtent,
-                        barHoldsKeyboard: widget.bottomBarHoldsKeyboard,
-                        child: content!,
+        child: Transform.scale(
+          scale: float?.scale ?? 1,
+          child: ClipRRect(
+            borderRadius: radii,
+            clipper: _GrownClip(radii: radii, above: lift),
+            child: ColoredBox(
+              color: tokens.background,
+              child: Stack(
+                children: [
+                  // The sheet starts below the status bar: its content
+                  // takes no top inset. While it morphs the content keeps
+                  // the sheet's size and fades in.
+                  Positioned.fill(
+                    top: inset,
+                    bottom: -inset,
+                    child: Opacity(
+                      opacity: _contentOpacity,
+                      child: OverflowBox(
+                        alignment: Alignment.topCenter,
+                        minWidth: target.width,
+                        maxWidth: target.width,
+                        minHeight: contentHeight,
+                        maxHeight: contentHeight,
+                        child: _ContentInsets(
+                          barExtent: widget.bottomBar == null
+                              ? null
+                              : _$barExtent,
+                          barHoldsKeyboard: widget.bottomBarHoldsKeyboard,
+                          child: content!,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                if (grabber != null)
-                  Positioned(
-                    top: grabber.top,
-                    left: 0,
-                    right: 0,
-                    child: IgnorePointer(
-                      child: Center(
-                        child: Opacity(
-                          opacity:
-                              (grabber.fadesWithHeader ? 1 - pinned : 1) *
-                              (1 - cover.value).clamp(0.0, 1.0),
-                          child: Container(
-                            key: const ValueKey('attach-sheet-grabber'),
-                            width: grabber.size.width,
-                            height: grabber.size.height,
-                            decoration: BoxDecoration(
-                              color: tokens.grabber,
-                              borderRadius: BorderRadius.circular(
-                                grabber.size.height / 2,
+                  if (grabber != null)
+                    Positioned(
+                      top: grabber.top,
+                      left: 0,
+                      right: 0,
+                      child: IgnorePointer(
+                        child: Center(
+                          child: Opacity(
+                            opacity:
+                                (grabber.fadesWithHeader ? 1 - pinned : 1) *
+                                (1 - cover.value).clamp(0.0, 1.0),
+                            child: Container(
+                              key: const ValueKey('attach-sheet-grabber'),
+                              width: grabber.size.width,
+                              height: grabber.size.height,
+                              decoration: BoxDecoration(
+                                color: tokens.grabber,
+                                borderRadius: BorderRadius.circular(
+                                  grabber.size.height / 2,
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                if (header != null)
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    child: IgnorePointer(
-                      ignoring: _policy.headerFade != null && pinned == 0,
-                      child: Opacity(
-                        key: const ValueKey('attach-sheet-header'),
-                        opacity: _policy.headerFade == null ? 1 : pinned,
-                        child: ColoredBox(color: tokens.header, child: header),
-                      ),
-                    ),
-                  ),
-              ],
+                  if (header != null) _headerLayer(header, tokens),
+                ],
+              ),
             ),
           ),
         ),
@@ -1374,24 +1375,41 @@ class _AttachSheetState extends State<AttachSheet>
     },
   );
 
-  /// The background over the status bar band at a sheet top of [top], as
-  /// the pack sheet's frame draws it: within two status bars of the screen's
-  /// top the background grows up by the distance in, at most a status bar,
-  /// and the corners square twice as fast, so at its top the sheet meets the
-  /// screen's top edge square.
-  ({double top, double radiusShare}) _bandAt(double top, double pinned) {
-    final bar = _statusBar;
-    // Where the edge runs up with the pinned bar (a bleed), the status bar
-    // band fills with it too, on its time, not by the distance in.
-    if (!_morphing && _expandedTop > _floorTop) {
-      return (top: top - bar * pinned, radiusShare: 1);
-    }
-    if (_morphing || bar <= 0 || top >= 2 * bar) {
-      return (top: top, radiusShare: 1);
-    }
-    final diff = math.min(bar, 2 * bar - top);
-    return (top: top - diff, radiusShare: 1 - math.min(1, diff * 2 / bar));
+  /// The page's header over the content's top, on the sheet and the card
+  /// alike: always there, floating with no fill of its own, or faded in with
+  /// the pinned bar.
+  Widget _headerLayer(Widget header, AttachTokens tokens) {
+    final pinned = _$header.value;
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      child: IgnorePointer(
+        ignoring: _policy.headerFade != null && pinned == 0,
+        child: Opacity(
+          key: const ValueKey('attach-sheet-header'),
+          opacity: _policy.headerFade == null ? 1 : pinned,
+          child: _policy.headerFade == null
+              ? header
+              : ColoredBox(color: tokens.header, child: header),
+        ),
+      ),
+    );
   }
+
+  /// The radius of the top corners with the pinned bar's presence [pinned].
+  double _cornerAt(double pinned) {
+    final radius = _policy.cornerRadiusFor(_size);
+    return _morphedRadius(
+      _policy.squaresCornersWhenPinned ? radius * (1 - pinned) : radius,
+    );
+  }
+
+  /// The top of the background over the status bar band at a sheet top of
+  /// [top]: where the edge runs up with the pinned bar (a bleed), the band
+  /// fills with it, on its time; elsewhere the sheet stands under the band.
+  double _bandAt(double top, double pinned) =>
+      !_morphing && _expandedTop > _floorTop ? top - _statusBar * pinned : top;
 
   /// The content's top and the edge drawn, for a header's growth [grown]
   /// and the pinned bar's presence [pinned].
@@ -1413,6 +1431,17 @@ class _AttachSheetState extends State<AttachSheet>
     return (contentTop: contentTop, top: top);
   }
 
+  // How the sheet at [top] stands off the screen's edges; null for a sheet
+  // from side to side.
+  ({double scale, double topOffset, double bottomRadius})? _floatAt(
+    double top,
+  ) => _float?.at(
+    top: top,
+    expandedTop: _expandedTop,
+    collapsedTop: _collapsedTop,
+    width: _size.width,
+  );
+
   Widget _bandLayer(AttachTokens tokens) =>
       ValueListenableBuilder<ValueListenable<double>?>(
         valueListenable: _$extension,
@@ -1428,13 +1457,23 @@ class _AttachSheetState extends State<AttachSheet>
     builder: (context, _) {
       final top = _edge(extension.value, _$header.value).top;
       final band = _bandAt(top, _$header.value);
+      final corner = _cornerAt(_$header.value);
       return Positioned(
         key: const ValueKey('attach-sheet-band'),
         left: 0,
         right: 0,
-        top: band.top,
-        height: math.max(0, top - band.top),
-        child: IgnorePointer(child: ColoredBox(color: tokens.background)),
+        top: band,
+        height: math.max(0, top - band),
+        child: IgnorePointer(
+          // The sheet's round top is the band's while it is there.
+          child: ClipRRect(
+            clipper: _GrownClip(
+              radii: BorderRadius.vertical(top: Radius.circular(corner)),
+              below: corner,
+            ),
+            child: ColoredBox(color: tokens.background),
+          ),
+        ),
       );
     },
   );
@@ -1469,53 +1508,137 @@ class _AttachSheetState extends State<AttachSheet>
     ),
   );
 
+  /// How much of the raised keyboard is in the space under [card], and how
+  /// much stands over the card itself.
+  ({double under, double over}) _keyboardAt(Rect card) {
+    final inset = MediaQuery.viewInsetsOf(context).bottom;
+    final under = math.min(
+      inset,
+      math.max<double>(0, _size.height - card.bottom),
+    );
+    return (under: under, over: inset - under);
+  }
+
   Widget _cardLayer(Rect card, AttachTokens tokens) {
-    final radius = _policy.cornerRadius;
+    final keyboard = _keyboardAt(card);
     return AnimatedBuilder(
-      animation: Listenable.merge([_$top, _morphChannels]),
+      animation: Listenable.merge([_$top, _$header, _morphChannels]),
       child: PrimaryScrollController(
         controller: _$scroll,
-        child: Builder(builder: (context) => widget.builder(context, _$scroll)),
-      ),
-      builder: (context, content) {
-        // The card rises from the bottom edge on the sheet's motion; its
-        // contents fade with the distance left.
-        final travel = (_size.height - card.top).clamp(1, double.infinity);
-        final risen = (1 - (_shownTop - card.top) / travel).clamp(0.0, 1.0);
-        final rect = _morphed(card.shift(Offset(0, _shownTop - card.top)));
-        final corner = _morphedRadius(radius);
-        return Positioned.fromRect(
-          key: const ValueKey('attach-sheet-card'),
-          rect: rect,
-          child: Opacity(
-            opacity: _morphing ? 1 : risen,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(corner),
-                boxShadow: const [
-                  BoxShadow(color: Color(0x4D000000), blurRadius: 80),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(corner),
-                child: ColoredBox(
-                  color: tokens.background,
-                  child: Opacity(
-                    opacity: _contentOpacity,
-                    child: OverflowBox(
-                      minWidth: card.width,
-                      maxWidth: card.width,
-                      minHeight: card.height,
-                      maxHeight: card.height,
-                      child: content,
-                    ),
-                  ),
-                ),
-              ),
+        // The card floats clear of the screen's edges: nothing of theirs is
+        // the content's to keep off.
+        child: MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            padding: EdgeInsets.zero,
+            viewInsets: EdgeInsets.only(bottom: keyboard.over),
+          ),
+          child: _ContentInsets(
+            barExtent: widget.bottomBar == null ? null : _$barExtent,
+            barHoldsKeyboard: widget.bottomBarHoldsKeyboard,
+            barHidden: widget.bottomBarHoldsKeyboard ? keyboard.under : 0,
+            child: Builder(
+              builder: (context) => widget.builder(context, _$scroll),
             ),
           ),
-        );
-      },
+        ),
+      ),
+      builder: (context, content) => _onCard(
+        const ValueKey('attach-sheet-card'),
+        card,
+        surface: tokens.background,
+        child: Stack(
+          children: [
+            Positioned.fill(child: content!),
+            if (widget.header case final header?) _headerLayer(header, tokens),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The bottom bar at the card's bottom edge, over it as it is over the
+  /// sheet: outside the glass source, moving and fading with the card.
+  ///
+  /// A raised keyboard lifts it by what stands over the card. A bar that
+  /// holds the keyboard's place holds the whole of it, so it sinks by the part
+  /// under the card instead.
+  Widget _cardBarLayer(Rect card, Widget bar) {
+    final keyboard = _keyboardAt(card);
+    final holds = widget.bottomBarHoldsKeyboard;
+    final media = MediaQuery.of(context);
+    return AnimatedBuilder(
+      animation: Listenable.merge([_$top, _morphChannels]),
+      child: MediaQuery(
+        data: media.copyWith(
+          size: card.size,
+          padding: EdgeInsets.zero,
+          viewInsets: EdgeInsets.only(
+            bottom: holds ? media.viewInsets.bottom : keyboard.over,
+          ),
+        ),
+        child: _MeasureHeight(
+          extent: _$barExtent,
+          child: ChromeSurfaceBar(child: bar),
+        ),
+      ),
+      builder: (context, bar) => _onCard(
+        const ValueKey('attach-sheet-card-bar'),
+        card,
+        child: Stack(
+          children: [
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: holds ? -keyboard.under : keyboard.over,
+              child: bar!,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// [child] in [card]'s frame as the card is drawn now, laid out at its full
+  /// size; on [surface] with the card's shadow when given.
+  ///
+  /// The card rises from the bottom edge on the sheet's motion; its contents
+  /// fade with the distance left.
+  Widget _onCard(Key key, Rect card, {required Widget child, Color? surface}) {
+    final travel = (_size.height - card.top).clamp(1, double.infinity);
+    final risen = (1 - (_shownTop - card.top) / travel).clamp(0.0, 1.0);
+    final radius = BorderRadius.circular(_morphedRadius(_policy.cornerRadius));
+    final body = Opacity(
+      opacity: _contentOpacity,
+      child: OverflowBox(
+        minWidth: card.width,
+        maxWidth: card.width,
+        minHeight: card.height,
+        maxHeight: card.height,
+        child: child,
+      ),
+    );
+    return Positioned.fromRect(
+      key: key,
+      rect: _morphed(card.shift(Offset(0, _shownTop - card.top))),
+      child: Opacity(
+        opacity: _morphing ? 1 : risen,
+        child: switch (surface) {
+          // Nothing drawn, and nothing in the way of a tap on what is under.
+          null => ClipRRect(borderRadius: radius, child: body),
+          final surface => DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              boxShadow: const [
+                BoxShadow(color: Color(0x4D000000), blurRadius: 80),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: radius,
+              child: ColoredBox(color: surface, child: body),
+            ),
+          ),
+        },
+      ),
     );
   }
 }
@@ -1529,10 +1652,14 @@ class _ContentInsets extends StatelessWidget {
     required this.barExtent,
     required this.barHoldsKeyboard,
     required this.child,
+    this.barHidden = 0,
   });
 
   final ValueListenable<double>? barExtent;
   final bool barHoldsKeyboard;
+
+  // How much of the bar is out of the content, below its bottom edge.
+  final double barHidden;
   final Widget child;
 
   @override
@@ -1556,7 +1683,7 @@ class _ContentInsets extends StatelessWidget {
             padding: media.padding.copyWith(
               top: 0,
               bottom: barHoldsKeyboard
-                  ? extent
+                  ? math.max(0, extent - barHidden)
                   : extent + media.viewInsets.bottom,
             ),
           ),
@@ -1711,4 +1838,24 @@ final class _Zero implements ValueListenable<double> {
 
   @override
   void removeListener(VoidCallback listener) {}
+}
+
+/// Clips to a round rect that reaches [above] the box and [below] it: the
+/// shape a box shares with what is drawn next to it.
+class _GrownClip extends CustomClipper<RRect> {
+  const _GrownClip({required this.radii, this.above = 0, this.below = 0});
+
+  final BorderRadius radii;
+  final double above;
+  final double below;
+
+  @override
+  RRect getClip(Size size) =>
+      radii.toRRect(Rect.fromLTRB(0, -above, size.width, size.height + below));
+
+  @override
+  bool shouldReclip(_GrownClip oldClipper) =>
+      oldClipper.radii != radii ||
+      oldClipper.above != above ||
+      oldClipper.below != below;
 }

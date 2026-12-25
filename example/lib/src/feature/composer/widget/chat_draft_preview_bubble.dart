@@ -1,9 +1,10 @@
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_body_markdown.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_draft_options.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/chat_outgoing_message.dart';
-import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_wallpaper/chat_wallpaper.dart';
@@ -19,7 +20,7 @@ import 'package:flutter/gestures.dart' show PointerHoverEvent;
 import 'package:flutter/widgets.dart';
 
 /// The draft options' live preview: the draft drawn as the chat draws a
-/// message it sent, by the chat's own bubble ([DemoMessageBubble]) over the
+/// message it sent, by the chat's own bubble ([MessageBubble]) over the
 /// chat's [bodies], so the card follows the chat's media policy and an
 /// option change moves on its media transition.
 ///
@@ -37,12 +38,11 @@ import 'package:flutter/widgets.dart';
 ///   the bubble on Android and the desktops ([showsWallpaper]); iOS shows
 ///   the bubble alone.
 class ChatDraftPreviewBubble extends StatefulWidget {
-  /// The bubble of [preview], from [sender] (an outgoing sender of the
-  /// demo).
+  /// The bubble of [preview], drawn as a message of the user's, [sender].
   const ChatDraftPreviewBubble({
     required this.preview,
     required this.bodies,
-    this.sender = 'Hixie',
+    required this.sender,
     this.chatId,
     bool? showsWallpaper,
     super.key,
@@ -52,13 +52,13 @@ class ChatDraftPreviewBubble extends StatefulWidget {
   final DraftOptionsPreview preview;
 
   /// The chat's message bodies and media.
-  final ChatBodyHost bodies;
+  final MessageBodyContext bodies;
 
   /// Who the draft is drawn as sent by.
   final String sender;
 
   /// The chat the events name.
-  final String? chatId;
+  final ChatId? chatId;
 
   final bool? _showsWallpaper;
 
@@ -123,7 +123,7 @@ class _ChatDraftPreviewBubbleState extends State<ChatDraftPreviewBubble> {
     super.dispose();
   }
 
-  UserChatMessage _message() {
+  ChatMessage$User _message() {
     final preview = widget.preview;
     final linkPreview = switch (preview.page) {
       LinkPreviewState$Loaded(:final page) => MessageLinkPreview(
@@ -137,7 +137,7 @@ class _ChatDraftPreviewBubbleState extends State<ChatDraftPreviewBubble> {
       linkPreview: linkPreview,
       invertMedia: preview.part.invertMedia,
     );
-    return UserChatMessage(
+    return ChatMessage$User(
       id: ChatDraftPreviewBubble.messageId,
       sender: widget.sender,
       createdAt: _sentAt,
@@ -199,8 +199,9 @@ class _ChatDraftPreviewBubbleState extends State<ChatDraftPreviewBubble> {
         child: IgnorePointer(
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
-            child: DemoMessageBubble(
+            child: MessageBubble(
               message: _message(),
+              isOutgoing: true,
               selection: _selection,
               host: widget.bodies,
               // The media would answer the text's link hits too.

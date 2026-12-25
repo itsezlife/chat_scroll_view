@@ -1,7 +1,37 @@
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
 import 'package:message_media/message_media.dart';
 import 'package:mpx_core/mpx_core.dart' show AutoDownloadContext;
+
+/// What a tap on a message's media opens: the chat the message is in answers.
+abstract interface class MessageMediaTaps {
+  /// Opens the viewer on [request]'s item, over [items], which are the
+  /// message's and hold what the request names by id. [cell] is the tapped
+  /// media.
+  void openViewer(
+    BuildContext cell,
+    MediaViewerRequest request,
+    List<MediaItem> items,
+  );
+
+  /// Opens the options of the item [part] names in the message [messageId],
+  /// over the item's global [rect]: the options' semantics action.
+  void openItemMenu(
+    BuildContext cell,
+    int messageId,
+    MediaHitPart part,
+    Rect rect,
+  );
+
+  /// Opens the [part] tapped of the message [messageId]'s link preview card,
+  /// which shows [page].
+  void openLinkPreview(
+    int messageId,
+    LinkPreviewHitPart part,
+    LinkPreview page,
+  );
+}
 
 /// What a chat's media bubbles take from the chat screen: the platform's
 /// message media policy, the receiver's link preview lookups, and where a
@@ -9,22 +39,21 @@ import 'package:mpx_core/mpx_core.dart' show AutoDownloadContext;
 ///
 /// One per chat screen, created and disposed with it (ADR 029: per-chat
 /// controllers).
-final class ChatMediaHost {
+final class MessageMediaBinding {
   /// The media of the chat [chatId], laid out by [policy] (the running
   /// platform's by default); [resolver] looks up the link previews a
   /// received message names without a page.
-  ChatMediaHost({
+  MessageMediaBinding({
     required this.chatId,
     required this.resolver,
     MessageMediaPolicy? policy,
     this.downloadContext,
-    this.onOpenViewer,
-    this.onItemMenu,
-    this.onLinkPreview,
+    this.resolveHistoryLinkPreviews = false,
+    this.taps,
   }) : policy = policy ?? MessageMediaPolicy.platform();
 
   /// The chat the media's events name.
-  final String chatId;
+  final ChatId chatId;
 
   /// How every media bubble of the chat is laid out and painted.
   final MessageMediaPolicy policy;
@@ -36,28 +65,12 @@ final class ChatMediaHost {
   /// The class of the conversation the media shows in.
   final AutoDownloadContext? downloadContext;
 
-  /// Opens the viewer on a tap on an item: the request and the message's
-  /// items, which hold what the request names by id (the chat screen opens
-  /// `ChatMediaViewer` from `chat_ui` with it).
-  final void Function(
-    BuildContext context,
-    MediaViewerRequest request,
-    List<MediaItem> items,
-  )?
-  onOpenViewer;
+  /// Whether a received message that came without a link preview field has
+  /// the links of its body looked up.
+  final bool resolveHistoryLinkPreviews;
 
-  /// The options affordance's semantics action on an item of a message.
-  final void Function(
-    BuildContext context,
-    int messageId,
-    MediaHitPart part,
-    Rect rect,
-  )?
-  onItemMenu;
-
-  /// A tap on a link preview card of a message.
-  final void Function(int messageId, LinkPreviewHitPart part, LinkPreview page)?
-  onLinkPreview;
+  /// Takes the taps on the media; null for media that answers none.
+  final MessageMediaTaps? taps;
 
   final Map<int, LinkPreviewRequest> _lookups = {};
   bool _disposed = false;
