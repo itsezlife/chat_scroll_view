@@ -1,10 +1,17 @@
 # chat_scroll_view example
 
-Demo chat app for the `chat_scroll_view` package: composer, selection, new-message
-pill, and either the offline comments dataset or the local Supabase backend.
+A chat app over the `chat_scroll_view` packages: a chat list with folders and
+an archive, chats with text, media and files, an outbox, account sync,
+presence, notifications and settings, in Russian and English. It runs on an
+in-process server by default, or on Supabase.
+
+The code is meant to be taken into other apps. Its features read interfaces;
+[Use your own server](#use-your-own-server) lists the ones to implement, and
+[section 14 of the host guide](../docs/host-integration.md#14-taking-this-host-into-an-app)
+gives the order and says which folders to keep.
 
 ```sh
-# the offline comments dataset
+# the in-process server: no network, no account
 cd example
 flutter run
 
@@ -14,6 +21,53 @@ cd example
 flutter run --dart-define-from-file=../config/development.supabase.json \
   --dart-define=CHAT_SOURCE=backend
 ```
+
+## Layout
+
+Three kinds of code, with imports going one way:
+
+| Code | Where | May import |
+| --- | --- | --- |
+| The app's own | `lib/src/feature/`, `lib/src/common/` | packages, and the interfaces in `lib/src/backend/` itself |
+| The servers | `lib/src/backend/fake/`, `lib/src/backend/supabase/` | those interfaces, the features' models |
+| The lab: debug tools, traces, tuning | `lib/src/feature/lab/` | all of the app, and the in-process server |
+
+`lib/src/feature/initialization/` builds one server and the lab, so it imports
+both. No other feature may import a server:
+`test/backend/backend_imports_test.dart` reads the import lines and has no
+exceptions left. `lib/src/common/` imports no feature.
+
+A feature has up to four layers, `controller`, `data`, `model` and `widget`,
+and `platform` where a conditional import picks a file. A feature that has
+start-up work composes itself in `data/<feature>_composition.dart`.
+
+| `lib/src/feature/` | Owns | Start reading at | What it needs |
+| --- | --- | --- | --- |
+| `initialization/` | the start, as ordered named steps; the container | `$initializeApp`, `Dependencies` | `AppConfig`, `InitializationEnvironment` |
+| `app/` | the app widget, its scopes, the first page, opening a chat from a notification, the per-platform choices | `App`, `AppPlatformPolicy` | `Dependencies` (the one widget that reads it) |
+| `account/` | the signed-in account: sync, presence, connection status | `Account`, `AccountComposition` | `AccountBackend`, the app database, `KeyValueStore` |
+| `chat_list/` | the list, folders, archive, swipe and selection commands | `ChatListSession`, `ChatListScreen` | `ChatListDependencies` (among them `AccountCommands`) |
+| `chat/` | one open chat: opening it, its session, commands, reading, search, screen | `ChatScope`, `ChatSession`, `ChatRepository` | `ChatDependencies`, `ChatSurfaces` |
+| `message/` | what one row draws and how its body answers taps | `MessageBubble` | `MessageDelivery`, `MessageBodyContext`, `MessageMediaTaps`, `MessageTokens` |
+| `message_menu/` | the message menu: its session, labels, icons and look | `MessageMenuSession` | `ChatActions`, `MessageMenuPolicy` |
+| `composer/` | the composer and its panel, attach, link previews, drafts | `ComposerSession` | `ComposerDependencies`, `DraftStore`, `MentionDirectory`, `LinkPreviewResolver`, `SoftKeyboardPort` |
+| `outbox/` | outgoing messages: the payload, the transfer engine, each chat's binding | `AppOutbox`, `OutboxChat` | `AccountMessages`, `AccountSession`, an `UploadTransport` |
+| `media_viewer/` | a chat's messages as entries of the media viewer | `ChatMediaEntries` | the chat's messages |
+| `media_save/` | saving, sharing and opening media and files | `ChatMediaSaves`, `DeviceFiles` | mpx's `MediaSaver`, `FileOpener` |
+| `media_stack/` | the bytes store, decoders, asset cache and pipeline | `MediaStackComposition`, `MediaPipelineComposition` | `PlaybackTuning`, `MediaTrace` |
+| `packs/` | what the panel lists: emoji, stickers, GIFs, installed packs | `PacksComposition`, `PanelContent` | `CollectionSource`, `SearchSource`, `PackSource` |
+| `capabilities/` | the open chat's rights and content protection | `ChatCapabilitiesBinding` | the `ChatCapabilities` that `AccountChats` answers |
+| `wallpaper/` | the chats' wallpaper | the folder's `data/` | `WallpaperChoice` |
+| `notifications/` | message notifications, the permission, their settings | `NotificationsComposition` | `PlatformNotifications`, `NotifySettingsServer` |
+| `settings/` | the settings page and its row widgets | `SettingsPage` | `SettingsGroups`; a group left out hides its section |
+| `contacts/` | the contacts page | `ContactsController` | `AccountCommands` |
+| `diagnostics/` | the journal and the Logs screen | `DiagnosticsJournal`, `DiagnosticsPage` | `JournalStore` |
+| `lab/` | everything a shipped build leaves out | `LabComposition` | the running app, as `LabDependencies` |
+
+`lib/src/common/` holds what several features share: `config/` (the launch
+flags), `router/` (`AppNavigator`, which opens one page or sheet per tap),
+`storage/` (the database, `StoredSetting`), `theme/`, `l10n/` (the ARB files),
+`model/` (`ChatId`, the message types), `platform/`, `util/` and `widget/`.
 
 ## Launch flags
 
@@ -47,6 +101,73 @@ against the comments there.
 | `PANEL_TRACE` | `true` logs the panel's signals, frame by frame. |
 | `FRAME_COUNTER_GIFS` | `true` lists the frame counter clips first on the GIF page. |
 
+## Use your own server
+
+`AccountBackend` (`lib/src/backend/backend.dart`) is everything the app asks
+of a server. The start-up step "Connect the backend" builds one from
+`CHAT_SOURCE`, and nothing else in the app reads that choice.
+
+| Member | Type | What it answers |
+| --- | --- | --- |
+| `session` | `AccountSession` | who is signed in, and the sign-in |
+| `sync` | `SyncSource` (`content_model`) | the account's update log: state, differences, the live feed |
+| `feed` | `ValueListenable<bool>?` | whether the live feed is up; null where it drops together with `link` |
+| `presence` | `PresenceRemote`, a `PresenceSource` (`content_model`) | who types, who is online; takes the last-seen privacy |
+| `history` | `ChatHistoryRemote` | spans of a chat's messages, where it ends, read marks, changes since a point |
+| `messages` | `AccountMessages` | `chat_outbox`'s message, action and edit senders, and who numbers the rows (`OutboxNumbering`) |
+| `commands` | `AccountCommands` | mute, pin, archive, delete, folders, contacts, drafts, reactions seen |
+| `notifySettings` | `NotifySettingsServer` | notification settings per kind of chat |
+| `push` | `AccountPush`: a `PushRegistry` (`content_model`) and a `PushTokenSource` | the device's push registration; nothing calls it yet |
+| `uploads` | `UploadTransport` (`mpx_transfer`) | where media uploads go, unless `CHAT_UPLOAD_SERVER` names a server |
+| `link` | `TransportLink` (`content_model`) | whether the server can be reached |
+| `chats` | `AccountChats` | the chat opened by default, chats known before sync, the user's rights in a chat |
+| `mentions` | `MentionDirectory` | who and which hashtags the composer suggests |
+
+`dispose()` lets go of the server.
+
+To add one, write the class, give `AppBackend` a value for it and add its case
+to "Connect the backend" in
+`lib/src/feature/initialization/data/initialize_dependencies.dart`. Three
+members have a contract test that both servers here run; add your class to it: `test/backend/account_messages_test.dart`,
+`account_commands_test.dart` and `chat_history_remote_test.dart`. For `sync`
+and `presence`, `content_model/testing.dart` has `SyncSourceContract` and
+`PresenceSourceContract`.
+
+## What the Supabase backend lacks
+
+| | In process | Supabase |
+| --- | --- | --- |
+| Media in a message | sent and stored | denied: it takes text alone, and the chat says so |
+| Uploads | kept in the process | the same in-process stand-in |
+| A chat's draft in the list | written by the composer | read from other devices; the composer keeps its own on the device |
+| Reactions in the list | shown | none |
+| `@` and `#` suggestions | a fixed list | none, and a pasted mention stays plain text |
+| The user's rights in a chat | set per chat | not told: a channel is read-only, everything else is allowed |
+| The saved chat | one | none |
+| A message from a peer while the app is away | the lab posts it | send it from another device |
+
+Push is wired on neither ([Notifications](#notifications)).
+
+## What the packages still lack
+
+- `chat_ui`: a folder tab measures its title without the system text scale and
+  draws it with the scale, so tabs overflow at large text sizes.
+- `chat_outbox` and `content_model` each have a chat id type. The app's
+  `ChatId` implements both, so the difference stays in one file,
+  `lib/src/common/model/chat_id.dart`.
+
+## What is not built
+
+These controls exist and answer with a "Not built yet" notice (`NotBuilt`,
+`lib/src/common/l10n/not_built.dart`): forward, reply, pin a message, react,
+delete from the media viewer, share a picture or a video, copy an image, voice
+messages, opening the Downloads folder, opening a linked page over the chat,
+sending pasted media, and an emoji's effect on the other side.
+
+Push notifications are declared and not wired; the Supabase backend has the
+device RPCs, which nothing calls. See [Notifications](#notifications). The app shows only its dark theme: the light
+token presets exist and have had no design review.
+
 ## Lottie stickers on the web
 
 The Lottie stickers play on the web through a WebAssembly build of the native
@@ -72,15 +193,15 @@ The panel lists only real content:
 
 - the emoji page: the emoji catalogue, then the installed packs of custom
   emoji (the animated emoji pack, not stickers);
-- the stickers page: the favourite stickers ("Избранные", with a tab of
+- the stickers page: the favourite stickers ("Favorites", with a tab of
   their own), the recent stickers, then the installed sticker packs in the
   library's order (the local sticker corpus, a pack per folder; see "Local
   sticker corpus" below). Without the corpus (a fresh checkout, CI) it
   lists the favourites and the recents alone, and with neither it says
-  "Стикеров пока нет" (`PanelStrings.stickersEmpty`);
+  "No stickers yet" (`PanelStrings.stickersEmpty`);
 - the GIF page: the saved GIFs as its recents, then Giphy's trending and
   search (see "Giphy GIFs" below). Without a key it lists the saved GIFs
-  alone, and with none either it says "GIF не найдены"
+  alone, and with none either it says "No GIFs found"
   (`PanelStrings.gifsEmpty`).
 
 The favourite and recent stickers and the saved GIFs are the content library
@@ -90,8 +211,7 @@ without a subscription: 5 favourite stickers, 200 saved GIFs,
 first: a sent sticker becomes the first recent, a sent GIF the first saved
 GIF, wherever it was found (search too). A favourite is not listed again
 among the recents. The page lists what was sent since it last opened when it
-opens again, not while it is open; a removal shows at once. Nothing in the
-example favourites a sticker yet: the content preview will. Each sticker and
+opens again, not while it is open; a removal shows at once. Each sticker and
 custom emoji names its pack (`ContentDescriptor.pack`), which the services'
 pack source serves by id from the bundled packs and the corpus.
 
@@ -163,21 +283,20 @@ retry button under the saved GIFs; there are no demo clips beneath it.
 Each chat in the list resolves its own chat capabilities: the private chats
 and "Design review" allow everything, the channels are read only, "Moderated
 group" bans photos and videos until tomorrow, files and GIFs for everyone,
-voice for good and stickers until a boost, and "Slow lane" sends once every
-30 seconds. The composer, the attach picker and the large-emoji gate read
-that one value; an attempted denied action shows a bulletin, a hint on
-Android and iOS and a toast on desktop and the web. In a debug build the
-shield button at the chat's top right opens a sheet that flips any right
-live (text, each media kind, stickers, link previews, the write access
-forms, slow mode and its pending send, protection, tight limits). The
-changes land in the Logs screen as `capabilities` events.
+voice for good and stickers until a boost, and "Slow lane" sends once every 30
+seconds. The composer, the attach picker and the large-emoji gate read that
+one value; an attempted denied action shows a bulletin, a hint on Android and
+iOS and a toast on desktop and the web. The lab's "Chat rights" tool opens a
+sheet that flips any right live (text, each media kind, stickers, link
+previews, the write access forms, slow mode and its pending send, protection,
+tight limits). The changes land in the Logs screen as `capabilities` events.
 
-Protection takes Copy, Forward and Save GIF out of the message menus and
-Copy out of the selection bar and the text selection; a copy tried anyway
-(the copy key) shows the denial. Turning it on keeps a message selection on
-Android and iOS and clears one holding a protected message on desktop.
-Capture blocking sets the window's secure flag on Android and macOS; iOS,
-Windows, Linux and the web have none the demo sets.
+Protection takes Copy, Forward and Save GIF out of the message menus and Copy
+out of the selection bar and the text selection; a copy tried anyway (the copy
+key) shows the denial. Turning it on keeps a message selection on Android and
+iOS and clears one holding a protected message on desktop. Capture blocking
+sets the window's secure flag on Android and macOS; on iOS, Windows, Linux and
+the web nothing blocks a capture.
 
 ## Saving media
 
@@ -203,7 +322,7 @@ memory and hands it to the browser; content not cached yet is downloaded
 once first. A saved item on the web reports no place, since the browser
 confirms nothing, and dismissing the picker cancels the rest of the save.
 
-The table is `ChatSaveEntries`, its rows in the demo's language
+The table is `ChatSaveEntries`, its rows in the app's language
 (`ChatSaveStrings`, as the feedback is); a host builds its own value to
 change it. A saved item is dated by the save, so the gallery lists it
 with the newest items.
@@ -211,18 +330,17 @@ Protection removes every save entry live, from menus, the selection bar and
 the open viewer; a save that still reaches the host is refused and reported
 as a denied `save`. A burst of taps on the same entry starts one job (600 ms).
 
-Feedback: a job still running after 250 ms opens a progress dialog with
-Cancel (Back cancels too). A finished save shows a "saved to" bulletin that
-names the destination, kind and count, with Downloads linked (the demo shows a
-notice, since it cannot open a folder). A failure shows a bulletin with its
-reason. A cancelled save shows none. A save through the system dialog shows
-no progress dialog and no saved bulletin.
+Feedback: a job still running after 250 ms opens a progress dialog with Cancel
+(Back cancels too). A finished save shows a "saved to" bulletin that names the
+destination, kind and count, with Downloads linked (the link answers that
+opening the folder is not built). A failure shows a bulletin with its reason.
+A cancelled save shows none. A save through the system dialog shows no
+progress dialog and no saved bulletin.
 
-In a debug build the chat's top chrome has a "Save debug" button. The panel
-saves the bundled demo photo (held in memory, which Apple writes to a
-temporary file for Photos) to the gallery, Downloads and the save dialog, one
-button each, and shows each destination's last outcome. The `save` events
-of the app and of mpx are in the Logs screen.
+The lab's "Saves" tool opens a panel that saves the bundled demo photo (held
+in memory, which Apple writes to a temporary file for Photos) to the gallery,
+Downloads and the save dialog, one button each, and shows each destination's
+last outcome. The `save` events of the app and of mpx are in the Logs screen.
 
 What the host declares (details in the `mpx_library` README):
 
@@ -300,27 +418,35 @@ The "Demo video stickers" pack (WebM, MP4 and GIF; see
 `assets/video_stickers/README.md`) plays through mpx's `mpx_video_decoder`,
 whose build hook needs the FFmpeg prefix built by its
 `native/recipe/build.sh`, found under the package's `native/.build/` (in the
-pub cache's checkout of mpx) or at `MPX_VIDEO_FFMPEG_DIR` (macOS arm64 only
-so far).
-Without it, or on another platform, the build still succeeds and the app
+pub cache's checkout of mpx) or at `MPX_VIDEO_FFMPEG_DIR` (macOS arm64 only so
+far). Without it, or on another platform, the build still succeeds and the app
 runs: it logs once that video stickers are off and those items keep their
-placeholder. The web does not play video yet.
+placeholder. On the web the browser decodes the clips; see "On the web" in
+[host integration](../docs/host-integration.md).
+
+## Debug tools
+
+The lab adds an open chat's debug tools under "Debug tools" in the chat
+header's menu: Fake server, Outbox, Presence, React to my last message, Chat
+rights, Notifications and Saves. Those that drive the in-process server show
+only on it. A debug build has the lab; `LAB=true` puts it in any build and
+`LAB=false` leaves its code out.
 
 ## Outgoing messages and the outbox debug panel
 
-A message sent in the demo goes through `chat_outbox`: a row at once, its job
-journaled by the transfer engine, a fake server answering. The rows carry
-the demo's own ids (`LocalIds`), and each chat maps the server's ids to them,
-so a message that failed to send stays where it is: later sends go below it,
-Retry brings it back at the end, Delete removes it, and a restart (with the
-app's key-value store) puts it back where it was. The host wiring is under
-`lib/src/feature/outbox/`; the package's
+A message goes through `chat_outbox`: a row at once, its job journaled by the
+transfer engine, the account's server answering. On the in-process server the
+rows carry the device's own ids (`LocalIds`), and each chat maps the server's
+ids to them, so a message that failed to send stays where it is: later sends
+go below it, Retry brings it back at the end, Delete removes it, and a restart
+(with the app's key-value store) puts it back where it was. The host wiring is
+under `lib/src/feature/outbox/`; the package's
 [README](../packages/chat_outbox/README.md) says what each duty is.
 
-The demo server scripts its next answer per chat from the script sheet in the
-chat's debug chrome: a peer message during an upload, a peer the server
-stored first (a conflict under server ids; here the peer lands below the
-sent message), a rejection, a denial, a re-upload, a replay, a refused edit.
+The in-process server takes a script for its next answer in a chat, from the
+lab's "Fake server" tool: a peer message during an upload, a peer the server
+stored first (a conflict under server ids; here the peer lands below the sent
+message), a rejection, a denial, a re-upload, a replay, a refused edit.
 
 An edit goes through the outbox too (`ChatEdits`): the message shows the
 new text at once, marked edited, with the clock until the server applies
@@ -330,31 +456,12 @@ which takes the text back; a refused edit takes it back and says so. A
 message not sent yet is not edited. The backend chat
 edits through its `edit_message` function (see `supabase/README.md`).
 
-In a debug build, the chat's top chrome also opens the outbox debug panel. It
-reads `outbox.debugSnapshot(chatId)` and the transfer engine's snapshot every
-500 ms, and offers: kill the app in 3 s, cut the network, simulate a system
+The lab's "Outbox" tool opens the outbox debug panel. It reads
+`outbox.debugSnapshot(chatId)` and the transfer engine's snapshot every 500
+ms, and offers: kill the app in 3 s, cut the network, simulate a system
 interruption, and the in-process transport's latency and failure switches. A
 row in the tail opens the journal filtered to its message. Each action writes
 a `debugAction` event before it acts, so the record survives a kill.
-
-## The backend
-
-The app runs on one of two servers, picked by `CHAT_SOURCE`: the in-process
-one (the default) or Supabase (`CHAT_SOURCE=backend`). The step "Connect the
-backend" reads the choice and builds an `AccountBackend`
-(`lib/src/backend/backend.dart`): the session, the update log, presence, the
-chats' history, the senders, the account's commands (chat state, filters,
-contacts, drafts), the notification settings, push, uploads and the server's
-link. Nothing else in the app knows which server it is on.
-
-What the Supabase backend does not do yet:
-
-| | In process | Supabase |
-| --- | --- | --- |
-| media in a message | sent and stored | denied: the backend takes text alone, and the chat says so |
-| a chat's draft in the list | written by the composer | read from other devices; the composer keeps its own on the device |
-| reactions in the list | shown | none |
-| push | none | the device RPCs exist; push is not wired in the app (see [Notifications](#notifications)) |
 
 ## Notifications
 
@@ -409,7 +516,7 @@ after another; back in the app, the list and the open chat catch up from
 the log. With the network cut in the same panel the peer posts at once.
 
 "Silence the server" in the same panel keeps the device's network and stops
-the demo server answering, as a network that is up but carries nothing: the
+the in-process server answering, as a network that is up but carries nothing: the
 header reads Connecting (never Waiting for network), the server's link is
 probed after 1 s, doubling to 16 s, and the first probe after the switch is
 turned off finds it again. The network cut, by contrast, reads as no
@@ -419,8 +526,8 @@ The chat list is `chat_ui`'s skin (`ChatListView` over a
 `ChatListController`) over the engine's chat list: the rows move as the
 order changes, and the mark of the user's own top message is the outbox's
 clock or failed mark while it holds an unsent message of the chat, else one
-check or two by the others' read mark. With account sync off (the tests'
-default) the list shows the demo entries as they are.
+check or two by the others' read mark. A run without account sync (the tests'
+default) has no chat list and starts in the chat.
 
 ## Account sync on the backend
 
