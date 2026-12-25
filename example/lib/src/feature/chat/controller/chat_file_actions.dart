@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bulletins/bulletins.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
 import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
@@ -41,7 +42,7 @@ enum ChatFileOp implements DiagnosticOp {
   revealed,
 }
 
-/// What the file actions say, in the demo's language or in English.
+/// What the file actions say.
 @immutable
 final class ChatFileStrings {
   /// A set of every text.
@@ -52,24 +53,13 @@ final class ChatFileStrings {
     required this.shareFailed,
   }) : _noHandler = noHandler;
 
-  /// The English texts.
-  static const ChatFileStrings english = ChatFileStrings(
-    noHandler: _englishNoHandler,
-    missing: 'The file is no longer on this device.',
-    openFailed: "Couldn't open the file.",
-    shareFailed: "Couldn't share the file.",
+  /// The texts of [l10n]'s language.
+  factory ChatFileStrings.of(AppLocalizations l10n) => ChatFileStrings(
+    noHandler: l10n.fileNoHandler,
+    missing: l10n.fileMissing,
+    openFailed: l10n.fileOpenFailed,
+    shareFailed: l10n.fileShareFailed,
   );
-
-  /// The demo's Russian.
-  static const ChatFileStrings russian = ChatFileStrings(
-    noHandler: _russianNoHandler,
-    missing: 'Файла больше нет на этом устройстве.',
-    openFailed: 'Не удалось открыть файл.',
-    shareFailed: 'Не удалось поделиться файлом.',
-  );
-
-  /// The set the demo shows.
-  static const ChatFileStrings demo = russian;
 
   final String Function(String mimeType) _noHandler;
 
@@ -84,14 +74,6 @@ final class ChatFileStrings {
 
   /// No app on the device opens files of [mimeType].
   String noHandler(String mimeType) => _noHandler(mimeType);
-
-  static String _englishNoHandler(String mimeType) =>
-      "No app on this device opens files of type '$mimeType'. "
-      'Install one to open it.';
-
-  static String _russianNoHandler(String mimeType) =>
-      'На устройстве нет приложения для файлов типа «$mimeType». '
-      'Установите его, чтобы открыть файл.';
 }
 
 /// Shares the file at [path] (a [mimeType] file the user knows as [name])
@@ -146,10 +128,10 @@ final class ChatFileActions {
     required FileOpener opener,
     required Future<ContentFileLease?> Function(MediaKey key) lease,
     required BulletinSurfaces bulletins,
+    required this.strings,
     ChatFileShare? share,
     void Function(MediaKey key)? download,
     VoidCallback? closeKeyboard,
-    this.strings = ChatFileStrings.demo,
     DateTime Function()? now,
   }) : _opener = opener,
        _lease = lease,
@@ -165,8 +147,9 @@ final class ChatFileActions {
   /// The chat the events name.
   final ChatId chatId;
 
-  /// The words of the bulletins.
-  final ChatFileStrings strings;
+  /// The words of the bulletins, read for each: the language may change
+  /// while the chat is open.
+  final ChatFileStrings Function() strings;
 
   final FileOpener _opener;
   final Future<ContentFileLease?> Function(MediaKey key) _lease;
@@ -238,11 +221,11 @@ final class ChatFileActions {
         case FileOpenResult.opened:
           break;
         case FileOpenResult.noHandler:
-          _bulletins.show(ChatBulletins.error(strings.noHandler(mimeType)));
+          _bulletins.show(ChatBulletins.error(strings().noHandler(mimeType)));
         case FileOpenResult.missing:
-          _bulletins.show(ChatBulletins.error(strings.missing));
+          _bulletins.show(ChatBulletins.error(strings().missing));
         case FileOpenResult.unavailable:
-          _bulletins.show(ChatBulletins.error(strings.openFailed));
+          _bulletins.show(ChatBulletins.error(strings().openFailed));
       }
     }
     return result;
@@ -296,7 +279,7 @@ final class ChatFileActions {
         },
       );
       if (!_$disposed) {
-        _bulletins.show(ChatBulletins.error(strings.shareFailed));
+        _bulletins.show(ChatBulletins.error(strings().shareFailed));
       }
     } finally {
       unawaited(lease.release());
@@ -327,7 +310,7 @@ final class ChatFileActions {
     if (result == FileOpenResult.missing) {
       // Moved or deleted since: Show in Folder goes with it.
       _$saved.remove(item.descriptor.key.mediaKey);
-      if (!_$disposed) _bulletins.show(ChatBulletins.error(strings.missing));
+      if (!_$disposed) _bulletins.show(ChatBulletins.error(strings().missing));
     }
   }
 

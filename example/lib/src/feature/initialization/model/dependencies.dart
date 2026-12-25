@@ -1,6 +1,7 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatSwipeAction;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/app_language.dart';
 import 'package:chat_scroll_view_example/src/common/storage/database.dart';
 import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
@@ -174,6 +175,9 @@ class Dependencies {
 
   /// The user's one swipe action for the chat list.
   late final StoredSetting<ChatSwipeAction?> swipeAction;
+
+  /// The language the user reads the app in.
+  late final StoredSetting<AppLanguage> language;
 
   /// How round the message bubbles' corners are.
   late final StoredSetting<int> messageCorners;

@@ -1,3 +1,4 @@
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_selection_actions.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -15,6 +16,8 @@ Widget selectionHeader(ChatSelectionActions actions) => ChromeThemeScope(
   child: ChromeStringsScope(
     strings: ChromeStringsPresets.english,
     child: MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: Stack(
         children: [
           Positioned(

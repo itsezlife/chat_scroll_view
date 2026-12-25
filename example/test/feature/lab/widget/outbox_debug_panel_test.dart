@@ -3,6 +3,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.d
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_view.dart';
@@ -73,6 +74,8 @@ void main() {
       ChromeThemeScope(
         palette: const ChromePalette.dark(),
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Builder(
             builder: (context) => Center(
               child: TextButton(

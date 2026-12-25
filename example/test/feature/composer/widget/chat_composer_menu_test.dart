@@ -2,13 +2,12 @@
 /// back priority, wired by the host.
 ///
 /// **Seam:** the chat's input set under the app's scopes (`InputRig`), driven
-/// by touches on the field, the labels of `demoChromeStrings` and the system
+/// by touches on the field, the labels of `TestL10n.chrome` and the system
 /// back button.
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatPreImeBackBinding, ChatPreImeBackClaim;
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
@@ -18,7 +17,9 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../support/input_harness.dart';
 import '../../../support/test_dependencies.dart';
 
-final _strings = demoChromeStrings.formatting;
+import '../../../support/test_l10n.dart';
+
+final _strings = TestL10n.chrome.formatting;
 
 Future<Dependencies> _services(WidgetTester tester) async {
   final dependencies = (await tester.runAsync(createTestDependencies))!;

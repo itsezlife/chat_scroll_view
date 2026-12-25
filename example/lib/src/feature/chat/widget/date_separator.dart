@@ -1,3 +1,6 @@
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_dates.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
 import 'package:flutter/widgets.dart';
 
@@ -28,7 +31,7 @@ class DateSeparator extends StatelessWidget {
           child: Padding(
             padding: tokens.padding,
             child: Text(
-              _formatDay(date),
+              _formatDay(date, context.l10n),
               style: TextStyle(
                 color: tokens.text,
                 fontSize: 13,
@@ -42,36 +45,24 @@ class DateSeparator extends StatelessWidget {
   }
 }
 
-const List<String> _months = <String>[
-  'января',
-  'февраля',
-  'марта',
-  'апреля',
-  'мая',
-  'июня',
-  'июля',
-  'августа',
-  'сентября',
-  'октября',
-  'ноября',
-  'декабря',
-];
-
-/// Formats [date] as a day label: "Сегодня" / "Вчера" / "5 мая" /
-/// "5 мая 2024" (the year is shown only when it differs from the current one).
+/// Formats [date] as a day label: "Today" / "Yesterday" / "May 5" /
+/// "May 5, 2024" (the year is shown only when it differs from the current
+/// one).
 ///
 /// Works in the local time zone — to match the default `groupBy`, which
 /// also groups by the local calendar day. A timestamp parsed from ISO 8601 is
 /// UTC; without this conversion the label could disagree with the grouping
 /// near midnight — two distinct day groups printing the very same date.
-String _formatDay(DateTime date) {
+String _formatDay(DateTime date, AppLocalizations l10n) {
   final local = date.toLocal();
   final now = DateTime.now();
   final day = DateTime(local.year, local.month, local.day);
   final today = DateTime(now.year, now.month, now.day);
   final diff = today.difference(day).inDays;
-  if (diff == 0) return 'Сегодня';
-  if (diff == 1) return 'Вчера';
-  final label = '${local.day} ${_months[local.month - 1]}';
-  return local.year == today.year ? label : '$label ${local.year}';
+  if (diff == 0) return l10n.dayToday;
+  if (diff == 1) return l10n.dayYesterday;
+  final month = l10n.monthOfDay(L10nDates.monthOf(local));
+  return local.year == today.year
+      ? l10n.dayOfYear(local.day, month)
+      : l10n.dayOfOtherYear(local.day, month, '${local.year}');
 }

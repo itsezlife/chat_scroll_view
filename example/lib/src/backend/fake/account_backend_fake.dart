@@ -43,8 +43,8 @@ final class AccountBackend$Fake implements AccountBackend {
   /// [link] is the server's on the connection status and [reachable] the
   /// same as a listenable; [cut] says at a command's own time that nothing
   /// gets through. [commandLatency] is how long a chat list command
-  /// takes. The chats open with
-  /// [bundledMessages], a showcase with [showcaseClips] among its bodies.
+  /// takes. The chats open with [bundledMessages], a showcase with
+  /// [showcaseClips] among its bodies.
   static Future<AccountBackend$Fake> open({
     required DemoChatServer server,
     required FakeAccountSeed seed,

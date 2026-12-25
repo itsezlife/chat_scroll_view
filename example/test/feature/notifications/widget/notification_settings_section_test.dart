@@ -1,3 +1,4 @@
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notification_settings_store.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/widget/notification_settings_section.dart';
@@ -41,6 +42,8 @@ void main() {
     access = _Access();
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => ChromeThemeScope(
           palette: const ChromePalette.dark(),
           child: child!,

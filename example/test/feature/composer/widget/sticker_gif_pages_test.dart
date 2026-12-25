@@ -11,7 +11,6 @@ library;
 import 'dart:io';
 
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
@@ -29,6 +28,8 @@ import 'package:panel_presentation/panel_presentation.dart';
 
 import '../../../support/input_harness.dart';
 import '../../../support/test_dependencies.dart';
+
+import '../../../support/test_l10n.dart';
 
 Future<InputRig> _openOn(
   WidgetTester tester,
@@ -120,7 +121,7 @@ void main() {
     await _openOn(tester, 'stickers');
 
     expect(_has(LottieStickerPack.title), isTrue);
-    expect(find.text(demoChromeStrings.panel.stickersEmpty), findsNothing);
+    expect(find.text(TestL10n.chrome.panel.stickersEmpty), findsNothing);
     semantics.dispose();
   });
 
@@ -143,7 +144,7 @@ void main() {
     await tester.pump();
 
     expect(rig.sent, [StickerMessageBody.of(sticker)]);
-    expect(find.text(demoChromeStrings.panel.stickersEmpty), findsNothing);
+    expect(find.text(TestL10n.chrome.panel.stickersEmpty), findsNothing);
     semantics.dispose();
   });
 
@@ -163,7 +164,7 @@ void main() {
         return dependencies;
       },
     );
-    final panel = demoChromeStrings.panel;
+    final panel = TestL10n.chrome.panel;
 
     // A tab and a section header each.
     expect(
@@ -235,8 +236,8 @@ void main() {
         client: MockClient((_) async => throw const SocketException('offline')),
       );
 
-      expect(find.text(demoChromeStrings.panel.gifsFailed), findsOneWidget);
-      expect(find.text(demoChromeStrings.panel.retryAction), findsOneWidget);
+      expect(find.text(TestL10n.chrome.panel.gifsFailed), findsOneWidget);
+      expect(find.text(TestL10n.chrome.panel.retryAction), findsOneWidget);
       for (final label in _demoLabels) {
         expect(_has(label), isFalse, reason: label);
       }
@@ -260,7 +261,7 @@ void main() {
     for (final label in _demoLabels) {
       expect(_has(label), isFalse, reason: label);
     }
-    expect(find.text(demoChromeStrings.panel.gifsEmpty), findsOneWidget);
+    expect(find.text(TestL10n.chrome.panel.gifsEmpty), findsOneWidget);
     final page = rig.set.shell.pages.firstWhere((p) => p.id == 'gif');
     expect(page.capabilities.search, isFalse);
     semantics.dispose();

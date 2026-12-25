@@ -18,7 +18,6 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_me
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/media_viewer/data/chat_media_entries.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
@@ -37,6 +36,8 @@ import 'package:message_media/message_media.dart';
 import 'package:mpx_core/mpx_core.dart' show AssetCacheProvider;
 import 'package:mpx_core/testing.dart' show FakeAssetProducer;
 import 'package:mpx_ui/mpx_ui.dart';
+
+import '../../../support/test_l10n.dart';
 
 final class _Source extends ChatDataSource implements ChatMessageArchive {
   _Source(List<IChatMessage> messages) {
@@ -209,7 +210,7 @@ void main() {
       MaterialApp(
         builder: (context, child) => ChromeThemeScope(
           palette: const ChromePalette.dark(),
-          child: ChromeStringsScope(strings: demoChromeStrings, child: child!),
+          child: ChromeStringsScope(strings: TestL10n.chrome, child: child!),
         ),
         home: ContentAssetProvider(
           scope: scope,

@@ -2,6 +2,7 @@
 /// trimmed text is the result.
 library;
 
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/link_url_dialog.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
@@ -21,6 +22,8 @@ void main() {
         child: ChromeStringsScope(
           strings: ChromeStringsPresets.english,
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: Builder(
               builder: (context) {
                 host = context;

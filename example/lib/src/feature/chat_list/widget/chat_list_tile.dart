@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatAvatar;
@@ -35,7 +36,9 @@ class ChatListTile extends StatelessWidget {
     final theme = Theme.of(context);
     final top = summary?.topMessage;
     final preview = switch (top) {
-      final top? when top.outgoing => 'You: ${top.preview.text.plain}',
+      final top? when top.outgoing => context.l10n.chatListOwnPreview(
+        top.preview.text.plain,
+      ),
       final top? => top.preview.text.plain,
       null => entry.preview,
     };

@@ -9,6 +9,7 @@ library;
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_media_saves.dart';
@@ -23,6 +24,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 import 'package:mpx_library/testing.dart';
+
+import '../../../support/test_l10n.dart';
 
 final _photo = MediaItem(
   id: const MediaItemId('1.0'),
@@ -130,6 +133,8 @@ void main() {
       ChromeThemeScope(
         palette: const ChromePalette.dark(),
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: Builder(
               builder: (context) => TextButton(
@@ -146,9 +151,9 @@ void main() {
   }
 
   for (final (platform, label) in [
-    (TargetPlatform.android, _demo(ChatSaveLabel.saveToGallery)),
-    (TargetPlatform.iOS, _demo(ChatSaveLabel.saveImage)),
-    (TargetPlatform.macOS, _demo(ChatSaveLabel.saveImageAs)),
+    (TargetPlatform.android, _textOf(ChatSaveLabel.saveToGallery)),
+    (TargetPlatform.iOS, _textOf(ChatSaveLabel.saveImage)),
+    (TargetPlatform.macOS, _textOf(ChatSaveLabel.saveImageAs)),
   ]) {
     testWidgets('the menu on a photo offers "$label" on ${platform.name}, '
         'which saves it', (tester) async {
@@ -173,7 +178,7 @@ void main() {
       'job', (tester) async {
     build(TargetPlatform.android);
     await open(tester, _on(null));
-    await tester.tap(find.text(_demo(ChatSaveLabel.saveToGallery)));
+    await tester.tap(find.text(_textOf(ChatSaveLabel.saveToGallery)));
     await tester.pumpAndSettle();
     expect(saver.contentBatches.single.requests, hasLength(2));
     await tester.pump(ChatMediaSaves.guardWindow);
@@ -186,15 +191,14 @@ void main() {
     build(TargetPlatform.android);
     await open(tester, _on(_photo));
     protection = const ChatProtection(save: false);
-    await tester.tap(find.text(_demo(ChatSaveLabel.saveToGallery)));
+    await tester.tap(find.text(_textOf(ChatSaveLabel.saveToGallery)));
     await tester.pumpAndSettle();
     expect(saver.contentBatches, isEmpty);
 
     await open(tester, _on(_photo));
-    expect(find.text(_demo(ChatSaveLabel.saveToGallery)), findsNothing);
+    expect(find.text(_textOf(ChatSaveLabel.saveToGallery)), findsNothing);
     debugDefaultTargetPlatformOverride = null;
   });
 }
 
-// The running app's entries speak the demo's strings.
-String _demo(ChatSaveLabel label) => ChatSaveStrings.demo.label(label);
+String _textOf(ChatSaveLabel label) => label.text(TestL10n.en);

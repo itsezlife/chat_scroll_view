@@ -17,8 +17,8 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/failed_badge.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/media_bubble.dart';
@@ -33,6 +33,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 import 'package:mpx_core/testing.dart';
+
+import '../../../support/test_l10n.dart';
 
 void main() {
   final photo = MediaItem(
@@ -97,11 +99,13 @@ void main() {
           final createdAt = DateTime(2026, 11, 29, 5, 9);
           await tester.pumpWidget(
             MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
               theme: ThemeData(platform: platform),
               builder: (context, child) => ChromeThemeScope(
                 palette: const ChromePalette.dark(),
                 child: ChromeStringsScope(
-                  strings: demoChromeStrings,
+                  strings: TestL10n.chrome,
                   child: child!,
                 ),
               ),

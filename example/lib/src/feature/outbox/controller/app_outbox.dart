@@ -13,7 +13,6 @@ import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_message_preview.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/local_id_store.dart';
@@ -582,7 +581,7 @@ final class DemoOutboxChat {
   listen.ValueListenable<ChatCapabilities>? _capabilities;
   CapabilityDenialText? _denialText;
   CapabilityDeniedHandler? _onDenied;
-  void Function(String announcement)? _announce;
+  void Function(DemoDelivery delivery)? _announce;
   bool Function()? _atBottom;
   void Function()? _onEditRejected;
 
@@ -730,7 +729,7 @@ final class DemoOutboxChat {
     listen.ValueListenable<ChatCapabilities>? capabilities,
     CapabilityDenialText? denialText,
     CapabilityDeniedHandler? onDenied,
-    void Function(String announcement)? announce,
+    void Function(DemoDelivery delivery)? announce,
     Future<SourceBytes?> Function(MediaItemId item)? askForSource,
     bool Function()? atBottom,
     DeliveryChat delivery = DeliveryChat.group,
@@ -1064,7 +1063,7 @@ final class DemoOutboxChat {
     }
     _$statuses[message.clientMessageId] = message.status;
     _$statusRevision.value++;
-    _announce?.call(DemoOutgoingStrings.sending);
+    _announce?.call(DemoDelivery.sending);
     return message;
   }
 
@@ -1183,7 +1182,7 @@ final class DemoOutboxChat {
       }
       final outcome = _outbox.retry(chatId, clientMessageId, sources: sources);
       if (outcome == OutgoingRetryOutcome.retried) {
-        _announce?.call(DemoOutgoingStrings.sending);
+        _announce?.call(DemoDelivery.sending);
       }
       return outcome;
     } finally {
@@ -1834,9 +1833,9 @@ final class DemoOutboxChat {
     _$statusRevision.value++;
     switch (message.status) {
       case OutgoingStatus$Sent():
-        _announce?.call(DemoOutgoingStrings.sent);
+        _announce?.call(DemoDelivery.sent);
       case OutgoingStatus$Failed():
-        _announce?.call(DemoOutgoingStrings.notSent);
+        _announce?.call(DemoDelivery.notSent);
       case OutgoingStatus$Preparing() ||
           OutgoingStatus$Uploading() ||
           OutgoingStatus$Publishing() ||

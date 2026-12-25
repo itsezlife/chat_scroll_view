@@ -41,7 +41,7 @@ final class ChatCapabilitiesHost {
     required this.chatId,
     required ChatCapabilities initial,
     required this.bulletins,
-    this.strings = ChatDenialStrings.demo,
+    required this.strings,
     bool? hintBulletins,
     DateTime Function() now = DateTime.now,
   }) : _now = now,
@@ -49,7 +49,7 @@ final class ChatCapabilitiesHost {
        _value = listen.ValueNotifier(initial) {
     capabilities = _value.withDiagnostics(chatId: chatId);
     String text(CapabilityAction action, DenialReason reason) =>
-        strings.text(action, reason, now: _now());
+        strings().text(action, reason, now: _now());
     feedback = CapabilityFeedback(denialText: text, onDenied: _showDenied);
     panelFeedback = CapabilityFeedback(denialText: text);
   }
@@ -61,7 +61,7 @@ final class ChatCapabilitiesHost {
     required ChatId chatId,
     required int messageLength,
     required BulletinSurfaces bulletins,
-    ChatDenialStrings strings = ChatDenialStrings.demo,
+    required ChatDenialStrings Function() strings,
     bool? hintBulletins,
     DateTime Function() now = DateTime.now,
   }) => ChatCapabilitiesHost(
@@ -81,8 +81,9 @@ final class ChatCapabilitiesHost {
   /// the surface the attempt was on.
   final BulletinSurfaces bulletins;
 
-  /// The words of every denial.
-  final ChatDenialStrings strings;
+  /// The words of every denial, read for each: the language may change while
+  /// the chat is open.
+  final ChatDenialStrings Function() strings;
 
   final DateTime Function() _now;
   final bool _hint;
@@ -196,7 +197,7 @@ final class ChatCapabilitiesHost {
   ComposerPanelAction? accessAction(WriteAccess access) => switch (access) {
     WriteAccess$Restricted(reason: DenialReason$Unlockable(:final kind)) =>
       ComposerPanelAction(
-        label: strings.unlockAction(kind),
+        label: strings().unlockAction(kind),
         onTap: () => lift(kind),
       ),
     _ => null,
@@ -252,7 +253,7 @@ final class ChatCapabilitiesHost {
 
   /// The words of [action] denied for [reason], now.
   String denialText(CapabilityAction action, DenialReason reason) =>
-      strings.text(action, reason, now: _now());
+      strings().text(action, reason, now: _now());
 
   /// Shows [action] denied for [reason] as [feedback] does, for a
   /// component that reports the attempt itself (the outbox).
@@ -263,11 +264,11 @@ final class ChatCapabilitiesHost {
     if (_disposed) return;
     bulletins.show(
       ChatBulletins.denied(
-        strings.text(action, reason, now: _now()),
+        strings().text(action, reason, now: _now()),
         hint: _hint,
         action: switch (reason) {
           DenialReason$Unlockable(:final kind) => BulletinAction.button(
-            label: strings.unlockAction(kind),
+            label: strings().unlockAction(kind),
             onPressed: () => lift(kind),
           ),
           _ => null,

@@ -15,11 +15,13 @@ import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_capabilities/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_protection.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_media_saves.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
+import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_strings.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
@@ -33,6 +35,8 @@ import 'package:message_media/message_media.dart';
 import 'package:mpx_core/mpx_core.dart' show AssetCacheProvider;
 import 'package:mpx_core/testing.dart' show FakeAssetProducer;
 import 'package:mpx_library/testing.dart';
+
+import '../../../support/test_l10n.dart';
 
 MediaItem _item(String id, MediaItemKind kind) => MediaItem(
   id: MediaItemId(id),
@@ -108,7 +112,7 @@ void main() {
 
       final desktop = savesOn(ChatSaveEntries.desktop).forViewer(1);
       expect(desktop.entryOf(photo), ChatSaveEntries.desktop.photo);
-      expect(desktop.entryOf(photo)!.label, 'Save Image As…');
+      expect(desktop.entryOf(photo)!.label, ChatSaveLabel.saveImageAs);
 
       final offered = diagnostics.whereOp(ChatSaveOp.entriesOffered);
       expect(offered, hasLength(3), reason: 'once per item and viewer');
@@ -218,7 +222,7 @@ void main() {
       descriptor: DemoPhotos.harbour.descriptor,
     );
     final more = find.byKey(const ValueKey('mpx-viewer-more'));
-    final label = ChatSaveEntries.android.photo.label;
+    final label = ChatSaveEntries.android.photo.label.text(TestL10n.en);
 
     // Opens the viewer on [shown] as the chat screen does: the viewer's
     // saves, the save row from its entry, rebuilt when protection changes.
@@ -228,6 +232,8 @@ void main() {
       late BuildContext context;
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) => ChromeThemeScope(
             palette: const ChromePalette.dark(),
             child: child!,
@@ -269,7 +275,10 @@ void main() {
             actionsOf: (entry) => ChatViewerChrome.actionsFor(
               entry.item,
               allowed: const {},
-              saveLabel: viewerSaves.entryOf(entry.item)?.label,
+              saveLabel: viewerSaves
+                  .entryOf(entry.item)
+                  ?.label
+                  .text(TestL10n.en),
               canForward: false,
               canDelete: false,
               onAction: (item, action) => viewerSaves.save(item),

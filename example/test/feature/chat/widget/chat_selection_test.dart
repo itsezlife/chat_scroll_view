@@ -15,6 +15,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/selection_header.dart';
 
+import '../../../support/test_l10n.dart';
+
 // ---------------------------------------------------------------------------
 // Test fixtures
 // ---------------------------------------------------------------------------
@@ -534,6 +536,7 @@ void main() {
     }) async {
       final actions = ChatSelectionActions(
         selection: selection,
+        l10n: () => TestL10n.en,
         onCopy: onCopy,
         onSelectText: onSelectText,
         onEdit: onEdit,

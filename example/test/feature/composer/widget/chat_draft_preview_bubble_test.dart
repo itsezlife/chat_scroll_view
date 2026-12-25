@@ -10,8 +10,8 @@ library;
 
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatMarkdownBody;
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_draft_options.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_draft_preview_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
@@ -28,6 +28,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 import 'package:mpx_core/testing.dart' show FakeAssetProducer;
+
+import '../../../support/test_l10n.dart';
 
 final _url = Uri.parse('https://site.example/a');
 
@@ -84,10 +86,12 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => ChromeThemeScope(
           palette: const ChromePalette.dark(),
           child: ChromeStringsScope(
-            strings: demoChromeStrings,
+            strings: TestL10n.chrome,
             child: ChromeTextRoot(child: child!),
           ),
         ),

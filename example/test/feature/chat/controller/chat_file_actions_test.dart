@@ -10,6 +10,8 @@ import 'package:mpx_core/mpx_core.dart' show ContentFileLease, MediaKey;
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_library/testing.dart';
 
+import '../../../support/test_l10n.dart';
+
 MediaItem _file(String id, {String? name = 'report.pdf'}) => MediaItem(
   id: MediaItemId(id),
   kind: MediaItemKind.file,
@@ -51,7 +53,7 @@ void main() {
       chatId: const ChatId('c'),
       opener: opener,
       bulletins: surfaces,
-      strings: ChatFileStrings.english,
+      strings: () => ChatFileStrings.of(TestL10n.en),
       lease: (key) async => switch (files[key]) {
         final path? => ContentFileLease(
           path: path,
@@ -131,7 +133,7 @@ void main() {
 
       expect(
         shownOn(chat),
-        ChatFileStrings.english.noHandler('application/pdf'),
+        ChatFileStrings.of(TestL10n.en).noHandler('application/pdf'),
       );
       expect(shownOn(chat), contains('application/pdf'));
     });
@@ -145,11 +147,11 @@ void main() {
 
       opener.result = FileOpenResult.missing;
       await actions.open(7, a);
-      expect(shownOn(chat), ChatFileStrings.english.missing);
+      expect(shownOn(chat), ChatFileStrings.of(TestL10n.en).missing);
 
       opener.result = FileOpenResult.unavailable;
       await actions.open(7, b);
-      expect(shownOn(chat), ChatFileStrings.english.openFailed);
+      expect(shownOn(chat), ChatFileStrings.of(TestL10n.en).openFailed);
     });
 
     test('a burst of taps on one file opens it once', () {

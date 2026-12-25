@@ -39,6 +39,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         SyncChatListDataSource;
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
@@ -1408,7 +1409,7 @@ class _ChatListPageState extends State<_ChatListPage>
       id: 'add-to-folder',
       icon: const ChromeIcon(ChromeIconId.folder),
       label: strings.folders.addToFolder,
-      backLabel: 'Back',
+      backLabel: context.l10n.actionBack,
       entries: [
         for (final ChatFilter(:id, :title) in filters.all)
           ChromeMenuEntry.action(
@@ -1775,7 +1776,7 @@ class _ChatListPageState extends State<_ChatListPage>
         leading: _isArchive
             ? ChatListHeaderCell(
                 key: ChatListScreen.archiveBackKey,
-                label: 'Back',
+                label: context.l10n.actionBack,
                 icon: const HeaderBackArrow(),
                 extent: ChatListHeaderMetrics.backExtent,
                 onPressed: () => unawaited(AppNavigator.back(context)),

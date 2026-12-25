@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:chat_capabilities/chat_capabilities.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/widget/listen_value_builder.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/controller/journal_view_controller.dart';
@@ -154,7 +155,7 @@ class _JournalPageState extends State<JournalPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          'Logs',
+          context.l10n.pageLogs,
           style: base.copyWith(fontSize: 20, fontWeight: FontWeight.w600),
         ),
         actions: [
@@ -164,7 +165,9 @@ class _JournalPageState extends State<JournalPage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
-                  tooltip: _controller.isPaused ? 'Resume' : 'Pause',
+                  tooltip: _controller.isPaused
+                      ? context.l10n.logsResume
+                      : context.l10n.logsPause,
                   onPressed: _controller.isPaused
                       ? _showNew
                       : _controller.pause,
@@ -175,7 +178,7 @@ class _JournalPageState extends State<JournalPage> {
                 Builder(
                   builder: (buttonContext) => IconButton(
                     key: const ValueKey('journal-export'),
-                    tooltip: 'Export',
+                    tooltip: context.l10n.logsExport,
                     onPressed:
                         _controller.isExporting ||
                             _controller.snapshot.visible.isEmpty
@@ -221,8 +224,10 @@ class _JournalPageState extends State<JournalPage> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                       child: Text(
-                        'Showing ${snapshot.visible.length} of '
-                        '${snapshot.total}',
+                        context.l10n.logsShowing(
+                          snapshot.visible.length,
+                          snapshot.total,
+                        ),
                         style: count,
                       ),
                     ),
@@ -256,9 +261,8 @@ class _RecordList extends StatelessWidget {
           padding: const EdgeInsets.all(24),
           child: Text(
             snapshot.total == 0
-                ? 'No events yet. What the chat reports shows up here.'
-                : 'No matches. Turn more levels or categories on, or clear '
-                      'the id.',
+                ? context.l10n.logsEmpty
+                : context.l10n.logsNoMatches,
             textAlign: TextAlign.center,
             style: ChromeTypography.of(
               context,
@@ -386,7 +390,7 @@ class _IdFilterBarState extends State<_IdFilterBar> {
                   style: base,
                   decoration: InputDecoration(
                     isDense: true,
-                    hintText: 'Filter by id',
+                    hintText: context.l10n.logsFilterHint,
                     hintStyle: base.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -521,7 +525,7 @@ class _NewRecordsButton extends StatelessWidget {
           onPressed: onPressed,
           icon: const Icon(Icons.arrow_upward, size: 18),
           label: Text(
-            '$count new',
+            context.l10n.logsNew(count),
             style: ChromeTypography.of(context).copyWith(
               color: Theme.of(context).colorScheme.onPrimary,
               fontWeight: FontWeight.w600,

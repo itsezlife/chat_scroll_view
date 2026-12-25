@@ -1,3 +1,4 @@
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_tokens.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
 import 'package:flutter/material.dart';
@@ -105,7 +106,7 @@ class UnreadSeparator extends StatelessWidget {
               ),
               child: Center(
                 child: Text(
-                  'Непрочитанные сообщения',
+                  context.l10n.unreadMessages,
                   maxLines: 1,
                   softWrap: false,
                   overflow: TextOverflow.ellipsis,

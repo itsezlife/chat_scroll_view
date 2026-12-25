@@ -73,7 +73,7 @@ final class ChatSaveFeedback {
     required this.chatId,
     required BulletinSurfaces bulletins,
     required ChatSaveProgressPresenter present,
-    this.strings = ChatSaveStrings.demo,
+    required this.strings,
     VoidCallback? openDownloads,
     DateTime Function()? now,
   }) : _bulletins = bulletins,
@@ -104,8 +104,9 @@ final class ChatSaveFeedback {
   /// The chat the events name.
   final ChatId chatId;
 
-  /// The words of the dialog and the bulletins.
-  final ChatSaveStrings strings;
+  /// The words of the bulletins, read for each: the language may change
+  /// while a save runs.
+  final ChatSaveStrings Function() strings;
 
   final BulletinSurfaces _bulletins;
   final ChatSaveProgressPresenter _present;
@@ -223,7 +224,7 @@ final class ChatSaveFeedback {
     if (failure case final failed?) {
       return (
         bulletin: ChatBulletins.error(
-          strings.failed(ChatSaveFailure.of(failed)),
+          strings().failed(ChatSaveFailure.of(failed)),
         ),
         form: _Form.failedBulletin,
         failure: failed,
@@ -236,12 +237,13 @@ final class ChatSaveFeedback {
     final count = results.length;
     final bulletin = switch (destination) {
       SaveDestination$Gallery() => Bulletin(
-        message: strings.savedToGallery(kind, count),
+        message: strings().savedToGallery(kind, count),
         leading: const BulletinLeading.icon(galleryIcon),
         duration: BulletinDuration.short,
       ),
       SaveDestination$Downloads() => _downloadsBulletin(
-        strings.savedToDownloads(kind, count),
+        strings().savedToDownloads(kind, count),
+        strings().downloadsLink,
       ),
       SaveDestination$Ask() => null,
     };
@@ -255,19 +257,15 @@ final class ChatSaveFeedback {
     };
   }
 
-  Bulletin _downloadsBulletin(String message) {
-    final start = message.indexOf(strings.downloadsLink);
+  Bulletin _downloadsBulletin(String message, String link) {
+    final start = message.indexOf(link);
     return Bulletin(
       message: message,
       leading: const BulletinLeading.icon(downloadsIcon),
       duration: BulletinDuration.short,
       links: switch ((_openDownloads, start)) {
         (final open?, >= 0) => [
-          BulletinLink(
-            start: start,
-            end: start + strings.downloadsLink.length,
-            onTap: open,
-          ),
+          BulletinLink(start: start, end: start + link.length, onTap: open),
         ],
         _ => const [],
       },

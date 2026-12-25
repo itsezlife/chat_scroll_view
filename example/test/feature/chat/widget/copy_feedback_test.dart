@@ -14,6 +14,7 @@ library;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/showcase_bodies.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/util/chat_copy_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
@@ -21,6 +22,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dar
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_selection_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_label.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_policy.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/testing.dart';
@@ -32,6 +34,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/fake_soft_keyboard.dart';
 import '../../../support/test_dependencies.dart';
+import '../../../support/test_l10n.dart';
 
 class _TwoMessages extends ChatDataSource {
   _TwoMessages() {
@@ -91,6 +94,7 @@ void main() {
         ..physicalSize = const Size(900, 12000)
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
+      TestL10n.speakRussian(tester);
       dependencies = (await tester.runAsync(createTestDependencies))!;
       addTearDown(dependencies.dispose);
       source = GeneratedChatDataSource(
@@ -341,7 +345,9 @@ void main() {
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
-      await tester.tap(find.text('Copy Selected as Text'));
+      await tester.tap(
+        find.text(MessageMenuLabel.copySelectedMessages.text(TestL10n.ru)),
+      );
       await tester.pump(const Duration(milliseconds: 100));
     }
 
@@ -394,6 +400,8 @@ void main() {
         ChromeThemeScope(
           palette: const ChromePalette.dark(),
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
               body: Builder(
                 builder: (context) => TextButton(
@@ -419,7 +427,9 @@ void main() {
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
-      await tester.tap(find.text('Copy Selected as Text'));
+      await tester.tap(
+        find.text(MessageMenuLabel.copySelectedMessages.text(TestL10n.en)),
+      );
       await tester.pump(const Duration(milliseconds: 100));
       return (selection, copiedTexts);
     }
