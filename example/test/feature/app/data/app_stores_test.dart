@@ -10,7 +10,7 @@ import 'dart:io';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatCenterBand, ChatSwipeAction;
-import 'package:chat_scroll_view_example/src/common/l10n/app_language_setting.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/app_language.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';

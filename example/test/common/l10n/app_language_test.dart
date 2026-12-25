@@ -1,6 +1,6 @@
 import 'dart:ui' show Locale;
 
-import 'package:chat_scroll_view_example/src/common/l10n/app_language_setting.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/app_language.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -12,7 +12,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatSwipeForm,
         ChatSwipeOffer,
         MessageRunLayout;
-import 'package:chat_scroll_view_example/src/common/l10n/app_language_setting.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/app_language.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
