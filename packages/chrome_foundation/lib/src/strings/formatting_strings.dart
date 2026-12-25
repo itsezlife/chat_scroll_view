@@ -20,6 +20,8 @@ final class FormattingStrings {
     required this.editLinkAction,
     required this.removeLinkAction,
     required this.codeBlockAction,
+    required this.headingAction,
+    required this.horizontalRuleAction,
     required this.bulletListAction,
     required this.numberedListAction,
     required this.clearFormattingAction,
@@ -61,6 +63,12 @@ final class FormattingStrings {
 
   /// Menu item that turns the selection into a fenced code block.
   final String codeBlockAction;
+
+  /// Menu item that makes the selected lines a heading of [level] (1 to 3).
+  final String Function(int level) headingAction;
+
+  /// Menu item that inserts a horizontal rule.
+  final String horizontalRuleAction;
 
   /// Menu item that makes the selected lines a bullet list.
   final String bulletListAction;

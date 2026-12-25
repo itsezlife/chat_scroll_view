@@ -50,7 +50,9 @@ enum EntityListKind {
 /// - [EntityKind.username] and [EntityKind.hashtag] carry the `name` and `tag`
 ///   of text a detector found;
 /// - [EntityKind.list] carries the [EntityListKind] and nesting `depth` of one
-///   list item.
+///   list item;
+/// - [EntityKind.heading] carries the `level` of one heading line;
+/// - [EntityKind.rawBlock] carries nothing: its text is the markdown.
 ///
 /// Mentions and inline content are **atomic**: the span stands for one thing,
 /// so editing inside it removes the entity rather than splitting it.
@@ -112,6 +114,23 @@ sealed class EntityKind {
   const factory EntityKind.list({required EntityListKind listKind, int depth}) =
       EntityKind$List;
 
+  /// A heading of [level] (1 to [EntityKind$Heading.maxLevel]): one line, `#`
+  /// marks and a space in markdown.
+  ///
+  /// Like a list item it covers whole lines and shares none with a quote, a
+  /// code block, a raw block or another item or heading (the one written first
+  /// stays); unlike an item it is one line, so a span over several lines is
+  /// several headings. Styles, links, mentions and code inside it are fine.
+  const factory EntityKind.heading({required int level}) = EntityKind$Heading;
+
+  /// A block of markdown the model does not break down, kept as it was read:
+  /// whole lines, holding no other entity, written back unchanged.
+  ///
+  /// It carries what the editor has no formatting for (a table, a thematic
+  /// break `---`), so text that came from elsewhere survives an edit of the
+  /// lines around it byte for byte.
+  const factory EntityKind.rawBlock() = EntityKind$RawBlock;
+
   const EntityKind._();
 
   /// [EntityStyle.bold].
@@ -149,7 +168,9 @@ sealed class EntityKind {
     EntityKind$CodeBlock() ||
     EntityKind$Username() ||
     EntityKind$Hashtag() ||
-    EntityKind$List() => false,
+    EntityKind$List() ||
+    EntityKind$Heading() ||
+    EntityKind$RawBlock() => false,
   };
 
   /// Whether editing inside a span of this kind removes the entity instead of
@@ -161,7 +182,9 @@ sealed class EntityKind {
     EntityKind$CodeBlock() ||
     EntityKind$Username() ||
     EntityKind$Hashtag() ||
-    EntityKind$List() => false,
+    EntityKind$List() ||
+    EntityKind$Heading() ||
+    EntityKind$RawBlock() => false,
   };
 }
 
@@ -328,4 +351,46 @@ final class EntityKind$List extends EntityKind {
 
   @override
   String toString() => 'EntityKind.list(${listKind.name}, depth: $depth)';
+}
+
+/// An [EntityKind] for a heading; see [EntityKind.heading].
+final class EntityKind$Heading extends EntityKind {
+  /// Creates a heading kind of [level].
+  const EntityKind$Heading({required this.level})
+    : assert(
+        level >= 1 && level <= maxLevel,
+        'A heading is level 1 to $maxLevel.',
+      ),
+      super._();
+
+  /// The deepest heading markdown has.
+  static const int maxLevel = 6;
+
+  /// The level: 1 is the largest.
+  final int level;
+
+  @override
+  bool operator ==(Object other) =>
+      other is EntityKind$Heading && other.level == level;
+
+  @override
+  int get hashCode => Object.hash(EntityKind$Heading, level);
+
+  @override
+  String toString() => 'EntityKind.heading($level)';
+}
+
+/// An [EntityKind] for markdown kept as read; see [EntityKind.rawBlock].
+final class EntityKind$RawBlock extends EntityKind {
+  /// Creates the raw block kind.
+  const EntityKind$RawBlock() : super._();
+
+  @override
+  bool operator ==(Object other) => other is EntityKind$RawBlock;
+
+  @override
+  int get hashCode => (EntityKind$RawBlock).hashCode;
+
+  @override
+  String toString() => 'EntityKind.rawBlock';
 }
