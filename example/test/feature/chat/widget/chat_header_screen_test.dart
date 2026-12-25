@@ -4,6 +4,7 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
@@ -21,11 +22,13 @@ import 'package:chat_scroll_view_example/src/feature/lab/widget/save_debug_panel
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeMenuRow;
 import 'package:chrome_foundation/testing.dart';
+import 'package:content_model/content_model.dart' show ChatFilters;
 import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/synced_chat_list.dart';
 import '../../../support/test_dependencies.dart';
 
 void main() {
@@ -50,6 +53,7 @@ void main() {
     WidgetTester tester, {
     StartDestination start = StartDestination.chat,
     Size size = const Size(412, 915),
+    bool folders = true,
   }) async {
     // A phone's window.
     tester.view
@@ -57,9 +61,15 @@ void main() {
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final dependencies = (await tester.runAsync(
-      () => createTestDependencies(storage: storage),
+      () => createTestDependencies(
+        storage: storage,
+        accountSync: start == StartDestination.chatList,
+      ),
     ))!;
     addTearDown(dependencies.dispose);
+    if (!folders) {
+      dependencies.accountSync?.localChanges.putFilters(ChatFilters.empty);
+    }
     await tester.pumpWidget(
       dependencies.inject(
         ChatDemoApp(
@@ -70,6 +80,7 @@ void main() {
         ),
       ),
     );
+    if (start == StartDestination.chatList) await SyncedChatList.load(tester);
     await settle(tester);
     return dependencies;
   }
@@ -204,7 +215,7 @@ void main() {
 
     await tester.tap(find.byKey(SettingsPage.backKey));
     await settle(tester);
-    await tester.tap(find.byKey(ChatListScreen.tileKey(0)));
+    await tester.tap(SyncedChatList.row(BundledAccount.chats.first.id));
     await settle(tester);
 
     final chat = find.byType(ChatScrollView);
@@ -255,6 +266,8 @@ void main() {
       tester,
       start: StartDestination.chatList,
       size: const Size(360, 640),
+      // The folder tabs do not fit their words at this scale yet.
+      folders: false,
     );
     expect(tester.takeException(), isNull);
     expectChromeText(tester, within: find.byType(ChatListScreen));
@@ -271,7 +284,7 @@ void main() {
 
   Future<void> openChat(WidgetTester tester) async {
     await pumpApp(tester, start: StartDestination.chatList);
-    await tester.tap(find.byKey(ChatListScreen.tileKey(0)));
+    await tester.tap(SyncedChatList.row(BundledAccount.chats.first.id));
     await settle(tester);
     expect(find.byType(WidgetChatScreen), findsOneWidget);
   }

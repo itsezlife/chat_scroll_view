@@ -305,6 +305,14 @@ class ChatListHeaderBar extends StatelessWidget {
   /// What sits over the bar's end, [ChatListHeaderMetrics.doneEnd] in.
   final Widget? overlay;
 
+  /// The bar's words at [size], medium, in the text colour.
+  static TextStyle titleStyleOf(BuildContext context, double size) =>
+      ChromeTypography.of(context).copyWith(
+        fontSize: size,
+        fontWeight: FontWeight.w500,
+        color: ChromeThemeScope.paletteOf(context).onSurface,
+      );
+
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.only(top: MediaQuery.viewPaddingOf(context).top),

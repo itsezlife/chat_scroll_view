@@ -6,13 +6,14 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_cha
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
-import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_ui/chat_ui.dart' show HeldOpenPolicy;
+import 'package:content_model/content_model.dart' show CachedChatId;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/synced_chat_list.dart';
 import '../../../support/test_dependencies.dart';
 
 /// A chat opened from the chat list is built at the tap and slides in with
@@ -26,9 +27,18 @@ void main() {
   setUp(() => keyboard = FakeSoftKeyboard());
   tearDown(() async => keyboard.dispose());
 
-  Future<void> pumpList(WidgetTester tester, ChatDataSourceLoader load) async {
-    final dependencies = (await tester.runAsync(createTestDependencies))!;
+  Future<void> pumpList(
+    WidgetTester tester,
+    ChatDataSourceLoader load, {
+    String? requested,
+  }) async {
+    final dependencies = (await tester.runAsync(
+      () => createTestDependencies(accountSync: true),
+    ))!;
     addTearDown(dependencies.dispose);
+    if (requested != null) {
+      dependencies.chatOpens.request(CachedChatId(requested));
+    }
     await tester.pumpWidget(
       dependencies.inject(
         ChatDemoApp(
@@ -38,7 +48,7 @@ void main() {
         ),
       ),
     );
-    await tester.pump();
+    await SyncedChatList.load(tester);
   }
 
   final chat = find.byType(WidgetChatScreen, skipOffstage: false);
@@ -57,7 +67,7 @@ void main() {
     final source = GeneratedChatDataSource(messageCount: 200);
     await pumpList(tester, () async => source);
 
-    await tester.tap(find.byKey(ChatListScreen.tileKey(0)));
+    await tester.tap(SyncedChatList.row(BundledAccount.chats.first.id));
     await tester.pump();
     var held = Duration.zero;
     const frame = Duration(milliseconds: 4);
@@ -79,7 +89,7 @@ void main() {
     final read = Completer<ChatDataSource>();
     await pumpList(tester, () => read.future);
 
-    await tester.tap(find.byKey(ChatListScreen.tileKey(0)));
+    await tester.tap(SyncedChatList.row(BundledAccount.chats.first.id));
     await tester.pump();
     await tester.pump(HeldOpenPolicy.timeout - const Duration(milliseconds: 5));
     expect(openProgress(tester), 0);
@@ -98,7 +108,7 @@ void main() {
   testWidgets('a burst of taps on a row opens the chat once', (tester) async {
     final read = Completer<ChatDataSource>();
     await pumpList(tester, () => read.future);
-    final row = find.byKey(ChatListScreen.tileKey(0));
+    final row = SyncedChatList.row(BundledAccount.chats.first.id);
 
     await tester.tap(row);
     await tester.tap(row, warnIfMissed: false);
@@ -116,7 +126,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await settle(tester);
     expect(chat, findsNothing);
-    expect(find.byKey(ChatListScreen.tileKey(0)), findsOneWidget);
+    expect(SyncedChatList.row(BundledAccount.chats.first.id), findsOneWidget);
   });
 
   testWidgets('a tap on another chat while one opens is ignored', (
@@ -125,15 +135,15 @@ void main() {
     final read = Completer<ChatDataSource>();
     await pumpList(tester, () => read.future);
 
-    await tester.tap(find.byKey(ChatListScreen.tileKey(0)));
+    await tester.tap(SyncedChatList.row(BundledAccount.chats.first.id));
     await tester.pump(const Duration(milliseconds: 50));
     await tester.tap(
-      find.byKey(ChatListScreen.tileKey(1), skipOffstage: false),
+      SyncedChatList.row(BundledAccount.chats[1].id),
       warnIfMissed: false,
     );
     await tester.pump(HeldOpenPolicy.timeout);
     await tester.tap(
-      find.byKey(ChatListScreen.tileKey(1), skipOffstage: false),
+      SyncedChatList.row(BundledAccount.chats[1].id),
       warnIfMissed: false,
     );
 
@@ -144,5 +154,22 @@ void main() {
       tester.widget<WidgetChatScreen>(chat).chatId,
       BundledAccount.chats.first.id,
     );
+  });
+
+  testWidgets('a chat asked for before the app was up (a notification that '
+      'launched it) opens over the list once the list has it', (tester) async {
+    final asked = BundledAccount.chats[1].id;
+    await pumpList(
+      tester,
+      () async => GeneratedChatDataSource(messageCount: 200),
+      requested: asked,
+    );
+    await settle(tester);
+    expect(tester.widget<WidgetChatScreen>(chat).chatId, asked);
+
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(chat, findsNothing);
+    expect(SyncedChatList.row(asked), findsOneWidget);
   });
 }
