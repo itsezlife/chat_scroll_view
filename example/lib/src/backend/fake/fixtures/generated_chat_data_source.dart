@@ -3,10 +3,10 @@ import 'dart:math';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/placed_rows.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/showcase_bodies.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/data/placed_rows.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatMessageArchive;
 

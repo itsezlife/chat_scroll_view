@@ -25,20 +25,11 @@ const Map<(String file, String import), String> _owed = {
   ('chat/widget/chat_screen.dart', 'fake/fixtures/comments_data_source.dart'):
       '12',
   ('chat/widget/chat_screen.dart', 'fake/fixtures/demo_chat_rights.dart'): '17',
-  ('chat/widget/chat_screen.dart', 'fake/fixtures/demo_documents.dart'): '12',
   ('chat/widget/chat_screen.dart', 'fake/fixtures/demo_media_messages.dart'):
       '12',
   ('chat/widget/chat_screen.dart', 'fake/presence_source_fake.dart'): '12',
   ('chat/widget/chat_screen.dart', 'supabase/backend_chat_data_source.dart'):
       '12',
-  (
-    'message/model/message_body_context.dart',
-    'fake/fixtures/demo_documents.dart',
-  ): '12',
-  ('outbox/data/sent_documents.dart', 'fake/fixtures/demo_documents.dart'):
-      '12',
-  ('packs/data/bundled_packs.dart', 'fake/fixtures/demo_documents.dart'): '12',
-  ('packs/data/bundled_packs.dart', 'fake/fixtures/demo_photos.dart'): '12',
 };
 
 void main() {
