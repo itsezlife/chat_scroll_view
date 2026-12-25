@@ -424,6 +424,8 @@ import 'feature/notifications/controller/account_notifications_test.dart'
     as account_notifications_test;
 import 'feature/notifications/controller/app_notification_sink_test.dart'
     as app_notification_sink_test;
+import 'feature/notifications/controller/notification_access_controller_test.dart'
+    as notification_access_controller_test;
 import 'feature/notifications/controller/notification_prompt_test.dart'
     as notification_prompt_test;
 import 'feature/notifications/data/notification_settings_store_test.dart'
@@ -1575,5 +1577,9 @@ void main() {
   group(
     'feature/contacts/widget/contacts_page_test.dart',
     contacts_page_test.main,
+  );
+  group(
+    'feature/notifications/controller/notification_access_controller_test.dart',
+    notification_access_controller_test.main,
   );
 }
