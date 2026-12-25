@@ -10,7 +10,7 @@ import 'package:flutter/material.dart';
 ///
 /// The menu offers "This message contains emoji from N packs" below its
 /// actions when [of] names any, and hands the packs to
-/// `MessageMenuActions.onEmojiPacks`.
+/// `ChatActions.openEmojiPacks`.
 @immutable
 final class MessageEmojiPacks {
   /// Answers [of] for a message id, and titles from [source].

@@ -1,7 +1,8 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_actions.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
-import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_icons.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ChromeIcon, ChromeIconId;
@@ -23,18 +24,13 @@ typedef ChatHeaderSelection = ({int count, List<ChatHeaderAction> actions});
 /// keeps the last ones while it leaves the mode.
 final class ChatSelectionActions extends ChangeNotifier
     implements ValueListenable<ChatHeaderSelection> {
-  /// The actions of [selection].
+  /// The actions of [selection], each a command of [actions] whose outcome
+  /// goes to [onOutcome].
   ChatSelectionActions({
     required this.selection,
+    required this.actions,
+    required this.onOutcome,
     required this.l10n,
-    this.onCopy,
-    this.canCopy,
-    this.onSelectText,
-    this.onEdit,
-    this.canEdit,
-    this.onDelete,
-    this.saveEntryOf,
-    this.onSave,
   }) {
     selection.addListener(_read);
     _read();
@@ -58,32 +54,13 @@ final class ChatSelectionActions extends ChangeNotifier
   /// The selection read.
   final ChatSelectionController selection;
 
-  /// Copies the selected messages.
-  final VoidCallback? onCopy;
-
-  /// Whether the message with the given id may be copied, or null for every
-  /// message. The selection notifies when its answers change
+  /// The chat's commands, and what they may do to the selected messages now.
+  /// The selection notifies when the answers change
   /// (`ChatSelectionController.reapplyCanCopy`).
-  final bool Function(int messageId)? canCopy;
+  final ChatActions actions;
 
-  /// Enters the text selection of the one selected message.
-  final VoidCallback? onSelectText;
-
-  /// Edits the one selected message.
-  final VoidCallback? onEdit;
-
-  /// Whether the message with the given id may be edited, or null for every
-  /// message (a sticker has no text to change).
-  final bool Function(int messageId)? canEdit;
-
-  /// Deletes the selected messages.
-  final VoidCallback? onDelete;
-
-  /// The save entry over the selected messages, or null for none.
-  final ChatSaveEntry? Function(Iterable<int> messageIds)? saveEntryOf;
-
-  /// Saves the selected messages' media with the entry [saveEntryOf] gave.
-  final ValueChanged<ChatSaveEntry>? onSave;
+  /// Hears what each pressed action came to.
+  final ValueChanged<ChatActionOutcome> onOutcome;
 
   /// The app's texts, read as the actions are built.
   final AppLocalizations Function() l10n;
@@ -110,58 +87,45 @@ final class ChatSelectionActions extends ChangeNotifier
 
   List<ChatHeaderAction> _actions(int count) {
     final ids = selection.selectedIds;
-    final lone = ids.length == 1 ? ids.first : null;
-    final save = switch ((saveEntryOf, onSave)) {
-      (final entryOf?, final onSave?) => switch (entryOf(ids)) {
-        final entry? => ChatHeaderAction(
+    final lone = switch (ids.toList()) {
+      [final id] => id,
+      _ => null,
+    };
+    return [
+      if (actions.selectionSaveEntryOf(ids) case final entry?)
+        ChatHeaderAction(
           id: saveId,
           label: entry.label.text(l10n()),
           icon: ChromeIcon(MessageMenuIcons.saveOf(entry.destination)),
-          onPressed: () => onSave(entry),
+          onPressed: () => onOutcome(actions.saveSelected(entry)),
         ),
-        null => null,
-      },
-      _ => null,
-    };
-    final mayEdit = switch ((canEdit, lone)) {
-      (_, null) => count == 1,
-      (null, _?) => true,
-      (final canEdit?, final id?) => canEdit(id),
-    };
-    final mayCopy = switch (canCopy) {
-      final canCopy? => ids.every(canCopy),
-      null => true,
-    };
-    return [
-      ?save,
-      if ((onEdit, mayEdit) case (final onEdit?, true))
+      if (lone != null && actions.canEdit(lone))
         ChatHeaderAction(
           id: editId,
           label: l10n().actionEdit,
           icon: const ChromeIcon(ChromeIconId.edit),
-          onPressed: onEdit,
+          onPressed: () => onOutcome(actions.editSelected()),
         ),
-      if ((onSelectText, count) case (final onSelectText?, 1))
+      if (lone != null)
         ChatHeaderAction(
           id: selectTextId,
           label: l10n().actionSelectText,
           icon: const ChromeIcon(ChromeIconId.selectText),
-          onPressed: onSelectText,
+          onPressed: () => onOutcome(actions.selectText()),
         ),
-      if ((onCopy, mayCopy) case (final onCopy?, true))
+      if (actions.canCopy(ids))
         ChatHeaderAction(
           id: copyId,
           label: l10n().actionCopy,
           icon: const ChromeIcon(ChromeIconId.copy),
-          onPressed: onCopy,
+          onPressed: () => onOutcome(actions.copySelected()),
         ),
-      if (onDelete case final onDelete?)
-        ChatHeaderAction(
-          id: deleteId,
-          label: l10n().actionDelete,
-          icon: const ChromeIcon(ChromeIconId.delete),
-          onPressed: onDelete,
-        ),
+      ChatHeaderAction(
+        id: deleteId,
+        label: l10n().actionDelete,
+        icon: const ChromeIcon(ChromeIconId.delete),
+        onPressed: () => onOutcome(actions.deleteSelected()),
+      ),
     ];
   }
 }

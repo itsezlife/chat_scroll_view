@@ -7,15 +7,18 @@ library;
 import 'package:chat_composer/chat_composer.dart' show ComposerQueryKind;
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/mention_directory.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/model/composer_actions.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/chat_outgoing_message.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_dependencies.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/chat_actions_fake.dart';
 import '../../../support/draft_store_fake.dart';
 import '../../../support/fake_soft_keyboard.dart';
 import '../../../support/test_dependencies.dart';
@@ -39,6 +42,28 @@ final class _Ann implements MentionDirectory {
   @override
   bool knowsUser(String id) => id == 'ann';
 }
+
+/// Notes what is sent and edited.
+final class _Actions extends ChatActions$Fake {
+  _Actions({required this.sent, required this.edited});
+
+  final List<String> sent;
+  final List<String> edited;
+
+  @override
+  Future<ChatActionOutcome> sendComposed(ChatOutgoingMessage message) async {
+    sent.add(message.body);
+    return const ChatActionOutcome.quiet();
+  }
+
+  @override
+  Future<ChatActionOutcome> edit(int messageId, String text) async {
+    edited.add('$messageId:$text');
+    return const ChatActionOutcome.quiet();
+  }
+}
+
+final class _NoSurfaces extends Fake implements ChatSurfaces {}
 
 void main() {
   late DraftStore$Fake drafts;
@@ -75,11 +100,9 @@ void main() {
         messages: messages,
         drafts: ComposerDrafts(store: drafts, saved: saved),
       ),
-      actions: ComposerActions(
-        send: (message) async => sent.add(message.body),
-        edit: (id, body) async => edited.add('$id:$body'),
-        confirmClearRecents: (_) async => false,
-      ),
+      actions: _Actions(sent: sent, edited: edited),
+      surfaces: _NoSurfaces(),
+      onOutcome: (_) async {},
     );
   }
 

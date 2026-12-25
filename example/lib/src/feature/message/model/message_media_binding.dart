@@ -4,6 +4,35 @@ import 'package:flutter/widgets.dart';
 import 'package:message_media/message_media.dart';
 import 'package:mpx_core/mpx_core.dart' show AutoDownloadContext;
 
+/// What a tap on a message's media opens: the chat the message is in answers.
+abstract interface class MessageMediaTaps {
+  /// Opens the viewer on [request]'s item, over [items], which are the
+  /// message's and hold what the request names by id. [cell] is the tapped
+  /// media.
+  void openViewer(
+    BuildContext cell,
+    MediaViewerRequest request,
+    List<MediaItem> items,
+  );
+
+  /// Opens the options of the item [part] names in the message [messageId],
+  /// over the item's global [rect]: the options' semantics action.
+  void openItemMenu(
+    BuildContext cell,
+    int messageId,
+    MediaHitPart part,
+    Rect rect,
+  );
+
+  /// Opens the [part] tapped of the message [messageId]'s link preview card,
+  /// which shows [page].
+  void openLinkPreview(
+    int messageId,
+    LinkPreviewHitPart part,
+    LinkPreview page,
+  );
+}
+
 /// What a chat's media bubbles take from the chat screen: the platform's
 /// message media policy, the receiver's link preview lookups, and where a
 /// tap on an item, a card or an item's options goes.
@@ -20,9 +49,7 @@ final class MessageMediaBinding {
     MessageMediaPolicy? policy,
     this.downloadContext,
     this.resolveHistoryLinkPreviews = false,
-    this.onOpenViewer,
-    this.onItemMenu,
-    this.onLinkPreview,
+    this.taps,
   }) : policy = policy ?? MessageMediaPolicy.platform();
 
   /// The chat the media's events name.
@@ -42,28 +69,8 @@ final class MessageMediaBinding {
   /// the links of its body looked up.
   final bool resolveHistoryLinkPreviews;
 
-  /// Opens the viewer on a tap on an item: the request and the message's
-  /// items, which hold what the request names by id (the chat screen opens
-  /// `ChatMediaViewer` from `chat_ui` with it).
-  final void Function(
-    BuildContext context,
-    MediaViewerRequest request,
-    List<MediaItem> items,
-  )?
-  onOpenViewer;
-
-  /// The options affordance's semantics action on an item of a message.
-  final void Function(
-    BuildContext context,
-    int messageId,
-    MediaHitPart part,
-    Rect rect,
-  )?
-  onItemMenu;
-
-  /// A tap on a link preview card of a message.
-  final void Function(int messageId, LinkPreviewHitPart part, LinkPreview page)?
-  onLinkPreview;
+  /// Takes the taps on the media; null for media that answers none.
+  final MessageMediaTaps? taps;
 
   final Map<int, LinkPreviewRequest> _lookups = {};
   bool _disposed = false;

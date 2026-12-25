@@ -3,7 +3,7 @@
 /// they act on the whole album.
 ///
 /// **Seam:** a presented [MessageMenu] over a message with two media items,
-/// observed through its forward and delete verbs; and its query of a press.
+/// observed through the commands its rows run; and its query of a press.
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
@@ -13,11 +13,12 @@ import 'package:chat_scroll_view_example/src/feature/message_menu/controller/mes
 import 'package:chat_scroll_view_example/src/feature/packs/data/demo_photos.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
-import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
+
+import '../../../support/chat_actions_fake.dart';
 
 final _photo = MediaItem(
   id: const MediaItemId('1.0'),
@@ -70,27 +71,13 @@ ChatMessageMenuRequest _on(MediaItem? item, {MediaPart? part}) =>
 void main() {
   late _Source source;
   late MessageMenu menu;
-  late List<Object> heard;
+  late ChatActions$Fake actions;
 
   setUp(() {
     source = _Source();
     addTearDown(source.dispose);
-    heard = [];
-    menu = MessageMenu(
-      dataSource: source,
-      actions: MessageMenuActions(
-        onDelete: (id) => heard.add('delete $id'),
-        onEdit: (_) {},
-        onForward: (id, _) => heard.add('forward $id'),
-        onForwardItem: (id, item) => heard.add(
-          'forward $id ${item.id == _photo.id ? 'photo' : 'video'}',
-        ),
-        onDeleteItem: (id, item) =>
-            heard.add('delete $id ${item.id == _photo.id ? 'photo' : 'video'}'),
-      ),
-      clipboard: FakeRichClipboard(),
-      mediaOf: (id) => source.getMessage(id)?.media ?? const [],
-    );
+    actions = ChatActions$Fake();
+    menu = MessageMenu(dataSource: source, actions: actions, onOutcome: (_) {});
   });
 
   Future<void> choose(
@@ -135,20 +122,20 @@ void main() {
   });
 
   for (final (platform, request, label, expected) in [
-    (TargetPlatform.macOS, _on(_photo), 'Delete', 'delete 1 photo'),
-    (TargetPlatform.macOS, _on(_photo), 'Forward', 'forward 1 photo'),
+    (TargetPlatform.macOS, _on(_photo), 'Delete', 'delete 1 item:1.0'),
+    (TargetPlatform.macOS, _on(_photo), 'Forward', 'forward 1 item:1.0'),
     (TargetPlatform.macOS, _on(null), 'Delete', 'delete 1'),
     (
       TargetPlatform.android,
       _on(_video, part: MediaPart.options),
       'Delete',
-      'delete 1 video',
+      'delete 1 item:1.1',
     ),
     (
       TargetPlatform.android,
       _on(_video, part: MediaPart.options),
       'Forward',
-      'forward 1 video',
+      'forward 1 item:1.1',
     ),
     (TargetPlatform.android, _on(null), 'Delete', 'delete 1'),
     (TargetPlatform.android, _on(null), 'Forward', 'forward 1'),
@@ -156,7 +143,7 @@ void main() {
     testWidgets('${platform.name}: $label from '
         '${request.partId ?? 'beside the media'} -> $expected', (tester) async {
       await choose(tester, platform, request, label);
-      expect(heard, [expected]);
+      expect(actions.heard, [expected]);
     });
   }
 }

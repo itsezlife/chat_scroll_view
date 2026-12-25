@@ -46,6 +46,7 @@ import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
+import '../../../support/message_media_taps_fake.dart';
 import '../../../support/test_l10n.dart';
 import '../../../support/test_outbox.dart';
 
@@ -64,13 +65,13 @@ void main() {
   late ChatSelectionController selection;
   late FakeTrackedTransfers tracked;
   late FakeAssetProducer producer;
-  late List<MediaViewerRequest> opened;
+  late MessageMediaTaps$Fake taps;
   late WidgetTester tester_;
 
   setUp(() {
     tracked = FakeTrackedTransfers();
     producer = FakeAssetProducer();
-    opened = [];
+    taps = MessageMediaTaps$Fake();
     scope = ContentAssetScope.withMedia(producer: producer, tracked: tracked);
     emoji = ValueNotifier(const LargeEmojiPolicy(enabled: true));
     state = MessageMediaState();
@@ -106,7 +107,7 @@ void main() {
       chatId: chat,
       resolver: FakeLinkPreviewResolver(),
       policy: policy,
-      onOpenViewer: (context, request, items) => opened.add(request),
+      taps: taps,
     );
     addTearDown(media.dispose);
     final host = MessageBodyContext(
@@ -409,7 +410,7 @@ void main() {
       await tester.tapAt(first.topLeft + const Offset(12, 40), kind: kind);
       await tester.pump(const Duration(milliseconds: 500));
 
-      expect(opened, isEmpty);
+      expect(taps.opened, isEmpty);
       expect(tracked.cancels, cancels ? [sent.keys.first] : isEmpty);
     });
   }
@@ -629,7 +630,7 @@ void main() {
       await tester.tapAt(tester.getCenter(cell), kind: kind);
       await tester.pump(const Duration(milliseconds: 500));
 
-      expect(opened, isEmpty);
+      expect(taps.opened, isEmpty);
       expect(tracked.cancels, isEmpty);
       expect(cellOf(sent.items.first), findsOneWidget);
     });
@@ -649,7 +650,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(opened, isEmpty);
+    expect(taps.opened, isEmpty);
     expect(tracked.cancels, [sent.keys.last]);
   });
 

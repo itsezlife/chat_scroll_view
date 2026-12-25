@@ -10,6 +10,7 @@ import 'package:chat_scroll_view_example/src/feature/account/controller/account_
 import 'package:chat_scroll_view_example/src/feature/account/controller/connection_status.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_center_band_store.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/data/chat_repository.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store_stored.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/attach_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_dependencies.dart';
@@ -396,6 +397,10 @@ class Dependencies {
   /// The outgoing messages of every chat: the outbox and each
   /// chat's binding (`AppOutbox.chat`).
   late final AppOutbox outbox;
+
+  /// The account's chats, each opened over its history on the account's
+  /// server: for a screen, and for a send with none.
+  late final ChatRepository chats;
 
   /// The app's connection status (waiting for network, connecting,
   /// updating, online) and what the headers show of it.

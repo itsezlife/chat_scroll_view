@@ -19,6 +19,7 @@ import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizat
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/util/chat_copy_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_selection_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
@@ -34,6 +35,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/chat_actions_rig.dart';
 import '../../../support/fake_soft_keyboard.dart';
 import '../../../support/test_dependencies.dart';
 import '../../../support/test_l10n.dart';
@@ -390,13 +392,19 @@ void main() {
       final menu = MessageMenu(
         dataSource: dataSource,
         selection: selection,
-        clipboard: clipboard,
         policy: (_) => const MessageMenuPolicy.desktop(),
-        actions: MessageMenuActions(
-          onDelete: (_) {},
-          onEdit: (_) {},
-          onCopy: copiedTexts.add,
-        ),
+        actions: ChatActionsRig(
+          dataSource,
+          selection: selection,
+          clipboard: clipboard,
+        ).actions,
+        onOutcome: (outcome) {
+          if (outcome case ChatActionOutcome$Done(
+            notice: ChatActionNotice$Copied(:final text),
+          )) {
+            copiedTexts.add(text);
+          }
+        },
       );
       await tester.pumpWidget(
         ChromeThemeScope(

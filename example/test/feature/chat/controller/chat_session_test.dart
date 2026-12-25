@@ -185,12 +185,12 @@ void main() {
     expect(read.reading.boundary.unseenFromId, isNull);
   });
 
-  test('a send clears the unread boundary of the open', () async {
+  test('a send clears the unread boundary of the open', () {
     final made = session(missed: const ChatOpenMissed(historyStale: true));
     addTearDown(made.dispose);
     expect(made.reading.boundary.unseenFromId, isNotNull);
 
-    await made.messages.sendText('hello');
+    made.actions.sendText('hello');
     expect(made.reading.boundary.unseenFromId, isNull);
   });
 }

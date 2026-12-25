@@ -3,12 +3,13 @@
 /// asks the host to open them.
 ///
 /// **Seam:** [MessageMenu.present] with [MessageEmojiPacks]; observed through
-/// the menu on screen and [MessageMenuActions.onEmojiPacks].
+/// the menu on screen and the outcome its host hears.
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_emoji_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_chrome.dart';
@@ -19,6 +20,8 @@ import 'package:flutter/foundation.dart'
     show debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../../support/chat_actions_fake.dart';
 
 class _OneMessageSource extends ChatDataSource {
   _OneMessageSource() {
@@ -62,12 +65,13 @@ void main() {
     final menu = MessageMenu(
       dataSource: dataSource,
       selection: selection,
-      actions: MessageMenuActions(
-        onDelete: (_) {},
-        onEdit: (_) {},
-        onEmojiPacks: shown.add,
-      ),
-      clipboard: FakeRichClipboard(),
+      actions: ChatActions$Fake(),
+      onOutcome: (outcome) {
+        if (outcome case ChatActionOutcome$OpensEmojiPacks(:final packs)) {
+          shown.add(packs);
+        }
+      },
+
       emojiPacks: MessageEmojiPacks(of: (_) => packs, source: source),
     );
     await tester.pumpWidget(

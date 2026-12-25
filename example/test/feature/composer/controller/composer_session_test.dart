@@ -12,8 +12,8 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatSelectionPolicy;
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/model/composer_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
@@ -36,6 +36,7 @@ import 'package:panel_pages/panel_pages.dart'
 import 'package:panel_presentation/panel_presentation.dart';
 import 'package:panel_shell/panel_shell.dart';
 
+import '../../../support/chat_actions_fake.dart';
 import '../../../support/disposal_watch.dart';
 import '../../../support/fake_soft_keyboard.dart';
 import '../../../support/input_harness.dart';
@@ -91,6 +92,9 @@ final class _BrokenKeyboard implements SoftKeyboardPort {
   @override
   Future<void> hide() async {}
 }
+
+/// Surfaces nobody asks for anything.
+final class _NoSurfaces extends Fake implements ChatSurfaces {}
 
 void main() {
   group('the keyboard readings the presentation is fed', () {
@@ -1995,11 +1999,9 @@ void main() {
             dependencies: dependencies.composer,
             view: tester.view,
             chat: const ComposerChat(id: ChatId('chat')),
-            actions: ComposerActions(
-              send: (_) async {},
-              edit: (_, _) async {},
-              confirmClearRecents: (_) async => false,
-            ),
+            actions: ChatActions$Fake(),
+            surfaces: _NoSurfaces(),
+            onOutcome: (_) async {},
             keyboard: _BrokenKeyboard(),
             policy: _mobile,
           ),

@@ -29,6 +29,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http_bytes_cache/http_bytes_cache.dart';
 import 'package:listen/listen.dart' as listen;
 
+import '../../../support/chat_actions_fake.dart';
+
 enum _Op implements DiagnosticOp { shown, failed }
 
 void _emit(
@@ -476,12 +478,9 @@ void main() {
       Future<void> open({ValueChanged<int>? onMessageLogs}) async {
         final menu = MessageMenu(
           dataSource: dataSource,
-          actions: MessageMenuActions(
-            onDelete: (_) {},
-            onEdit: (_) {},
-            onMessageLogs: onMessageLogs,
-          ),
-          clipboard: FakeRichClipboard(),
+          actions: ChatActions$Fake(),
+          onOutcome: (_) {},
+          onLogs: onMessageLogs,
         );
         await tester.pumpWidget(
           ChromeThemeScope(

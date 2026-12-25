@@ -39,6 +39,7 @@ import 'package:mpx_core/mpx_core.dart' show AssetCacheProvider;
 import 'package:mpx_core/testing.dart' show FakeAssetProducer;
 import 'package:mpx_ui/mpx_ui.dart';
 
+import '../../../support/message_media_taps_fake.dart';
 import '../../../support/test_l10n.dart';
 
 final class _Source extends ChatDataSource implements ChatMessageArchive {
@@ -183,11 +184,8 @@ void main() {
       chatId: const ChatId('chat-1'),
       resolver: FakeLinkPreviewResolver(),
       policy: const MessageMediaPolicy.android(),
-      onOpenViewer: (context, request, items) => ChatMediaViewer.open(
-        context,
-        request,
-        items,
-        chat: ChatMediaViewerContext.forSource(
+      taps: _OpensViewer(
+        () => ChatMediaViewerContext.forSource(
           source,
           chatId: 'chat-1',
           entriesOf: ChatMediaEntries.of,
@@ -429,4 +427,18 @@ void main() {
     expect(find.byType(MediaViewer), findsNothing);
     expect(focus.hasFocus, isFalse);
   });
+}
+
+/// Opens the viewer of the chat [chat] gives.
+final class _OpensViewer extends MessageMediaTaps$Fake {
+  _OpensViewer(this.chat);
+
+  final ChatMediaViewerContext Function() chat;
+
+  @override
+  void openViewer(
+    BuildContext cell,
+    MediaViewerRequest request,
+    List<MediaItem> items,
+  ) => ChatMediaViewer.open(cell, request, items, chat: chat());
 }

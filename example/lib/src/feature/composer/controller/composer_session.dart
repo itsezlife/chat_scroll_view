@@ -6,10 +6,16 @@ import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatMutation, ChatPreImeBackClaim, RemoveBatchMutation;
+import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_panel_availability.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_actions.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_viewport_insets.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_copy.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart'
+    show AttachUnderlay;
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_draft_options.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_draft_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_format_offer.dart';
@@ -22,7 +28,6 @@ import 'package:chat_scroll_view_example/src/feature/composer/controller/panel_t
 import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/chat_outgoing_message.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/model/composer_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_link_previews.dart';
@@ -104,13 +109,12 @@ final class ChatEditTarget {
 ///   inline content reference in the composer and one `RecentsStore.record`;
 ///   a picked sticker is sent and put first in the content library's recent
 ///   stickers, a picked GIF sent and saved (ADR 044); backspace edits the
-///   composer; clearing recents asks [ComposerActions.confirmClearRecents]
-///   first. What a pack
-///   sheet picks comes back through [pickContent], and what its preview
-///   copies through [copyContent].
+///   composer; clearing recents asks first. What a pack sheet picks comes
+///   back through [pickContent], and what its preview copies through
+///   [copyContent].
 /// - **Pasted media.** An image or file pasted into the composer, or an
-///   image a keyboard inserts, goes to [ComposerActions.sendPastedMedia] to send, and no text
-///   goes in; when it is not sent, the text that came with it does.
+///   image a keyboard inserts, is asked about and sent, and no text goes in;
+///   when it is not sent, the text that came with it does.
 /// - **Menu actions.** A right-click menu of the recents asks for a copy
 ///   (the emoji's text goes to the clipboard) and for one emoji to be
 ///   forgotten (`RecentsStore.remove`); its third item is the clear above.
@@ -139,20 +143,24 @@ final class ChatEditTarget {
 ///   ([chatPlaybackHeld]); see `PanelPlaybackHold`.
 /// - **Back.** While the panel is on screen the set holds a pre-IME back claim
 ///   so back closes search, then the panel.
-final class ComposerSession {
+final class ComposerSession implements AttachUnderlay {
   /// Creates the set for one chat screen: everything [chat] is known by is
   /// given here, and nothing is bound later.
   ///
   /// [view] is the screen's view (the atlas bakes on its frames), [keyboard]
-  /// the soft keyboard's readings and commands. [actions] carry out what the
-  /// user does. [policy] defaults to the one of the platform. The message
-  /// length is [messageLengthLimit] where given, else that of the chat's
-  /// capabilities. A link in the text is previewed as [linkPreviews] say.
+  /// the soft keyboard's readings and commands. What it sends, edits and
+  /// changes goes through [actions], each outcome to [onOutcome], and what
+  /// it asks first through [surfaces]. [policy] defaults to the one of the
+  /// platform. The message length is [messageLengthLimit] where given, else
+  /// that of the chat's capabilities. A link in the text is previewed as
+  /// [linkPreviews] say.
   factory ComposerSession({
     required ComposerDependencies dependencies,
     required FlutterView view,
     required ComposerChat chat,
-    required ComposerActions actions,
+    required ChatActions actions,
+    required ChatSurfaces surfaces,
+    required Future<void> Function(ChatActionOutcome outcome) onOutcome,
     SoftKeyboardPort keyboard = const PlatformSoftKeyboard(),
     PanelPresentationPolicy? policy,
     int? messageLengthLimit,
@@ -186,7 +194,7 @@ final class ComposerSession {
         ComposerController(
           text: text,
           clipboard: dependencies.clipboard,
-          onPastedMedia: actions.sendPastedMedia,
+          onPastedMedia: (media) => set._onPastedMedia(media),
           queryKinds: dependencies.mentions.queryKinds,
           onPaste: (paste) => set._onPaste(paste),
           confirmMention: dependencies.mentions.knowsUser,
@@ -307,6 +315,8 @@ final class ComposerSession {
         keyboardPort: keyboard,
         chat: chat,
         actions: actions,
+        surfaces: surfaces,
+        onOutcome: onOutcome,
         messageLengthLimit: messageLengthLimit,
         linkPreviews: linkPreviews,
         ime: ime,
@@ -337,7 +347,9 @@ final class ComposerSession {
     required SchedulerBakeFrameSource frames,
     required SoftKeyboardPort keyboardPort,
     required ComposerChat chat,
-    required ComposerActions actions,
+    required ChatActions actions,
+    required ChatSurfaces surfaces,
+    required Future<void> Function(ChatActionOutcome outcome) onOutcome,
     required int? messageLengthLimit,
     required ComposerLinkPreviews linkPreviews,
     required this.ime,
@@ -364,6 +376,8 @@ final class ComposerSession {
        _stopScrollReport = stopScrollReport,
        _textureWarmer = textureWarmer,
        _keyboardPort = keyboardPort,
+       _surfaces = surfaces,
+       _onOutcome = onOutcome,
        onLinkPreviewOpen = linkPreviews.onOpen,
        _window = window,
        _text = text,
@@ -450,7 +464,9 @@ final class ComposerSession {
 
   final ComposerDependencies _dependencies;
   final ComposerChat _chat;
-  final ComposerActions _actions;
+  // The chat's commands: what the composer and its panel send, edit and
+  // change in the user's lists goes through them.
+  final ChatActions _actions;
 
   PanelContent get _panel => _dependencies.panel;
 
@@ -527,6 +543,7 @@ final class ComposerSession {
   /// Holds the chat's playback until the claim is released: the host claims
   /// it for a pack sheet over the chat, which plays its own stickers on the
   /// same clock (see `PanelPlaybackHold.holdChat`).
+  @override
   ChatPlaybackClaim holdChatPlayback() => _playbackHold.holdChat();
 
   final SchedulerBakeFrameSource _frames;
@@ -537,6 +554,11 @@ final class ComposerSession {
   /// Warms the texture pool for the page that plays; null without a pool.
   final PanelTextureWarmer? _textureWarmer;
   final SoftKeyboardPort _keyboardPort;
+  // Where the user is asked before something is cleared or pasted media sent.
+  final ChatSurfaces _surfaces;
+  // Carries an outcome out; its future completes when what it opened (a pack
+  // sheet, a question) has closed.
+  final Future<void> Function(ChatActionOutcome outcome) _onOutcome;
   final ValueNotifier<PanelWindow> _window;
   final ComposerTextController _text;
 
@@ -824,18 +846,19 @@ final class ComposerSession {
     final body = ChatBodyMarkdown.send(rich);
     _busy.value = true;
     try {
-      if (target != null) {
-        await _actions.edit(target.id, body);
-      } else {
-        await _actions.send(
+      final outcome = await switch (target) {
+        final target? => _actions.edit(target.id, body),
+        null => _actions.sendComposed(
           ChatOutgoingMessage(
             body: body,
             linkPreview: linkPreview.outgoing,
             invertMedia: linkPreview.invertMedia,
           ),
-        );
-      }
+        ),
+      };
       if (_disposed) return;
+      unawaited(_onOutcome(outcome));
+      if (outcome case ChatActionOutcome$Denied()) return;
       // The draft is a message now: drop its record before the emptied
       // composer would be written as one.
       _draftSync?.discard();
@@ -894,10 +917,13 @@ final class ComposerSession {
 
   /// [linkPrompt] over [clipboard], for a field that has no input set.
   static ComposerLinkPrompt linkPromptOver(RichClipboard clipboard) =>
-      (context, currentUrl) => LinkUrlDialog.show(
+      (context, currentUrl) => AppNavigator.open(
         context,
-        currentUrl: currentUrl,
-        clipboardText: () async => (await clipboard.read())?.plain,
+        () => LinkUrlDialog.show(
+          context,
+          currentUrl: currentUrl,
+          clipboardText: () async => (await clipboard.read())?.plain,
+        ),
       );
 
   /// Takes the system back ahead of the soft keyboard while the selection menu
@@ -960,6 +986,7 @@ final class ComposerSession {
   /// chat does not move under the surface. True when the panel took the
   /// keyboard's place; [handOffToKeyboard] gives it back when the surface
   /// has gone. False with no keyboard up, or a panel already on screen.
+  @override
   bool yieldKeyboardToPanel() {
     if (_disposed || isPanelVisible) return false;
     if (!composer.hasFocus || ime.samples.value.height <= 1) return false;
@@ -968,6 +995,7 @@ final class ComposerSession {
   }
 
   /// Whether the soft keyboard is up for the chat now.
+  @override
   bool get keyboardUp => _imeFeed.height > 1;
 
   /// A surface over the chat (the attach sheet) owns the soft keyboard
@@ -976,6 +1004,7 @@ final class ComposerSession {
   /// keyboard another field raised) nor lowers it (a panel taking the
   /// keyboard's place would take the surface's field's keyboard down).
   /// Set back, the chat reads the keyboard as it is then.
+  @override
   set surfaceOwnsKeyboard(bool value) {
     if (_surfaceOwnsKeyboard == value) return;
     _surfaceOwnsKeyboard = value;
@@ -1018,6 +1047,7 @@ final class ComposerSession {
   /// Gives the slot back to the soft keyboard ([KeyboardPanelDock]):
   /// [leavingForKeyboard] is true from the call until the panel hides; a
   /// toggle in between keeps the panel ([togglePanel]).
+  @override
   void handOffToKeyboard() => _dock.handOffToKeyboard();
 
   /// Back: a content preview over the panel goes first; then the chat's
@@ -1091,17 +1121,14 @@ final class ComposerSession {
         copyContent(key);
       case RecentRemoveRequested(:final key, :final kind):
         _forget(key, kind: kind);
-      // A pack's edit is the host's, with its bulletin (a removal held
-      // behind Undo). A favourite, a saved GIF, a recent sticker forgotten:
-      // the library takes the edit at once, with no undo window (no
-      // bulletin is offered for these), and the open panel shows it.
+      // A pack's edit has its bulletin (a removal held behind Undo). A
+      // favourite, a saved GIF, a recent sticker forgotten: the library
+      // takes the edit at once, with no undo window, and the open panel
+      // shows it.
+      case LibraryEditRequested(edit: final LibraryPackEdit edit):
+        _editPack(edit);
       case LibraryEditRequested(:final edit):
-        switch ((edit, _actions.editPack)) {
-          case (final LibraryPackEdit edit, final editPack?):
-            editPack(edit);
-          case _:
-            _edited(_panel.packs.libraryShown.apply(edit));
-        }
+        _editLibrary(edit);
       case PackRequested(:final id):
         _openPack(id);
       case SearchClosed():
@@ -1184,27 +1211,44 @@ final class ComposerSession {
   void _forget(ContentKey key, {required SemanticKind kind}) {
     switch (kind) {
       case SemanticKind.sticker:
-        _edited(
-          _panel.packs.libraryShown.apply(LibraryEdit.removeRecentSticker(key)),
-        );
+        _editLibrary(LibraryEdit.removeRecentSticker(key));
       case SemanticKind.gif:
-        _edited(_panel.packs.libraryShown.apply(LibraryEdit.unsaveGif(key)));
+        _editLibrary(LibraryEdit.unsaveGif(key));
       default:
         unawaited(_panel.recentsShown.remove(key, kind: kind));
     }
   }
 
-  // Reports an edit the library took. Not `_actions.libraryEdited?.call(apply())`:
-  // a null-aware call skips its argument, and with no listener the edit
-  // would not be made at all.
-  void _edited(AppliedEdit applied) => _actions.libraryEdited?.call(applied);
+  void _editLibrary(LibraryEdit edit) =>
+      unawaited(_onOutcome(_actions.editLibrary(edit)));
+
+  // The panel the edit came from stays up while a removal is asked about.
+  void _editPack(LibraryPackEdit edit) {
+    final outcome = _actions.editPack(edit);
+    final carried = _onOutcome(outcome);
+    if (outcome case ChatActionOutcome$AsksPackRemoval()) {
+      final hold = presentation.holdAutoHide();
+      unawaited(carried.whenComplete(hold.release));
+    }
+  }
+
+  // Pasted media is shown before it is sent. Cancelling pastes the text that
+  // came with the media, if any.
+  Future<bool> _onPastedMedia(List<PastedMedia> media) async {
+    final send = await _surfaces.confirmPastedMedia(media);
+    if (send) unawaited(_onOutcome(_actions.sendPasted(media)));
+    return send;
+  }
 
   // Sends the body of a picked sticker or GIF. The chat screen has already
   // told the user why a send failed (its sender shows the reason and rethrows),
   // so a failure is reported to the framework, not shown twice, and not lost.
   Future<void> _sendPicked(String body) async {
     try {
-      await _actions.send(ChatOutgoingMessage(body: body));
+      final outcome = await _actions.sendComposed(
+        ChatOutgoingMessage(body: body),
+      );
+      unawaited(_onOutcome(outcome));
     } on Object catch (error, stack) {
       FlutterError.reportError(
         FlutterErrorDetails(
@@ -1233,10 +1277,10 @@ final class ComposerSession {
   // pointer does; once it closes with the pointer away, the presentation's
   // after-hold delay runs before the panel hides.
   void _openPack(PackId id) {
-    final open = _actions.openPack;
-    if (open == null) return;
     final hold = presentation.holdAutoHide();
-    unawaited(open(id).whenComplete(hold.release));
+    unawaited(
+      _actions.openPack(id).then(_onOutcome).whenComplete(hold.release),
+    );
   }
 
   // The confirmation holds the panel up as a pack sheet does: the panel
@@ -1245,7 +1289,7 @@ final class ComposerSession {
     final hold = presentation.holdAutoHide();
     final bool confirmed;
     try {
-      confirmed = await _actions.confirmClearRecents(kind);
+      confirmed = await _surfaces.confirmClearRecents(kind);
     } finally {
       hold.release();
     }

@@ -14,10 +14,11 @@ import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_document
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
-import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/testing.dart';
+
+import 'chat_actions_fake.dart';
 
 /// The reply a decorated message carries.
 const EmojiHeaderData emojiMenuReply = EmojiHeaderData.reply(
@@ -83,8 +84,9 @@ final class EmojiMenuRig {
     _menu = MessageMenu(
       dataSource: _dataSource,
       selection: selection,
-      actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
-      clipboard: FakeRichClipboard(),
+      actions: ChatActions$Fake(),
+      onOutcome: (_) {},
+
       reactions: reactions,
       excludeActionIds: excludeActionIds,
     );

@@ -17,28 +17,26 @@ import 'package:chat_scroll_view_example/src/backend/fake/account_messages_fake.
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
-import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/controller/message_delivery_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
-import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 import 'package:mpx_core/mpx_core.dart'
     show MediaDimensions, PreparedKind, PreparedMedia;
 
+import '../../../support/chat_actions_rig.dart';
 import '../../../support/test_outbox.dart';
 
 // The options dots are Android's.
 final _android = TargetPlatformVariant.only(TargetPlatform.android);
 
 void main() {
-  const chat = ChatId('c1');
+  const chat = ChatActionsRig.chat;
 
   late FakeOutboxTransfers transfers;
   late AppOutbox demo;
@@ -67,17 +65,11 @@ void main() {
   }) async {
     bound = demo.chat(chat);
     await tester.runAsync(() => bound.bind(source).restore());
+    final rig = ChatActionsRig(source, outbox: demo);
     menu = MessageMenu(
       dataSource: source,
-      clipboard: FakeRichClipboard(),
-      actions: MessageMenuActions(
-        onDelete: (_) {},
-        onEdit: (_) {},
-        onCancelSending: (id, item) => bound.binding.cancelItemAt(id, item.id),
-        onDeleteUnsent: (id) => bound.binding.deleteOutgoingAt(id),
-      ),
-      delivery: MessageDelivery$Outbox(bound.binding),
-      mediaOf: mediaOf,
+      actions: rig.actions,
+      onOutcome: rig.hear,
     );
     final message = bound
         .sendPlanned(

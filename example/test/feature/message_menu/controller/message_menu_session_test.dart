@@ -10,13 +10,13 @@ import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message
 import 'package:chat_scroll_view_example/src/feature/packs/data/video_sticker_pack.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
-import 'package:content_model/testing.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart' show MediaItemAction;
 
+import '../../../support/chat_actions_fake.dart';
 import '../../../support/test_l10n.dart';
 
 class _OneMessageSource extends ChatDataSource {
@@ -80,8 +80,8 @@ void main() {
     final menu = MessageMenu(
       dataSource: dataSource,
       selection: selection,
-      actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
-      clipboard: FakeRichClipboard(),
+      actions: ChatActions$Fake(),
+      onOutcome: (_) {},
     );
     const shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.all(Radius.circular(18)),
@@ -138,12 +138,13 @@ void main() {
       final menu = MessageMenu(
         dataSource: dataSource,
         selection: selection,
-        actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
-        clipboard: FakeRichClipboard(),
-        canEdit: (id) => switch (dataSource.getMessage(id)) {
-          final message? => MessageEditability.canEdit(message),
-          null => false,
-        },
+        actions: ChatActions$Fake(
+          editable: (id) => switch (dataSource.getMessage(id)) {
+            final message? => MessageEditability.canEdit(message),
+            null => false,
+          },
+        ),
+        onOutcome: (_) {},
       );
       await tester.pumpWidget(
         ChromeThemeScope(
@@ -352,8 +353,8 @@ void main() {
       final menu = MessageMenu(
         dataSource: dataSource,
         selection: selection,
-        actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
-        clipboard: FakeRichClipboard(),
+        actions: ChatActions$Fake(),
+        onOutcome: (_) {},
       );
       await tester.pumpWidget(
         ChromeThemeScope(
@@ -538,8 +539,9 @@ void main() {
     final menu = MessageMenu(
       dataSource: dataSource,
       selection: selection,
-      actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
-      clipboard: FakeRichClipboard(),
+      actions: ChatActions$Fake(),
+      onOutcome: (_) {},
+
       policy: (_) => const MessageMenuPolicy.desktop(),
       // The card alone at the pointer: no reaction row above it.
       reactions: const [],
@@ -598,8 +600,8 @@ void main() {
       final menu = MessageMenu(
         dataSource: dataSource,
         selection: selection,
-        actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
-        clipboard: FakeRichClipboard(),
+        actions: ChatActions$Fake(),
+        onOutcome: (_) {},
       );
       Future<void> openAt(ChatMessageMenuPointState pointState) async {
         await tester.pumpWidget(
@@ -664,8 +666,9 @@ void main() {
       final menu = MessageMenu(
         dataSource: dataSource,
         selection: selection,
-        actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
-        clipboard: FakeRichClipboard(),
+        actions: ChatActions$Fake(),
+        onOutcome: (_) {},
+
         // The card alone at the pointer: no reaction row above it.
         reactions: const [],
       );
@@ -762,8 +765,8 @@ void main() {
       final menu = MessageMenu(
         dataSource: dataSource,
         selection: selection,
-        actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
-        clipboard: FakeRichClipboard(),
+        actions: ChatActions$Fake(),
+        onOutcome: (_) {},
       );
       await tester.pumpWidget(
         ChromeThemeScope(

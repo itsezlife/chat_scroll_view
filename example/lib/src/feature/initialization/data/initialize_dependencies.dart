@@ -17,6 +17,7 @@ import 'package:chat_scroll_view_example/src/feature/app/controller/frame_rate_b
 import 'package:chat_scroll_view_example/src/feature/app/controller/pre_ime_back.dart';
 import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/data/chat_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/app_migrator.dart';
@@ -596,7 +597,15 @@ _dependencySteps = <String, _InitializationStep>{
         : null;
     dependencies
       ..accountSync = account?.sync
-      ..presence = account?.presence;
+      ..presence = account?.presence
+      ..chats = ChatComposition.repository(
+        backend: dependencies.backend,
+        cache: dependencies.messageCache,
+        outbox: dependencies.outbox,
+        centerBands: dependencies.centerBands,
+        drafts: dependencies.drafts,
+        sync: account?.sync,
+      );
   },
   // The message notifications beside the account's sync and presence. The
   // platform's plugin, its channels and the backend's settings read are
@@ -623,6 +632,8 @@ _dependencySteps = <String, _InitializationStep>{
       sync: dependencies.accountSync,
       outbox: dependencies.outbox,
       opens: dependencies.chatOpens,
+      chats: dependencies.chats,
+      isSaved: dependencies.backend.chats.isSaved,
     );
     dependencies
       ..notificationAccess = notices.access

@@ -32,6 +32,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 import 'package:mpx_core/testing.dart';
 
+import '../../../support/message_media_taps_fake.dart';
 import '../../../support/test_l10n.dart';
 
 final class _Source extends ChatDataSource {
@@ -64,16 +65,14 @@ void main() {
   late ValueNotifier<LargeEmojiPolicy> emoji;
   late MessageMediaState state;
   late FakeLinkPreviewResolver resolver;
-  late List<MediaViewerRequest> opened;
-  late List<(int, LinkPreviewHitPart)> cards;
+  late MessageMediaTaps$Fake taps;
 
   setUp(() {
     scope = ContentAssetScope.withMedia(producer: FakeAssetProducer());
     emoji = ValueNotifier(const LargeEmojiPolicy(enabled: true));
     state = MessageMediaState();
     resolver = FakeLinkPreviewResolver();
-    opened = [];
-    cards = [];
+    taps = MessageMediaTaps$Fake();
     addTearDown(scope.dispose);
     addTearDown(emoji.dispose);
     addTearDown(state.dispose);
@@ -91,8 +90,7 @@ void main() {
       chatId: const ChatId('chat-1'),
       resolver: resolver,
       policy: policy,
-      onOpenViewer: (context, request, items) => opened.add(request),
-      onLinkPreview: (id, part, page) => cards.add((id, part)),
+      taps: taps,
     );
     addTearDown(media.dispose);
     final host = MessageBodyContext(
@@ -185,8 +183,8 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(opened, hasLength(1));
-    final request = opened.single;
+    expect(taps.opened, hasLength(1));
+    final request = taps.opened.single;
     expect(request.messageId, 0);
     expect(request.items, [
       const MediaItemId('0.0'),
@@ -249,9 +247,9 @@ void main() {
     await tester.tap(find.text('A page'));
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(cards, hasLength(1));
-    expect(cards.single.$1, 0);
-    expect(cards.single.$2.zone, LinkPreviewZone.body);
+    expect(taps.cards, hasLength(1));
+    expect(taps.cards.single.$1, 0);
+    expect(taps.cards.single.$2.zone, LinkPreviewZone.body);
     expect(resolver.calls, isEmpty);
   });
 
@@ -295,7 +293,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     expect(state.isSpoilerRevealed(const MediaItemId('0.0')), isTrue);
-    expect(opened, isEmpty);
+    expect(taps.opened, isEmpty);
   });
 
   test('every demo media message carries ids from its message, file names '

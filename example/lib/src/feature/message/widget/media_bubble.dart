@@ -412,12 +412,16 @@ class _MediaBubbleState extends State<MediaBubble> {
           null => MediaSendState.none,
         },
         chromeHitAt: failedBadge == null ? null : _badgeHits.inlineHitAt,
-        onOpenViewer: switch (widget.host.onOpenViewer) {
-          final open? => (request) => open(context, request, widget.items),
+        onOpenViewer: switch (widget.host.taps) {
+          final taps? => (request) => taps.openViewer(
+            context,
+            request,
+            widget.items,
+          ),
           null => null,
         },
-        onItemMenu: switch (widget.host.onItemMenu) {
-          final menu? => (part, rect) => menu(
+        onItemMenu: switch (widget.host.taps) {
+          final taps? => (part, rect) => taps.openItemMenu(
             context,
             widget.messageId,
             part,
@@ -425,8 +429,12 @@ class _MediaBubbleState extends State<MediaBubble> {
           ),
           null => null,
         },
-        onLinkPreview: switch (widget.host.onLinkPreview) {
-          final open? => (part, page) => open(widget.messageId, part, page),
+        onLinkPreview: switch (widget.host.taps) {
+          final taps? => (part, page) => taps.openLinkPreview(
+            widget.messageId,
+            part,
+            page,
+          ),
           null => null,
         },
         linkPreviewColors: LinkPreviewCardColors(

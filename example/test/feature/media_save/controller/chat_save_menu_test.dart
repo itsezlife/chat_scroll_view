@@ -9,7 +9,6 @@ library;
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
-import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_media_saves.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
@@ -25,6 +24,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 import 'package:mpx_library/testing.dart';
 
+import '../../../support/chat_actions_rig.dart';
 import '../../../support/test_l10n.dart';
 
 final _photo = MediaItem(
@@ -77,16 +77,13 @@ ChatMessageMenuRequest _on(MediaItem? item) => ChatMessageMenuRequest(
 void main() {
   late _Source source;
   late FakeMediaSaver saver;
-  late ChatProtection protection;
-  late ChatMediaSaves saves;
+  late ChatActionsRig rig;
   late MessageMenu menu;
 
   setUp(() {
     RecordingDiagnostics.install();
     source = _Source();
     addTearDown(source.dispose);
-    saver = FakeMediaSaver();
-    protection = const ChatProtection();
   });
 
   // The saves and the menu on [platform], which the entries and the menu's
@@ -94,37 +91,12 @@ void main() {
   void build(TargetPlatform platform) {
     debugDefaultTargetPlatformOverride = platform;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    Set<MediaItemAction> allowedOf(int id, MediaItem item) =>
-        MediaItemAction.allowedItemActions(
-          item,
-          protection: protection,
-          messageProtected: false,
-        );
-    saves = ChatMediaSaves(
-      saver: saver,
-      chatId: const ChatId('chat-1'),
-      entries: ChatSaveEntries.current(),
-      mediaOf: (id) => source.getMessage(id)?.media ?? const [],
-      allowedOf: allowedOf,
-      reportDenied: (_) {},
-    );
-    addTearDown(saves.dispose);
+    rig = ChatActionsRig(source, entries: ChatSaveEntries.current());
+    saver = rig.saver;
     menu = MessageMenu(
       dataSource: source,
-      actions: MessageMenuActions(
-        onDelete: (_) {},
-        onEdit: (_) {},
-        onMediaSave: (id, items, entry) => saves.save(
-          id,
-          items,
-          entry,
-          source: items.length > 1 ? ChatSaveSource.album : ChatSaveSource.menu,
-        ),
-      ),
-      clipboard: FakeRichClipboard(),
-      mediaOf: (id) => source.getMessage(id)?.media ?? const [],
-      itemActionsOf: allowedOf,
-      saveEntryOf: saves.entryFor,
+      actions: rig.actions,
+      onOutcome: rig.hear,
     );
   }
 
@@ -190,7 +162,9 @@ void main() {
   ) async {
     build(TargetPlatform.android);
     await open(tester, _on(_photo));
-    protection = const ChatProtection(save: false);
+    rig.rights.set(
+      const ChatCapabilities(protection: ChatProtection(save: false)),
+    );
     await tester.tap(find.text(_textOf(ChatSaveLabel.saveToGallery)));
     await tester.pumpAndSettle();
     expect(saver.contentBatches, isEmpty);

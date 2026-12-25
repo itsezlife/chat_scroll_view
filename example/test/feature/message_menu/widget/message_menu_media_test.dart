@@ -14,11 +14,11 @@ import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_media.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/demo_photos.dart';
 import 'package:content_model/content_model.dart';
-import 'package:content_model/testing.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 
+import '../../../support/chat_actions_rig.dart';
 import '../../../support/test_l10n.dart';
 
 ChatMessageMenuRequest _onPart(Object part) => ChatMessageMenuRequest(
@@ -325,9 +325,13 @@ void main() {
     addTearDown(source.dispose);
     final menu = MessageMenu(
       dataSource: source,
-      actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
-      clipboard: FakeRichClipboard(),
-      protectionOf: (_) => ProtectionFlags.copy,
+      actions: ChatActionsRig(
+        source,
+        initial: const ChatCapabilities(
+          protection: ChatProtection(copy: false),
+        ),
+      ).actions,
+      onOutcome: (_) {},
     );
     const android = MessageMenuPolicy.android();
 
