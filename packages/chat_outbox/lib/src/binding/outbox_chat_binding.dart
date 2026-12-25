@@ -106,8 +106,9 @@ final class OutboxChatBinding<M, E extends Object> {
     required OutboxRowAdapter<M, E> rows,
     required OutboxNumbering numbering,
     SyncEngine? sync,
-    this.delivery = DeliveryChat.group,
-  }) : _source = source,
+    DeliveryChat delivery = DeliveryChat.group,
+  }) : _$delivery = delivery,
+       _source = source,
        _outbox = outbox,
        _edits = edits,
        _actions = actions,
@@ -127,8 +128,17 @@ final class OutboxChatBinding<M, E extends Object> {
   /// The chat.
   final ChatId chatId;
 
-  /// The kind of chat the marks of the user's messages follow.
-  final DeliveryChat delivery;
+  /// The kind of chat the marks of the user's messages follow. A host that
+  /// learns it after it made the binding sets it then; [deliveryChanges]
+  /// tells of a new one.
+  DeliveryChat get delivery => _$delivery;
+  set delivery(DeliveryChat value) {
+    if (value == _$delivery) return;
+    _$delivery = value;
+    _changed();
+  }
+
+  DeliveryChat _$delivery;
 
   final ChatDataSource _source;
   final ChatOutbox<M> _outbox;
@@ -662,10 +672,11 @@ final class OutboxChatBinding<M, E extends Object> {
   /// No message waits longer than [wait] for its work. Answers each message
   /// as [send] does, once the last one is in; [onAccepted] hears each one
   /// as it goes. A message whose turn comes after [dispose] is not sent
-  /// (null). [atBottom] is read at each message's turn.
+  /// (null). [atBottom] is read at each message's turn; null from it, as
+  /// from no list open by then, says nothing of the row's appearance.
   Future<List<OutgoingMessage?>> sendInTurn(
     List<OutboxStagedSend<M>> sends, {
-    bool Function()? atBottom,
+    bool? Function()? atBottom,
     void Function(OutgoingMessage message)? onAccepted,
     Duration wait = const Duration(seconds: 1),
   }) async {
@@ -986,7 +997,8 @@ final class OutboxChatBinding<M, E extends Object> {
   };
 
   /// Notifies when [deliveryOf] may answer otherwise: a status, a pending
-  /// edit or the others' read point, none of which moves the row.
+  /// edit, the others' read point or [delivery], none of which moves the
+  /// row.
   late final Listenable deliveryChanges = Listenable.merge([
     _$revision,
     _receipts.readPointOf(chatId),
