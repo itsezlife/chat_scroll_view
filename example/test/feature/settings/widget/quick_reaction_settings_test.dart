@@ -17,6 +17,7 @@ import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/test_l10n.dart';
 import '../../../support/test_quick_reaction.dart';
 
 void main() {
@@ -42,7 +43,10 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => ChromeThemeScope(
           palette: const ChromePalette.dark(),
-          child: ChatWidthTheme(child: child!),
+          child: ChromeStringsScope(
+            strings: TestL10n.chrome,
+            child: ChatWidthTheme(child: child!),
+          ),
         ),
         home: SettingsPage(
           groups: SettingsGroups(

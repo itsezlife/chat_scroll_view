@@ -46,8 +46,8 @@ final class QuickReactionSetting {
   /// The key-value namespace of the records.
   static const String namespace = 'message_quick_reaction';
 
-  /// What a double press does.
-  static final SettingDeclaration<DoublePressAction> actionSetting =
+  /// What a double press does; until the user chooses, by the platform.
+  static SettingDeclaration<DoublePressAction> get actionSetting =>
       SettingDeclaration(
         namespace: namespace,
         key: 'double_press',

@@ -240,12 +240,30 @@ final class OutboxChat {
   Future<void> restore() async {
     await binding.restore();
     if (_$disposed) return;
+    if (!_$followsData) {
+      _$followsData = true;
+      _$source?.addDataListener(_onData);
+    }
     _showServerReactions();
     reactions.refresh();
     unreadReactions?.restored();
   }
 
   // --- Reactions -------------------------------------------------------------
+
+  bool _$followsData = false;
+  bool _$reactionsScheduled = false;
+
+  // A data change may bring a shipped row, which is read without the
+  // reactions the server keeps of it: they show once the change is through.
+  void _onData() {
+    if (_$reactionsScheduled || (_$remote?.reacted.isEmpty ?? true)) return;
+    _$reactionsScheduled = true;
+    scheduleMicrotask(() {
+      _$reactionsScheduled = false;
+      if (!_$disposed) _showServerReactions();
+    });
+  }
 
   /// The chat's reactions: what each message shows and what a choice does.
   late final ChatReactions reactions = ChatReactions(
@@ -720,6 +738,7 @@ final class OutboxChat {
     _$stopReadPoint?.call();
     _$stopReadPoint = null;
     _$disposed = true;
+    if (_$followsData) _$source?.removeDataListener(_onData);
     _$binding?.dispose();
     reactions.dispose();
     _$noticeListeners.clear();
