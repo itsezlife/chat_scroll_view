@@ -67,7 +67,7 @@ final class ChatSession$Commands {
       describe: panel.describe,
       library: panel.packs.library,
     );
-    menu = MessageMenu(
+    menu = MessageMenuSession(
       dataSource: chat.source,
       selection: selection,
       actions: actions,
@@ -101,7 +101,7 @@ final class ChatSession$Commands {
   final ChatSurfaces _surfaces;
 
   /// The menu of a message.
-  late final MessageMenu menu;
+  late final MessageMenuSession menu;
 
   /// The actions on the selected messages, for the header.
   late final ChatSelectionActions selectionActions;

@@ -279,7 +279,7 @@ void main() {
     Future<void> openMenu(WidgetTester tester) async {
       final source = _OneMessage();
       addTearDown(source.dispose);
-      final menu = MessageMenu(
+      final menu = MessageMenuSession(
         dataSource: source,
         actions: ChatActions$Fake(),
         onOutcome: (outcome) {

@@ -476,7 +476,7 @@ void main() {
       addTearDown(dataSource.dispose);
       final opened = <int>[];
       Future<void> open({ValueChanged<int>? onMessageLogs}) async {
-        final menu = MessageMenu(
+        final menu = MessageMenuSession(
           dataSource: dataSource,
           actions: ChatActions$Fake(),
           onOutcome: (_) {},

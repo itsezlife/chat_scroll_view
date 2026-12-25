@@ -50,7 +50,7 @@ API.
 | `chat_composer` | Slot-based composer, input-only controller, entity-aware text controller with formatting commands, selection menu, input query; renders through `composer_editable` | `chrome_foundation`, `content_model`, `content_assets`, `composer_editable` |
 | `bulletins` | Bulletins: the bulletin value, the per-surface controller with commit on leave, the host mount with the bottom obstruction seam, the per-platform presentation policy and the stock builders ([ADR 045](045-bulletins.md)). Nothing chat, panel or content specific | `chrome_foundation` |
 | `golden_baseline` | Leaf, test support only. `useGoldenBaselines` and the comparator that holds golden baselines to the CI runner | none (`flutter`, `flutter_test`) |
-| `chat_scroll_view` (repo root) | The anchor viewport and its markdown bodies: message and text selection, inline hits, the embed adapter, spoiler wiring, `ChatEmojiBody`. Consumes the markdown engine fork by git ref ([ADR 035](035-markdown-engine-fork.md)), which is not a workspace package | `content_assets`, `content_model`, `mpx_core` (git), `viewport_scroll` |
+| `chat_scroll_view` (repo root) | The anchor viewport and its markdown bodies: message and text selection, inline hits, the embed adapter, spoiler wiring, `ChatEmojiBody`, the message menu's policy. Consumes the markdown engine fork by git ref ([ADR 035](035-markdown-engine-fork.md)), which is not a workspace package | `chat_capabilities` (amendment 2026-12-25), `content_assets`, `content_model`, `mpx_core` (git), `viewport_scroll` |
 
 Decoders, the bytes cache and its fetch adapter are mpx's (`mpx_core`'s
 image codecs, `mpx_lottie`, `mpx_video_decoder`, `http_bytes_cache`, `mpx`);
@@ -117,7 +117,9 @@ the capabilities itself) and, with ADR 048, `chat_outbox`. `attach_model`
 takes no edge: [ADR 046](046-media-picker.md) rule 1 stands (`attach_model`
 depends on `content_model` only). The root `chat_scroll_view` (its
 `canCopy(messageId)` selection hook) and `panel_shell` (page availability)
-take none either: the host sets both from the capabilities.
+take none either: the host sets both from the capabilities. (The root takes
+one since the amendment of 2026-12-25, for the message menu's policy alone;
+`canCopy` stays the host's.)
 
 Rules added:
 
@@ -263,3 +265,14 @@ packages converge).
 
 No edge is added: `panel_pages` and `chat_ui` already depend on
 `chrome_foundation`.
+
+## Amendment (2026-12-25, production-host ticket 20): the message menu's policy
+
+| Package | Change |
+| ------- | ------ |
+| `chat_scroll_view` (root) | Gains `MessageMenuPolicy` beside the selection policy: which gestures open the message menu and which entries it offers, per message state, press, right and platform. Pure Dart; labels, icons and commands stay the host's |
+
+One edge is added: the root depends on `chat_capabilities`, for the
+`WriteAccess` and `ProtectionFlags` the policy reads. No cycle:
+`chat_capabilities` depends on `content_model` only (rule 9). The selection
+facade still reads no capabilities value.

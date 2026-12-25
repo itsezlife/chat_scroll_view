@@ -3,7 +3,7 @@
 ///
 /// **Seam:** [ChatProtectionHost] over a capabilities listenable, a real
 /// [ChatSelectionController] and a [RecordingCapabilityFeedback]; the menus
-/// through [MessageMenuPolicy] and a presented [MessageMenu].
+/// through [MessageMenuPolicy] and a presented [MessageMenuSession].
 library;
 
 import 'package:chat_capabilities/chat_capabilities.dart';
@@ -14,7 +14,6 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_protection.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_policy.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -171,7 +170,7 @@ void main() {
       tester,
     ) async {
       final (host, selection) = protect();
-      final menu = MessageMenu(
+      final menu = MessageMenuSession(
         dataSource: source,
         selection: selection,
         actions: _Protected(host),

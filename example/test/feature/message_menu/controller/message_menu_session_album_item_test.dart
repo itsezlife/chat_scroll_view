@@ -2,7 +2,7 @@
 /// and Delete act on the pressed item alone; anywhere else on the message
 /// they act on the whole album.
 ///
-/// **Seam:** a presented [MessageMenu] over a message with two media items,
+/// **Seam:** a presented [MessageMenuSession] over a message with two media items,
 /// observed through the commands its rows run; and its query of a press.
 library;
 
@@ -70,14 +70,18 @@ ChatMessageMenuRequest _on(MediaItem? item, {MediaPart? part}) =>
 
 void main() {
   late _Source source;
-  late MessageMenu menu;
+  late MessageMenuSession menu;
   late ChatActions$Fake actions;
 
   setUp(() {
     source = _Source();
     addTearDown(source.dispose);
     actions = ChatActions$Fake();
-    menu = MessageMenu(dataSource: source, actions: actions, onOutcome: (_) {});
+    menu = MessageMenuSession(
+      dataSource: source,
+      actions: actions,
+      onOutcome: (_) {},
+    );
   });
 
   Future<void> choose(

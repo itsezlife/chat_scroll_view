@@ -446,12 +446,12 @@ import 'feature/message/widget/video_sticker_message_test.dart'
     as video_sticker_message_test;
 import 'feature/message_menu/controller/message_menu_session_album_item_test.dart'
     as message_menu_session_album_item_test;
+import 'feature/message_menu/controller/message_menu_session_offer_test.dart'
+    as message_menu_session_offer_test;
 import 'feature/message_menu/controller/message_menu_session_test.dart'
     as message_menu_session_test;
 import 'feature/message_menu/controller/sending_item_menu_test.dart'
     as sending_item_menu_test;
-import 'feature/message_menu/model/message_menu_policy_test.dart'
-    as message_menu_policy_test;
 import 'feature/message_menu/widget/emoji_message_menu_golden_test.dart'
     as emoji_message_menu_golden_test;
 import 'feature/message_menu/widget/emoji_message_menu_test.dart'
@@ -1101,10 +1101,6 @@ void main() {
     viewer_save_test.main,
   );
   group(
-    'feature/message_menu/model/message_menu_policy_test.dart',
-    message_menu_policy_test.main,
-  );
-  group(
     'feature/lab/controller/outbox_debug_actions_test.dart',
     outbox_debug_actions_test.main,
   );
@@ -1600,6 +1596,10 @@ void main() {
   group(
     'feature/message_menu/widget/message_menu_media_test.dart',
     message_menu_media_test.main,
+  );
+  group(
+    'feature/message_menu/controller/message_menu_session_offer_test.dart',
+    message_menu_session_offer_test.main,
   );
   group(
     'feature/message_menu/controller/message_menu_session_test.dart',

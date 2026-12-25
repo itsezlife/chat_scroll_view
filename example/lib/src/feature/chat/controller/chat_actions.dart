@@ -18,8 +18,7 @@ import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_editability.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_policy.dart'
-    show MessageMenuDelivery;
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/outbox_notice.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/controller/pack_edits.dart';
@@ -142,11 +141,7 @@ interface class ChatActions {
   bool canEdit(int messageId) => switch (_source.getMessage(messageId)) {
     final message? => MessageEditability.canEdit(
       message,
-      delivery: switch (delivery) {
-        _ when delivery.isFailed(messageId) => MessageMenuDelivery.failed,
-        _ when delivery.isSending(messageId) => MessageMenuDelivery.sending,
-        _ => MessageMenuDelivery.sent,
-      },
+      delivery: delivery.menuDeliveryOf(messageId),
     ),
     null => false,
   };
