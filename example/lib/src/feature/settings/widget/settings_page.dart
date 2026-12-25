@@ -26,7 +26,7 @@ import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostic
 import 'package:chat_scroll_view_example/src/feature/diagnostics/widget/diagnostics_page.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/message_settings.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
-import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_port.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notification_settings_store.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/widget/notification_settings_section.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/model/settings_tokens.dart';

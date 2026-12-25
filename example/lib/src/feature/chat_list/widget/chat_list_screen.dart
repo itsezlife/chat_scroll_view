@@ -50,7 +50,7 @@ import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_folde
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_tile.dart';
 import 'package:chat_scroll_view_example/src/feature/contacts/widget/contacts_page.dart';
-import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_port.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/widget/notification_suggestion.dart';
 import 'package:chat_ui/chat_ui.dart'
     show

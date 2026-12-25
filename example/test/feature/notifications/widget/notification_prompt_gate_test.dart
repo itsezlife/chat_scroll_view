@@ -1,6 +1,6 @@
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
-import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_prompt.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/platform/notification_access_vm.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/widget/notification_prompt_gate.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
@@ -33,7 +33,7 @@ void main() {
   );
 
   NotificationPrompt prompt() => NotificationPrompt(
-    access: EnvelopeNotificationAccess(envelope),
+    access: NotificationAccessPort$Envelope(envelope),
     store: store,
     now: () => DateTime.utc(2026, 11, 29),
   );
