@@ -164,7 +164,7 @@ class MessageMeta extends LeafRenderObjectWidget {
   }
 
   @override
-  RenderBox createRenderObject(BuildContext context) => _RenderDemoMessageMeta(
+  RenderBox createRenderObject(BuildContext context) => _RenderMessageMeta(
     labels: _labels(context),
     editedOpacity: editedOpacity,
     motion: motion,
@@ -175,7 +175,7 @@ class MessageMeta extends LeafRenderObjectWidget {
     BuildContext context,
     // The render object is this widget's own: private with its labels.
     // ignore: library_private_types_in_public_api
-    covariant _RenderDemoMessageMeta renderObject,
+    covariant _RenderMessageMeta renderObject,
   ) {
     renderObject
       ..labels = _labels(context)
@@ -448,8 +448,8 @@ class _MetaLabels {
 
 /// Render object of [MessageMeta]: the labels in a row, each centred on
 /// its height, ticks in a square box.
-class _RenderDemoMessageMeta extends RenderBox {
-  _RenderDemoMessageMeta({
+class _RenderMessageMeta extends RenderBox {
+  _RenderMessageMeta({
     required _MetaLabels labels,
     required double editedOpacity,
     DeliveryMarkMotion? motion,
