@@ -19,6 +19,7 @@ import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_viewport_insets.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_scope.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_top_fade.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/scroll_to_bottom_button.dart';
@@ -105,7 +106,7 @@ void main() {
     await pumpList(tester);
     await preview(tester, 'ada');
 
-    expect(find.byType(WidgetChatScreen), findsOneWidget);
+    expect(find.byType(ChatScreen), findsOneWidget);
     expect(find.byType(ChatScrollView), findsOneWidget);
     expect(find.byType(ComposerView), findsNothing);
     expect(find.byKey(ChatHeader.backKey), findsNothing);
@@ -125,7 +126,7 @@ void main() {
     // Back closes the card, not the list.
     await tester.binding.handlePopRoute();
     await _settle(tester);
-    expect(find.byType(WidgetChatScreen), findsNothing);
+    expect(find.byType(ChatScreen), findsNothing);
     expect(find.byType(ChatListScreen), findsOneWidget);
   });
 
@@ -137,7 +138,7 @@ void main() {
 
     await tester.tap(find.text(strings.mute));
     await _settle(tester);
-    expect(find.byType(WidgetChatScreen), findsNothing);
+    expect(find.byType(ChatScreen), findsNothing);
     expect(find.text(strings.notificationsMuted), findsOneWidget);
     for (var i = 0; i < 6; i++) {
       await tester.runAsync(
@@ -158,7 +159,7 @@ void main() {
 
     await tester.tap(find.text(strings.delete));
     await _settle(tester);
-    expect(find.byType(WidgetChatScreen), findsNothing);
+    expect(find.byType(ChatScreen), findsNothing);
     expect(find.byType(ChromeAlert), findsOneWidget);
     expect(find.text(strings.deleteChatTitle), findsWidgets);
     expectChromeText(tester);
@@ -168,7 +169,7 @@ void main() {
       'kept, the composer back, in a chat route over the list', (tester) async {
     await pumpList(tester);
     await preview(tester, 'ada');
-    final state = tester.state(find.byType(WidgetChatScreen));
+    final state = tester.state(find.byType(ChatScope));
 
     // A tap on the card, away from its controls.
     final card = tester.getRect(find.byType(ChatScrollView));
@@ -180,7 +181,7 @@ void main() {
     double bounce() => tester
         .widgetList<Transform>(
           find.ancestor(
-            of: find.byType(WidgetChatScreen),
+            of: find.byType(ChatScreen),
             matching: find.byType(Transform),
           ),
         )
@@ -188,7 +189,7 @@ void main() {
         .fold(1, (a, b) => a * b);
     await tester.pump(const Duration(milliseconds: 1));
     // The frame snapped to the window (the bounce has barely begun).
-    final full = tester.getRect(find.byType(WidgetChatScreen));
+    final full = tester.getRect(find.byType(ChatScreen));
     expect(full.width, closeTo(400, 0.5));
     expect(full.height, closeTo(860, 0.5));
     await tester.pump(const Duration(milliseconds: 49));
@@ -203,9 +204,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 16));
     await tester.pump();
     // Handed over to the chat's route, already open: no route transition.
-    final pushed = ModalRoute.of(
-      tester.element(find.byType(WidgetChatScreen)),
-    )!;
+    final pushed = ModalRoute.of(tester.element(find.byType(ChatScreen)))!;
     expect(pushed.animation!.status, AnimationStatus.completed);
     expect(bounce(), 1);
     final listRoute = ModalRoute.of(
@@ -218,15 +217,15 @@ void main() {
     );
     await _settle(tester);
 
-    expect(find.byType(WidgetChatScreen), findsOneWidget);
+    expect(find.byType(ChatScreen), findsOneWidget);
     expect(
-      tester.state(find.byType(WidgetChatScreen)),
+      tester.state(find.byType(ChatScope)),
       same(state),
       reason: 'the same screen, moved, not a second one',
     );
     expect(find.byType(ComposerView), findsOneWidget);
     expect(find.byKey(ChatHeader.backKey), findsOneWidget);
-    final route = ModalRoute.of(tester.element(find.byType(WidgetChatScreen)));
+    final route = ModalRoute.of(tester.element(find.byType(ChatScreen)));
     expect(route, isA<AppPageRoute<void>>());
     expect((route! as AppPageRoute<void>).expanded, isTrue);
     expect(route.isCurrent, isTrue);
@@ -235,7 +234,7 @@ void main() {
     // Back returns to the list.
     await tester.binding.handlePopRoute();
     await _settle(tester);
-    expect(find.byType(WidgetChatScreen), findsNothing);
+    expect(find.byType(ChatScreen), findsNothing);
     expect(find.byType(ChatListScreen), findsOneWidget);
   });
 
@@ -316,7 +315,7 @@ void main() {
     await tester.pump();
     expect(find.byType(ComposerView), findsOneWidget);
     await _settle(tester);
-    final route = ModalRoute.of(tester.element(find.byType(WidgetChatScreen)));
+    final route = ModalRoute.of(tester.element(find.byType(ChatScreen)));
     expect(route, isA<AppPageRoute<void>>());
     expect(route!.isCurrent, isTrue);
     await tester.binding.handlePopRoute();
@@ -351,9 +350,9 @@ void main() {
       final frames = <(double, double)>[];
       for (var i = 0; i < 14; i++) {
         await tester.pump(const Duration(milliseconds: 16));
-        if (find.byType(WidgetChatScreen).evaluate().isEmpty) break;
+        if (find.byType(ChatScreen).evaluate().isEmpty) break;
         frames.add((
-          tester.getTopLeft(find.byType(WidgetChatScreen)).dx,
+          tester.getTopLeft(find.byType(ChatScreen)).dx,
           tester.getTopLeft(find.byType(ChatListScreen)).dx,
         ));
       }
@@ -427,7 +426,7 @@ void main() {
         );
         await _settle(tester);
       }
-      expect(find.byType(WidgetChatScreen), findsOneWidget);
+      expect(find.byType(ChatScreen), findsOneWidget);
     }
 
     await open('saved');

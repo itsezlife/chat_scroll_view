@@ -248,7 +248,7 @@ Widget _scaffoldWithPill({
   useDemoMessages: useDemoMessages,
 );
 
-/// Mirrors [WidgetChatScreen]'s viewport + measured composer stack.
+/// Mirrors [ChatScreen]'s viewport + measured composer stack.
 class _DemoPillScaffold extends StatefulWidget {
   const _DemoPillScaffold({
     required this.dataSource,

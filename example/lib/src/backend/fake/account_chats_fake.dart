@@ -1,8 +1,11 @@
+import 'package:chat_capabilities/chat_capabilities.dart' show ChatCapabilities;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_seeds.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart'
     show BundledMessages;
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart'
     show CachedChatId, ChatSummary;
@@ -32,4 +35,15 @@ final class AccountChats$Fake implements AccountChats {
   @override
   bool isSaved(CachedChatId chat) =>
       BundledAccount.isSaved(ChatId.ofAccount(chat));
+
+  @override
+  ChatCapabilities capabilitiesOf(
+    ChatId chatId, {
+    required ChatDeliveryKind kind,
+    required int messageLength,
+    required DateTime now,
+  }) => DemoChatRights.ofChat(
+    chatId,
+    kind: kind,
+  ).resolve(now, messageLength: messageLength);
 }

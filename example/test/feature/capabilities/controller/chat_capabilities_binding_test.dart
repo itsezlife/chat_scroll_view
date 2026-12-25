@@ -140,9 +140,11 @@ void main() {
     late List<Bulletin> shown;
 
     ChatCapabilitiesHost host(DemoChatRights rights, {bool hint = true}) {
-      final made = ChatCapabilitiesHost.forRights(
-        rights,
-        messageLength: AppConfig.defaultMessageLengthMax,
+      final made = ChatCapabilitiesHost(
+        initial: rights.resolve(
+          now,
+          messageLength: AppConfig.defaultMessageLengthMax,
+        ),
         chatId: const ChatId('chat-7'),
         bulletins: BulletinSurfaces()..register(bulletins),
         strings: () => _strings,

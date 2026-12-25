@@ -58,7 +58,7 @@ void main() {
     addTearDown(peeks.dispose);
     site = ChatListPreview(
       peeks: peeks,
-      chat: (context, chat) => WidgetChatScreen(
+      chat: (context, chat) => ChatScreen(
         dependencies: dependencies,
         chatId: const ChatId('chat'),
         chats: ChatRepository$Lab(
@@ -150,7 +150,7 @@ void main() {
   double bounce(WidgetTester tester) => tester
       .widgetList<Transform>(
         find.ancestor(
-          of: find.byType(WidgetChatScreen),
+          of: find.byType(ChatScreen),
           matching: find.byType(Transform),
         ),
       )
@@ -263,12 +263,10 @@ void main() {
         moreOrLessEquals(snapped, epsilon: 0.5),
         reason: 'no settle after the bounce',
       );
-      final route = ModalRoute.of(
-        tester.element(find.byType(WidgetChatScreen)),
-      );
+      final route = ModalRoute.of(tester.element(find.byType(ChatScreen)));
       expect(route, isA<AppPageRoute<void>>());
       expect(route!.isCurrent, isTrue);
-      Navigator.of(tester.element(find.byType(WidgetChatScreen))).pop();
+      Navigator.of(tester.element(find.byType(ChatScreen))).pop();
       for (var i = 0; i < 8; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
@@ -297,7 +295,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect(find.textContaining('Opening:'), findsNothing);
-    Navigator.of(tester.element(find.byType(WidgetChatScreen))).pop();
+    Navigator.of(tester.element(find.byType(ChatScreen))).pop();
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }

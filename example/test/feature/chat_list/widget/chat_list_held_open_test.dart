@@ -53,7 +53,7 @@ void main() {
     await SyncedChatList.load(tester);
   }
 
-  final chat = find.byType(WidgetChatScreen, skipOffstage: false);
+  final chat = find.byType(ChatScreen, skipOffstage: false);
 
   double openProgress(WidgetTester tester) =>
       ModalRoute.of(tester.element(chat))!.animation!.value;
@@ -170,7 +170,7 @@ void main() {
     await settle(tester);
     expect(chat, findsOneWidget);
     expect(
-      tester.widget<WidgetChatScreen>(chat).chatId,
+      tester.widget<ChatScreen>(chat).chatId,
       BundledAccount.chats.first.id,
     );
   });
@@ -184,7 +184,7 @@ void main() {
       requested: asked,
     );
     await settle(tester);
-    expect(tester.widget<WidgetChatScreen>(chat).chatId, asked);
+    expect(tester.widget<ChatScreen>(chat).chatId, asked);
 
     await tester.binding.handlePopRoute();
     await settle(tester);

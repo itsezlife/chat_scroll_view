@@ -137,6 +137,7 @@ import 'feature/chat/controller/chat_open_controller_test.dart'
     as chat_open_controller_test;
 import 'feature/chat/controller/chat_reading_position_test.dart'
     as chat_reading_position_test;
+import 'feature/chat/controller/chat_session_test.dart' as chat_session_test;
 import 'feature/chat/controller/chat_texture_warmer_test.dart'
     as chat_texture_warmer_test;
 import 'feature/chat/controller/chat_viewport_insets_test.dart'
@@ -1175,6 +1176,10 @@ void main() {
   group(
     'feature/chat/controller/chat_open_controller_test.dart',
     chat_open_controller_test.main,
+  );
+  group(
+    'feature/chat/controller/chat_session_test.dart',
+    chat_session_test.main,
   );
   group(
     'feature/chat/widget/chat_open_screen_test.dart',

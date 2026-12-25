@@ -1,4 +1,6 @@
+import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart'
     show CachedChatId, ChatSummary;
@@ -23,4 +25,26 @@ final class AccountChats$Supabase implements AccountChats {
   // The server has no saved chat yet.
   @override
   bool isSaved(CachedChatId chat) => false;
+
+  /// The longest file the server takes: 2000 MB.
+  static const int fileSizeLimit = 2000 * 1024 * 1024;
+
+  // The server says nothing of a member's rights yet: a channel is read, and
+  // everything is allowed in the others. It still refuses what it does not
+  // take, and the outbox tells that as a denial.
+  @override
+  ChatCapabilities capabilitiesOf(
+    ChatId chatId, {
+    required ChatDeliveryKind kind,
+    required int messageLength,
+    required DateTime now,
+  }) => ChatCapabilities(
+    writeAccess: switch (kind) {
+      ChatDeliveryKind.channel => const WriteAccess.readOnly(),
+      ChatDeliveryKind.privateChat ||
+      ChatDeliveryKind.savedMessages ||
+      ChatDeliveryKind.group => const WriteAccess.canWrite(),
+    },
+    limits: ChatLimits(messageLength: messageLength, fileSize: fileSizeLimit),
+  );
 }

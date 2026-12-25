@@ -102,7 +102,7 @@ void main() {
     final top = server().topMessage!.id;
 
     await open(tester);
-    expect(find.byType(WidgetChatScreen), findsOneWidget);
+    expect(find.byType(ChatScreen), findsOneWidget);
     await idle(tester, const Duration(seconds: 1));
     // The rows on screen are read, and the list shows it before the server
     // has it; the newest messages were never on screen and stay unread.
@@ -156,7 +156,7 @@ void main() {
     // A sheet over the chat: the chat cannot be read under it.
     unawaited(
       AppSheet.show<void>(
-        tester.element(find.byType(WidgetChatScreen)),
+        tester.element(find.byType(ChatScreen)),
         builder: (_) => const SizedBox(height: 200),
       ),
     );
@@ -188,7 +188,7 @@ void main() {
     await idle(tester, const Duration(milliseconds: 300));
     await gesture.up();
     await idle(tester, const Duration(seconds: 1));
-    expect(find.byType(WidgetChatScreen), findsOneWidget);
+    expect(find.byType(ChatScreen), findsOneWidget);
     expect(readUpTo(), isNull, reason: 'a preview is not read');
     expect(shown().unreadCount, before);
 

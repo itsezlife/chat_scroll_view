@@ -90,9 +90,11 @@ void main() {
     addTearDown(chat.dispose);
     // The app's stack and surface layer, as `AppChrome` puts them.
     surfaces = BulletinSurfaces();
-    rights = ChatCapabilitiesHost.forRights(
-      DemoChatRights.banned,
-      messageLength: AppConfig.defaultMessageLengthMax,
+    rights = ChatCapabilitiesHost(
+      initial: DemoChatRights.banned.resolve(
+        DateTime.now(),
+        messageLength: AppConfig.defaultMessageLengthMax,
+      ),
       chatId: const ChatId('chat-1'),
       bulletins: surfaces,
       strings: () => ChatDenialStrings.of(TestL10n.en),

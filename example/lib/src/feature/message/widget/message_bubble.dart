@@ -39,7 +39,7 @@ import 'package:flutter_md/flutter_md.dart';
 ///
 /// For run-grouped rendering (avatar on the **last** message, sender name on
 /// the **first**) use [MessageRunLayout] from the viewport — see
-/// `widget_chat_screen.dart`.
+/// `chat_screen.dart`.
 ///
 /// When [selection] is set, the body registers with [ChatSelectionController]
 /// and mounts [MarkdownWidget] with engine-owned markdown text selection.

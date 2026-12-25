@@ -227,7 +227,7 @@ void main() {
 
     await tester.tap(find.byKey(ChatHeader.backKey));
     await settle(tester);
-    expect(find.byType(WidgetChatScreen), findsNothing);
+    expect(find.byType(ChatScreen), findsNothing);
   });
 
   testWidgets('the large emoji switch is kept', (tester) async {
@@ -289,7 +289,7 @@ void main() {
     await pumpApp(tester, start: StartDestination.chatList);
     await tester.tap(SyncedChatList.row(BundledAccount.chats.first.id));
     await settle(tester);
-    expect(find.byType(WidgetChatScreen), findsOneWidget);
+    expect(find.byType(ChatScreen), findsOneWidget);
   }
 
   ChatScrollView chatView(WidgetTester tester) =>
@@ -326,11 +326,11 @@ void main() {
     await systemBack(tester);
     expect(find.byType(ChatSearchField), findsNothing);
     expect(find.byType(ChatSearchPanel), findsNothing);
-    expect(find.byType(WidgetChatScreen), findsOneWidget);
+    expect(find.byType(ChatScreen), findsOneWidget);
     expect(chatView(tester).controller.anchorMessageId, anchor);
 
     await systemBack(tester);
-    expect(find.byType(WidgetChatScreen), findsNothing);
+    expect(find.byType(ChatScreen), findsNothing);
   });
 
   testWidgets("the search's back in the header ends the search, keyboard "
@@ -344,13 +344,13 @@ void main() {
     await tester.tap(find.byKey(ChatHeader.backKey));
     await settle(tester);
     expect(find.byType(ChatSearchField), findsNothing);
-    expect(find.byType(WidgetChatScreen), findsOneWidget);
+    expect(find.byType(ChatScreen), findsOneWidget);
 
     keyboard.rest(0);
     await settle(tester);
     await tester.tap(find.byKey(ChatHeader.backKey));
     await settle(tester);
-    expect(find.byType(WidgetChatScreen), findsNothing);
+    expect(find.byType(ChatScreen), findsNothing);
   });
 
   testWidgets('a back ends the message selection before the chat: the '
@@ -367,14 +367,14 @@ void main() {
 
     await systemBack(tester);
     expect(selection.isSelectionMode, isFalse);
-    expect(find.byType(WidgetChatScreen), findsOneWidget);
+    expect(find.byType(ChatScreen), findsOneWidget);
 
     selection.startSelection(newest);
     await settle(tester);
     await tester.tap(find.byKey(ChatHeader.backKey));
     await settle(tester);
     expect(selection.isSelectionMode, isFalse);
-    expect(find.byType(WidgetChatScreen), findsOneWidget);
+    expect(find.byType(ChatScreen), findsOneWidget);
   });
 
   testWidgets('a selection over the search ends first, then the search', (
@@ -394,7 +394,7 @@ void main() {
 
     await systemBack(tester);
     expect(find.byType(ChatSearchField), findsNothing);
-    expect(find.byType(WidgetChatScreen), findsOneWidget);
+    expect(find.byType(ChatScreen), findsOneWidget);
   });
 
   testWidgets('a back with the menu open closes the menu, not the chat', (
@@ -411,7 +411,7 @@ void main() {
 
     await systemBack(tester);
     expect(find.byKey(ChromeMenuRow.keyOf('settings')), findsNothing);
-    expect(find.byType(WidgetChatScreen), findsOneWidget);
+    expect(find.byType(ChatScreen), findsOneWidget);
   });
 
   testWidgets('a burst of taps on search opens one search', (tester) async {
@@ -426,6 +426,6 @@ void main() {
     expect(find.byType(ChatSearchField), findsOneWidget);
     await systemBack(tester);
     expect(find.byType(ChatSearchField), findsNothing);
-    expect(find.byType(WidgetChatScreen), findsOneWidget);
+    expect(find.byType(ChatScreen), findsOneWidget);
   });
 }

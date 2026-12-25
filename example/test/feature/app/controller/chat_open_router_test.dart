@@ -84,8 +84,8 @@ void main() {
       dependencies.chatOpens.request(CachedChatId(chat));
 
   List<(String, String?)> open(WidgetTester tester) => [
-    for (final chat in tester.widgetList<WidgetChatScreen>(
-      find.byType(WidgetChatScreen, skipOffstage: false),
+    for (final chat in tester.widgetList<ChatScreen>(
+      find.byType(ChatScreen, skipOffstage: false),
     ))
       (chat.chatId, chat.title),
   ];

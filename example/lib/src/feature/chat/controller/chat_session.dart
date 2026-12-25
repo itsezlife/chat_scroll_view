@@ -1,0 +1,435 @@
+import 'dart:ui' show FlutterView;
+
+import 'package:bulletins/bulletins.dart' show BulletinSurfaces;
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
+import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
+import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
+import 'package:chat_scroll_view_example/src/common/widget/glass_header.dart'
+    show GlassHeaderMetrics;
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_open_state.dart'
+    show ChatOpenMissed;
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_bodies.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_commands.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_composer.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_feedback.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_files.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_media.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_messages.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_reading.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_rights.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_search.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_viewport.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_session_environment.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/debug_tools.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart'
+    show AttachPicker;
+import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_draft_preview_bubble.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:flutter/foundation.dart';
+import 'package:panel_presentation/panel_presentation.dart'
+    show PanelPresentationPolicy;
+
+/// The groups of a [ChatSession], in the order they are made; they are freed
+/// in the reverse of it.
+///
+/// The order is a contract: a group reads only the groups before it, and is
+/// freed while they still live.
+enum ChatSessionGroup {
+  /// The bulletins and notices: everything after it tells something, and
+  /// freed last they commit an Undo still showing.
+  feedback,
+
+  /// The scroll, the selection and the laid-out bodies.
+  viewport,
+
+  /// The capabilities and the protection, which is hooked into the selection.
+  rights,
+
+  /// The chat's hold on the outbox; a send follows the rights.
+  messages,
+
+  /// The saves and the file actions, for what the rights allow.
+  files,
+
+  /// The media cells' state, the link previews and the viewer, whose actions
+  /// save.
+  media,
+
+  /// The composer and its panel, which send through the messages and look
+  /// links up with the media.
+  composer,
+
+  /// What the rows are drawn with, held still while the panel covers them.
+  bodies,
+
+  /// A debug build's tools, which follow the scroll and the composer.
+  debugTools,
+
+  /// The message menu and the actions on the selection, over all of the
+  /// above.
+  commands,
+
+  /// The search.
+  search,
+
+  /// The unread boundary, the read mark and the reading position: freed
+  /// first, while the list and the outbox they write from still live.
+  reading,
+}
+
+/// Hears a group of a [ChatSession] made (`created` true) and freed.
+typedef ChatSessionWatch =
+    void Function(ChatSessionGroup group, {required bool created});
+
+/// Everything that lives for one opened chat, made at once and freed at once.
+///
+/// It is made complete from an [OpenedChat]: nothing in it waits for the chat
+/// or is null until it is there. Its parts are grouped by what they are for,
+/// each group a small object that owns what it makes; [ChatSessionGroup] is
+/// the order, stated there with its reasons. Should a group fail as it is
+/// made, those before it (and what the failing one had made) are freed in the
+/// same order, and the failure is the caller's.
+///
+/// It takes nothing from the widget tree by itself: the window and the theme
+/// are an environment given to it ([environment]), and what it puts in front
+/// of the user goes through [ChatSurfaces].
+final class ChatSession {
+  /// The session of [chat], a chat of [kind] called [title], over the app's
+  /// [dependencies]. [missed] is what happened in it while it opened.
+  ///
+  /// It starts in [environment], on [view] with [softKeyboard]; the panel
+  /// appears where [presentationPolicy] says (the platform's when null), and
+  /// [attachPicker] stands in for the attach sheet. Read marks move while
+  /// [reading] is true. Feedback goes to [bulletinSurfaces], questions and
+  /// sheets to [surfaces]. [watch] hears each group made and freed.
+  factory ChatSession({
+    required Dependencies dependencies,
+    required OpenedChat chat,
+    required ChatOpenMissed missed,
+    required ChatDeliveryKind kind,
+    required String title,
+    required ChatSurfaces surfaces,
+    required BulletinSurfaces bulletinSurfaces,
+    required ValueListenable<bool> reading,
+    required ChatSessionEnvironment environment,
+    required FlutterView view,
+    SoftKeyboardPort softKeyboard = const PlatformSoftKeyboard(),
+    PanelPresentationPolicy? presentationPolicy,
+    AttachPicker? attachPicker,
+    @visibleForTesting ChatSessionWatch? watch,
+  }) {
+    final teardowns = TeardownStack();
+    // The group's own teardown stands in the session's before the group is
+    // made: one that fails halfway frees what it had made.
+    T group<T>(
+      ChatSessionGroup group,
+      T Function(TeardownStack teardowns) make,
+    ) {
+      final own = teardowns.own(TeardownStack(), (own) => own.dispose());
+      final made = make(own);
+      teardowns.add(() => watch?.call(group, created: false));
+      watch?.call(group, created: true);
+      return made;
+    }
+
+    try {
+      final feedback = group(
+        ChatSessionGroup.feedback,
+        (teardowns) => ChatSession$Feedback(
+          teardowns,
+          bulletinSurfaces: bulletinSurfaces,
+          surfaces: surfaces,
+          libraryLimits: dependencies.library.limits,
+        ),
+      );
+      // The two calls that go up the order, each from a callback of the
+      // running chat: what the user does in the viewport, and an item's
+      // options, are commands.
+      late final ChatSession$Commands commands;
+      final viewport = group(
+        ChatSessionGroup.viewport,
+        (teardowns) => ChatSession$Viewport(
+          teardowns,
+          chatId: chat.chatId,
+          clipboard: dependencies.clipboard,
+          scrolling: dependencies.scrolling,
+          clock: dependencies.assets.clock,
+          onInteraction: (interaction) => commands.onInteraction(interaction),
+        ),
+      );
+      final rights = group(
+        ChatSessionGroup.rights,
+        (teardowns) => ChatSession$Rights(
+          teardowns,
+          chat: chat,
+          initial: dependencies.backend.chats.capabilitiesOf(
+            chat.chatId,
+            kind: kind,
+            messageLength: dependencies.config.messageLengthMax,
+            now: DateTime.now(),
+          ),
+          feedback: feedback,
+          selection: viewport.selection,
+        ),
+      );
+      final messages = group(
+        ChatSessionGroup.messages,
+        (teardowns) => ChatSession$Messages(
+          teardowns,
+          chat: chat,
+          self: () => dependencies.backend.session.user,
+          feedback: feedback,
+          rights: rights,
+          scroll: viewport.scroll,
+          surfaces: surfaces,
+        ),
+      );
+      final files = group(
+        ChatSessionGroup.files,
+        (teardowns) => ChatSession$Files(
+          teardowns,
+          chat: chat,
+          dependencies: dependencies,
+          feedback: feedback,
+          rights: rights,
+          surfaces: surfaces,
+        ),
+      );
+      final media = group(
+        ChatSessionGroup.media,
+        (teardowns) => ChatSession$Media(
+          teardowns,
+          chat: chat,
+          kind: kind,
+          dependencies: dependencies,
+          feedback: feedback,
+          rights: rights,
+          files: files,
+          scroll: viewport.scroll,
+          surfaces: surfaces,
+          openItemMenu: (context, messageId, part, rect) =>
+              commands.openItemMenu(context, messageId, part, rect),
+        ),
+      );
+      // The draft's preview is drawn as the rows are, once it is asked for.
+      late final ChatSession$Bodies bodies;
+      final composer = group(
+        ChatSessionGroup.composer,
+        (teardowns) => ChatSession$Composer(
+          teardowns,
+          chat: chat,
+          title: title,
+          dependencies: dependencies,
+          view: view,
+          softKeyboard: softKeyboard,
+          presentationPolicy: presentationPolicy,
+          attachPicker: attachPicker,
+          feedback: feedback,
+          rights: rights,
+          messages: messages,
+          media: media,
+          selection: viewport.selection,
+          surfaces: surfaces,
+          draftBubble: (context, preview) => ChatDraftPreviewBubble(
+            preview: preview,
+            bodies: bodies.host,
+            sender: dependencies.backend.session.user?.name ?? '',
+            chatId: chat.chatId,
+          ),
+        ),
+      );
+      bodies = group(
+        ChatSessionGroup.bodies,
+        (teardowns) => ChatSession$Bodies(
+          teardowns,
+          kind: kind,
+          dependencies: dependencies,
+          feedback: feedback,
+          rights: rights,
+          media: media,
+          held: composer.input.chatPlaybackHeld,
+          stages: environment.stages,
+          documentStyle: environment.documentStyle,
+        ),
+      );
+      final debugTools = group(ChatSessionGroup.debugTools, (teardowns) {
+        final tools = dependencies.lab?.debugTools?.ofChat(
+          ChatDebugSubject(chatId: chat.chatId, rights: rights.host),
+        );
+        if (tools == null) return null;
+        return teardowns.own(tools, (tools) => tools.dispose())
+          ..followScroll(viewport.scroll)
+          ..followInput(composer.input);
+      });
+      commands = group(
+        ChatSessionGroup.commands,
+        (teardowns) => ChatSession$Commands(
+          teardowns,
+          chat: chat,
+          dependencies: dependencies,
+          feedback: feedback,
+          rights: rights,
+          messages: messages,
+          files: files,
+          media: media,
+          composer: composer,
+          bodies: bodies,
+          selection: viewport.selection,
+          surfaces: surfaces,
+          offersLogs: debugTools?.tools.isNotEmpty ?? false,
+        ),
+      );
+      final search = group(
+        ChatSessionGroup.search,
+        (teardowns) => ChatSession$Search(
+          teardowns,
+          source: chat.source,
+          scroll: viewport.scroll,
+        ),
+      );
+      final readingGroup = group(
+        ChatSessionGroup.reading,
+        (teardowns) => ChatSession$Reading(
+          teardowns,
+          chat: chat,
+          scroll: viewport.scroll,
+          messages: messages,
+          gate: reading,
+          store: dependencies.centerBands,
+          accountSync: dependencies.accountSync,
+          notifications: dependencies.notifications,
+          missed: missed,
+        ),
+      );
+      final session = ChatSession._(
+        teardowns: teardowns,
+        chat: chat,
+        feedback: feedback,
+        viewport: viewport,
+        rights: rights,
+        messages: messages,
+        files: files,
+        media: media,
+        composer: composer,
+        bodies: bodies,
+        debugTools: debugTools,
+        commands: commands,
+        search: search,
+        reading: readingGroup,
+      )..environment = environment;
+      messages.tellMissed(missed.notices);
+      return session;
+    } on Object {
+      teardowns.dispose();
+      rethrow;
+    }
+  }
+
+  ChatSession._({
+    required TeardownStack teardowns,
+    required this.chat,
+    required this.feedback,
+    required this.viewport,
+    required this.rights,
+    required this.messages,
+    required this.files,
+    required this.media,
+    required this.composer,
+    required this.bodies,
+    required this.debugTools,
+    required this.commands,
+    required this.search,
+    required this.reading,
+  }) : _teardowns = teardowns;
+
+  final TeardownStack _teardowns;
+
+  /// The chat as it opened.
+  final OpenedChat chat;
+
+  /// See [ChatSessionGroup.feedback].
+  final ChatSession$Feedback feedback;
+
+  /// See [ChatSessionGroup.viewport].
+  final ChatSession$Viewport viewport;
+
+  /// See [ChatSessionGroup.rights].
+  final ChatSession$Rights rights;
+
+  /// See [ChatSessionGroup.messages].
+  final ChatSession$Messages messages;
+
+  /// See [ChatSessionGroup.files].
+  final ChatSession$Files files;
+
+  /// See [ChatSessionGroup.media].
+  final ChatSession$Media media;
+
+  /// See [ChatSessionGroup.composer].
+  final ChatSession$Composer composer;
+
+  /// See [ChatSessionGroup.bodies].
+  final ChatSession$Bodies bodies;
+
+  /// See [ChatSessionGroup.debugTools]; null in a build without them.
+  final ChatDebugTools? debugTools;
+
+  /// See [ChatSessionGroup.commands].
+  final ChatSession$Commands commands;
+
+  /// See [ChatSessionGroup.search].
+  final ChatSession$Search search;
+
+  /// See [ChatSessionGroup.reading].
+  final ChatSession$Reading reading;
+
+  ChatSessionEnvironment? _$environment;
+
+  /// What the chat takes from where it is shown, given again each time the
+  /// window, the theme or the preview changes.
+  ChatSessionEnvironment get environment => _$environment!;
+
+  set environment(ChatSessionEnvironment next) {
+    final wasPreviewing = _$environment?.previewing ?? false;
+    _$environment = next;
+    bodies.restyle(stages: next.stages, documentStyle: next.documentStyle);
+    // The particle colour follows the hidden text; the engine takes no other.
+    viewport.spoilers.animate = next.spoilersMove;
+    // A preview is a card below the status bar with nothing to type into:
+    // its header is not under the status bar and the viewport keeps no
+    // room for a composer.
+    final previewing = next.previewing;
+    final input = composer.input
+      ..updateEnvironment(
+        size: next.size,
+        safeTop: previewing ? 0 : next.safeTop,
+        safeBottom: next.safeBottom,
+      )
+      ..applyTheme(next.composer);
+    input.insets
+      ..setHeaderBar(GlassHeaderMetrics.barHeight)
+      ..setComposerShown(shown: !previewing);
+    if (previewing != wasPreviewing) {
+      viewport.setSelectable(selectable: !previewing);
+    }
+  }
+
+  /// The app's language changed: what was worded ahead is worded again.
+  void reword() {
+    if (viewport.selection.isSelectionMode) commands.selectionActions.reword();
+  }
+
+  /// Writes what the chat still holds (the reading position, the unsent text,
+  /// a read mark on its way): the app hides, and may not come back.
+  void flush() {
+    reading.flushPosition();
+    composer.input.flushDraft();
+    reading.flushReadMark();
+  }
+
+  /// The chat closed: frees every group, in the reverse of
+  /// [ChatSessionGroup]'s order. Idempotent.
+  void dispose() => _teardowns.dispose();
+}
