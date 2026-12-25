@@ -141,10 +141,10 @@ final class SyncSource$Fake implements SyncSource {
   /// are the user's unsent drafts as the device kept them, by chat.
   ///
   /// The account's archived chats start in the archive and its unread ones
-  /// marked unread, once per store. A store
-  /// kept from before the seed gets it on its next load, each seeded chat's
-  /// summary then in the log so a device that already follows it hears of
-  /// them; the user's later changes to them are kept as any others.
+  /// marked unread, once per store. A store kept from before the seed gets it
+  /// on its next load, each seeded chat's summary then in the log so a device
+  /// that already follows it hears of them; the user's later changes to them
+  /// are kept as any others.
   static Future<SyncSource$Fake> load({
     required ChatServer$Fake server,
     required DescribeContent describe,
