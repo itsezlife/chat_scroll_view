@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/network_cut.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/platform/process_kill.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/app_transfers.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
@@ -24,7 +24,7 @@ enum OutboxDebugOp implements DiagnosticOp {
 /// its snapshot in a test without running real jobs.
 abstract interface class TransferDebugHooks {
   /// The hooks over [transfers]: [cut] is the switch the engine's
-  /// connectivity and requests read (see [AppTransfers.followNetwork]),
+  /// network and requests go through,
   /// and [transport] the in-process transport, failed while cut.
   factory TransferDebugHooks.engine(
     Transfers transfers, {
@@ -76,8 +76,8 @@ final class _EngineDebugHooks implements TransferDebugHooks {
 final class OutboxDebugActions {
   /// Actions over [engine] (none without one: the engine actions do
   /// nothing), exiting the process through [exit]. [serverSilent] is the
-  /// demo connection's switch for a server that answers nothing (see
-  /// `AccountConnection`); without one the silence action does nothing.
+  /// in-process server's switch for answering nothing (`ChatServerLink`);
+  /// without one the silence action does nothing.
   OutboxDebugActions({
     required TransferDebugHooks? engine,
     ValueNotifier<bool>? serverSilent,

@@ -16,55 +16,24 @@ import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.d
 import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store_stored.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/app_transfers.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' as foundation;
 import 'package:mpx/mpx.dart' show NetworkClass;
-
-/// The connection of [AccountComposition.connection] and the two switches a
-/// debug panel cuts it with.
-typedef ConnectionParts = ({
-  AccountConnection connection,
-  NetworkCut networkCut,
-  foundation.ValueNotifier<bool> serverSilent,
-});
 
 /// The signed-in account over its backend: the connection status, account
 /// sync with the chat list and the receipts, and presence.
 abstract final class AccountComposition {
   /// The app's connection status over the device's [network].
-  ///
-  /// The network cut is read by the server and the transfer engine too. The
-  /// silent-server switch keeps the device's network and stops the
-  /// in-process server answering: the status reads connecting. [synced] says
-  /// account sync runs, which shows Updating for its own differences; else
-  /// the connection acts a catch-up.
-  static ConnectionParts connection({
+  static AccountConnection connection({
     required TeardownStack teardowns,
     required foundation.ValueListenable<NetworkClass> network,
-    required bool synced,
-  }) {
-    final networkCut = teardowns.own(NetworkCut(), (cut) => cut.dispose());
-    final serverSilent = teardowns.own(
-      foundation.ValueNotifier<bool>(false),
-      (silent) => silent.dispose(),
-    );
-    final connection = teardowns.own(
-      AccountConnection(
-        network: network,
-        cut: networkCut,
-        serverSilent: serverSilent,
-        grace: AppPlatformPolicy.current().connectionGrace,
-        actsCatchUp: !synced,
-      ),
-      (connection) => connection.dispose(),
-    );
-    return (
-      connection: connection,
-      networkCut: networkCut,
-      serverSilent: serverSilent,
-    );
-  }
+  }) => teardowns.own(
+    AccountConnection(
+      network: network,
+      grace: AppPlatformPolicy.current().connectionGrace,
+    ),
+    (connection) => connection.dispose(),
+  );
 
   /// The account's draft of a chat whose composer holds [draft]: its text,
   /// or null for none, and for one that edits a message, which is not a

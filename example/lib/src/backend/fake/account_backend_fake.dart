@@ -7,6 +7,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.d
 import 'package:chat_scroll_view_example/src/backend/fake/chat_history_remote_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_seeds.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_link.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/mention_directory_fake.dart';
@@ -28,15 +29,14 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 final class AccountBackend$Fake implements AccountBackend {
   AccountBackend$Fake._({
     required this.server,
+    required this.serverLink,
     required this.log,
     required this.commands,
-    required this.link,
     required this.messages,
     required this.history,
     required this.session,
     required this.chats,
-    required ValueListenable<bool> reachable,
-  }) : _reachable = reachable;
+  });
 
   /// The account over [server], its log loaded from [store] (kept for the
   /// run without one).
@@ -45,9 +45,9 @@ final class AccountBackend$Fake implements AccountBackend {
   /// with the draft [draftOf] reads from the device. Null where nothing reads
   /// the log, which then lists no chat.
   ///
-  /// [link] is the server's on the connection status and [reachable] the
-  /// same as a listenable; [cut] says at a command's own time that nothing
-  /// gets through. [commandLatency] is how long a chat list command
+  /// The server's link opens on [monitor], the app's connection status,
+  /// whose network going cuts it off; without a log to catch up over, it acts
+  /// the catch-up of a reconnect. [commandLatency] is how long a chat list command
   /// takes, an edit, a delete and a read mark too. The chats start with
   /// [bundledMessages], a showcase with [showcaseClips] among its bodies.
   ///
@@ -57,9 +57,7 @@ final class AccountBackend$Fake implements AccountBackend {
   static Future<AccountBackend$Fake> open({
     required ChatServer$Fake server,
     required Future<RichText?> Function(ChatId chatId)? draftOf,
-    required TransportLink link,
-    required ValueListenable<bool> reachable,
-    required bool Function() cut,
+    required ConnectionMonitor monitor,
     required Duration commandLatency,
     required BundledMessages bundledMessages,
     required OutgoingMedia media,
@@ -67,6 +65,8 @@ final class AccountBackend$Fake implements AccountBackend {
     List<String> showcaseClips = const [],
     KeyValueStore? store,
   }) async {
+    bool cut() => !monitor.network;
+    final link = ChatServerLink(monitor, actsCatchUp: draftOf == null);
     final seed = switch (draftOf) {
       final draftOf? => await BundledAccount.seed(
         user: AccountSession$Fake.me.name,
@@ -82,7 +82,7 @@ final class AccountBackend$Fake implements AccountBackend {
       drafts: seed.drafts,
       seedArchived: seed.archived,
       seedUnread: seed.unread,
-      reachable: reachable,
+      reachable: link.reachable,
       store: store,
     );
     final rows = ChatServerRows(media);
@@ -98,9 +98,9 @@ final class AccountBackend$Fake implements AccountBackend {
     );
     return AccountBackend$Fake._(
       server: server,
+      serverLink: link,
       log: log,
       commands: commands,
-      link: link,
       messages: AccountMessages$Fake(
         server,
         rows: rows,
@@ -121,7 +121,6 @@ final class AccountBackend$Fake implements AccountBackend {
       ),
       session: AccountSession$Fake(messages: bundledMessages),
       chats: AccountChats$Fake(messages: bundledMessages),
-      reachable: reachable,
     );
   }
 
@@ -138,7 +137,8 @@ final class AccountBackend$Fake implements AccountBackend {
   /// The account's update log.
   final SyncSource$Fake log;
 
-  final ValueListenable<bool> _reachable;
+  /// The server's link, with the switch that silences it.
+  final ChatServerLink serverLink;
 
   @override
   final AccountSession session;
@@ -158,7 +158,7 @@ final class AccountBackend$Fake implements AccountBackend {
   PresenceSource$Fake get presence => _$presence ??= PresenceSource$Fake(
     log: log,
     server: server,
-    reachable: _reachable,
+    reachable: serverLink.reachable,
   );
 
   @override
@@ -182,7 +182,7 @@ final class AccountBackend$Fake implements AccountBackend {
   final DemoUploadTransport uploads = DemoUploadTransport();
 
   @override
-  final TransportLink link;
+  TransportLink get link => serverLink.link;
 
   @override
   final AccountChats chats;
@@ -192,13 +192,13 @@ final class AccountBackend$Fake implements AccountBackend {
 
   bool _$disposed = false;
 
-  /// Frees the presence and the log; the server and [link] are their
-  /// makers'.
+  /// Frees the presence, the log and the link; the server is its maker's.
   @override
   void dispose() {
     if (_$disposed) return;
     _$disposed = true;
     _$presence?.dispose();
     log.dispose();
+    serverLink.dispose();
   }
 }

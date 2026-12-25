@@ -3,14 +3,15 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart'
 import 'package:chat_scroll_view_example/src/backend/fake/presence_source_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/account_session_supabase.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:mpx_transfer/mpx_transfer.dart' show Transfers;
 
 /// The in-process server behind the app, as the debug tools drive it: each
 /// part is null where the app does not run over it.
 ///
-/// Only it and the initialization ask whether the backend is the in-process
-/// one; the rest of the app never does.
+/// Only it and the initialization ask which server the backend is; the rest of the app never does.
 final class LabBackend {
   /// The debug side of [_account]'s backend; [_transfers] is the engine that
   /// uploads to it, null where a fake stands in for one.
@@ -27,6 +28,16 @@ final class LabBackend {
 
   /// The server itself.
   ChatServer$Fake? get server => _fake?.server;
+
+  /// Silences the server while the device keeps its network.
+  ValueNotifier<bool>? get silent => _fake?.serverLink.silent;
+
+  /// The address of the Supabase project the app runs over; null over the
+  /// in-process server.
+  String? get supabaseUrl => switch (_account.backend.session) {
+    AccountSession$Supabase(:final url) => url,
+    _ => null,
+  };
 
   /// The account's update log, while account sync follows it.
   SyncSource$Fake? get log => switch (_account) {

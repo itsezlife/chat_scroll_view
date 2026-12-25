@@ -154,12 +154,14 @@ Future<Dependencies> createTestDependencies({
   bool presence = false,
   PlatformNotificationsStarter notifications = _fakeNotifications,
   SupabaseProject? supabase,
+  IDeviceSignals? deviceSignals,
 }) => $initializeDependencies(
   environment: testEnvironment(
     config: config,
     accountSync: accountSync,
     presence: presence,
     supabase: supabase,
+    deviceSignals: deviceSignals,
     notifications: notifications,
     storage: storage,
     loader: loader,

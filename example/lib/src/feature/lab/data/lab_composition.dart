@@ -7,6 +7,7 @@ import 'package:chat_scroll_view_example/src/feature/lab/controller/playback_tun
 import 'package:chat_scroll_view_example/src/feature/lab/controller/scroll_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/frame_counter_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/lab_net.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/network_cut.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/pointer_tape.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/model/lab_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
@@ -33,18 +34,25 @@ abstract final class LabComposition {
   }) {
     if (config.scrollLab && ownsProcess) ScrollLab.install();
     final net = config.scrollLab ? LabNet.instance : null;
+    final networkCut = teardowns.own(NetworkCut(), (cut) => cut.dispose());
     return AppLab(
       tuning: config.scrollLab
           ? const PlaybackTuning$Lab()
           : PlaybackTuning.standard,
       trace: config.scrollLab ? const MediaTrace$Lab() : MediaTrace.none,
-      debugTools: DebugTools$Lab(app: app, teardowns: teardowns),
+      debugTools: DebugTools$Lab(
+        app: app,
+        networkCut: networkCut,
+        teardowns: teardowns,
+      ),
       overlay: config.scrollLab ? (app) => ScrollLabOverlay(child: app) : null,
       onPreImeBack: config.scrollLab
           ? () => PointerTape.note(TapeSystemEvent.backPreIme)
           : null,
       // The tape's record and replay of Giphy's answers.
       giphyTransport: net == null ? null : (live) => LabNetClient(live, net),
+      deviceNetwork: networkCut.over,
+      uploadMiddleware: networkCut.middleware,
       bundledItems: FrameCounterPack.items,
       showcaseBodies: FrameCounterPack.bodies,
       firstGifs: config.frameCounterGifs ? FrameCounterPack.source : null,

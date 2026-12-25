@@ -231,8 +231,6 @@ _dependencySteps = <String, _InitializationStep>{
           journal: dependencies.journal,
           saver: dependencies.files.saver,
           transfers: context.transfers,
-          networkCut: context.networkCut,
-          serverSilent: context.serverSilent,
         ),
       );
     }
@@ -358,30 +356,18 @@ _dependencySteps = <String, _InitializationStep>{
     );
   },
   // Awaited: the first frame shows what they hold (preferences, the sizes
-  // remembered for the keyboard and the dock, drafts), and the demo server
-  // and the packs seed below are read from them.
+  // remembered for the keyboard and the dock, drafts), and the backend and
+  // the packs seed below are read from them.
   'Load the stores': (dependencies, context) async {
     final storage = dependencies.keyValueStore =
         context.environment.keyValueStore ??
         await SharedPreferencesKeyValueStore.open();
-    // The in-process server's chats, the ones an earlier run's sends are in:
-    // the fake backend's own state, read beside the app's stores.
-    final (stores, chatServer) = await (
-      AppStores.load(storage, context.teardowns),
-      ChatServer$Fake.load(
-        storage,
-        readDelay: context.environment.peerReadDelay,
-      ).then(
-        (server) => context.teardowns.own(server, (server) => server.dispose()),
-      ),
-    ).wait;
+    final stores = await AppStores.load(storage, context.teardowns);
     dependencies
       ..chatListStores = stores.chatList
       ..language = stores.language
       ..clipboard = context.environment.clipboard;
-    context
-      ..stores = stores
-      ..chatServer = chatServer;
+    context.stores = stores;
   },
   // Awaited: the pipeline's decoder registry is built from what starts here,
   // synchronously, and a kind registered later would leave the media it was
@@ -472,25 +458,24 @@ _dependencySteps = <String, _InitializationStep>{
       ..outgoingMedia = media.outgoingMedia
       ..pipeline = media.pipeline;
   },
-  // Before the backend and the outbox: the network cut their server and
-  // engine read cuts the status's network too.
+  // Before the backend, whose link opens on it. The network is the device's,
+  // through the lab's switch where there is one: the status, the server and
+  // the engine lose it together.
   'Follow the connection': (dependencies, context) {
-    final account = AccountComposition.connection(
+    final device = context.signals.network;
+    final network = context.network =
+        dependencies.lab.deviceNetwork?.call(device) ?? device;
+    context.connection = AccountComposition.connection(
       teardowns: context.teardowns,
-      network: context.signals.network,
-      synced: context.environment.accountSync,
+      network: network,
     );
-    context
-      ..connection = account.connection
-      ..networkCut = account.networkCut
-      ..serverSilent = account.serverSilent;
   },
   // The one place the build's choice of a server is read: the bundle it
   // makes is all the later steps and the app know of it. Before the outbox,
   // which uploads through it. Awaited: over Supabase the client restores the
   // session it kept on the device, which every call is made as; in process
-  // the account's update log is read, which the first screen's chat list is
-  // of. Local reads only.
+  // the server's chats, with an earlier run's sends, and the account's update
+  // log are read, which the first screen's chat list is of. Local reads only.
   'Connect the backend': (dependencies, context) async {
     final config = dependencies.config;
     final backend = switch (config.backend) {
@@ -505,7 +490,13 @@ _dependencySteps = <String, _InitializationStep>{
         uploads: DemoUploadTransport(),
       ),
       AppBackend.fake => await AccountBackend$Fake.open(
-        server: context.chatServer,
+        server: context.teardowns.own(
+          await ChatServer$Fake.load(
+            dependencies.keyValueStore,
+            readDelay: context.environment.peerReadDelay,
+          ),
+          (server) => server.dispose(),
+        ),
         // Without account sync nothing reads the log: it lists no chat
         // and keeps nothing.
         draftOf: context.environment.accountSync
@@ -516,11 +507,7 @@ _dependencySteps = <String, _InitializationStep>{
         store: context.environment.accountSync
             ? dependencies.keyValueStore
             : null,
-        link: context.connection.serverLink,
-        reachable: context.connection.serverReachable,
-        cut: () =>
-            context.networkCut.value ||
-            context.signals.network.value == NetworkClass.none,
+        monitor: context.connection.monitor,
         // A stand-in engine (a test's fake) answers at once.
         commandLatency: context.environment.outboxTransfers == null
             ? AccountMessages$Fake.defaultLatency
@@ -548,12 +535,11 @@ _dependencySteps = <String, _InitializationStep>{
       session: context.backend.session,
       messages: context.backend.messages,
       uploads: context.backend.uploads,
-      networkCut: context.networkCut,
       bytes: context.bytes,
       deviceLibrary: context.deviceLibrary,
       outgoingMedia: context.outgoingMedia,
       lifecycle: context.lifecycle,
-      network: context.signals.network,
+      network: context.network,
       transfers: environment.outboxTransfers,
       l10n: () => dependencies.language.value.value.localizations,
       // The journal is the outbox's truth, not a cache: the disk switch
@@ -563,6 +549,7 @@ _dependencySteps = <String, _InitializationStep>{
         null => null,
       },
       uploadServer: dependencies.config.uploadServer,
+      uploadMiddleware: dependencies.lab.uploadMiddleware,
     );
     context
       ..outbox = outbox.outbox

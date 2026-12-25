@@ -14,6 +14,7 @@ import 'backend/backend_imports_test.dart' as backend_imports_test;
 import 'backend/backend_test.dart' as backend_test;
 import 'backend/chat_history_remote_test.dart' as chat_history_remote_test;
 import 'backend/fake/chat_server_fake_test.dart' as chat_server_fake_test;
+import 'backend/fake/chat_server_link_test.dart' as chat_server_link_test;
 import 'backend/fake/fixtures/bundled_account_test.dart'
     as bundled_account_test;
 import 'backend/fake/fixtures/chat_data_source_bodies_test.dart'
@@ -311,6 +312,7 @@ import 'feature/lab/controller/scroll_lab_glass_test.dart'
     as scroll_lab_glass_test;
 import 'feature/lab/data/lab_composition_test.dart' as lab_composition_test;
 import 'feature/lab/data/lab_net_test.dart' as lab_net_test;
+import 'feature/lab/data/network_cut_test.dart' as network_cut_test;
 import 'feature/lab/data/pointer_tape_test.dart' as pointer_tape_test;
 import 'feature/lab/widget/chat_debug_sheet_test.dart' as chat_debug_sheet_test;
 import 'feature/lab/widget/demo_server_script_sheet_test.dart'
@@ -1718,4 +1720,6 @@ void main() {
     'feature/settings/widget/settings_page_test.dart',
     settings_page_test.main,
   );
+  group('backend/fake/chat_server_link_test.dart', chat_server_link_test.main);
+  group('feature/lab/data/network_cut_test.dart', network_cut_test.main);
 }

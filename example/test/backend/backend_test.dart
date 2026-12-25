@@ -27,6 +27,8 @@ import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart' show FakeKeyValueStore;
 import 'package:flutter/widgets.dart' hide RichText;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mpx/mpx.dart' show NetworkClass;
+import 'package:mpx/testing.dart' show FakeDeviceSignals;
 
 import '../support/fake_backend_server.dart';
 import '../support/fake_soft_keyboard.dart';
@@ -134,6 +136,28 @@ void main() {
       expect(backend.link.value, isFalse);
     },
   );
+
+  test('over Supabase the status waits for the backend alone: no in-process '
+      'link is on it', () async {
+    final signals = FakeDeviceSignals();
+    addTearDown(signals.dispose);
+    final dependencies = await createTestDependencies(
+      config: _supabase,
+      supabase: FakeBackendServer().project,
+      deviceSignals: signals,
+    );
+    addTearDown(dependencies.dispose);
+    final status = dependencies.account.connection.monitor;
+    signals.network.value = NetworkClass.none;
+    expect(status.value, ConnectionStatus.waitingForNetwork);
+
+    signals.network.value = NetworkClass.unmetered;
+    expect(status.value, ConnectionStatus.connecting);
+    // The backend's probe answers without a timer; an acted handshake would
+    // take one.
+    await pumpEventQueue();
+    expect(status.value, ConnectionStatus.online);
+  });
 
   test('the notification settings connect to the account\'s server', () async {
     final dependencies = await start(const AppConfig());
