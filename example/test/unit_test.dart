@@ -8,6 +8,7 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'backend/account_commands_test.dart' as account_commands_test;
 import 'backend/fake/chat_server_fake_test.dart' as chat_server_fake_test;
 import 'backend/fake/fixtures/chat_data_source_bodies_test.dart'
     as chat_data_source_bodies_test;
@@ -150,8 +151,8 @@ import 'feature/chat/widget/outgoing_status_screen_test.dart'
     as outgoing_status_screen_test;
 import 'feature/chat/widget/unread_separator_test.dart'
     as unread_separator_test;
-import 'feature/chat_list/data/chat_filter_writer_test.dart'
-    as chat_filter_writer_test;
+import 'feature/chat_list/data/chat_list_filter_writes_test.dart'
+    as chat_list_filter_writes_test;
 import 'feature/chat_list/widget/chat_list_archive_screen_test.dart'
     as chat_list_archive_screen_test;
 import 'feature/chat_list/widget/chat_list_commands_screen_test.dart'
@@ -913,8 +914,8 @@ void main() {
   );
   group('backend/fake/sync_source_fake_test.dart', sync_source_fake_test.main);
   group(
-    'feature/chat_list/data/chat_filter_writer_test.dart',
-    chat_filter_writer_test.main,
+    'feature/chat_list/data/chat_list_filter_writes_test.dart',
+    chat_list_filter_writes_test.main,
   );
   group(
     'feature/outbox/controller/app_outbox_sync_test.dart',
@@ -1148,6 +1149,7 @@ void main() {
     'feature/packs/data/giphy_gif_source_test.dart',
     giphy_gif_source_test.main,
   );
+  group('backend/account_commands_test.dart', account_commands_test.main);
   group('backend/fake/history_changes_test.dart', history_changes_test.main);
   group(
     'feature/composer/data/http_open_graph_resolver_test.dart',

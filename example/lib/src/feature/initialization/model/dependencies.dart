@@ -1,3 +1,4 @@
+import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/presence_source_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/sync_source_supabase.dart';
@@ -11,10 +12,8 @@ import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_priv
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_center_band_store.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/archive_hidden_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/archive_hint_setting.dart';
-import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_filter_writer.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/swipe_action_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/chat_draft_store.dart';
-import 'package:chat_scroll_view_example/src/feature/contacts/data/contact_writer.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_context.dart'
     show InitializationContext;
@@ -158,13 +157,9 @@ class Dependencies {
   /// off.
   late final AccountSync? accountSync;
 
-  /// Where the user's chat filters (folder tabs) are written: the demo
-  /// log's or the backend's; null where account sync is off.
-  late final ChatFilterWriter? chatFilters;
-
-  /// Where the user's contacts are added and removed: the demo log's or
-  /// the backend's; null where account sync is off.
-  late final ContactWriter? contacts;
+  /// Where the user's changes to the account go; null where account sync is
+  /// off.
+  late final AccountCommands? accountCommands;
 
   /// The account's presence (who types, who is online, the device's own
   /// status), beside [accountSync]; null where account sync is off.

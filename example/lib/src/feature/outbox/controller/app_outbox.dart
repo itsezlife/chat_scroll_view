@@ -5,12 +5,12 @@ import 'package:attach_model/attach_model.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
-import 'package:chat_scroll_view_example/src/feature/account/data/chat_state_writer.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_message_preview.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/local_id_store.dart';
@@ -165,14 +165,13 @@ final class DemoOutbox {
   /// The server every chat sends to.
   final DemoChatServer server;
 
-  ChatStateWriter? _$chatState;
+  AccountCommands? _$commands;
   final List<void Function(ActionSettlement settlement)> _$settledListeners =
       [];
 
-  /// Where the chat list's commands in the action log go: the account's
-  /// update log in process, or the backend's RPCs. Until then such an
-  /// action is refused (the demo has no server for it).
-  set chatStateWriter(ChatStateWriter writer) => _$chatState = writer;
+  /// Where the chat list's commands in the action log go. Until then such
+  /// an action is refused.
+  set commands(AccountCommands commands) => _$commands = commands;
 
   /// Whether the server cannot be reached now (offline, or cut by the debug
   /// panel).
@@ -2094,7 +2093,7 @@ final class _ServerSender
 /// | deletes the message, or no longer stores it | applied |
 /// | refuses the delete (a `rejectDelete` armed) | rejected: dropped silently |
 /// | a read mark | applied (the in-process server keeps no read mark of the user) |
-/// | a chat list command (mark unread, mute, pin, archive, delete chat, pinned order), or a read mark the writer takes | the chat state writer's answer (`DemoOutbox.chatStateWriter`) |
+/// | a chat list command (mark unread, mute, pin, archive, delete chat, pinned order), or a read mark the account takes | the account's answer (`DemoOutbox.commands`) |
 /// | any other kind | rejected: the demo has no such action |
 final class _ActionSender implements ChatActionSender {
   _ActionSender(this._owner);
@@ -2108,15 +2107,15 @@ final class _ActionSender implements ChatActionSender {
   Future<ChatActionAnswer> send(ChatActionRequest request) async {
     final chatId = '${request.chatId}';
     final action = request.action;
-    // A chat list command goes to the account's writer, bound source or
-    // not; a read mark too where the writer takes them (the backend's, for
-    // a chat no open source sends for).
+    // A chat list command goes to the account, bound source or not; a read
+    // mark too where the account takes them (the backend's, for a chat no
+    // open source sends for).
     if (_owner._$chats[chatId]?._$backend case final backend?) {
-      if (_isCommand(action)) return _toWriter(chatId, action);
+      if (_isCommand(action)) return _toAccount(chatId, action);
       return _onBackend(backend, action);
     }
-    if (_owner._$chatState?.write(chatId, action) case final answer?) {
-      return answer;
+    if (_owner._$commands?.chatState(chatId, action) case final outcome?) {
+      return _answerOf(await outcome);
     }
     if (_owner._cut) return const ChatActionAnswer.unreachable();
     await Future<void>.delayed(_owner.editLatency);
@@ -2160,9 +2159,20 @@ final class _ActionSender implements ChatActionSender {
     _ => false,
   };
 
-  Future<ChatActionAnswer> _toWriter(String chatId, ChatAction action) =>
-      _owner._$chatState?.write(chatId, action) ??
-      Future.value(const ChatActionAnswer.rejected(_unsupportedCode));
+  Future<ChatActionAnswer> _toAccount(String chatId, ChatAction action) async =>
+      switch (_owner._$commands?.chatState(chatId, action)) {
+        final outcome? => _answerOf(await outcome),
+        null => const ChatActionAnswer.rejected(_unsupportedCode),
+      };
+
+  static ChatActionAnswer _answerOf(AccountCommandOutcome outcome) =>
+      switch (outcome) {
+        AccountCommandOutcome$Done() => const ChatActionAnswer.applied(),
+        AccountCommandOutcome$Refused(:final reason) =>
+          ChatActionAnswer.rejected(reason),
+        AccountCommandOutcome$Unreachable() =>
+          const ChatActionAnswer.unreachable(),
+      };
 
   /// One attempt on the backend. A failure that may pass keeps the action
   /// pending.

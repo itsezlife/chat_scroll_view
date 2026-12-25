@@ -5,14 +5,14 @@ import 'package:account_cache_drift/account_cache_drift.dart'
     show DriftMessageCache, DriftSyncStore;
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatListLocalChange;
+import 'package:chat_scroll_view_example/src/backend/fake/account_commands_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_history.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/presence_source_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_filter_writer.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_state_writer.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_message_changes.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/observed_backend_transport.dart';
@@ -28,18 +28,15 @@ import 'package:chat_scroll_view_example/src/feature/account/controller/account_
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/connection_status.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/account_cache_owner.dart';
-import 'package:chat_scroll_view_example/src/feature/account/data/chat_state_writer.dart';
 import 'package:chat_scroll_view_example/src/feature/app/controller/frame_rate_boost.dart';
 import 'package:chat_scroll_view_example/src/feature/app/controller/pre_ime_back.dart';
 import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
-import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_filter_writer.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/chat_draft_store.dart'
     as draft_store
     show ChatDraft;
-import 'package:chat_scroll_view_example/src/feature/contacts/data/contact_writer.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/journal_store.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/app_migrator.dart';
@@ -645,8 +642,7 @@ _dependencySteps = <String, _InitializationStep>{
       dependencies
         ..accountSync = null
         ..backendSync = null
-        ..chatFilters = null
-        ..contacts = null
+        ..accountCommands = null
         ..presence = null
         ..demoPresence = null;
       return;
@@ -1151,21 +1147,14 @@ Future<AccountSync> _demoSync(
     for (final chat in log.directory)
       if (context.chatServer.history(chat.id) case [..., final newest]) newest,
   ]);
-  outbox.chatStateWriter = DemoLogChatStateWriter(
+  // The filters (folder tabs) and the contacts go to the same log.
+  final commands = AccountCommands$Fake(
     log,
     cut: () => outbox.serverCut,
-    latency: outbox.editLatency,
+    stateLatency: outbox.editLatency,
   );
-  // The user's chat filters (folder tabs) go to the same log.
-  dependencies.chatFilters = DemoLogChatFilterWriter(
-    log,
-    cut: () => outbox.serverCut,
-  );
-  // And the user's contacts.
-  dependencies.contacts = DemoLogContactWriter(
-    log,
-    cut: () => outbox.serverCut,
-  );
+  outbox.commands = commands;
+  dependencies.accountCommands = commands;
   // The composer's draft of a demo chat is the account's draft of it: the
   // row shows it, dates the chat by it, and a send clears it.
   final byKey = {
@@ -1177,11 +1166,13 @@ Future<AccountSync> _demoSync(
   };
   dependencies.drafts.onWrite = (key, draft) {
     if (byKey[key] case final chatId?) {
-      log.putDraft(chatId, switch (draft) {
-        draft_store.ChatDraft(:final markdown, editing: null) =>
-          ChatBodyMarkdown.decodeDraft(markdown),
-        _ => null,
-      });
+      unawaited(
+        commands.draft(chatId, switch (draft) {
+          draft_store.ChatDraft(:final markdown, editing: null) =>
+            ChatBodyMarkdown.decodeDraft(markdown),
+          _ => null,
+        }),
+      );
     }
   };
   context.teardowns.add(() => dependencies.drafts.onWrite = null);
@@ -1299,9 +1290,9 @@ Future<AccountSync> _backendSync(
   );
   // The chat list's commands and the list's read marks are the signed-in
   // user's RPCs.
-  dependencies.outbox.chatStateWriter = BackendChatStateWriter(transport);
-  dependencies.chatFilters = BackendChatFilterWriter(transport);
-  dependencies.contacts = BackendContactWriter(transport);
+  final commands = AccountCommands$Supabase(transport);
+  dependencies.outbox.commands = commands;
+  dependencies.accountCommands = commands;
   final source = dependencies.backendSync = context.teardowns
       .own<BackendSyncSource>(
         BackendSyncSource(transport: transport, session: session),
