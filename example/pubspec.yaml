@@ -1,5 +1,5 @@
 name: chat_scroll_view_example
-description: Example app for the chat_scroll_view package.
+description: A chat app over the chat_scroll_view packages, with an in-process and a Supabase backend.
 publish_to: none
 version: 1.0.0+1
 
@@ -26,16 +26,17 @@ dependencies:
     path: ../packages/attach_sheet
   bulletins:
     path: ../packages/bulletins
-  # The capabilities a chat's filtered log view describes at its top.
+  # What the user may do in each chat, and why not.
   chat_capabilities:
     path: ../packages/chat_capabilities
-  # Outgoing messages: the demo chat sends text and media through it, over
-  # the transfer engine and an in-process fake server.
+  # Outgoing messages: every chat sends, edits and deletes through it, over
+  # the backend's senders and the transfer engine.
   chat_outbox:
     path: ../packages/chat_outbox
   chat_scroll_view:
     path: ../
-  # The chat's own UI: the chat-wide media viewer.
+  # The chat's own UI: the media viewer, the chat list, the notice banner,
+  # and the controllers of reading, page-down, the header and back.
   chat_ui:
     path: ../packages/chat_ui
   keyboard_insets:
@@ -53,8 +54,8 @@ dependencies:
     path: ../packages/content_assets
   content_model:
     path: ../packages/content_model
-  # Not imported: depending on it is what bundles the catalog assets that
-  # integration_test/panel_perf/shipped_glyphs.dart reads.
+  # The shipped emoji catalog and its keywords; the dependency also bundles
+  # the assets integration_test/panel_perf/shipped_glyphs.dart reads.
   emoji_catalog_pack:
     path: ../packages/emoji_catalog_pack
   emoji_data:
@@ -164,8 +165,7 @@ dependencies:
   control: 1.0.0-dev.1
   # Loads the wallpaper pattern, compiled from SVG at build time.
   vector_graphics: ^1.1.19
-  freezed_annotation: ^3.1.0
-  # The backend's account sync answers decoded into DTOs (json_serializable).
+  # The Supabase backend's answers decoded into DTOs (json_serializable).
   json_annotation: ^4.12.0
   # The message notifications on a device and a desktop: conversations,
   # channels, actions, launch details (lib/src/feature/notifications).
@@ -196,8 +196,7 @@ dev_dependencies:
     sdk: flutter
   # The traced pass collects the VM timeline in chunks.
   vm_service: ^15.0.0
-  freezed: ^3.2.5
-  # Generates the backend's account sync DTO decoders.
+  # Generates the Supabase backend's DTO decoders.
   json_serializable: ^6.14.1
   # Compiles the wallpaper pattern SVG to vector graphics (asset transformer).
   vector_graphics_compiler: ^1.1.19
