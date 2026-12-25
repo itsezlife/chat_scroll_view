@@ -1,8 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../integration_test/panel_perf/acceptance.dart';
-import '../../integration_test/panel_perf/acceptance_runner.dart';
-import '../../integration_test/panel_perf/report.dart';
+import '../support/perf_library.dart';
 
 ReportSummary _summary(String scenario, {bool passed = true}) => ReportSummary(
   scenario: scenario,
