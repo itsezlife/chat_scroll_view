@@ -54,10 +54,10 @@ final class AppOutbox {
       undecodableRowOf: (message) =>
           _chatOf(message.chatId).binding.undecodableRowOf(message),
       // The engine may tell of a chat this run has not opened: nothing of it
-      // shows, and no screen hears.
+      // shows, and only a screen opening it hears.
       capabilitiesOf: (chatId) => _bindingOf(chatId)?.capabilities,
       feedbackOf: (chatId) =>
-          _bindingOf(chatId)?.feedback ?? CapabilityFeedback.none,
+          _$chats[ChatId.ofOutbox(chatId)]?.feedback ?? CapabilityFeedback.none,
       onSent: (sent) => _bindingOf(sent.chatId)?.onSent(sent),
       onCancelled: (cancelled) =>
           _bindingOf(cancelled.message.chatId)?.onCancelled(cancelled),
@@ -67,7 +67,7 @@ final class AppOutbox {
           _bindingOf(stored.message.chatId)?.onStoredAfterCancel(stored),
       onStatusChanged: (message) {
         unsent.note(message);
-        _bindingOf(message.chatId)?.onStatusChanged(message);
+        _$chats[ChatId.ofOutbox(message.chatId)]?.onStatusChanged(message);
       },
       localKeyOf: OutgoingMedia.localKeyOf,
       appearance: appearance,
