@@ -12,6 +12,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_search
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header_motion.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_search_field.dart';
+import 'package:chat_ui/chat_ui.dart' show ChatHeaderController;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart' show ConnectionStatus;
@@ -25,9 +26,16 @@ const _fieldKey = ValueKey<String>('field');
 
 void main() {
   late ValueNotifier<ConnectionStatus> status;
+  late ChatHeaderController<ChatHeaderAction> header;
 
-  setUp(() => status = ValueNotifier(ConnectionStatus.online));
-  tearDown(() => status.dispose());
+  setUp(() {
+    status = ValueNotifier(ConnectionStatus.online);
+    header = ChatHeaderController();
+  });
+  tearDown(() {
+    header.dispose();
+    status.dispose();
+  });
 
   ChatHeaderAction action(String id, List<String> log) => ChatHeaderAction(
     id: id,
@@ -56,6 +64,9 @@ void main() {
       ..physicalSize = size
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    header
+      ..setSearchOpen(open: searchOpen)
+      ..setSelection(selectionCount, actions: selectionActions);
     await tester.pumpWidget(
       ChromeThemeScope(
         palette: const ChromePalette.dark(),
@@ -77,6 +88,7 @@ void main() {
                   left: 0,
                   right: 0,
                   child: ChatHeader(
+                    controller: header,
                     title: title,
                     subtitle: subtitle,
                     status: status,
@@ -84,11 +96,8 @@ void main() {
                     onBack: onBack,
                     backInChat: backInChat,
                     onSearch: onSearch,
-                    searchOpen: searchOpen,
                     searchField: const SizedBox.expand(key: _fieldKey),
                     menu: menu,
-                    selectionCount: selectionCount,
-                    selectionActions: selectionActions,
                   ),
                 ),
               ],
@@ -579,19 +588,6 @@ void main() {
       await settle(tester);
       expect(find.byKey(ChatHeader.countKey), findsNothing);
     });
-  });
-
-  test('the mode: the selection over the search over the chat', () {
-    ChatHeader header({int count = 0, bool search = false}) => ChatHeader(
-      title: '',
-      status: ValueNotifier(ConnectionStatus.online),
-      chat: 'chat',
-      selectionCount: count,
-      searchOpen: search,
-    );
-    expect(header().mode, ChatHeaderMode.chat);
-    expect(header(search: true).mode, ChatHeaderMode.search);
-    expect(header(count: 2, search: true).mode, ChatHeaderMode.selection);
   });
 
   testWidgets("the search field's clear X winds into a ring while a query "

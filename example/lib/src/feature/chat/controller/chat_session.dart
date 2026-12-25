@@ -15,6 +15,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/controller/session/cha
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_composer.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_files.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_media.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_messages.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_reading.dart';
@@ -74,6 +75,9 @@ enum ChatSessionGroup {
 
   /// The search.
   search,
+
+  /// The header's mode, over the search and the selection's actions.
+  header,
 
   /// The unread boundary, the page-down and the reading position: freed
   /// first, while the list and the outbox they write from still live.
@@ -291,6 +295,11 @@ final class ChatSession {
           scroll: viewport.scroll,
         ),
       );
+      final header = group(
+        ChatSessionGroup.header,
+        (teardowns) =>
+            ChatSession$Header(teardowns, commands: commands, search: search),
+      );
       final readingGroup = group(
         ChatSessionGroup.reading,
         (teardowns) => ChatSession$Reading(
@@ -318,6 +327,7 @@ final class ChatSession {
         debugTools: debugTools,
         commands: commands,
         search: search,
+        header: header,
         reading: readingGroup,
       )..environment = environment;
       messages.tellMissed(missed.notices);
@@ -342,6 +352,7 @@ final class ChatSession {
     required this.debugTools,
     required this.commands,
     required this.search,
+    required this.header,
     required this.reading,
   }) : _teardowns = teardowns;
 
@@ -382,6 +393,9 @@ final class ChatSession {
 
   /// See [ChatSessionGroup.search].
   final ChatSession$Search search;
+
+  /// See [ChatSessionGroup.header].
+  final ChatSession$Header header;
 
   /// See [ChatSessionGroup.reading].
   final ChatSession$Reading reading;
