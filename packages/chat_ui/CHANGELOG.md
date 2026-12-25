@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- `MessageMenuPolicy` (`android`, `iOS`, `desktop`, `web(touch:)`), the one table of the message menu: `outcomeOf` says what a gesture does at a point (the menu, a selection, nothing), and `answer` gives the ordered entries (`MessageMenuEntry`) and whether the reaction row shows, for a message's state (`MessageMenuSubject`), the press, the live selections, the chat's write access and its protection. Pure Dart: the host picks the platform and draws the entries. Depends on `chat_capabilities` for the rights it reads.
 - `ChatListFilterTabs` measures a tab's title at the text scale it is drawn at, `maxTextScale` at most; at a large text size the tabs overflowed.
 - The rules of an open chat with no widget, each over a seam with a fake in `testing.dart`: `UnreadBoundaryController`, `ChatReadingPositionKeeper` (`ChatReadingPositionStore`), `ChatReadTracker` (`ChatReadSink`), `PageDownController` with `PageDownState` and `PageDownReadPolicy` (`PageDownViewport`, `PageDownFrames`), `ChatBackLadder` with `ChatBackPolicy` (`ChatBackSurfaces`), `ChatHeaderController` with `HeaderTapGuard`, and `EmojiInteractionBatcher` (`EmojiInteractionSink`).
 - `ChatReadTracker.lookForUnread`: looks for the first unread message again, for an account that lost track of the chat while it was opening, before the tracker could hear `historyStale`.

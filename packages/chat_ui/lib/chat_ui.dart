@@ -31,6 +31,9 @@
 /// markdown engine the message bodies use: prefix, thumbs, rich text, spoiler
 /// dust, inline emoji, one line), in the look `ChatListCellStyle` presets.
 ///
+/// Which gestures open the message menu, and which entries it offers per
+/// message state, press, right and platform (`MessageMenuPolicy`).
+///
 /// A chat's picture is one widget wherever a chat shows (`ChatAvatar`): the
 /// row, the header, the preview, a question about it. Which chat is the
 /// user's saved one, and how pictures are drawn, the host says once

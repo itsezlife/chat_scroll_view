@@ -115,7 +115,7 @@ The maintainer decided these on 2026-12-25. The code changes after the review.
 | Point | Decision |
 | ----- | -------- |
 | The in-process server's row numbers | It stays on `OutboxNumbering.local`. A failed row keeps its place, nothing stored is migrated, and the outbox goes on reading `OutboxHistory` when it restores a chat. The code already does this; the plan to move the server to its own ids is dropped. Under server numbering a failed row goes below later sends ([ADR 048](048-outgoing-messages.md)), so the two servers differ here on purpose |
-| Where `MessageMenuPolicy` lives | In `chat_ui`. It is in the root package today; see the amendment of the same date in [ADR 020](020-package-topology.md) |
+| Where `MessageMenuPolicy` lives | In `chat_ui`, moved from the root package; see the amendment of the same date in [ADR 020](020-package-topology.md) |
 | The fakes lint and the in-process server | The lint takes any `*_fake.dart` for a test fake and flags the app's imports of the in-process server, which is production code of this host. The files of `backend/fake/` lose the suffix, since the folder says it. The types keep `Parent$Fake`, and the lint does not change |
 | The remaining `Demo*` and `Example*` type names | They get role names, each checked for a clash with a package's type first |
 
