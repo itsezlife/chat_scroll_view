@@ -32,6 +32,9 @@ final class ChatSession$Header {
   /// The header's mode, its selection and the guard on its back.
   late final ChatHeaderController<ChatHeaderAction> controller;
 
+  /// Whether the more-options menu is open: a back closes it first.
+  bool isMenuOpen = false;
+
   void _onSelection() {
     final (:count, :actions) = _commands.selectionActions.value;
     controller.setSelection(count, actions: actions);
