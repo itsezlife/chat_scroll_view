@@ -15,13 +15,13 @@ void main() {
   const history = 5;
 
   late FakeOutboxTransfers transfers;
-  late DemoChatServer server;
+  late ChatServer$Fake server;
   late AppOutbox outbox;
   late GeneratedChatDataSource source;
 
   setUp(() {
     transfers = FakeOutboxTransfers();
-    server = DemoChatServer(peerDelay: Duration.zero);
+    server = ChatServer$Fake(peerDelay: Duration.zero);
     outbox = TestOutbox.over(transfers, server: server);
     source = GeneratedChatDataSource(messageCount: history);
   });

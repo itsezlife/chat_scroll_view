@@ -69,7 +69,7 @@ void main() {
     );
     final made = demo = TestOutbox.over(
       OutboxTransfers.of(opened),
-      server: DemoChatServer(peerDelay: Duration.zero),
+      server: ChatServer$Fake(peerDelay: Duration.zero),
       latency: AccountMessages$Fake.defaultLatency,
     );
     await made

@@ -48,7 +48,7 @@ void main() {
     );
     demo = TestOutbox.over(
       OutboxTransfers.of(transfers),
-      server: DemoChatServer(peerDelay: Duration.zero),
+      server: ChatServer$Fake(peerDelay: Duration.zero),
       latency: AccountMessages$Fake.defaultLatency,
     );
   });

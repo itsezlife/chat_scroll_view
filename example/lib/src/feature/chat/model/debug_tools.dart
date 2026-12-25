@@ -29,7 +29,7 @@ final class ChatDebugSubject {
   final ChatId chatId;
 
   /// What the user may do in it.
-  final ChatCapabilitiesHost rights;
+  final ChatCapabilitiesBinding rights;
 }
 
 /// The debug tools of one open chat.

@@ -17,7 +17,7 @@ class PresenceDebugSheet extends StatelessWidget {
   });
 
   /// The demo server's presence.
-  final DemoPresence presence;
+  final PresenceSource$Fake presence;
 
   /// The open chat.
   final ChatId chatId;
@@ -52,7 +52,7 @@ class PresenceDebugSheet extends StatelessWidget {
   /// Shows the sheet over [context]'s navigator ([AppSheet]).
   static Future<void> show(
     BuildContext context, {
-    required DemoPresence presence,
+    required PresenceSource$Fake presence,
     required ChatId chatId,
   }) => AppSheet.show<void>(
     context,

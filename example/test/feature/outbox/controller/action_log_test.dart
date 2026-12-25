@@ -6,7 +6,7 @@
 ///
 /// **Seam:** `AppOutbox.chat(...)` bound to a generated chat, over
 /// `FakeOutboxTransfers` (the engine's jobs, which outlive a run) and one
-/// `DemoChatServer`; `networkCut` is the debug panel's switch.
+/// `ChatServer$Fake`; `networkCut` is the debug panel's switch.
 library;
 
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
@@ -27,7 +27,7 @@ void main() {
   const history = 20;
 
   late FakeOutboxTransfers transfers;
-  late DemoChatServer server;
+  late ChatServer$Fake server;
   late ValueNotifier<bool> cut;
   late GeneratedChatDataSource source;
 
@@ -41,7 +41,7 @@ void main() {
 
   setUp(() {
     transfers = FakeOutboxTransfers();
-    server = DemoChatServer(peerDelay: Duration.zero);
+    server = ChatServer$Fake(peerDelay: Duration.zero);
     cut = ValueNotifier(false);
     source = GeneratedChatDataSource(messageCount: history);
   });

@@ -250,7 +250,7 @@ final class CapabilitiesSwitcher {
   static const defaultGuard = Duration(milliseconds: 400);
 
   /// The chat whose capabilities the rows change.
-  final ChatCapabilitiesHost host;
+  final ChatCapabilitiesBinding host;
 
   /// The repeat window of each row.
   final Duration guard;

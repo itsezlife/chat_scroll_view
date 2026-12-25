@@ -15,7 +15,7 @@ abstract final class TestOutbox {
   /// there, none unless given.
   static AppOutbox over(
     OutboxTransfers transfers, {
-    DemoChatServer? server,
+    ChatServer$Fake? server,
     OutgoingMedia? media,
     OutgoingAppearancePolicy? appearance,
     OutgoingPositionStore? positions,
@@ -29,7 +29,7 @@ abstract final class TestOutbox {
       transfers: transfers,
       session: const AccountSession$Fake(),
       messages: AccountMessages$Fake(
-        server ?? DemoChatServer(),
+        server ?? ChatServer$Fake(),
         rows: ChatServerRows(known),
         cut: () => networkCut?.value ?? false,
         latency: latency,

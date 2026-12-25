@@ -53,11 +53,11 @@ final class DemoPeer {
 /// listener hears it resubscribed and asks the statuses again. Requests
 /// take [latency] and throw [PresenceUnreachable] while the server cannot
 /// be reached.
-final class DemoPresence implements PresenceRemote {
+final class PresenceSource$Fake implements PresenceRemote {
   /// The presence of [log]'s chats, reachable while [reachable] says so.
-  DemoPresence({
-    required DemoUpdateLog log,
-    DemoChatServer? server,
+  PresenceSource$Fake({
+    required SyncSource$Fake log,
+    ChatServer$Fake? server,
     foundation.ValueListenable<bool>? reachable,
     this.latency = const Duration(milliseconds: 150),
     this.grant = const Duration(seconds: 70),
@@ -110,8 +110,8 @@ final class DemoPresence implements PresenceRemote {
   /// How long one heartbeat of the user keeps them online on the server.
   final Duration grant;
 
-  final DemoUpdateLog _log;
-  final DemoChatServer? _server;
+  final SyncSource$Fake _log;
+  final ChatServer$Fake? _server;
   final foundation.ValueListenable<bool>? _reachable;
   final DateTime Function() _now;
 

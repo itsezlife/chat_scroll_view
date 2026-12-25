@@ -57,7 +57,7 @@ void main() {
           addTearDown(dependencies.dispose);
           await tester.pumpWidget(
             dependencies.inject(
-              ChatDemoApp(
+              App(
                 softKeyboard: keyboard,
                 start: StartDestination.chatList,
                 chats: ChatRepository$Lab(

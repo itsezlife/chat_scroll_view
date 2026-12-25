@@ -25,13 +25,13 @@ const int _last = 5999;
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late DemoChatServer server;
+  late ChatServer$Fake server;
   late FakeMessageCache cache;
   late OutboxHistory$Fake sent;
   late _CountedRemote remote;
 
   setUp(() {
-    server = DemoChatServer()..open(_chat, nextId: _last + 1);
+    server = ChatServer$Fake()..open(_chat, nextId: _last + 1);
     cache = FakeMessageCache();
     sent = OutboxHistory$Fake(server, ChatServerRows(OutgoingMedia()));
     remote = _CountedRemote(

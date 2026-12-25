@@ -34,20 +34,20 @@ const _history = 20;
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late DemoChatServer server;
+  late ChatServer$Fake server;
   late AppOutbox demo;
-  late DemoUpdateLog log;
+  late SyncSource$Fake log;
   late AccountSync sync;
   late GeneratedChatDataSource source;
 
   setUp(() async {
-    server = DemoChatServer(peerDelay: Duration.zero);
+    server = ChatServer$Fake(peerDelay: Duration.zero);
     demo = TestOutbox.over(
       FakeOutboxTransfers(),
       server: server,
       latency: AccountMessages$Fake.defaultLatency,
     );
-    log = await DemoUpdateLog.load(
+    log = await SyncSource$Fake.load(
       server: server,
       chats: [
         for (final id in [_chat, _other])
@@ -96,7 +96,7 @@ void main() {
     await _settle();
 
     expect(source.newestKnownId, _history);
-    expect(source.getMessage(_history)!.sender, DemoChatServer.peerName);
+    expect(source.getMessage(_history)!.sender, ChatServer$Fake.peerName);
     expect(summaryOf(_chat).unreadCount, 1);
     expect(summaryOf(_chat).topMessage?.preview, MessagePreview.text('hello'));
   });

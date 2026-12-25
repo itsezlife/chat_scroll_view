@@ -34,7 +34,7 @@ Future<void> _openChat(WidgetTester tester) async {
   addTearDown(keyboard.dispose);
   await tester.pumpWidget(
     dependencies.inject(
-      ChatDemoApp(
+      App(
         softKeyboard: keyboard,
         chats: ChatRepository$Lab(
           dependencies.chat,

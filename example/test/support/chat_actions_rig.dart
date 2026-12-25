@@ -56,11 +56,11 @@ final class ChatActionsRig {
         outbox ??
         TestOutbox.over(
           transfers,
-          server: DemoChatServer(peerDelay: Duration.zero),
+          server: ChatServer$Fake(peerDelay: Duration.zero),
         );
     bound = this.outbox.chat(chat)..bind(source);
     surfaces.register(bulletins);
-    rights = ChatCapabilitiesHost(
+    rights = ChatCapabilitiesBinding(
       chatId: chat,
       initial: initial,
       bulletins: surfaces,
@@ -162,8 +162,8 @@ final class ChatActionsRig {
   /// The chat's binding to [outbox].
   late final OutboxChat bound;
 
-  /// The chat's rights; [ChatCapabilitiesHost.set] changes them live.
-  late final ChatCapabilitiesHost rights;
+  /// The chat's rights; [ChatCapabilitiesBinding.set] changes them live.
+  late final ChatCapabilitiesBinding rights;
 
   /// What protection takes from the chat.
   late final ChatProtectionHost protection;

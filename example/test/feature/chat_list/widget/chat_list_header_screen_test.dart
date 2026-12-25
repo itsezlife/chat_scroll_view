@@ -43,7 +43,7 @@ void main() {
     addTearDown(dependencies.dispose);
     await tester.pumpWidget(
       dependencies.inject(
-        ChatDemoApp(start: StartDestination.chatList, softKeyboard: keyboard),
+        App(start: StartDestination.chatList, softKeyboard: keyboard),
       ),
     );
     await tester.runAsync(

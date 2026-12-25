@@ -66,7 +66,7 @@ void main() {
       ))!;
       await tester.pumpWidget(
         dependencies.inject(
-          ChatDemoApp(start: StartDestination.chatList, softKeyboard: keyboard),
+          App(start: StartDestination.chatList, softKeyboard: keyboard),
         ),
       );
       await tester.runAsync(

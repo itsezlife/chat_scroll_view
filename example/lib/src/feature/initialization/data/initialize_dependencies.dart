@@ -368,7 +368,7 @@ _dependencySteps = <String, _InitializationStep>{
     // the fake backend's own state, read beside the app's stores.
     final (stores, chatServer) = await (
       AppStores.load(storage, context.teardowns),
-      DemoChatServer.load(
+      ChatServer$Fake.load(
         storage,
         readDelay: context.environment.peerReadDelay,
       ).then(

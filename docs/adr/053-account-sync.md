@@ -267,7 +267,7 @@ row). `readOutbox(maxId)` marks every own message up to it read.
   clears the unread boundary; at or below it, it is this device's own mark
   coming back.
 - The demo host (S8) runs the engine over an in-process update log
-  (`DemoUpdateLog`, written from every change the demo server makes, its
+  (`SyncSource$Fake`, written from every change the demo server makes, its
   counters the server's) and the app database's account cache. The log's
   updates last the run and its cursor and read marks outlive it, so a
   device cursor from before the run is answered too long, as a log purged

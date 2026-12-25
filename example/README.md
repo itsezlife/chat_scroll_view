@@ -393,7 +393,7 @@ sheet drives `PushNotices`. Wiring push needs:
 The demo chats follow account sync (`SyncEngine`, ADR 053) with no hosted
 backend: every change the in-process server makes (a message stored, edited,
 deleted, read by a peer or by the user) is written to an update log
-(`DemoUpdateLog`, under `lib/src/backend/fake/`), which the engine
+(`SyncSource$Fake`, under `lib/src/backend/fake/`), which the engine
 follows over the app database's account cache. The chat list rows show each
 chat's newest message and the server's unread count; an open chat takes new
 messages, deletes, reads from elsewhere and the second check from the

@@ -30,7 +30,7 @@ void main() {
   late Directory directory;
   late FakeUploadTransport transport;
   late Transfers transfers;
-  late DemoChatServer server;
+  late ChatServer$Fake server;
   late AppOutbox demo;
 
   setUp(() async {
@@ -46,7 +46,7 @@ void main() {
       transports: [transport],
       online: true,
     );
-    server = DemoChatServer(peerDelay: Duration.zero);
+    server = ChatServer$Fake(peerDelay: Duration.zero);
     demo = TestOutbox.over(
       OutboxTransfers.of(transfers),
       server: server,

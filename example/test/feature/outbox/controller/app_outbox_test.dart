@@ -35,7 +35,7 @@ void main() {
   const history = 20;
 
   late FakeOutboxTransfers transfers;
-  late DemoChatServer server;
+  late ChatServer$Fake server;
   late AppOutbox demo;
   late GeneratedChatDataSource source;
 
@@ -53,7 +53,7 @@ void main() {
 
   setUp(() {
     transfers = FakeOutboxTransfers();
-    server = DemoChatServer(peerDelay: Duration.zero);
+    server = ChatServer$Fake(peerDelay: Duration.zero);
     demo = outboxOver(transfers);
     source = GeneratedChatDataSource(messageCount: history);
   });
@@ -171,7 +171,7 @@ void main() {
     );
     final row = demo.outbox.byClientMessageId(chat, message.clientMessageId)!;
     expect(row.position, history + 1);
-    expect(source.getMessage(history)!.sender, DemoChatServer.peerName);
+    expect(source.getMessage(history)!.sender, ChatServer$Fake.peerName);
     expect(bodyAt(history + 1), contains('photo'));
 
     final job = transfers.jobs.single.id;
@@ -201,7 +201,7 @@ void main() {
       const OutgoingStatus.sent(),
     );
     expect(bodyAt(history), contains('mine'));
-    expect(source.getMessage(history + 1)!.sender, DemoChatServer.peerName);
+    expect(source.getMessage(history + 1)!.sender, ChatServer$Fake.peerName);
     expect(source.newestKnownId, history + 1);
     // The server numbered the peer first: the map says so.
     expect(bound.binding.serverIdOf(history), history + 1);
@@ -261,7 +261,7 @@ void main() {
       expect(source.isHeld(history), isTrue);
       expect(bodyAt(history + 1), contains('next'));
       expect(bodyAt(history + 2), contains('after'));
-      expect(source.getMessage(history + 3)!.sender, DemoChatServer.peerName);
+      expect(source.getMessage(history + 3)!.sender, ChatServer$Fake.peerName);
       expect(source.newestKnownId, history + 3, reason: 'no twin');
       expect(
         statusOf(bound, failed.clientMessageId),
@@ -414,7 +414,7 @@ void main() {
 
     // The next run: the same engine journal, a fresh history.
     source = GeneratedChatDataSource(messageCount: history);
-    server = DemoChatServer(peerDelay: Duration.zero);
+    server = ChatServer$Fake(peerDelay: Duration.zero);
     demo = outboxOver(transfers);
     await openChat();
 
@@ -673,7 +673,7 @@ void main() {
       await demo.dispose();
 
       source = GeneratedChatDataSource(messageCount: history);
-      server = DemoChatServer(peerDelay: Duration.zero);
+      server = ChatServer$Fake(peerDelay: Duration.zero);
       demo = outboxOver(transfers);
       await openChat();
 

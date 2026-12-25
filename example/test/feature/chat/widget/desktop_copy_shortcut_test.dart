@@ -53,7 +53,7 @@ void main() {
       );
       await tester.pumpWidget(
         dependencies.inject(
-          ChatDemoApp(
+          App(
             softKeyboard: keyboard,
             chats: ChatRepository$Lab(
               dependencies.chat,

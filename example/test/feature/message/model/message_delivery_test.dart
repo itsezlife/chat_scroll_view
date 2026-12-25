@@ -30,7 +30,7 @@ void main() {
   const history = 20;
 
   late FakeOutboxTransfers transfers;
-  late DemoChatServer server;
+  late ChatServer$Fake server;
   late AppOutbox demo;
   late GeneratedChatDataSource source;
   late List<OutboxSendPhase> announced;
@@ -38,7 +38,7 @@ void main() {
 
   setUp(() {
     transfers = FakeOutboxTransfers();
-    server = DemoChatServer(peerDelay: Duration.zero);
+    server = ChatServer$Fake(peerDelay: Duration.zero);
     demo = TestOutbox.over(
       transfers,
       server: server,

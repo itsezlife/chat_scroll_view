@@ -32,10 +32,10 @@ import 'package:listen/listen.dart' as listen;
 /// - [set] and [update] replace the value live (the debug switcher).
 ///
 /// Created and disposed with the open chat.
-final class ChatCapabilitiesHost {
+final class ChatCapabilitiesBinding {
   /// The host of [chatId], starting at [initial]; attempts show on the
   /// topmost live surface of [bulletins]. [now] is the clock slow mode and dated bans are read at.
-  ChatCapabilitiesHost({
+  ChatCapabilitiesBinding({
     required this.chatId,
     required ChatCapabilities initial,
     required this.bulletins,

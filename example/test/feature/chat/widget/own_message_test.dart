@@ -44,7 +44,7 @@ void main() {
     me = dependencies.account.backend.session.user!;
     await tester.pumpWidget(
       dependencies.inject(
-        ChatDemoApp(
+        App(
           softKeyboard: keyboard,
           chats: ChatRepository$Lab(
             dependencies.chat,

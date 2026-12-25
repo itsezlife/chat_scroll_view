@@ -3,7 +3,7 @@
 /// refusal and a server not reached are told.
 ///
 /// **Seam:** `AccountCommands`, the contract over `AccountCommands$Fake`
-/// (a `DemoUpdateLog`) and `AccountCommands$Supabase` (the in-memory
+/// (a `SyncSource$Fake`) and `AccountCommands$Supabase` (the in-memory
 /// `FakeBackendServer`), read back through each one's `SyncSource`; then the
 /// Supabase one's calls.
 library;
@@ -37,7 +37,7 @@ typedef _Rig = ({
 });
 
 Future<_Rig> _fake() async {
-  final server = DemoChatServer(peerDelay: Duration.zero);
+  final server = ChatServer$Fake(peerDelay: Duration.zero);
   DemoSyncChat chat(ChatId id, ChatKind kind, {UserId? peer}) => DemoSyncChat(
     id: id,
     title: id,
@@ -46,7 +46,7 @@ Future<_Rig> _fake() async {
     shippedCount: 1,
     date: DateTime.utc(2026),
   );
-  final log = await DemoUpdateLog.load(
+  final log = await SyncSource$Fake.load(
     server: server,
     chats: [
       chat(const ChatId('team'), ChatKind.group),

@@ -20,7 +20,7 @@ enum DemoServerOp implements DiagnosticOp {
 }
 
 /// What the demo's fake server does to a chat's next send, armed by
-/// [DemoChatServer.script] and played once.
+/// [ChatServer$Fake.script] and played once.
 enum DemoServerScript {
   /// A peer posts a message while the next send uploads: the outgoing row
   /// moves up by one under it.
@@ -52,7 +52,7 @@ enum DemoServerScript {
   /// reads the message again).
   rejectDelete,
 
-  /// The next send waits [DemoChatServer.answerHold] before the server
+  /// The next send waits [ChatServer$Fake.answerHold] before the server
   /// handles it and answers: a publish after a long upload stays out that
   /// long, so the app can be sent to the background (or the network cut)
   /// while it does.
@@ -472,7 +472,7 @@ final class _StateDecoder
 }
 
 /// One change the fake server made to a chat, as its account's update log
-/// hears it ([DemoChatServer.changes]).
+/// hears it ([ChatServer$Fake.changes]).
 @immutable
 sealed class DemoServerChange {
   /// [message] was stored in [chatId]: a send's or a peer's.
@@ -665,9 +665,9 @@ final class DemoServerReupload extends DemoServerAnswer {
 /// keeps every chat there too (as [DemoServerStateCodec] writes it), so its
 /// history outlives the app's run as a real server's does: what the user
 /// sent is still there after a restart, under the same ids.
-final class DemoChatServer {
+final class ChatServer$Fake {
   /// A server with no chats, kept in memory only.
-  DemoChatServer({
+  ChatServer$Fake({
     this.deliveryDelay = Duration.zero,
     this.peerDelay = const Duration(milliseconds: 400),
     this.readDelay,
@@ -678,7 +678,7 @@ final class DemoChatServer {
        seededAt = now().toUtc(),
        clockOffset = ValueNotifier(Duration.zero);
 
-  DemoChatServer._stored(
+  ChatServer$Fake._stored(
     KeyValueStore store,
     Map<ChatId, DemoServerLog> logs, {
     required this.deliveryDelay,
@@ -701,7 +701,7 @@ final class DemoChatServer {
   /// on each change. A value of another version, or one that does not
   /// decode, starts it with no chats (reported as `outbox` /
   /// `fakeServer`, event `stateUnreadable`).
-  static Future<DemoChatServer> load(
+  static Future<ChatServer$Fake> load(
     KeyValueStore store, {
     Duration deliveryDelay = Duration.zero,
     Duration peerDelay = const Duration(milliseconds: 400),
@@ -755,7 +755,7 @@ final class DemoChatServer {
         l.w('The time the demo chats start at was not kept: $error', stack);
       }
     }
-    return DemoChatServer._stored(
+    return ChatServer$Fake._stored(
       store,
       logs,
       seededAt: seededAt,
@@ -1307,7 +1307,7 @@ final class _ChatLog {
 
   /// Stores [message] at its id, the counter after it.
   void add(DemoServerMessage message) {
-    rows[message.id] = DemoChatServer._$codec.encode(message);
+    rows[message.id] = ChatServer$Fake._$codec.encode(message);
     if (message.clientMessageId case final id?) byClientId[id] = message.id;
     if (message.id >= nextId) nextId = message.id + 1;
   }
@@ -1338,7 +1338,8 @@ final class _ChatLog {
     readUpTo.dispose();
   }
 
-  DemoServerMessage message(int id) => DemoChatServer._$codec.decode(rows[id]!);
+  DemoServerMessage message(int id) =>
+      ChatServer$Fake._$codec.decode(rows[id]!);
 
   /// The stored messages from [from] up to, not including, [to]; none
   /// without a [from].

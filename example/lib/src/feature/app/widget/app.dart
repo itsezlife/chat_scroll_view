@@ -54,9 +54,9 @@ import 'package:panel_presentation/panel_presentation.dart';
 /// The app owns nothing: it reads the [Dependencies] above it, which the
 /// initialization (or a test) made and frees.
 /// {@endtemplate}
-class ChatDemoApp extends StatefulWidget {
+class App extends StatefulWidget {
   /// {@macro chat_demo_app}
-  const ChatDemoApp({
+  const App({
     this.chats,
     this.softKeyboard = const PlatformSoftKeyboard(),
     this.presentationPolicy,
@@ -66,8 +66,7 @@ class ChatDemoApp extends StatefulWidget {
   });
 
   /// The app as [config] says: the page it starts on.
-  factory ChatDemoApp.configured(AppConfig config) =>
-      ChatDemoApp(start: config.startAt);
+  factory App.configured(AppConfig config) => App(start: config.startAt);
 
   /// Stands in for the attach sheet and box; see
   /// [ChatScreen.attachPicker]. The app leaves this null.
@@ -87,10 +86,10 @@ class ChatDemoApp extends StatefulWidget {
   final PanelPresentationPolicy? presentationPolicy;
 
   @override
-  State<ChatDemoApp> createState() => _ChatDemoAppState();
+  State<App> createState() => _AppState();
 }
 
-class _ChatDemoAppState extends State<ChatDemoApp> {
+class _AppState extends State<App> {
   // The container is fixed for the process.
   late final Dependencies _dependencies = Dependencies.of(context);
 

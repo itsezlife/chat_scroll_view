@@ -24,7 +24,7 @@ final class ChatSession$Rights {
     required ChatSelectionController selection,
   }) {
     host = teardowns.own(
-      ChatCapabilitiesHost(
+      ChatCapabilitiesBinding(
         chatId: chat.chatId,
         initial: initial,
         bulletins: feedback.bulletinSurfaces,
@@ -49,7 +49,7 @@ final class ChatSession$Rights {
   /// The chat's capabilities: the one signal the composer, the picker, the
   /// large-emoji gate and the Logs screen read, with the denial feedback that
   /// shows an attempt as a bulletin.
-  late final ChatCapabilitiesHost host;
+  late final ChatCapabilitiesBinding host;
 
   /// The chat's protection over the selection: the copy hook, the rows it
   /// takes from the menus and the bar, the desktop selection cleared on a

@@ -29,7 +29,7 @@ void main() {
   const ahead = Duration(minutes: 5);
 
   late FakeOutboxTransfers transfers;
-  late DemoChatServer server;
+  late ChatServer$Fake server;
   late AppOutbox demo;
   late GeneratedChatDataSource source;
   late DateTime device;
@@ -64,7 +64,7 @@ void main() {
     elapsed = Duration.zero;
     cut = ValueNotifier(true);
     transfers = FakeOutboxTransfers();
-    server = DemoChatServer(
+    server = ChatServer$Fake(
       peerDelay: Duration.zero,
       now: () => device.add(serverAhead),
     );

@@ -65,7 +65,7 @@ void main() {
 
     expect(
       injected.child,
-      isA<ChatDemoApp>().having(
+      isA<App>().having(
         (app) => app.start,
         'the page the config names',
         StartDestination.chat,

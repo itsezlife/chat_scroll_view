@@ -99,9 +99,9 @@ Future<_Rig> _supabase() async {
 
 Future<_Rig> _fake() async {
   const chat = ChatId('ada');
-  final server = DemoChatServer()..open(chat, nextId: 20);
+  final server = ChatServer$Fake()..open(chat, nextId: 20);
   addTearDown(server.dispose);
-  final log = await DemoUpdateLog.load(
+  final log = await SyncSource$Fake.load(
     server: server,
     chats: [
       DemoSyncChat(

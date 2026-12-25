@@ -85,7 +85,7 @@ final class _Rig {
   }
 
   final FakeOutboxTransfers transfers = FakeOutboxTransfers();
-  final DemoChatServer server = DemoChatServer(peerDelay: Duration.zero);
+  final ChatServer$Fake server = ChatServer$Fake(peerDelay: Duration.zero);
   final GeneratedChatDataSource source = GeneratedChatDataSource(
     messageCount: _history,
   );

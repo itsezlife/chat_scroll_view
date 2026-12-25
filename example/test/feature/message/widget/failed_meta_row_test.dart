@@ -79,7 +79,7 @@ void main() {
     required bool failed,
     required double textScale,
   }) async {
-    final server = DemoChatServer(peerDelay: Duration.zero);
+    final server = ChatServer$Fake(peerDelay: Duration.zero);
     final demo = TestOutbox.over(
       FakeOutboxTransfers(),
       server: server,

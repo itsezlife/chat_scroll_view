@@ -55,7 +55,7 @@ final class AccountBackend$Fake implements AccountBackend {
   /// newest of each chat at once: the chat list's thumbs draw before any chat
   /// is opened. [ids] keeps the device's row ids.
   static Future<AccountBackend$Fake> open({
-    required DemoChatServer server,
+    required ChatServer$Fake server,
     required Future<RichText?> Function(ChatId chatId)? draftOf,
     required TransportLink link,
     required ValueListenable<bool> reachable,
@@ -75,7 +75,7 @@ final class AccountBackend$Fake implements AccountBackend {
       ),
       null => _emptySeed,
     };
-    final log = await DemoUpdateLog.load(
+    final log = await SyncSource$Fake.load(
       server: server,
       chats: seed.chats,
       self: AccountSession$Fake.me,
@@ -133,10 +133,10 @@ final class AccountBackend$Fake implements AccountBackend {
   );
 
   /// The server itself.
-  final DemoChatServer server;
+  final ChatServer$Fake server;
 
   /// The account's update log.
-  final DemoUpdateLog log;
+  final SyncSource$Fake log;
 
   final ValueListenable<bool> _reachable;
 
@@ -150,12 +150,12 @@ final class AccountBackend$Fake implements AccountBackend {
   @override
   ValueListenable<bool>? get feed => null;
 
-  DemoPresence? _$presence;
+  PresenceSource$Fake? _$presence;
 
   /// Made on first use: a run without presence hears none and starts none
   /// of its timers.
   @override
-  DemoPresence get presence => _$presence ??= DemoPresence(
+  PresenceSource$Fake get presence => _$presence ??= PresenceSource$Fake(
     log: log,
     server: server,
     reachable: _reachable,

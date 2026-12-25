@@ -58,7 +58,7 @@ class OutboxDebugPanel extends StatefulWidget {
   static const ValueKey<String> awayKey = ValueKey('outbox-debug-away');
 
   /// The in-process server, to script; null over another server.
-  final DemoChatServer? server;
+  final ChatServer$Fake? server;
 
   /// The outbox.
   final AppOutbox outbox;
@@ -128,7 +128,7 @@ class OutboxDebugPanel extends StatefulWidget {
     required ChatId chatId,
     required OutboxDebugActions actions,
     required DiagnosticsJournal journal,
-    DemoChatServer? server,
+    ChatServer$Fake? server,
     DemoUploadTransport? transport,
     Uri? uploadServer,
     AccountSync? accountSync,

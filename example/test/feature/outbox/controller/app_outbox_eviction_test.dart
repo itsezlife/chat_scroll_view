@@ -33,13 +33,13 @@ void main() {
   const history = 20;
 
   late FakeOutboxTransfers transfers;
-  late DemoChatServer server;
+  late ChatServer$Fake server;
   late AppOutbox demo;
   late GeneratedChatDataSource source;
 
   setUp(() {
     transfers = FakeOutboxTransfers();
-    server = DemoChatServer(peerDelay: Duration.zero);
+    server = ChatServer$Fake(peerDelay: Duration.zero);
     demo = TestOutbox.over(
       transfers,
       server: server,
@@ -122,7 +122,7 @@ void main() {
 
     final rows = await refetchTail(source);
 
-    expect(rowIn(rows, history)?.sender, DemoChatServer.peerName);
+    expect(rowIn(rows, history)?.sender, ChatServer$Fake.peerName);
     expect(rowIn(rows, history + 1)?.content, contains('photo'));
   });
 

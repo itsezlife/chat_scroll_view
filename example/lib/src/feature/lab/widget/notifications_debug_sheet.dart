@@ -38,10 +38,10 @@ class NotificationsDebugSheet extends StatelessWidget {
   final AccountNotifications notifications;
 
   /// The demo server's account log.
-  final DemoUpdateLog log;
+  final SyncSource$Fake log;
 
   /// The demo server.
-  final DemoChatServer server;
+  final ChatServer$Fake server;
 
   /// The open chat.
   final ChatId chatId;
@@ -58,8 +58,8 @@ class NotificationsDebugSheet extends StatelessWidget {
   static Future<void> show(
     BuildContext context, {
     required AccountNotifications notifications,
-    required DemoUpdateLog log,
-    required DemoChatServer server,
+    required SyncSource$Fake log,
+    required ChatServer$Fake server,
     required ChatId chatId,
   }) => AppSheet.show<void>(
     context,

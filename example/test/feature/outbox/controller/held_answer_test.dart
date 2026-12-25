@@ -31,7 +31,7 @@ void main() {
 
   late UploadsHarness harness;
   late FakeTransferEnvelope envelope;
-  late DemoChatServer server;
+  late ChatServer$Fake server;
   late AppOutbox demo;
   late ValueNotifier<bool> cut;
 
@@ -50,7 +50,7 @@ void main() {
     addTearDown(() => harness.transfers.dispose());
     cut = ValueNotifier(false);
     addTearDown(cut.dispose);
-    server = DemoChatServer(answerHold: hold, peerDelay: Duration.zero);
+    server = ChatServer$Fake(answerHold: hold, peerDelay: Duration.zero);
     demo = TestOutbox.over(
       OutboxTransfers.of(harness.transfers),
       server: server,

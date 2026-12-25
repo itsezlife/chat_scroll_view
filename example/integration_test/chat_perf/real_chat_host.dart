@@ -1,4 +1,4 @@
-/// The real chat screen as a perf subject: `ChatDemoApp` through
+/// The real chat screen as a perf subject: `App` through
 /// `chatDataSourceLoader`, production bubbles and widgets, on generated
 /// messages (no backend, no network).
 library;
@@ -44,7 +44,7 @@ final class RealChatHost implements PerfHost {
     );
     await tester.pumpWidget(
       dependencies.inject(
-        ChatDemoApp(
+        App(
           softKeyboard: softKeyboard ?? const PlatformSoftKeyboard(),
           chats: ChatRepository$Lab(
             dependencies.chat,

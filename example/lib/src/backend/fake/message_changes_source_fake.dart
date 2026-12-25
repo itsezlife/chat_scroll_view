@@ -14,7 +14,7 @@ final class MessageChangesSource$Fake implements MessageChangesSource {
   /// The changes of [_server]'s chats over [_seeds], as [_rows] reads them.
   const MessageChangesSource$Fake(this._server, this._rows, this._seeds);
 
-  final DemoChatServer _server;
+  final ChatServer$Fake _server;
   final ChatServerRows _rows;
   final ChatSeeds _seeds;
 

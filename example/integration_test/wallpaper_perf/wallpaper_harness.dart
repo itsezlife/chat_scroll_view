@@ -20,7 +20,7 @@ import '../panel_perf/scenario_support.dart' show settle;
 /// Long enough that no fling reaches an end of the chat.
 const int kWallpaperPerfMessages = 5000;
 
-/// The real [ChatDemoApp] (chat, composer, glass, panel, wallpaper scopes
+/// The real [App] (chat, composer, glass, panel, wallpaper scopes
 /// above the navigator) on generated messages, from clean storage.
 ///
 /// [start] decides whether the app opens on the chat or on the chat list, from
@@ -52,7 +52,7 @@ final class WallpaperHarness {
     );
     await tester.pumpWidget(
       dependencies.inject(
-        ChatDemoApp(
+        App(
           start: start,
           chats: ChatRepository$Lab(
             dependencies.chat,

@@ -62,7 +62,7 @@ void main() {
     addTearDown(dependencies.dispose);
     await tester.pumpWidget(
       dependencies.inject(
-        ChatDemoApp(
+        App(
           softKeyboard: keyboard,
           chats: ChatRepository$Lab(
             dependencies.chat,
@@ -95,7 +95,7 @@ void main() {
       ))!;
       await tester.pumpWidget(
         dependencies.inject(
-          ChatDemoApp(
+          App(
             key: ValueKey(outlives),
             softKeyboard: keyboard,
             chats: ChatRepository$Lab(
@@ -136,7 +136,7 @@ void main() {
     addTearDown(dependencies.dispose);
     await tester.pumpWidget(
       dependencies.inject(
-        ChatDemoApp(
+        App(
           start: StartDestination.chatList,
           softKeyboard: keyboard,
           chats: ChatRepository$Lab(
@@ -202,7 +202,7 @@ void main() {
     final read = Completer<ChatDataSource>();
     await tester.pumpWidget(
       dependencies.inject(
-        ChatDemoApp(
+        App(
           softKeyboard: keyboard,
           chats: ChatRepository$Lab(
             dependencies.chat,
@@ -317,7 +317,7 @@ void main() {
     Future<void> openChat(WidgetTester tester) async {
       await tester.pumpWidget(
         dependencies.inject(
-          ChatDemoApp(
+          App(
             softKeyboard: FakeSoftKeyboard(),
             chats: ChatRepository$Lab(
               dependencies.chat,
@@ -486,7 +486,7 @@ void main() {
 
       await tester.pumpWidget(
         dependencies.inject(
-          ChatDemoApp(
+          App(
             softKeyboard: FakeSoftKeyboard(),
             chats: ChatRepository$Lab(
               dependencies.chat,

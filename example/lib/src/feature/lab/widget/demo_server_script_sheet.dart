@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 /// The fake server's script switch (debug builds): arms one event for the
 /// chat's next send, or has a peer post now, so each of the outbox's paths
 /// can be seen in the chat; and sets how far the server's clock is from
-/// the device's ([DemoChatServer.clockOffset]).
+/// the device's ([ChatServer$Fake.clockOffset]).
 class DemoServerScriptSheet extends StatelessWidget {
   /// The switch of [chatId] on [server].
   const DemoServerScriptSheet({
@@ -17,7 +17,7 @@ class DemoServerScriptSheet extends StatelessWidget {
   });
 
   /// The server the chat sends to.
-  final DemoChatServer server;
+  final ChatServer$Fake server;
 
   /// The chat.
   final ChatId chatId;
@@ -46,7 +46,7 @@ class DemoServerScriptSheet extends StatelessWidget {
   /// Shows the sheet over [context]'s navigator ([AppSheet]).
   static Future<void> show(
     BuildContext context, {
-    required DemoChatServer server,
+    required ChatServer$Fake server,
     required ChatId chatId,
   }) => AppSheet.show<void>(
     context,
