@@ -19,8 +19,8 @@ void main() {
   const id = ChatListRig.id;
   final quiet = isA<ChatListOutcome$Quiet>();
 
-  Matcher denied(ChatListDenial denial) =>
-      isA<ChatListOutcome$Denied>().having((it) => it.denial, 'denial', denial);
+  Matcher refused(ChatListRefusal refusal) => isA<ChatListOutcome$Refused>()
+      .having((it) => it.refusal, 'refusal', refusal);
 
   Matcher done(Matcher notice, {bool undo = false}) =>
       isA<ChatListOutcome$Done>()
@@ -108,7 +108,10 @@ void main() {
       await open([for (var n = 1; n <= 5; n++) chat(n, pinned: n), chat(6)]);
       select([6]);
       for (var tap = 0; tap < 2; tap++) {
-        expect(session.actions.pinSelected(), denied(ChatListDenial.pinLimit));
+        expect(
+          session.actions.pinSelected(),
+          refused(ChatListRefusal.pinLimit),
+        );
       }
       expect(shown(6).pinnedRank, isNull);
       expect(session.controller.selected, {id(6)});
@@ -253,7 +256,7 @@ void main() {
       select([1]);
       expect(
         await burst(() => session.actions.addSelectedTo(full)),
-        denied(ChatListDenial.folderChatLimit),
+        refused(ChatListRefusal.folderChatLimit),
       );
     });
   });
@@ -307,7 +310,7 @@ void main() {
 
     test('pin past the limit is denied', () async {
       await open([for (var n = 1; n <= 5; n++) chat(n, pinned: n), chat(6)]);
-      expect(swipe(ChatSwipeForm.pin, 6), denied(ChatListDenial.pinLimit));
+      expect(swipe(ChatSwipeForm.pin, 6), refused(ChatListRefusal.pinLimit));
     });
 
     test('reads and marks unread quietly', () async {
@@ -416,7 +419,7 @@ void main() {
       await open([for (var n = 2; n <= 6; n++) chat(n, pinned: n), chat(1)]);
       expect(
         session.actions.preview(shown(1), ChatPreviewAction.pin),
-        denied(ChatListDenial.pinLimit),
+        refused(ChatListRefusal.pinLimit),
       );
     });
   });

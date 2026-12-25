@@ -73,7 +73,7 @@ final class ChatListActions {
       controller.clearSelection();
       return _quiet;
     }
-    return const ChatListOutcome.denied(ChatListDenial.pinLimit);
+    return const ChatListOutcome.refused(ChatListRefusal.pinLimit);
   }
 
   /// Mutes or unmutes the selected chats; one chat to mute asks for how
@@ -123,14 +123,14 @@ final class ChatListActions {
       ChatListCommandResult$Done() => ChatListOutcome.done(
         ChatListNotice.addedToFolder(chats.length, folder.title),
       ),
-      ChatListCommandResult$FilterChatLimit() => const ChatListOutcome.denied(
-        ChatListDenial.folderChatLimit,
+      ChatListCommandResult$FilterChatLimit() => const ChatListOutcome.refused(
+        ChatListRefusal.folderChatLimit,
       ),
-      ChatListCommandResult$FilterLimit() => const ChatListOutcome.denied(
-        ChatListDenial.folderLimit,
+      ChatListCommandResult$FilterLimit() => const ChatListOutcome.refused(
+        ChatListRefusal.folderLimit,
       ),
-      ChatListCommandResult$PinLimit() => const ChatListOutcome.denied(
-        ChatListDenial.pinLimit,
+      ChatListCommandResult$PinLimit() => const ChatListOutcome.refused(
+        ChatListRefusal.pinLimit,
       ),
     };
   }
@@ -226,8 +226,8 @@ final class ChatListActions {
     Set<CachedChatId> chats, {
     required bool pinned,
   }) => switch (_session.commands.setPinned(chats, pinned: pinned)) {
-    ChatListCommandResult$PinLimit() => const ChatListOutcome.denied(
-      ChatListDenial.pinLimit,
+    ChatListCommandResult$PinLimit() => const ChatListOutcome.refused(
+      ChatListRefusal.pinLimit,
     ),
     _ => _quiet,
   };
@@ -249,7 +249,7 @@ final class ChatListActions {
       ChatListCommandResult$Done() => ChatListOutcome.done(
         ChatListNotice.pinned(1, pinned: pinned),
       ),
-      _ => const ChatListOutcome.denied(ChatListDenial.pinLimit),
+      _ => const ChatListOutcome.refused(ChatListRefusal.pinLimit),
     };
   }
 

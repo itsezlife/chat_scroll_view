@@ -401,12 +401,12 @@ class _ChatListPageState extends State<_ChatListPage>
             archiveSwipes: _archiveRowSwipes(context),
           ),
         );
-      case ChatListOutcome$Denied(:final denial):
+      case ChatListOutcome$Refused(:final refusal):
         CommandNotice.show(
           context,
-          denial,
-          (denial) =>
-              ChatListNotices.deniedWords(denial, strings, context.l10n),
+          refusal,
+          (refusal) =>
+              ChatListNotices.refusedWords(refusal, strings, context.l10n),
         );
       case ChatListOutcome$AsksMute(:final chats):
         unawaited(_askMute(chats));

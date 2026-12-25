@@ -63,16 +63,16 @@ abstract final class ChatListNotices {
     };
   }
 
-  /// The words of a refusal for [denial].
-  static String deniedWords(
-    ChatListDenial denial,
+  /// The words of a refusal for [refusal].
+  static String refusedWords(
+    ChatListRefusal refusal,
     ChatListStrings strings,
     AppLocalizations l10n,
-  ) => switch (denial) {
-    ChatListDenial.pinLimit => strings.actions.pinLimitReached,
-    ChatListDenial.folderLimit => strings.folders.folderLimit,
-    ChatListDenial.folderChatLimit => strings.folders.chatLimit,
-    ChatListDenial.foldersNotChanged => l10n.foldersNotChanged,
+  ) => switch (refusal) {
+    ChatListRefusal.pinLimit => strings.actions.pinLimitReached,
+    ChatListRefusal.folderLimit => strings.folders.folderLimit,
+    ChatListRefusal.folderChatLimit => strings.folders.chatLimit,
+    ChatListRefusal.foldersNotChanged => l10n.foldersNotChanged,
   };
 
   static BulletinAction? _undoOf(ChatListOutcome$Done outcome) =>
