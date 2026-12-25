@@ -31,6 +31,7 @@ import 'package:mpx_core/mpx_core.dart'
     show MediaDimensions, PreparedKind, PreparedMedia;
 
 import '../../../support/chat_actions_rig.dart';
+import '../../../support/menu_surfaces.dart';
 import '../../../support/test_outbox.dart';
 
 // The options dots are Android's.
@@ -71,6 +72,7 @@ void main() {
       dataSource: source,
       actions: rig.actions,
       onOutcome: rig.hear,
+      surfaces: MenuSurfaces(),
     );
     final message = bound
         .sendPlanned(

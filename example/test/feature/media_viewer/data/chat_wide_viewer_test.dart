@@ -23,8 +23,8 @@ import 'package:chat_scroll_view_example/src/feature/media_viewer/data/chat_medi
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_time.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/video_sticker_pack.dart';
 import 'package:chat_ui/chat_ui.dart';
@@ -191,7 +191,7 @@ void main() {
           entriesOf: ChatMediaEntries.of,
           history: history,
           state: state,
-          dateOf: MessageMeta.formatTime,
+          dateOf: MessageTime.clock,
           actionsOf: actionsOf,
         ),
       ),

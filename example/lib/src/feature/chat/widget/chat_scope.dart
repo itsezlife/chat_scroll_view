@@ -144,6 +144,7 @@ class _ChatScopeState extends State<ChatScope> {
     l10n: () => _l10n,
     packs: widget.dependencies.composer.panel.packs,
     journal: widget.dependencies.journal,
+    clipboard: widget.dependencies.composer.clipboard,
   );
 
   @override

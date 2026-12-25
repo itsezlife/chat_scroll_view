@@ -25,6 +25,7 @@ import 'package:message_media/message_media.dart';
 import 'package:mpx_library/testing.dart';
 
 import '../../../support/chat_actions_rig.dart';
+import '../../../support/menu_surfaces.dart';
 import '../../../support/test_l10n.dart';
 
 final _photo = MediaItem(
@@ -97,6 +98,7 @@ void main() {
       dataSource: source,
       actions: rig.actions,
       onOutcome: rig.hear,
+      surfaces: MenuSurfaces(),
     );
   }
 

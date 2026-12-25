@@ -18,6 +18,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_sessio
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_viewport_insets.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_repository.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_viewer_stage.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/unread_boundary_sender_run_layout.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_back_surfaces_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
@@ -26,7 +27,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_presence_s
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_scope.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_search_field.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_top_fade.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_viewer_stage.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_viewer_stage_scope.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/date_separator.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/scroll_to_bottom_button.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/side_controls/chat_side_controls.dart';

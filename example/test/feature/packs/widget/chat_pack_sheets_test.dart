@@ -3,7 +3,7 @@
 ///
 /// **Seam:** [ChatPackSheets.open] over the app's test dependencies under the
 /// app's chrome, the sheet driven by its button; observed through the
-/// library and the bulletin. [ChatPackSheets.feedbackOf] is read on its own.
+/// library and the bulletin. [PackBulletins.feedbackOf] is read on its own.
 library;
 
 import 'package:bulletins/bulletins.dart';
@@ -17,6 +17,7 @@ import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart'
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/lottie_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/model/pack_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/widget/chat_pack_sheets.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/widget/chat_sheet_bulletins.dart';
 import 'package:chrome_foundation/testing.dart';
@@ -55,7 +56,7 @@ void main() {
 
     test('a sticker pack added, by its title', () {
       expect(
-        ChatPackSheets.feedbackOf([
+        PackBulletins.feedbackOf([
           (edit: LibraryEdit$InstallPack(cats.id, cats.kind), pack: cats),
         ], strings),
         (
@@ -67,13 +68,13 @@ void main() {
 
     test('a sticker pack removed or archived', () {
       expect(
-        ChatPackSheets.feedbackOf([
+        PackBulletins.feedbackOf([
           (edit: LibraryEdit$RemovePack(cats.id, cats.kind), pack: cats),
         ], strings).info,
         'Cats is no longer in your stickers.',
       );
       expect(
-        ChatPackSheets.feedbackOf([
+        PackBulletins.feedbackOf([
           (edit: LibraryEdit$ArchivePack(cats.id, cats.kind), pack: cats),
         ], strings).title,
         'Stickers archived.',
@@ -82,7 +83,7 @@ void main() {
 
     test('several emoji packs, by their count', () {
       expect(
-        ChatPackSheets.feedbackOf([
+        PackBulletins.feedbackOf([
           (edit: LibraryEdit$InstallPack(a.id, a.kind), pack: a),
           (edit: LibraryEdit$InstallPack(cats.id, PackKind.emoji), pack: a),
         ], strings).info,
@@ -176,7 +177,7 @@ void main() {
         const LibraryEdit.favouriteSticker(ContentKey.document('f0')),
       );
       expect(
-        ChatPackSheets.libraryEditBulletin(
+        PackBulletins.ofLibraryEdit(
           added,
           limits: library.limits,
           bulletins: bulletins,
@@ -193,7 +194,7 @@ void main() {
         const LibraryEdit.favouriteSticker(ContentKey.document('f0')),
       );
       expect(
-        ChatPackSheets.libraryEditBulletin(
+        PackBulletins.ofLibraryEdit(
           added,
           limits: library.limits,
           bulletins: bulletins,
@@ -210,7 +211,7 @@ void main() {
       );
       expect(replaced.evicted, isNotNull);
       expect(
-        ChatPackSheets.libraryEditBulletin(
+        PackBulletins.ofLibraryEdit(
           replaced,
           limits: library.limits,
           bulletins: bulletins,
@@ -220,7 +221,7 @@ void main() {
         isNotNull,
       );
       expect(
-        ChatPackSheets.libraryEditBulletin(
+        PackBulletins.ofLibraryEdit(
           replaced,
           limits: library.limits,
           bulletins: bulletins,

@@ -19,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 
 import '../../../support/chat_actions_rig.dart';
+import '../../../support/menu_surfaces.dart';
 import '../../../support/test_l10n.dart';
 
 ChatMessageMenuRequest _onPart(Object part) => ChatMessageMenuRequest(
@@ -34,6 +35,8 @@ ChatMessageMenuRequest _onPart(Object part) => ChatMessageMenuRequest(
 );
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   final photo = MediaItem(
     id: const MediaItemId('3.0'),
     descriptor: DemoPhotos.harbour.descriptor,
@@ -332,6 +335,7 @@ void main() {
         ),
       ).actions,
       onOutcome: (_) {},
+      surfaces: MenuSurfaces(),
     );
     const android = MessageMenuPolicy.android();
 

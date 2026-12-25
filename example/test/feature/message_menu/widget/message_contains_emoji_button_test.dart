@@ -11,7 +11,8 @@ import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizat
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_emoji_packs.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_emoji_packs.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_contains_emoji_button.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_gap_band.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart' show Pack, PackId, PackKind;
@@ -22,6 +23,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/chat_actions_fake.dart';
+import '../../../support/menu_surfaces.dart';
 
 class _OneMessageSource extends ChatDataSource {
   _OneMessageSource() {
@@ -73,6 +75,7 @@ void main() {
       },
 
       emojiPacks: MessageEmojiPacks(of: (_) => packs, source: source),
+      surfaces: MenuSurfaces(),
     );
     await tester.pumpWidget(
       ChromeThemeScope(

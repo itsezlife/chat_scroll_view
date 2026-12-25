@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bulletins/bulletins.dart' show BulletinSurface;
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
+import 'package:chat_scroll_view_example/src/common/theme/glass_header_metrics.dart';
 import 'package:chat_scroll_view_example/src/common/widget/glass_header.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/model/settings_tokens.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';

@@ -234,7 +234,7 @@ sheet, which shows a tapped emoji of the text large above it. The lone thumbs-up
 or a sticker of no pack opens nothing. The menu of a message with custom
 emoji ends with "This message contains emoji from ... pack." (one pack, by
 its title) or "... from N Packs." (several, each once), which opens one emoji
-sheet of them all (`lib/src/feature/message_menu/widget/message_emoji_packs.dart`).
+sheet of them all (`lib/src/feature/message_menu/widget/message_contains_emoji_button.dart`).
 
 The bundled demo packs (Lottie, static and video stickers, MP4 clips and
 GIFs) are not installed and so are on no panel page: they stay in the app for the showcase

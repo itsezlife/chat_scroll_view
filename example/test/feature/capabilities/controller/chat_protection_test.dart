@@ -23,6 +23,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:listen/listen.dart' as listen;
 
 import '../../../support/chat_actions_fake.dart';
+import '../../../support/menu_surfaces.dart';
 
 class _Source extends ChatDataSource {
   _Source() {
@@ -175,6 +176,7 @@ void main() {
         selection: selection,
         actions: _Protected(host),
         onOutcome: (_) {},
+        surfaces: MenuSurfaces(),
       );
       await tester.pumpWidget(
         ChromeThemeScope(

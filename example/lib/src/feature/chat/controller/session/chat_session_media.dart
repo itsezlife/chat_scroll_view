@@ -17,7 +17,7 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipe
     show DeviceLibrary;
 import 'package:chat_scroll_view_example/src/feature/media_viewer/data/chat_media_entries.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_time.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ListenableBridge;
 import 'package:content_model/content_model.dart'
@@ -170,7 +170,7 @@ final class ChatSession$Media implements MessageMediaTaps {
         state: state,
         players: _library.players,
         downloadContext: _kind.downloadContext,
-        dateOf: MessageMeta.formatTime,
+        dateOf: MessageTime.clock,
         // Save, Share and Forward leave the open viewer when protection
         // turns on.
         changes: ListenableBridge(

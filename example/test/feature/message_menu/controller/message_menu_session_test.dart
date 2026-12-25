@@ -21,6 +21,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart' show MediaItemAction;
 
 import '../../../support/chat_actions_fake.dart';
+import '../../../support/menu_surfaces.dart';
 import '../../../support/test_l10n.dart';
 
 class _OneMessageSource extends ChatDataSource {
@@ -86,6 +87,7 @@ void main() {
       selection: selection,
       actions: ChatActions$Fake(),
       onOutcome: (_) {},
+      surfaces: MenuSurfaces(),
     );
     const shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.all(Radius.circular(18)),
@@ -152,6 +154,7 @@ void main() {
           },
         ),
         onOutcome: (_) {},
+        surfaces: MenuSurfaces(),
       );
       await tester.pumpWidget(
         ChromeThemeScope(
@@ -362,6 +365,7 @@ void main() {
         selection: selection,
         actions: ChatActions$Fake(),
         onOutcome: (_) {},
+        surfaces: MenuSurfaces(),
       );
       await tester.pumpWidget(
         ChromeThemeScope(
@@ -552,6 +556,7 @@ void main() {
       policy: (_) => const MessageMenuPolicy.desktop(),
       // The card alone at the pointer: no reaction row above it.
       reactions: const [],
+      surfaces: MenuSurfaces(),
     );
     const click = Offset(300, 200);
     await tester.pumpWidget(
@@ -609,6 +614,7 @@ void main() {
         selection: selection,
         actions: ChatActions$Fake(),
         onOutcome: (_) {},
+        surfaces: MenuSurfaces(),
       );
       Future<void> openAt(ChatMessageMenuPointState pointState) async {
         await tester.pumpWidget(
@@ -678,6 +684,7 @@ void main() {
 
         // The card alone at the pointer: no reaction row above it.
         reactions: const [],
+        surfaces: MenuSurfaces(),
       );
       const click = Offset(300, 200);
       await tester.pumpWidget(
@@ -774,6 +781,7 @@ void main() {
         selection: selection,
         actions: ChatActions$Fake(),
         onOutcome: (_) {},
+        surfaces: MenuSurfaces(),
       );
       await tester.pumpWidget(
         ChromeThemeScope(

@@ -23,6 +23,7 @@ import 'package:chat_scroll_view_example/src/feature/composer/model/chat_outgoin
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_link_previews.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_bottom_chrome.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/widget/link_url_dialog.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart';
@@ -307,6 +308,10 @@ final class _RigSurfaces extends Fake implements ChatSurfaces {
     rig.clearAsked.add(kind);
     return rig.clearAnswer?.future ?? Future.value(true);
   }
+
+  @override
+  Future<String?> askForLink(BuildContext field, String? currentUrl) =>
+      LinkUrlDialog.promptOver(rig.dependencies.clipboard)(field, currentUrl);
 
   @override
   Future<bool> confirmPastedMedia(List<PastedMedia> media) async => true;

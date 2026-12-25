@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:ui' show lerpDouble;
 
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
+import 'package:chat_scroll_view_example/src/common/theme/glass_header_metrics.dart';
 import 'package:chat_scroll_view_example/src/common/widget/glass_header.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_header_action.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/cap_hit_shake.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header_motion.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/selection_cap_haptic.dart';
@@ -17,31 +19,6 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart' show ConnectionStatus;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
-
-/// One button of the header's end pill.
-@immutable
-final class ChatHeaderAction {
-  /// A button named [label] showing [icon] that runs [onPressed].
-  const ChatHeaderAction({
-    required this.id,
-    required this.label,
-    required this.icon,
-    required this.onPressed,
-  });
-
-  /// Which action it is: a key for its button ([ChatHeader.actionKey]) and
-  /// what an action that comes or goes is followed by.
-  final String id;
-
-  /// What the button is called to assistive technology.
-  final String label;
-
-  /// The glyph.
-  final Widget icon;
-
-  /// What the button does.
-  final VoidCallback onPressed;
-}
 
 /// The chat's header: three floating glass pills over the top of the chat,
 /// back, the middle one and the end one, in each of its modes

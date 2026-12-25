@@ -2,10 +2,9 @@ import 'dart:ui' show FlutterView;
 
 import 'package:bulletins/bulletins.dart' show BulletinSurfaces;
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
+import 'package:chat_scroll_view_example/src/common/theme/glass_header_metrics.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
-import 'package:chat_scroll_view_example/src/common/widget/glass_header.dart'
-    show GlassHeaderMetrics;
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_open_state.dart'
     show ChatOpenMissed;
@@ -31,7 +30,6 @@ import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart'
     show AttachPicker;
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_dependencies.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_draft_preview_bubble.dart';
 import 'package:flutter/foundation.dart';
 import 'package:panel_presentation/panel_presentation.dart'
     show PanelPresentationPolicy;
@@ -274,8 +272,8 @@ final class ChatSession {
           media: media,
           selection: viewport.selection,
           surfaces: surfaces,
-          draftBubble: (context, preview) => ChatDraftPreviewBubble(
-            preview: preview,
+          draftBubble: (context, preview) => surfaces.draftBubble(
+            preview,
             bodies: bodies.host,
             sender: account.backend.session.user?.name ?? '',
             chatId: chat.chatId,

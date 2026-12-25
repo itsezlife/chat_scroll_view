@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_time.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,7 +27,7 @@ void main() {
   testWidgets('MessageMeta shows edited when opacity > 0', (tester) async {
     final semantics = tester.ensureSemantics();
     await tester.pumpWidget(_meta(edited: true, editedOpacity: 1));
-    final time = MessageMeta.formatTime(DateTime.utc(2024, 1, 1, 12));
+    final time = MessageTime.clock(DateTime.utc(2024, 1, 1, 12));
     expect(find.bySemanticsLabel('edited $time'), findsOneWidget);
     semantics.dispose();
   });
@@ -39,7 +40,7 @@ void main() {
     await tester.pumpWidget(_meta(edited: true, editedOpacity: 0));
     // Width stays reserved while the label fades; unseen, it is not read.
     expect(tester.getSize(find.byType(MessageMeta)), shown);
-    final time = MessageMeta.formatTime(DateTime.utc(2024, 1, 1, 12));
+    final time = MessageTime.clock(DateTime.utc(2024, 1, 1, 12));
     expect(find.bySemanticsLabel(time), findsOneWidget);
 
     await tester.pumpWidget(_meta(edited: false, editedOpacity: 0));

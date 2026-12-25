@@ -2,11 +2,19 @@ import 'dart:async';
 
 import 'package:bulletins/bulletins.dart' show BulletinController;
 import 'package:chat_capabilities/chat_capabilities.dart' show ChatCapabilities;
+import 'package:chat_composer/chat_composer.dart'
+    show ComposerLinkPrompt, DraftOptionsPreview;
+import 'package:chat_scroll_view/chat_scroll_view.dart'
+    show ChatMessageMenuResult, ChatRowPresence, ChatSelectionPolicy;
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_viewer_stage.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_viewer_stage.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_viewer_stage_scope.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_draft_preview_bubble.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/widget/link_url_dialog.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/pasted_media_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_view.dart'
@@ -14,8 +22,12 @@ import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_v
 import 'package:chat_scroll_view_example/src/feature/diagnostics/widget/diagnostics_page.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_save_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/widget/save_progress_dialog.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/link_actions_sheet.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_offer.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_chrome.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_presenter.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/widget/source_lost_prompt.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/widget/chat_confirm_box.dart';
@@ -30,6 +42,8 @@ import 'package:content_model/content_model.dart'
         MediaItemId,
         PackId,
         PackKind,
+        PackSource,
+        RichClipboard,
         PastedMedia,
         SemanticKind;
 import 'package:flutter/semantics.dart' show SemanticsService;
@@ -44,22 +58,26 @@ import 'package:panel_pages/panel_pages.dart' show PackEditRequest;
 /// at, wherever it stands by then (a preview's card, or the chat's route).
 final class ChatSurfaces$Screen implements ChatSurfaces {
   /// The surfaces at [context], which answers null once the chat has left
-  /// the screen; [l10n] still answers then. The pack sheets show [packs], the
+  /// the screen; [l10n] still answers then. A link's
+  /// address is offered from [clipboard]. The pack sheets show [packs], the
   /// Logs [journal].
   ChatSurfaces$Screen({
     required BuildContext? Function() context,
     required AppLocalizations Function() l10n,
     required PackContent packs,
     required DiagnosticsJournal journal,
+    required RichClipboard clipboard,
   }) : _context = context,
        _l10n = l10n,
        _packs = packs,
-       _journal = journal;
+       _journal = journal,
+       _linkPrompt = LinkUrlDialog.promptOver(clipboard);
 
   final BuildContext? Function() _context;
   final AppLocalizations Function() _l10n;
   final PackContent _packs;
   final DiagnosticsJournal _journal;
+  final ComposerLinkPrompt _linkPrompt;
 
   @override
   AppLocalizations get l10n => _l10n();
@@ -69,6 +87,39 @@ final class ChatSurfaces$Screen implements ChatSurfaces {
     final context? => ChromeStringsScope.packSheetOf(context),
     null => null,
   };
+
+  @override
+  Future<ChatMessageMenuResult?> openMessageMenu(
+    BuildContext context,
+    MessageMenuOffer offer, {
+    required ChatSelectionPolicy selectionPolicy,
+    required ChatRowPresence row,
+    PackSource? packs,
+  }) => MessageMenuPresenter.show(
+    context,
+    offer,
+    chrome: MessageMenuChrome.current(selectionPolicy),
+    selectionPolicy: selectionPolicy,
+    row: row,
+    packs: packs,
+  );
+
+  @override
+  Future<String?> askForLink(BuildContext field, String? currentUrl) =>
+      _linkPrompt(field, currentUrl);
+
+  @override
+  Widget draftBubble(
+    DraftOptionsPreview preview, {
+    required MessageBodyContext bodies,
+    required String sender,
+    required ChatId chatId,
+  }) => ChatDraftPreviewBubble(
+    preview: preview,
+    bodies: bodies,
+    sender: sender,
+    chatId: chatId,
+  );
 
   // The recent stickers in their own words, the emoji recents in theirs.
   @override

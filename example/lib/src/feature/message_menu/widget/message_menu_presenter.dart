@@ -6,7 +6,7 @@ import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_catalog.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_media.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_offer.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_emoji_packs.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_contains_emoji_button.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_gap_band.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_packs_column.dart';

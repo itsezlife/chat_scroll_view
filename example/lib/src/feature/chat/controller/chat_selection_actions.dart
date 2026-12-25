@@ -2,7 +2,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_header_action.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_icons.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ChromeIcon, ChromeIconId;
@@ -36,7 +36,7 @@ final class ChatSelectionActions extends ChangeNotifier
     _read();
   }
 
-  /// Ids of the actions, for their buttons' keys ([ChatHeader.actionKey]).
+  /// Ids of the actions, for their buttons' keys (`ChatHeader.actionKey`).
   static const String saveId = 'save';
 
   /// The edit action's id.

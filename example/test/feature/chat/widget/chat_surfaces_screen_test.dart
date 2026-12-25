@@ -10,7 +10,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.d
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_surfaces_screen.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/widget/link_url_dialog.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
 import 'package:chat_ui/chat_ui.dart';
@@ -70,6 +70,7 @@ void main() {
       l10n: () => TestL10n.en,
       packs: dependencies.panel.packs,
       journal: dependencies.journal,
+      clipboard: dependencies.clipboard,
     );
   }
 
@@ -235,7 +236,7 @@ void main() {
     tester,
   ) async {
     await start(tester);
-    final ask = ComposerSession.linkPromptOver(dependencies.clipboard);
+    final ask = LinkUrlDialog.promptOver(dependencies.clipboard);
     final page = tester.element(find.byType(SizedBox).last);
     final first = ask(page, null);
     final second = ask(page, null);

@@ -19,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/testing.dart';
 
 import 'chat_actions_fake.dart';
+import 'menu_surfaces.dart';
 
 /// The reply a decorated message carries.
 const EmojiHeaderData emojiMenuReply = EmojiHeaderData.reply(
@@ -89,6 +90,7 @@ final class EmojiMenuRig {
 
       reactions: reactions,
       excludeActionIds: excludeActionIds,
+      surfaces: MenuSurfaces(),
     );
   }
 

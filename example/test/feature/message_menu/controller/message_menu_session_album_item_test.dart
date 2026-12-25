@@ -19,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 
 import '../../../support/chat_actions_fake.dart';
+import '../../../support/menu_surfaces.dart';
 
 final _photo = MediaItem(
   id: const MediaItemId('1.0'),
@@ -81,6 +82,7 @@ void main() {
       dataSource: source,
       actions: actions,
       onOutcome: (_) {},
+      surfaces: MenuSurfaces(),
     );
   });
 

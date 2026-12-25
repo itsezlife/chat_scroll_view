@@ -12,8 +12,8 @@ import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_emoji_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_action_id.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_emoji_packs.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart' show PackId;
 import 'package:content_model/testing.dart';
@@ -22,6 +22,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/chat_actions_fake.dart';
+import '../../../support/menu_surfaces.dart';
 import '../../../support/message_delivery_fake.dart';
 
 const _android = MessageMenuPolicy.android();
@@ -102,6 +103,7 @@ void main() {
         of: (id) => [if (id == 1) const PackId('cats')],
         source: packs,
       ),
+      surfaces: MenuSurfaces(),
     );
   });
   tearDown(() {

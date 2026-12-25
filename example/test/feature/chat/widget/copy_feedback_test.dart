@@ -36,6 +36,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/chat_actions_rig.dart';
 import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/menu_surfaces.dart';
 import '../../../support/test_dependencies.dart';
 import '../../../support/test_l10n.dart';
 
@@ -407,6 +408,7 @@ void main() {
             copiedTexts.add(text);
           }
         },
+        surfaces: MenuSurfaces(),
       );
       await tester.pumpWidget(
         ChromeThemeScope(

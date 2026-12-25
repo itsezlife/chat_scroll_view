@@ -52,6 +52,7 @@ import 'package:mpx_library/mpx_library.dart' show IntakeFile, IntakeSource;
 import 'package:mpx_library/testing.dart' show FakeFileIntake;
 
 import '../../../support/chat_actions_fake.dart';
+import '../../../support/menu_surfaces.dart';
 import '../../../support/test_l10n.dart';
 
 class _OneMessage extends ChatDataSource {
@@ -287,6 +288,7 @@ void main() {
             surfaces.show(Bulletin(message: feature.text(TestL10n.en)));
           }
         },
+        surfaces: MenuSurfaces(),
       );
       unawaited(
         menu.present(

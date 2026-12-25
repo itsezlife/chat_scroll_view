@@ -1,6 +1,7 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_look.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_emoji_packs.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_contains_emoji_button.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_pointer_row.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_row.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_strip_enter.dart';
@@ -23,6 +24,16 @@ import 'package:flutter/widgets.dart';
 final class MessageMenuChrome {
   /// The chrome of a menu of [presentation] in [look].
   const MessageMenuChrome({required this.look, required this.presentation});
+
+  /// The app's chrome on this platform, for a menu of the family
+  /// [selectionPolicy] is of.
+  factory MessageMenuChrome.current(ChatSelectionPolicy selectionPolicy) {
+    final platform = AppPlatformPolicy.current();
+    return MessageMenuChrome(
+      look: platform.messageMenuLook,
+      presentation: platform.messageMenuPresentationFor(selectionPolicy),
+    );
+  }
 
   /// The platform's chrome.
   final MessageMenuLook look;

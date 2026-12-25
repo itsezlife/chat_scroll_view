@@ -18,7 +18,7 @@ import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_v
 import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/data/message_menu_lookup.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_emoji_packs.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_emoji_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/chat_pack_targets.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
 import 'package:content_model/content_model.dart'
@@ -71,6 +71,7 @@ final class ChatSession$Commands {
       selection: selection,
       actions: actions,
       onOutcome: carryOut,
+      surfaces: surfaces,
       lookup: lookup,
       emojiPacks: MessageEmojiPacks(
         of: lookup.emojiPacksOf,

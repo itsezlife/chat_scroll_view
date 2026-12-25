@@ -287,6 +287,7 @@ import 'feature/diagnostics/data/diagnostics_journal_test.dart'
     as diagnostics_journal_test;
 import 'feature/diagnostics/widget/diagnostics_page_test.dart'
     as diagnostics_page_test;
+import 'feature/feature_layers_test.dart' as feature_layers_test;
 import 'feature/initialization/data/app_binding_test.dart' as app_binding_test;
 import 'feature/initialization/data/app_migrator_test.dart'
     as app_migrator_test;
@@ -461,8 +462,8 @@ import 'feature/message_menu/widget/emoji_message_menu_golden_test.dart'
     as emoji_message_menu_golden_test;
 import 'feature/message_menu/widget/emoji_message_menu_test.dart'
     as emoji_message_menu_test;
-import 'feature/message_menu/widget/message_emoji_packs_test.dart'
-    as message_emoji_packs_test;
+import 'feature/message_menu/widget/message_contains_emoji_button_test.dart'
+    as message_contains_emoji_button_test;
 import 'feature/notifications/controller/account_notifications_test.dart'
     as account_notifications_test;
 import 'feature/notifications/controller/app_notification_sink_test.dart'
@@ -1590,8 +1591,8 @@ void main() {
   );
   group('feature/app/widget/glyph_warmup_test.dart', glyph_warmup_test.main);
   group(
-    'feature/message_menu/widget/message_emoji_packs_test.dart',
-    message_emoji_packs_test.main,
+    'feature/message_menu/widget/message_contains_emoji_button_test.dart',
+    message_contains_emoji_button_test.main,
   );
   group(
     'feature/message_menu/controller/message_menu_session_album_item_test.dart',
@@ -1726,4 +1727,5 @@ void main() {
   group('feature/lab/data/network_cut_test.dart', network_cut_test.main);
   group('feature/packs/data/known_content_test.dart', known_content_test.main);
   group('backend/supabase/legacy_senders_test.dart', legacy_senders_test.main);
+  group('feature/feature_layers_test.dart', feature_layers_test.main);
 }

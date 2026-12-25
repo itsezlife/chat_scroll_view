@@ -1,14 +1,19 @@
 import 'package:bulletins/bulletins.dart' show BulletinController;
 import 'package:chat_capabilities/chat_capabilities.dart' show ChatCapabilities;
+import 'package:chat_composer/chat_composer.dart' show DraftOptionsPreview;
+import 'package:chat_scroll_view/chat_scroll_view.dart'
+    show ChatMessageMenuResult, ChatRowPresence, ChatSelectionPolicy;
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_viewer_stage.dart'
-    show ChatViewerStage;
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_viewer_stage.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_view.dart'
     show JournalFilter;
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_save_feedback.dart'
     show ChatSaveProgress;
+import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart'
     show DeliveryGlyph;
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_offer.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatMediaViewerContext;
 import 'package:chrome_foundation/chrome_foundation.dart' show PackSheetStrings;
 import 'package:content_model/content_model.dart'
@@ -19,10 +24,11 @@ import 'package:content_model/content_model.dart'
         MediaItemId,
         PackId,
         PackKind,
+        PackSource,
         PastedMedia,
         SemanticKind;
 import 'package:flutter/foundation.dart' show ValueChanged, VoidCallback;
-import 'package:flutter/widgets.dart' show BuildContext;
+import 'package:flutter/widgets.dart' show BuildContext, Widget;
 import 'package:listen/listen.dart' as listen;
 import 'package:message_media/message_media.dart' show MediaViewerRequest;
 import 'package:mpx_transfer/mpx_transfer.dart' show SourceBytes;
@@ -42,6 +48,31 @@ abstract interface class ChatSurfaces {
 
   /// The words of a pack's edits; null once the chat has left the screen.
   PackSheetStrings? get packStrings;
+
+  /// Shows the menu [offer] offers of a message over [context]; completes
+  /// with what the user chose, null when it closed without a choice. [row]
+  /// closes it when the message leaves or moves; a lone pack of the offer is
+  /// titled from [packs].
+  Future<ChatMessageMenuResult?> openMessageMenu(
+    BuildContext context,
+    MessageMenuOffer offer, {
+    required ChatSelectionPolicy selectionPolicy,
+    required ChatRowPresence row,
+    PackSource? packs,
+  });
+
+  /// Asks for the address of a link in the field at [field], starting with
+  /// [currentUrl], the one it has; null when the user gave none.
+  Future<String?> askForLink(BuildContext field, String? currentUrl);
+
+  /// The draft of [chatId] as [preview] has it now, drawn as the chat draws a
+  /// message of [sender], over its [bodies].
+  Widget draftBubble(
+    DraftOptionsPreview preview, {
+    required MessageBodyContext bodies,
+    required String sender,
+    required ChatId chatId,
+  });
 
   /// Asks before the recent content of [kind] is cleared.
   Future<bool> confirmClearRecents(SemanticKind kind);

@@ -6,7 +6,6 @@ import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatMutation, ChatPreImeBackClaim, RemoveBatchMutation;
-import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_panel_availability.dart';
@@ -35,7 +34,6 @@ import 'package:chat_scroll_view_example/src/feature/composer/model/composer_cha
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_link_previews.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_panel_tokens.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/widget/link_url_dialog.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_editability.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
@@ -898,20 +896,9 @@ final class ComposerSession implements AttachUnderlay {
   /// Withdraws the offer, as when the user swipes the toast away.
   void dismissFormatOffer() => _setOffer(null);
 
-  /// The dialog the composer asks for a link's URL with (`ComposerSpec.linkPrompt`):
-  /// the Create / Edit Link shape, with the clipboard's text offered.
-  ComposerLinkPrompt get linkPrompt => linkPromptOver(_dependencies.clipboard);
-
-  /// [linkPrompt] over [clipboard], for a field that has no input set.
-  static ComposerLinkPrompt linkPromptOver(RichClipboard clipboard) =>
-      (context, currentUrl) => AppNavigator.open(
-        context,
-        () => LinkUrlDialog.show(
-          context,
-          currentUrl: currentUrl,
-          clipboardText: () async => (await clipboard.read())?.plain,
-        ),
-      );
+  /// How the composer asks for a link's URL (`ComposerSpec.linkPrompt`):
+  /// the chat's own question.
+  ComposerLinkPrompt get linkPrompt => _surfaces.askForLink;
 
   /// Takes the system back ahead of the soft keyboard while the selection menu
   /// is open (`ComposerSpec.backPriority`): the menu's claim stacks over the
