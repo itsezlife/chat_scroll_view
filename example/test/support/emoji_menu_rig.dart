@@ -81,7 +81,7 @@ final class EmojiMenuRig {
             policy: _policy,
             stickerFor: stickerFor!,
           );
-    _menu = MessageMenu(
+    _menu = MessageMenuSession(
       dataSource: _dataSource,
       selection: selection,
       actions: ChatActions$Fake(),
@@ -117,7 +117,7 @@ final class EmojiMenuRig {
   final ContentAssetScope _assets;
   final ValueNotifier<LargeEmojiPolicy> _policy;
   final _OneMessageSource _dataSource;
-  late final MessageMenu _menu;
+  late final MessageMenuSession _menu;
 
   /// The key of the row, for the root key to find a context in.
   final GlobalKey rowKey = GlobalKey();

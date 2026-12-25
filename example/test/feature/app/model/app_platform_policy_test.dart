@@ -128,14 +128,12 @@ void main() {
     test('an iPhone\'s sheet takes the Android chrome', () {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      expect(
-        MessageMenuChrome.isAndroidSheet(ChatMessageMenuPresentation.sheet),
-        isTrue,
+      final chrome = MessageMenuChrome(
+        look: AppPlatformPolicy.current().messageMenuLook,
+        presentation: ChatMessageMenuPresentation.sheet,
       );
-      expect(
-        MessageMenuChrome.itemBuilderFor(ChatMessageMenuPresentation.sheet),
-        isNotNull,
-      );
+      expect(chrome.isAndroidSheet, isTrue);
+      expect(chrome.itemBuilder, isNotNull);
     });
 
     const touch = ChatSelectionPolicy.mobile();

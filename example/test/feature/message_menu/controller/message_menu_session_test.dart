@@ -80,7 +80,7 @@ void main() {
     );
     addTearDown(dataSource.dispose);
     addTearDown(selection.dispose);
-    final menu = MessageMenu(
+    final menu = MessageMenuSession(
       dataSource: dataSource,
       selection: selection,
       actions: ChatActions$Fake(),
@@ -138,7 +138,7 @@ void main() {
       );
       addTearDown(dataSource.dispose);
       addTearDown(selection.dispose);
-      final menu = MessageMenu(
+      final menu = MessageMenuSession(
         dataSource: dataSource,
         selection: selection,
         actions: ChatActions$Fake(
@@ -353,7 +353,7 @@ void main() {
       );
       addTearDown(dataSource.dispose);
       addTearDown(selection.dispose);
-      final menu = MessageMenu(
+      final menu = MessageMenuSession(
         dataSource: dataSource,
         selection: selection,
         actions: ChatActions$Fake(),
@@ -539,7 +539,7 @@ void main() {
     );
     addTearDown(dataSource.dispose);
     addTearDown(selection.dispose);
-    final menu = MessageMenu(
+    final menu = MessageMenuSession(
       dataSource: dataSource,
       selection: selection,
       actions: ChatActions$Fake(),
@@ -600,7 +600,7 @@ void main() {
       );
       addTearDown(dataSource.dispose);
       addTearDown(selection.dispose);
-      final menu = MessageMenu(
+      final menu = MessageMenuSession(
         dataSource: dataSource,
         selection: selection,
         actions: ChatActions$Fake(),
@@ -666,7 +666,7 @@ void main() {
       );
       addTearDown(dataSource.dispose);
       addTearDown(selection.dispose);
-      final menu = MessageMenu(
+      final menu = MessageMenuSession(
         dataSource: dataSource,
         selection: selection,
         actions: ChatActions$Fake(),
@@ -765,7 +765,7 @@ void main() {
       );
       addTearDown(dataSource.dispose);
       addTearDown(selection.dispose);
-      final menu = MessageMenu(
+      final menu = MessageMenuSession(
         dataSource: dataSource,
         selection: selection,
         actions: ChatActions$Fake(),

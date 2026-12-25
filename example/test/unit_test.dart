@@ -444,6 +444,8 @@ import 'feature/message/widget/video_sticker_message_test.dart'
     as video_sticker_message_test;
 import 'feature/message_menu/controller/message_menu_session_album_item_test.dart'
     as message_menu_session_album_item_test;
+import 'feature/message_menu/controller/message_menu_session_offer_test.dart'
+    as message_menu_session_offer_test;
 import 'feature/message_menu/controller/message_menu_session_test.dart'
     as message_menu_session_test;
 import 'feature/message_menu/controller/sending_item_menu_test.dart'
@@ -1588,6 +1590,10 @@ void main() {
   group(
     'feature/message_menu/widget/message_menu_media_test.dart',
     message_menu_media_test.main,
+  );
+  group(
+    'feature/message_menu/controller/message_menu_session_offer_test.dart',
+    message_menu_session_offer_test.main,
   );
   group(
     'feature/message_menu/controller/message_menu_session_test.dart',

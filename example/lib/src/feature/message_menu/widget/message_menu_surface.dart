@@ -17,6 +17,12 @@ import 'package:flutter/widgets.dart';
 /// Without it, the row's notice would land on the closing menu and vanish
 /// with it a moment later.
 final class MessageMenuSurface {
+  /// The surface of one menu in [chrome].
+  MessageMenuSurface(this.chrome);
+
+  /// How the menu looks and moves.
+  final MessageMenuChrome chrome;
+
   Route<Object?>? _$route;
 
   /// [MessageMenuChrome.transition] at the root of the menu's surface.
@@ -27,7 +33,7 @@ final class MessageMenuSurface {
   ) {
     _$route ??= ModalRoute.of(context);
     return ChromeSurfaceRoot(
-      child: MessageMenuChrome.transition(context, transition, menu),
+      child: chrome.transition(context, transition, menu),
     );
   }
 

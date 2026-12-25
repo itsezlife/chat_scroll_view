@@ -2,7 +2,7 @@
 /// the item pressed (or the album, on Android), one job per save, none once
 /// protection turned on while the menu was up.
 ///
-/// **Seam:** a presented [MessageMenu] whose save entry and save are a
+/// **Seam:** a presented [MessageMenuSession] whose save entry and save are a
 /// [ChatMediaSaves] over a [FakeMediaSaver].
 library;
 
@@ -78,7 +78,7 @@ void main() {
   late _Source source;
   late FakeMediaSaver saver;
   late ChatActionsRig rig;
-  late MessageMenu menu;
+  late MessageMenuSession menu;
 
   setUp(() {
     RecordingDiagnostics.install();
@@ -93,7 +93,7 @@ void main() {
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     rig = ChatActionsRig(source, entries: ChatSaveEntries.current());
     saver = rig.saver;
-    menu = MessageMenu(
+    menu = MessageMenuSession(
       dataSource: source,
       actions: rig.actions,
       onOutcome: rig.hear,

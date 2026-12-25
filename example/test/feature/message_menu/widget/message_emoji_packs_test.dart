@@ -2,7 +2,7 @@
 /// actions of a message whose custom emoji come from packs, it names them and
 /// asks the host to open them.
 ///
-/// **Seam:** [MessageMenu.present] with [MessageEmojiPacks]; observed through
+/// **Seam:** [MessageMenuSession.present] with [MessageEmojiPacks]; observed through
 /// the menu on screen and the outcome its host hears.
 library;
 
@@ -62,7 +62,7 @@ void main() {
     addTearDown(selection.dispose);
     addTearDown(source.dispose);
     final shown = <List<PackId>>[];
-    final menu = MessageMenu(
+    final menu = MessageMenuSession(
       dataSource: dataSource,
       selection: selection,
       actions: ChatActions$Fake(),

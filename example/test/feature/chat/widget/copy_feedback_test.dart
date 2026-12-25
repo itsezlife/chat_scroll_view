@@ -388,7 +388,7 @@ void main() {
         ..startSelection(1)
         ..toggle(2);
       final copiedTexts = <String>[];
-      final menu = MessageMenu(
+      final menu = MessageMenuSession(
         dataSource: dataSource,
         selection: selection,
         policy: (_) => const MessageMenuPolicy.desktop(),

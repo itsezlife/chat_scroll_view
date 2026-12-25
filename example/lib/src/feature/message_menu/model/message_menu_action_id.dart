@@ -4,7 +4,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 ///
 /// String values match [ChatMessageMenuAction.id] on the package presenter.
 /// Labels change with the platform and with bulk vs single; **ids** stay
-/// stable for [MessageMenu] dispatch and [MessageMenu.excludeActionIds].
+/// stable for [MessageMenuSession] dispatch and [MessageMenuSession.excludeActionIds].
 abstract final class MessageMenuActionId {
   /// Reply to the target message.
   static const reply = 'reply';
@@ -60,7 +60,7 @@ abstract final class MessageMenuActionId {
   static const saveGif = 'save_gif';
 
   /// Open the Logs screen on the message's events (debug builds; see
-  /// [MessageMenu.onLogs]).
+  /// [MessageMenuSession.onLogs]).
   static const messageLogs = 'message_logs';
 
   /// Send a failed message again (`ChatActions.retry`).

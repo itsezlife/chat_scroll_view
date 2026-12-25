@@ -323,7 +323,7 @@ void main() {
       'leaves in place; the options of an item are no link', () {
     final source = GeneratedChatDataSource(messageCount: 3);
     addTearDown(source.dispose);
-    final menu = MessageMenu(
+    final menu = MessageMenuSession(
       dataSource: source,
       actions: ChatActionsRig(
         source,

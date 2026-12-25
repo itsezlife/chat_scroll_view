@@ -1,6 +1,6 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_look.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_emoji_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_pointer_row.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_row.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_strip_enter.dart';
@@ -10,47 +10,63 @@ import 'package:flutter/widgets.dart';
 /// How the message menu looks and moves in the app's chrome, per platform
 /// family: the builders the host hands `ChatMessageMenu.show`.
 ///
-/// On a phone (Android and iOS alike) a sheet menu takes the chrome's own rows ([MessageMenuRow])
-/// on the message menu glass ([GlassMaterial.menu]), its reaction
-/// strip on the same glass coming in on its own ([MessageMenuStripEnter]);
-/// the menu pops up from its bottom right corner (it hangs left of the
-/// press). On a desktop a popup
-/// takes the pointer menu's rows with icons ([MessageMenuPointerRow]) on its
-/// solid card ([desktopSurface]), and grows from the corner at the pointer. Elsewhere the rows and the card are the package's and a sheet
-/// plays the platform's appear motion.
-abstract final class MessageMenuChrome {
-  /// Whether a menu of [presentation] takes the Android chrome on this
-  /// platform ([AppPlatformPolicy.messageMenuLook]): on both phones.
-  static bool isAndroidSheet(ChatMessageMenuPresentation presentation) =>
+/// On a phone (Android and iOS alike) a sheet menu takes the chrome's own rows
+/// ([MessageMenuRow]) on the message menu glass ([GlassMaterial.menu]), its
+/// reaction strip on the same glass coming in on its own
+/// ([MessageMenuStripEnter]); the menu pops up from its bottom right corner
+/// (it hangs left of the press). On a desktop a popup takes the pointer menu's
+/// rows with icons ([MessageMenuPointerRow]) on its solid card
+/// ([desktopSurface]), and grows from the corner at the pointer. Elsewhere the
+/// rows and the card are the package's and a sheet plays the platform's appear
+/// motion.
+@immutable
+final class MessageMenuChrome {
+  /// The chrome of a menu of [presentation] in [look].
+  const MessageMenuChrome({required this.look, required this.presentation});
+
+  /// The platform's chrome.
+  final MessageMenuLook look;
+
+  /// How the menu is presented.
+  final ChatMessageMenuPresentation presentation;
+
+  /// Whether the menu takes the Android chrome: a sheet, on both phones.
+  bool get isAndroidSheet =>
       presentation == ChatMessageMenuPresentation.sheet &&
-      AppPlatformPolicy.current().messageMenuLook == MessageMenuLook.android;
+      look == MessageMenuLook.android;
 
-  /// Whether a menu of [presentation] takes the desktop chrome on this
-  /// platform ([AppPlatformPolicy.messageMenuLook]).
-  static bool isDesktopPopup(ChatMessageMenuPresentation presentation) =>
+  /// Whether the menu takes the desktop chrome.
+  bool get isDesktopPopup =>
       presentation == ChatMessageMenuPresentation.popup &&
-      AppPlatformPolicy.current().messageMenuLook == MessageMenuLook.desktop;
+      look == MessageMenuLook.desktop;
 
-  /// The rows of a menu of [presentation], or null for the package's.
-  static ChatMessageMenuItemBuilder? itemBuilderFor(
-    ChatMessageMenuPresentation presentation,
-  ) => switch (presentation) {
-    _ when isAndroidSheet(presentation) =>
-      (context, item, onSelect) => MessageMenuRow(item: item, onTap: onSelect),
-    _ when isDesktopPopup(presentation) =>
-      (context, item, onSelect) =>
-          MessageMenuPointerRow(item: item, onTap: onSelect),
+  /// The menu's rows, or null for the package's.
+  ChatMessageMenuItemBuilder? get itemBuilder => switch (this) {
+    _ when isAndroidSheet => (context, item, onSelect) => MessageMenuRow(
+      item: item,
+      onTap: onSelect,
+    ),
+    _ when isDesktopPopup => (context, item, onSelect) => MessageMenuPointerRow(
+      item: item,
+      onTap: onSelect,
+    ),
     _ => null,
   };
 
-  /// The action card's surface for [presentation], or null for the
-  /// package's.
-  static ChatMessageMenuSurfaceBuilder? surfaceBuilderFor(
-    ChatMessageMenuPresentation presentation,
-  ) => switch (presentation) {
-    _ when isAndroidSheet(presentation) => surface,
-    _ when isDesktopPopup(presentation) => desktopSurface,
+  /// The action card's surface, or null for the package's.
+  ChatMessageMenuSurfaceBuilder? get surfaceBuilder => switch (this) {
+    _ when isAndroidSheet => surface,
+    _ when isDesktopPopup => desktopSurface,
     _ => null,
+  };
+
+  /// Where the contains-emoji entry stands: in the Android menu's own card,
+  /// under a gap band, and in the desktop menu's, under a separator; else a
+  /// card of its own under the menu.
+  MessageContainsEmojiLook get emojiPacksLook => switch (this) {
+    _ when isAndroidSheet => MessageContainsEmojiLook.androidRow,
+    _ when isDesktopPopup => MessageContainsEmojiLook.pointerRow,
+    _ => MessageContainsEmojiLook.card,
   };
 
   /// The message menu glass around [child]: the action card's rows, or the
@@ -111,18 +127,18 @@ abstract final class MessageMenuChrome {
   ];
 
   /// The menu's enter and leave.
-  static Widget transition(
+  Widget transition(
     BuildContext context,
     ChatMessageMenuTransition transition,
     Widget menu,
   ) {
-    final android = isAndroidSheet(transition.presentation);
-    final desktop = isDesktopPopup(transition.presentation);
+    final android = isAndroidSheet;
+    final desktop = isDesktopPopup;
     final tokens = desktop ? ChromeThemeScope.pointerMenuOf(context) : null;
     return ChromeAppear(
       visible: transition.visible,
       onHidden: transition.onHidden,
-      motion: switch (transition.presentation) {
+      motion: switch (presentation) {
         ChatMessageMenuPresentation.popup => const AppearMotion.grow(),
         _ when android => const AppearMotion.zoom(),
         ChatMessageMenuPresentation.sheet => null,

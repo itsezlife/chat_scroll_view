@@ -8,6 +8,10 @@ import 'package:flutter/gestures.dart' show PointerDeviceKind;
 /// How the user's own messages of one chat are on their way, as its rows and
 /// the message menu read it, by row id.
 abstract interface class MessageDelivery {
+  /// Whether [partId], a body part of a request on a message, is the error
+  /// badge of a message that was not sent.
+  static bool isFailedBadge(Object? partId) => partId is FailedBadgePart;
+
   /// Notifies when [glyphOf] may answer otherwise: a message's status, a
   /// pending edit, or how far the chat's peers have read. None need move the
   /// row, so the time pill cannot wait for one.

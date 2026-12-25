@@ -2,7 +2,7 @@
 /// Cancel sending (with Copy above it when the message has text), and the
 /// choice drops that one item while the rest send.
 ///
-/// **Seam:** a presented [MessageMenu] over a chat bound to a `AppOutbox`
+/// **Seam:** a presented [MessageMenuSession] over a chat bound to a `AppOutbox`
 /// (fake transfers, the fake server), wired as the chat screen wires it
 /// (`isSending`, `onCancelSending`), opened from the options part of an
 /// item (`MediaHitPart` with `MediaPart.options`); observed through the
@@ -43,7 +43,7 @@ void main() {
   late AppOutbox demo;
   late GeneratedChatDataSource source;
   late OutboxChat bound;
-  late MessageMenu menu;
+  late MessageMenuSession menu;
 
   List<MediaItem> mediaOf(int id) => switch (source.getMessage(id)) {
     UserChatMessage(:final media) => media,
@@ -67,7 +67,7 @@ void main() {
     bound = demo.chat(chat);
     await tester.runAsync(() => bound.bind(source).restore());
     final rig = ChatActionsRig(source, outbox: demo);
-    menu = MessageMenu(
+    menu = MessageMenuSession(
       dataSource: source,
       actions: rig.actions,
       onOutcome: rig.hear,

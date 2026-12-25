@@ -2,8 +2,6 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatDataSource, MessageMenuContent;
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart'
-    show DescribeContent;
 import 'package:chat_scroll_view_example/src/feature/packs/data/chat_pack_targets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:message_media/message_media.dart' show LinkPreviewMediaSizeRule;
@@ -17,14 +15,14 @@ final class MessageMenuLookup {
   /// sticker or GIF and names no pack.
   const MessageMenuLookup(
     ChatDataSource source, {
-    DescribeContent? describe,
+    ContentDescriptor? Function(ContentKey key)? describe,
     ContentLibrary? library,
   }) : _source = source,
        _describe = describe,
        _library = library;
 
   final ChatDataSource _source;
-  final DescribeContent? _describe;
+  final ContentDescriptor? Function(ContentKey key)? _describe;
   final ContentLibrary? _library;
 
   /// The media items of the message [messageId].

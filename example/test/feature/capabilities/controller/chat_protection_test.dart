@@ -3,7 +3,7 @@
 ///
 /// **Seam:** [ChatProtectionHost] over a capabilities listenable, a real
 /// [ChatSelectionController] and a [RecordingCapabilityFeedback]; the menus
-/// through [MessageMenuPolicy] and a presented [MessageMenu].
+/// through [MessageMenuPolicy] and a presented [MessageMenuSession].
 library;
 
 import 'package:chat_capabilities/chat_capabilities.dart';
@@ -170,7 +170,7 @@ void main() {
       tester,
     ) async {
       final (host, selection) = protect();
-      final menu = MessageMenu(
+      final menu = MessageMenuSession(
         dataSource: source,
         selection: selection,
         actions: _Protected(host),
