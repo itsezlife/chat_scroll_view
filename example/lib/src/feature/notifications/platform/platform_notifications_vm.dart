@@ -5,6 +5,7 @@ import 'dart:isolate';
 import 'dart:ui' show DartPluginRegistrant, IsolateNameServer;
 
 import 'package:app_badge_plus/app_badge_plus.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/platform_notifications.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/widget/notice_avatar.dart';
@@ -588,7 +589,7 @@ final class NoticePayload {
     try {
       return switch (jsonDecode(source)) {
         {'c': final String chat, 'm': final int id} => NoticePayload(
-          CachedChatId(chat),
+          ChatId(chat),
           id,
           action: switch (jsonDecode(source)) {
             {'a': final String action} => action,

@@ -9,6 +9,7 @@ library;
 
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_selection_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_media_saves.dart';
@@ -59,7 +60,7 @@ void main() {
   Future<void> pumpBar(WidgetTester tester, ChatSaveEntries entries) async {
     saves = ChatMediaSaves(
       saver: saver,
-      chatId: 'chat-1',
+      chatId: const ChatId('chat-1'),
       entries: entries,
       mediaOf: (id) => media[id] ?? const [],
       allowedOf: (id, item) => MediaItemAction.allowedItemActions(

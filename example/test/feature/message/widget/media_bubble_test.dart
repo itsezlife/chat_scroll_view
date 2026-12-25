@@ -12,6 +12,7 @@ import 'dart:math' as math;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
@@ -83,7 +84,7 @@ void main() {
     double width = 420,
   }) async {
     final media = ChatMediaHost(
-      chatId: 'chat-1',
+      chatId: const ChatId('chat-1'),
       resolver: resolver,
       policy: policy,
       onOpenViewer: (context, request, items) => opened.add(request),

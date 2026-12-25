@@ -8,6 +8,7 @@ import 'package:chat_scroll_view_example/src/backend/discussion_authors.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_session_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_backend_transport.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_message_cache_codec.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_open_window.dart';
@@ -150,18 +151,14 @@ class BackendChatDataSource extends ChatDataSource
   /// app's other per-chat stores.
   CachedChatId get cacheId => cacheIdOf(chatId);
 
-  /// The message cache's key of the backend chat [chatId]: `backend.` and
-  /// the id.
-  static CachedChatId cacheIdOf(int chatId) =>
-      CachedChatId('$_cachePrefix$chatId');
+  /// The message cache's key of the backend chat [chatId]
+  /// ([ChatId.ofBackend]).
+  static CachedChatId cacheIdOf(int chatId) => ChatId.ofBackend(chatId);
 
   /// The backend chat id of the message cache's key [chat], or null when
   /// the key is not a backend chat's (another source's chat).
-  static int? chatIdOfCache(CachedChatId chat) => chat.startsWith(_cachePrefix)
-      ? int.tryParse(chat.substring(_cachePrefix.length))
-      : null;
-
-  static const String _cachePrefix = 'backend.';
+  static int? chatIdOfCache(CachedChatId chat) =>
+      ChatId.ofAccount(chat).backendId;
 
   /// Whether the chat opened from the device's copy ([connect]): the
   /// server had not answered within the open's deadline, or could not be

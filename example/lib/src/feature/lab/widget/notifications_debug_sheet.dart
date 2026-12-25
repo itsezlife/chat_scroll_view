@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/account_notifications.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/push_notices.dart';
@@ -43,7 +44,7 @@ class NotificationsDebugSheet extends StatelessWidget {
   final DemoChatServer server;
 
   /// The open chat.
-  final String chatId;
+  final ChatId chatId;
 
   /// How long a drive waits before its peer posts.
   static const Duration delay = Duration(seconds: 5);
@@ -59,7 +60,7 @@ class NotificationsDebugSheet extends StatelessWidget {
     required AccountNotifications notifications,
     required DemoUpdateLog log,
     required DemoChatServer server,
-    required String chatId,
+    required ChatId chatId,
   }) => AppSheet.show<void>(
     context,
     builder: (_) => NotificationsDebugSheet(
@@ -109,7 +110,7 @@ class NotificationsDebugSheet extends StatelessWidget {
       key: key,
       keyId: NoticePayloadCodec.keyIdOf(key),
     );
-    final chat = CachedChatId(chatId);
+    final chat = chatId;
     final summary = notifications.notifications.board.value.of(chat);
     final notice = MessageNotice(
       chat: chat,

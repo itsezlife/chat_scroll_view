@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_center_band_store.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -14,32 +15,35 @@ void main() {
   test('a saved Center Band reads back per chat and survives reopening the '
       'store', () async {
     final store = ChatCenterBandStore(storage);
-    expect(await store.read('comments'), isNull);
+    expect(await store.read(const ChatId('comments')), isNull);
 
-    await store.write('comments', band);
+    await store.write(const ChatId('comments'), band);
 
-    expect(await store.read('comments'), band);
-    expect(await store.read('backend.1'), isNull);
-    expect(await ChatCenterBandStore(storage).read('comments'), band);
+    expect(await store.read(const ChatId('comments')), band);
+    expect(await store.read(const ChatId('backend.1')), isNull);
+    expect(
+      await ChatCenterBandStore(storage).read(const ChatId('comments')),
+      band,
+    );
   });
 
   test('writing null drops only that chat', () async {
     final store = ChatCenterBandStore(storage);
-    await store.write('comments', band);
-    await store.write('backend.1', band);
+    await store.write(const ChatId('comments'), band);
+    await store.write(const ChatId('backend.1'), band);
 
-    await store.write('comments', null);
+    await store.write(const ChatId('comments'), null);
 
-    expect(await store.read('comments'), isNull);
-    expect(await store.read('backend.1'), band);
+    expect(await store.read(const ChatId('comments')), isNull);
+    expect(await store.read(const ChatId('backend.1')), band);
   });
 
   test('a write is readable before its future completes', () async {
     final store = ChatCenterBandStore(storage);
 
-    final pending = store.write('comments', band);
+    final pending = store.write(const ChatId('comments'), band);
 
-    expect(await store.read('comments'), band);
+    expect(await store.read(const ChatId('comments')), band);
     await pending;
   });
 
@@ -55,13 +59,22 @@ void main() {
       const StoredValue('42:17.5', version: ChatCenterBandStore.version + 1),
     );
 
-    expect(await ChatCenterBandStore(storage).read('comments'), isNull);
-    expect(await ChatCenterBandStore(storage).read('backend.1'), isNull);
+    expect(
+      await ChatCenterBandStore(storage).read(const ChatId('comments')),
+      isNull,
+    );
+    expect(
+      await ChatCenterBandStore(storage).read(const ChatId('backend.1')),
+      isNull,
+    );
   });
 
   test('a chat key outside the key-value name alphabet is refused', () async {
     final store = ChatCenterBandStore(storage);
 
-    await expectLater(store.read('backend/1'), throwsArgumentError);
+    await expectLater(
+      store.read(const ChatId('backend/1')),
+      throwsArgumentError,
+    );
   });
 }

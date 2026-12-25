@@ -5,6 +5,7 @@ import 'package:bulletins/bulletins.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_composer/chat_composer.dart' show ComposerPanelAction;
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
 import 'package:flutter/foundation.dart';
@@ -57,7 +58,7 @@ final class ChatCapabilitiesHost {
   /// backend's limit of [messageLength].
   factory ChatCapabilitiesHost.forRights(
     DemoChatRights rights, {
-    required String chatId,
+    required ChatId chatId,
     required int messageLength,
     required BulletinSurfaces bulletins,
     ChatDenialStrings strings = ChatDenialStrings.demo,
@@ -73,7 +74,7 @@ final class ChatCapabilitiesHost {
   );
 
   /// The chat's id: every capabilities event of the chat carries it.
-  final String chatId;
+  final ChatId chatId;
 
   /// The app's surfaces: an attempted denied action is shown on the topmost
   /// live one. The packages report it from a callback, with no context of

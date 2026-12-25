@@ -1,8 +1,9 @@
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,7 +21,7 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 /// | still sending below a row confirmed later than its stamp | raised to that row's date |
 /// | put back after a restart | the time it was stamped with |
 void main() {
-  const chat = 'c1';
+  const chat = ChatId('c1');
   const history = 20;
   const ahead = Duration(minutes: 5);
 

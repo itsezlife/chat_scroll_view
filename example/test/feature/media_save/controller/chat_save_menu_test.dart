@@ -9,6 +9,7 @@ library;
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_media_saves.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
@@ -98,7 +99,7 @@ void main() {
         );
     saves = ChatMediaSaves(
       saver: saver,
-      chatId: 'chat-1',
+      chatId: const ChatId('chat-1'),
       entries: ChatSaveEntries.current(),
       mediaOf: (id) => source.getMessage(id)?.media ?? const [],
       allowedOf: allowedOf,

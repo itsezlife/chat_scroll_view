@@ -11,6 +11,7 @@ import 'package:chat_composer/chat_composer.dart'
         LinkPreviewDismissalPolicy;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/util/mapped_value_listenable.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
@@ -265,7 +266,7 @@ class _ScreenState extends State<_Screen> {
       keyboard: _rig.keyboard,
       policy: widget.policy,
       messageLengthLimit: widget.messageLengthLimit,
-      chatId: 'rig-chat',
+      chatId: const ChatId('rig-chat'),
       linkPreviewResolver:
           _rig._linkPreviewResolver ?? const AddressLinkPreviewResolver(),
       linkPreviewDismissal: _rig._linkPreviewDismissal,

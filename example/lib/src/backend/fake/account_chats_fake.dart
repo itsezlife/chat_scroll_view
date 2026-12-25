@@ -7,6 +7,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_cha
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/showcase_bodies.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart'
     show BundledMessages;
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart'
     show MessageCatchUp, SyncEngine;
 
@@ -32,7 +33,7 @@ final class AccountChats$Fake implements AccountChats {
   /// The lone chat, which the list does not have: the chat screen's own
   /// source is its.
   @override
-  String get start => 'chat';
+  ChatId get start => const ChatId('chat');
 
   // The generated messages are made anew at each open.
   @override
@@ -43,7 +44,7 @@ final class AccountChats$Fake implements AccountChats {
 
   @override
   Future<ChatDataSource> Function()? loaderOf(
-    String chatId, {
+    ChatId chatId, {
     SyncEngine? sync,
     MessageCatchUp? catchUp,
   }) => switch (messages) {
@@ -57,7 +58,7 @@ final class AccountChats$Fake implements AccountChats {
   // The history of a chat of the list ([DemoChatHistory]): its own closing
   // messages after the shared comments and media, Saved Messages the user's
   // own.
-  Future<ChatDataSource> _history(String chatId) async =>
+  Future<ChatDataSource> _history(ChatId chatId) async =>
       CommentsDataSource.demoChat(
         await CommentsDataSource.readManifest(),
         DemoChatHistory.of(chatId, user: user),

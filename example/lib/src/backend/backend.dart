@@ -7,6 +7,7 @@ import 'package:chat_outbox/chat_outbox.dart'
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatDataSource, IChatMessage;
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/self_user.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notify_settings_server.dart';
@@ -145,7 +146,7 @@ typedef AccountPush = ({PushRegistry registry, PushTokenSource tokens});
 /// Ticket 12 replaces it with one chat history over [ChatHistoryRemote].
 abstract interface class AccountChats {
   /// The chat the app opens where none is named.
-  String get start;
+  ChatId get start;
 
   /// Whether a chat's id names the same conversation at the next launch, so
   /// that its reading position and unsent text are worth keeping.
@@ -155,7 +156,7 @@ abstract interface class AccountChats {
   /// chat's. [sync] keeps it current and [catchUp] brings it up to date
   /// after the log could not.
   Future<ChatDataSource> Function()? loaderOf(
-    String chatId, {
+    ChatId chatId, {
     SyncEngine? sync,
     MessageCatchUp? catchUp,
   });

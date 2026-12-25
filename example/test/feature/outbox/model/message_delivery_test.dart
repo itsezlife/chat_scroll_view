@@ -8,11 +8,12 @@ import 'dart:async';
 
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
@@ -22,7 +23,7 @@ import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
 void main() {
-  const chat = 'c1';
+  const chat = ChatId('c1');
   const history = 20;
 
   late FakeOutboxTransfers transfers;
@@ -126,7 +127,7 @@ void main() {
       expect(
         demo.outbox
             .byClientMessageId(
-              const ChatId(chat),
+              chat,
               ClientMessageId(transfers.requests.single.idempotencyKey!),
             )
             ?.status,
@@ -199,10 +200,7 @@ void main() {
       final message = sendPhoto(bound);
       await pumpEventQueue();
       await failUpload(message);
-      final at = demo.outbox.byClientMessageId(
-        const ChatId(chat),
-        message.clientMessageId,
-      )!;
+      final at = demo.outbox.byClientMessageId(chat, message.clientMessageId)!;
 
       final outcomes = await Future.wait([
         for (var i = 0; i < 10; i++) bound.retryAt(at.position),
@@ -214,10 +212,7 @@ void main() {
         hasLength(1),
       );
       // The retried message is a new row at the end.
-      final now = demo.outbox.byClientMessageId(
-        const ChatId(chat),
-        message.clientMessageId,
-      )!;
+      final now = demo.outbox.byClientMessageId(chat, message.clientMessageId)!;
       expect(now.position, greaterThan(at.position));
       expect(bound.deliveryOf(now.position), DemoDelivery.sending);
     });
@@ -237,7 +232,7 @@ void main() {
         await pumpEventQueue();
         await failUpload(message, reason: 'sourceLost');
         final at = demo.outbox.byClientMessageId(
-          const ChatId(chat),
+          chat,
           message.clientMessageId,
         )!;
 
@@ -258,10 +253,7 @@ void main() {
       final message = sendPhoto(bound);
       await pumpEventQueue();
       await failUpload(message);
-      final at = demo.outbox.byClientMessageId(
-        const ChatId(chat),
-        message.clientMessageId,
-      )!;
+      final at = demo.outbox.byClientMessageId(chat, message.clientMessageId)!;
       final job = jobOf(message);
 
       for (var i = 0; i < 10; i++) {
@@ -271,10 +263,7 @@ void main() {
 
       expect(transfers.cancelled, [job]);
       expect(
-        demo.outbox.byClientMessageId(
-          const ChatId(chat),
-          message.clientMessageId,
-        ),
+        demo.outbox.byClientMessageId(chat, message.clientMessageId),
         isNull,
       );
       expect(source.getMessage(at.position), isNull);

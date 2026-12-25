@@ -8,6 +8,7 @@ library;
 import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -27,7 +28,7 @@ UserChatMessage _shippedNewest(String sender, String body) => UserChatMessage(
 
 final _directory = [
   DemoSyncChat(
-    id: 'ada',
+    id: const ChatId('ada'),
     title: 'Ada',
     peer: const UserId(DemoSyncChat.firstPeer),
     shippedCount: _shipped,
@@ -35,7 +36,7 @@ final _directory = [
     date: DateTime.utc(2026),
   ),
   DemoSyncChat(
-    id: 'grace',
+    id: const ChatId('grace'),
     title: 'Grace',
     shippedCount: _shipped,
     newest: _shippedNewest('Grace', 'See you **tomorrow**'),
@@ -68,7 +69,7 @@ void main() {
     final (_, log) = await _logOver();
     return SyncSourceHarness(
       source: log,
-      change: () async => log.postPeer('ada', body: 'hello'),
+      change: () async => log.postPeer(const ChatId('ada'), body: 'hello'),
       unknownChat: const CachedChatId('nobody'),
     );
   });
@@ -85,34 +86,37 @@ void main() {
         >[
           (
             change: 'a peer posts',
-            act: (_, log) => log.postPeer('ada', body: 'hi'),
+            act: (_, log) => log.postPeer(const ChatId('ada'), body: 'hi'),
             update: SyncUpdate$NewMessage,
           ),
           (
             change: 'a stored message is edited',
-            act: (server, _) => server.editMessage('ada', _shipped, body: 'x'),
+            act: (server, _) =>
+                server.editMessage(const ChatId('ada'), _shipped, body: 'x'),
             update: SyncUpdate$EditMessage,
           ),
           (
             change: 'a message is deleted',
-            act: (server, _) => server.deleteMessages('ada', [_shipped]),
+            act: (server, _) =>
+                server.deleteMessages(const ChatId('ada'), [_shipped]),
             update: SyncUpdate$DeleteMessages,
           ),
           (
             change: 'a peer reads',
-            act: (server, _) => server.markRead('ada', 4),
+            act: (server, _) => server.markRead(const ChatId('ada'), 4),
             update: SyncUpdate$ReadOutbox,
           ),
           (
             change: 'the user reads',
-            act: (server, _) => server.markReadByUser('ada', _shipped),
+            act: (server, _) =>
+                server.markReadByUser(const ChatId('ada'), _shipped),
             update: SyncUpdate$ReadInbox,
           ),
         ];
     for (final row in table) {
       test('${row.change}: ${row.update}', () async {
         final (server, log) = await _logOver();
-        log.postPeer('ada', body: 'first');
+        log.postPeer(const ChatId('ada'), body: 'first');
         final before = await log.state();
 
         row.act(server, log);
@@ -129,10 +133,10 @@ void main() {
       'a chat the account does not list is in the log, not the list',
       () async {
         final (server, log) = await _logOver();
-        server.open('lone', nextId: 3);
+        server.open(const ChatId('lone'), nextId: 3);
         final before = await log.state();
 
-        server.postPeer('lone');
+        server.postPeer(const ChatId('lone'));
 
         expect(await log.difference(before), isA<Difference$Complete>());
         expect(await log.chatsById([const CachedChatId('lone')]), isEmpty);
@@ -141,10 +145,10 @@ void main() {
 
     test('an edit of the shipped history is not in the log', () async {
       final (server, log) = await _logOver();
-      server.open('ada', nextId: _shipped);
+      server.open(const ChatId('ada'), nextId: _shipped);
       final before = await log.state();
 
-      server.editMessage('ada', 3, body: 'x');
+      server.editMessage(const ChatId('ada'), 3, body: 'x');
 
       expect(await log.difference(before), isA<Difference$Empty>());
     });
@@ -154,11 +158,11 @@ void main() {
     test('an incoming message above the read mark is unread, the user\'s '
         'own is not, and a read leaves what is past it', () async {
       final (server, log) = await _logOver();
-      final peer = log.postPeer('ada', body: 'one');
-      log.postPeer('ada', body: 'two');
+      final peer = log.postPeer(const ChatId('ada'), body: 'one');
+      log.postPeer(const ChatId('ada'), body: 'two');
       final before = await log.state();
 
-      server.markReadByUser('ada', peer.id);
+      server.markReadByUser(const ChatId('ada'), peer.id);
       final answer = await log.difference(before) as Difference$Complete;
       final summary = (await log.chatsById([const CachedChatId('ada')])).single;
 
@@ -210,12 +214,12 @@ void main() {
 
     test('the user\'s own message carries its client message id', () async {
       final (server, log) = await _logOver();
-      server.open('ada', nextId: _shipped);
+      server.open(const ChatId('ada'), nextId: _shipped);
       final before = await log.state();
 
       await server.send(
         DemoServerSend(
-          chatId: 'ada',
+          chatId: const ChatId('ada'),
           clientMessageId: 'c1',
           sender: _user,
           body: 'mine',
@@ -241,7 +245,7 @@ void main() {
 
       log
         ..feedLost()
-        ..postPeer('ada', body: 'while away')
+        ..postPeer(const ChatId('ada'), body: 'while away')
         ..feedBack();
 
       expect(batches, isEmpty);
@@ -258,7 +262,7 @@ void main() {
       log.listen(onBatch: batches.add, onResubscribed: () => resubscribed++);
 
       reachable.value = false;
-      log.postPeer('ada', body: 'cut');
+      log.postPeer(const ChatId('ada'), body: 'cut');
 
       await expectLater(log.state(), throwsA(isA<SyncUnreachable>()));
       expect(batches, isEmpty);
@@ -272,10 +276,10 @@ void main() {
         'run is answered too long', () async {
       final store = FakeKeyValueStore();
       final (server, first) = await _logOver(store: store);
-      final peer = first.postPeer('ada', body: 'one');
-      server.markReadByUser('ada', peer.id);
+      final peer = first.postPeer(const ChatId('ada'), body: 'one');
+      server.markReadByUser(const ChatId('ada'), peer.id);
       final old = await first.state();
-      first.postPeer('ada', body: 'two');
+      first.postPeer(const ChatId('ada'), body: 'two');
       await pumpEventQueue();
 
       final second = await DemoUpdateLog.load(
@@ -306,9 +310,9 @@ void main() {
       final (_, log) = await _logOver();
       final before = await log.state();
       log
-        ..putDraft('ada', const RichText.plain('half'))
-        ..putDraft('ada', const RichText.plain('half'))
-        ..putDraft('ada', const RichText.plain('  '));
+        ..putDraft(const ChatId('ada'), const RichText.plain('half'))
+        ..putDraft(const ChatId('ada'), const RichText.plain('half'))
+        ..putDraft(const ChatId('ada'), const RichText.plain('  '));
       final difference = await log.difference(before);
       final updates = switch (difference) {
         Difference$Complete(:final updates) => updates,
@@ -323,14 +327,14 @@ void main() {
       'a draft dates and shows in the summary until the user sends',
       () async {
         final (server, log) = await _logOver();
-        log.putDraft('grace', const RichText.plain('typing'));
+        log.putDraft(const ChatId('grace'), const RichText.plain('typing'));
         var summary = (await log.chatsById([
           const CachedChatId('grace'),
         ])).single;
         expect(summary.draft?.text.plain, 'typing');
-        server.open('grace', nextId: _shipped);
-        server.postPeer('grace', body: 'x');
-        log.postPeer('grace', body: 'peer');
+        server.open(const ChatId('grace'), nextId: _shipped);
+        server.postPeer(const ChatId('grace'), body: 'x');
+        log.postPeer(const ChatId('grace'), body: 'peer');
         summary = (await log.chatsById([const CachedChatId('grace')])).single;
         expect(summary.draft?.text.plain, 'typing');
       },
@@ -340,9 +344,9 @@ void main() {
       final store = FakeKeyValueStore();
       final (server, first) = await _logOver(store: store);
       first
-        ..setPinned('grace', pinned: true)
-        ..setPinned('ada', pinned: true)
-        ..setMuted('ada', muted: true);
+        ..setPinned(const ChatId('grace'), pinned: true)
+        ..setPinned(const ChatId('ada'), pinned: true)
+        ..setMuted(const ChatId('ada'), muted: true);
       await pumpEventQueue();
       final summaries = await first.chatsById([
         const CachedChatId('ada'),
@@ -359,8 +363,8 @@ void main() {
         self: AccountSession$Fake.me,
       );
       addTearDown(second.dispose);
-      expect(second.isPinned('grace'), isTrue);
-      expect(second.isMuted('ada'), isTrue);
+      expect(second.isPinned(const ChatId('grace')), isTrue);
+      expect(second.isMuted(const ChatId('ada')), isTrue);
     });
   });
 
@@ -386,8 +390,8 @@ void main() {
       final (server, log) = await _logOver(store: store);
       final updates = await updatesOf(log, () {
         log
-          ..setMarkedUnread('ada', marked: true)
-          ..setArchived('grace', archived: true);
+          ..setMarkedUnread(const ChatId('ada'), marked: true)
+          ..setArchived(const ChatId('grace'), archived: true);
       });
       expect(updates, [
         isA<SyncUpdate$ChatSummary>(),
@@ -408,8 +412,8 @@ void main() {
         self: AccountSession$Fake.me,
       );
       addTearDown(second.dispose);
-      expect(second.isMarkedUnread('ada'), isTrue);
-      expect(second.isArchived('grace'), isTrue);
+      expect(second.isMarkedUnread(const ChatId('ada')), isTrue);
+      expect(second.isArchived(const ChatId('grace')), isTrue);
     });
 
     test('the seed goes in once: a later unarchive outlives the run', () async {
@@ -422,8 +426,8 @@ void main() {
           chats: _directory,
           store: store,
           latency: Duration.zero,
-          seedArchived: const {'grace'},
-          seedUnread: const {'grace'},
+          seedArchived: const {ChatId('grace')},
+          seedUnread: const {ChatId('grace')},
           self: AccountSession$Fake.me,
         );
         addTearDown(log.dispose);
@@ -431,20 +435,20 @@ void main() {
       }
 
       final first = await load();
-      expect(first.isArchived('grace'), isTrue);
-      expect(first.isMarkedUnread('grace'), isTrue);
-      expect(first.isArchived('ada'), isFalse);
-      first.setArchived('grace', archived: false);
+      expect(first.isArchived(const ChatId('grace')), isTrue);
+      expect(first.isMarkedUnread(const ChatId('grace')), isTrue);
+      expect(first.isArchived(const ChatId('ada')), isFalse);
+      first.setArchived(const ChatId('grace'), archived: false);
       await pumpEventQueue();
       final second = await load();
-      expect(second.isArchived('grace'), isFalse);
+      expect(second.isArchived(const ChatId('grace')), isFalse);
     });
 
     test('a store kept from before the seed takes it, with the seeded '
         "chats' summaries in the log", () async {
       final store = FakeKeyValueStore();
       final (server, log) = await _logOver(store: store);
-      log.setMuted('ada', muted: true);
+      log.setMuted(const ChatId('ada'), muted: true);
       await pumpEventQueue();
       final before = log.pts;
       final seeded = await DemoUpdateLog.load(
@@ -452,11 +456,11 @@ void main() {
         chats: _directory,
         store: store,
         latency: Duration.zero,
-        seedArchived: const {'grace'},
+        seedArchived: const {ChatId('grace')},
         self: AccountSession$Fake.me,
       );
       addTearDown(seeded.dispose);
-      expect(seeded.isArchived('grace'), isTrue);
+      expect(seeded.isArchived(const ChatId('grace')), isTrue);
       final difference = await seeded.difference(
         SyncState(pts: before, date: DateTime.utc(2026)),
       );
@@ -479,11 +483,11 @@ void main() {
       final (_, log) = await _logOver();
       final updates = await updatesOf(log, () {
         log
-          ..addUnreadReaction('ada')
-          ..addUnreadReaction('ada')
-          ..readReactions('ada')
-          ..readReactions('ada')
-          ..addUnreadReaction('nobody');
+          ..addUnreadReaction(const ChatId('ada'))
+          ..addUnreadReaction(const ChatId('ada'))
+          ..readReactions(const ChatId('ada'))
+          ..readReactions(const ChatId('ada'))
+          ..addUnreadReaction(const ChatId('nobody'));
       });
       expect(
         [
@@ -493,7 +497,7 @@ void main() {
         ],
         [1, 2, 0],
       );
-      expect(log.unreadReactionsOf('ada'), 0);
+      expect(log.unreadReactionsOf(const ChatId('ada')), 0);
     });
 
     test('deleted for me: removed, out of the list until a new '
@@ -501,17 +505,17 @@ void main() {
       final (_, log) = await _logOver();
       final updates = await updatesOf(
         log,
-        () => log.deleteChat('ada', ChatDeletion.forMe),
+        () => log.deleteChat(const ChatId('ada'), ChatDeletion.forMe),
       );
       expect(updates.single, isA<SyncUpdate$ChatRemoved>());
-      expect(log.isGone('ada'), isTrue);
+      expect(log.isGone(const ChatId('ada')), isTrue);
       expect(await log.chatsById([const CachedChatId('ada')]), isEmpty);
       final page = await log.chats(limit: 10);
       expect([for (final c in page.chats) c.chat.value], ['grace']);
 
-      log.postPeer('ada', body: 'back');
+      log.postPeer(const ChatId('ada'), body: 'back');
       await pumpEventQueue();
-      expect(log.isGone('ada'), isFalse);
+      expect(log.isGone(const ChatId('ada')), isFalse);
       final back = (await log.chatsById([const CachedChatId('ada')])).single;
       expect(back.unreadCount, 1, reason: 'the cleared history is not counted');
     });
@@ -519,22 +523,22 @@ void main() {
     test('left: stays gone, a new message brings nothing', () async {
       final (_, log) = await _logOver();
       log
-        ..deleteChat('grace', ChatDeletion.leave)
-        ..postPeer('grace', body: 'still here?');
+        ..deleteChat(const ChatId('grace'), ChatDeletion.leave)
+        ..postPeer(const ChatId('grace'), body: 'still here?');
       await pumpEventQueue();
-      expect(log.isGone('grace'), isTrue);
+      expect(log.isGone(const ChatId('grace')), isTrue);
       expect(await log.chatsById([const CachedChatId('grace')]), isEmpty);
     });
 
     test('deleted for everyone: the server\'s messages go too', () async {
       final (server, log) = await _logOver();
-      log.postPeer('ada', body: 'one');
+      log.postPeer(const ChatId('ada'), body: 'one');
       await pumpEventQueue();
-      expect(server.history('ada'), isNotEmpty);
-      log.deleteChat('ada', ChatDeletion.forEveryone);
+      expect(server.history(const ChatId('ada')), isNotEmpty);
+      log.deleteChat(const ChatId('ada'), ChatDeletion.forEveryone);
       await pumpEventQueue();
-      expect(server.history('ada'), isEmpty);
-      expect(log.isGone('ada'), isTrue);
+      expect(server.history(const ChatId('ada')), isEmpty);
+      expect(log.isGone(const ChatId('ada')), isTrue);
     });
   });
 
@@ -579,9 +583,9 @@ void main() {
       log
         ..saveFilter(filter)
         ..saveFilter(filter)
-        ..pinInFilter(filter.id, 'ada', pinned: true)
-        ..pinInFilter(filter.id, 'grace', pinned: true)
-        ..reorderFilterPinned(filter.id, ['grace'])
+        ..pinInFilter(filter.id, const ChatId('ada'), pinned: true)
+        ..pinInFilter(filter.id, const ChatId('grace'), pinned: true)
+        ..reorderFilterPinned(filter.id, [const ChatId('grace')])
         // The ones a reorder does not name go first.
         ..reorderFilters([const ChatFilterId(2)]);
       await pumpEventQueue();
@@ -609,13 +613,13 @@ void main() {
       addTearDown(stop);
 
       log
-        ..setContact('ada', contact: true)
-        ..setContact('ada', contact: true);
+        ..setContact(const ChatId('ada'), contact: true)
+        ..setContact(const ChatId('ada'), contact: true);
       await pumpEventQueue();
       expect(heard, hasLength(1));
       expect((heard.single as SyncUpdate$ChatSummary).summary.contact, isTrue);
 
-      log.setContact('ada', contact: false);
+      log.setContact(const ChatId('ada'), contact: false);
       await pumpEventQueue();
       final [summary] = await log.chatsById([const CachedChatId('ada')]);
       expect(summary.contact, isFalse);

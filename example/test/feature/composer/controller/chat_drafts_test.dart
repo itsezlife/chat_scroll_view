@@ -6,6 +6,7 @@
 library;
 
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_link_preview.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/chat_draft_store.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
@@ -18,7 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../support/input_harness.dart';
 import '../../../support/test_dependencies.dart';
 
-const _chat = 'backend.1';
+const _chat = ChatId('backend.1');
 
 /// The draft debounce, with room to spare.
 const _debounce = Duration(seconds: 1);
@@ -253,7 +254,7 @@ void main() {
       await _leave(tester);
 
       final other = await InputRig.pump(tester, dependencies: _services);
-      await other.set.bindDrafts(_services.drafts, 'comments');
+      await other.set.bindDrafts(_services.drafts, const ChatId('comments'));
       await tester.pump();
 
       expect(other.set.composer.text.text, isEmpty);

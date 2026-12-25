@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart';
 
 /// Which local id shows each server message of a chat, kept across a
@@ -29,7 +30,7 @@ final class DemoLocalIdStore {
   /// The local id of each server message of [chatId], by server id, as
   /// last written; empty when none were, or when the value is of another
   /// version or does not decode.
-  Future<Map<int, int>> read(String chatId) async {
+  Future<Map<int, int>> read(ChatId chatId) async {
     final stored = await _store.read(namespace, _keyOf(chatId));
     if (stored == null || stored.version != version) return const {};
     try {
@@ -40,7 +41,7 @@ final class DemoLocalIdStore {
   }
 
   /// Keeps [localIds] (by server id) as [chatId]'s.
-  Future<void> write(String chatId, Map<int, int> localIds) => _store.write(
+  Future<void> write(ChatId chatId, Map<int, int> localIds) => _store.write(
     namespace,
     _keyOf(chatId),
     StoredValue(const DemoLocalIdsCodec().encode(localIds), version: version),
@@ -48,7 +49,7 @@ final class DemoLocalIdStore {
 
   // A chat id may hold any character; a store key only letters, digits,
   // `_`, `.` and `-`: the id's UTF-8 bytes in hex.
-  static String _keyOf(String chatId) => [
+  static String _keyOf(ChatId chatId) => [
     for (final byte in utf8.encode(chatId))
       byte.toRadixString(16).padLeft(2, '0'),
   ].join();

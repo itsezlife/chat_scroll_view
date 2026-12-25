@@ -14,11 +14,12 @@ import 'dart:ui' as ui;
 
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
@@ -44,7 +45,7 @@ final class _Library implements ContentFetcher {
 }
 
 void main() {
-  const chat = 'c1';
+  const chat = ChatId('c1');
 
   late DemoOutgoingMedia media;
   late AssetPipeline pipeline;

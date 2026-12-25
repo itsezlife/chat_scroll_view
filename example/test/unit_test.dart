@@ -59,6 +59,7 @@ import 'chat_perf/semantics_test.dart' as chat_perf_semantics_test;
 import 'chat_perf/table_test.dart' as chat_perf_table_test;
 import 'chat_perf/trace_counts_test.dart' as chat_perf_trace_counts_test;
 import 'common/config/app_config_test.dart' as app_config_test;
+import 'common/model/chat_id_test.dart' as chat_id_test;
 import 'common/model/chat_message_markdown_test.dart'
     as chat_message_markdown_test;
 import 'common/platform/cache_directory_test.dart' as cache_directory_test;
@@ -1024,6 +1025,7 @@ void main() {
     'feature/media_stack/data/capture_media_test.dart',
     capture_media_test.main,
   );
+  group('common/model/chat_id_test.dart', chat_id_test.main);
   group(
     'common/model/chat_message_markdown_test.dart',
     chat_message_markdown_test.main,

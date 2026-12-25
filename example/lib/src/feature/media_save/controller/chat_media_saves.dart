@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
 import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
@@ -78,7 +79,7 @@ final class ChatMediaSaves {
   static const Duration guardWindow = Duration(milliseconds: 600);
 
   /// The chat the events name.
-  final String chatId;
+  final ChatId chatId;
 
   /// The entries per kind on this platform.
   final ChatSaveEntries entries;

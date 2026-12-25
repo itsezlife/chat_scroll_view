@@ -7,7 +7,7 @@
 library;
 
 import 'package:chat_outbox/chat_outbox.dart'
-    show ChatId, OutboxNumbering$Local, OutboxNumbering$Server;
+    show OutboxNumbering$Local, OutboxNumbering$Server;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatDataSource;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_backend_fake.dart';
@@ -16,6 +16,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.d
 import 'package:chat_scroll_view_example/src/backend/supabase/account_session_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/self_user.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
@@ -126,7 +127,10 @@ void main() {
       await backend.session.signIn();
       expect(backend.link.value, isTrue);
       server.reachable = false;
-      await backend.commands.draft('backend.1', const RichText.plain('Hi'));
+      await backend.commands.draft(
+        const ChatId('backend.1'),
+        const RichText.plain('Hi'),
+      );
       expect(backend.link.value, isFalse);
     },
   );
@@ -172,8 +176,8 @@ void main() {
       'over Supabase', () async {
     final fake = await start(const AppConfig());
     final server = (fake.backend as AccountBackend$Fake).server
-      ..open('ada', nextId: 5);
-    final posted = server.postPeer('ada', body: 'Hello');
+      ..open(const ChatId('ada'), nextId: 5);
+    final posted = server.postPeer(const ChatId('ada'), body: 'Hello');
     final numbering = fake.backend.messages.numbering as OutboxNumbering$Local;
     final [stored] = await numbering.history.messagesOf(const ChatId('ada'));
     expect(stored.serverId, posted.id);
@@ -194,9 +198,9 @@ void main() {
       () async {
         final backend =
             (await start(const AppConfig())).backend as AccountBackend$Fake;
-        backend.server.open('ada', nextId: 5);
+        backend.server.open(const ChatId('ada'), nextId: 5);
         for (final body in ['One', 'Two', 'Three']) {
-          backend.server.postPeer('ada', body: body);
+          backend.server.postPeer(const ChatId('ada'), body: body);
         }
         const ada = CachedChatId('ada');
         expect(await backend.history.newestId(ada), 7);
@@ -249,7 +253,7 @@ void main() {
   group('the source of an open chat:', () {
     Future<ChatDataSource> Function()? loaderOf(
       AccountBackend backend, [
-      String? chat,
+      ChatId? chat,
     ]) => backend.chats.loaderOf(chat ?? backend.chats.start);
 
     test('in process, the messages the build names', () async {
@@ -264,7 +268,11 @@ void main() {
           messages == BundledMessages.comments ? isNull : isNotNull,
           reason: '$messages',
         );
-        expect(loaderOf(backend, 'ada'), isNotNull, reason: '$messages');
+        expect(
+          loaderOf(backend, const ChatId('ada')),
+          isNotNull,
+          reason: '$messages',
+        );
         // Messages generated at each open are no conversation to come back
         // to.
         expect(

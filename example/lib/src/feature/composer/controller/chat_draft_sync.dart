@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:developer' as dev;
 
 import 'package:chat_composer/chat_composer.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_link_preview.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/chat_draft_store.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
@@ -50,7 +51,7 @@ final class ChatDraftSync {
   final ChatDraftStore store;
 
   /// The chat the record belongs to.
-  final String chatId;
+  final ChatId chatId;
 
   /// The composer whose text is the draft.
   final ComposerController composer;

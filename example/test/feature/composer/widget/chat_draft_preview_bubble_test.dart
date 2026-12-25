@@ -10,6 +10,7 @@ library;
 
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatMarkdownBody;
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_draft_options.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_draft_preview_bubble.dart';
@@ -49,7 +50,7 @@ void main() {
     emoji = ValueNotifier(const LargeEmojiPolicy(enabled: true));
     state = MessageMediaState();
     final media = ChatMediaHost(
-      chatId: 'chat-1',
+      chatId: const ChatId('chat-1'),
       resolver: FakeLinkPreviewResolver(),
       policy: const MessageMediaPolicy.android(),
     );
@@ -101,7 +102,7 @@ void main() {
                   preview: preview,
                   bodies: bodies,
                   sender: 'Hixie',
-                  chatId: 'chat-1',
+                  chatId: const ChatId('chat-1'),
                 ),
               ),
             ),

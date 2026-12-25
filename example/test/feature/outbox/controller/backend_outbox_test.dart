@@ -1,9 +1,10 @@
 import 'dart:io';
 
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
@@ -20,7 +21,7 @@ import 'package:mpx_transfer/testing.dart';
 /// when the network is back, in the order the user sent; only its refusal
 /// fails a message.
 void main() {
-  const chat = 'backend-1';
+  const chat = ChatId('backend-1');
   const newest = 5;
 
   late Directory directory;
@@ -65,9 +66,8 @@ void main() {
     return bound;
   }
 
-  OutgoingStatus statusOf(OutgoingMessage message) => demo.outbox
-      .byClientMessageId(const ChatId(chat), message.clientMessageId)!
-      .status;
+  OutgoingStatus statusOf(OutgoingMessage message) =>
+      demo.outbox.byClientMessageId(chat, message.clientMessageId)!.status;
 
   Future<void> until(bool Function() done, String what) async {
     for (var i = 0; i < 300; i++) {

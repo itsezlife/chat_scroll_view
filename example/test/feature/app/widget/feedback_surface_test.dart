@@ -27,6 +27,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_surface_bulletins.dart';
@@ -89,7 +90,7 @@ void main() {
     rights = ChatCapabilitiesHost.forRights(
       DemoChatRights.banned,
       messageLength: AppConfig.defaultMessageLengthMax,
-      chatId: 'chat-1',
+      chatId: const ChatId('chat-1'),
       bulletins: surfaces,
       hintBulletins: true,
     );

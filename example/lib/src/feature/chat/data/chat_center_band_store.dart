@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/storage/chat_records.dart';
 import 'package:content_model/content_model.dart';
 
@@ -24,7 +25,7 @@ final class ChatCenterBandStore {
   ///
   /// Throws an [ArgumentError] for a [chatId] outside the key-value name
   /// alphabet.
-  Future<ChatCenterBand?> read(String chatId) async {
+  Future<ChatCenterBand?> read(ChatId chatId) async {
     final stored = await _records.read(chatId);
     if (stored == null || stored.version != version) return null;
     try {
@@ -39,7 +40,7 @@ final class ChatCenterBandStore {
   ///
   /// [read] sees the write as soon as this is called; the returned future
   /// completes when it reaches the platform store.
-  Future<void> write(String chatId, ChatCenterBand? centerBand) =>
+  Future<void> write(ChatId chatId, ChatCenterBand? centerBand) =>
       _records.write(chatId, switch (centerBand) {
         final band? => StoredValue(
           const ChatCenterBandCodec().encode(band),

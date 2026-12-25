@@ -1,9 +1,10 @@
 import 'dart:ui' show AppLifecycleState;
 
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:flutter/foundation.dart';
@@ -22,7 +23,7 @@ import 'package:mpx_transfer/testing.dart';
 /// | the network is cut | held while the send waits for the network | stored once, sent again when the network is back |
 /// | the user cancels the send | held until the answer | its row leaves at once; the copy the server stores is deleted, and never shows |
 void main() {
-  const chat = 'c1';
+  const chat = ChatId('c1');
   const hold = Duration(milliseconds: 300);
 
   late UploadsHarness harness;
@@ -97,9 +98,7 @@ void main() {
         '${message.clientMessageId}',
       );
       expect(
-        demo.outbox
-            .byClientMessageId(const ChatId(chat), message.clientMessageId)
-            ?.status,
+        demo.outbox.byClientMessageId(chat, message.clientMessageId)?.status,
         const OutgoingStatus.sent(),
       );
       expect(envelope.isStarted, isFalse);
@@ -120,9 +119,7 @@ void main() {
 
     expect(server.history(chat), hasLength(1), reason: 'stored, unheard');
     expect(
-      demo.outbox
-          .byClientMessageId(const ChatId(chat), message.clientMessageId)
-          ?.status,
+      demo.outbox.byClientMessageId(chat, message.clientMessageId)?.status,
       isNot(const OutgoingStatus.sent()),
     );
     expect(envelope.isStarted, isTrue);
@@ -133,9 +130,7 @@ void main() {
 
     expect(server.history(chat), hasLength(1));
     expect(
-      demo.outbox
-          .byClientMessageId(const ChatId(chat), message.clientMessageId)
-          ?.status,
+      demo.outbox.byClientMessageId(chat, message.clientMessageId)?.status,
       const OutgoingStatus.sent(),
     );
     expect(envelope.isStarted, isFalse);
@@ -156,10 +151,7 @@ void main() {
     await pumpEventQueue();
     expect(rowsReading('held'), isEmpty);
     expect(
-      demo.outbox.byClientMessageId(
-        const ChatId(chat),
-        message.clientMessageId,
-      ),
+      demo.outbox.byClientMessageId(chat, message.clientMessageId),
       isNull,
     );
 

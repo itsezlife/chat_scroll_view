@@ -39,6 +39,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         SyncChatListDataSource;
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
@@ -280,16 +281,16 @@ class ChatListScreen extends StatelessWidget {
 
   /// The status of an unsent message the outbox holds for a chat (by its
   /// id), for the mark of the chat's own top message; null for none.
-  final OutgoingStatus? Function(String chatId)? unsentStatusOf;
+  final OutgoingStatus? Function(ChatId chatId)? unsentStatusOf;
 
   /// The newest message of each chat still on its way or failed (by chat
   /// id), shown as the chat's top message until the server has it; null
   /// for none.
-  final Map<String, ChatTopMessage> Function()? unsentTops;
+  final Map<ChatId, ChatTopMessage> Function()? unsentTops;
 
   /// Whether the last message of a chat (by its id) that stopped being
   /// unsent was sent (false: cancelled).
-  final bool Function(String chatId)? unsentWasSent;
+  final bool Function(ChatId chatId)? unsentWasSent;
 
   /// Notifies when [unsentStatusOf] or [unsentTops] may answer otherwise.
   final Listenable? unsentChanges;
@@ -335,68 +336,68 @@ class ChatListScreen extends StatelessWidget {
   /// Whether [chat] is the user's own saved chat: the demo's entry of that
   /// kind. The app tells every surface once ([ChatIdentityScope]).
   static bool isSavedChat(CachedChatId chat) => demoEntries.any(
-    (entry) => entry.kind == ChatKind.savedMessages && entry.id == chat.value,
+    (entry) => entry.kind == ChatKind.savedMessages && entry.id == chat,
   );
 
   /// The rows the demo shows.
   static const List<ChatListEntry> demoEntries = [
     ChatListEntry(
-      id: 'design-review',
+      id: ChatId('design-review'),
       title: 'Design review',
       preview: 'The wallpaper moves on send now',
       time: '14:02',
     ),
     ChatListEntry(
-      id: 'ada',
+      id: ChatId('ada'),
       title: 'Ada',
       preview: 'Sent a sticker',
       time: '13:47',
       kind: ChatKind.privateChat,
     ),
     ChatListEntry(
-      id: 'saved',
+      id: ChatId('saved'),
       title: 'Saved Messages',
       preview: 'Notes to self',
       time: '13:31',
       kind: ChatKind.savedMessages,
     ),
     ChatListEntry(
-      id: 'moderated',
+      id: ChatId('moderated'),
       title: 'Moderated group',
       preview: 'Photos and stickers are off for you',
       time: '13:20',
       rights: DemoChatRights.banned,
     ),
     ChatListEntry(
-      id: 'slow-lane',
+      id: ChatId('slow-lane'),
       title: 'Slow lane',
       preview: 'One message every 30 seconds',
       time: '12:41',
       rights: DemoChatRights.slowMode,
     ),
     ChatListEntry(
-      id: 'release-train',
+      id: ChatId('release-train'),
       title: 'Release train',
       preview: 'Profile build is up on the device',
       time: '12:10',
       kind: ChatKind.channel,
     ),
     ChatListEntry(
-      id: 'grace',
+      id: ChatId('grace'),
       title: 'Grace',
       preview: 'See you tomorrow',
       time: 'Yesterday',
       kind: ChatKind.privateChat,
     ),
     ChatListEntry(
-      id: 'perf-notes',
+      id: ChatId('perf-notes'),
       title: 'Perf notes',
       preview: 'p99 raster under budget on open',
       time: 'Mon',
       kind: ChatKind.channel,
     ),
     ChatListEntry(
-      id: 'helper-bot',
+      id: ChatId('helper-bot'),
       title: 'Helper Bot',
       preview: 'Send /help to see what I can do',
       time: 'Sun',
@@ -406,29 +407,29 @@ class ChatListScreen extends StatelessWidget {
 
   /// The demo chats whose other user is a contact (the saved chat counts
   /// as one), for the chat filters' kinds.
-  static const Set<String> demoContacts = {'ada', 'saved'};
+  static const Set<ChatId> demoContacts = {ChatId('ada'), ChatId('saved')};
 
   /// The demo chats whose other user is a bot.
-  static const Set<String> demoBots = {'helper-bot'};
+  static const Set<ChatId> demoBots = {ChatId('helper-bot')};
 
   /// The demo's chats that start in the archive (with account sync), older
   /// than [demoEntries]; [archivedUnreadDemoEntry] starts marked unread.
   static const List<ChatListEntry> archivedDemoEntries = [
     ChatListEntry(
-      id: 'weekly-digest',
+      id: ChatId('weekly-digest'),
       title: 'Weekly digest',
       preview: 'Issue 42: scroll physics, from fling to settle',
       time: 'Sun',
       kind: ChatKind.channel,
     ),
     ChatListEntry(
-      id: 'old-project',
+      id: ChatId('old-project'),
       title: 'Old project',
       preview: 'Wrapping up, thanks everyone',
       time: 'Sat',
     ),
     ChatListEntry(
-      id: 'linus',
+      id: ChatId('linus'),
       title: 'Linus',
       preview: 'Talk next week',
       time: 'Fri',
@@ -437,7 +438,7 @@ class ChatListScreen extends StatelessWidget {
   ];
 
   /// The id of the archived demo chat that starts unread.
-  static const String archivedUnreadDemoEntry = 'weekly-digest';
+  static const ChatId archivedUnreadDemoEntry = ChatId('weekly-digest');
 
   // The list's own notices (a delete's Undo, a mute) over the list. Their
   // surface is above the page's state, so the state reaches it from its own
@@ -583,9 +584,7 @@ class _ChatListPageState extends State<_ChatListPage>
     );
     final entry = switch (summary) {
       final summary? => _entryOf(summary),
-      null => _screen.entries.firstWhereOrNull(
-        (entry) => entry.id == chat.value,
-      ),
+      null => _screen.entries.firstWhereOrNull((entry) => entry.id == chat),
     };
     if (entry == null) return;
     if (summary != null) _commands?.clearUnreadMark(summary.chat);
@@ -631,7 +630,7 @@ class _ChatListPageState extends State<_ChatListPage>
   }
 
   /// The chats whose message on its way shows as their top message.
-  final Set<String> _outgoing = {};
+  final Set<ChatId> _outgoing = {};
 
   // Each chat's newest message on its way shown in its row's top message's
   // place; one that left is settled (sent: until the server's copy shows)
@@ -639,13 +638,13 @@ class _ChatListPageState extends State<_ChatListPage>
   void _syncOutgoing() {
     final tops = _screen.unsentTops?.call() ?? const {};
     for (final MapEntry(key: chat, value: top) in tops.entries) {
-      _local.putOutgoing(CachedChatId(chat), top);
+      _local.putOutgoing(chat, top);
     }
     for (final chat in _outgoing.difference(tops.keys.toSet())) {
       if (_screen.unsentWasSent?.call(chat) ?? false) {
-        _local.settleOutgoing(CachedChatId(chat));
+        _local.settleOutgoing(chat);
       } else {
-        _local.withdrawOutgoing(CachedChatId(chat));
+        _local.withdrawOutgoing(chat);
       }
     }
     _outgoing
@@ -940,7 +939,7 @@ class _ChatListPageState extends State<_ChatListPage>
       [
         ..._screen.entries,
         ..._screen.archivedEntries,
-      ].firstWhereOrNull((entry) => entry.id == summary.chat.value) ??
+      ].firstWhereOrNull((entry) => entry.id == summary.chat) ??
       ChatListEntry.ofSummary(summary);
 
   EdgeInsets _padding(BuildContext context, {bool tabs = false}) =>
@@ -1021,7 +1020,9 @@ class _ChatListPageState extends State<_ChatListPage>
       null => null,
     },
     deliveryOf: switch (_screen.unsentStatusOf) {
-      final unsentOf? => (summary) => switch (unsentOf(summary.chat.value)) {
+      final unsentOf? => (summary) => switch (unsentOf(
+        ChatId.ofAccount(summary.chat),
+      )) {
         OutgoingStatus$Failed() => ChatDeliveryMark.failed,
         null => null,
         _ => ChatDeliveryMark.sending,

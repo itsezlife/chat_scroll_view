@@ -3,11 +3,12 @@ import 'dart:io';
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
 import 'package:attach_sheet/attach_sheet.dart';
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
 import 'package:content_model/content_model.dart';
@@ -24,7 +25,7 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 /// outbox, and the real transfer engine uploading to the in-process
 /// transport.
 void main() {
-  const chat = 'c1';
+  const chat = ChatId('c1');
 
   late Directory directory;
   late FakeMediaLibrary library;
@@ -84,9 +85,7 @@ void main() {
 
   Future<OutgoingStatus> settled(ClientMessageId id) async {
     for (var i = 0; i < 200; i++) {
-      final status = demo.outbox
-          .byClientMessageId(const ChatId(chat), id)!
-          .status;
+      final status = demo.outbox.byClientMessageId(chat, id)!.status;
       if (status case OutgoingStatus$Sent() || OutgoingStatus$Failed()) {
         return status;
       }

@@ -21,7 +21,7 @@ void main() {
 
   late FakeNotificationSink sink;
   late Dependencies dependencies;
-  final ada = CachedChatId(ChatListScreen.demoEntries[1].id);
+  final ada = ChatListScreen.demoEntries[1].id;
 
   PlatformNotifications fake({
     required NoticeStrings strings,
@@ -55,7 +55,7 @@ void main() {
     await start(tester);
     final log = dependencies.accountSync!.log!;
 
-    log.postPeer(ada.value, body: 'Are you there?');
+    log.postPeer(ada, body: 'Are you there?');
     await settle(tester);
 
     final post = sink.posts.single;
@@ -63,7 +63,7 @@ void main() {
     expect(post.alert, const NoticeAlert.system());
     final id = post.chat.newest.messageId;
 
-    dependencies.outbox.server.markReadByUser(ada.value, id);
+    dependencies.outbox.server.markReadByUser(ada, id);
     await settle(tester);
 
     expect(sink.removals, [ada]);
@@ -72,15 +72,14 @@ void main() {
 
   testWidgets('a muted chat stays quiet, its mention notifies', (tester) async {
     await start(tester);
-    final log = dependencies.accountSync!.log!
-      ..setMuted(ada.value, muted: true);
+    final log = dependencies.accountSync!.log!..setMuted(ada, muted: true);
     await settle(tester);
 
-    log.postPeer(ada.value, body: 'Quiet');
+    log.postPeer(ada, body: 'Quiet');
     await settle(tester);
     expect(sink.posts, isEmpty);
 
-    log.postPeer(ada.value, body: '@you', mention: true);
+    log.postPeer(ada, body: '@you', mention: true);
     await settle(tester);
     expect(sink.posts.single.chat.newest.mention, isTrue);
   });
@@ -91,7 +90,7 @@ void main() {
     notifications.notifications.foregroundChanged(foreground: true);
     notifications.visibleChat.shown(ada);
 
-    dependencies.accountSync!.log!.postPeer(ada.value, body: 'Seen');
+    dependencies.accountSync!.log!.postPeer(ada, body: 'Seen');
     await settle(tester);
 
     expect(sink.posts, isEmpty);
@@ -115,7 +114,7 @@ void main() {
       reason: 'the demo server keeps it and logs it',
     );
 
-    dependencies.accountSync!.log!.postPeer(ada.value, body: 'Off');
+    dependencies.accountSync!.log!.postPeer(ada, body: 'Off');
     await settle(tester);
     expect(sink.posts, isEmpty);
   });

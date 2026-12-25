@@ -9,6 +9,7 @@
 /// the end and the inner focus is set.
 library;
 
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/chat_draft_store.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:content_model/testing.dart';
@@ -165,9 +166,10 @@ void main() {
       'keyboard',
       (tester) async {
         final storage = FakeKeyValueStore();
-        await ChatDraftStore(
-          storage,
-        ).write('chat', const ChatDraft(markdown: 'hello', editing: 7));
+        await ChatDraftStore(storage).write(
+          const ChatId('chat'),
+          const ChatDraft(markdown: 'hello', editing: 7),
+        );
         final dependencies = (await tester.runAsync(
           () => createTestDependencies(storage: storage),
         ))!;
@@ -180,7 +182,7 @@ void main() {
         rig.set.composer.unfocus();
         await tester.pump();
 
-        await rig.set.bindDrafts(dependencies.drafts, 'chat');
+        await rig.set.bindDrafts(dependencies.drafts, const ChatId('chat'));
         await _settle(tester, rig);
 
         expect(rig.set.editing.value?.id, 7);
@@ -236,9 +238,10 @@ void main() {
       'a draft that restores into edit mode does not take focus',
       (tester) async {
         final storage = FakeKeyValueStore();
-        await ChatDraftStore(
-          storage,
-        ).write('chat', const ChatDraft(markdown: 'hello', editing: 7));
+        await ChatDraftStore(storage).write(
+          const ChatId('chat'),
+          const ChatDraft(markdown: 'hello', editing: 7),
+        );
         final dependencies = (await tester.runAsync(
           () => createTestDependencies(storage: storage),
         ))!;
@@ -251,7 +254,7 @@ void main() {
         rig.set.composer.unfocus();
         await tester.pump();
 
-        await rig.set.bindDrafts(dependencies.drafts, 'chat');
+        await rig.set.bindDrafts(dependencies.drafts, const ChatId('chat'));
         await _settle(tester, rig);
 
         expect(rig.set.editing.value?.id, 7);

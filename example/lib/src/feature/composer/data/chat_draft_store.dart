@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:chat_composer/chat_composer.dart'
     show LinkPreviewDismissalState;
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/storage/chat_records.dart';
 import 'package:content_model/content_model.dart';
 import 'package:meta/meta.dart';
@@ -89,7 +90,7 @@ final class ChatLinkPreviewDraft {
 }
 
 /// Hears a chat's draft as it is written: null when it was removed.
-typedef ChatDraftListener = void Function(String chatId, ChatDraft? draft);
+typedef ChatDraftListener = void Function(ChatId chatId, ChatDraft? draft);
 
 /// Drafts of the chats, one [ChatDraft] per chat id, kept on the device
 /// across launches ([ChatRecords]).
@@ -131,7 +132,7 @@ final class ChatDraftStore {
   ///
   /// Throws an [ArgumentError] for a [chatId] outside the key-value name
   /// alphabet.
-  Future<ChatDraft?> read(String chatId) async {
+  Future<ChatDraft?> read(ChatId chatId) async {
     final stored = await _records.read(chatId);
     try {
       return switch (stored) {
@@ -159,7 +160,7 @@ final class ChatDraftStore {
   /// [read] sees the write as soon as this is called, and the write
   /// listeners hear it; the returned future completes when it reaches the
   /// platform store.
-  Future<void> write(String chatId, ChatDraft? draft) {
+  Future<void> write(ChatId chatId, ChatDraft? draft) {
     final written = _records.write(chatId, switch (draft) {
       final draft? => StoredValue(
         const ChatDraftCodec().encode(draft),

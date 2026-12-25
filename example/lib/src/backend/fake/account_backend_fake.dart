@@ -10,6 +10,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart'
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart'
     show BundledMessages;
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/push_devices.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -18,9 +19,9 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 /// marks go in once per store ([DemoUpdateLog.load]).
 typedef FakeAccountSeed = ({
   List<DemoSyncChat> chats,
-  Map<String, ChatDraft> drafts,
-  Set<String> archived,
-  Set<String> unread,
+  Map<ChatId, ChatDraft> drafts,
+  Set<ChatId> archived,
+  Set<ChatId> unread,
 });
 
 /// The account on the in-process server: its chats, update log, presence and

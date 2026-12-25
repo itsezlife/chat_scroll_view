@@ -18,6 +18,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart'
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_backend_supabase.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/common/platform/database.dart';
 import 'package:chat_scroll_view_example/src/common/storage/database.dart';
@@ -731,7 +732,7 @@ _dependencySteps = <String, _InitializationStep>{
     // The composer's draft of a bundled chat is the account's draft of it:
     // the row shows it, dates the chat by it, and a send clears it. A
     // backend's chat keeps its draft on the device alone so far.
-    void onDraft(String chatId, draft_store.ChatDraft? draft) {
+    void onDraft(ChatId chatId, draft_store.ChatDraft? draft) {
       if (!context.bundledChats.contains(chatId)) return;
       unawaited(
         backend.commands.draft(chatId, switch (draft) {
@@ -863,11 +864,12 @@ _dependencySteps = <String, _InitializationStep>{
         engine: sync.engine,
         chats: () => sync.chatList.value,
         opens: dependencies.chatOpens,
-        reply: (chat, text) => outbox.chat(chat.value).sendText(text),
+        reply: (chat, text) =>
+            outbox.chat(ChatId.ofAccount(chat)).sendText(text),
         // The list shows the read at once (its counter drops before the
         // server answers), as a read in the open chat does.
         read: (chat, upTo) {
-          outbox.chat(chat.value).markRead(upTo);
+          outbox.chat(ChatId.ofAccount(chat)).markRead(upTo);
           sync.localChanges.put(chat, ChatListLocalChange.readUpTo(upTo));
         },
       ),
@@ -1163,7 +1165,7 @@ Future<FakeAccountSeed> _bundledAccount(
   final user = AccountSession$Fake.me.name;
   final now = DateTime.now().toUtc();
   final chats = <DemoSyncChat>[];
-  final drafts = <String, summary.ChatDraft>{};
+  final drafts = <ChatId, summary.ChatDraft>{};
   // The archived ones after the others, older: the archive starts with
   // them (the demo's seed), one unread.
   final entries = [

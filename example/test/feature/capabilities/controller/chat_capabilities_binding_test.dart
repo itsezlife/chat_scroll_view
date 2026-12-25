@@ -11,6 +11,7 @@ import 'package:bulletins/bulletins.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
@@ -143,7 +144,7 @@ void main() {
       final made = ChatCapabilitiesHost.forRights(
         rights,
         messageLength: AppConfig.defaultMessageLengthMax,
-        chatId: 'chat-7',
+        chatId: const ChatId('chat-7'),
         bulletins: BulletinSurfaces()..register(bulletins),
         strings: _strings,
         hintBulletins: hint,

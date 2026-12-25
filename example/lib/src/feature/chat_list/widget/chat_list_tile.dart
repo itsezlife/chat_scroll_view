@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatAvatar;
 import 'package:content_model/content_model.dart' as model show ChatKind;
@@ -101,7 +102,7 @@ final class ChatListEntry {
   /// The entry of a chat the server listed that the demo has none of (a
   /// backend's chat): its id, title and kind from [summary].
   factory ChatListEntry.ofSummary(ChatSummary summary) => ChatListEntry(
-    id: summary.chat.value,
+    id: ChatId.ofAccount(summary.chat),
     title: summary.title,
     preview: '',
     time: '',
@@ -113,7 +114,7 @@ final class ChatListEntry {
   );
 
   /// The chat's id, on its diagnostics events.
-  final String id;
+  final ChatId id;
 
   /// The chat's name.
   final String title;

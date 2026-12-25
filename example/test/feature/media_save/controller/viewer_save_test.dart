@@ -15,6 +15,7 @@ import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_capabilities/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_protection.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_media_saves.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_wiring.dart';
@@ -68,7 +69,7 @@ void main() {
     final selection = ChatSelectionController(chatId: 'chat-1');
     addTearDown(selection.dispose);
     final protection = ChatProtectionHost(
-      chatId: 'chat-1',
+      chatId: const ChatId('chat-1'),
       capabilities: capabilities,
       feedback: feedback,
       selection: selection,
@@ -78,7 +79,7 @@ void main() {
     addTearDown(protection.dispose);
     final saves = ChatMediaSaves(
       saver: saver,
-      chatId: 'chat-1',
+      chatId: const ChatId('chat-1'),
       entries: entries,
       mediaOf: (id) => id == 1 ? [photo, video] : const [],
       allowedOf: (id, item) => MediaItemAction.allowedItemActions(

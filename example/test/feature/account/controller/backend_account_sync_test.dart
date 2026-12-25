@@ -10,12 +10,13 @@
 /// the app's visibility through the test binding's lifecycle.
 library;
 
-import 'package:chat_outbox/chat_outbox.dart' show ChatAction, ChatId;
+import 'package:chat_outbox/chat_outbox.dart' show ChatAction;
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/sync_source_supabase.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/account_cache_owner.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
@@ -26,7 +27,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/fake_backend_server.dart';
 
-const _demo = CachedChatId('backend.1');
+const _demo = ChatId('backend.1');
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -71,10 +72,7 @@ void main() {
       'back on the row', () async {
     demo
       ..commands = AccountCommands$Supabase(server)
-      ..actions.put(
-        ChatId(_demo.value),
-        const ChatAction.pinChat(pinned: true),
-      );
+      ..actions.put(_demo, const ChatAction.pinChat(pinned: true));
     await _settle();
     expect(summaryOf(_demo)?.pinnedRank, 0);
   });

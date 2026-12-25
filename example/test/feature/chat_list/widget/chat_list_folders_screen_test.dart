@@ -11,6 +11,7 @@ library;
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatListPages, ChatListScope;
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_folders_page.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
@@ -244,7 +245,7 @@ void main() {
       'and added back', (tester) async {
     await pumpList(tester);
     final log = dependencies.accountSync!.log!;
-    expect(log.isContact('ada'), isTrue);
+    expect(log.isContact(const ChatId('ada')), isTrue);
     await tester.tap(find.byKey(ChatListScreen.settingsKey));
     await _settle(tester);
     await openSettingsRow(tester, SettingsPage.contactsKey);
@@ -261,7 +262,7 @@ void main() {
     await tester.tap(find.text('Remove').last);
     await _settle(tester);
     await letServerAnswer(tester);
-    expect(log.isContact('ada'), isFalse);
+    expect(log.isContact(const ChatId('ada')), isFalse);
 
     await tester.tap(find.byKey(ContactsPage.addKey));
     await _settle(tester);
@@ -280,7 +281,7 @@ void main() {
     );
     await _settle(tester);
     await letServerAnswer(tester);
-    expect(log.isContact('ada'), isTrue);
+    expect(log.isContact(const ChatId('ada')), isTrue);
   });
 }
 

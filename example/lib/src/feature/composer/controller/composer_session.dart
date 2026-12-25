@@ -13,6 +13,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatSelectionController,
         RemoveBatchMutation;
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_panel_availability.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_viewport_insets.dart';
@@ -187,7 +188,7 @@ final class ChatInputSet {
     listen.ValueListenable<ChatCapabilities>? capabilities,
     CapabilityFeedback capabilityFeedback = CapabilityFeedback.none,
     CapabilityFeedback? panelFeedback,
-    String? chatId,
+    ChatId? chatId,
     ComposerPanelActionResolver? accessAction,
     LinkPreviewResolver linkPreviewResolver =
         const AddressLinkPreviewResolver(),
@@ -422,7 +423,7 @@ final class ChatInputSet {
     required this.presentation,
     required PanelPlaybackHold playbackHold,
     required this.insets,
-    required String? chatId,
+    required ChatId? chatId,
     required LinkPreviewResolver linkPreviewResolver,
     required LinkPreviewDismissalPolicy linkPreviewDismissal,
     required this.onLinkPreviewOpen,
@@ -820,7 +821,7 @@ final class ChatInputSet {
   /// mode for the same message. From here on every change is saved after a
   /// pause (see [ChatDraftSync]), a send clears the record, and [dispose]
   /// saves what is pending. Call it once, when the chat is known.
-  Future<void> bindDrafts(ChatDraftStore store, String chatId) async {
+  Future<void> bindDrafts(ChatDraftStore store, ChatId chatId) async {
     if (_disposed || _bindingDrafts) return;
     _bindingDrafts = true;
     ChatDraft? stored;

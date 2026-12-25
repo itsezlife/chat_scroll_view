@@ -1,5 +1,6 @@
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_draft_options.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/chat_outgoing_message.dart';
@@ -57,7 +58,7 @@ class ChatDraftPreviewBubble extends StatefulWidget {
   final String sender;
 
   /// The chat the events name.
-  final String? chatId;
+  final ChatId? chatId;
 
   final bool? _showsWallpaper;
 

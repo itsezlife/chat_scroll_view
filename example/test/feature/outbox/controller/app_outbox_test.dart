@@ -4,11 +4,12 @@ import 'dart:typed_data';
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_view.dart';
@@ -25,7 +26,7 @@ import 'package:mpx_core/testing.dart' show FakeFetcher;
 import 'package:mpx_transfer/mpx_transfer.dart';
 
 void main() {
-  const chat = 'c1';
+  const chat = ChatId('c1');
   const history = 20;
 
   late FakeOutboxTransfers transfers;
@@ -58,7 +59,7 @@ void main() {
 
   OutgoingStatus statusOf(DemoOutboxChat bound, String clientMessageId) => demo
       .outbox
-      .byClientMessageId(const ChatId(chat), ClientMessageId(clientMessageId))!
+      .byClientMessageId(chat, ClientMessageId(clientMessageId))!
       .status;
 
   String bodyAtOf(GeneratedChatDataSource of, int id) =>
@@ -163,10 +164,7 @@ void main() {
       statusOf(bound, message.clientMessageId),
       const OutgoingStatus.uploading(),
     );
-    final row = demo.outbox.byClientMessageId(
-      const ChatId(chat),
-      message.clientMessageId,
-    )!;
+    final row = demo.outbox.byClientMessageId(chat, message.clientMessageId)!;
     expect(row.position, history + 1);
     expect(source.getMessage(history)!.sender, DemoChatServer.peerName);
     expect(bodyAt(history + 1), contains('photo'));
@@ -303,10 +301,7 @@ void main() {
       expect(source.pendingRemovalIds, {history});
       expect(bodyAt(history + 1), contains('next'));
       expect(
-        demo.outbox.byClientMessageId(
-          const ChatId(chat),
-          failed.clientMessageId,
-        ),
+        demo.outbox.byClientMessageId(chat, failed.clientMessageId),
         isNull,
       );
     });
@@ -342,7 +337,7 @@ void main() {
 
       expect(
         restarted.outbox
-            .byClientMessageId(const ChatId(chat), failed.clientMessageId)
+            .byClientMessageId(chat, failed.clientMessageId)
             ?.position,
         history,
       );
@@ -383,7 +378,7 @@ void main() {
       final otherSource = GeneratedChatDataSource(messageCount: history);
       addTearDown(otherSource.dispose);
       await demo
-          .chat('other')
+          .chat(const ChatId('other'))
           .attach(
             otherSource,
             onDenied: (action, _) => deniedThere.add(action),
@@ -418,7 +413,7 @@ void main() {
     await openChat();
 
     final restored = demo.outbox.byClientMessageId(
-      const ChatId(chat),
+      chat,
       message.clientMessageId,
     )!;
     expect(restored.position, history);
@@ -431,7 +426,7 @@ void main() {
       'in the tail, which Delete takes away', () async {
     transfers.seed(
       PublishRequest(
-        tag: ChatOutbox.tagOf(const ChatId(chat), const ClientMessageId('old')),
+        tag: ChatOutbox.tagOf(chat, const ClientMessageId('old')),
         items: const [],
         payload: Uint8List.fromList([1, 2, 3]),
         publisher: ChatOutbox.publisherId,
@@ -444,7 +439,7 @@ void main() {
     await openChat();
 
     final restored = demo.outbox.byClientMessageId(
-      const ChatId(chat),
+      chat,
       const ClientMessageId('old'),
     )!;
     expect(
@@ -453,7 +448,7 @@ void main() {
     );
     expect(source.identityOf!(source.getMessage(restored.position)!), 'old');
 
-    demo.outbox.delete(const ChatId(chat), const ClientMessageId('old'));
+    demo.outbox.delete(chat, const ClientMessageId('old'));
     expect(source.getMessage(restored.position), isNull);
   });
 

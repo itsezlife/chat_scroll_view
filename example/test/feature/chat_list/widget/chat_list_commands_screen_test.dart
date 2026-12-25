@@ -7,10 +7,11 @@
 /// list screen it opens on, and the demo server's update log behind it.
 library;
 
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatListLocalSlot, ChatListWrite;
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_action_log.dart';
@@ -264,7 +265,7 @@ void main() {
         'clock, until the server\'s copy takes its place', (tester) async {
       await pumpList(tester);
       final chat = ChatListScreen.demoEntries[1].id;
-      final tops = ValueNotifier<Map<String, ChatTopMessage>>({});
+      final tops = ValueNotifier<Map<ChatId, ChatTopMessage>>({});
       addTearDown(tops.dispose);
       final sent = <String>{};
       await tester.pumpWidget(

@@ -13,6 +13,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.d
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/presence_source_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_presence.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
@@ -27,8 +28,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _peer = UserId(DemoSyncChat.firstPeer);
-const _direct = CachedChatId('ada');
-const _group = CachedChatId('design');
+const _direct = ChatId('ada');
+const _group = ChatId('design');
 
 UserChatMessage _newest(String body) => UserChatMessage(
   id: 9,
@@ -52,7 +53,7 @@ final class _Rig {
       server: server,
       chats: [
         DemoSyncChat(
-          id: _direct.value,
+          id: _direct,
           title: 'Ada',
           peer: _peer,
           shippedCount: 10,
@@ -60,7 +61,7 @@ final class _Rig {
           date: DateTime.utc(2026),
         ),
         DemoSyncChat(
-          id: _group.value,
+          id: _group,
           title: 'Design',
           kind: ChatKind.group,
           shippedCount: 10,
@@ -164,7 +165,7 @@ void main() {
     await _advance(tester, const Duration(milliseconds: 500));
     expect(find.text('online'), findsOneWidget);
 
-    rig.demo.peersAct(_direct.value, SendActionKind.typing);
+    rig.demo.peersAct(_direct, SendActionKind.typing);
     await tester.pump();
     expect(find.text('typing'), findsOneWidget);
     expect(find.byType(SendActionIndicator), findsOneWidget);
@@ -187,12 +188,12 @@ void main() {
     final rig = await _Rig.create();
     final account = rig.account();
     final activity = account.presence.activityOf(_direct);
-    rig.demo.typeThenPost(_direct.value, 'A short reply');
+    rig.demo.typeThenPost(_direct, 'A short reply');
     await tester.pump();
     expect(activity.value.actions.single.kind, SendActionKind.typing);
-    expect(rig.server.isOpen(_direct.value), isFalse);
+    expect(rig.server.isOpen(_direct), isFalse);
     await _advance(tester, DemoPresence.typingLeadOf('A short reply'.length));
-    expect(rig.server.history(_direct.value).single.body, 'A short reply');
+    expect(rig.server.history(_direct).single.body, 'A short reply');
     // The host hears every committed incoming message.
     account.presence.heardMessage(
       _direct,
@@ -227,16 +228,16 @@ void main() {
         ),
       ),
     );
-    final members = DemoPresence.membersOf(_group.value);
+    final members = DemoPresence.membersOf(_group);
     await _advance(tester, const Duration(seconds: 2));
     // Asked as the chat opened: Anna alone is online, which reads as the
     // members alone.
     expect(find.text('$members members'), findsOneWidget);
 
-    rig.demo.peersAct(_group.value, SendActionKind.typing, count: 2);
+    rig.demo.peersAct(_group, SendActionKind.typing, count: 2);
     await tester.pump();
     expect(find.text('Anna, Boris are typing'), findsOneWidget);
-    rig.demo.peersStop(_group.value);
+    rig.demo.peersStop(_group);
     await tester.pump();
 
     rig.demo.peerOnline(DemoPresence.groupPeers[1].user);
@@ -278,7 +279,7 @@ void main() {
     );
     expect(dot.online, isTrue);
 
-    rig.demo.peersAct(_direct.value, SendActionKind.uploadingPhoto);
+    rig.demo.peersAct(_direct, SendActionKind.uploadingPhoto);
     await _advance(tester, const Duration(milliseconds: 300));
     expect(find.text('sending a photo'), findsOneWidget);
 

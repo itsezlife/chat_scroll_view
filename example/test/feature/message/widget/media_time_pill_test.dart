@@ -17,6 +17,7 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/failed_badge.dart';
@@ -86,7 +87,7 @@ void main() {
           );
           addTearDown(scope.dispose);
           final host = ChatMediaHost(
-            chatId: 'chat-1',
+            chatId: const ChatId('chat-1'),
             resolver: FakeLinkPreviewResolver(),
             policy: policy,
           );

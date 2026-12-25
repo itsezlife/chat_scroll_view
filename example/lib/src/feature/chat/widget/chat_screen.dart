@@ -14,6 +14,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_document
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/presence_source_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
@@ -103,7 +104,6 @@ import 'package:content_model/content_model.dart'
 import 'package:content_model/content_model.dart'
     show
         AppliedEdit,
-        CachedChatId,
         ChatCorrelation,
         ChatDiagnostics,
         ChatEventCategory,
@@ -164,12 +164,12 @@ class WidgetChatScreen extends StatefulWidget {
   /// Demo route wiring [ChatScrollView], composer, panel and selection chrome.
   const WidgetChatScreen({
     required this.dependencies,
+    required this.chatId,
     this.dataSourceLoader,
     this.softKeyboard = const PlatformSoftKeyboard(),
     this.presentationPolicy,
     this.kind = ChatKind.standard,
     this.title = 'Chat',
-    this.chatId = 'chat',
     this.outlivesLaunch = true,
     this.rights,
     this.attachPicker,
@@ -213,7 +213,7 @@ class WidgetChatScreen extends StatefulWidget {
   final String title;
 
   /// The chat's id: every capabilities event of the chat carries it.
-  final String chatId;
+  final ChatId chatId;
 
   /// What the user may do in the chat, resolved into its capabilities; null
   /// for the rights of its [kind] (`DemoChatRights.forKind`).
@@ -678,7 +678,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
             input.shell.selectedPageId.value == MediaPanelPages.stickersId;
         _presenceFeed = ChatPresenceFeed(
           presence: presence,
-          chat: CachedChatId(widget.chatId),
+          chat: widget.chatId,
           text: input.composer.text,
           hasText: () => !input.composer.richText.isEmpty,
           editing: input.editing,
@@ -814,7 +814,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   void _reportVisible() {
     final visible = widget.dependencies.notifications?.visibleChat;
     if (visible == null) return;
-    final chat = CachedChatId(widget.chatId);
+    final chat = widget.chatId;
     if (_readGate.value) {
       visible.shown(chat);
     } else {
@@ -1227,9 +1227,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       _outboxChat?.flushActions();
     }
     _pillLastSeenBaseline.dispose();
-    widget.dependencies.notifications?.visibleChat.hidden(
-      CachedChatId(widget.chatId),
-    );
+    widget.dependencies.notifications?.visibleChat.hidden(widget.chatId);
     _readGate
       ..removeListener(_onReadGateChanged)
       ..dispose();
@@ -1641,13 +1639,13 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _readSent = baseline;
     _outboxChat?.markRead(upTo);
     widget.dependencies.accountSync?.localChanges.put(
-      CachedChatId(widget.chatId),
+      widget.chatId,
       ChatListLocalChange.readUpTo(upTo, read: read),
     );
     // The read's notifications go at once too, not when the server's read
     // comes back.
     widget.dependencies.notifications?.notifications.readHere(
-      CachedChatId(widget.chatId),
+      widget.chatId,
       upTo,
     );
   }
@@ -2727,7 +2725,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   Widget Function(TextStyle style)? _presenceSubtitle() {
     final presence = widget.dependencies.presence;
     if (presence == null) return null;
-    final chat = CachedChatId(widget.chatId);
+    final chat = widget.chatId;
     final kind = switch (widget.kind) {
       ChatKind.privateChat || ChatKind.savedMessages => model.ChatKind.direct,
       ChatKind.group => model.ChatKind.group,

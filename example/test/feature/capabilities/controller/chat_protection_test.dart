@@ -9,6 +9,7 @@ library;
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_capabilities/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_protection.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
@@ -77,7 +78,7 @@ void main() {
       },
     );
     host = ChatProtectionHost(
-      chatId: 'chat-1',
+      chatId: const ChatId('chat-1'),
       capabilities: capabilities,
       feedback: feedback,
       selection: selection,

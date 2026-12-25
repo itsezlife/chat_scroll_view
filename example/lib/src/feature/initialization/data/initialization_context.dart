@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/lottie_playback.dart';
@@ -156,7 +157,7 @@ final class InitializationContext {
   /// backend.
   ///
   /// Ticket 09 moves them into that server's own fixtures.
-  Set<String> bundledChats = const {};
+  Set<ChatId> bundledChats = const {};
 
   /// The file each of the user's own items went out as, made with the
   /// outbox: the saver reads it before the item's source.

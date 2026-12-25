@@ -3,6 +3,7 @@ import 'package:account_cache_drift/account_cache_drift.dart'
 import 'package:chat_composer/chat_composer.dart' show ComposerView;
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_surface_keyboard.dart';
@@ -239,7 +240,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
 
   // Where a chat reads its messages: the backend's own source of it, kept
   // current by account sync.
-  ChatDataSourceLoader? _sourceOf(String chatId) =>
+  ChatDataSourceLoader? _sourceOf(ChatId chatId) =>
       widget.chatDataSourceLoader ??
       _dependencies.backend.chats.loaderOf(
         chatId,
@@ -251,7 +252,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
     BuildContext context, {
     ChatKind kind = ChatKind.standard,
     String title = 'Chat',
-    String? chatId,
+    ChatId? chatId,
     DemoChatRights? rights,
   }) => ViewerBackdropZoom(
     child: WidgetChatScreen(
