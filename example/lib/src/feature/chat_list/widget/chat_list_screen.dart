@@ -39,8 +39,8 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         SyncChatListDataSource;
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
-import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';

@@ -1,6 +1,6 @@
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
-import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatAvatar;
 import 'package:content_model/content_model.dart' as model show ChatKind;
 import 'package:content_model/content_model.dart' show ChatSummary;

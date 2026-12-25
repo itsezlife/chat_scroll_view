@@ -4,7 +4,7 @@
 /// through `MediaLoadingStyleScope.resolve`; [ChatKind] by value.
 library;
 
-import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/demo_media_loading_style.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';

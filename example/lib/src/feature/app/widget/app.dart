@@ -3,8 +3,8 @@ import 'package:account_cache_drift/account_cache_drift.dart'
 import 'package:chat_composer/chat_composer.dart' show ComposerView;
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
-import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_surface_keyboard.dart';
 import 'package:chat_scroll_view_example/src/common/theme/app_theme.dart';

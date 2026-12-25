@@ -1,5 +1,5 @@
 import 'package:chat_capabilities/chat_capabilities.dart';
-import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 
 /// The demo's stand-in for what a backend says the user may do in a chat:
 /// the host side of the chat capabilities, resolved to a
