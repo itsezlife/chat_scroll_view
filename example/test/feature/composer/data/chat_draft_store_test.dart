@@ -66,6 +66,30 @@ void main() {
     await pending;
   });
 
+  test('each write listener hears a write and a removal at once, until '
+      'removed', () async {
+    final store = ChatDraftStore(storage);
+    final first = <(String, ChatDraft?)>[];
+    final second = <(String, ChatDraft?)>[];
+    void hearFirst(String chatId, ChatDraft? draft) =>
+        first.add((chatId, draft));
+    void hearSecond(String chatId, ChatDraft? draft) =>
+        second.add((chatId, draft));
+    const draft = ChatDraft(markdown: 'x');
+    store
+      ..addWriteListener(hearFirst)
+      ..addWriteListener(hearSecond);
+
+    final written = store.write('ada', draft);
+    expect(first, [('ada', draft)]);
+    await written;
+    store.removeWriteListener(hearFirst);
+    await store.write('ada', null);
+
+    expect(first, [('ada', draft)]);
+    expect(second, [('ada', draft), ('ada', null)]);
+  });
+
   test('a record of another version or shape counts as no draft', () async {
     await storage.write(
       ChatDraftStore.namespace,

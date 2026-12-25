@@ -315,7 +315,7 @@ void main() {
       await flip();
 
       expect(find.byType(ChatEmojiBody), findsNothing);
-      expect(dependencies.largeEmoji.enabled.value, isFalse);
+      expect(dependencies.largeEmoji.value.value, isFalse);
 
       await flip();
 

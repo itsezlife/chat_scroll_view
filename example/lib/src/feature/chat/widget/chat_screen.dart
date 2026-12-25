@@ -169,6 +169,7 @@ class WidgetChatScreen extends StatefulWidget {
     this.kind = ChatKind.standard,
     this.title = 'Chat',
     this.chatId = 'chat',
+    this.outlivesLaunch = true,
     this.rights,
     this.attachPicker,
     super.key,
@@ -217,11 +218,11 @@ class WidgetChatScreen extends StatefulWidget {
   /// for the rights of its [kind] (`DemoChatRights.forKind`).
   final DemoChatRights? rights;
 
-  /// The per-chat store key of the demo chat [chatId]: `comments` for the
-  /// demo's lone chat (as before the list had chats of its own), else
-  /// `comments.<chatId>`.
-  static String demoChatKey(String chatId) =>
-      chatId == 'chat' ? 'comments' : 'comments.$chatId';
+  /// Whether [chatId] names the same conversation at the next launch: its
+  /// reading position and unsent text are then kept on the device. False
+  /// for a history made anew each time, whose ids say nothing the next
+  /// time.
+  final bool outlivesLaunch;
 
   @override
   State<WidgetChatScreen> createState() => _WidgetChatScreenState();
@@ -564,8 +565,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     );
     _emojiPolicy = ValueNotifier(_currentEmojiPolicy());
     _stickersRight.addListener(_refreshEmojiPolicy);
-    widget.dependencies.largeEmoji.enabled.addListener(_refreshEmojiPolicy);
-    widget.dependencies.largeEmoji.desktopLimit.addListener(
+    widget.dependencies.largeEmoji.value.addListener(_refreshEmojiPolicy);
+    widget.dependencies.largeEmojiDesktopLimit.value.addListener(
       _refreshEmojiPolicy,
     );
     _stickerInteractions = StickerInteractionStub(
@@ -600,10 +601,10 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// The chat's emoji decision now: the setting's two choices and the chat's
   /// own facts.
   LargeEmojiPolicy _currentEmojiPolicy() => LargeEmojiPolicy(
-    enabled: widget.dependencies.largeEmoji.enabled.value,
+    enabled: widget.dependencies.largeEmoji.value.value,
     stickers: _stickersRight.value,
     isAdmin: _isChatAdmin,
-    desktopRegularLimit: widget.dependencies.largeEmoji.desktopLimit.value,
+    desktopRegularLimit: widget.dependencies.largeEmojiDesktopLimit.value.value,
   );
 
   // A `ValueNotifier` tells only when the policy (a value) really changed.
@@ -1249,8 +1250,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _selection.dispose();
     _spoilers.dispose();
     _stickersRight.removeListener(_refreshEmojiPolicy);
-    widget.dependencies.largeEmoji.enabled.removeListener(_refreshEmojiPolicy);
-    widget.dependencies.largeEmoji.desktopLimit.removeListener(
+    widget.dependencies.largeEmoji.value.removeListener(_refreshEmojiPolicy);
+    widget.dependencies.largeEmojiDesktopLimit.value.removeListener(
       _refreshEmojiPolicy,
     );
     _emojiPolicy.dispose();
@@ -1340,8 +1341,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       _input.bindMessages(backend);
       // The composer keeps this chat's unsent text; a chat that does not
       // outlive a relaunch keeps none.
-      if (_chatKey(backend) case final key?) {
-        unawaited(_input.bindDrafts(widget.dependencies.drafts, key));
+      if (widget.outlivesLaunch) {
+        unawaited(_input.bindDrafts(widget.dependencies.drafts, widget.chatId));
       }
 
       // The chat opens at the read mark: the server's (the backend's own
@@ -1369,11 +1370,9 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         _ => null,
       };
       final centerBands = widget.dependencies.centerBands;
-      final chatKey = _chatKey(backend);
-      final savedCenterBand = switch (chatKey) {
-        final key? => await centerBands.read(key),
-        null => null,
-      };
+      final savedCenterBand = widget.outlivesLaunch
+          ? await centerBands.read(widget.chatId)
+          : null;
       final openPosition = await backend.resolveOpenPosition(
         storedLastRead: lastRead,
         isSelfMessage: _isSelfMessage,
@@ -1517,17 +1516,16 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           );
       }
       _readingPosition?.dispose();
-      _readingPosition = switch (chatKey) {
-        final key? => ChatReadingPositionKeeper(
-          store: centerBands,
-          chatKey: key,
-          saved: savedCenterBand,
-          centerBand: _controller.centerBand,
-          isAtTail: _controller.isAtTail,
-          readMark: _pillLastSeenBaseline,
-        ),
-        null => null,
-      };
+      _readingPosition = widget.outlivesLaunch
+          ? ChatReadingPositionKeeper(
+              store: centerBands,
+              chatId: widget.chatId,
+              saved: savedCenterBand,
+              centerBand: _controller.centerBand,
+              isAtTail: _controller.isAtTail,
+              readMark: _pillLastSeenBaseline,
+            )
+          : null;
       // The rows the chat opens at, and their media's previews, before it
       // shows: each media cell draws its preview on its first frame.
       await ChatOpenWindow.prepare(
@@ -1700,16 +1698,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       ),
     ),
   );
-
-  /// Key of [source]'s chat in the per-chat stores, the center-band and the
-  /// draft store (a key-value name), or `null` for a chat whose history does
-  /// not survive a relaunch. Each demo chat of the list has its own
-  /// ([demoChatKey]): its draft is its own and its row shows it.
-  String? _chatKey(ChatDataSource source) => switch (source) {
-    BackendChatDataSource(:final chatId) => 'backend.$chatId',
-    CommentsDataSource() => WidgetChatScreen.demoChatKey(widget.chatId),
-    _ => null,
-  };
 
   /// Page-down goes to the unread boundary until its separator has been
   /// seen, pending boundaries included; afterwards it goes to the newest
@@ -2261,12 +2249,12 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           _runBack(ChatBackTrigger.system);
         },
         // The user's message corners (the settings), as they move.
-        child: ValueListenableBuilder<double>(
-          valueListenable: widget.dependencies.messageCorners.radius,
-          builder: (context, radius, child) => ChatScrollTheme(
+        child: ValueListenableBuilder<int>(
+          valueListenable: widget.dependencies.messageCorners.value,
+          builder: (context, corners, child) => ChatScrollTheme(
             data: chatScrollTheme.copyWith(
               message: (messageTheme ?? ChatMessageThemeData.fallback).copyWith(
-                bubbleRadius: radius,
+                bubbleRadius: corners.toDouble(),
               ),
             ),
             child: child!,
@@ -2778,6 +2766,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
             SettingsPage.route(
               lastSeen: dependencies.lastSeen,
               largeEmoji: dependencies.largeEmoji,
+              largeEmojiDesktopLimit: dependencies.largeEmojiDesktopLimit,
               messageCorners: dependencies.messageCorners,
               clipboard: dependencies.clipboard,
               journal: dependencies.journal,

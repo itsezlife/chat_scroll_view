@@ -32,6 +32,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatListScope$Folder,
         ChatListSwipePolicy,
         ChatListSwipeState,
+        ChatSwipeAction,
         ChatSwipeActionOf,
         ChatSwipeForm,
         OptimisticChatListCommands,
@@ -39,13 +40,11 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/common/router/chat_page_route.dart';
+import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
 import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/common/widget/glass_header.dart';
-import 'package:chat_scroll_view_example/src/feature/chat_list/data/archive_hidden_setting.dart';
-import 'package:chat_scroll_view_example/src/feature/chat_list/data/archive_hint_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_filter_writer.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_action_log.dart';
-import 'package:chat_scroll_view_example/src/feature/chat_list/data/swipe_action_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_folders_page.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_tile.dart';
@@ -153,10 +152,10 @@ import 'package:swipe_pager/swipe_pager.dart' show SwipePagerController;
 /// Undo, pin or unpin (refused past the pin limit, with a notice), read or
 /// unread, mute for good or unmute (with a notice), or delete (the delete's
 /// question, then an Undo). The archive row's own swipe hides it or pins it
-/// back. The first archive on the device ([archiveHint]) shows a notice
+/// back. The first archive on the device ([archiveHintShown]) shows a notice
 /// without Undo that tells how the archive row hides instead, and the
 /// archive page, the first time it opens on a non-empty archive, its help
-/// sheet ([ChatListArchiveHelp]).
+/// sheet ([archiveHelpShown], [ChatListArchiveHelp]).
 ///
 /// With the user's folders (chat filters), the main page pages between
 /// "All chats" and each folder ([ChatListPages] under a
@@ -186,7 +185,8 @@ class ChatListScreen extends StatefulWidget {
     this.peeks,
     this.presence,
     this.archiveHidden,
-    this.archiveHint,
+    this.archiveHintShown,
+    this.archiveHelpShown,
     this.swipeAction,
     this.archivedEntries = archivedDemoEntries,
     this.folder = ChatFolder.main,
@@ -218,21 +218,24 @@ class ChatListScreen extends StatefulWidget {
   /// the filter commands off.
   final ChatFilterWriter? filterWriter;
 
-  /// Whether the archive's one-time hints were shown on this device (the
-  /// first archive's notice, the archive page's help sheet); null shows the
-  /// notice on this screen's first archive and never the sheet.
-  final ArchiveHintSetting? archiveHint;
+  /// Whether the first archive's notice was shown on this device; null
+  /// never shows it.
+  final StoredSetting<bool>? archiveHintShown;
+
+  /// Whether the archive page's help sheet was shown on this device; null
+  /// never shows it.
+  final StoredSetting<bool>? archiveHelpShown;
 
   /// The user's one swipe action, kept on the device; null takes the
   /// platform's default for this screen's life.
-  final SwipeActionSetting? swipeAction;
+  final StoredSetting<ChatSwipeAction?>? swipeAction;
 
   /// The demo's archived rows: what a row of an archived chat opens.
   final List<ChatListEntry> archivedEntries;
 
   /// Whether the user hid the archive row, kept on the device; null keeps
   /// it pinned for this screen's life.
-  final ArchiveHiddenSetting? archiveHidden;
+  final StoredSetting<bool>? archiveHidden;
 
   /// The folder the page lists: the main list, or the archive as its own
   /// page.
@@ -513,7 +516,7 @@ class _ChatListScreenState extends State<ChatListScreen>
     if (widget.chatList case final list?) {
       final data = _data = SyncChatListDataSource(list, local: _local)
         ..addChatsListener(_onChats);
-      _archiveRow = (widget.archiveHidden?.hidden.value ?? false)
+      _archiveRow = (widget.archiveHidden?.value.value ?? false)
           ? ChatListArchiveRow.hidden
           : ChatListArchiveRow.pinned;
       _pages =
@@ -557,7 +560,7 @@ class _ChatListScreenState extends State<ChatListScreen>
           ).push(ChatPageRoute<void>.expanded(builder: (_) => screen));
         },
       );
-      widget.swipeAction?.action.addListener(_onSwipeAction);
+      widget.swipeAction?.value.addListener(_onSwipeAction);
       unawaited(data.load());
       widget.unsentChanges?.addListener(_syncOutgoing);
       _syncOutgoing();
@@ -600,11 +603,12 @@ class _ChatListScreenState extends State<ChatListScreen>
   void _helpOnceShown() {
     final animation = ModalRoute.of(context)?.animation;
     void show() {
-      final hint = widget.archiveHint;
+      final shown = widget.archiveHelpShown;
       final data = _data;
-      if (!mounted || hint == null || hint.helpShown || data == null) return;
+      if (!mounted || shown == null || shown.value.value || data == null)
+        return;
       if (data.chatsIn(ChatFolder.archive).isEmpty) return;
-      unawaited(hint.markHelpShown());
+      unawaited(shown.set(true));
       unawaited(ChatListArchiveHelp.show(context));
     }
 
@@ -668,7 +672,7 @@ class _ChatListScreenState extends State<ChatListScreen>
     final controller = ChatListController(
       scope: scope,
       archiveHidden: main && _archiveRow.isHidden,
-      swipeAction: widget.swipeAction?.action.value,
+      swipeAction: widget.swipeAction?.value.value,
       onSwipe: _onSwipe,
       onOpen: (summary) {
         // Opened, a chat marked unread is not any more.
@@ -768,7 +772,8 @@ class _ChatListScreenState extends State<ChatListScreen>
           chat: widget.chat,
           entries: widget.entries,
           archivedEntries: widget.archivedEntries,
-          archiveHint: widget.archiveHint,
+          archiveHintShown: widget.archiveHintShown,
+          archiveHelpShown: widget.archiveHelpShown,
           swipeAction: widget.swipeAction,
           connection: widget.connection,
           chatList: widget.chatList,
@@ -796,7 +801,7 @@ class _ChatListScreenState extends State<ChatListScreen>
   void _onArchiveRow(ChatListArchiveRow row) {
     final was = _archiveRow;
     _archiveRow = row;
-    unawaited(widget.archiveHidden?.set(hidden: row.isHidden));
+    unawaited(widget.archiveHidden?.set(row.isHidden));
     final surface = _surfaceKey.currentContext;
     if (surface != null) {
       final strings = ChromeStringsScope.chatListOf(surface).archive;
@@ -837,7 +842,7 @@ class _ChatListScreenState extends State<ChatListScreen>
   // The user picked another swipe action: the next touch takes it, and the
   // pager takes the drag or gives it up by it.
   void _onSwipeAction() {
-    _pages?.swipeAction = widget.swipeAction?.action.value;
+    _pages?.swipeAction = widget.swipeAction?.value.value;
     if (mounted) setState(() {});
   }
 
@@ -907,7 +912,7 @@ class _ChatListScreenState extends State<ChatListScreen>
 
   @override
   void dispose() {
-    widget.swipeAction?.action.removeListener(_onSwipeAction);
+    widget.swipeAction?.value.removeListener(_onSwipeAction);
     _stopOpens?.call();
     widget.unsentChanges?.removeListener(_syncOutgoing);
     _stopSettling?.call();
@@ -1624,9 +1629,10 @@ class _ChatListScreenState extends State<ChatListScreen>
   // Whether the first archive's hint is due: never shown on the device and
   // the archive row not hidden already. Due, it is marked shown.
   bool _takeArchiveHint() {
-    final hint = widget.archiveHint;
-    if (hint == null || hint.shown || _archiveRow.isHidden) return false;
-    unawaited(hint.markShown());
+    final shown = widget.archiveHintShown;
+    if (shown == null || shown.value.value || _archiveRow.isHidden)
+      return false;
+    unawaited(shown.set(true));
     return true;
   }
 

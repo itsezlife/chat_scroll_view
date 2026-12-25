@@ -1,18 +1,17 @@
+import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatSwipeAction;
 import 'package:chat_scroll_view_example/src/backend/fake/presence_source_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/sync_source_supabase.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/storage/database.dart';
+import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_presence.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/connection_status.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_center_band_store.dart';
-import 'package:chat_scroll_view_example/src/feature/chat_list/data/archive_hidden_setting.dart';
-import 'package:chat_scroll_view_example/src/feature/chat_list/data/archive_hint_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_filter_writer.dart';
-import 'package:chat_scroll_view_example/src/feature/chat_list/data/swipe_action_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/chat_draft_store.dart';
 import 'package:chat_scroll_view_example/src/feature/contacts/data/contact_writer.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
@@ -24,8 +23,6 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/controller/scro
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_setup.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/playback_tuning.dart';
-import 'package:chat_scroll_view_example/src/feature/message/data/large_emoji_setting.dart';
-import 'package:chat_scroll_view_example/src/feature/message/data/message_corner_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/account_notifications.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/chat_open_requests.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access.dart';
@@ -175,22 +172,29 @@ class Dependencies {
   late final DemoPresence? demoPresence;
 
   /// Who sees the user's last seen time and online status.
-  late final LastSeenPrivacySetting lastSeen;
+  late final StoredSetting<LastSeenPrivacy> lastSeen;
 
   /// Whether an emoji-only message is shown large and without a bubble.
-  late final LargeEmojiSetting largeEmoji;
+  late final StoredSetting<bool> largeEmoji;
+
+  /// How many regular emoji a message may hold and still be enlarged on
+  /// desktop.
+  late final StoredSetting<int> largeEmojiDesktopLimit;
 
   /// Whether the user hid the archive row above the chat list.
-  late final ArchiveHiddenSetting archiveHidden;
+  late final StoredSetting<bool> archiveHidden;
 
   /// Whether the first archive's hint was shown on this device.
-  late final ArchiveHintSetting archiveHint;
+  late final StoredSetting<bool> archiveHintShown;
+
+  /// Whether the archive's help sheet was shown on this device.
+  late final StoredSetting<bool> archiveHelpShown;
 
   /// The user's one swipe action for the chat list.
-  late final SwipeActionSetting swipeAction;
+  late final StoredSetting<ChatSwipeAction?> swipeAction;
 
   /// How round the message bubbles' corners are.
-  late final MessageCornerSetting messageCorners;
+  late final StoredSetting<int> messageCorners;
 
   /// The clipboard every copy and paste goes through: plain text for other
   /// apps, and the text with its entities for this one (ADR 032). Not

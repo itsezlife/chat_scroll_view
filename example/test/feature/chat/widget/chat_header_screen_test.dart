@@ -18,7 +18,6 @@ import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_debug_sheet
 import 'package:chat_scroll_view_example/src/feature/lab/widget/demo_server_script_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/outbox_debug_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/save_debug_panel.dart';
-import 'package:chat_scroll_view_example/src/feature/message/data/message_corner_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeMenuRow;
 import 'package:chrome_foundation/testing.dart';
@@ -197,12 +196,9 @@ void main() {
     );
     await tester.drag(slider, const Offset(-2000, 0));
     await settle(tester);
-    expect(dependencies.messageCorners.radius.value, MessageCornerSetting.min);
+    expect(dependencies.messageCorners.value.value, 0);
     final stored = await tester.runAsync(
-      () => storage.read(
-        MessageCornerSetting.namespace,
-        MessageCornerSetting.key,
-      ),
+      () => storage.read('chat_settings', 'message_corners'),
     );
     expect(stored?.value, '0');
 
@@ -213,10 +209,7 @@ void main() {
 
     final chat = find.byType(ChatScrollView);
     expect(chat, findsOneWidget);
-    expect(
-      ChatScrollTheme.messageOf(tester.element(chat)).bubbleRadius,
-      MessageCornerSetting.min,
-    );
+    expect(ChatScrollTheme.messageOf(tester.element(chat)).bubbleRadius, 0);
 
     await tester.tap(find.byKey(ChatHeader.backKey));
     await settle(tester);
@@ -228,14 +221,14 @@ void main() {
       tester,
       start: StartDestination.chatList,
     );
-    expect(dependencies.largeEmoji.enabled.value, isTrue);
+    expect(dependencies.largeEmoji.value.value, isTrue);
 
     await tester.tap(find.byKey(ChatListScreen.settingsKey));
     await settle(tester);
     await tester.tap(find.byKey(SettingsPage.largeEmojiKey));
     await settle(tester);
 
-    expect(dependencies.largeEmoji.enabled.value, isFalse);
+    expect(dependencies.largeEmoji.value.value, isFalse);
   });
 
   testWidgets('a burst of taps on the settings button opens one page', (
