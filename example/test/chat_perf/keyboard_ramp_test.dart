@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../integration_test/chat_perf/keyboard_ramp.dart';
-import '../../integration_test/chat_perf/metrics.dart';
+import '../support/perf_library.dart';
 
 /// A trace of a still window: [insets] in physical px, the pad following them
 /// one for one, the anchor shifting by the pad change, as invariant 16 says.
