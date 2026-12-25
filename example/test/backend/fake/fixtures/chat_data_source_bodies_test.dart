@@ -98,7 +98,7 @@ void main() {
       // Between the text bodies and the documents at the end.
       final emoji = messages.sublist(
         10,
-        messages.length - DemoDocuments.all.length,
+        messages.length - BundledDocuments.all.length,
       );
       expect(
         [for (final message in emoji) message.emojiOnly?.items.length],
@@ -118,14 +118,14 @@ void main() {
 
     test('ends with each demo document, sent as a document row', () {
       final documents = messages.skip(
-        messages.length - DemoDocuments.all.length,
+        messages.length - BundledDocuments.all.length,
       );
 
       expect(
         [for (final message in documents) message.content],
         [
-          for (final document in DemoDocuments.all)
-            ChatBodyMarkdown.received(DemoDocuments.bodyOf(document.id)),
+          for (final document in BundledDocuments.all)
+            ChatBodyMarkdown.received(BundledDocuments.bodyOf(document.id)),
         ],
       );
       expect(documents.every((message) => message.emojiOnly == null), isTrue);

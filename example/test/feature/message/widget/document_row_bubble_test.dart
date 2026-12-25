@@ -41,11 +41,11 @@ void main() {
           body: Center(
             child: SizedBox(
               width: 400,
-              child: DemoMessageBubble(
+              child: MessageBubble(
                 isOutgoing: false,
                 message: message,
                 selection: ChatSelectionController(),
-                host: ChatBodyHost(assets: scope, policy: policy),
+                host: MessageBodyContext(assets: scope, policy: policy),
               ),
             ),
           ),
@@ -78,7 +78,7 @@ void main() {
         lessThanOrEqualTo(box.top),
         reason: body,
       );
-      final bubble = tester.getRect(find.byType(DemoMessageBubble));
+      final bubble = tester.getRect(find.byType(MessageBubble));
       expect(bubble.top, lessThanOrEqualTo(box.top));
       expect(bubble.bottom, greaterThanOrEqualTo(box.bottom));
     }

@@ -74,7 +74,7 @@ final class ChatSession$Media {
     );
     teardowns.add(() => _$history?.dispose());
     host = teardowns.own(
-      ChatMediaHost(
+      MessageMediaBinding(
         chatId: chat.chatId,
         resolver: linkPreviews,
         downloadContext: kind.downloadContext,
@@ -113,7 +113,7 @@ final class ChatSession$Media {
 
   /// The chat's media seams: the platform's media policy, the link preview
   /// lookups, the viewer, the item menu and the card's taps.
-  late final ChatMediaHost host;
+  late final MessageMediaBinding host;
 
   // The chat's media lists the viewer pages through; made on the first open.
   ScanningChatMediaHistory? _$history;
@@ -164,7 +164,7 @@ final class ChatSession$Media {
         state: state,
         players: _library.players,
         downloadContext: _kind.downloadContext,
-        dateOf: DemoMessageMeta.formatTime,
+        dateOf: MessageMeta.formatTime,
         // Save, Share and Forward leave the open viewer when protection
         // turns on.
         changes: ListenableBridge(

@@ -71,7 +71,7 @@ void main() {
       // A long press selects the message and the selection bar replaces the
       // composer.
       await tester.longPress(
-        find.byType(DemoMessageBubble).last,
+        find.byType(MessageBubble).last,
         warnIfMissed: false,
       );
       await _frames(tester);
@@ -103,7 +103,7 @@ void main() {
       controller.unfocus();
       await tester.pump();
 
-      final bubble = find.byType(DemoMessageBubble).last;
+      final bubble = find.byType(MessageBubble).last;
       await tester.tap(
         bubble,
         buttons: kSecondaryButton,

@@ -26,7 +26,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dar
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart'
-    show DemoMessageBubble;
+    show MessageBubble;
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_markdown_theme.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -80,7 +80,7 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) => AppChrome(
             dependencies: dependencies,
-            child: DemoMarkdownTheme(child: DemoChatTheme(child: child!)),
+            child: MessageMarkdownTheme(child: DemoChatTheme(child: child!)),
           ),
           home: Builder(
             builder: (context) {
@@ -109,17 +109,13 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
-    expect(
-      find.byType(DemoMessageBubble),
-      findsWidgets,
-      reason: 'the rows are in',
-    );
+    expect(find.byType(MessageBubble), findsWidgets, reason: 'the rows are in');
     return session;
   }
 
   Finder bubble(int id) => find
       .byWidgetPredicate(
-        (widget) => widget is DemoMessageBubble && widget.message.id == id,
+        (widget) => widget is MessageBubble && widget.message.id == id,
       )
       .first;
 
@@ -130,7 +126,7 @@ void main() {
     final header = tester.getRect(find.byType(ChatHeader));
     final rows =
         tester
-            .widgetList<DemoMessageBubble>(find.byType(DemoMessageBubble))
+            .widgetList<MessageBubble>(find.byType(MessageBubble))
             .map((bubble) => bubble.message.id)
             .where((id) {
               final rect = tester.getRect(bubble(id));
@@ -166,7 +162,7 @@ void main() {
     final history = tester.getRect(find.byType(ChatScrollView));
     final rows =
         tester
-            .widgetList<DemoMessageBubble>(find.byType(DemoMessageBubble))
+            .widgetList<MessageBubble>(find.byType(MessageBubble))
             .map((bubble) => bubble.message.id)
             .where((id) => tester.getRect(bubble(id)).top < history.bottom)
             .toList()

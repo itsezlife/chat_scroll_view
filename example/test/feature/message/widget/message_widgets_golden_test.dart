@@ -62,7 +62,7 @@ void main() {
     testWidgets('incoming message bubble', (tester) async {
       await tester.pumpWidget(
         _box(
-          child: DemoMessageBubble(
+          child: MessageBubble(
             isOutgoing: false,
             message: _msg(sender: 'aliceR', content: 'hey, how are you?'),
           ),
@@ -70,7 +70,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       await expectLater(
-        find.byType(DemoMessageBubble),
+        find.byType(MessageBubble),
         matchesGoldenFile('goldens/bubble_incoming.png'),
       );
     });
@@ -78,7 +78,7 @@ void main() {
     testWidgets('outgoing message bubble (team member sender)', (tester) async {
       await tester.pumpWidget(
         _box(
-          child: DemoMessageBubble(
+          child: MessageBubble(
             isOutgoing: true,
             message: _msg(
               sender: 'Hixie',
@@ -89,16 +89,16 @@ void main() {
       );
       await tester.pumpAndSettle();
       await expectLater(
-        find.byType(DemoMessageBubble),
+        find.byType(MessageBubble),
         matchesGoldenFile('goldens/bubble_outgoing.png'),
       );
     });
 
     testWidgets('shimmer placeholder', (tester) async {
-      await tester.pumpWidget(_box(child: const DemoShimmerBubble()));
+      await tester.pumpWidget(_box(child: const MessageSkeleton()));
       await tester.pumpAndSettle();
       await expectLater(
-        find.byType(DemoShimmerBubble),
+        find.byType(MessageSkeleton),
         matchesGoldenFile('goldens/shimmer.png'),
       );
     });
@@ -107,12 +107,12 @@ void main() {
       await tester.pumpWidget(
         _box(
           height: 80,
-          child: DemoChunkErrorTile(firstId: 192, lastId: 255, onRetry: () {}),
+          child: ChunkErrorTile(firstId: 192, lastId: 255, onRetry: () {}),
         ),
       );
       await tester.pumpAndSettle();
       await expectLater(
-        find.byType(DemoChunkErrorTile),
+        find.byType(ChunkErrorTile),
         matchesGoldenFile('goldens/chunk_error.png'),
       );
     });
@@ -123,7 +123,7 @@ void main() {
       await tester.pumpWidget(
         _box(
           height: 80,
-          child: DemoChunkErrorTile(
+          child: ChunkErrorTile(
             firstId: 192,
             lastId: 255,
             attempt: 3,
@@ -133,30 +133,28 @@ void main() {
       );
       await tester.pumpAndSettle();
       await expectLater(
-        find.byType(DemoChunkErrorTile),
+        find.byType(ChunkErrorTile),
         matchesGoldenFile('goldens/chunk_error_retried.png'),
       );
     });
 
     testWidgets('empty state', (tester) async {
-      await tester.pumpWidget(_box(height: 200, child: const DemoEmptyState()));
+      await tester.pumpWidget(_box(height: 200, child: const ChatEmptyState()));
       await tester.pumpAndSettle();
       await expectLater(
-        find.byType(DemoEmptyState),
+        find.byType(ChatEmptyState),
         matchesGoldenFile('goldens/empty_state.png'),
       );
     });
 
     testWidgets('initial loading skeleton', (tester) async {
-      await tester.pumpWidget(
-        _box(height: 600, child: const DemoInitialSkeleton()),
-      );
+      await tester.pumpWidget(_box(height: 600, child: const ChatSkeleton()));
       // The skeleton hosts a CircularProgressIndicator — an unbounded
       // animation, so `pumpAndSettle` would loop forever. One frame is
       // enough to snapshot a deterministic state.
       await tester.pump();
       await expectLater(
-        find.byType(DemoInitialSkeleton),
+        find.byType(ChatSkeleton),
         matchesGoldenFile('goldens/initial_skeleton.png'),
       );
     });
@@ -184,7 +182,7 @@ void main() {
       // corners (near radius) on both top and bottom.
       await tester.pumpWidget(
         _box(
-          child: DemoMessageBubble(
+          child: MessageBubble(
             isOutgoing: false,
             message: _msg(sender: 'aliceR', content: 'one more thought…'),
             runLayout: const MessageRunLayout(
@@ -196,7 +194,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       await expectLater(
-        find.byType(DemoMessageBubble),
+        find.byType(MessageBubble),
         matchesGoldenFile('goldens/bubble_run_continuation.png'),
       );
     });

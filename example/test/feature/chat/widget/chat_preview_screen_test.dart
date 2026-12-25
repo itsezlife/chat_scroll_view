@@ -56,7 +56,7 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) => AppChrome(
             dependencies: dependencies,
-            child: DemoMarkdownTheme(child: DemoChatTheme(child: child!)),
+            child: MessageMarkdownTheme(child: DemoChatTheme(child: child!)),
           ),
           home: ChatPreviewScope(
             controller: preview,

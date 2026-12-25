@@ -45,7 +45,7 @@ final class SentDocuments implements LocalContentSource {
     _sent[id] = (document: document, path: path);
     _paths[document.key.mediaKey] = path;
     _know(
-      DemoDocuments.previews.descriptorOf(
+      BundledDocuments.previews.descriptorOf(
             document.key,
             mimeType: document.mimeType,
             name: document.name,

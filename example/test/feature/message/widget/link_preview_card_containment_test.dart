@@ -2,7 +2,7 @@
 /// length, with or without media, on every platform's policy, the card is
 /// laid out within the bubble's width and keeps its trailing inset.
 ///
-/// **Seam:** `DemoMessageBubble` rows of a mounted `ChatScrollView`, each a
+/// **Seam:** `MessageBubble` rows of a mounted `ChatScrollView`, each a
 /// text message with a card the sender attached; the card's rect against
 /// the bubble's painted rect.
 library;
@@ -88,13 +88,13 @@ void main() {
     required LinkPreview page,
     required double width,
   }) async {
-    final media = ChatMediaHost(
+    final media = MessageMediaBinding(
       chatId: const ChatId('chat-1'),
       resolver: FakeLinkPreviewResolver(),
       policy: policy,
     );
     addTearDown(media.dispose);
-    final host = ChatBodyHost(assets: scope, policy: emoji, media: media);
+    final host = MessageBodyContext(assets: scope, policy: emoji, media: media);
     final selection = ChatSelectionController(chatId: 'chat-1');
     final controller = ChatScrollController()..jumpTo(0);
     final source = _Source(
@@ -132,7 +132,7 @@ void main() {
                 selectionController: selection,
                 messageBuilder: (context, id, message, status, runLayout) =>
                     switch (message) {
-                      final message? => DemoMessageBubble(
+                      final message? => MessageBubble(
                         isOutgoing: message.sender == 'Hixie',
                         message: message,
                         selection: selection,

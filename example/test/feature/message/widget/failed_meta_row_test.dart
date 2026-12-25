@@ -1,11 +1,11 @@
 /// A failed message's meta row sits where a sent message's does: the error
 /// badge after the time adds no height, so the time's baseline is the same
 /// with and without it; and the time's line, as tall as its font, ends
-/// `DemoMetaOnBodyLine.lineBottomDrop` below the body's last line, as tall
+/// `MetaOnBodyLine.lineBottomDrop` below the body's last line, as tall
 /// as its font. With a sans whose descent is 0.244 em that puts a 11 pt
 /// time's baseline about 4 points below a 15 pt body's.
 ///
-/// **Seam:** a `DemoMessageBubble` bound to a `AppOutbox` (fake transfers,
+/// **Seam:** a `MessageBubble` bound to a `AppOutbox` (fake transfers,
 /// a fake server that accepts or rejects the send), observed through the
 /// laid-out render boxes and the drawn pixels.
 library;
@@ -114,7 +114,7 @@ void main() {
               alignment: Alignment.bottomCenter,
               child: RepaintBoundary(
                 key: _shot,
-                child: DemoMessageBubble(
+                child: MessageBubble(
                   isOutgoing: true,
                   message: source.getMessage(position)!,
                   selection: selection,
@@ -126,13 +126,13 @@ void main() {
         ),
       ),
     );
-    expect(find.byType(DemoErrorBadge), failed ? findsOneWidget : findsNothing);
+    expect(find.byType(FailedBadge), failed ? findsOneWidget : findsNothing);
   }
 
   final body = find.byWidgetPredicate(
     (widget) => widget.runtimeType.toString() == '_RegisteredChatMdBody',
   );
-  final meta = find.byType(DemoMessageMeta);
+  final meta = find.byType(MessageMeta);
 
   // The time's baseline as laid out, below the body's top.
   double timeBaselineBelowBody(WidgetTester tester) {
@@ -169,7 +169,7 @@ void main() {
           final text = await _inkBottom(tester, tester.getRect(body));
           expect(
             time - text,
-            closeTo(DemoMetaOnBodyLine.lineBottomDrop, 0.5),
+            closeTo(MetaOnBodyLine.lineBottomDrop, 0.5),
             reason: failed ? 'failed' : 'sent',
           );
         }

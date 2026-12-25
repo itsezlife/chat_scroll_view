@@ -153,7 +153,7 @@ final class ChatEditTarget {
 ///   ([chatPlaybackHeld]); see `PanelPlaybackHold`.
 /// - **Back.** While the panel is on screen the set holds a pre-IME back claim
 ///   so back closes search, then the panel.
-final class ChatInputSet {
+final class ComposerSession {
   /// Creates the set for one chat screen.
   ///
   /// [view] is the screen's view (the atlas bakes on its frames), [keyboard]
@@ -171,7 +171,7 @@ final class ChatInputSet {
   /// or else opens the [draftOptions] (of [draftOptionsPolicy], the
   /// platform's by default), whose live preview [draftBubble] draws and
   /// whose size row follows [mediaPolicy]'s size rule, on [draftOptionsClock].
-  factory ChatInputSet({
+  factory ComposerSession({
     required Dependencies dependencies,
     required FlutterView view,
     required ChatBodySender send,
@@ -209,7 +209,7 @@ final class ChatInputSet {
     }
 
     try {
-      late final ChatInputSet set;
+      late final ComposerSession set;
       final ime = owned(ImeInput(), (ime) => ime.dispose());
       final window = owned(
         ValueNotifier<PanelWindow>(const PanelWindow(width: 0, height: 0)),
@@ -345,7 +345,7 @@ final class ChatInputSet {
         ),
         (insets) => insets.dispose(),
       );
-      return set = ChatInputSet._(
+      return set = ComposerSession._(
         dependencies: dependencies,
         frames: frames,
         keyboardPort: keyboard,
@@ -395,7 +395,7 @@ final class ChatInputSet {
     }
   }
 
-  ChatInputSet._({
+  ComposerSession._({
     required this.dependencies,
     required SchedulerBakeFrameSource frames,
     required SoftKeyboardPort keyboardPort,
@@ -583,7 +583,7 @@ final class ChatInputSet {
   final PanelPlaybackHold _playbackHold;
 
   /// Whether the chat's playback is held because a popup panel or a pack
-  /// sheet is over it; the chat's embeds follow it (`ChatBodyHost.held`).
+  /// sheet is over it; the chat's embeds follow it (`MessageBodyContext.held`).
   ValueListenable<bool> get chatPlaybackHeld => _playbackHold.chatHeld;
 
   /// Holds the chat's playback until the claim is released: the host claims

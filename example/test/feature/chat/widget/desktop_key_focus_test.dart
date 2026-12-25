@@ -228,7 +228,7 @@ void main() {
     await click(Offset(history.left + 4, history.center.dy));
     expect(composer(tester).focusNode.hasFocus, isTrue, reason: 'blank');
     // On a message bubble.
-    await click(tester.getCenter(find.byType(DemoMessageBubble).last));
+    await click(tester.getCenter(find.byType(MessageBubble).last));
     expect(composer(tester).focusNode.hasFocus, isTrue, reason: 'message');
 
     tester.testTextInput.enterText('typed on');

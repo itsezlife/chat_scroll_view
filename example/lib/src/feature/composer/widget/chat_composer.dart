@@ -14,7 +14,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart' hide RichText;
 
 /// The chat's composer island: a [ComposerView] over the chat's
-/// [ChatInputSet].
+/// [ComposerSession].
 ///
 /// Hidden while a message selection is active under a touch selection policy
 /// (the actions live on the selection app bar, not on a morph of this
@@ -39,7 +39,7 @@ class ChatComposer extends StatefulWidget {
   });
 
   /// The chat's input set.
-  final ChatInputSet input;
+  final ComposerSession input;
 
   /// When a selection is active the island is hidden, unless the selection's
   /// policy is the desktop one.
@@ -71,7 +71,7 @@ class _ChatComposerState extends State<ChatComposer> {
   var _anchorWatched = false;
   BulletinHandle? _offer;
 
-  ChatInputSet get _input => widget.input;
+  ComposerSession get _input => widget.input;
 
   @override
   void initState() {
@@ -252,7 +252,7 @@ class _ChatComposerState extends State<ChatComposer> {
             null => null,
           },
           linkPrompt: _input.linkPrompt,
-          backPriority: ChatInputSet.claimBack,
+          backPriority: ComposerSession.claimBack,
         );
         Widget view(double? safeAreaBottom) => _input.keepPopupOpenOver(
           ComposerView(

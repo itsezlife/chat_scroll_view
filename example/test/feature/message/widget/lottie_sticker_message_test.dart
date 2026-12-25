@@ -27,7 +27,7 @@ void main() {
     final scope = ContentAssetScope.withMedia(producer: producer);
     final policy = ValueNotifier(const LargeEmojiPolicy(enabled: true));
     final selection = ChatSelectionController();
-    final host = ChatBodyHost(assets: scope, policy: policy);
+    final host = MessageBodyContext(assets: scope, policy: policy);
     addTearDown(() {
       selection.dispose();
       policy.dispose();
@@ -49,7 +49,7 @@ void main() {
             MessageTokensScope(tokens: MessageTokens.dark, child: child!),
 
         home: Scaffold(
-          body: DemoEmojiMessage(
+          body: EmojiMessage(
             messageId: 1,
             emojiOnly: emojiOnly,
             selection: selection,

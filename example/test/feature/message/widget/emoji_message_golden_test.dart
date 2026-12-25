@@ -82,7 +82,7 @@ void main() {
     addTearDown(policy.dispose);
     final selection = ChatSelectionController();
     addTearDown(selection.dispose);
-    final host = ChatBodyHost(
+    final host = MessageBodyContext(
       assets: scope,
       policy: policy,
       stickerFor: (key) => stickerOf,
@@ -123,7 +123,7 @@ void main() {
                                       ? Alignment.topRight
                                       : Alignment.topLeft),
                             heightFactor: 1,
-                            child: DemoEmojiMessage(
+                            child: EmojiMessage(
                               messageId: 1,
                               emojiOnly: emojiOnly,
                               selection: selection,

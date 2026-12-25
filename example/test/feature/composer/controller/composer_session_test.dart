@@ -1989,7 +1989,7 @@ void main() {
 
         // The last thing the set does is read the soft keyboard.
         expect(
-          () => ChatInputSet(
+          () => ComposerSession(
             dependencies: dependencies,
             view: tester.view,
             send: (_) async {},

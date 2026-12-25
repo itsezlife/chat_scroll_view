@@ -16,7 +16,7 @@ Widget _bubble(String sender) => MaterialApp(
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   home: Scaffold(
-    body: DemoMessageBubble(
+    body: MessageBubble(
       isOutgoing: sender == 'Hixie',
       message: UserChatMessage(
         id: 1,

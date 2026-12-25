@@ -139,7 +139,7 @@ void main() {
       return job.results;
     }
 
-    SaveRequest requestOf(DemoDocument document) => SaveRequest(
+    SaveRequest requestOf(BundledDocument document) => SaveRequest(
       document.key.mediaKey,
       name: document.name,
       mimeType: document.mimeType,
@@ -148,7 +148,7 @@ void main() {
 
     test('a bundled demo document saves from its bytes in the bundle, '
         'with no download asked of the engine', () async {
-      final notes = DemoDocuments.all.singleWhere((d) => d.id == 'notes');
+      final notes = BundledDocuments.all.singleWhere((d) => d.id == 'notes');
 
       final results = await saveAll([requestOf(notes)]);
 

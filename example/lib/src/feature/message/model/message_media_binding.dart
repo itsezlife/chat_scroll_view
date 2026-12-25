@@ -10,11 +10,11 @@ import 'package:mpx_core/mpx_core.dart' show AutoDownloadContext;
 ///
 /// One per chat screen, created and disposed with it (ADR 029: per-chat
 /// controllers).
-final class ChatMediaHost {
+final class MessageMediaBinding {
   /// The media of the chat [chatId], laid out by [policy] (the running
   /// platform's by default); [resolver] looks up the link previews a
   /// received message names without a page.
-  ChatMediaHost({
+  MessageMediaBinding({
     required this.chatId,
     required this.resolver,
     MessageMediaPolicy? policy,

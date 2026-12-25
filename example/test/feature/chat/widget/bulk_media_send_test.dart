@@ -242,7 +242,7 @@ void main() {
 }
 
 Finder rowBuilt(int id) => find.byWidgetPredicate(
-  (widget) => widget is DemoMessageBubble && widget.message.id == id,
+  (widget) => widget is MessageBubble && widget.message.id == id,
 );
 
 /// The fake library with thumbnails that take a moment, as a phone's

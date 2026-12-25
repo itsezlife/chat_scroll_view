@@ -4,9 +4,9 @@
 /// time over the media and answers inside the media's own hit order; an
 /// item dropped by its cross leaves the bubble.
 ///
-/// **Seam:** `DemoMessageBubble` rows of a mounted `ChatScrollView` over a
+/// **Seam:** `MessageBubble` rows of a mounted `ChatScrollView` over a
 /// chat bound to a `AppOutbox` (fake transfers, the fake server), with a
-/// body host carrying a `ChatMediaHost`; observed through the widget tree
+/// body host carrying a `MessageMediaBinding`; observed through the widget tree
 /// and the selection facade's hit resolution.
 library;
 
@@ -100,14 +100,14 @@ void main() {
   }) async {
     bound = demo.chat(chat);
     await tester.runAsync(() => bound.bind(source).restore());
-    final media = ChatMediaHost(
+    final media = MessageMediaBinding(
       chatId: chat,
       resolver: FakeLinkPreviewResolver(),
       policy: policy,
       onOpenViewer: (context, request, items) => opened.add(request),
     );
     addTearDown(media.dispose);
-    final host = ChatBodyHost(assets: scope, policy: emoji, media: media);
+    final host = MessageBodyContext(assets: scope, policy: emoji, media: media);
     selection = ChatSelectionController(chatId: chat);
     final controller = ChatScrollController();
     addTearDown(selection.dispose);
@@ -135,7 +135,7 @@ void main() {
                 selectionController: selection,
                 messageBuilder: (context, id, message, status, runLayout) =>
                     switch (message) {
-                      final message? => DemoMessageBubble(
+                      final message? => MessageBubble(
                         isOutgoing: message.isFrom(AccountSession$Fake.me.id),
                         message: message,
                         selection: selection,
@@ -234,7 +234,7 @@ void main() {
           .sendState,
       MediaSendState.failed,
     );
-    final badge = find.byType(DemoErrorBadge);
+    final badge = find.byType(FailedBadge);
     expect(badge, findsOneWidget);
     final media = tester.getRect(find.byType(MessageMediaView));
     expect(media.contains(tester.getCenter(badge)), isTrue);
@@ -278,10 +278,10 @@ void main() {
       await settle(tester);
 
       expect(bound.binding.isFailedAt(sent.id), isTrue);
-      final badge = find.byType(DemoErrorBadge);
+      final badge = find.byType(FailedBadge);
       expect(badge, findsOneWidget);
       // The bubble's row: the bubble and the badge beside it.
-      final row = find.byType(DemoMediaBubble);
+      final row = find.byType(MediaBubble);
       final bubble = tester.getRect(
         find.descendant(
           of: row,

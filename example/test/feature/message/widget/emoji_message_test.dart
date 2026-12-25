@@ -47,13 +47,13 @@ void main() {
 
   late ContentAssetScope scope;
   late ValueNotifier<LargeEmojiPolicy> policy;
-  late ChatBodyHost host;
+  late MessageBodyContext host;
   late ChatSelectionController selection;
 
   setUp(() {
     scope = ContentAssetScope.withMedia(producer: FakeAssetProducer());
     policy = ValueNotifier(const LargeEmojiPolicy(enabled: true));
-    host = ChatBodyHost(assets: scope, policy: policy);
+    host = MessageBodyContext(assets: scope, policy: policy);
     selection = ChatSelectionController();
   });
   tearDown(() {
@@ -119,7 +119,7 @@ void main() {
                       onTap: () {},
                       onLongPress: () {},
                     ),
-                    child: DemoEmojiMessage(
+                    child: EmojiMessage(
                       messageId: 1,
                       emojiOnly: emojiOnly,
                       selection: selection,
@@ -228,7 +228,7 @@ void main() {
 
         // `edited 09:05` is 12 em = 144 wide, the pill 156: wider than the
         // 89.6 box. Nothing paints outside the chrome's own box.
-        final chrome = tester.getRect(find.byType(DemoEmojiMessage));
+        final chrome = tester.getRect(find.byType(EmojiMessage));
         expect(chrome.width, greaterThanOrEqualTo(pill(tester).width));
         expect(chrome.left, lessThanOrEqualTo(pill(tester).left + 0.01));
         expect(chrome.right, greaterThanOrEqualTo(pill(tester).right - 0.01));

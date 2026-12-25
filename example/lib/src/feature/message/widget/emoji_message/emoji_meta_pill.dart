@@ -17,8 +17,8 @@ String emojiMetaTime(
   required bool edited,
   required AppLocalizations l10n,
 }) => edited
-    ? l10n.messageEditedAt(DemoMessageMeta.formatTime(createdAt))
-    : DemoMessageMeta.formatTime(createdAt);
+    ? l10n.messageEditedAt(MessageMeta.formatTime(createdAt))
+    : MessageMeta.formatTime(createdAt);
 
 /// The compact count of views: `999`, `1.2K`, `3.4M`.
 String emojiViewsLabel(int views) {

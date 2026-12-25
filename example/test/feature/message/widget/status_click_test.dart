@@ -88,12 +88,12 @@ void main() {
 
   late ContentAssetScope scope;
   late ValueNotifier<LargeEmojiPolicy> policy;
-  late ChatBodyHost host;
+  late MessageBodyContext host;
 
   setUp(() {
     scope = ContentAssetScope.withMedia(producer: FakeAssetProducer());
     policy = ValueNotifier(const LargeEmojiPolicy(enabled: true));
-    host = ChatBodyHost(assets: scope, policy: policy);
+    host = MessageBodyContext(assets: scope, policy: policy);
   });
   tearDown(() {
     policy.dispose();
@@ -158,7 +158,7 @@ void main() {
             messageBuilder: (context, id, message, status, runLayout) =>
                 KeyedSubtree(
                   key: ValueKey(id),
-                  child: DemoMessageBubble(
+                  child: MessageBubble(
                     isOutgoing: (message ?? messages[id]).sender == 'Hixie',
                     message: message ?? messages[id],
                     runLayout: runLayout,
@@ -518,7 +518,7 @@ void main() {
 
   group('time of an ordinary message', () {
     // The time is the meta: one render object.
-    final time = find.byType(DemoMessageMeta);
+    final time = find.byType(MessageMeta);
 
     Future<_Rig> mountBubble(
       WidgetTester tester, {
@@ -539,7 +539,7 @@ void main() {
       await click(
         tester,
         rig,
-        tester.getTopLeft(inRow(1, find.byType(DemoMessageMeta))) -
+        tester.getTopLeft(inRow(1, find.byType(MessageMeta))) -
             const Offset(40, 0),
       );
       expect(rig.selection.selectedIds, <int>{0, 1});

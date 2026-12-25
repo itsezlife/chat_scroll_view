@@ -69,7 +69,7 @@ final class ChatSession$Bodies {
       ),
       (interactions) => interactions.dispose(),
     );
-    host = ChatBodyHost(
+    host = MessageBodyContext(
       assets: dependencies.assets,
       policy: emojiPolicy,
       describe: dependencies.describe,
@@ -77,7 +77,8 @@ final class ChatSession$Bodies {
       downloadContext: kind.downloadContext,
       stages: _$stages,
       documents: (id) =>
-          DemoDocuments.document(id) ?? dependencies.sentDocuments.document(id),
+          BundledDocuments.document(id) ??
+          dependencies.sentDocuments.document(id),
       documentStyle: _$documentStyle,
       media: media.host,
       plainText: dependencies.tuning.plainText,
@@ -94,7 +95,7 @@ final class ChatSession$Bodies {
   final ChatSession$Rights _rights;
 
   /// What the message bodies take from the chat.
-  late final ChatBodyHost host;
+  late final MessageBodyContext host;
 
   // How the chat's embeds draw an outline preview and its document rows are
   // set: told, as the bodies paint on a canvas with no context to resolve

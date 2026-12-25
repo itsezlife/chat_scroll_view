@@ -222,7 +222,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
             DemoWallpaperScope(
               wallpaper: DemoWallpaper.of(_dependencies.config.wallpaper),
               artwork: _dependencies.wallpaperArtwork,
-              child: DemoMarkdownTheme(child: DemoChatTheme(child: child!)),
+              child: MessageMarkdownTheme(child: DemoChatTheme(child: child!)),
             ),
           ),
         ),

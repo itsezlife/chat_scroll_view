@@ -7,7 +7,7 @@
 ///
 /// **Seam:** a `DeliveryMeta` pumped with one delivery and then
 /// another, on the test's fake clock; observed through the `DeliveryMarkMotion`
-/// its `DemoMessageMeta` paints from (the transition and the clock's turns)
+/// its `MessageMeta` paints from (the transition and the clock's turns)
 /// and through the policy's values.
 library;
 
@@ -37,7 +37,7 @@ void main() {
       home: MediaQuery(
         data: MediaQueryData(disableAnimations: reduceMotion),
         child: Center(
-          child: DemoRowEntering(
+          child: RowEntering(
             entering: entering,
             child: DeliveryMeta(
               createdAt: at,
@@ -52,7 +52,7 @@ void main() {
   );
 
   DeliveryMarkMotion motionOf(WidgetTester tester) =>
-      tester.widget<DemoMessageMeta>(find.byType(DemoMessageMeta)).motion!;
+      tester.widget<MessageMeta>(find.byType(MessageMeta)).motion!;
 
   group('policy', () {
     test('Android: a 150 ms cross-fade from half size, a 220 ms slide', () {

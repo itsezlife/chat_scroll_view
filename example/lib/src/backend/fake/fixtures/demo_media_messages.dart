@@ -117,7 +117,7 @@ abstract final class DemoMediaMessages {
 
   // A bundled document as a file row.
   static DemoMediaPart _document(String id) {
-    final document = DemoDocuments.all.singleWhere((d) => d.id == id);
+    final document = BundledDocuments.all.singleWhere((d) => d.id == id);
     return (
       descriptor: document.descriptor.copyWith(
         fileName: document.name,

@@ -3,7 +3,7 @@
 /// a caption, on every platform's policy and both sides, every cell is
 /// drawn within the bubble's painted rect.
 ///
-/// **Seam:** `DemoMessageBubble` rows of a mounted `ChatScrollView`, each a
+/// **Seam:** `MessageBubble` rows of a mounted `ChatScrollView`, each a
 /// media message; each cell's rect against the bubble's painted rect.
 library;
 
@@ -69,13 +69,13 @@ void main() {
     required DemoMediaMessage message,
     required double width,
   }) async {
-    final media = ChatMediaHost(
+    final media = MessageMediaBinding(
       chatId: const ChatId('chat-1'),
       resolver: FakeLinkPreviewResolver(),
       policy: policy,
     );
     addTearDown(media.dispose);
-    final host = ChatBodyHost(assets: scope, policy: emoji, media: media);
+    final host = MessageBodyContext(assets: scope, policy: emoji, media: media);
     final selection = ChatSelectionController(chatId: 'chat-1');
     final controller = ChatScrollController()..jumpTo(0);
     final source = _Source(
@@ -107,7 +107,7 @@ void main() {
                 selectionController: selection,
                 messageBuilder: (context, id, message, status, runLayout) =>
                     switch (message) {
-                      final message? => DemoMessageBubble(
+                      final message? => MessageBubble(
                         isOutgoing: message.sender == 'Hixie',
                         message: message,
                         selection: selection,

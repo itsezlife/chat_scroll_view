@@ -89,8 +89,8 @@ class _NotesDialogState extends State<_NotesDialog> {
                 safeAreaBottom: 0,
                 spec: ComposerSpec(
                   formatting: ComposerFormattingOption.all,
-                  linkPrompt: ChatInputSet.linkPromptOver(widget.clipboard),
-                  backPriority: ChatInputSet.claimBack,
+                  linkPrompt: ComposerSession.linkPromptOver(widget.clipboard),
+                  backPriority: ComposerSession.claimBack,
                   actions: [
                     ActionDescriptor(
                       id: 'close',

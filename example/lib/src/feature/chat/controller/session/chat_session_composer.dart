@@ -66,7 +66,7 @@ final class ChatSession$Composer {
        _surfaces = surfaces {
     final host = rights.host;
     input = teardowns.own(
-      ChatInputSet(
+      ComposerSession(
         dependencies: dependencies,
         view: view,
         send: messages.sendComposed,
@@ -154,7 +154,7 @@ final class ChatSession$Composer {
   final ChatSurfaces _surfaces;
 
   /// The composer, the panel shell and its presentation.
-  late final ChatInputSet input;
+  late final ComposerSession input;
 
   /// The attach host: the sheet, the confirm box and the drop zones.
   late final ChatAttach attach;

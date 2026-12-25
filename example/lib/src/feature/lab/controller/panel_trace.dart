@@ -40,7 +40,7 @@ final class PanelTrace {
   }
 
   /// The traced set.
-  final ChatInputSet input;
+  final ComposerSession input;
 
   final _stopwatch = Stopwatch()..start();
   final _undo = <VoidCallback>[];

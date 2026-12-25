@@ -30,7 +30,7 @@ import 'package:mpx_core/mpx_core.dart';
 /// One per chat screen, created with it (ADR 029: per-chat controllers), and
 /// kept for its life. The embed seams are stable instances because a body
 /// disposes and re-makes every embed when handed a different one.
-final class ChatBodyHost {
+final class MessageBodyContext {
   /// Connects the bodies to [assets] and weighs [policy] for each message.
   ///
   /// [stickerFor] is the host's `unicode` to `document` map for a lone emoji;
@@ -65,7 +65,7 @@ final class ChatBodyHost {
   ///
   /// [trace] is told what the chat embeds. [plainText], where given, shows
   /// the bodies as the plain text of their markdown while it is on.
-  ChatBodyHost({
+  MessageBodyContext({
     required ContentAssetScope assets,
     required this.policy,
     ContentKey? Function(ContentKey key) stickerFor =
@@ -77,8 +77,8 @@ final class ChatBodyHost {
     ChatMediaSizePolicy? mediaSizes,
     AutoDownloadContext? downloadContext,
     ValueListenable<MediaStageStyle>? stages,
-    ChatDocument? Function(String id) documents = DemoDocuments.document,
-    SvgDocumentPreview? documentPreviews = DemoDocuments.previews,
+    ChatDocument? Function(String id) documents = BundledDocuments.document,
+    SvgDocumentPreview? documentPreviews = BundledDocuments.previews,
     ValueListenable<DocumentRowStyle>? documentStyle,
     this.media,
     this.plainText,
@@ -160,7 +160,7 @@ final class ChatBodyHost {
 
   /// The chat's media seams: the message media policy, the link preview
   /// lookups and where a tap on media goes; null draws no media.
-  final ChatMediaHost? media;
+  final MessageMediaBinding? media;
 
   /// Whether the bodies show as plain text, live; null never does.
   final ValueListenable<bool>? plainText;

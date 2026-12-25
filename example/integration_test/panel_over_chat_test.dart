@@ -141,7 +141,7 @@ final class _ChatHarness {
     // The chat resolves its open position asynchronously; measuring before
     // the first messages are on screen would time the load, not the panel.
     final deadline = DateTime.now().add(const Duration(seconds: 30));
-    while (find.byType(DemoMessageBubble).evaluate().isEmpty) {
+    while (find.byType(MessageBubble).evaluate().isEmpty) {
       if (DateTime.now().isAfter(deadline)) {
         fail('chat screen showed no message within 30 s');
       }

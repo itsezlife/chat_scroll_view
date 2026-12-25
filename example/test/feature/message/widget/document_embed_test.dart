@@ -178,8 +178,8 @@ void main() {
   group('the demo\'s documents', () {
     test('are bundled, so a preview draws from bytes already here, and '
         'the SVG one is a vector image', () {
-      final diagram = DemoDocuments.document('diagram')!;
-      final notes = DemoDocuments.document('notes')!;
+      final diagram = BundledDocuments.document('diagram')!;
+      final notes = BundledDocuments.document('notes')!;
 
       expect(BundledPacks.of(diagram.key)?.assetPath, isNotNull);
       expect(
@@ -187,7 +187,7 @@ void main() {
         MediaForm.vectorImage,
       );
       expect(SvgDocumentPreview.isSvg(name: notes.name), isFalse);
-      expect(DemoDocuments.document('missing'), isNull);
+      expect(BundledDocuments.document('missing'), isNull);
     });
 
     test('the showcase sends them as rows', () {
@@ -202,7 +202,7 @@ void main() {
       'picture, from the bundle, with nothing downloaded', (tester) async {
     final dependencies = (await tester.runAsync(createTestDependencies))!;
     addTearDown(dependencies.dispose);
-    final host = ChatBodyHost(
+    final host = MessageBodyContext(
       assets: dependencies.assets,
       policy: ValueNotifier(const LargeEmojiPolicy(enabled: true)),
     );

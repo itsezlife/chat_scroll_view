@@ -69,17 +69,17 @@ void main() {
     });
   });
 
-  group('ChatBodyHost', () {
+  group('MessageBodyContext', () {
     late ContentAssetScope scope;
     late FakeAssetProducer producer;
     late ValueNotifier<LargeEmojiPolicy> policy;
-    late ChatBodyHost host;
+    late MessageBodyContext host;
 
     setUp(() {
       producer = FakeAssetProducer();
       scope = ContentAssetScope.withMedia(producer: producer);
       policy = ValueNotifier(const LargeEmojiPolicy(enabled: true));
-      host = ChatBodyHost(assets: scope, policy: policy);
+      host = MessageBodyContext(assets: scope, policy: policy);
     });
     tearDown(() {
       policy.dispose();
@@ -87,7 +87,7 @@ void main() {
     });
 
     test('every embed attaches with the chat\'s download context', () {
-      final channel = ChatBodyHost(
+      final channel = MessageBodyContext(
         assets: scope,
         policy: policy,
         downloadContext: ChatDeliveryKind.channel.downloadContext,
@@ -120,7 +120,7 @@ void main() {
 
     test('every embed draws an outline in the screen\'s stage style', () {
       const fill = Color(0x33123456);
-      final styled = ChatBodyHost(
+      final styled = MessageBodyContext(
         assets: scope,
         policy: policy,
         stages: ValueNotifier(
@@ -251,7 +251,7 @@ void main() {
 
       test('a GIF is clear: no box until its preview or thumbnail', () {
         const gif = ContentKey.document('giphy:abc');
-        final own = ChatBodyHost(
+        final own = MessageBodyContext(
           assets: scope,
           policy: policy,
           describe: (key) => key == gif
@@ -304,7 +304,11 @@ void main() {
         clock: PlaybackClock(ticks: ManualPlaybackTickSource()),
       );
       addTearDown(ticking.dispose);
-      final holding = ChatBodyHost(assets: ticking, policy: policy, held: held);
+      final holding = MessageBodyContext(
+        assets: ticking,
+        policy: policy,
+        held: held,
+      );
       final item = holding.embedFactory(
         const ContentKey.document('1'),
         ContentAssetPresets.emojiOnly(step: 40, devicePixelRatio: 2),
@@ -406,7 +410,7 @@ void main() {
     });
 
     test('lets the host choose the playback: the rest frame, or still', () {
-      final own = ChatBodyHost(
+      final own = MessageBodyContext(
         assets: scope,
         policy: policy,
         playbackFor: (emoji) => emoji is ContentKey$Unicode
@@ -447,7 +451,7 @@ void main() {
       };
 
       test('a lone sticker or GIF is media of its kind and source size', () {
-        final own = ChatBodyHost(
+        final own = MessageBodyContext(
           assets: scope,
           policy: policy,
           describe: describe,
@@ -470,7 +474,7 @@ void main() {
       });
 
       test('a lone emoji, two items or an unknown document is no media', () {
-        final own = ChatBodyHost(
+        final own = MessageBodyContext(
           assets: scope,
           policy: policy,
           describe: describe,
@@ -489,11 +493,11 @@ void main() {
       test('sizes media by the running platform\'s sizes, or the '
           'host\'s', () {
         expect(
-          ChatBodyHost(assets: scope, policy: policy).mediaSizes,
+          MessageBodyContext(assets: scope, policy: policy).mediaSizes,
           ReferenceMediaSizes.forPlatform(),
         );
         expect(
-          ChatBodyHost(
+          MessageBodyContext(
             assets: scope,
             policy: policy,
             mediaSizes: const ReferenceMediaSizes.desktop(),

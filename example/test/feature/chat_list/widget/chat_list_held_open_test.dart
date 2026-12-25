@@ -80,7 +80,7 @@ void main() {
     }
 
     // The first frame the chat is on screen already shows its messages.
-    expect(find.byType(DemoMessageBubble), findsWidgets);
+    expect(find.byType(MessageBubble), findsWidgets);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     await settle(tester);
     expect(find.byType(ChatScrollView), findsOneWidget);
@@ -99,12 +99,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 5));
     await tester.pump(const Duration(milliseconds: 16));
     expect(openProgress(tester), greaterThan(0));
-    expect(find.byType(DemoMessageBubble), findsNothing);
+    expect(find.byType(MessageBubble), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsNothing);
 
     read.complete(GeneratedChatDataSource(messageCount: 200));
     await settle(tester);
-    expect(find.byType(DemoMessageBubble), findsWidgets);
+    expect(find.byType(MessageBubble), findsWidgets);
   });
 
   testWidgets('a chat that fails to open within the hold slides in with its '

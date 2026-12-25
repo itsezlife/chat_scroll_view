@@ -1,6 +1,6 @@
 /// The composer's unsent text surviving a chat being left and opened again.
 ///
-/// Drives the real [ChatInputSet] over an in-memory [KeyValueStore]; leaving
+/// Drives the real [ComposerSession] over an in-memory [KeyValueStore]; leaving
 /// a chat is the screen being replaced, opening it is a new rig over the same
 /// storage.
 library;

@@ -66,8 +66,8 @@ abstract final class ShowcaseBodies {
     '\u{1F44D}\n\n\u{1F44D} \u{1F44D}',
     // Documents: an SVG one shows its drawing (its bytes are here), any
     // other keeps its file icon.
-    DemoDocuments.bodyOf('diagram'),
-    DemoDocuments.bodyOf('notes'),
+    BundledDocuments.bodyOf('diagram'),
+    BundledDocuments.bodyOf('notes'),
   ]);
 
   // `![name](document:id)` of a [sticker] of either pack: what picking it in

@@ -4,7 +4,7 @@
 /// outline in the bubble's coordinates.
 ///
 /// **Seam:** `ChatDraftPreviewBubble` under the app's chrome and media
-/// scopes, over a `ChatBodyHost` whose media host lays the card out with the
+/// scopes, over a `MessageBodyContext` whose media host lays the card out with the
 /// Android media policy.
 library;
 
@@ -44,19 +44,19 @@ void main() {
   late ContentAssetScope scope;
   late ValueNotifier<LargeEmojiPolicy> emoji;
   late MessageMediaState state;
-  late ChatBodyHost bodies;
+  late MessageBodyContext bodies;
   late List<(String, Path)> taps;
 
   setUp(() {
     scope = ContentAssetScope.withMedia(producer: FakeAssetProducer());
     emoji = ValueNotifier(const LargeEmojiPolicy(enabled: true));
     state = MessageMediaState();
-    final media = ChatMediaHost(
+    final media = MessageMediaBinding(
       chatId: const ChatId('chat-1'),
       resolver: FakeLinkPreviewResolver(),
       policy: const MessageMediaPolicy.android(),
     );
-    bodies = ChatBodyHost(assets: scope, policy: emoji, media: media);
+    bodies = MessageBodyContext(assets: scope, policy: emoji, media: media);
     taps = [];
     addTearDown(scope.dispose);
     addTearDown(emoji.dispose);

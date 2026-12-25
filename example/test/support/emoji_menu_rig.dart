@@ -66,8 +66,8 @@ final class EmojiMenuRig {
       ),
       _dataSource = _OneMessageSource() {
     host = stickerFor == null
-        ? ChatBodyHost(assets: _assets, policy: _policy)
-        : ChatBodyHost(
+        ? MessageBodyContext(assets: _assets, policy: _policy)
+        : MessageBodyContext(
             assets: _assets,
             policy: _policy,
             stickerFor: stickerFor!,
@@ -96,7 +96,7 @@ final class EmojiMenuRig {
   final ChatSelectionController selection;
 
   /// The screen's seams to the asset cache and its sticker decisions.
-  late final ChatBodyHost host;
+  late final MessageBodyContext host;
 
   /// The screen's size.
   static const Size screen = Size(360, 640);
@@ -127,7 +127,7 @@ final class EmojiMenuRig {
       ..physicalSize = screen
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final message = DemoEmojiMessage(
+    final message = EmojiMessage(
       messageId: 1,
       emojiOnly: emojiOnly,
       selection: selection,

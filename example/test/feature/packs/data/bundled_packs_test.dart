@@ -61,7 +61,7 @@ void main() {
       ...LottieStickerPack.descriptors,
       ...StaticStickerPack.descriptors,
       ...VideoStickerPack.descriptors,
-      ...DemoDocuments.descriptors,
+      ...BundledDocuments.descriptors,
       ...DemoPhotos.descriptors,
     ]);
   });

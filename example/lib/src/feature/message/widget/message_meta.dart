@@ -21,9 +21,9 @@ import 'package:flutter/rendering.dart';
 /// platform does (`DeliveryMarkMotion`): the render object repaints on it, so
 /// a frame of motion lays nothing out. At rest it paints exactly what it
 /// paints without one.
-class DemoMessageMeta extends LeafRenderObjectWidget {
+class MessageMeta extends LeafRenderObjectWidget {
   /// Creates the demo meta row.
-  const DemoMessageMeta({
+  const MessageMeta({
     required this.createdAt,
     required this.color,
     required this.delivery,
@@ -100,7 +100,7 @@ class DemoMessageMeta extends LeafRenderObjectWidget {
     required DateTime createdAt,
     required DeliveryGlyph? delivery,
     required bool edited,
-  }) => DemoMessageMeta(
+  }) => MessageMeta(
     createdAt: createdAt,
     // The colour picks no metric; the pill's makes the labels the ones the
     // pill's meta caches.
@@ -195,10 +195,10 @@ class DemoMessageMeta extends LeafRenderObjectWidget {
 /// keeps the meta's layout box where the bubble puts it, so the bubble's
 /// size does not change, and draws (and hits) the meta moved by the
 /// difference, measured from the meta's own baseline.
-class DemoMetaOnBodyLine extends SingleChildRenderObjectWidget {
+class MetaOnBodyLine extends SingleChildRenderObjectWidget {
   /// [child], a meta, set on the last line of a body laid out in
   /// [bodyStyle] under [bodyScaler].
-  const DemoMetaOnBodyLine({
+  const MetaOnBodyLine({
     required this.bodyStyle,
     required this.bodyScaler,
     required Widget super.child,
@@ -257,7 +257,7 @@ class DemoMetaOnBodyLine extends SingleChildRenderObjectWidget {
       timeBelowBodyBaseline:
           lineBottomDrop +
           _descent(bodyStyle, bodyStyle.fontSize ?? 14, bodyScaler) -
-          _descent(time, DemoMessageMeta.fontSize, timeScaler),
+          _descent(time, MessageMeta.fontSize, timeScaler),
     );
   }
 
@@ -315,7 +315,7 @@ typedef _OnBodyLineMeasures = ({
   double timeBelowBodyBaseline,
 });
 
-/// Render object of [DemoMetaOnBodyLine]: lays out as its child, draws it
+/// Render object of [MetaOnBodyLine]: lays out as its child, draws it
 /// [_drop] lower.
 class _RenderMetaOnBodyLine extends RenderProxyBox {
   _RenderMetaOnBodyLine({
@@ -424,12 +424,12 @@ class _MetaLabels {
   Size get size {
     var width = time.width;
     if (edited case final edited?) {
-      width += edited.width + DemoMessageMeta._editedGap;
+      width += edited.width + MessageMeta._editedGap;
     }
-    if (ticks != null) width += DemoMessageMeta.statusWidth;
+    if (ticks != null) width += MessageMeta.statusWidth;
     final height = math.max(
       math.max(time.height, edited?.height ?? 0),
-      delivery == null ? 0.0 : DemoMessageMeta.statusSize,
+      delivery == null ? 0.0 : MessageMeta.statusSize,
     );
     return Size(width, height);
   }
@@ -446,7 +446,7 @@ class _MetaLabels {
       );
 }
 
-/// Render object of [DemoMessageMeta]: the labels in a row, each centred on
+/// Render object of [MessageMeta]: the labels in a row, each centred on
 /// its height, ticks in a square box.
 class _RenderDemoMessageMeta extends RenderBox {
   _RenderDemoMessageMeta({
@@ -527,15 +527,15 @@ class _RenderDemoMessageMeta extends RenderBox {
     var x = 0.0;
     if (_labels.edited case final edited?) {
       _editedX = x;
-      x += edited.width + DemoMessageMeta._editedGap;
+      x += edited.width + MessageMeta._editedGap;
     }
     _timeX = x;
-    x += _labels.time.width + DemoMessageMeta.statusGap;
+    x += _labels.time.width + MessageMeta.statusGap;
     _ticksX = x;
   }
 
   // The time's baseline, so a row can line a mark up on the time's digits
-  // (`DemoMessageMeta.lineMiddleAboveBaseline`).
+  // (`MessageMeta.lineMiddleAboveBaseline`).
   @override
   double? computeDistanceToActualBaseline(TextBaseline baseline) {
     final time = _labels.time;
@@ -596,7 +596,7 @@ class _RenderDemoMessageMeta extends RenderBox {
     }
     label(context.canvas, offset, _labels.time, _timeX);
     if (_labels.delivery != null) {
-      const box = DemoMessageMeta.statusSize;
+      const box = MessageMeta.statusSize;
       _paintStatus(
         context.canvas,
         offset +
@@ -726,7 +726,7 @@ class _RenderDemoMessageMeta extends RenderBox {
     Offset center,
     DeliveryMarkMotion motion,
   ) {
-    const radius = (DemoMessageMeta.statusSize - 2) * 0.4;
+    const radius = (MessageMeta.statusSize - 2) * 0.4;
     final stroke = Paint()
       ..color = _labels.color
       ..style = PaintingStyle.stroke

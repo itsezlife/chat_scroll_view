@@ -62,12 +62,12 @@ MarkdownThemeData demoDarkMarkdownTheme(BuildContext context) {
   );
 }
 
-/// {@template demo_markdown_theme}
+/// {@template message_markdown_theme}
 /// Applies a dark [MarkdownTheme] configured for the demo app.
 /// {@endtemplate}
-class DemoMarkdownTheme extends StatelessWidget {
-  /// {@macro demo_markdown_theme}
-  const DemoMarkdownTheme({required this.child, super.key});
+class MessageMarkdownTheme extends StatelessWidget {
+  /// {@macro message_markdown_theme}
+  const MessageMarkdownTheme({required this.child, super.key});
 
   /// Subtree that reads [MarkdownTheme.of] or renders markdown widgets.
   final Widget child;

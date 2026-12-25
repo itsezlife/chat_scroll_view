@@ -1,5 +1,5 @@
 /// The example's message widget through the real host path: a
-/// [DemoMessageBubble] in a [ChatScrollView], over a real asset cache with a
+/// [MessageBubble] in a [ChatScrollView], over a real asset cache with a
 /// fake producer, taps arbitrated by the viewport's selection pointer.
 ///
 /// The engine's own behaviour (hit kinds, spoiler reveal, the layouts) is
@@ -81,7 +81,7 @@ void main() {
   late FakeAssetProducer producer;
   late ContentAssetScope scope;
   late ValueNotifier<LargeEmojiPolicy> policy;
-  late ChatBodyHost host;
+  late MessageBodyContext host;
   final interactions = <ChatSelectionInteraction>[];
 
   setUp(() {
@@ -89,7 +89,7 @@ void main() {
     producer = FakeAssetProducer();
     scope = ContentAssetScope.withMedia(producer: producer);
     policy = ValueNotifier(const LargeEmojiPolicy(enabled: true));
-    host = ChatBodyHost(assets: scope, policy: policy);
+    host = MessageBodyContext(assets: scope, policy: policy);
     interactions.clear();
   });
   tearDown(() {
@@ -126,7 +126,7 @@ void main() {
     WidgetTester tester,
     ChatSelectionController selection,
     List<UserChatMessage> messages, {
-    ChatBodyHost? bodies,
+    MessageBodyContext? bodies,
     TextDirection direction = TextDirection.ltr,
   }) async {
     tester.view
@@ -409,7 +409,7 @@ void main() {
         'its own proportion kept', (tester) async {
       const sticker = ContentKey.document('sticker');
       const gif = ContentKey.document('giphy:abc');
-      final own = ChatBodyHost(
+      final own = MessageBodyContext(
         assets: scope,
         policy: policy,
         mediaSizes: const ReferenceMediaSizes.mobile(),

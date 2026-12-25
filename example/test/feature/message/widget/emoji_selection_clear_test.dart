@@ -81,7 +81,7 @@ void main() {
 
   late ContentAssetScope scope;
   late ValueNotifier<LargeEmojiPolicy> largeEmoji;
-  late ChatBodyHost host;
+  late MessageBodyContext host;
   late ChatSelectionController selection;
   late ChatScrollController scroll;
 
@@ -99,7 +99,7 @@ void main() {
   }) async {
     scope = ContentAssetScope.withMedia(producer: FakeAssetProducer());
     largeEmoji = ValueNotifier(const LargeEmojiPolicy(enabled: true));
-    host = ChatBodyHost(assets: scope, policy: largeEmoji);
+    host = MessageBodyContext(assets: scope, policy: largeEmoji);
     selection = ChatSelectionController(policy: policy);
     scroll = ChatScrollController()..jumpTo(_second);
     tester.view
@@ -122,7 +122,7 @@ void main() {
               controller: scroll,
               selectionController: selection,
               messageBuilder: (context, id, message, status, runLayout) =>
-                  DemoEmojiMessage(
+                  EmojiMessage(
                     messageId: id,
                     emojiOnly: emojiOnly,
                     selection: selection,
@@ -141,9 +141,7 @@ void main() {
 
   // The recolour of the message with [id]: the filter over its glyphs.
   Finder tintOf(int id) => find.descendant(
-    of: find.byWidgetPredicate(
-      (w) => w is DemoEmojiMessage && w.messageId == id,
-    ),
+    of: find.byWidgetPredicate((w) => w is EmojiMessage && w.messageId == id),
     matching: find.byType(ColorFiltered),
   );
 
@@ -154,7 +152,7 @@ void main() {
     required PointerDeviceKind kind,
   }) async {
     final row = find.byWidgetPredicate(
-      (w) => w is DemoEmojiMessage && w.messageId == id,
+      (w) => w is EmojiMessage && w.messageId == id,
     );
     // The blank end of the row, level with the body: a click on the sticker
     // itself is the sticker's own (desktop keeps it live during selection).

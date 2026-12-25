@@ -5,10 +5,10 @@
 /// without as Android; desktop and reduce motion show it at once. The
 /// outbox is asked once per row, and the row is entering while it moves.
 ///
-/// **Seam:** `DemoMessageBubble` rows of a mounted `ChatScrollView` under a
-/// `DemoRowAppearanceScope`, over a chat bound to a `AppOutbox` (fake
+/// **Seam:** `MessageBubble` rows of a mounted `ChatScrollView` under a
+/// `RowEntranceScope`, over a chat bound to a `AppOutbox` (fake
 /// transfers, the fake server); observed through rows' rects (their paint
-/// transform), the bubble's opacity, `DemoRowEntering` and
+/// transform), the bubble's opacity, `RowEntering` and
 /// `RecordingDiagnostics`.
 library;
 
@@ -92,7 +92,7 @@ void main() {
             disableAnimations: reduceMotion,
           ),
           child: Scaffold(
-            body: DemoRowAppearanceScope(
+            body: RowEntranceScope(
               atBottom: () => controller.isAtTail.value,
               builder: (context, rowSlide) => ChatScrollView(
                 dataSource: source,
@@ -102,7 +102,7 @@ void main() {
                 isSelfMessage: (message) => message.sender == me,
                 messageBuilder: (context, id, message, status, runLayout) =>
                     switch (message) {
-                      final message? => DemoMessageBubble(
+                      final message? => MessageBubble(
                         isOutgoing: message.isFrom(AccountSession$Fake.me.id),
                         message: message,
                         selection: selection,
@@ -121,7 +121,7 @@ void main() {
   }
 
   Finder rowOf(int id) => find.byWidgetPredicate(
-    (widget) => widget is DemoMessageBubble && widget.message.id == id,
+    (widget) => widget is MessageBubble && widget.message.id == id,
   );
 
   // The row as drawn: the frame inside the row's slide.
@@ -133,10 +133,10 @@ void main() {
   bool enteringOf(WidgetTester tester, int id) {
     final marks = find.descendant(
       of: rowOf(id),
-      matching: find.byType(DemoRowEntering),
+      matching: find.byType(RowEntering),
     );
     if (marks.evaluate().isEmpty) return false;
-    return tester.widget<DemoRowEntering>(marks.first).entering;
+    return tester.widget<RowEntering>(marks.first).entering;
   }
 
   double opacityOf(WidgetTester tester, int id) {
@@ -309,10 +309,10 @@ void main() {
     await tester.pump();
 
     expect(enteringOf(tester, message.position), isTrue);
-    final meta = tester.widget<DemoMessageMeta>(
+    final meta = tester.widget<MessageMeta>(
       find.descendant(
         of: rowOf(message.position),
-        matching: find.byType(DemoMessageMeta),
+        matching: find.byType(MessageMeta),
       ),
     );
     expect(meta.delivery, DeliveryGlyph.sent);

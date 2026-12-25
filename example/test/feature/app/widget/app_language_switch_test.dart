@@ -112,7 +112,7 @@ void main() {
       final mouse = TestPointer(1, PointerDeviceKind.mouse);
       await tester.sendEventToBinding(
         mouse.down(
-          tester.getCenter(find.byType(DemoMessageBubble).last),
+          tester.getCenter(find.byType(MessageBubble).last),
           buttons: kSecondaryButton,
         ),
       );

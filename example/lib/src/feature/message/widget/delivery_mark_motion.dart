@@ -340,7 +340,7 @@ final class DeliveryMarkMotion extends ChangeNotifier {
 /// shows its time alone.
 ///
 /// A skin over [DeliveryMarkMotion]: it owns the tickers, hands each status
-/// it is built with to the motion, and lets [DemoMessageMeta] paint it.
+/// it is built with to the motion, and lets [MessageMeta] paint it.
 class DeliveryMeta extends StatefulWidget {
   /// The meta of a message sent at [createdAt], its status [delivery].
   const DeliveryMeta({
@@ -398,7 +398,7 @@ class _DeliveryMetaState extends State<DeliveryMeta>
 
   void _follow() => _motion.follow(
     widget.delivery,
-    entering: DemoRowEntering.of(context),
+    entering: RowEntering.of(context),
     reduceMotion: MediaQuery.maybeDisableAnimationsOf(context) ?? false,
   );
 
@@ -409,7 +409,7 @@ class _DeliveryMetaState extends State<DeliveryMeta>
   }
 
   @override
-  Widget build(BuildContext context) => DemoMessageMeta(
+  Widget build(BuildContext context) => MessageMeta(
     createdAt: widget.createdAt,
     color: widget.color,
     delivery: widget.delivery,

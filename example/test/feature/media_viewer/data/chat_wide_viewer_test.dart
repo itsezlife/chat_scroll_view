@@ -2,8 +2,8 @@
 /// whole chat's list of the tapped item's kind, at the item's place in it,
 /// paging from message to message, with each message's chrome.
 ///
-/// **Seam:** a tap on a `DemoMessageBubble` cell of a mounted
-/// `ChatScrollView` whose `ChatMediaHost` opens `ChatMediaViewer.open` with
+/// **Seam:** a tap on a `MessageBubble` cell of a mounted
+/// `ChatScrollView` whose `MessageMediaBinding` opens `ChatMediaViewer.open` with
 /// a `ChatMediaViewerContext.forSource` over the chat's data source (a
 /// `ChatMessageArchive`), a `ScanningChatMediaHistory` and the chat's
 /// `MessageMediaState`, composed as the chat screen composes them; over a
@@ -177,7 +177,7 @@ void main() {
     );
     addTearDown(source.dispose);
     addTearDown(history.dispose);
-    final media = ChatMediaHost(
+    final media = MessageMediaBinding(
       chatId: const ChatId('chat-1'),
       resolver: FakeLinkPreviewResolver(),
       policy: const MessageMediaPolicy.android(),
@@ -191,13 +191,13 @@ void main() {
           entriesOf: ChatMediaEntries.of,
           history: history,
           state: state,
-          dateOf: DemoMessageMeta.formatTime,
+          dateOf: MessageMeta.formatTime,
           actionsOf: actionsOf,
         ),
       ),
     );
     addTearDown(media.dispose);
-    final host = ChatBodyHost(assets: scope, policy: emoji, media: media);
+    final host = MessageBodyContext(assets: scope, policy: emoji, media: media);
     final selection = ChatSelectionController(chatId: 'chat-1');
     final controller = ChatScrollController()..jumpTo(sending ? 5 : 4);
     addTearDown(selection.dispose);
@@ -225,7 +225,7 @@ void main() {
                   selectionController: selection,
                   messageBuilder: (context, id, message, status, runLayout) =>
                       switch (message) {
-                        final message? => DemoMessageBubble(
+                        final message? => MessageBubble(
                           isOutgoing: false,
                           message: message,
                           selection: selection,

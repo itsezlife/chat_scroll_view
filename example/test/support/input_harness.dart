@@ -86,7 +86,7 @@ final class InputRig {
   final List<AppliedEdit> libraryEdits = <AppliedEdit>[];
 
   /// The set under test, once the first frame is built.
-  late ChatInputSet set;
+  late ComposerSession set;
 
   /// The screen's bulletins, mounted over the stack as the chat mounts its.
   late BulletinController bulletins;
@@ -227,7 +227,7 @@ class _Screen extends StatefulWidget {
 }
 
 class _ScreenState extends State<_Screen> {
-  ChatInputSet? _input;
+  ComposerSession? _input;
 
   late final BulletinController _bulletins = _rig.bulletins =
       BulletinController();
@@ -241,7 +241,7 @@ class _ScreenState extends State<_Screen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final input = _input ??= _rig.set = ChatInputSet(
+    final input = _input ??= _rig.set = ComposerSession(
       dependencies: _rig.dependencies,
       view: View.of(context),
       send: (message) async {

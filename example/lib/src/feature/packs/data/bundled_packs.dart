@@ -26,7 +26,7 @@ abstract final class BundledPacks {
     ...LottieStickerPack.descriptors,
     ...StaticStickerPack.descriptors,
     ...VideoStickerPack.descriptors,
-    ...DemoDocuments.descriptors,
+    ...BundledDocuments.descriptors,
     ...DemoPhotos.descriptors,
   ];
 
@@ -40,7 +40,7 @@ abstract final class BundledPacks {
       LottieStickerPack.of(key) ??
       StaticStickerPack.of(key) ??
       VideoStickerPack.of(key) ??
-      DemoDocuments.of(key) ??
+      BundledDocuments.of(key) ??
       DemoPhotos.of(key) ??
       extra.where((item) => item.key == key).firstOrNull;
 
