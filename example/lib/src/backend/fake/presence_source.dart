@@ -1,28 +1,15 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/chat_member_counts.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/last_seen_privacy.dart';
+import 'package:chat_scroll_view_example/src/common/storage/chat_message_cache_codec.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' as foundation;
-
-/// One person of the demo account's chats: the peer of a direct chat, or
-/// a member of the groups.
-@foundation.immutable
-final class PeerSeed {
-  /// [user], whose first name is [name].
-  const PeerSeed(this.user, this.name);
-
-  /// The user.
-  final UserId user;
-
-  /// The first name a send action carries.
-  final String name;
-}
 
 /// The demo server's side of presence ([PresenceSource]), with no backend:
 /// the peers of the demo account's chats type, upload and choose stickers,
@@ -33,11 +20,10 @@ final class PeerSeed {
 ///
 /// ## Peers
 ///
-/// | Chat | Who acts |
-/// | --- | --- |
-/// | a direct chat | its peer (`SyncChatSeed.peer`), named by the chat's title |
-/// | a group | [groupPeers] in order: one, two or three of them at once |
-/// | a channel, the saved chat | nobody |
+/// Who acts in a chat is the server's seed's to say
+/// ([AccountSeed.actorsIn]): the other user of a direct chat, some members of a
+/// group (one, two or three of them at once), nobody in a channel or the saved
+/// chat.
 ///
 /// A peer types before it posts ([typeThenPost]): typing for a time from
 /// the body's length (40 ms a character, 1.5 to 4 s), then the message,
@@ -54,10 +40,11 @@ final class PeerSeed {
 /// take [latency] and throw [PresenceUnreachable] while the server cannot
 /// be reached.
 final class PresenceSource$Fake implements PresenceRemote {
-  /// The presence of [log]'s chats, reachable while [reachable] says so.
+  /// The presence of [log]'s chats on [server], reachable while [reachable]
+  /// says so.
   PresenceSource$Fake({
     required SyncSource$Fake log,
-    ChatServer$Fake? server,
+    required ChatServer$Fake server,
     foundation.ValueListenable<bool>? reachable,
     this.latency = const Duration(milliseconds: 150),
     this.grant = const Duration(seconds: 70),
@@ -68,37 +55,32 @@ final class PresenceSource$Fake implements PresenceRemote {
        _now = now ?? DateTime.now {
     reachable?.addListener(_followFeed);
     // The fake server's armed peer types until it posts.
-    server?.onPeerWillPost = (chatId) =>
-        peersAct(chatId, SendActionKind.typing);
+    server.onPeerWillPost = (chatId) => peersAct(chatId, SendActionKind.typing);
     final now = _now();
-    var index = 0;
-    for (final chat in log.directory) {
-      if (chat.peer case final peer?) {
-        _$peers[chat.id] = [PeerSeed(peer, _firstName(chat.title))];
-        // The first direct chat's peer is around; the others were seen a
-        // while ago, each further back.
-        _$status[peer] = index == 0
+    // The first of each kind is around; the others were seen a while ago, each
+    // further back.
+    void seen(List<UserId> users, {required Duration apart, int from = 0}) {
+      for (final (index, user) in users.indexed) {
+        _$status[user] = index == 0
             ? UserStatus.online(now.add(const Duration(days: 1)))
-            : UserStatus.offline(now.subtract(Duration(hours: 3 * index)));
-        index++;
-      } else if (chat.kind == ChatKind.group) {
-        _$peers[chat.id] = groupPeers;
+            : UserStatus.offline(now.subtract(apart * (index + from)));
       }
     }
-    for (final (i, peer) in groupPeers.indexed) {
-      _$status[peer.user] = i == 0
-          ? UserStatus.online(now.add(const Duration(days: 1)))
-          : UserStatus.offline(now.subtract(Duration(minutes: 20 * (i + 1))));
-    }
+
+    final chats = log.directory.toList();
+    seen([
+      for (final chat in chats) ?chat.peer,
+    ], apart: const Duration(hours: 3));
+    seen(
+      {
+        for (final chat in chats)
+          if (chat.kind == ChatDeliveryKind.group) ...chat.actors,
+      }.toList(),
+      apart: const Duration(minutes: 20),
+      from: 1,
+    );
     _$feedUp = _feedUpNow();
   }
-
-  /// The group members who act in every demo group, in order.
-  static const List<PeerSeed> groupPeers = [
-    PeerSeed(UserId(SyncChatSeed.firstPeer + 500), 'Anna'),
-    PeerSeed(UserId(SyncChatSeed.firstPeer + 501), 'Boris'),
-    PeerSeed(UserId(SyncChatSeed.firstPeer + 502), 'Clara'),
-  ];
 
   /// How long a peer types before a body of [length] characters.
   static Duration typingLeadOf(int length) =>
@@ -111,21 +93,16 @@ final class PresenceSource$Fake implements PresenceRemote {
   final Duration grant;
 
   final SyncSource$Fake _log;
-  final ChatServer$Fake? _server;
+  final ChatServer$Fake _server;
   final foundation.ValueListenable<bool>? _reachable;
   final DateTime Function() _now;
 
-  final Map<ChatId, List<PeerSeed>> _$peers = {};
   final Map<UserId, UserStatus> _$status = {};
   final List<_Feed> _$feeds = [];
   final List<Timer> _$timers = [];
   bool _$lost = false;
   bool _$feedUp = true;
   bool _$disposed = false;
-
-  /// What a group's typer posted last, by chat: the sender a group message
-  /// of the demo's one peer name is heard from ([userOf]).
-  final Map<ChatId, UserId> _$lastPoster = {};
 
   // --- What the server keeps of the user ------------------------------------
 
@@ -192,12 +169,12 @@ final class PresenceSource$Fake implements PresenceRemote {
     await _answer();
     final now = _now();
     final peers = peersOf(ChatId.ofAccount(chat));
-    final online = peers.where((peer) => _isOnline(peer.user, now)).length;
+    final online = peers.where((peer) => _isOnline(peer.id, now)).length;
     final own = switch (ownStatus.value) {
       UserStatus$Online(:final until) when until.isAfter(now) => 1,
       _ => 0,
     };
-    final members = ChatMemberCounts.membersOf(ChatId.ofAccount(chat));
+    final members = _server.seed.chat(ChatId.ofAccount(chat))?.memberCount ?? 0;
     return ChatOnline(
       members: members,
       online: (online + own).clamp(0, members),
@@ -237,19 +214,17 @@ final class PresenceSource$Fake implements PresenceRemote {
   bool get feedUp => _$feedUp;
 
   /// The peers who act in [chatId], in order; empty for nobody.
-  List<PeerSeed> peersOf(ChatId chatId) => _$peers[chatId] ?? const [];
+  List<SeedPerson> peersOf(ChatId chatId) => _server.seed.actorsIn(chatId);
 
-  /// The user [message] of [chat] came from: the user themselves, the direct
-  /// chat's peer, or the group typer who posted last (the server's peers all
-  /// post under one name); null for nobody known.
+  /// The user [message] of [chat] is from, as its row says: the log's in the
+  /// server's stored form, a history's in the app's own; null for nobody
+  /// known.
   @override
-  UserId? userOf(CachedChatId chat, CachedMessage message) {
-    if (AccountSession$Fake.idOf(message.sender) case final own?) return own;
-    final id = ChatId.ofAccount(chat);
-    final peers = peersOf(id);
-    if (peers.isEmpty) return null;
-    return _$lastPoster[id] ?? (peers.length == 1 ? peers.single.user : null);
-  }
+  UserId? userOf(CachedChatId chat, CachedMessage message) =>
+      switch (_server.bodies.tryDecode(message.body)) {
+        final stored? => stored.senderId,
+        null => ChatMessageCacheCodec.senderIdOf(message),
+      };
 
   /// The first [count] peers of [chatId] (at most three) start [kind] now;
   /// it lives on the device as any send action does unless refreshed.
@@ -259,8 +234,8 @@ final class PresenceSource$Fake implements PresenceRemote {
         PresenceSignal.action(
           SendAction(
             chat: chatId,
-            user: peer.user,
-            name: peer.name,
+            user: peer.id,
+            name: peer.firstName,
             kind: kind,
           ),
         ),
@@ -271,7 +246,7 @@ final class PresenceSource$Fake implements PresenceRemote {
   /// Every peer of [chatId] stops acting (a cancel each).
   void peersStop(ChatId chatId) {
     for (final peer in peersOf(chatId)) {
-      _emit(PresenceSignal.cancel(chatId, peer.user));
+      _emit(PresenceSignal.cancel(chatId, peer.id));
     }
   }
 
@@ -291,8 +266,8 @@ final class PresenceSource$Fake implements PresenceRemote {
       PresenceSignal.action(
         SendAction(
           chat: chatId,
-          user: peer.user,
-          name: peer.name,
+          user: peer.id,
+          name: peer.firstName,
           kind: SendActionKind.typing,
         ),
       ),
@@ -301,10 +276,7 @@ final class PresenceSource$Fake implements PresenceRemote {
     for (var at = refresh; at < lead; at += refresh) {
       _later(at, type);
     }
-    _later(lead, () {
-      _$lastPoster[chatId] = peer.user;
-      _log.postPeer(chatId, body: body);
-    });
+    _later(lead, () => _log.postPeer(chatId, body: body, from: peer.id));
   }
 
   /// [user] comes online (a grant the server renews while it stays).
@@ -368,14 +340,12 @@ final class PresenceSource$Fake implements PresenceRemote {
     _$timers.add(timer);
   }
 
-  static String _firstName(String title) => title.split(' ').first;
-
   /// Stops the timers and the feeds.
   void dispose() {
     if (_$disposed) return;
     _$disposed = true;
     _reachable?.removeListener(_followFeed);
-    _server?.onPeerWillPost = null;
+    _server.onPeerWillPost = null;
     for (final timer in _$timers) {
       timer.cancel();
     }

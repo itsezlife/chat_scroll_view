@@ -37,6 +37,7 @@ import 'package:mpx_editor/mpx_editor.dart' show EditFiles;
 import 'package:mpx_transfer/mpx_transfer.dart';
 import 'package:mpx_ui/mpx_ui.dart' show EditedKeys;
 
+import '../../../support/test_account.dart';
 import '../../../support/test_outbox.dart';
 
 const _chat = ChatId('c1');
@@ -121,7 +122,7 @@ void main() {
     for (final file in [_cover, _overlay, _loop, _base]) {
       File(edits().pathOf(file)!).writeAsStringSync(file.value);
     }
-    server = ChatServer$Fake(peerDelay: Duration.zero);
+    server = ChatServer$Fake(seed: TestAccount.seed, peerDelay: Duration.zero);
     transcoder = FakeTranscoder(sources: {picked(): _video});
     lossy = _LosesFiles(AttachMediaPreparation(preparation));
     told = 0;

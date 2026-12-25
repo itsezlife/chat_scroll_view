@@ -9,11 +9,11 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatListRow;
-import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/chat_member_counts.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/presence_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/last_seen_privacy.dart';
@@ -30,9 +30,14 @@ import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const _peer = UserId(SyncChatSeed.firstPeer);
+import '../../support/test_account.dart';
+
+const _peer = UserId(SeedPerson.firstId);
 const _direct = ChatId('ada');
 const _group = ChatId('design');
+const _ada = SeedPerson(_peer, 'Ada Lovelace');
+const _anna = SeedPerson(UserId(501), 'Anna');
+const _boris = SeedPerson(UserId(502), 'Boris');
 
 ChatMessage$User _newest(String body) => ChatMessage$User(
   id: 9,
@@ -51,33 +56,37 @@ final class _Rig {
 
   static Future<_Rig> create() async {
     clock = DateTime(2026, 6, 1, 12);
-    final server = ChatServer$Fake(peerDelay: Duration.zero);
+    final server = ChatServer$Fake(
+      seed: TestAccount.of(
+        shipped: 10,
+        people: const [_ada, _anna, _boris],
+        const [
+          SeedChat(
+            id: _direct,
+            title: 'Ada',
+            kind: ChatDeliveryKind.privateChat,
+            actors: [_peer],
+          ),
+          SeedChat(
+            id: _group,
+            title: 'Design',
+            kind: ChatDeliveryKind.group,
+            actors: [UserId(501), UserId(502)],
+            memberCount: 45,
+          ),
+        ],
+        newest: {_direct: _newest('hi'), _group: _newest('hello')},
+      ),
+      peerDelay: Duration.zero,
+    );
     final log = await SyncSource$Fake.load(
       server: server,
-      chats: [
-        SyncChatSeed(
-          id: _direct,
-          title: 'Ada',
-          peer: _peer,
-          shippedCount: 10,
-          newest: _newest('hi'),
-          date: DateTime.utc(2026),
-        ),
-        SyncChatSeed(
-          id: _group,
-          title: 'Design',
-          kind: ChatKind.group,
-          shippedCount: 10,
-          newest: _newest('hello'),
-          date: DateTime.utc(2026),
-        ),
-      ],
       latency: Duration.zero,
-      self: AccountSession$Fake.me,
       describe: BundledPacks.describe,
     );
     final demo = PresenceSource$Fake(
       log: log,
+      server: server,
       latency: Duration.zero,
       now: () => clock,
     );
@@ -98,7 +107,7 @@ final class _Rig {
 
   AccountPresence account() => _account ??= AccountPresence(
     source: demo,
-    self: AccountSession$Fake.me.id,
+    self: TestAccount.me.id,
     policy: PresencePolicy.android,
     summaryOf: summaryOf,
     senderOf: demo.userOf,
@@ -199,7 +208,8 @@ void main() {
       tester,
       PresenceSource$Fake.typingLeadOf('A short reply'.length),
     );
-    expect(rig.server.history(_direct).single.body, 'A short reply');
+    final posted = rig.server.history(_direct).single;
+    expect(posted.body, 'A short reply');
     // The host hears every committed incoming message.
     account.presence.heardMessage(
       _direct,
@@ -210,7 +220,7 @@ void main() {
           sender: ChatServer$Fake.peerName,
           createdAt: DateTime.utc(2026),
           updatedAt: DateTime.utc(2026),
-          body: '',
+          body: rig.server.bodies.codec.encode(posted),
         ),
       )!,
     );
@@ -234,11 +244,10 @@ void main() {
         ),
       ),
     );
-    final members = ChatMemberCounts.membersOf(_group);
     await _advance(tester, const Duration(seconds: 2));
     // Asked as the chat opened: Anna alone is online, which reads as the
     // members alone.
-    expect(find.text('$members members'), findsOneWidget);
+    expect(find.text('45 members'), findsOneWidget);
 
     rig.demo.peersAct(_group, SendActionKind.typing, count: 2);
     await tester.pump();
@@ -246,11 +255,11 @@ void main() {
     rig.demo.peersStop(_group);
     await tester.pump();
 
-    rig.demo.peerOnline(PresenceSource$Fake.groupPeers[1].user);
+    rig.demo.peerOnline(_boris.id);
     // The count is asked again at the preset's poll: Anna, Boris and the
     // user, online since a second after the start.
     await _advance(tester, PresencePolicy.android.groupOnlinePoll);
-    expect(find.text('$members members, 3 online'), findsOneWidget);
+    expect(find.text('45 members, 3 online'), findsOneWidget);
     await rig.finish(tester);
   });
 

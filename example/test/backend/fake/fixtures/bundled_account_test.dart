@@ -7,12 +7,19 @@ library;
 import 'package:chat_capabilities/chat_capabilities.dart' show ChatCapabilities;
 import 'package:chat_scroll_view_example/src/backend/backend.dart'
     show AccountChats;
+import 'package:chat_scroll_view_example/src/backend/fake/account_backend.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_chat_rights.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/seed_rights.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/local_id_store.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/backend_server_fake.dart';
@@ -21,16 +28,34 @@ import '../../../support/test_dependencies.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  // The chat list of the in-process backend over [seed].
+  Future<List<ChatSummary>> summariesOf(
+    AccountSeed seed, {
+    Future<RichText?> Function(ChatId chatId)? draftOf,
+  }) async {
+    final monitor = ConnectionMonitor();
+    addTearDown(monitor.dispose);
+    final server = ChatServer$Fake(seed: seed);
+    addTearDown(server.dispose);
+    final backend = await AccountBackend$Fake.open(
+      server: server,
+      draftOf: draftOf ?? (_) async => null,
+      monitor: monitor,
+      commandLatency: Duration.zero,
+      media: OutgoingMedia(),
+      describe: BundledPacks.describe,
+      ids: LocalIdStore(FakeKeyValueStore()),
+    );
+    addTearDown(backend.dispose);
+    return backend.log.chatsById([for (final chat in seed.listed) chat.id]);
+  }
+
   test('lists each bundled chat with the message its history ends with, '
       'newest first, the archived ones last', () async {
-    final seed = await BundledAccount.seed(
-      user: 'Hixie',
-      at: DateTime.utc(2026),
-      draftOf: (_) async => null,
-    );
+    final seed = BundledAccount.seed();
 
     expect(
-      [for (final chat in seed.chats) chat.id],
+      [for (final chat in seed.listed) chat.id],
       [
         'design-review',
         'ada',
@@ -46,29 +71,53 @@ void main() {
         'linus',
       ],
     );
-    for (final chat in seed.chats) {
-      expect(chat.newest?.id, chat.shippedCount - 1, reason: chat.id);
+    final summaries = await summariesOf(seed);
+    for (final summary in summaries) {
+      final history = await seed.histories.listedOf(
+        ChatId.ofAccount(summary.chat),
+        at: DateTime.utc(2026),
+      );
+      expect(history.newest?.id, history.count - 1, reason: summary.title);
+      expect(summary.topMessage?.id, history.count - 1, reason: summary.title);
     }
-    final dates = [for (final chat in seed.chats) chat.date];
+    final dates = [for (final summary in summaries) summary.topMessage!.date];
     expect(dates, [...dates]..sort((a, b) => b.compareTo(a)));
-    expect(seed.archived, {'weekly-digest', 'old-project', 'linus'});
-    expect(seed.unread, {'weekly-digest'});
-    final ada = seed.chats[1];
-    final saved = seed.chats[2];
-    final bot = seed.chats[8];
+    expect(
+      {
+        for (final summary in summaries)
+          if (summary.folder == ChatFolder.archive) summary.chat.value,
+      },
+      {'weekly-digest', 'old-project', 'linus'},
+    );
+    expect(
+      {
+        for (final summary in summaries)
+          if (summary.markedUnread) summary.chat.value,
+      },
+      {'weekly-digest'},
+    );
+    final ada = summaries[1];
+    final saved = summaries[2];
+    final bot = summaries[8];
     expect((ada.kind, ada.contact, ada.bot), (ChatKind.direct, true, false));
-    expect(ada.peer, isNotNull);
+    // Kept on devices, so they never change.
+    expect(
+      [
+        for (final summary in summaries)
+          if (summary.peer case final peer?) peer.value,
+      ],
+      [1000001, 1000006, 1000008, 1000011],
+    );
     expect((saved.kind, saved.contact), (ChatKind.direct, true));
     expect(saved.peer, isNull, reason: 'the saved chat has no other user');
     expect((bot.contact, bot.bot), (false, true));
-    expect(seed.chats[5].kind, ChatKind.channel);
+    expect(summaries[5].kind, ChatKind.channel);
   });
 
   test('a draft the device kept is the account\'s draft of its chat; a blank '
       'one is none', () async {
-    final seed = await BundledAccount.seed(
-      user: 'Hixie',
-      at: DateTime.utc(2026),
+    final summaries = await summariesOf(
+      BundledAccount.seed(),
       draftOf: (chat) async => switch (chat) {
         'ada' => const RichText.plain('See you at'),
         'grace' => const RichText.plain('  '),
@@ -78,8 +127,8 @@ void main() {
 
     expect(
       {
-        for (final MapEntry(:key, :value) in seed.drafts.entries)
-          key: value.text,
+        for (final summary in summaries)
+          if (summary.draft case final draft?) summary.chat.value: draft.text,
       },
       {'ada': const RichText.plain('See you at')},
     );
@@ -88,8 +137,8 @@ void main() {
   test('the chats show every form of the rights', () {
     expect({
       for (final chat in BundledAccount.chats)
-        SeedChatRights.ofChat(chat.id, kind: chat.kind),
-    }, SeedChatRights.values.toSet());
+        chat.rights ?? SeedRights.forKind(chat.kind),
+    }, SeedRights.values.toSet());
   });
 
   test('the backend names the chats the build ships and which one is the '
@@ -146,17 +195,17 @@ void main() {
     for (final chat in BundledAccount.chats) {
       expect(
         of(fake.account.backend.chats, chat.id, chat.kind),
-        SeedChatRights.ofChat(
-          chat.id,
-          kind: chat.kind,
-        ).resolve(now, messageLength: 100),
+        (chat.rights ?? SeedRights.forKind(chat.kind)).resolve(
+          now,
+          messageLength: 100,
+        ),
         reason: chat.title,
       );
     }
     for (final kind in ChatDeliveryKind.values) {
       expect(
         of(supabase.account.backend.chats, const ChatId('backend.2'), kind),
-        SeedChatRights.forKind(kind).resolve(now, messageLength: 100),
+        SeedRights.forKind(kind).resolve(now, messageLength: 100),
         reason: kind.name,
       );
     }

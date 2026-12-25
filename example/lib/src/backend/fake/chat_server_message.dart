@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:collection/collection.dart' show DeepCollectionEquality;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
@@ -14,6 +13,7 @@ final class ChatServerMessage {
     required this.sender,
     required this.body,
     required this.sentAt,
+    this.senderId,
     this.extras = const {},
     this.clientMessageId,
     this.media = const {},
@@ -23,11 +23,11 @@ final class ChatServerMessage {
   /// Its id in the chat: the server's sequential counter.
   final int id;
 
-  /// Who sent it.
+  /// The name it shows its sender by.
   final String sender;
 
-  /// Who [sender] is; null for nobody known.
-  UserId? get senderId => AccountSession$Fake.idOf(sender);
+  /// Who sent it; null for nobody known.
+  final UserId? senderId;
 
   /// The markdown body.
   final String body;
@@ -61,6 +61,7 @@ final class ChatServerMessage {
   }) => ChatServerMessage(
     id: id,
     sender: sender,
+    senderId: senderId,
     body: body ?? this.body,
     sentAt: sentAt,
     extras: extras,
@@ -78,6 +79,7 @@ final class ChatServerMessage {
       other is ChatServerMessage &&
       other.id == id &&
       other.sender == sender &&
+      other.senderId == senderId &&
       other.body == body &&
       other.clientMessageId == clientMessageId &&
       other.sentAt == sentAt &&
@@ -89,6 +91,7 @@ final class ChatServerMessage {
   int get hashCode => Object.hash(
     id,
     sender,
+    senderId,
     body,
     clientMessageId,
     sentAt,
@@ -117,6 +120,7 @@ final class ChatServerMessage {
 /// |---|---|
 /// | `id` | [ChatServerMessage.id], an int |
 /// | `sender` | [ChatServerMessage.sender], a string |
+/// | `senderId` | [ChatServerMessage.senderId], an int; left out when null |
 /// | `body` | [ChatServerMessage.body], a string |
 /// | `sentAt` | [ChatServerMessage.sentAt], microseconds since the epoch, UTC |
 /// | `extras` | [ChatServerMessage.extras], a map; left out when empty |
@@ -124,22 +128,31 @@ final class ChatServerMessage {
 /// | `media` | [ChatServerMessage.media], an object of objects by item id; left out when empty |
 /// | `editedAt` | [ChatServerMessage.editedAt], microseconds since the epoch, UTC; left out when null |
 ///
+/// A row an earlier build stored has no `senderId`: its sender is found by the
+/// name, among [legacySenders] alone.
+///
 /// A row missing a field, or holding a value of the wrong type, throws a
 /// [FormatException] naming the field.
 final class ChatServerMessageCodec extends Codec<ChatServerMessage, Object?> {
-  /// The codec.
-  const ChatServerMessageCodec();
+  /// The codec; [legacySenders] says who wrote the rows stored without their
+  /// sender's id (`AccountSeed.legacySenders`).
+  const ChatServerMessageCodec({this.legacySenders = const {}});
+
+  /// Who a row without a sender's id is from, by the name it shows.
+  final Map<String, UserId> legacySenders;
 
   @override
   Converter<ChatServerMessage, Object?> get encoder => const _RowEncoder();
 
   @override
-  Converter<Object?, ChatServerMessage> get decoder => const _RowDecoder();
+  Converter<Object?, ChatServerMessage> get decoder =>
+      _RowDecoder(legacySenders);
 }
 
 abstract final class _Key {
   static const String id = 'id';
   static const String sender = 'sender';
+  static const String senderId = 'senderId';
   static const String body = 'body';
   static const String sentAt = 'sentAt';
   static const String extras = 'extras';
@@ -155,6 +168,7 @@ final class _RowEncoder extends Converter<ChatServerMessage, Object?> {
   Map<String, Object?> convert(ChatServerMessage input) => {
     _Key.id: input.id,
     _Key.sender: input.sender,
+    _Key.senderId: ?input.senderId?.value,
     _Key.body: input.body,
     _Key.sentAt: input.sentAt.toUtc().microsecondsSinceEpoch,
     if (input.extras.isNotEmpty) _Key.extras: input.extras,
@@ -165,7 +179,9 @@ final class _RowEncoder extends Converter<ChatServerMessage, Object?> {
 }
 
 final class _RowDecoder extends Converter<Object?, ChatServerMessage> {
-  const _RowDecoder();
+  const _RowDecoder(this.legacySenders);
+
+  final Map<String, UserId> legacySenders;
 
   @override
   ChatServerMessage convert(Object? input) => switch (input) {
@@ -173,55 +189,62 @@ final class _RowDecoder extends Converter<Object?, ChatServerMessage> {
     _ => throw const FormatException('A stored message is not an object'),
   };
 
-  static ChatServerMessage _message(Map<String, Object?> input) =>
-      ChatServerMessage(
-        id: _read<int>(input, _Key.id),
-        sender: _read<String>(input, _Key.sender),
-        body: _read<String>(input, _Key.body),
-        sentAt: DateTime.fromMicrosecondsSinceEpoch(
-          _read<int>(input, _Key.sentAt),
-          isUtc: true,
-        ),
-        extras: switch (input[_Key.extras]) {
-          null => const {},
-          final Map<String, Object?> extras => extras,
-          _ => throw const FormatException(
-            'Stored message field "${_Key.extras}" is not a map',
-          ),
-        },
-        clientMessageId: switch (input[_Key.clientMessageId]) {
-          null => null,
-          final String id => id,
-          _ => throw const FormatException(
-            'Stored message field "${_Key.clientMessageId}" is not a string',
-          ),
-        },
-        media: switch (input[_Key.media]) {
-          null => const {},
-          final Map<String, Object?> media => {
-            for (final MapEntry(:key, :value) in media.entries)
-              key: switch (value) {
-                final Map<String, Object?> item => item,
-                _ => throw FormatException(
-                  'Stored message field "${_Key.media}" item $key is not a map',
-                ),
-              },
+  ChatServerMessage _message(Map<String, Object?> input) => ChatServerMessage(
+    id: _read<int>(input, _Key.id),
+    sender: _read<String>(input, _Key.sender),
+    senderId: switch (input[_Key.senderId]) {
+      final int id => UserId(id),
+      // Stored before the rows had the id.
+      null => legacySenders[input[_Key.sender]],
+      _ => throw const FormatException(
+        'Stored message field "${_Key.senderId}" is not an int',
+      ),
+    },
+    body: _read<String>(input, _Key.body),
+    sentAt: DateTime.fromMicrosecondsSinceEpoch(
+      _read<int>(input, _Key.sentAt),
+      isUtc: true,
+    ),
+    extras: switch (input[_Key.extras]) {
+      null => const {},
+      final Map<String, Object?> extras => extras,
+      _ => throw const FormatException(
+        'Stored message field "${_Key.extras}" is not a map',
+      ),
+    },
+    clientMessageId: switch (input[_Key.clientMessageId]) {
+      null => null,
+      final String id => id,
+      _ => throw const FormatException(
+        'Stored message field "${_Key.clientMessageId}" is not a string',
+      ),
+    },
+    media: switch (input[_Key.media]) {
+      null => const {},
+      final Map<String, Object?> media => {
+        for (final MapEntry(:key, :value) in media.entries)
+          key: switch (value) {
+            final Map<String, Object?> item => item,
+            _ => throw FormatException(
+              'Stored message field "${_Key.media}" item $key is not a map',
+            ),
           },
-          _ => throw const FormatException(
-            'Stored message field "${_Key.media}" is not a map',
-          ),
-        },
-        editedAt: switch (input[_Key.editedAt]) {
-          null => null,
-          final int micros => DateTime.fromMicrosecondsSinceEpoch(
-            micros,
-            isUtc: true,
-          ),
-          _ => throw const FormatException(
-            'Stored message field "${_Key.editedAt}" is not an int',
-          ),
-        },
-      );
+      },
+      _ => throw const FormatException(
+        'Stored message field "${_Key.media}" is not a map',
+      ),
+    },
+    editedAt: switch (input[_Key.editedAt]) {
+      null => null,
+      final int micros => DateTime.fromMicrosecondsSinceEpoch(
+        micros,
+        isUtc: true,
+      ),
+      _ => throw const FormatException(
+        'Stored message field "${_Key.editedAt}" is not an int',
+      ),
+    },
+  );
 
   static T _read<T>(Map<String, Object?> map, String key) => switch (map[key]) {
     final T value => value,
@@ -232,10 +255,14 @@ final class _RowDecoder extends Converter<Object?, ChatServerMessage> {
 
 /// The body of a cached row the account's update log carries: a
 /// [ChatServerMessage] as JSON text.
-abstract final class ChatServerBody {
+final class ChatServerBody {
+  /// The bodies of the messages [_messages] reads and writes.
+  ChatServerBody([this._messages = const ChatServerMessageCodec()]);
+
+  final ChatServerMessageCodec _messages;
+
   /// A message ↔ its row's body.
-  static final Codec<ChatServerMessage, String> codec =
-      const ChatServerMessageCodec().fuse(json);
+  late final Codec<ChatServerMessage, String> codec = _messages.fuse(json);
 
   /// The message [body] holds; null for a body in the app's own form
   /// (`ChatMessageCacheCodec`), which does not name the message's id. Text
@@ -245,10 +272,9 @@ abstract final class ChatServerBody {
   /// The two steps of [codec] apart: a device's rows are of both forms, and
   /// only the decoded object tells which. [codec] alone would tell them apart
   /// by failing, or read the text twice.
-  static ChatServerMessage? tryDecode(String body) =>
-      switch (json.decode(body)) {
-        final Map<String, Object?> stored when stored.containsKey(_Key.id) =>
-          const ChatServerMessageCodec().decode(stored),
-        _ => null,
-      };
+  ChatServerMessage? tryDecode(String body) => switch (json.decode(body)) {
+    final Map<String, Object?> stored when stored.containsKey(_Key.id) =>
+      _messages.decode(stored),
+    _ => null,
+  };
 }

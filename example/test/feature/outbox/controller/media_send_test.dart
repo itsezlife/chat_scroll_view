@@ -20,6 +20,7 @@ import 'package:mpx_core/testing.dart';
 import 'package:mpx_library/testing.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
+import '../../../support/test_account.dart';
 import '../../../support/test_outbox.dart';
 
 /// A send of media picked from the device library, as the app composes it:
@@ -48,7 +49,7 @@ void main() {
     );
     demo = TestOutbox.over(
       OutboxTransfers.of(transfers),
-      server: ChatServer$Fake(peerDelay: Duration.zero),
+      server: ChatServer$Fake(seed: TestAccount.seed, peerDelay: Duration.zero),
       latency: AccountMessages$Fake.defaultLatency,
     );
   });

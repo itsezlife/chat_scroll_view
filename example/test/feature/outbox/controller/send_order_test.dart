@@ -17,6 +17,7 @@ import 'package:mpx_core/testing.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 import 'package:mpx_transfer/testing.dart';
 
+import '../../../support/test_account.dart';
 import '../../../support/test_outbox.dart';
 
 /// The order a chat's messages go out in while a media message is still
@@ -46,7 +47,7 @@ void main() {
       transports: [transport],
       online: true,
     );
-    server = ChatServer$Fake(peerDelay: Duration.zero);
+    server = ChatServer$Fake(seed: TestAccount.seed, peerDelay: Duration.zero);
     demo = TestOutbox.over(
       OutboxTransfers.of(transfers),
       server: server,

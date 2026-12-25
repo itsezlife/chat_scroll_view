@@ -1757,10 +1757,14 @@ Test `sync` and `presence` with `SyncSourceContract` and
 | Keep for tests and offline work, or delete | `backend/fake/` | only the initialization, the lab and the tests import it |
 | Delete for a build without debug tools | `feature/lab/` | only the step "Compose the lab" imports it. `LAB=false` already leaves its code out of a build |
 
-What the shipped chats show (their photos, documents, member counts and the
-authors of their discussion) is in `example/lib/src/backend/fake/fixtures/` and
-reaches the app through `AccountBackend.chats`; a server of your own answers
-nothing there.
+What the shipped account holds (its user, people, chats, rights, member counts,
+documents, photos and the histories the chats start with) is one value, an
+`AccountSeed` (`example/lib/src/backend/fake/account_seed.dart`). The fixtures
+in `example/lib/src/backend/fake/fixtures/` only build it
+(`BundledAccount.seed`, named once, by `InitializationEnvironment.serverSeed`);
+the in-process server is made with it, and every part of that backend answers
+from its server's. A server of your own ships no chats in
+`AccountBackend.chats`.
 
 To remove the in-process server, take out its case in "Connect the backend"
 and the parts of `InitializationContext` and

@@ -19,6 +19,7 @@ import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_library/testing.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
+import '../../../support/test_account.dart';
 import '../../../support/test_outbox.dart';
 
 /// A library item sent again is not uploaded again: the host names it by
@@ -69,7 +70,7 @@ void main() {
     );
     final made = demo = TestOutbox.over(
       OutboxTransfers.of(opened),
-      server: ChatServer$Fake(peerDelay: Duration.zero),
+      server: ChatServer$Fake(seed: TestAccount.seed, peerDelay: Duration.zero),
       latency: AccountMessages$Fake.defaultLatency,
     );
     await made

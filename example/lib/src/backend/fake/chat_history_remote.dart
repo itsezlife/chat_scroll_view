@@ -3,7 +3,6 @@ import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_seed.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_seeds.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_message.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
@@ -16,7 +15,7 @@ import 'package:content_model/content_model.dart'
     show CachedChatId, CachedMessage, MessageChangesSource;
 
 /// The in-process server's messages: the history each chat starts with
-/// ([ChatSeeds]) as the user's deletes and edits left it, and what was sent or
+/// ([ChatServer$Fake.seeds]) as the user's deletes and edits left it, and what was sent or
 /// posted into the chat where the rows are numbered by the server.
 ///
 /// The rows the open waits on (the window it opens at and the viewport's
@@ -24,22 +23,20 @@ import 'package:content_model/content_model.dart'
 /// takes [pageLatency], as a server's would, and is parsed off the UI thread.
 /// It answers with the network cut too: the history ships with the app.
 final class ChatHistoryRemote$Fake implements ChatHistoryRemote {
-  /// The messages of [_server]'s chats over [_seeds], as [_rows] reads them.
+  /// The messages of [_server]'s chats, as [_rows] reads them.
   ///
   /// [withSent] says the messages sent into a chat are among them, for rows
   /// that sit at the server's ids; without it they are the outbox's to place
   /// ([OutboxHistory$Fake]).
   ChatHistoryRemote$Fake(
     this._server,
-    this._rows,
-    this._seeds, {
+    this._rows, {
     this.withSent = false,
     this.pageLatency = const Duration(milliseconds: 120),
   });
 
   final ChatServer$Fake _server;
   final ChatServerRows _rows;
-  final ChatSeeds _seeds;
 
   /// Whether what was sent into a chat is among its messages.
   final bool withSent;
@@ -69,7 +66,7 @@ final class ChatHistoryRemote$Fake implements ChatHistoryRemote {
     } else if (!scan && pageLatency > Duration.zero) {
       await Future<void>.delayed(pageLatency);
     }
-    final seed = await _seeds.of(chatId);
+    final seed = await _server.seeds.of(chatId);
     final shipped = await seed.read(fromId, toId, inPlace: opens != null);
     final changes = _changesOf(chatId);
     final ends = _endsOf(chatId, seed);
@@ -94,7 +91,7 @@ final class ChatHistoryRemote$Fake implements ChatHistoryRemote {
   // The log's rows keep the server's stored form, a history's the app's own.
   @override
   IChatMessage rowOf(CachedMessage row) =>
-      switch (ChatServerBody.tryDecode(row.body)) {
+      switch (_server.bodies.tryDecode(row.body)) {
         final stored? => _rows.rowOf(stored, reactions: row.reactions),
         null => const ChatMessageCacheCodec().decode(row),
       };
@@ -104,7 +101,7 @@ final class ChatHistoryRemote$Fake implements ChatHistoryRemote {
   Future<ChatHistoryEnds> ends(CachedChatId chat) async {
     final chatId = ChatId.ofAccount(chat);
     _$opening[chatId] = _readsOfOpen;
-    final ends = _endsOf(chatId, await _seeds.of(chatId));
+    final ends = _endsOf(chatId, await _server.seeds.of(chatId));
     return ChatHistoryEnds(newestId: ends?.newest, oldestId: ends?.oldest);
   }
 
@@ -116,8 +113,7 @@ final class ChatHistoryRemote$Fake implements ChatHistoryRemote {
   Future<int?> readMark(CachedChatId chat) async => null;
 
   @override
-  MessageChangesSource get changes =>
-      MessageChangesSource$Fake(_server, _rows, _seeds);
+  MessageChangesSource get changes => MessageChangesSource$Fake(_server, _rows);
 
   // A shipped message with the reactions the server holds of it.
   IChatMessage? _reacted(ChatId chatId, IChatMessage? message) =>

@@ -21,6 +21,8 @@ import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rich_clipboard/rich_clipboard.dart';
 
+import '../../../support/test_account.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -46,7 +48,10 @@ void main() {
         // The message is the body; its text is selected with a mouse.
         final source = GeneratedChatDataSource(messageCount: 0);
         addTearDown(source.dispose);
-        final message = source.sendMessage(sender: 'Alice', content: body);
+        final message = source.sendMessage(
+          sender: TestAccount.alice,
+          content: body,
+        );
         final controller = ChatScrollController()..jumpTo(message.id);
         addTearDown(controller.dispose);
         final selection = ChatSelectionController(
@@ -152,7 +157,10 @@ void main() {
       final clipboard = FakeRichClipboard();
       final source = GeneratedChatDataSource(messageCount: 0);
       addTearDown(source.dispose);
-      final message = source.sendMessage(sender: 'Alice', content: body);
+      final message = source.sendMessage(
+        sender: TestAccount.alice,
+        content: body,
+      );
       final controller = ChatScrollController()..jumpTo(message.id);
       addTearDown(controller.dispose);
       final selection = ChatSelectionController(

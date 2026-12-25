@@ -13,7 +13,7 @@ import 'package:attach_sheet/attach_sheet.dart';
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_composer/chat_composer.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_chat_rights.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/seed_rights.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
@@ -42,7 +42,7 @@ void main() {
     now = _start;
     bulletins = BulletinController();
     host = ChatCapabilitiesBinding(
-      initial: SeedChatRights.member.resolve(
+      initial: SeedRights.member.resolve(
         now,
         messageLength: AppConfig.defaultMessageLengthMax,
       ),
@@ -105,11 +105,36 @@ void main() {
       );
     });
 
+    test('the slow mode and the lift are the ones the server gives', () {
+      final over = CapabilitiesSwitcher(
+        host,
+        terms: const SeedTerms(
+          slowModeInterval: Duration(seconds: 7),
+          unlock: 'gift',
+        ),
+        now: () => now,
+      )..toggle(CapabilityToggle.slowMode);
+      expect(
+        host.value.slowMode,
+        isA<SlowMode$Active>().having(
+          (mode) => mode.interval,
+          'interval',
+          const Duration(seconds: 7),
+        ),
+      );
+      over.choose(WriteAccessChoice.unlockable);
+      expect(
+        host.value.writeAccess,
+        const WriteAccess.restricted(DenialReason.unlockable('gift')),
+      );
+      expect(over.chosen, WriteAccessChoice.unlockable);
+    });
+
     test('each write access choice sets its form', () {
       for (final choice in WriteAccessChoice.values) {
         expect(switcher.choose(choice), isTrue);
-        expect(host.value.writeAccess, choice.access);
-        expect(WriteAccessChoice.of(host.value.writeAccess), choice);
+        expect(host.value.writeAccess, choice.accessOn(switcher.terms));
+        expect(switcher.chosen, choice);
         later();
       }
     });
@@ -266,7 +291,7 @@ void main() {
       final gate = AttachCapabilityGate(host.attach, selection: selection);
       addTearDown(gate.dispose);
       expect(selection.limits.allows(AttachKind.photo), isTrue);
-      expect(selection.limits.fileSizeLimit, SeedChatRights.fileSizeLimit);
+      expect(selection.limits.fileSizeLimit, const SeedTerms().fileSizeLimit);
 
       switcher.toggle(CapabilityToggle.photo);
       expect(selection.limits.allows(AttachKind.photo), isFalse);

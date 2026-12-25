@@ -7,7 +7,6 @@ import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
@@ -30,6 +29,7 @@ import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart' show FakeFetcher;
 import 'package:mpx_transfer/mpx_transfer.dart';
 
+import '../../../support/test_account.dart';
 import '../../../support/test_outbox.dart';
 
 void main() {
@@ -55,7 +55,7 @@ void main() {
 
   setUp(() {
     transfers = FakeOutboxTransfers();
-    server = ChatServer$Fake(peerDelay: Duration.zero);
+    server = ChatServer$Fake(seed: TestAccount.seed, peerDelay: Duration.zero);
     demo = outboxOver(transfers);
     source = GeneratedChatDataSource(messageCount: history);
   });
@@ -129,7 +129,7 @@ void main() {
 
   test('a sent message is the session\'s user\'s, on its way and once sent, '
       'whatever the outbox does to its row', () async {
-    const me = AccountSession$Fake.me;
+    const me = TestAccount.me;
     ChatMessage$User rowAt(int id) =>
         source.getMessage(id)! as ChatMessage$User;
     final bound = await openChat();
@@ -437,7 +437,7 @@ void main() {
 
     // The next run: the same engine journal, a fresh history.
     source = GeneratedChatDataSource(messageCount: history);
-    server = ChatServer$Fake(peerDelay: Duration.zero);
+    server = ChatServer$Fake(seed: TestAccount.seed, peerDelay: Duration.zero);
     demo = outboxOver(transfers);
     await openChat();
 
@@ -742,7 +742,10 @@ void main() {
       await demo.dispose();
 
       source = GeneratedChatDataSource(messageCount: history);
-      server = ChatServer$Fake(peerDelay: Duration.zero);
+      server = ChatServer$Fake(
+        seed: TestAccount.seed,
+        peerDelay: Duration.zero,
+      );
       demo = outboxOver(transfers);
       await openChat();
 

@@ -30,6 +30,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
 
+import '../../../support/test_account.dart';
 import '../../../support/test_outbox.dart';
 
 /// The device's library as a fetcher: every key's picture is one PNG.
@@ -71,7 +72,7 @@ void main() {
     scope = ContentAssetScope.withMedia(producer: pipeline, tracked: tracked);
     demo = TestOutbox.over(
       FakeOutboxTransfers(),
-      server: ChatServer$Fake(peerDelay: Duration.zero),
+      server: ChatServer$Fake(seed: TestAccount.seed, peerDelay: Duration.zero),
       media: media,
       latency: AccountMessages$Fake.defaultLatency,
     );

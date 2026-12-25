@@ -12,7 +12,6 @@ import 'dart:convert';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/reaction_refusal.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_messages_supabase.dart';
@@ -31,6 +30,7 @@ import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
 import '../../support/backend_server_fake.dart';
+import '../../support/test_account.dart';
 
 const _chat = ChatId('backend.1');
 const _thumb = Reaction.emoji('\u{1F44D}');
@@ -48,7 +48,7 @@ ChatActionSender _senderOver(BackendTransport transport) {
   final client = BackendClient(transport);
   return AccountMessages$Supabase(
     client,
-    session: const AccountSession$Fake(),
+    session: TestAccount.session,
     commands: AccountCommands$Supabase(client),
   ).actions;
 }

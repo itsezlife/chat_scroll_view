@@ -19,13 +19,17 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/test_account.dart';
 import '../../../support/test_outbox.dart';
 
 void main() {
   const chat = ChatId('c1');
 
   Future<void> pumpFailed(WidgetTester tester, TextDirection direction) async {
-    final server = ChatServer$Fake(peerDelay: Duration.zero);
+    final server = ChatServer$Fake(
+      seed: TestAccount.seed,
+      peerDelay: Duration.zero,
+    );
     final demo = TestOutbox.over(
       FakeOutboxTransfers(),
       server: server,

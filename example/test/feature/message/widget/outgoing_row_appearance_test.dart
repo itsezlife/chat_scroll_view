@@ -18,7 +18,6 @@ import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
@@ -38,6 +37,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 
+import '../../../support/test_account.dart';
 import '../../../support/test_l10n.dart';
 import '../../../support/test_outbox.dart';
 
@@ -59,14 +59,14 @@ void main() {
     final transfers = FakeOutboxTransfers();
     demo = TestOutbox.over(
       transfers,
-      server: ChatServer$Fake(peerDelay: Duration.zero),
+      server: ChatServer$Fake(seed: TestAccount.seed, peerDelay: Duration.zero),
       appearance: appearance,
       latency: AccountMessages$Fake.defaultLatency,
     );
     addTearDown(demo.dispose);
     source = GeneratedChatDataSource(
       messageCount: history,
-      senders: const ['Alice', 'Bob'],
+      senders: const [TestAccount.alice],
     );
     bound = demo.chat(chat);
     controller = ChatScrollController()..jumpTo(history - 1);
@@ -103,7 +103,7 @@ void main() {
                 messageBuilder: (context, id, message, status, runLayout) =>
                     switch (message) {
                       final message? => MessageBubble(
-                        isOutgoing: message.isFrom(AccountSession$Fake.me.id),
+                        isOutgoing: message.isFrom(TestAccount.me.id),
                         message: message,
                         selection: selection,
                         delivery: MessageDelivery$Outbox(bound),

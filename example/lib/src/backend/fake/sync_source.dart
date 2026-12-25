@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
+import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_change.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_message.dart';
@@ -14,59 +16,22 @@ import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' as foundation;
 import 'package:l/l.dart';
 
-/// One chat of the demo account, as the update log lists it before the
-/// server stores a message of it: its title, its kind, and the history the
-/// client shipped with (how many messages, and the newest).
-@foundation.immutable
-final class SyncChatSeed {
-  /// The chat [id], called [title], of [kind]; its shipped history holds
-  /// [shippedCount] messages and ends with [newest], dated [date].
-  const SyncChatSeed({
-    required this.id,
-    required this.title,
-    required this.shippedCount,
-    required this.date,
-    this.newest,
-    this.kind = ChatKind.direct,
-    this.peer,
-    this.contact = false,
-    this.bot = false,
-  });
+/// One chat of the server's account as the log lists it before the server
+/// stores a message of it: the [chat], and the end of the history it starts
+/// with.
+typedef _Listed = ({
+  SeedChat chat,
 
-  /// The id of the first demo peer: past every id a backend gives the
-  /// demo's own user, so the two never meet.
-  static const int firstPeer = 1000000;
+  // How many messages the history holds (ids `0..shippedCount-1`): the
+  // server's counter of the chat starts after them.
+  int shippedCount,
 
-  /// The chat's id, as the server and the outbox name it.
-  final ChatId id;
+  // Null for an empty history.
+  IChatMessage? newest,
 
-  /// Its title.
-  final String title;
-
-  /// What kind of chat it is.
-  final ChatKind kind;
-
-  /// The other user of a direct chat; null for a group, a channel and the
-  /// saved chat.
-  final UserId? peer;
-
-  /// Whether the direct chat's other user starts as a contact (the saved
-  /// chat is one); [SyncSource$Fake.setContact] changes it.
-  final bool contact;
-
-  /// Whether the direct chat's other user is a bot.
-  final bool bot;
-
-  /// How many messages its shipped history holds (ids `0..shippedCount-1`):
-  /// the server's counter of the chat starts after them.
-  final int shippedCount;
-
-  /// The newest shipped message, or null for an empty history.
-  final IChatMessage? newest;
-
-  /// When the newest shipped message was sent, as the list dates it.
-  final DateTime date;
-}
+  // When the newest was sent, as the list dates it.
+  DateTime date,
+});
 
 /// The demo server's side of account sync: one user's update log, written
 /// from every change the in-process [ChatServer$Fake] makes, with its live
@@ -126,8 +91,7 @@ final class SyncChatSeed {
 final class SyncSource$Fake implements SyncSource {
   SyncSource$Fake._({
     required ChatServer$Fake server,
-    required List<SyncChatSeed> chats,
-    required this.self,
+    required List<_Listed> chats,
     required foundation.ValueListenable<bool>? reachable,
     required KeyValueStore? store,
     required this.latency,
@@ -141,7 +105,7 @@ final class SyncSource$Fake implements SyncSource {
        _$contacts = {
          ...kept.contacts ??
              [
-               for (final chat in chats)
+               for (final (:chat, shippedCount: _, newest: _, date: _) in chats)
                  if (chat.contact) chat.id,
              ],
        },
@@ -154,7 +118,7 @@ final class SyncSource$Fake implements SyncSource {
        _$cleared = {...kept.cleared},
        _$seeded = kept.seeded,
        _$drafts = {...drafts},
-       _chats = {for (final chat in chats) chat.id: chat},
+       _chats = {for (final listed in chats) listed.chat.id: listed},
        _reachable = reachable,
        _store = store,
        _now = now,
@@ -164,45 +128,46 @@ final class SyncSource$Fake implements SyncSource {
     _$subscription = server.changes.listen(_onChange);
     _$feedUp = _feedUpNow();
     reachable?.addListener(_followFeed);
-    server.anonymousReactions.addAll([
-      for (final chat in chats)
-        if (chat.kind == ChatKind.channel) chat.id,
-    ]);
     for (final chat in _chats.keys) {
       _$tops[chat] = _summaryOf(chat).topMessage?.id;
       _$reactions[chat] = unreadReactionsOf(chat);
     }
   }
 
-  /// A log over [server] for [self], listing [chats], whose cursor, read
-  /// marks, pins and mutes [store] keeps (none kept without one). A chat
-  /// the server has not opened yet opens with its counter after its shipped
-  /// history. [drafts] are the user's unsent drafts as the device kept them,
-  /// by chat.
+  /// A log over [server] of its account, whose cursor, read marks, pins and
+  /// mutes [store] keeps (none kept without one). It lists the account's chats
+  /// ([AccountSeed.listed]), none unless [listsChats]. A chat the server has
+  /// not opened yet opens with its counter after its shipped history. [drafts]
+  /// are the user's unsent drafts as the device kept them, by chat.
   ///
-  /// The demo's seed goes in once per store: the chats of [seedArchived]
-  /// start in the archive and those of [seedUnread] marked unread. A store
-  /// kept from before the seed gets it on its next load, each seeded chat's
-  /// summary then in the log so a device that already follows it hears of
-  /// them; the user's later changes to them are kept as any others.
+  /// The account's archived chats start in the archive and its unread ones
+  /// marked unread, once per store. A store kept from before the seed gets it
+  /// on its next load, each seeded chat's summary then in the log so a device
+  /// that already follows it hears of them; the user's later changes to them
+  /// are kept as any others.
   static Future<SyncSource$Fake> load({
     required ChatServer$Fake server,
-    required List<SyncChatSeed> chats,
-    required SelfUser self,
     required DescribeContent describe,
+    bool listsChats = true,
     foundation.ValueListenable<bool>? reachable,
     KeyValueStore? store,
     Map<ChatId, ChatDraft> drafts = const {},
-    Set<ChatId> seedArchived = const {},
-    Set<ChatId> seedUnread = const {},
     Duration latency = defaultLatency,
     DateTime Function() now = DateTime.now,
   }) async {
+    final chats = [if (listsChats) ...await _listedOf(server, now())];
+    final seedArchived = {
+      for (final (:chat, shippedCount: _, newest: _, date: _) in chats)
+        if (chat.archived) chat.id,
+    };
+    final seedUnread = {
+      for (final (:chat, shippedCount: _, newest: _, date: _) in chats)
+        if (chat.unread) chat.id,
+    };
     final kept = await _read(store);
     final log = SyncSource$Fake._(
       server: server,
       chats: chats,
-      self: self,
       reachable: reachable,
       store: store,
       latency: latency,
@@ -234,6 +199,23 @@ final class SyncSource$Fake implements SyncSource {
     log._persist();
     return log;
   }
+
+  // The account's chats with the end of the history each starts with, an hour
+  // apart back from [now] in the account's own order, newest first.
+  static Future<List<_Listed>> _listedOf(
+    ChatServer$Fake server,
+    DateTime now,
+  ) async => [
+    for (final (index, chat) in server.seed.listed.indexed)
+      switch (await server.seeds.listedOf(chat.id)) {
+        ChatSeed(:final count, :final newest) => (
+          chat: chat,
+          shippedCount: count,
+          newest: newest,
+          date: now.toUtc().subtract(Duration(hours: index + 1)),
+        ),
+      },
+  ];
 
   // What an earlier run kept in [store]; the first run's when it kept nothing
   // or nothing that decodes.
@@ -286,13 +268,13 @@ final class SyncSource$Fake implements SyncSource {
 
   final DescribeContent _describe;
   final ChatServer$Fake _server;
-  final Map<ChatId, SyncChatSeed> _chats;
+  final Map<ChatId, _Listed> _chats;
   final foundation.ValueListenable<bool>? _reachable;
   final KeyValueStore? _store;
   final DateTime Function() _now;
 
   /// The user the log is of: their messages are outgoing.
-  final SelfUser self;
+  SelfUser get self => _server.seed.self;
 
   /// How long each request takes.
   final Duration latency;
@@ -332,7 +314,8 @@ final class SyncSource$Fake implements SyncSource {
   Future<void> _$written = Future.value();
 
   /// The chats of the account, in the order they were listed.
-  Iterable<SyncChatSeed> get directory => _chats.values;
+  Iterable<SeedChat> get directory =>
+      _chats.values.map((listed) => listed.chat);
 
   /// Whether the server can be reached now.
   bool get reachable => _reachable?.value ?? true;
@@ -372,11 +355,12 @@ final class SyncSource$Fake implements SyncSource {
   // --- Writing the log ----------------------------------------------------------
 
   /// A peer posts [body] to [chatId], opening the chat on the server first
-  /// when it is not open yet (its counter after the shipped history); with
-  /// [mention] the message mentions the user (it notifies in a muted chat).
+  /// when it is not open yet (its counter after the shipped history): the
+  /// user [from], or the first who acts in it. With [mention] the message mentions the user (it notifies in a muted chat).
   ChatServerMessage postPeer(
     ChatId chatId, {
     required String body,
+    UserId? from,
     bool mention = false,
   }) {
     if (!_server.isOpen(chatId)) {
@@ -384,7 +368,7 @@ final class SyncSource$Fake implements SyncSource {
     }
     _$mentionNext = mention ? chatId : null;
     try {
-      return _server.postPeer(chatId, body: body);
+      return _server.postPeer(chatId, body: body, from: from);
     } finally {
       _$mentionNext = null;
     }
@@ -714,7 +698,7 @@ final class SyncSource$Fake implements SyncSource {
   void setContact(ChatId chatId, {required bool contact}) {
     if (_$disposed ||
         isContact(chatId) == contact ||
-        _chats[chatId]?.kind != ChatKind.direct) {
+        _chats[chatId]?.chat.loggedKind != ChatKind.direct) {
       return;
     }
     if (contact) {
@@ -858,7 +842,7 @@ final class SyncSource$Fake implements SyncSource {
   }
 
   ChatSummary _summaryOf(ChatId chatId) {
-    final chat = _chats[chatId]!;
+    final (:chat, shippedCount: _, newest: shipped, :date) = _chats[chatId]!;
     final cleared = _$cleared[chatId];
     final newest = switch (_server.history(chatId)) {
       [] => null,
@@ -869,7 +853,7 @@ final class SyncSource$Fake implements SyncSource {
     return ChatSummary(
       chat: chatId,
       title: chat.title,
-      kind: chat.kind,
+      kind: chat.loggedKind,
       peer: chat.peer,
       topMessage: switch (newest) {
         final message? => ChatTopMessage(
@@ -879,11 +863,11 @@ final class SyncSource$Fake implements SyncSource {
           preview: _previewOf(message),
           outgoing: message.senderId == self.id,
         ),
-        null => switch (chat.newest) {
+        null => switch (shipped) {
           final newest? when shippedShown => ChatTopMessage(
             id: newest.id,
             sender: newest.sender,
-            date: chat.date,
+            date: date,
             preview: ChatMessagePreview.of(newest, describe: _describe),
             outgoing: newest.isFrom(self.id),
           ),
@@ -895,7 +879,8 @@ final class SyncSource$Fake implements SyncSource {
         final rank => rank,
       },
       muted: _$muted.contains(chatId),
-      contact: chat.kind == ChatKind.direct && _$contacts.contains(chatId),
+      contact:
+          chat.loggedKind == ChatKind.direct && _$contacts.contains(chatId),
       bot: chat.bot,
       markedUnread: _$markedUnread.contains(chatId),
       folder: _$archived.contains(chatId)
@@ -921,7 +906,7 @@ final class SyncSource$Fake implements SyncSource {
         sender: message.sender,
         createdAt: message.sentAt,
         updatedAt: message.editedAt ?? message.sentAt,
-        body: ChatServerBody.codec.encode(message),
+        body: _server.bodies.codec.encode(message),
         reactions: _server.reactionsOf(chatId, message.id),
       );
 

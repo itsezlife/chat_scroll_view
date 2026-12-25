@@ -31,6 +31,7 @@ import 'package:mpx_core/testing.dart' show FakePixelEncoder;
 import 'package:mpx_editor/mpx_editor.dart' show EditFiles;
 import 'package:mpx_transfer/mpx_transfer.dart';
 
+import '../../../support/test_account.dart';
 import '../../../support/test_outbox.dart';
 
 const _chat = ChatId('c1');
@@ -235,8 +236,10 @@ final class _App {
 
   final FakeKeyValueStore storage = FakeKeyValueStore();
   final _Jobs jobs = _Jobs();
-  final ChatServer$Fake server = ChatServer$Fake(peerDelay: Duration.zero)
-    ..open(_chat, nextId: 1);
+  final ChatServer$Fake server = ChatServer$Fake(
+    seed: TestAccount.seed,
+    peerDelay: Duration.zero,
+  )..open(_chat, nextId: 1);
   late final SentFiles sentFiles = SentFiles(storage);
   late final AttachEdits edits = AttachEdits(
     storage: storage,

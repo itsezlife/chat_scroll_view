@@ -4,13 +4,12 @@ import 'package:chat_scroll_view_example/src/backend/fake/account_chats.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_commands.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_reactions.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_history_remote.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_seeds.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_link.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/notify_settings_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/presence_source.dart';
@@ -18,8 +17,6 @@ import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport.dart';
 import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/backend/push_devices.dart';
-import 'package:chat_scroll_view_example/src/common/config/app_config.dart'
-    show BundledMessages;
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/outgoing_source.dart';
@@ -40,18 +37,17 @@ final class AccountBackend$Fake implements AccountBackend {
     required this.chats,
   });
 
-  /// The account over [server], its log loaded from [store] (kept for the
-  /// run without one).
+  /// The account of [server], as its seed has it, its log loaded from
+  /// [store] (kept for the run without one).
   ///
-  /// The log starts with the chats the app ships ([BundledAccount]), each
-  /// with the draft [draftOf] reads from the device. Null where nothing reads
-  /// the log, which then lists no chat.
+  /// The log starts with the chats of the server's seed, each with the draft
+  /// [draftOf] reads from the device. Null where nothing reads the log, which
+  /// then lists no chat.
   ///
   /// The server's link opens on [monitor], the app's connection status,
   /// whose network going cuts it off; without a log to catch up over, it acts
   /// the catch-up of a reconnect. [commandLatency] is how long a chat list command
-  /// takes, an edit, a delete and a read mark too. The chats start with
-  /// [bundledMessages], a showcase with [showcaseClips] among its bodies.
+  /// takes, an edit, a delete and a read mark too.
   ///
   /// The user's own media is told to [media] as its messages are read, the
   /// newest of each chat at once: the chat list's thumbs draw before any chat
@@ -62,36 +58,26 @@ final class AccountBackend$Fake implements AccountBackend {
     required Future<RichText?> Function(ChatId chatId)? draftOf,
     required ConnectionMonitor monitor,
     required Duration commandLatency,
-    required BundledMessages bundledMessages,
     required OutgoingMediaRegistry media,
     required DescribeContent describe,
     required OutboxIdStore ids,
-    List<String> showcaseClips = const [],
     KeyValueStore? store,
   }) async {
     bool cut() => !monitor.network;
     final link = ChatServerLink(monitor, actsCatchUp: draftOf == null);
-    final seed = switch (draftOf) {
-      final draftOf? => await BundledAccount.seed(
-        user: AccountSession$Fake.me.name,
-        at: server.seededAt,
-        draftOf: draftOf,
-      ),
-      null => _emptySeed,
-    };
     final log = await SyncSource$Fake.load(
       server: server,
-      chats: seed.chats,
-      self: AccountSession$Fake.me,
+      listsChats: draftOf != null,
       describe: describe,
-      drafts: seed.drafts,
-      seedArchived: seed.archived,
-      seedUnread: seed.unread,
+      drafts: switch (draftOf) {
+        final draftOf? => await _draftsOf(server.seed, draftOf),
+        null => const {},
+      },
       reachable: link.reachable,
       store: store,
     );
     final rows = ChatServerRows(media);
-    for (final chat in seed.chats) {
+    for (final chat in log.directory) {
       if (server.history(chat.id).lastOrNull case final newest?) {
         rows.mediaOf(newest);
       }
@@ -114,27 +100,28 @@ final class AccountBackend$Fake implements AccountBackend {
         commands: commands,
         ids: ids,
       ),
-      history: ChatHistoryRemote$Fake(
-        server,
-        rows,
-        ChatSeeds(
-          messages: bundledMessages,
-          user: AccountSession$Fake.me.name,
-          at: server.seededAt,
-          showcaseClips: showcaseClips,
-        ),
-      ),
-      session: AccountSession$Fake(messages: bundledMessages),
-      chats: AccountChats$Fake(messages: bundledMessages),
+      history: ChatHistoryRemote$Fake(server, rows),
+      session: AccountSession$Fake(server.seed),
+      chats: AccountChats$Fake(server.seed),
     );
   }
 
-  static const AccountSeed _emptySeed = (
-    chats: [],
-    drafts: {},
-    archived: {},
-    unread: {},
-  );
+  // The drafts the device kept of the account's chats, a blank one left out:
+  // each dates its chat from the first frame.
+  static Future<Map<ChatId, ChatDraft>> _draftsOf(
+    AccountSeed seed,
+    Future<RichText?> Function(ChatId chatId) draftOf,
+  ) async {
+    final chats = [for (final chat in seed.listed) chat.id];
+    final now = DateTime.now().toUtc();
+    // Side by side: the first frame waits for them.
+    final kept = await [for (final chat in chats) draftOf(chat)].wait;
+    return {
+      for (final (index, chat) in chats.indexed)
+        if (kept[index] case final text? when text.plain.trim().isNotEmpty)
+          chat: ChatDraft(text: text, date: now),
+    };
+  }
 
   /// The server itself.
   final ChatServer$Fake server;
@@ -196,7 +183,7 @@ final class AccountBackend$Fake implements AccountBackend {
   final AccountChats chats;
 
   @override
-  MentionDirectory get mentions => const MentionDirectory$Fake();
+  MentionDirectory get mentions => MentionDirectory$Fake(server.seed);
 
   bool _$disposed = false;
 

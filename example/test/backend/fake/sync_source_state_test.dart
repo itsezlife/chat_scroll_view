@@ -4,7 +4,6 @@
 /// that holds a value.
 library;
 
-import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source_state.dart';
@@ -12,6 +11,8 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/test_account.dart';
 
 // As version 1 is on devices.
 const _kept =
@@ -86,11 +87,9 @@ void main() {
         'state',
         StoredValue(value, version: SyncSourceStateCodec.version),
       );
-      final server = ChatServer$Fake();
+      final server = ChatServer$Fake(seed: TestAccount.seed);
       final log = await SyncSource$Fake.load(
         server: server,
-        chats: const [],
-        self: AccountSession$Fake.me,
         describe: (key) => null,
         store: store,
         latency: Duration.zero,

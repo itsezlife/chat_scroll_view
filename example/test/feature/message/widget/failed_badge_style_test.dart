@@ -32,6 +32,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/test_account.dart';
 import '../../../support/test_outbox.dart';
 
 const _shot = ValueKey('failed bubble');
@@ -209,7 +210,10 @@ void main() {
       double textScale = 1,
       String? fontFamily,
     }) async {
-      final server = ChatServer$Fake(peerDelay: Duration.zero);
+      final server = ChatServer$Fake(
+        seed: TestAccount.seed,
+        peerDelay: Duration.zero,
+      );
       final demo = TestOutbox.over(
         FakeOutboxTransfers(),
         server: server,

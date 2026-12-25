@@ -1,12 +1,13 @@
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/reaction_peers.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/seed_rights.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
@@ -18,6 +19,7 @@ import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/test_account.dart';
 import '../../../support/test_l10n.dart';
 
 void main() {
@@ -35,28 +37,23 @@ void main() {
     refused = 0;
     rights = ChatCapabilitiesBinding(
       chatId: chat,
-      initial: SeedChatRights.member.resolve(
+      initial: SeedRights.member.resolve(
         DateTime(2026),
         messageLength: AppConfig.defaultMessageLengthMax,
       ),
       strings: () => ChatDenialStrings.of(TestL10n.en),
       bulletins: BulletinSurfaces(),
     );
-    server = ChatServer$Fake(peerDelay: Duration.zero);
+    server = ChatServer$Fake(
+      seed: TestAccount.of(shipped: 3, const [
+        SeedChat(id: chat, title: chat, kind: ChatDeliveryKind.group),
+      ]),
+      peerDelay: Duration.zero,
+    );
     log = (await tester.runAsync(
       () => SyncSource$Fake.load(
         server: server,
-        chats: [
-          SyncChatSeed(
-            id: chat,
-            title: chat,
-            kind: ChatKind.group,
-            shippedCount: 3,
-            date: DateTime.utc(2026),
-          ),
-        ],
         latency: Duration.zero,
-        self: AccountSession$Fake.me,
         describe: BundledPacks.describe,
       ),
     ))!;

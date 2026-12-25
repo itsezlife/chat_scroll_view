@@ -11,11 +11,12 @@ library;
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/message_edit.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
@@ -29,6 +30,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:listen/listen.dart' as listen;
 import 'package:mpx_transfer/mpx_transfer.dart';
 
+import '../../../support/test_account.dart';
 import '../../../support/test_outbox.dart';
 
 const _chat = ChatId('c1');
@@ -36,7 +38,7 @@ const _history = 20;
 const _message = 5;
 const _thumb = Reaction.emoji('👍');
 const _heart = Reaction.emoji('❤️');
-const _peer = UserId(SyncChatSeed.firstPeer);
+const _peer = UserId(SeedPerson.firstId);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -47,7 +49,12 @@ void main() {
 
   setUp(() {
     transfers = FakeOutboxTransfers();
-    server = ChatServer$Fake(peerDelay: Duration.zero);
+    server = ChatServer$Fake(
+      seed: TestAccount.of(shipped: _history, const [
+        SeedChat(id: _chat, title: _chat, kind: ChatDeliveryKind.group),
+      ]),
+      peerDelay: Duration.zero,
+    );
     cut = foundation.ValueNotifier(false);
   });
 
@@ -253,17 +260,7 @@ void main() {
       demo = outboxOver();
       log = await SyncSource$Fake.load(
         server: server,
-        chats: [
-          SyncChatSeed(
-            id: _chat,
-            title: _chat,
-            kind: ChatKind.group,
-            shippedCount: _history,
-            date: DateTime.utc(2026),
-          ),
-        ],
         latency: Duration.zero,
-        self: AccountSession$Fake.me,
         describe: BundledPacks.describe,
       );
       sync = AccountSync(
@@ -290,7 +287,7 @@ void main() {
       await pumpEventQueue();
       expect(countsAt(chat), {_heart: 1});
 
-      const other = UserId(SyncChatSeed.firstPeer + 1);
+      const other = UserId(SeedPerson.firstId + 1);
       log.peerReacts(_chat, _message, peer: other, reactions: const [_heart]);
       await pumpEventQueue();
       expect(countsAt(chat), {_heart: 2});

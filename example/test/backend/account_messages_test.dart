@@ -12,9 +12,8 @@ import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_commands.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_message.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
@@ -24,6 +23,7 @@ import 'package:chat_scroll_view_example/src/backend/supabase/account_session_su
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/sync_source_supabase.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/message_edit.dart';
@@ -39,6 +39,7 @@ import 'package:mpx_transfer/mpx_transfer.dart' show PublishItemRefs;
 
 import '../support/backend_server_fake.dart';
 import '../support/backend_transport_fake.dart';
+import '../support/test_account.dart';
 
 /// One backend under the contract: a chat with [newest] messages stored, and
 /// the server's switches.
@@ -104,19 +105,14 @@ Future<_Rig> _supabase() async {
 
 Future<_Rig> _fake() async {
   const chat = ChatId('ada');
-  final server = ChatServer$Fake()..open(chat, nextId: 20);
+  final server = ChatServer$Fake(
+    seed: TestAccount.of(shipped: 20, const [
+      SeedChat(id: chat, title: 'Ada', kind: ChatDeliveryKind.privateChat),
+    ]),
+  )..open(chat, nextId: 20);
   addTearDown(server.dispose);
   final log = await SyncSource$Fake.load(
     server: server,
-    chats: [
-      SyncChatSeed(
-        id: chat,
-        title: 'Ada',
-        shippedCount: 20,
-        date: DateTime.utc(2026),
-      ),
-    ],
-    self: AccountSession$Fake.me,
     latency: Duration.zero,
     describe: BundledPacks.describe,
   );
@@ -137,9 +133,9 @@ Future<_Rig> _fake() async {
     ),
     source: log,
     chat: chat,
-    user: AccountSession$Fake.me.name,
+    user: TestAccount.me.name,
     textOf: (CachedMessage message) =>
-        ChatServerBody.codec.decode(message.body).body,
+        server.bodies.codec.decode(message.body).body,
     reach: ({required bool reachable}) => up = reachable,
     refuseNext: (_Call call) => server.script(chat, switch (call) {
       _Call.send => ChatServerScript.reject,

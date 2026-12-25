@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
@@ -35,7 +35,7 @@ class GeneratedChatDataSource extends ChatDataSource
     required int messageCount,
     GeneratedMessageStyle style = GeneratedMessageStyle.varied,
     int seed = 42,
-    List<String> senders = GeneratedMessages.defaultSenders,
+    List<SeedPerson> senders = GeneratedMessages.defaultSenders,
     this.fetchDelay = Duration.zero,
     List<String>? showcase,
     DateTime? baseTime,
@@ -134,7 +134,7 @@ class GeneratedChatDataSource extends ChatDataSource
   /// [payload] is the rest of what it sent (its link preview and
   /// `invertMedia`), kept as a received message carries it.
   ChatMessage$User sendMessage({
-    required String sender,
+    required SeedPerson sender,
     required String content,
     Map<String, Object?> payload = const {},
   }) {
@@ -142,8 +142,8 @@ class GeneratedChatDataSource extends ChatDataSource
     final now = DateTime.now();
     final message = ChatMessage$User(
       id: id,
-      sender: sender,
-      senderId: AccountSession$Fake.idOf(sender),
+      sender: sender.name,
+      senderId: sender.id,
       createdAt: now,
       updatedAt: now,
       content: content,

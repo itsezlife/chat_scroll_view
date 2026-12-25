@@ -8,11 +8,16 @@ import 'package:chrome_foundation/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/test_account.dart';
+
 void main() {
   const chat = ChatId('c1');
   late ChatServer$Fake server;
 
-  setUp(() => server = ChatServer$Fake()..open(chat, nextId: 0));
+  setUp(
+    () =>
+        server = ChatServer$Fake(seed: TestAccount.seed)..open(chat, nextId: 0),
+  );
   tearDown(() => server.dispose());
 
   Future<void> open(

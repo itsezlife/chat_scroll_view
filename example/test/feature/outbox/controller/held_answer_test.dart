@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/testing.dart' show ManualPlaybackLifecycleSource;
 import 'package:mpx_transfer/testing.dart';
 
+import '../../../support/test_account.dart';
 import '../../../support/test_outbox.dart';
 
 /// The fake server's held answer (`ChatServerScript.holdAnswer`) over the
@@ -51,7 +52,11 @@ void main() {
     addTearDown(() => harness.transfers.dispose());
     cut = ValueNotifier(false);
     addTearDown(cut.dispose);
-    server = ChatServer$Fake(answerHold: hold, peerDelay: Duration.zero);
+    server = ChatServer$Fake(
+      seed: TestAccount.seed,
+      answerHold: hold,
+      peerDelay: Duration.zero,
+    );
     demo = TestOutbox.over(
       OutboxTransfers.of(harness.transfers),
       server: server,

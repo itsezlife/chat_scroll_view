@@ -169,18 +169,18 @@ class PresenceDebugSheet extends StatelessWidget {
                 button(
                   statusKey('online'),
                   'Online',
-                  () => presence.peerOnline(peers.first.user),
+                  () => presence.peerOnline(peers.first.id),
                 ),
                 button(
                   statusKey('offline'),
                   'Offline now',
-                  () => presence.peerOffline(peers.first.user),
+                  () => presence.peerOffline(peers.first.id),
                 ),
                 button(
                   statusKey('yesterday'),
                   'Seen yesterday',
                   () => presence.peerOffline(
-                    peers.first.user,
+                    peers.first.id,
                     ago: const Duration(days: 1),
                   ),
                 ),
@@ -188,7 +188,7 @@ class PresenceDebugSheet extends StatelessWidget {
                   statusKey('month'),
                   'Seen a month ago',
                   () => presence.peerOffline(
-                    peers.first.user,
+                    peers.first.id,
                     ago: const Duration(days: 30),
                   ),
                 ),

@@ -31,6 +31,7 @@ import 'package:mpx_core/mpx_core.dart'
 
 import '../../../support/chat_actions_rig.dart';
 import '../../../support/menu_surfaces.dart';
+import '../../../support/test_account.dart';
 import '../../../support/test_outbox.dart';
 
 // The options dots are Android's.
@@ -54,7 +55,7 @@ void main() {
     transfers = FakeOutboxTransfers();
     demo = TestOutbox.over(
       transfers,
-      server: ChatServer$Fake(peerDelay: Duration.zero),
+      server: ChatServer$Fake(seed: TestAccount.seed, peerDelay: Duration.zero),
       latency: AccountMessages$Fake.defaultLatency,
     );
     source = GeneratedChatDataSource(messageCount: 3);

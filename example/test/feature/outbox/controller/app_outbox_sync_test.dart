@@ -11,12 +11,13 @@ library;
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_reactions.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/away_posts.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
@@ -30,6 +31,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
+import '../../../support/test_account.dart';
 import '../../../support/test_outbox.dart';
 
 const _chat = ChatId('c1');
@@ -47,21 +49,17 @@ void main() {
   late GeneratedChatDataSource source;
 
   setUp(() async {
-    server = ChatServer$Fake(peerDelay: Duration.zero);
+    server = ChatServer$Fake(
+      seed: TestAccount.of(shipped: _history, const [
+        SeedChat(id: _chat, title: _chat, kind: ChatDeliveryKind.privateChat),
+        SeedChat(id: _other, title: _other, kind: ChatDeliveryKind.privateChat),
+      ]),
+      peerDelay: Duration.zero,
+    );
     demo = TestOutbox.over(transfers = FakeOutboxTransfers(), server: server);
     log = await SyncSource$Fake.load(
       server: server,
-      chats: [
-        for (final id in [_chat, _other])
-          SyncChatSeed(
-            id: id,
-            title: id,
-            shippedCount: _history,
-            date: DateTime.utc(2026),
-          ),
-      ],
       latency: Duration.zero,
-      self: AccountSession$Fake.me,
       describe: BundledPacks.describe,
     );
     sync = AccountSync(

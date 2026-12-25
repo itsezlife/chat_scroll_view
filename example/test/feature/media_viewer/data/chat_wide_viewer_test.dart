@@ -14,6 +14,7 @@ import 'dart:async';
 
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
@@ -76,7 +77,7 @@ ChatMessage$User _message(
 }) {
   final message = media.toMessage(
     id: id,
-    sender: sender,
+    sender: SeedPerson(const UserId(SeedPerson.firstId), sender),
     time: DateTime.utc(2026, 1, 1, 12, id),
   );
   return ChatMessage$User.preParsed(

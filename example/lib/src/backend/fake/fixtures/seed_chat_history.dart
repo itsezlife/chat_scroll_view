@@ -1,6 +1,9 @@
+import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_people.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
 import 'package:chat_scroll_view_example/src/common/content/lottie_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/model/self_user.dart';
 import 'package:chat_scroll_view_example/src/common/model/sticker_message_body.dart';
 import 'package:meta/meta.dart';
 
@@ -24,7 +27,7 @@ final class SeedChatHistory {
   });
 
   /// Saved Messages: the user's own notes, a photo and a captioned one.
-  factory SeedChatHistory.saved(String user) => SeedChatHistory(
+  factory SeedChatHistory.saved(SelfUser user) => SeedChatHistory(
     closing: const [
       'Notes to self: pick up the **prints** on Friday',
       'Ideas\n- a wallpaper per chat\n- ||a secret one||',
@@ -33,7 +36,7 @@ final class SeedChatHistory {
   );
 
   /// The history of the demo chat [chatId] for [user].
-  factory SeedChatHistory.of(ChatId chatId, {required String user}) =>
+  factory SeedChatHistory.of(ChatId chatId, {required SelfUser user}) =>
       switch (chatId) {
         'saved' => SeedChatHistory.saved(user),
         'design-review' => const SeedChatHistory(
@@ -41,7 +44,7 @@ final class SeedChatHistory {
         ),
         'ada' => SeedChatHistory(
           closing: [StickerMessageBody.of(LottieStickerPack.stickers[2])],
-          closingSender: 'Ada',
+          closingSender: BundledPeople.ada,
         ),
         'moderated' => const SeedChatHistory(
           closing: ['Photos and stickers are off for new members'],
@@ -54,14 +57,14 @@ final class SeedChatHistory {
         ),
         'grace' => const SeedChatHistory(
           closing: ['See you tomorrow'],
-          closingSender: 'Grace',
+          closingSender: BundledPeople.grace,
         ),
         'perf-notes' => const SeedChatHistory(
           closing: ['p99 raster *under budget* on open, ||finally||'],
         ),
         'helper-bot' => const SeedChatHistory(
           closing: ['Send /help to see what I can do'],
-          closingSender: 'Helper Bot',
+          closingSender: BundledPeople.helperBot,
         ),
         'weekly-digest' => const SeedChatHistory(
           closing: ['Issue 42: **scroll physics**, from fling to settle'],
@@ -71,7 +74,7 @@ final class SeedChatHistory {
         ),
         'linus' => const SeedChatHistory(
           closing: ['Talk next week'],
-          closingSender: 'Linus',
+          closingSender: BundledPeople.linus,
         ),
         _ => const SeedChatHistory(),
       };
@@ -80,10 +83,10 @@ final class SeedChatHistory {
   final List<String> closing;
 
   /// Who wrote [closing]; null for a member by rotation.
-  final String? closingSender;
+  final SeedPerson? closingSender;
 
   /// The user whose own the whole history is (Saved Messages), or null.
-  final String? ownBy;
+  final SelfUser? ownBy;
 
   /// The media messages a history of the user's own keeps: two of them.
   List<SeedMediaMessage> ownMedia(List<SeedMediaMessage> all) =>

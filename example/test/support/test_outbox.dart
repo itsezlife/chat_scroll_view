@@ -2,7 +2,6 @@ import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_reactions.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
@@ -11,6 +10,8 @@ import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:mpx_core/mpx_core.dart' show MediaKey;
+
+import 'test_account.dart';
 
 /// The app's outbox over an in-process server, as the app composes them.
 abstract final class TestOutbox {
@@ -30,10 +31,10 @@ abstract final class TestOutbox {
     void Function(Set<MediaKey> keys)? onMediaLetGo,
   }) {
     final known = media ?? OutgoingMedia();
-    final to = server ?? ChatServer$Fake();
+    final to = server ?? ChatServer$Fake(seed: TestAccount.seed);
     return AppOutbox(
       transfers: transfers,
-      session: const AccountSession$Fake(),
+      session: TestAccount.session,
       messages: messagesOn(
         to,
         known,
