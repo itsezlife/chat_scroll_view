@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/synced_chat_list.dart';
 import '../../../support/test_dependencies.dart';
 import '../../../support/test_l10n.dart';
 
@@ -39,7 +40,11 @@ void main() {
     addTearDown(tester.view.reset);
     final keyboard = FakeSoftKeyboard();
     addTearDown(keyboard.dispose);
-    final dependencies = (await tester.runAsync(createTestDependencies))!;
+    final dependencies = (await tester.runAsync(
+      () => createTestDependencies(
+        accountSync: start == StartDestination.chatList,
+      ),
+    ))!;
     addTearDown(dependencies.dispose);
     await tester.pumpWidget(
       dependencies.inject(
@@ -51,6 +56,7 @@ void main() {
         ),
       ),
     );
+    if (start == StartDestination.chatList) await SyncedChatList.load(tester);
     await settle(tester);
     return dependencies;
   }
