@@ -301,7 +301,13 @@ class _ChatMessageMenuReactionsState extends State<ChatMessageMenuReactions>
         delegate: _StripFrameDelegate(shown, _pull),
         children: [
           for (final (i, reaction) in shown.reactions.indexed)
-            LayoutId(key: ValueKey(reaction), id: i, child: slotOf(i, width)),
+            LayoutId(
+              // The strip's own key: a chip under the menu is keyed by its
+              // reaction alone.
+              key: ValueKey(('strip', reaction)),
+              id: i,
+              child: slotOf(i, width),
+            ),
           if (shown.next case final next?)
             LayoutId(
               id: _StripFrameDelegate.next,
