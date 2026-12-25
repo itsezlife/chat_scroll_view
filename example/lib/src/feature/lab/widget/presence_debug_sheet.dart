@@ -48,12 +48,12 @@ class PresenceDebugSheet extends StatelessWidget {
   /// Key of the line that says how the peers see the user.
   static const ValueKey<String> seenKey = ValueKey('presence-seen');
 
-  /// Shows the sheet over [context]'s navigator ([ExampleSheet]).
+  /// Shows the sheet over [context]'s navigator ([AppSheet]).
   static Future<void> show(
     BuildContext context, {
     required DemoPresence presence,
     required String chatId,
-  }) => ExampleSheet.show<void>(
+  }) => AppSheet.show<void>(
     context,
     builder: (_) => PresenceDebugSheet(presence: presence, chatId: chatId),
   );

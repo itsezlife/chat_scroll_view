@@ -59,7 +59,10 @@ import 'common/config/app_config_test.dart' as app_config_test;
 import 'common/model/chat_message_markdown_test.dart'
     as chat_message_markdown_test;
 import 'common/platform/cache_directory_test.dart' as cache_directory_test;
+import 'common/router/app_navigator_test.dart' as app_navigator_test;
 import 'common/router/app_sheet_test.dart' as app_sheet_test;
+import 'common/router/app_surface_keyboard_test.dart'
+    as app_surface_keyboard_test;
 import 'common/storage/chat_records_test.dart' as chat_records_test;
 import 'common/storage/database_test.dart' as database_test;
 import 'common/storage/drift_web_assets_test.dart' as drift_web_assets_test;
@@ -75,8 +78,6 @@ import 'feature/account/controller/backend_account_sync_test.dart'
     as backend_account_sync_test;
 import 'feature/account/controller/connection_status_test.dart'
     as connection_status_test;
-import 'feature/app/controller/app_surface_keyboard_test.dart'
-    as app_surface_keyboard_test;
 import 'feature/app/controller/frame_rate_boost_test.dart'
     as frame_rate_boost_test;
 import 'feature/app/controller/overlay_pause_observer_test.dart'
@@ -175,6 +176,8 @@ import 'feature/chat_list/widget/chat_list_swipe_screen_test.dart'
     as chat_list_swipe_screen_test;
 import 'feature/chat_list/widget/chat_list_sync_test.dart'
     as chat_list_sync_test;
+import 'feature/chat_list/widget/header_tap_burst_test.dart'
+    as header_tap_burst_test;
 import 'feature/composer/controller/chat_attach_back_test.dart'
     as chat_attach_back_test;
 import 'feature/composer/controller/chat_attach_messages_test.dart'
@@ -642,7 +645,7 @@ void main() {
     initialize_dependencies_test.main,
   );
   group(
-    'feature/app/controller/app_surface_keyboard_test.dart',
+    'common/router/app_surface_keyboard_test.dart',
     app_surface_keyboard_test.main,
   );
   group(
@@ -663,7 +666,12 @@ void main() {
   group('common/storage/chat_records_test.dart', chat_records_test.main);
   group('common/storage/stored_setting_test.dart', stored_setting_test.main);
   group('common/storage/database_test.dart', database_test.main);
+  group('common/router/app_navigator_test.dart', app_navigator_test.main);
   group('common/router/app_sheet_test.dart', app_sheet_test.main);
+  group(
+    'feature/chat_list/widget/header_tap_burst_test.dart',
+    header_tap_burst_test.main,
+  );
   group(
     'feature/lab/widget/chat_debug_sheet_test.dart',
     chat_debug_sheet_test.main,

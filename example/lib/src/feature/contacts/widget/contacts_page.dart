@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:bulletins/bulletins.dart' show BulletinScope;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatListDataSource;
-import 'package:chat_scroll_view_example/src/common/router/chat_page_route.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/contacts/data/contact_writer.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page_frame.dart';
@@ -43,7 +44,7 @@ class ContactsPage extends StatefulWidget {
   static Route<void> route({
     required ChatListDataSource data,
     required ContactWriter writer,
-  }) => ChatPageRoute<void>(
+  }) => AppPageRoute<void>(
     settings: const RouteSettings(name: 'contacts'),
     builder: (context) => ContactsPage(data: data, writer: writer),
   );
@@ -55,7 +56,6 @@ class ContactsPage extends StatefulWidget {
 class _ContactsPageState extends State<ContactsPage> {
   // The people whose change is on its way: their rows take no other.
   final Set<CachedChatId> _pending = {};
-  bool _asking = false;
 
   @override
   void initState() {
@@ -101,16 +101,17 @@ class _ContactsPageState extends State<ContactsPage> {
   }
 
   Future<void> _remove(BuildContext context, ChatSummary chat) async {
-    if (_asking || _pending.contains(chat.chat)) return;
-    _asking = true;
-    final confirmed = await ChromeAlert.show(
+    if (_pending.contains(chat.chat)) return;
+    final confirmed = await AppNavigator.open(
       context,
-      title: 'Remove contact',
-      message: 'Remove ${chat.title} from your contacts?',
-      confirm: 'Remove',
-      cancel: ChromeStringsScope.chatListOf(context).actions.cancel,
+      () => ChromeAlert.show(
+        context,
+        title: 'Remove contact',
+        message: 'Remove ${chat.title} from your contacts?',
+        confirm: 'Remove',
+        cancel: ChromeStringsScope.chatListOf(context).actions.cancel,
+      ),
     );
-    _asking = false;
     if ((confirmed ?? false) && context.mounted) {
       await _set(context, chat, contact: false);
     }

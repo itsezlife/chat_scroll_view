@@ -15,14 +15,14 @@ import 'dart:async';
 import 'package:attach_sheet/attach_sheet.dart' show AttachSheet;
 import 'package:chat_composer/chat_composer.dart' show SoftKeyboardMode;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatMessageMenu;
-import 'package:chat_scroll_view_example/src/feature/app/controller/app_surface_keyboard.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_surface_keyboard.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:panel_presentation/panel_presentation.dart';
 
-import '../../../support/input_harness.dart';
-import '../../../support/test_dependencies.dart';
+import '../../support/input_harness.dart';
+import '../../support/test_dependencies.dart';
 
 Future<InputRig> _rig(WidgetTester tester) async {
   final dependencies = (await tester.runAsync(createTestDependencies))!;

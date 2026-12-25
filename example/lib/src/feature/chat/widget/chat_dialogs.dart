@@ -23,7 +23,7 @@ Future<void> showLinkActionsSheet(
     HashtagLinkActivation() => 'Search hashtag',
     OtherLinkActivation() => 'Open',
   };
-  return ExampleSheet.show<void>(
+  return AppSheet.show<void>(
     context,
     builder: (context) {
       final colors = Theme.of(context).colorScheme;
@@ -96,7 +96,7 @@ Future<bool> showPastedMediaSheet(
   BuildContext context,
   List<PastedMedia> media,
 ) async {
-  final send = await ExampleSheet.show<bool>(
+  final send = await AppSheet.show<bool>(
     context,
     builder: (context) {
       final text = ChromeTypography.of(
