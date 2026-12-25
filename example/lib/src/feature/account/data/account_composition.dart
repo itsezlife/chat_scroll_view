@@ -198,6 +198,6 @@ abstract final class AccountComposition {
         senderOf: backend.presence.userOf,
       ),
       (presence) => presence.dispose(),
-    )..followUploads(outbox.unsentChanges, () => outbox.uploadingKinds);
+    )..followUploads(outbox.unsent.changes, () => outbox.unsent.uploadingKinds);
   }
 }

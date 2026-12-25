@@ -15,14 +15,14 @@ import 'dart:typed_data';
 
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
+import 'package:chat_outbox/chat_outbox.dart' show DeliveryMark;
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -64,7 +64,7 @@ void main() {
     ))!;
     final source = GeneratedChatDataSource(messageCount: history);
     final bound = dependencies.outbox.chat(chat);
-    await tester.runAsync(() => bound.attach(source));
+    await tester.runAsync(() => bound.bind(source).restore());
     return (dependencies, bound, source);
   }
 
@@ -142,8 +142,8 @@ void main() {
     expect(bodyAt(source, history), contains('failed photo'));
     expect(bodyAt(source, history + 1), contains('sent text'));
     expect(bodyAt(source, history + 2), contains('sent album'));
-    expect(bound.deliveryOf(history + 1), isNot(DeliveryGlyph.notSent));
-    expect(bound.deliveryOf(history + 2), isNot(DeliveryGlyph.notSent));
+    expect(bound.binding.deliveryOf(history + 1), isNot(DeliveryMark.failed));
+    expect(bound.binding.deliveryOf(history + 2), isNot(DeliveryMark.failed));
     first.dispose();
     await settle(tester);
 
@@ -158,13 +158,19 @@ void main() {
     expect(
       [
         for (var id = history; id <= history + 2; id++)
-          if (restarted.isFailedAt(id)) id,
+          if (restarted.binding.isFailedAt(id)) id,
       ],
       [history],
       reason: 'a restore never marks a confirmed row failed',
     );
-    expect(restarted.deliveryOf(history + 1), isNot(DeliveryGlyph.sending));
-    expect(restarted.deliveryOf(history + 2), isNot(DeliveryGlyph.sending));
+    expect(
+      restarted.binding.deliveryOf(history + 1),
+      isNot(DeliveryMark.clock),
+    );
+    expect(
+      restarted.binding.deliveryOf(history + 2),
+      isNot(DeliveryMark.clock),
+    );
     expect(history2.isHeld(history), isTrue);
   });
 
@@ -173,8 +179,8 @@ void main() {
     final (first, bound, _) = await boot(tester);
     await sendThree(tester, bound);
     final serverIds = [
-      bound.serverIdOf(history + 1),
-      bound.serverIdOf(history + 2),
+      bound.binding.serverIdOf(history + 1),
+      bound.binding.serverIdOf(history + 2),
     ];
     first.dispose();
     await settle(tester);
@@ -182,16 +188,16 @@ void main() {
     final (second, restarted, history2) = await boot(tester);
     addTearDown(second.dispose);
     expect([
-      restarted.serverIdOf(history + 1),
-      restarted.serverIdOf(history + 2),
+      restarted.binding.serverIdOf(history + 1),
+      restarted.binding.serverIdOf(history + 2),
     ], serverIds);
 
     restarted.sendText('after the restart');
     await settle(tester);
 
     expect(bodyAt(history2, history + 3), contains('after the restart'));
-    expect(restarted.serverIdOf(history + 3), serverIds.last + 1);
-    expect(restarted.isFailedAt(history + 3), isFalse);
+    expect(restarted.binding.serverIdOf(history + 3), serverIds.last + 1);
+    expect(restarted.binding.isFailedAt(history + 3), isFalse);
   });
 
   testWidgets('after a restart every picked item of a sent message, and of '
@@ -266,7 +272,7 @@ void main() {
         'sent one stay gone after a restart', (tester) async {
       final (first, bound, _) = await boot(tester);
       await sendThree(tester, bound);
-      bound.deleteMessages([3, history + 1]);
+      bound.binding.deleteMessages([3, history + 1]);
       await settle(tester);
       first.dispose();
       await settle(tester);
@@ -279,13 +285,13 @@ void main() {
       expect(ids, containsAll([2, 4, history, history + 2]));
       expect(history2.getMessage(history + 1), isNull);
       expect(ids, isNot(contains(history + 1)));
-      expect(restarted.isFailedAt(history), isTrue);
+      expect(restarted.binding.isFailedAt(history), isTrue);
     });
 
     testWidgets('the newest message deleted, the chat ends at the one '
         'before it after a restart', (tester) async {
       final (first, bound, _) = await boot(tester);
-      bound.deleteMessages([history - 1]);
+      bound.binding.deleteMessages([history - 1]);
       await settle(tester);
       first.dispose();
       await settle(tester);
@@ -300,7 +306,7 @@ void main() {
     testWidgets('a reading position saved on a message deleted since lands '
         'on the nearest older one after a restart', (tester) async {
       final (first, bound, _) = await boot(tester);
-      bound.deleteMessages([6, 7]);
+      bound.binding.deleteMessages([6, 7]);
       await settle(tester);
       first.dispose();
       await settle(tester);
@@ -316,8 +322,8 @@ void main() {
         'not come back', (tester) async {
       final (first, bound, _) = await boot(tester);
       await sendThree(tester, bound);
-      expect(bound.isFailedAt(history), isTrue);
-      bound.deleteMessages([history]);
+      expect(bound.binding.isFailedAt(history), isTrue);
+      bound.binding.deleteMessages([history]);
       await settle(tester);
       first.dispose();
       await settle(tester);

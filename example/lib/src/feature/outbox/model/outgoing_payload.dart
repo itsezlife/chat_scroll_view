@@ -10,7 +10,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:meta/meta.dart';
 import 'package:mpx_core/mpx_core.dart';
 
-/// The demo's message model as the outbox keeps it in a publish job: who
+/// The app's message model as the outbox keeps it in a publish job: who
 /// sends, the markdown body as the composer encoded it, and the rest of the
 /// message the bubbles read (its [linkPreview] and [invertMedia]).
 ///
@@ -53,7 +53,7 @@ final class OutgoingPayload {
     sentAt: sentAt,
   );
 
-  /// Who sends it: the demo's signed-in user.
+  /// Who sends it: the signed-in user.
   final String sender;
 
   /// The markdown body, as stored.
@@ -231,7 +231,7 @@ final class OutgoingMediaItem {
         MediaItemKind.animation => MediaForm.animatedImage,
         MediaItemKind.photo => MediaForm.still,
         MediaItemKind.file => MediaForm.unknown,
-        // `MediaItemKind` is an open set: a custom kind, which the demo's
+        // `MediaItemKind` is an open set: a custom kind, which the app's
         // picker never makes, has no form of its own.
         MediaItemKind() => MediaForm.unknown,
       };
@@ -432,7 +432,7 @@ final class _Decoder extends Converter<Uint8List, OutgoingPayload> {
       };
 }
 
-/// [OutgoingMediaItem] to the JSON object a payload, and the demo server's
+/// [OutgoingMediaItem] to the JSON object a payload, and the in-process server's
 /// copy of a sent message, keep it in, and back.
 ///
 /// ## Format

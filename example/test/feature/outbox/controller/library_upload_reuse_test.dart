@@ -72,7 +72,10 @@ void main() {
       server: DemoChatServer(peerDelay: Duration.zero),
       latency: AccountMessages$Fake.defaultLatency,
     );
-    await made.chat(chat).attach(GeneratedChatDataSource(messageCount: 3));
+    await made
+        .chat(chat)
+        .bind(GeneratedChatDataSource(messageCount: 3))
+        .restore();
     return made;
   }
 

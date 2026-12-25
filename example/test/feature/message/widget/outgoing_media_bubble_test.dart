@@ -28,6 +28,8 @@ import 'package:chat_scroll_view_example/src/feature/message/widget/failed_badge
 import 'package:chat_scroll_view_example/src/feature/message/widget/media_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/message_delivery_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/widget/delivery_mark_motion.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -97,7 +99,7 @@ void main() {
     MessageMediaPolicy policy = const MessageMediaPolicy.android(),
   }) async {
     bound = demo.chat(chat);
-    await tester.runAsync(() => bound.attach(source));
+    await tester.runAsync(() => bound.bind(source).restore());
     final media = ChatMediaHost(
       chatId: chat,
       resolver: FakeLinkPreviewResolver(),
@@ -138,7 +140,7 @@ void main() {
                         message: message,
                         selection: selection,
                         host: host,
-                        outbox: bound,
+                        delivery: MessageDelivery$Outbox(bound.binding),
                       ),
                       null => const SizedBox(height: 40),
                     },
@@ -223,7 +225,7 @@ void main() {
     );
     await settle(tester);
 
-    expect(bound.isFailedAt(sent.id), isTrue);
+    expect(bound.binding.isFailedAt(sent.id), isTrue);
     expect(
       tester
           .widget<MessageMediaBubbleLayout>(
@@ -275,7 +277,7 @@ void main() {
       );
       await settle(tester);
 
-      expect(bound.isFailedAt(sent.id), isTrue);
+      expect(bound.binding.isFailedAt(sent.id), isTrue);
       final badge = find.byType(DemoErrorBadge);
       expect(badge, findsOneWidget);
       // The bubble's row: the bubble and the badge beside it.

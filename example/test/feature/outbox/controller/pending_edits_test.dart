@@ -21,7 +21,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_cha
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_edit.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter_test/flutter_test.dart';
@@ -45,9 +45,11 @@ void main() {
 
   Future<OutboxChat> open(AppOutbox demo, GeneratedChatDataSource on) {
     final bound = demo.chat(chat);
-    return bound
-        .attach(on, onEditRejected: () => rejections++)
-        .then((_) => bound);
+    final binding = bound.bind(on)
+      ..addEditSettledListener((settlement) {
+        if (settlement case EditSettlement$Rejected()) rejections++;
+      });
+    return binding.restore().then((_) => bound);
   }
 
   setUp(() {
@@ -69,7 +71,7 @@ void main() {
     final bound = await open(demo, source);
     bound.sendText('before');
     await pumpEventQueue();
-    expect(bound.deliveryOf(history), isNot(DeliveryGlyph.sending));
+    expect(bound.binding.deliveryOf(history), isNot(DeliveryMark.clock));
     return bound;
   }
 
@@ -120,13 +122,13 @@ void main() {
     final row = rowAt(source, history);
     expect(row.content, 'after');
     expect(row.updatedAt, isNot(row.createdAt));
-    expect(bound.isEditPendingAt(history), isTrue);
-    expect(bound.deliveryOf(history), DeliveryGlyph.sending);
+    expect(bound.binding.isEditPendingAt(history), isTrue);
+    expect(bound.binding.deliveryOf(history), DeliveryMark.clock);
 
     await pumpEventQueue();
-    expect(bound.isEditPendingAt(history), isFalse);
-    expect(bound.deliveryOf(history), isNot(DeliveryGlyph.sending));
-    expect(storedBody(bound.serverIdOf(history)), 'after');
+    expect(bound.binding.isEditPendingAt(history), isFalse);
+    expect(bound.binding.deliveryOf(history), isNot(DeliveryMark.clock));
+    expect(storedBody(bound.binding.serverIdOf(history)), 'after');
     expect(rowAt(source, history).content, 'after');
   });
 
@@ -134,12 +136,12 @@ void main() {
       'and is applied once the network is back', () async {
     final demo = outboxOver();
     final bound = await sentText(demo);
-    final serverId = bound.serverIdOf(history);
+    final serverId = bound.binding.serverIdOf(history);
     cut.value = true;
 
     bound.edit(history, 'after');
     await pumpEventQueue();
-    expect(bound.isEditPendingAt(history), isTrue);
+    expect(bound.binding.isEditPendingAt(history), isTrue);
     expect(storedBody(serverId), 'before');
     await demo.dispose();
 
@@ -149,7 +151,7 @@ void main() {
     addTearDown(restarted.dispose);
     final reopened = await open(restarted, again);
     await pumpEventQueue();
-    expect(reopened.isEditPendingAt(history), isTrue);
+    expect(reopened.binding.isEditPendingAt(history), isTrue);
     expect(rowAt(again, history).content, 'after');
 
     cut.value = false;
@@ -159,7 +161,7 @@ void main() {
     transfers.setState(job.id, const PublishJobState.publishing());
     await pumpEventQueue();
     expect(storedBody(serverId), 'after');
-    expect(reopened.isEditPendingAt(history), isFalse);
+    expect(reopened.binding.isEditPendingAt(history), isFalse);
   });
 
   test('a refused edit takes the row back and tells the chat', () async {
@@ -175,8 +177,8 @@ void main() {
     expect(row.content, 'before');
     expect(row.updatedAt, row.createdAt, reason: 'no longer edited');
     expect(rejections, 1);
-    expect(bound.isEditPendingAt(history), isFalse);
-    expect(storedBody(bound.serverIdOf(history)), 'before');
+    expect(bound.binding.isEditPendingAt(history), isFalse);
+    expect(storedBody(bound.binding.serverIdOf(history)), 'before');
   });
 
   test('Cancel editing takes the row back, and nothing reaches the '
@@ -188,14 +190,17 @@ void main() {
     bound.edit(history, 'after');
     await pumpEventQueue();
 
-    expect(bound.cancelEditAt(history), PendingEditCancelOutcome.cancelled);
-    expect(bound.cancelEditAt(history), PendingEditCancelOutcome.none);
+    expect(
+      bound.binding.cancelEditAt(history),
+      PendingEditCancelOutcome.cancelled,
+    );
+    expect(bound.binding.cancelEditAt(history), PendingEditCancelOutcome.none);
     expect(rowAt(source, history).content, 'before');
-    expect(bound.isEditPendingAt(history), isFalse);
+    expect(bound.binding.isEditPendingAt(history), isFalse);
 
     cut.value = false;
     await pumpEventQueue();
-    expect(storedBody(bound.serverIdOf(history)), 'before');
+    expect(storedBody(bound.binding.serverIdOf(history)), 'before');
     expect(rejections, 0);
   });
 
@@ -209,16 +214,23 @@ void main() {
     bound.edit(history, 'after');
     await pumpEventQueue();
 
-    expect(bound.deliveryOf(history), DeliveryGlyph.sending, reason: 'clock');
+    expect(
+      bound.binding.deliveryOf(history),
+      DeliveryMark.clock,
+      reason: 'clock',
+    );
     // The menu reads these: a message on its way offers Cancel sending
     // (a delete of an unsent message), never Cancel editing.
-    expect(bound.isSendingAt(history), isFalse);
-    expect(bound.isFailedAt(history), isFalse);
-    expect(bound.isEditPendingAt(history), isTrue);
+    expect(bound.binding.isSendingAt(history), isFalse);
+    expect(bound.binding.isFailedAt(history), isFalse);
+    expect(bound.binding.isEditPendingAt(history), isTrue);
 
-    expect(bound.cancelEditAt(history), PendingEditCancelOutcome.cancelled);
+    expect(
+      bound.binding.cancelEditAt(history),
+      PendingEditCancelOutcome.cancelled,
+    );
     expect(rowAt(source, history).content, 'before');
-    expect(bound.deliveryOf(history), isNot(DeliveryGlyph.sending));
+    expect(bound.binding.deliveryOf(history), isNot(DeliveryMark.clock));
   });
 
   test('a message under a pending edit is edited again: the newest edit '
@@ -233,7 +245,10 @@ void main() {
     await pumpEventQueue();
     expect(rowAt(source, history).content, 'second');
 
-    expect(bound.cancelEditAt(history), PendingEditCancelOutcome.cancelled);
+    expect(
+      bound.binding.cancelEditAt(history),
+      PendingEditCancelOutcome.cancelled,
+    );
     expect(rowAt(source, history).content, 'before');
   });
 
@@ -255,10 +270,10 @@ void main() {
       },
     );
     await pumpEventQueue();
-    expect(bound.isSendingAt(history), isTrue);
+    expect(bound.binding.isSendingAt(history), isTrue);
 
     bound.edit(history, 'new caption');
-    expect(bound.isEditPendingAt(history), isFalse);
+    expect(bound.binding.isEditPendingAt(history), isFalse);
     final row = rowAt(source, history);
     expect(row.content, 'caption');
     expect(row.updatedAt, row.createdAt);

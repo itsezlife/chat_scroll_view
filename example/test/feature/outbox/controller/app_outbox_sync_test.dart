@@ -19,7 +19,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart'
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/widgets.dart';
@@ -80,7 +80,7 @@ void main() {
 
   Future<OutboxChat> openChat() async {
     final bound = demo.chat(_chat);
-    await bound.attach(source);
+    await bound.bind(source).restore();
     await _settle();
     return bound;
   }
@@ -119,19 +119,19 @@ void main() {
     final bound = await openChat();
     bound.sendText('mine');
     await _settle();
-    expect(bound.deliveryOf(_history), DeliveryGlyph.sent);
+    expect(bound.binding.deliveryOf(_history), DeliveryMark.sent);
 
     server.markRead(_chat, _history);
     await _settle();
 
-    expect(bound.deliveryOf(_history), DeliveryGlyph.read);
+    expect(bound.binding.deliveryOf(_history), DeliveryMark.read);
   });
 
   test('a read mark of this device lowers the server\'s count and is not a '
       'read elsewhere; a higher one from the log is', () async {
     final bound = await openChat();
     var elsewhere = 0;
-    bound.readElsewhere.addListener(() => elsewhere++);
+    bound.binding.addReadElsewhereListener((_) => elsewhere++);
     final peer = log.postPeer(_chat, body: 'one');
     await _settle();
 

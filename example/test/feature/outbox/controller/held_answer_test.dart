@@ -7,6 +7,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_cha
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/testing.dart' show ManualPlaybackLifecycleSource;
@@ -64,7 +65,7 @@ void main() {
   Future<OutboxChat> openChat() async {
     final bound = demo.chat(chat);
     source = GeneratedChatDataSource(messageCount: 20);
-    await bound.attach(source);
+    await bound.bind(source).restore();
     return bound;
   }
 
@@ -149,7 +150,10 @@ void main() {
     expect(rowsReading('held'), [message.position]);
 
     // The menu's Cancel sending.
-    expect(bound.deleteAt(message.position), OutgoingCancelOutcome.cancelled);
+    expect(
+      bound.binding.deleteOutgoingAt(message.position),
+      OutgoingCancelOutcome.cancelled,
+    );
     await pumpEventQueue();
     expect(rowsReading('held'), isEmpty);
     expect(

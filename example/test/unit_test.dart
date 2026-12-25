@@ -482,6 +482,7 @@ import 'feature/outbox/controller/held_answer_test.dart' as held_answer_test;
 import 'feature/outbox/controller/library_upload_reuse_test.dart'
     as library_upload_reuse_test;
 import 'feature/outbox/controller/media_send_test.dart' as media_send_test;
+import 'feature/outbox/controller/outbox_chat_test.dart' as outbox_chat_test;
 import 'feature/outbox/controller/outbox_restart_test.dart'
     as outbox_restart_test;
 import 'feature/outbox/controller/outgoing_picture_test.dart'
@@ -491,6 +492,8 @@ import 'feature/outbox/controller/outgoing_time_test.dart'
 import 'feature/outbox/controller/pending_edits_test.dart'
     as pending_edits_test;
 import 'feature/outbox/controller/send_order_test.dart' as send_order_test;
+import 'feature/outbox/controller/unsent_messages_test.dart'
+    as unsent_messages_test;
 import 'feature/outbox/data/app_transfers_test.dart' as app_transfers_test;
 import 'feature/outbox/data/local_id_store_test.dart' as local_id_store_test;
 import 'feature/outbox/data/outgoing_media_test.dart' as outgoing_media_test;
@@ -863,6 +866,14 @@ void main() {
     local_id_store_test.main,
   );
   group('feature/outbox/controller/app_outbox_test.dart', app_outbox_test.main);
+  group(
+    'feature/outbox/controller/outbox_chat_test.dart',
+    outbox_chat_test.main,
+  );
+  group(
+    'feature/outbox/controller/unsent_messages_test.dart',
+    unsent_messages_test.main,
+  );
   group('feature/outbox/controller/action_log_test.dart', action_log_test.main);
   group(
     'feature/outbox/controller/pending_edits_test.dart',

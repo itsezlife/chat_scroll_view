@@ -1,4 +1,4 @@
-/// The demo's edit model: what a pending edit makes a message, and what it
+/// The app's edit model: what a pending edit makes a message, and what it
 /// goes back to, as the outbox's `ChatEdits` journals it.
 ///
 /// ## Format

@@ -565,3 +565,14 @@ earlier amendments say the example's outbox sends through.
 | A read mark | An action of the log on every backend. Whether a read came from another device is the outbox's to know, as it sent this device's marks. |
 | What the server says of an open chat beside its messages | `AccountMessages.openChat`: deliveries and the peers' read point where no account sync runs, kept deletes, an item taken out. None for a server whose source and sync hear it. |
 | The in-process server | Still `OutboxNumbering.local`: its messages are placed by the outbox, read through `OutboxHistory`. |
+
+## Amendment (2026-12-25, proposed): the example on the binding
+
+| Case | Decision |
+| --- | --- |
+| The per-chat duties | `OutboxChatBinding` does them. The example's `AppOutbox` composes the outbox, the edits, the actions and the clock, and hands each engine callback to the chat's binding; one of a chat not opened this run is ignored. `OutboxChat` keeps the chat's source for the app's run and adds what is the app's: words and picked items as messages, and what the open chat's server is told. |
+| What an open screen hears | Typed listeners on the binding, taken away when the screen goes; `sendInTurn`'s `atBottom` answers null once no list is open. |
+| The kind of chat | `OutboxChatBinding.delivery` is set at each open, since the binding outlives the screen. |
+| A delivery outside account sync | Placed as it comes, or after a restore still under way. |
+| The rows and the message menu | Read `MessageDelivery`, never the outbox. |
+| The chat list and the presence line | Read `UnsentMessages`, one object the outbox's statuses feed. |

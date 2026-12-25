@@ -104,7 +104,7 @@ void main() {
   ) async {
     final bound = demo.chat(chat);
     await tester.runAsync(
-      () => bound.attach(GeneratedChatDataSource(messageCount: 3)),
+      () => bound.bind(GeneratedChatDataSource(messageCount: 3)).restore(),
     );
     final message = bound
         .sendPlanned(
@@ -140,7 +140,7 @@ void main() {
       'square while it uploads', (tester) async {
     final bound = demo.chat(chat);
     await tester.runAsync(
-      () => bound.attach(GeneratedChatDataSource(messageCount: 3)),
+      () => bound.bind(GeneratedChatDataSource(messageCount: 3)).restore(),
     );
     final message = bound
         .sendPlanned(
@@ -178,7 +178,7 @@ void main() {
       'the send', (tester) async {
     final bound = demo.chat(chat);
     await tester.runAsync(
-      () => bound.attach(GeneratedChatDataSource(messageCount: 3)),
+      () => bound.bind(GeneratedChatDataSource(messageCount: 3)).restore(),
     );
     for (final (item, form) in [
       (AttachItems.photo('p1', width: 400, height: 300), MediaForm.still),
@@ -247,7 +247,7 @@ void main() {
     final path = File('assets/static_stickers/sun.png').absolute.path;
     final bound = demo.chat(chat);
     await tester.runAsync(
-      () => bound.attach(GeneratedChatDataSource(messageCount: 3)),
+      () => bound.bind(GeneratedChatDataSource(messageCount: 3)).restore(),
     );
     for (final item in [
       // The files page and the file picker: a file the picker typed.
@@ -295,7 +295,7 @@ void main() {
       'its icon', (tester) async {
     final bound = demo.chat(chat);
     await tester.runAsync(
-      () => bound.attach(GeneratedChatDataSource(messageCount: 3)),
+      () => bound.bind(GeneratedChatDataSource(messageCount: 3)).restore(),
     );
     for (final (item, form) in [
       (
@@ -337,7 +337,7 @@ void main() {
       'restores it', (tester) async {
     final bound = demo.chat(chat);
     final source = GeneratedChatDataSource(messageCount: 3);
-    await tester.runAsync(() => bound.attach(source));
+    await tester.runAsync(() => bound.bind(source).restore());
     final messages = (await tester.runAsync(
       () => bound.sendPlannedInTurn(
         [
@@ -373,7 +373,7 @@ void main() {
       'first frame draws its preview, never a flat fill', (tester) async {
     final bound = demo.chat(chat);
     await tester.runAsync(
-      () => bound.attach(GeneratedChatDataSource(messageCount: 3)),
+      () => bound.bind(GeneratedChatDataSource(messageCount: 3)).restore(),
     );
     final messages = (await tester.runAsync(
       () => bound.sendPlannedInTurn(

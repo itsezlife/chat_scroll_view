@@ -6,7 +6,7 @@ import 'package:mpx/mpx.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
-/// The demo's transfer engine: one `Transfers` for the app, its entries in
+/// The app's transfer engine: one `Transfers` for the app, its entries in
 /// the bytes store keyed as the media stack keys them, the platform's
 /// system envelope worded in the app's language, and the uploads going to the
 /// transports it is given.
@@ -50,11 +50,11 @@ abstract final class AppTransfers {
   /// network).
   static const String devServerTransportId = 'devServer';
 
-  /// The engine's upload transports: [demo] alone, or, with a [devServer],
+  /// The engine's upload transports: [backend] alone, or, with a [devServer],
   /// tus to that server first (a job naming no transport takes the first)
-  /// over [client], with [demo] after it.
+  /// over [client], with [backend] after it.
   static List<UploadTransport> transportsFor({
-    required UploadTransport demo,
+    required UploadTransport backend,
     Uri? devServer,
     HttpBytesClient? client,
   }) => [
@@ -67,7 +67,7 @@ abstract final class AppTransfers {
         remoteRef: (upload, headers) =>
             RemoteRef(headers['x-file-id'] ?? upload.pathSegments.last),
       ),
-    demo,
+    backend,
   ];
 
   /// The envelope's notification. Its title, which also names the channel,

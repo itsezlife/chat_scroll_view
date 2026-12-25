@@ -21,6 +21,8 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/message_delivery_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -64,17 +66,17 @@ void main() {
     String body = '',
   }) async {
     bound = demo.chat(chat);
-    await tester.runAsync(() => bound.attach(source));
+    await tester.runAsync(() => bound.bind(source).restore());
     menu = MessageMenu(
       dataSource: source,
       clipboard: FakeRichClipboard(),
       actions: MessageMenuActions(
         onDelete: (_) {},
         onEdit: (_) {},
-        onCancelSending: (id, item) => bound.cancelItemAt(id, item.id),
-        onDeleteUnsent: (id) => bound.deleteAt(id),
+        onCancelSending: (id, item) => bound.binding.cancelItemAt(id, item.id),
+        onDeleteUnsent: (id) => bound.binding.deleteOutgoingAt(id),
       ),
-      isSending: bound.isSendingAt,
+      delivery: MessageDelivery$Outbox(bound.binding),
       mediaOf: mediaOf,
     );
     final message = bound

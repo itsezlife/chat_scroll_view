@@ -1,48 +1,25 @@
-import 'dart:async';
-import 'dart:ui' show Rect;
-
-import 'package:attach_model/attach_model.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/chat_outbox.dart' as outbox_ids show ChatId;
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
-import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatDataSource;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
-import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/feature/message/data/chat_message_preview.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/unsent_messages.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outbox_row_adapter.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_attachments.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_edit.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/outgoing_payload.dart';
-import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
-import 'package:content_model/content_model.dart';
-import 'package:flutter/foundation.dart'
-    show Listenable, ValueListenable, ValueNotifier;
-import 'package:l/l.dart';
-import 'package:listen/listen.dart' as listen;
-import 'package:mpx_core/mpx_core.dart';
-import 'package:mpx_library/mpx_library.dart'
-    show IntakeKind, LibraryAssetId, LibraryKeys;
-import 'package:mpx_transfer/mpx_transfer.dart';
+import 'package:content_model/content_model.dart' show SyncEngine;
 
-/// The demo host's outbox: one `ChatOutbox` for every chat of the app, over
+/// The app's outbox: one `ChatOutbox` for every chat of the account, over
 /// the transfer engine's publish jobs, its messages, edits and deletes sent
 /// through the account's server ([AccountMessages]).
 ///
 /// Made once, in the composition root, with the senders registered at once;
 /// each chat is bound through [chat]. Who numbers the rows is the server's to
-/// say ([AccountMessages.numbering]):
-///
-/// - The device ([OutboxNumbering.local]): the server numbers its messages on
-///   its own, and each chat keeps which local id shows which server message.
-///   So a message that failed to send stays where it is for good, later sends
-///   are confirmed below it, a retry brings it back at the end and a delete
-///   removes it; with [positions], a restart puts it back where it was. A
-///   chat opened after a restart gets its history back first: each message
-///   the server stores, at the local id it had. Only then are the outbox's
-///   own messages restored, the failed ones in the holes between.
-/// - The server ([OutboxNumbering.server]): the rows sit at its ids, and each
-///   chat's source loads its messages itself.
+/// say ([AccountMessages.numbering]).
 final class AppOutbox {
   /// An outbox making its jobs through [transfers], sending as [session]'s
   /// user through [messages]; the outgoing items' pictures are [media]'s (a
@@ -53,7 +30,8 @@ final class AppOutbox {
   /// [clock] dates the outgoing rows: each send is stamped with the
   /// server's clock as the answers of the server taught it, never before
   /// its chat's newest message, and a confirmed row takes the date the
-  /// server stored it at.
+  /// server stored it at. With [positions], a failed message is put back
+  /// where it was after a restart.
   AppOutbox({
     required OutboxTransfers transfers,
     required AccountSession session,
@@ -69,44 +47,44 @@ final class AppOutbox {
     outbox = ChatOutbox<OutgoingPayload>(
       transfers: transfers,
       codec: const OutgoingPayloadCodec$Json(),
-      itemOf: _itemOf,
-      idStrategyOf: (chatId) => _chatOf(chatId)._ids,
+      itemOf: _attachments.sendItemOf,
+      idStrategyOf: (chatId) => _chatOf(chatId).binding.idStrategy,
       rowOf: (message, payload) =>
-          _chatOf(message.chatId)._rowOf(message, payload),
-      capabilitiesOf: (chatId) => _$chats[chatId]?._capabilities,
-      feedbackOf: (chatId) => _chatOf(chatId)._feedback,
-      onSent: (sent) => _chatOf(sent.chatId)._onSent(sent),
+          _chatOf(message.chatId).binding.rowOf(message, payload),
+      undecodableRowOf: (message) =>
+          _chatOf(message.chatId).binding.undecodableRowOf(message),
+      // The engine may tell of a chat this run has not opened: nothing of it
+      // shows, and no screen hears.
+      capabilitiesOf: (chatId) => _bindingOf(chatId)?.capabilities,
+      feedbackOf: (chatId) =>
+          _bindingOf(chatId)?.feedback ?? CapabilityFeedback.none,
+      onSent: (sent) => _bindingOf(sent.chatId)?.onSent(sent),
       onCancelled: (cancelled) =>
-          _chatOf(cancelled.message.chatId)._onCancelled(cancelled),
+          _bindingOf(cancelled.message.chatId)?.onCancelled(cancelled),
       onItemDropped: (dropped) =>
-          _chatOf(dropped.message.chatId)._onItemDropped(dropped),
+          _bindingOf(dropped.message.chatId)?.onItemDropped(dropped),
       onStoredAfterCancel: (stored) =>
-          _chatOf(stored.message.chatId)._onStoredAfterCancel(stored),
+          _bindingOf(stored.message.chatId)?.onStoredAfterCancel(stored),
       onStatusChanged: (message) {
-        _noteStatus(message);
-        _chatOf(message.chatId)._onStatusChanged(message);
+        unsent.note(message);
+        _bindingOf(message.chatId)?.onStatusChanged(message);
       },
       localKeyOf: OutgoingMedia.localKeyOf,
-      undecodableRowOf: (message) =>
-          _chatOf(message.chatId)._undecodableRow(message),
       appearance: appearance,
       positions: positions,
-    )..registerSender(_DatedSender(this, messages.sender));
+    )..registerSender(_DatedSender(messages.sender, this.clock, _attachments));
     edits = outbox.edits<MessageEdit>(
       codec: const MessageEditCodec(),
-      // The demo edits a sent message alone (an unsent one is not
+      // The app edits a sent message alone (an unsent one is not
       // editable), so no edit is ever folded into a send.
       fold: (payload, edit) =>
           throw StateError('An unsent message is not edited: $edit'),
-      onSettled: (settlement) => chat(
-        ChatId.ofOutbox(settlement.pending.chatId),
-      )._onEditSettled(settlement),
+      onSettled: (settlement) =>
+          _bindingOf(settlement.pending.chatId)?.onEditSettled(settlement),
     )..registerSender(messages.edits);
     actions = outbox.actions(
       onSettled: (settlement) {
-        chat(
-          ChatId.ofOutbox(settlement.pending.chatId),
-        )._onActionSettled(settlement);
+        _bindingOf(settlement.pending.chatId)?.onActionSettled(settlement);
         for (final listener in [..._$settledListeners]) {
           listener(settlement);
         }
@@ -124,6 +102,28 @@ final class AppOutbox {
   /// can be reached; a refusal is dropped silently.
   late final ChatActions actions;
 
+  /// The outbox itself: statuses, lookups, cancel, retry and delete.
+  late final ChatOutbox<OutgoingPayload> outbox;
+
+  /// The messages of every chat on their way or failed, for the chat list and
+  /// the user's presence.
+  final UnsentMessages unsent = UnsentMessages();
+
+  /// The outgoing items' keys and where their pictures come from.
+  final OutgoingMedia media;
+
+  /// The account's server, as the outbox sends to it.
+  final AccountMessages _messages;
+  final AccountSession _session;
+
+  /// The clock the outgoing rows are dated by; see [AppOutbox.new].
+  final OutgoingClock clock;
+
+  late final OutgoingAttachments _attachments = OutgoingAttachments(media);
+
+  final Map<ChatId, OutboxChat> _$chats = {};
+  bool _$disposed = false;
+
   final List<void Function(ActionSettlement settlement)> _$settledListeners =
       [];
 
@@ -138,1741 +138,113 @@ final class AppOutbox {
     void Function(ActionSettlement settlement) listener,
   ) => _$settledListeners.remove(listener);
 
-  /// The account's server, as the outbox sends to it.
-  final AccountMessages _messages;
-
-  /// The clock the outgoing rows are dated by; see [AppOutbox.new].
-  final OutgoingClock clock;
-
-  /// The outgoing items' keys and where their pictures come from.
-  final OutgoingMedia media;
-
-  final AccountSession _session;
-
-  /// Who every message of the outbox is from: the account's user.
-  UserId? get senderId => _session.user?.id;
-
-  /// The name the user's messages go out under; empty before the user is
-  /// known.
-  String get sender => _session.user?.name ?? '';
-
-  /// The outbox itself: statuses, lookups, cancel, retry and delete.
-  late final ChatOutbox<OutgoingPayload> outbox;
-
-  final Map<ChatId, OutboxChat> _$chats = {};
-
-  bool _$disposed = false;
-
-  /// The binding of [chatId], made on first use and kept for the app's run.
-  OutboxChat chat(ChatId chatId) =>
-      _$chats.putIfAbsent(chatId, () => OutboxChat._(this, chatId));
-
-  // The binding of the chat the outbox names [chatId].
-  OutboxChat _chatOf(outbox_ids.ChatId chatId) => chat(ChatId.ofOutbox(chatId));
-
-  // An item is uploaded from its prepared file ([prepared], the send's), or
-  // prepared in its publish job from its source ([sources]), under a key
-  // the chat can name ([OutgoingMedia]; [minted], the one the send's
-  // payload names, else a new one). One the host could not prepare (no
-  // work folder, as on the web) has no file the engine can read: the demo
-  // sends it by its key alone, as content the server holds.
-  OutgoingSendItem _itemOf(
-    AttachItem item,
-    SendForm form, {
-    Map<AttachItemId, PreparedMedia> prepared = const {},
-    Map<AttachItemId, PublishSource> sources = const {},
-    Map<AttachItemId, MediaKey> minted = const {},
-  }) {
-    final mediaKey = minted[item.id] ?? media.mint();
-    final source = switch (prepared[item.id]) {
-      final prepared? => PublishSource.prepared(prepared),
-      null => sources[item.id] ?? const PublishSource.remote(),
-    };
-    return OutgoingSendItem(
-      localKey: OutgoingMedia.localKeyOf(mediaKey),
-      mediaKey: mediaKey,
-      source: source,
-      fingerprint: switch (source) {
-        PublishSource$Prepare() => _fingerprintOf(item),
-        PublishSource$Prepared() || PublishSource$Remote() => null,
-      },
-      fileName: item.facts.name,
-    );
-  }
-
-  // What the reuse table knows a library item's upload by: the library's
-  // asset id and the asset's modification date. Without it the engine keys
-  // the item by its file's path, size and time, and a library original is
-  // read through a fresh copy on every lease (and a library key names no
-  // file at all), so a second send of the same item never found the first
-  // upload. Both values hold across picks and restarts; an edit in the
-  // library moves the date, so changed content uploads again.
-  //
-  // Only for an item its publish job prepares: the engine adds the
-  // preparation intent to the key, so a photo sent in high quality is not
-  // taken for one sent compressed. A file prepared before the send carries
-  // no intent, and keeps the file's own key.
-  //
-  // None for an item with a timer (it must not be found by a later send)
-  // or an edited one (its output is not the asset), nor for an asset
-  // whose date the library does not tell: nothing would see its content
-  // change. The value names an asset id, never user content, and no event
-  // carries it.
-  static String? _fingerprintOf(AttachItem item) => switch (item) {
-    AttachItem(timer: _?) || AttachItem(isEdited: true) => null,
-    AttachItem(
-      source: AttachSource$Library(:final assetId),
-      facts: AttachFacts(modified: final modified?),
-    ) =>
-      'library:${modified.toUtc().microsecondsSinceEpoch}:$assetId',
-    _ => null,
-  };
-
-  // [items], each without a small preview given the one [media] made from
-  // its thumbnail since, if any: the message keeps it from here on, in its
-  // journaled payload and in the server's copy.
-  List<OutgoingMediaItem> _withKeptPreviews(List<OutgoingMediaItem> items) => [
-    for (final item in items)
-      switch ((item.preview, media.keptPreviewOf(item.mediaKey))) {
-        (null, final kept?) => item.withPreview(kept),
-        _ => item,
-      },
-  ];
-
-  // --- Chat list marks -------------------------------------------------------
-
-  /// The statuses of the messages on their way or failed, by chat, as the
-  /// outbox last reported them; sent and cancelled ones leave.
-  final Map<ChatId, Map<ClientMessageId, OutgoingStatus>> _$unsent = {};
-  final ValueNotifier<int> _$unsentRevision = ValueNotifier(0);
-
-  /// The messages on their way or failed, by chat, as last reported.
-  final Map<ChatId, Map<ClientMessageId, OutgoingMessage>> _$unsentMessages =
-      {};
-
-  /// Whether the last message of a chat to leave [_$unsent] was sent (not
-  /// cancelled).
-  final Map<ChatId, bool> _$lastLeftSent = {};
-
-  void _noteStatus(OutgoingMessage message) {
-    final chatId = ChatId.ofOutbox(message.chatId);
-    final chat = _$unsent.putIfAbsent(chatId, () => {});
-    final messages = _$unsentMessages.putIfAbsent(chatId, () => {});
-    switch (message.status) {
-      case OutgoingStatus$Sent() || OutgoingStatus$Cancelled():
-        messages.remove(message.clientMessageId);
-        if (chat.remove(message.clientMessageId) == null) return;
-        _$lastLeftSent[chatId] = switch (message.status) {
-          OutgoingStatus$Sent() => true,
-          _ => false,
-        };
-      case final status:
-        chat[message.clientMessageId] = status;
-        messages[message.clientMessageId] = message;
-    }
-    if (!_$disposed) _$unsentRevision.value++;
-  }
-
-  /// The newest message of each chat still on its way or failed, as the
-  /// chat list shows it in the chat's top message's place (by chat id).
-  Map<ChatId, ChatTopMessage> get unsentTops => {
-    for (final MapEntry(key: chat, value: messages) in _$unsentMessages.entries)
-      if (messages.values.toList() case final list when list.isNotEmpty)
-        chat: ?_topOf(list.reduce((a, b) => a.position >= b.position ? a : b)),
-  };
-
-  /// Whether the last message of [chatId] that stopped being unsent was
-  /// sent; false when it was cancelled (or none was).
-  bool lastUnsentWasSent(ChatId chatId) => _$lastLeftSent[chatId] ?? false;
-
-  // [message] as a chat list row's top message: its words and media through
-  // the demo's one preview, dated when it was sent.
-  ChatTopMessage? _topOf(OutgoingMessage message) {
-    final OutgoingPayload payload;
-    try {
-      payload = const OutgoingPayloadCodec$Json().decode(message.payload);
-    } on FormatException {
-      return null;
-    }
-    return ChatTopMessage(
-      id: message.position,
-      sender: payload.sender,
-      date: payload.sentAt ?? DateTime.now(),
-      preview: ChatMessagePreview.ofOutgoing(payload),
-      outgoing: true,
-    );
-  }
-
-  /// What the chat list marks [chatId]'s own top message with while the
-  /// outbox holds a message of it that is not sent: failed when one
-  /// failed, else on its way; null when none is held. Known from each
-  /// message's first status change this run.
-  OutgoingStatus? unsentStatusOf(ChatId chatId) {
-    final statuses = _$unsent[chatId]?.values ?? const [];
-    return statuses.whereType<OutgoingStatus$Failed>().firstOrNull ??
-        statuses.firstOrNull;
-  }
-
-  /// Notifies when [unsentStatusOf] may answer otherwise.
-  Listenable get unsentChanges => _$unsentRevision;
-
-  /// The send action of each chat whose message's media is being prepared
-  /// or uploaded now, by the kind of its first item (a photo, a video, a
-  /// file, an audio file): what the chat's members are told while it goes
-  /// up. Changes with [unsentChanges].
-  Map<CachedChatId, SendActionKind> get uploadingKinds => {
-    for (final MapEntry(key: chat, value: messages) in _$unsentMessages.entries)
-      if (messages.values
-              .where(
-                (message) => switch (message.status) {
-                  OutgoingStatus$Preparing() ||
-                  OutgoingStatus$Uploading() => message.items.isNotEmpty,
-                  _ => false,
-                },
-              )
-              .firstOrNull
-          case final message?)
-        chat: _uploadKindOf(message),
-  };
-
-  // The send action of [message]'s first item; a file by its name's end.
-  static SendActionKind _uploadKindOf(OutgoingMessage message) {
-    final OutgoingMediaItem? item;
-    try {
-      item = const OutgoingPayloadCodec$Json()
-          .decode(message.payload)
-          .items
-          .firstOrNull;
-    } on FormatException {
-      return SendActionKind.uploadingFile;
-    }
-    return switch (item?.kind) {
-      MediaItemKind.photo => SendActionKind.uploadingPhoto,
-      MediaItemKind.video ||
-      MediaItemKind.animation => SendActionKind.uploadingVideo,
-      _ when _audio.hasMatch(item?.fileName ?? '') =>
-        SendActionKind.uploadingAudio,
-      _ => SendActionKind.uploadingFile,
-    };
-  }
-
-  static final RegExp _audio = RegExp(
-    r'\.(mp3|m4a|aac|ogg|oga|opus|wav|flac)$',
-    caseSensitive: false,
+  /// The outbox's side of [chatId], made on first use and kept for the app's
+  /// run.
+  OutboxChat chat(ChatId chatId) => _$chats.putIfAbsent(
+    chatId,
+    () => OutboxChat(
+      chatId: chatId,
+      makeBinding: (source, delivery) => _bind(chatId, source, delivery),
+      messages: _messages,
+      session: _session,
+      actions: actions,
+      attachments: _attachments,
+      ownReceipts: () => _ownReceipts,
+    ),
   );
 
-  /// The account sync the demo chats follow, once [followSync] set it.
-  SyncEngine? _$sync;
-  OutgoingReceipts? _$receipts;
+  // The chat the outbox names [chatId].
+  OutboxChat _chatOf(outbox_ids.ChatId chatId) => chat(ChatId.ofOutbox(chatId));
 
-  /// Account sync drives the chats from here on: a demo chat bound after
-  /// this call follows [engine]'s committed changes of it (new messages,
-  /// deletes, reads elsewhere, a history too long) instead of the server's
-  /// deliveries, and every chat's marks, the backend's included, read
-  /// [receipts]' read point. Called once, before the first chat is bound.
-  void followSync(SyncEngine engine, OutgoingReceipts receipts) {
-    _$sync = engine;
-    _$receipts = receipts;
-  }
+  OutboxBinding? _bindingOf(outbox_ids.ChatId chatId) =>
+      _$chats[ChatId.ofOutbox(chatId)]?.bindingOrNull;
 
-  /// Stops the outbox, and frees the chats' message sources;
-  /// the jobs run on in the engine.
+  OutboxBinding _bind(
+    ChatId chatId,
+    ChatDataSource source,
+    DeliveryChat delivery,
+  ) => OutboxChatBinding(
+    chatId: chatId,
+    source: source,
+    outbox: outbox,
+    edits: edits,
+    actions: actions,
+    receipts: _$synced?.receipts ?? _ownReceipts!,
+    clock: clock,
+    rows: OutboxRowAdapter$UserChatMessage(session: _session, media: media),
+    numbering: _messages.numbering,
+    sync: _$synced?.engine,
+    delivery: delivery,
+  );
+
+  /// The account sync the chats follow, once [followSync] set it.
+  ({SyncEngine engine, OutgoingReceipts receipts})? _$synced;
+
+  /// The read points of the chats while no account sync tells them.
+  OutgoingReceipts? get _ownReceipts => switch (_$synced) {
+    null => _$ownReceipts ??= OutgoingReceipts(outbox),
+    _ => null,
+  };
+  OutgoingReceipts? _$ownReceipts;
+
+  /// Account sync drives the chats from here on: a chat bound after this
+  /// call follows [engine]'s committed changes of it (new messages, deletes,
+  /// reads elsewhere, a history too long) instead of the server's
+  /// deliveries, and its marks read [receipts]' read point. Called once,
+  /// before the first chat is bound.
+  void followSync(SyncEngine engine, OutgoingReceipts receipts) =>
+      _$synced = (engine: engine, receipts: receipts);
+
+  /// Stops the outbox, then frees the chats' message sources; the jobs run
+  /// on in the engine.
   Future<void> dispose() async {
     if (_$disposed) return;
     _$disposed = true;
-    for (final chat in _$chats.values) {
-      chat._dispose();
+    final chats = [..._$chats.values];
+    for (final chat in chats) {
+      chat.dispose();
     }
     await actions.dispose();
     await edits.dispose();
     await outbox.dispose();
-    _$unsentRevision.dispose();
+    _$ownReceipts?.dispose();
+    for (final chat in chats) {
+      chat.freeSource();
+    }
+    unsent.dispose();
   }
 }
 
-/// One chat of the [AppOutbox]: its message source, which the outbox's
-/// rows live in, and the server's messages delivered into it.
-///
-/// [attach] hands it the chat's source once, on the chat's first open; the
-/// binding keeps the source from then on, for the app's run, so the
-/// outbox's rows and the sent messages are there when the chat opens again
-/// and a send still in flight has its rows to move while the chat is
-/// closed. Each open passes the screen's capabilities and denial feedback
-/// ([attach]); [detach] takes them away when the screen goes.
-final class OutboxChat {
-  OutboxChat._(this._owner, this.chatId);
-
-  final AppOutbox _owner;
-
-  /// The chat.
-  final ChatId chatId;
-
-  ChatDataSource? _$source;
-  StreamSubscription<OutboxStoredMessage>? _$deliveries;
-
-  /// The chat on the server, from the first [attach]; null where the server
-  /// has nothing more to say of it.
-  OpenChatRemote? _$remote;
-
-  /// Stops following account sync, for a chat that follows it.
-  void Function()? _$stopSync;
-
-  /// The newest read mark this device put for the chat (a server id), so a
-  /// read update at or below it is this device's own coming back.
-  int _$ownReadMark = -1;
-
-  final ValueNotifier<int> _$readElsewhere = ValueNotifier(0);
-  final ValueNotifier<int> _$historyStale = ValueNotifier(0);
-
-  /// Notifies when the chat was read further on another device: the unread
-  /// boundary clears. Never for this device's own read marks.
-  Listenable get readElsewhere => _$readElsewhere;
-
-  /// Notifies when account sync could not list what changed in the chat
-  /// (its history too long): the messages the server stores are placed
-  /// again from it, and the screen puts the unread boundary back at the
-  /// read mark.
-  Listenable get historyStale => _$historyStale;
-  listen.ValueListenable<ChatCapabilities>? _capabilities;
-  CapabilityDenialText? _denialText;
-  CapabilityDeniedHandler? _onDenied;
-  void Function(DeliveryGlyph delivery)? _announce;
-  bool Function()? _atBottom;
-  void Function()? _onEditRejected;
-
-  /// Whether the list showed its newest message as each outgoing message
-  /// was sent, for its row's appearance: the row may be built only once
-  /// the list has scrolled to it.
-  final Map<String, bool> _$atBottomAtSend = {};
-  Future<SourceBytes?> Function(MediaItemId item)? _askForSource;
-
-  /// The status of each outgoing message, as the outbox last reported it:
-  /// the bubbles read it on every build, and the outbox's own lookup
-  /// reports an echo match each time.
-  final Map<String, OutgoingStatus> _$statuses = {};
-
-  /// Ticks on each status change, for [deliveryChanges].
-  final ValueNotifier<int> _$statusRevision = ValueNotifier(0);
-  Listenable? _$deliveryChanges;
-
-  /// The messages a retry is under way for: it may wait on the user for a
-  /// lost source's file, and a second retry of one meanwhile is dropped.
-  final Set<String> _$retrying = {};
-
-  /// Which client message id each sent row had, by its local id: "logs of
-  /// this message" follows a sent message by it.
-  final Map<int, ClientMessageId> _$sentClientIds = {};
-
-  /// The local id showing each server message this run placed (sent or
-  /// delivered), by its server id, and the reverse. The history the source
-  /// held at [attach] is numbered as the server numbers it, so a row absent
-  /// here has its local id as its server id.
-  final Map<int, int> _$localIds = {};
-  final Map<int, int> _$serverIds = {};
-
-  void _mapIds({
-    required int serverId,
-    required int localId,
-    bool persist = true,
-  }) {
-    _$localIds[serverId] = localId;
-    _$serverIds[localId] = serverId;
-    if (persist) _persistIds();
-  }
-
-  // Each write waits for the one before it, so the store ends with the
-  // latest map whatever order the platform would finish them in.
-  Future<void> _$idsWritten = Future.value();
-
-  void _persistIds() {
-    final store = _local?.ids;
-    if (store == null) return;
-    final ids = Map<int, int>.of(_$localIds);
-    // A failed write loses this map for the next run only (its messages
-    // then come back at the end); the next change writes it whole again.
-    _$idsWritten = _$idsWritten
-        .then((_) => store.write(chatId, ids))
-        .onError<Object>(
-          (error, stack) => l.w('The local ids were not kept: $error', stack),
-        );
-  }
-
-  /// The chat's history put back after a restart, once per binding: the
-  /// stored messages it found no local id for.
-  Future<List<OutboxStoredMessage>>? _$history;
-
-  /// The server id of the message at local id [id].
-  int serverIdOf(int id) => _$serverIds[id] ?? id;
-
-  /// The local id a read mark at the server's [serverId] names: the row of
-  /// that message, else the newest row of a stored message before it, else
-  /// [serverId] itself (the shipped history sits at the server's ids).
-  int rowOfReadMark(int serverId) {
-    if (_$localIds[serverId] case final row?) return row;
-    int? row;
-    for (final MapEntry(key: server, value: local) in _$localIds.entries) {
-      if (server <= serverId && (row == null || local > row)) row = local;
-    }
-    return row ?? serverId;
-  }
-
-  /// The chat's id strategy, made for the outbox on the chat's first send
-  /// (the source is attached by then), by who numbers the rows.
-  OutgoingIdStrategy get _ids => switch (_owner._messages.numbering) {
-    OutboxNumbering$Local() => _demoIds,
-    OutboxNumbering$Server() => _serverRowIds,
-  };
-
-  /// Where the server's messages and the id map are read, for rows the
-  /// device numbers; null when they sit at the server's ids, and the source
-  /// loads its messages.
-  OutboxNumbering$Local? get _local => switch (_owner._messages.numbering) {
-    final OutboxNumbering$Local local => local,
-    OutboxNumbering$Server() => null,
-  };
-
-  /// The demo's own ids, which its server's messages are mapped to.
-  late final LocalIds _demoIds = LocalIds(
-    chatId: chatId,
-    tail: OutgoingTailTarget.of(_source),
-  );
-
-  late final SequentialServerIds _serverRowIds = SequentialServerIds(
-    chatId: chatId,
-    tail: OutgoingTailTarget.of(_source),
-  );
-
-  /// The outgoing rows, by the row objects the outbox built: a moved row
-  /// keeps its object, so its identity follows it.
-  final Expando<ClientMessageId> _$identities = Expando('clientMessageId');
-
-  ChatOutbox<OutgoingPayload> get _outbox => _owner.outbox;
-
-  /// The chat's denial feedback: its screen's while one is up, silent
-  /// otherwise.
-  late final CapabilityFeedback _feedback = CapabilityFeedback(
-    denialText: (action, reason) => _denialText?.call(action, reason),
-    onDenied: (action, reason) => _onDenied?.call(action, reason),
-  );
-
-  /// The chat's message source, once attached.
-  ChatDataSource? get source => _$source;
-
-  ChatDataSource get _source =>
-      _$source ??
-      (throw StateError('Chat $chatId has no message source attached.'));
-
-  /// Whether [source] is the one this binding holds (and frees).
-  bool holds(ChatDataSource source) => identical(source, _$source);
-
-  /// Binds the chat to [source] on its first open (a later open passes the
-  /// same one, from [source]), reads back the messages an earlier run left
-  /// sending ([ChatOutbox.pendingFor]) and takes the screen's
-  /// [capabilities], [denialText] and [onDenied]. [announce] speaks a
-  /// send's start and end to assistive technology; [askForSource] asks the
-  /// user for the file of an item whose upload source was lost, for a
-  /// retry; [atBottom] reads whether the chat list shows its newest message
-  /// (for a fresh row's appearance, as it was at the send). [delivery] is
-  /// the kind of chat the marks of the user's messages follow
-  /// ([deliveryOf]).
-  ///
-  /// The server's counter starts after the history the source holds, and
-  /// that history counts as read by the chat's peers. On the first open
-  /// the messages the server already stores (an earlier run's) go into
-  /// [source] first, each at the local id it had, before the outbox puts
-  /// its own messages back: a sent message stays sent where it was, and a
-  /// failed one comes back in its hole between them.
-  Future<void> attach(
-    ChatDataSource source, {
-    listen.ValueListenable<ChatCapabilities>? capabilities,
-    CapabilityDenialText? denialText,
-    CapabilityDeniedHandler? onDenied,
-    void Function(DeliveryGlyph delivery)? announce,
-    Future<SourceBytes?> Function(MediaItemId item)? askForSource,
-    bool Function()? atBottom,
-    DeliveryChat delivery = DeliveryChat.group,
-    void Function()? onEditRejected,
-  }) async {
-    _onEditRejected = onEditRejected;
-    if (_$source case final held? when !identical(held, source)) {
-      throw StateError('Chat $chatId is bound to another message source.');
-    }
-    _$delivery = delivery;
-    _capabilities = capabilities;
-    _denialText = denialText;
-    _onDenied = onDenied;
-    _announce = announce;
-    _askForSource = askForSource;
-    _atBottom = atBottom;
-    if (_$source == null) {
-      _$source = source;
-      // The echo of a message still on its way is the outbox's to place: the
-      // history leaves a row the outbox holds (its identity) to it.
-      source.identityOf = (message) => _$identities[message];
-      // A row under a pending edit shows what the server does not hold: the
-      // message cache keeps the server's version until it applies it.
-      if (source case final CachedChatHistory cached) {
-        cached.showsUnconfirmed = (message) =>
-            _owner.edits.isPending(chatId, _targetOf(message.id));
-      }
-      final remote = _$remote = _owner._messages.openChat(chatId, source);
-      // The others' read point comes from account sync's receipts where it
-      // runs, else from the open chat.
-      if ((_owner._$sync, _owner._$receipts) case (
-        final engine?,
-        final receipts?,
-      )) {
-        _$stopSync = engine.followChat(chatId, _onSync);
-        _$deliveryChanges = Listenable.merge([
-          _$statusRevision,
-          receipts.readPointOf(chatId),
-        ]);
-      } else if (remote != null) {
-        _$deliveries = remote.deliveries.listen(_onDelivery);
-        _$deliveryChanges = Listenable.merge([
-          _$statusRevision,
-          remote.readPoint,
-        ]);
-      }
-    }
-    final unplaced = switch (_local) {
-      final local? => await (_$history ??= _restoreHistory(local, source)),
-      null => const <OutboxStoredMessage>[],
-    };
-    for (final message in await _outbox.pendingFor(chatId)) {
-      _$statuses.putIfAbsent(message.clientMessageId, () => message.status);
-    }
-    unplaced.forEach(_placeStored);
-    await _restoreEdits();
-  }
-
-  // The messages the server stores, each back at the local id it had,
-  // inserted as one batch that pulls no reader down. Answers the ones that
-  // have none (the app went between the server's answer and the row's
-  // confirm), which go in once the outbox's own messages are back.
-  Future<List<OutboxStoredMessage>> _restoreHistory(
-    OutboxNumbering$Local local,
-    ChatDataSource source,
-  ) async {
-    final history = await _messagesOf(local.history.messagesOf(_outboxId));
-    if (history.isEmpty) return const [];
-    final stored = await local.ids?.read(_outboxId) ?? const {};
-    final rows = <IChatMessage>[];
-    final unplaced = <OutboxStoredMessage>[];
-    for (final message in history) {
-      // A message this run placed already (a delivery while the read was
-      // out) keeps its row.
-      if (_$localIds.containsKey(message.serverId)) continue;
-      final localId = stored[message.serverId];
-      if (localId == null || source.getMessage(localId) != null) {
-        unplaced.add(message);
-        continue;
-      }
-      _mapIds(serverId: message.serverId, localId: localId, persist: false);
-      if (message.clientMessageId case final clientMessageId?) {
-        _$sentClientIds[localId] = clientMessageId;
-      }
-      rows.add(_rowAt(localId, message.message));
-    }
-    source.insertMessages(rows, reason: 'history', followSelf: false);
-    return unplaced;
-  }
-
-  // The server's messages of one [read]; a read that fails brings none.
-  static Future<List<OutboxStoredMessage>> _messagesOf(
-    Future<List<OutboxStoredMessage>> read,
-  ) => read.onError<Object>((error, stack) {
-    l.w('The server history was not read: $error', stack);
-    return const [];
-  });
-
-  outbox_ids.ChatId get _outboxId => chatId;
-
-  // [message], a row at its server id, at the local id [id].
-  static IChatMessage _rowAt(int id, IChatMessage message) => switch (message) {
-    UserChatMessage() => UserChatMessage.preParsed(
-      id: id,
-      sender: message.sender,
-      senderId: message.senderId,
-      createdAt: message.createdAt,
-      updatedAt: message.updatedAt,
-      body: message.body,
-      isProtected: message.isProtected,
-      media: message.media,
-      payload: message.payload,
-    ),
-    _ => throw ArgumentError.value(message, 'message', 'Not a user message'),
-  };
-
-  // A stored message the chat has no row for: the user's own one settles
-  // the outbox's message (its restored row leaves) and takes the next id,
-  // as a delivery would.
-  void _placeStored(OutboxStoredMessage message) {
-    // Placed by an earlier open.
-    if (_$localIds.containsKey(message.serverId)) return;
-    if (message.clientMessageId case final id?) {
-      _outbox.settleFromHistory(chatId, id, serverId: message.serverId);
-      final row = _place(message);
-      _$sentClientIds[row.id] = id;
-    } else {
-      _place(message);
-    }
-  }
-
-  // [message] at the id the host numbers it: above the rows still sending,
-  // below every other.
-  IChatMessage _place(OutboxStoredMessage message) {
-    final strategy = _demoIds;
-    final row = _rowAt(strategy.nextIncomingId, message.message);
-    _mapIds(serverId: message.serverId, localId: row.id);
-    if (!strategy.incoming([row])) {
-      _source.insertMessage(row, reason: 'server', followSelf: false);
-    }
-    return row;
-  }
-
-  /// The screen went: the outbox no longer reads its capabilities or shows
-  /// its denials. The source and its rows stay.
-  void detach() {
-    _capabilities = null;
-    _denialText = null;
-    _onDenied = null;
-    _announce = null;
-    _askForSource = null;
-    _atBottom = null;
-    _onEditRejected = null;
-  }
-
-  /// Whether a send of the chat is in flight; see [ChatOutbox.sendInFlight].
-  ValueListenable<bool> get sendInFlight => _outbox.sendInFlight(chatId);
-
-  /// Sends [body] (its [extras] beside it) as a text message; null when the
-  /// chat's capabilities refuse it.
-  OutgoingMessage? sendText(
-    String body, {
-    Map<String, Object?> extras = const {},
-  }) => _accepted(
-    _outbox.sendText(
-      chatId,
-      RichText.plain(body),
-      payload: _payloadOf(body, extras),
-    ),
-  );
-
-  /// Sends each of [sends], a send plan's, with the body the demo shows for
-  /// it ([bodies], one per send), the items' [prepared] files, the
-  /// [sources] each item not prepared yet is prepared from in its publish
-  /// job (`PublishSource.prepare`; the message's row and its local
-  /// preview show meanwhile) and send [origins] (the picker's, by planned
-  /// send), all of them now. Answers each message, or null for one the
-  /// chat's capabilities refused. [sendPlannedInTurn] is the pick's own
-  /// pace.
-  List<OutgoingMessage?> sendPlanned(
-    List<PlannedSend> sends, {
-    required List<String> bodies,
-    Map<AttachItemId, PreparedMedia> prepared = const {},
-    Map<AttachItemId, PublishSource> sources = const {},
-    List<List<Rect?>>? origins,
-  }) {
-    _checkBodies(sends, bodies);
-    return [
-      for (final (index, send) in sends.indexed)
-        _commit(
-          _stage(send, prepared),
-          bodies[index],
-          origins?[index],
-          prepared,
-          sources,
-        ),
-    ];
-  }
-
-  /// [sendPlanned] at the platform's pace for a pick split into several
-  /// messages (the outbox's `appearance.batchPace`): each message goes in
-  /// once its items' previews are read ([OutgoingMedia.readPreview]),
-  /// one after another, or all together once every one's are. The gap
-  /// between the rows is that read, so each row appears with its pictures
-  /// and slides in on its own.
-  ///
-  /// Answers each message as [sendPlanned] does, once the last one is in;
-  /// [onAccepted] hears of each accepted one as it goes in. A message
-  /// whose turn comes after the outbox is disposed is not sent (null).
-  Future<List<OutgoingMessage?>> sendPlannedInTurn(
-    List<PlannedSend> sends, {
-    required List<String> bodies,
-    Map<AttachItemId, PreparedMedia> prepared = const {},
-    Map<AttachItemId, PublishSource> sources = const {},
-    List<List<Rect?>>? origins,
-    void Function(OutgoingMessage message)? onAccepted,
-  }) async {
-    _checkBodies(sends, bodies);
-    final staged = <int, _StagedSend>{};
-    final messages = List<OutgoingMessage?>.filled(sends.length, null);
-    await _outbox.appearance.batchPace.run(
-      [for (var index = 0; index < sends.length; index++) index],
-      ready: (index) {
-        final stage = staged[index] = _stage(sends[index], prepared);
-        return _previewsOf(stage);
-      },
-      send: (index) {
-        if (_owner._$disposed) return;
-        final message = messages[index] = _commit(
-          staged.remove(index)!,
-          bodies[index],
-          origins?[index],
-          prepared,
-          sources,
-        );
-        if (message != null) onAccepted?.call(message);
-      },
-    );
-    return messages;
-  }
-
-  /// The longest a message of a pick waits for its previews: past it the
-  /// row goes in with what was read, its cells fetching the rest. A guard
-  /// for a thumbnail the platform fetches on demand (an asset held in the
-  /// cloud), which would hold this message and every one after it; not
-  /// the gap between the rows, which is the reads themselves.
-  static const Duration previewWait = Duration(seconds: 1);
-
-  Future<void> _previewsOf(_StagedSend stage) => Future.wait([
-    for (final item in stage.items)
-      if (item.mediaDescriptor case final descriptor?)
-        _owner.media.readPreview(descriptor),
-  ]).timeout(previewWait, onTimeout: () => const []);
-
-  static void _checkBodies(List<PlannedSend> sends, List<String> bodies) {
-    if (bodies.length != sends.length) {
-      throw ArgumentError.value(bodies.length, 'bodies', 'One per send.');
-    }
-  }
-
-  // [send]'s items as the demo knows them: a key minted for each, and its
-  // source told to the media registry, ready to be read or sent.
-  _StagedSend _stage(
-    PlannedSend send,
-    Map<AttachItemId, PreparedMedia> prepared,
-  ) {
-    final (attachItems, form) = switch (send) {
-      PlannedSend$Single(:final item, :final form) => ([item], form),
-      PlannedSend$Group(:final items, :final form) => (items, form),
-      PlannedSend$Text() => (const <AttachItem>[], SendForm.media),
-    };
-    final media = _owner.media;
-    final minted = {for (final item in attachItems) item.id: media.mint()};
-    final items = [
-      for (final item in attachItems)
-        _factsOf(item, form, minted[item.id]!, prepared[item.id]),
-    ];
-    for (final (index, item) in items.indexed) {
-      if (item.source case final source?) {
-        media.know(
-          item.mediaKey,
-          source,
-          thumbnail: prepared[attachItems[index].id]?.thumbnail,
-          descriptor: item.mediaDescriptor,
-        );
-      }
-    }
-    return (send: send, minted: minted, items: items);
-  }
-
-  OutgoingMessage? _commit(
-    _StagedSend stage,
-    String body,
-    List<Rect?>? origins,
-    Map<AttachItemId, PreparedMedia> prepared,
-    Map<AttachItemId, PublishSource> sources,
-  ) {
-    final (:send, :minted, :items) = stage;
-    final message = _outbox.send(
-      chatId,
-      send,
-      payload: _payloadOf(
-        body,
-        const {},
-        items: _owner._withKeptPreviews(items),
-      ),
-      origins: origins,
-      itemOf: (item, form) => _owner._itemOf(
-        item,
-        form,
-        prepared: prepared,
-        sources: sources,
-        minted: minted,
-      ),
-    );
-    _accepted(message);
-    // The server shows the chat's peers that media is on its way.
-    if (message != null && message.items.isNotEmpty) {
-      _$remote?.sendStarted(message.clientMessageId);
-    }
-    return message;
-  }
-
-  // A send the outbox accepted starts: it reads sending, and says so.
-  OutgoingMessage? _accepted(OutgoingMessage? message) {
-    if (message == null) return null;
-    if (_atBottom case final atBottom?) {
-      _$atBottomAtSend[message.clientMessageId] = atBottom();
-    }
-    _$statuses[message.clientMessageId] = message.status;
-    _$statusRevision.value++;
-    _announce?.call(DeliveryGlyph.sending);
-    return message;
-  }
-
-  OutgoingPayload _payloadOf(
-    String body,
-    Map<String, Object?> extras, {
-    List<OutgoingMediaItem> items = const [],
-  }) => OutgoingPayload.fromWire(
-    sender: _owner.sender,
-    body: body,
-    extras: extras,
-    items: items,
-    sentAt: _stamp(),
-  );
-
-  /// The time a message sent now shows until the server stores it: the
-  /// server's clock, never before the chat's newest confirmed message
-  /// (whatever brought it: a fetch, a delivery, a send's answer).
-  DateTime _stamp() {
-    final clock = _owner.clock;
-    if (_$source?.getMessage(_ids.tip) case final newest?
-        when _$identities[newest] == null) {
-      clock.observeMessage(chatId, newest.createdAt);
-    }
-    return clock.stamp(chatId);
-  }
-
-  // What [item] is, for its row: sent as a file it is one, its picture
-  // still described as the picture it is; its size the prepared file's,
-  // else the picker's.
-  static OutgoingMediaItem _factsOf(
-    AttachItem item,
-    SendForm form,
-    MediaKey mediaKey,
-    PreparedMedia? prepared,
-  ) {
-    final facts = item.facts;
-    return OutgoingMediaItem(
-      mediaKey: mediaKey,
-      kind: switch ((form, item.kind)) {
-        (SendForm.file, _) => MediaItemKind.file,
-        (_, AttachKind.photo) => MediaItemKind.photo,
-        (_, AttachKind.video) => MediaItemKind.video,
-        (_, AttachKind.animation) => MediaItemKind.animation,
-        (_, AttachKind.audio || AttachKind.file) => MediaItemKind.file,
-      },
-      width: prepared?.dimensions?.width ?? facts.dimensions?.width,
-      height: prepared?.dimensions?.height ?? facts.dimensions?.height,
-      byteSize: prepared?.byteSize ?? facts.byteSize,
-      duration: facts.duration,
-      fileName: facts.name,
-      // A picture sent as a file is still that picture: its row's square
-      // draws it, which needs its form. A document from the file system is
-      // one when its type says so (an image or a video), however it was
-      // picked: its square draws it from the file itself, as the item has
-      // no thumbnail of its own.
-      form: switch ((form, item.kind)) {
-        (SendForm.file, AttachKind.photo) => MediaForm.still,
-        (SendForm.file, AttachKind.video) => MediaForm.video,
-        (SendForm.file, AttachKind.animation) => MediaForm.animatedImage,
-        (_, AttachKind.file) => _pictureFormOf(facts),
-        _ => null,
-      },
-      source: switch (item.source) {
-        AttachSource$Library(:final assetId) => OutgoingSource.key(
-          LibraryKeys.keyOf(LibraryAssetId(assetId)),
-        ),
-        AttachSource$Captured(:final localKey) ||
-        AttachSource$Pasted(
-          :final localKey,
-        ) => OutgoingSource.key(MediaKey.parse(localKey)),
-        AttachSource$File(:final path) => OutgoingSource.file(path),
-        AttachSource$Blob() => null,
-      },
-    );
-  }
-
-  // The picture form of a document of [facts]' type (its MIME type, else its
-  // name's extension); null for one that is no picture.
-  static MediaForm? _pictureFormOf(AttachFacts facts) =>
-      switch (IntakeKind.classify(mimeType: facts.mimeType, name: facts.name)) {
-        IntakeKind.photo => MediaForm.still,
-        IntakeKind.video => MediaForm.video,
-        IntakeKind.animation => MediaForm.animatedImage,
-        IntakeKind.audio || IntakeKind.file => null,
-      };
-
-  /// Retries the failed message [clientMessageId]. A message whose source
-  /// was lost (a web reload over the copy limit) asks the user for each
-  /// item's file again through [askForSource] (the one [attach] took
-  /// unless given) first; null when the user gave none, and nothing is
-  /// retried.
-  ///
-  /// Guarded against a burst: while a retry of the message is under way
-  /// (asking for a file, say), another one is dropped
-  /// ([OutgoingRetryOutcome.dropped]); the outbox drops a repeat of an
-  /// accepted retry as well. A retry the outbox accepts announces the
-  /// send's start again.
-  Future<OutgoingRetryOutcome?> retry(
-    ClientMessageId clientMessageId, {
-    Future<SourceBytes?> Function(MediaItemId item)? askForSource,
-  }) async {
-    if (!_$retrying.add(clientMessageId)) return OutgoingRetryOutcome.dropped;
-    try {
-      final message = _outbox.byClientMessageId(chatId, clientMessageId);
-      final sources = <MediaItemId, SourceBytes>{};
-      if ((message?.status, askForSource ?? _askForSource) case (
-        OutgoingStatus$Failed(failure: OutgoingFailure$SourceLost()),
-        final ask?,
-      )) {
-        for (final item in message!.items) {
-          final bytes = await ask(item.id);
-          if (bytes == null) return null;
-          sources[item.id] = bytes;
-        }
-      }
-      final outcome = _outbox.retry(chatId, clientMessageId, sources: sources);
-      if (outcome == OutgoingRetryOutcome.retried) {
-        _announce?.call(DeliveryGlyph.sending);
-      }
-      return outcome;
-    } finally {
-      _$retrying.remove(clientMessageId);
-    }
-  }
-
-  /// [retry] of the outgoing message whose row is at [id]; null for a row
-  /// that is not one.
-  Future<OutgoingRetryOutcome?> retryAt(int id) async =>
-      switch (_outgoingAt(id)) {
-        final clientMessageId? => retry(clientMessageId),
-        null => null,
-      };
-
-  /// Deletes the outgoing message whose row is at [id] (its menu's
-  /// Delete): its job is cancelled and its row leaves the chat. Null for a
-  /// row that is not one; the outbox drops a repeat
-  /// ([OutgoingCancelOutcome.dropped]).
-  OutgoingCancelOutcome? deleteAt(int id) => switch (_outgoingAt(id)) {
-    final clientMessageId? => _outbox.delete(chatId, clientMessageId),
-    null => null,
-  };
-
-  /// Deletes the messages at [ids] (the selection's Delete, a message
-  /// menu's) for everyone: each row leaves the chat at once.
-  ///
-  /// | The message | Effect |
-  /// | --- | --- |
-  /// | on its way (sending, uploading, failed) | its send is cancelled ([deleteAt]); a copy the server stores all the same, its answer having been out, is deleted through the action log |
-  /// | sent, or the server's | a pending delete in the action log: sent when the server can be reached, kept across a restart (the row stays hidden), dropped silently if refused |
-  /// | under a pending edit | the edit is cancelled first, never sent |
-  void deleteMessages(Iterable<int> ids) {
-    final gone = <int>[];
-    for (final id in ids) {
-      final target = _targetOf(id);
-      // A pending edit of a message deleted goes with it, never to the
-      // server.
-      if (_owner.edits.isPending(chatId, target)) cancelEditAt(id);
-      final delete = ChatAction.delete(target, forEveryone: true);
-      switch (deleteAt(id)) {
-        case OutgoingCancelOutcome.cancelled ||
-            OutgoingCancelOutcome.dropped ||
-            OutgoingCancelOutcome.itemDropped:
-          // Its send is cancelled: the outbox takes its row out, and tells
-          // of a copy the server stored all the same.
-          break;
-        case OutgoingCancelOutcome.tooLate ||
-            OutgoingCancelOutcome.unknown ||
-            null:
-          _owner.actions.put(chatId, delete);
-          gone.add(id);
-      }
-    }
-    if (gone.isEmpty) return;
-    _source.removeMessages(gone, reason: 'demo-delete');
-  }
-
-  /// Puts the chat's read mark at [upTo], a server message id: the action
-  /// log holds a burst for a moment and sends the highest, once the server
-  /// can be reached, after a restart too.
-  void markRead(int upTo) {
-    if (upTo > _$ownReadMark) _$ownReadMark = upTo;
-    _owner.actions.put(chatId, ChatAction.readMark(upTo));
-  }
-
-  /// The server id of the newest message at or below the row [id] that the
-  /// server stores: a row still sending or failed is skipped, as it is not
-  /// the server's yet. What a read mark at [id] names on the server.
-  int serverReadMarkAt(int id) {
-    var probe = id;
-    while (probe > 0 && (isSendingAt(probe) || isFailedAt(probe))) {
-      probe--;
-    }
-    return serverIdOf(probe);
-  }
-
-  /// The highest read mark of the chat the server has not confirmed yet,
-  /// or null: what the chat counts as read over the server's older mark.
-  int? get pendingReadMark => _owner.actions.readMarkOf(chatId);
-
-  /// Sends the chat's held actions (a read mark in its delay) now: the
-  /// screen leaves the chat.
-  void flushActions() => _owner.actions.flush(chatId);
-
-  /// [id], or the nearest older id when the message at [id] is one the
-  /// chat does not hold and the server keeps deleted: where a reading
-  /// position saved on a message since deleted lands, before any row of
-  /// the chat is loaded.
-  int keptAtOrBefore(int id) {
-    final remote = _$remote;
-    if (remote == null) return id;
-    final source = _source;
-    final oldest = source.oldestKnownId ?? 0;
-    var probe = id;
-    while (probe > oldest &&
-        source.getMessage(probe) == null &&
-        remote.isDeleted(serverIdOf(probe))) {
-      probe--;
-    }
-    return probe;
-  }
-
-  // Drops the id maps of the messages at [ids]; whether any was mapped.
-  bool _forget(List<int> ids) {
-    var mapped = false;
-    for (final id in ids) {
-      _$sentClientIds.remove(id);
-      if (_$serverIds.remove(id) case final serverId?) {
-        _$localIds.remove(serverId);
-        mapped = true;
-      }
-    }
-    return mapped;
-  }
-
-  /// Edits the message at [id]: its text becomes [body]; its media and
-  /// payload stay. The row shows the edit at once, marked edited, with the
-  /// clock until the server applies it ([isEditPendingAt]); the edit is the
-  /// outbox's pending edit, which outlives the app and goes again until
-  /// the server answers. A refusal takes the row back to its text before
-  /// and tells the user ([attach]'s `onEditRejected`).
-  ///
-  /// A message that is not sent yet (sending, uploading or failed) is not
-  /// edited: nothing happens.
-  void edit(int id, String body) {
-    if (isSendingAt(id) || isFailedAt(id)) return;
-    if (_source.getMessage(id) case final UserChatMessage message) {
-      final now = DateTime.now();
-      _owner.edits.edit(
-        chatId,
-        _targetOf(id),
-        edit: MessageEdit(body: body, editedAt: now.toUtc()),
-        base: _contentOf(message),
-      );
-      _showEdit(id, MessageEdit(body: body, editedAt: now.toUtc()));
-      _$statusRevision.value++;
-    }
-  }
-
-  /// Whether the message at [id] has an edit the server has not applied
-  /// yet: its menu offers Cancel editing, and its pill shows the clock.
-  bool isEditPendingAt(int id) =>
-      _$source?.getMessage(id) != null &&
-      _owner.edits.isPending(chatId, _targetOf(id));
-
-  /// Cancels the pending edit of the message at [id] (Cancel editing): the
-  /// row goes back to its text before the edit, at once or, with the
-  /// edit's request out, once the server answers it.
-  PendingEditCancelOutcome cancelEditAt(int id) =>
-      _owner.edits.cancel(chatId, _targetOf(id));
-
-  /// The message at [id] as an edit names it: by the client message id it
-  /// was sent under when the user sent it (on its way or not), else by its
-  /// server id.
-  EditTarget _targetOf(int id) => switch (clientMessageIdAt(id)) {
-    final clientMessageId? => EditTarget.outgoing(clientMessageId),
-    null => EditTarget.sent(serverIdOf(id)),
-  };
-
-  /// The local id of the row [target] names, or null when the chat shows it
-  /// nowhere.
-  int? _rowIdOf(EditTarget target) => switch (target) {
-    EditTarget$Sent(:final serverMessageId) =>
-      _$localIds[serverMessageId] ?? serverMessageId,
-    EditTarget$Outgoing(:final clientMessageId) =>
-      _$sentClientIds.entries
-              .where((entry) => entry.value == clientMessageId)
-              .firstOrNull
-              ?.key ??
-          _outbox.byClientMessageId(chatId, clientMessageId)?.position,
-  };
-
-  /// The text of [message] as the server holds it: an edit's base.
-  static MessageEdit _contentOf(UserChatMessage message) => MessageEdit(
-    body: message.content,
-    editedAt: message.updatedAt == message.createdAt
-        ? null
-        : message.updatedAt.toUtc(),
-  );
-
-  /// Shows [content] in the row at [id], when the chat holds it and it
-  /// shows something else; an outgoing row stays the outbox's.
-  void _showEdit(int id, MessageEdit content) {
-    if (_$source case final source?) {
-      if (source.getMessage(id) case final UserChatMessage row) {
-        _showOver(source, row, content);
-      }
-    }
-  }
-
-  void _showOver(
-    ChatDataSource source,
-    UserChatMessage row,
-    MessageEdit content,
-  ) {
-    final updatedAt = content.editedAt?.toLocal() ?? row.createdAt;
-    if (row.content == content.body && row.updatedAt == updatedAt) return;
-    final edited = UserChatMessage(
-      id: row.id,
-      sender: row.sender,
-      senderId: row.senderId,
-      createdAt: row.createdAt,
-      updatedAt: updatedAt,
-      content: content.body,
-      isProtected: row.isProtected,
-      media: row.media,
-      payload: row.payload,
-    );
-    if (_$identities[row] case final clientMessageId?) {
-      _$identities[edited] = clientMessageId;
-    }
-    source.updateMessage(edited, reason: 'demo-edit');
-  }
-
-  /// Each pending edit over the row it names, wherever the chat holds the
-  /// row again with the server's text: a restart, a refetch, the confirm
-  /// of a send.
-  void _showPendingEdits() {
-    for (final pending in _owner.edits.pendingIn(chatId)) {
-      if (_rowIdOf(pending.target) case final id?) _showEdit(id, pending.edit);
-    }
-  }
-
-  bool _$editsScheduled = false;
-
-  // A data change may be a fetch that brought a row back with the server's
-  // text: the pending edits show again, once the change is through.
-  void _onData() {
-    if (_$editsScheduled ||
-        (_owner.edits.pendingIn(chatId).isEmpty && _pendingDeletes.isEmpty)) {
-      return;
-    }
-    _$editsScheduled = true;
-    scheduleMicrotask(() {
-      _$editsScheduled = false;
-      if (_$source != null) {
-        _showPendingEdits();
-        _hidePendingDeletes();
-      }
-    });
-  }
-
-  /// The messages a pending delete names.
-  List<EditTarget> get _pendingDeletes => [
-    for (final pending in _owner.actions.pendingIn(chatId))
-      if (pending.action case ChatAction$Delete(:final message)) message,
-  ];
-
-  /// Each row a pending delete names, wherever the chat holds it again (a
-  /// restart, a refetch): taken out, as the user left it.
-  void _hidePendingDeletes() {
-    final source = _$source;
-    if (source == null) return;
-    final ids = [
-      for (final target in _pendingDeletes) ?_rowIdOf(target),
-    ].where((id) => source.getMessage(id) != null).toList();
-    if (ids.isNotEmpty) source.removeMessages(ids, reason: 'demo-delete');
-  }
-
-  bool _$followsEdits = false;
-
-  // The chat's pending edits read back (after a restart), shown, and
-  // followed over the rows the source loads from now on.
-  Future<void> _restoreEdits() async {
-    await (
-      _owner.edits.pendingFor(chatId),
-      _owner.actions.pendingFor(chatId),
-    ).wait;
-    if (!_$followsEdits) {
-      _$followsEdits = true;
-      _source.addDataListener(_onData);
-    }
-    _showPendingEdits();
-    _hidePendingDeletes();
-    _$statusRevision.value++;
-  }
-
-  // How a pending action ended: a delete the server applied forgets its
-  // row's ids; a refusal is dropped silently (the row stays gone until
-  // the chat reads the message again).
-  void _onActionSettled(ActionSettlement settlement) {
-    switch (settlement) {
-      case ActionSettlement$Applied(
-        pending: PendingAction(action: ChatAction$Delete(:final message)),
-      ):
-        final id = _rowIdOf(message);
-        if (id == null) return;
-        // A send that landed while its cancel waited: its row leaves now.
-        if (_$source?.getMessage(id) != null) {
-          _$source?.removeMessages([id], reason: 'demo-delete');
-        }
-        if (_forget([id])) _persistIds();
-      case ActionSettlement$Applied() ||
-          ActionSettlement$Rejected() ||
-          ActionSettlement$Dropped():
-        break;
-    }
-  }
-
-  // How a pending edit ended: the row shows the edit, or its text before.
-  void _onEditSettled(EditSettlement<MessageEdit> settlement) {
-    final id = _rowIdOf(settlement.pending.target);
-    switch (settlement) {
-      case EditSettlement$Applied(:final pending):
-        if (id != null) {
-          _showEdit(id, pending.edit);
-          // Confirmed now: the message cache may keep it.
-          if (_$source case final CachedChatHistory cached) {
-            cached.rememberMessages([?cached.getMessage(id)]);
-          }
-        }
-      case EditSettlement$Rejected(:final pending):
-        if (id != null) _showEdit(id, pending.base);
-        _onEditRejected?.call();
-      case EditSettlement$Cancelled(:final pending):
-        if (id != null) _showEdit(id, pending.base);
-      case EditSettlement$Dropped():
-        break;
-    }
-    _$statusRevision.value++;
-  }
-
-  /// Takes [item] out of the album at [id]; its other items and its
-  /// caption stay, and a message left with nothing is deleted
-  /// ([deleteMessages]). A confirmed message's change is the server's to
-  /// keep.
-  void removeItem(int id, MediaItemId item) {
-    if (_source.getMessage(id) case final UserChatMessage message) {
-      final rest = [
-        for (final kept in message.media)
-          if (kept.id != item) kept,
-      ];
-      if (rest.isEmpty) {
-        deleteMessages([id]);
-        return;
-      }
-      if (_outgoingAt(id) == null) {
-        _$remote?.removeItem(serverIdOf(id), item);
-      }
-      _source.updateMessage(
-        UserChatMessage.preParsed(
-          id: message.id,
-          sender: message.sender,
-          senderId: message.senderId,
-          createdAt: message.createdAt,
-          updatedAt: DateTime.now(),
-          body: message.body,
-          isProtected: message.isProtected,
-          media: rest,
-          payload: message.payload,
-        ),
-        reason: 'demo-delete-item',
-      );
-    }
-  }
-
-  /// Whether the row at [id] is an outgoing message that failed: its menu
-  /// is Retry and Delete.
-  bool isFailedAt(int id) => switch (_outboxStatusAt(id)) {
-    OutgoingStatus$Failed() => true,
-    _ => false,
-  };
-
-  /// Whether the row at [id] is an outgoing message on its way (preparing,
-  /// uploading or publishing): the options of one of its items offer only
-  /// Cancel sending.
-  ///
-  /// A sent message under a pending edit is not: it shows the clock
-  /// ([deliveryOf]), but its menu cancels the edit, never the send.
-  bool isSendingAt(int id) => switch (_outboxStatusAt(id)) {
-    OutgoingStatus$Preparing() ||
-    OutgoingStatus$Uploading() ||
-    OutgoingStatus$Publishing() => true,
-    _ => false,
-  };
-
-  /// The outbox's status of the row at [id]: an outgoing row's, a sent one
-  /// for any other row the chat holds; null for a row it does not hold.
-  OutgoingStatus? _outboxStatusAt(int id) => switch (_$source?.getMessage(id)) {
-    final row? => switch (_$identities[row]) {
-      // A row the outbox placed and has not reported on yet is on its
-      // way.
-      final clientMessageId? =>
-        _$statuses[clientMessageId] ?? const OutgoingStatus.preparing(),
-      null => const OutgoingStatus.sent(),
-    },
-    null => null,
-  };
-
-  /// Cancels item [item] of the outgoing message whose row is at [id] (the
-  /// Cancel sending of the item's options), as `ChatOutbox.cancelItem`
-  /// does: the item drops and the rest send, or the message is cancelled
-  /// when it was its only content. Null for a row that is not one.
-  OutgoingCancelOutcome? cancelItemAt(int id, MediaItemId item) =>
-      switch (_outgoingAt(id)) {
-        final clientMessageId? => _outbox.cancelItem(
-          chatId,
-          clientMessageId,
-          item,
-        ),
-        null => null,
-      };
-
-  /// What the time pill of the user's own message at [id] shows, whatever
-  /// kind of message it is (`DeliveryMark.of` for the chat's [attach]ed
-  /// kind); null for a row the chat does not hold, or a mark of none.
-  ///
-  /// A message on its way or failed reads the outbox's status; one the
-  /// outbox no longer holds is sent. Whether it is read is the server's:
-  /// once the chat's peers read up to it.
-  DeliveryGlyph? deliveryOf(int id) {
-    final status = _outboxStatusAt(id);
-    if (status == null) return null;
-    // The others' read point: account sync's receipts for a chat on it,
-    // else the open chat's, where the server tells one.
-    final isRead = switch (_owner._$receipts) {
-      final receipts? when _$stopSync != null => receipts.isRead(
-        chatId,
-        serverIdOf(id),
-      ),
-      _ => (_$remote?.readPoint.value ?? -1) >= serverIdOf(id),
-    };
-    return DeliveryGlyph.of(
-      DeliveryMark.of(
-        status,
-        chat: _$delivery,
-        isRead: isRead,
-        editPending: _owner.edits.isPending(chatId, _targetOf(id)),
-      ),
-    );
-  }
-
-  /// The kind of chat the marks follow, as [attach] was told.
-  DeliveryChat _$delivery = DeliveryChat.group;
-
-  /// Notifies when what [deliveryOf] answers may have changed: an outgoing
-  /// message's status, or how far the chat's peers have read. A status
-  /// change need not move the row, so the pill cannot wait for one.
-  Listenable get deliveryChanges => _$deliveryChanges ?? _$statusRevision;
-
-  /// How the outgoing row at [id] appears, asked once as the row is first
-  /// built ([ChatOutbox.appearanceOf]): null for a row that is not a fresh
-  /// outgoing one, which the outbox is not asked about.
-  ///
-  /// Whether the list was at its bottom is read as it was when the message
-  /// was sent, when [attach] took a reader; else [atBottom], as the row is
-  /// built. A row the list builds only once it scrolled to it may already
-  /// be sent: it is found by the client message id it had. [policy] is the
-  /// app platform's at the row ([OutgoingMotion.appearanceOf]: the
-  /// web's by the window and input as they are now), the outbox's own
-  /// unless given.
-  OutgoingAppearance? appearanceAt(
-    int id, {
-    required bool atBottom,
-    required bool reduceMotion,
-    OutgoingAppearancePolicy? policy,
-  }) => switch (clientMessageIdAt(id)) {
-    final clientMessageId? => _outbox.appearanceOf(
-      chatId,
-      clientMessageId,
-      atBottom: _$atBottomAtSend.remove(clientMessageId) ?? atBottom,
-      reduceMotion: reduceMotion,
-      policy: policy,
-    ),
-    null => null,
-  };
-
-  /// The client message id of the outgoing row at [id], or null.
-  ClientMessageId? _outgoingAt(int id) => switch (_$source?.getMessage(id)) {
-    final row? => _$identities[row],
-    null => null,
-  };
-
-  /// The client message id of the row at [id]: an outgoing row's, or a
-  /// sent one's; null for any other message.
-  ClientMessageId? clientMessageIdAt(int id) =>
-      switch (_$source?.getMessage(id)) {
-        final message? => _$identities[message] ?? _$sentClientIds[id],
-        null => null,
-      };
-
-  // --- The outbox's hooks ---------------------------------------------------
-
-  UserChatMessage _rowOf(OutgoingMessage message, OutgoingPayload payload) {
-    // The time it was stamped with, raised to a message the server stored
-    // since; a payload of an earlier build has none, and shows now.
-    final at = _owner.clock
-        .shown(chatId, payload.sentAt ?? DateTime.now())
-        .toLocal();
-    final row = UserChatMessage(
-      id: message.position,
-      sender: payload.sender,
-      senderId: _owner.senderId,
-      createdAt: at,
-      updatedAt: at,
-      content: payload.body,
-      payload: payload.extras,
-      media: _mediaOf(message, payload),
-    );
-    _$identities[row] = message.clientMessageId;
-    return row;
-  }
-
-  // The message's items as the row shows them: each one the outbox still
-  // holds, by its id and local key, with what the payload says it is. A
-  // restored message's sources are known again here.
-  List<MediaItem> _mediaOf(OutgoingMessage message, OutgoingPayload payload) {
-    final media = _owner.media;
-    for (final fact in payload.items) {
-      if (fact.source case final source?) {
-        media.know(fact.mediaKey, source, descriptor: fact.mediaDescriptor);
-      }
-    }
-    final facts = {for (final item in payload.items) item.mediaKey: item};
-    return [
-      for (final item in message.items)
-        if (facts[item.localKey.mediaKey] case final fact?)
-          fact.toMediaItem(id: item.id, localKey: item.localKey),
-    ];
-  }
-
-  // A payload the codec cannot read: a row in the tail the user can still
-  // delete, with nothing of the message to show.
-  IChatMessage _undecodableRow(OutgoingMessage message) {
-    final now = DateTime.now();
-    final row = UserChatMessage(
-      id: message.position,
-      sender: _owner.sender,
-      senderId: _owner.senderId,
-      createdAt: now,
-      updatedAt: now,
-      content: '…',
-    );
-    _$identities[row] = message.clientMessageId;
-    return row;
-  }
-
-  void _onSent(OutgoingSent<OutgoingPayload> sent) {
-    _$sentClientIds[sent.position] = sent.clientMessageId;
-    if (sent.serverMessageId case final serverId? when _local != null) {
-      _mapIds(serverId: serverId, localId: sent.position);
-    }
-    final payload = sent.payloadAsStored ?? sent.payload;
-    final source = _source;
-    final previous = switch (sent.rowAt) {
-      final at? => source.getMessage(at),
-      null => null,
-    };
-    // The confirmed row takes the date the server stored it at (a row
-    // stamped before midnight and stored after it moves under the next
-    // day), else the time it was stamped with. Sending is not editing: its
-    // update time is that date, so it does not read as edited.
-    final sentAt = _owner.clock
-        .confirm(
-          chatId,
-          stamped: sent.payload.sentAt ?? previous?.createdAt ?? DateTime.now(),
-          serverDate: sent.serverDate,
-        )
-        .toLocal();
-    final confirmed = UserChatMessage(
-      id: sent.position,
-      sender: payload.sender,
-      senderId: _owner.senderId,
-      createdAt: sentAt,
-      updatedAt: sentAt,
-      content: payload.body,
-      payload: payload.extras,
-      // The server answers no server keys in the demo: the row keeps what
-      // it showed, under the local keys its pictures are cached under (the
-      // stored copy names the same keys, for the history after a restart).
-      media: switch (previous) {
-        final UserChatMessage row => row.media,
-        _ => const [],
-      },
-    );
-    switch (sent.rowAt) {
-      case _?:
-        source.updateMessage(confirmed, reason: 'outbox-sent');
-      // The row left the tail, since it could not sit at the server's id: a
-      // peer's message delivered while the send was out took the tail past
-      // it (the move left the id's slot unloaded), or a replay at an id the
-      // chat reaches next. The message was on screen already, so the reader
-      // is not pulled down to it.
-      case null
-          when sent.position <= source.nextInsertId &&
-              source.getMessage(sent.position) == null:
-        source.insertMessage(
-          confirmed,
-          reason: 'outbox-sent',
-          followSelf: false,
-        );
-      // A fetch brought it already, or the chat does not reach its id yet:
-      // the history places it.
-      case null:
-        break;
-    }
-    _raisePendingAfter(sent.position, sentAt);
-    // An edit made while it was on its way shows over the text it was
-    // sent with.
-    _showPendingEdits();
-  }
-
-  /// The outgoing rows after [position] still dated before [at], the date
-  /// the server stored the message there: each shows [at] instead, so no
-  /// pending row reads older than a confirmed one above it.
-  void _raisePendingAfter(int position, DateTime at) {
-    final source = _source;
-    final raised = <IChatMessage>[];
-    for (var id = position + 1; id < source.nextInsertId; id++) {
-      if (source.getMessage(id) case final UserChatMessage row
-          when row.createdAt.isBefore(at)) {
-        final identity = _$identities[row];
-        if (identity == null) continue;
-        final moved = UserChatMessage.preParsed(
-          id: row.id,
-          sender: row.sender,
-          senderId: row.senderId,
-          createdAt: at,
-          updatedAt: at,
-          body: row.body,
-          payload: row.payload,
-          isProtected: row.isProtected,
-          media: row.media,
-        );
-        _$identities[moved] = identity;
-        raised.add(moved);
-      }
-    }
-    if (raised.isNotEmpty) {
-      source.updateMessages(raised, reason: 'outbox-raised');
-    }
-  }
-
-  // The end of a send is announced: sent, or not sent.
-  void _onStatusChanged(OutgoingMessage message) {
-    _$statuses[message.clientMessageId] = message.status;
-    _$statusRevision.value++;
-    switch (message.status) {
-      case OutgoingStatus$Sent():
-        _announce?.call(DeliveryGlyph.sent);
-      case OutgoingStatus$Failed():
-        _announce?.call(DeliveryGlyph.notSent);
-      case OutgoingStatus$Preparing() ||
-          OutgoingStatus$Uploading() ||
-          OutgoingStatus$Publishing() ||
-          OutgoingStatus$Cancelled():
-        break;
-    }
-  }
-
-  // An item left a message that goes on (its cross, or the status
-  // control's cancel through the engine): the row shows the rest. The new
-  // row object is the same outgoing message's.
-  void _onItemDropped(OutgoingItemDropped dropped) {
-    final source = _$source;
-    final message = dropped.message;
-    if (source?.getMessage(message.position) case final UserChatMessage row?) {
-      final updated = UserChatMessage.preParsed(
-        id: row.id,
-        sender: row.sender,
-        senderId: row.senderId,
-        createdAt: row.createdAt,
-        updatedAt: row.updatedAt,
-        body: row.body,
-        payload: row.payload,
-        isProtected: row.isProtected,
-        media: [
-          for (final item in row.media)
-            if (item.id != dropped.item.id) item,
-        ],
-      );
-      _$identities[updated] = message.clientMessageId;
-      source!.updateMessage(updated, reason: 'outbox-item-dropped');
-    }
-  }
-
-  // A message cancelled while its send's answer was out, which the server
-  // stored all the same: the user cancelled it, so the copy is deleted for
-  // everyone and kept out of the chat while the delete is on its way (its
-  // delivery may come first).
-  void _onStoredAfterCancel(OutgoingStoredAfterCancel stored) {
-    final serverMessageId = stored.serverMessageId;
-    if (serverMessageId == null) return;
-    _owner.actions.put(
-      chatId,
-      ChatAction.delete(EditTarget.sent(serverMessageId), forEveryone: true),
-    );
-    _hidePendingDeletes();
-  }
-
-  void _onCancelled(OutgoingCancelled cancelled) {
-    _$statuses.remove(cancelled.message.clientMessageId);
-    _$statusRevision.value++;
-    if (cancelled.rowRemoved) return;
-    _$source?.removeMessages([cancelled.message.position]);
-  }
-
-  // --- The server's deliveries -----------------------------------------------
-
-  void _onDelivery(OutboxStoredMessage message) {
-    final source = _$source;
-    if (source == null) return;
-    // The echo of the user's own message: the outgoing row is its one row.
-    if (message.clientMessageId case final clientMessageId?
-        when _outbox.byClientMessageId(chatId, clientMessageId) != null) {
-      return;
-    }
-    // Placed already.
-    if (_$localIds.containsKey(message.serverId)) return;
-    // Deleted by the user, the delete on its way: a cancelled send the
-    // server stored all the same, say.
-    if (_pendingDeletes.contains(EditTarget.sent(message.serverId))) return;
-    _place(message);
-  }
-
-  // --- Account sync ----------------------------------------------------------
-
-  // One committed write of the chat from account sync. Its messages are
-  // placed after the ones of the write before it.
-  void _onSync(SyncChatChanges changes) {
-    final source = _$source;
-    if (source == null || source.isDisposed) return;
-    // Rows at the server's ids: the source places its messages itself.
-    if (_local case final local?) {
-      _$placed = _$placed.then((_) => _placeChanges(local, changes));
-    }
-    if (changes.tooLong) _$historyStale.value++;
-    if (changes.readInboxMaxId case final mark? when mark > _$ownReadMark) {
-      _$readElsewhere.value++;
-    }
-  }
-
-  // The changes placed so far, in the order account sync told them.
-  Future<void> _$placed = Future.value();
-
-  Future<void> _placeChanges(
-    OutboxNumbering$Local local,
-    SyncChatChanges changes,
-  ) async {
-    // A log that could not list the chat's changes: every message the server
-    // stores and the chat has no row for is placed now.
-    final stored = [
-      if (changes.tooLong)
-        ...await _messagesOf(local.history.messagesOf(_outboxId)),
-      if (changes.upserted.isNotEmpty)
-        ...await _messagesOf(
-          local.history.messagesAt(_outboxId, changes.upserted),
-        ),
-    ];
-    final source = _$source;
-    if (source == null || source.isDisposed) return;
-    for (final message in stored) {
-      if (!_$localIds.containsKey(message.serverId)) _placeEcho(message);
-    }
-    final gone = [
-      for (final id in changes.deleted) ?_$localIds[id],
-    ].where((localId) => source.getMessage(localId) != null).toList();
-    if (gone.isNotEmpty) source.removeMessages(gone, reason: 'sync-delete');
-  }
-
-  // A stored message the chat has no row for: the user's own one is the
-  // outbox's when it holds it (sent, or still on its way), settles it when
-  // it had failed, and is placed as any other message when the outbox
-  // holds none (another device's send).
-  void _placeEcho(OutboxStoredMessage message) {
-    final match = switch ((message.clientMessageId, _owner._$receipts)) {
-      (final id?, final receipts?) => receipts.matchEcho(
-        chatId,
-        id,
-        serverId: message.serverId,
-      ),
-      _ => EchoMatch.none,
-    };
-    switch (match) {
-      case EchoMatch$Own():
-        return;
-      case EchoMatch$Settled(message: OutgoingMessage(:final clientMessageId)):
-        final row = _place(message);
-        _$sentClientIds[row.id] = clientMessageId;
-      case EchoMatch$None():
-        _place(message);
-    }
-  }
-
-  void _dispose() {
-    _$stopSync?.call();
-    _$stopSync = null;
-    _$readElsewhere.dispose();
-    _$historyStale.dispose();
-    _$statusRevision.dispose();
-    if (_$followsEdits) _$source?.removeDataListener(_onData);
-    unawaited(_$deliveries?.cancel());
-    _$source?.dispose();
-    _$source = null;
-  }
-}
-
-/// A planned send as the demo knows it before the outbox has it: the keys
-/// minted for its items and what each item is.
-typedef _StagedSend = ({
-  PlannedSend send,
-  Map<AttachItemId, MediaKey> minted,
-  List<OutgoingMediaItem> items,
-});
-
-/// The backend's message sender as the outbox asks it: what the outbox alone
+/// The server's message sender as the outbox asks it: what the outbox alone
 /// knows goes with the send (the small pictures its rows made meanwhile), and
 /// the date the server answers teaches the outbox's clock the server's time.
 final class _DatedSender implements OutgoingMessageSender<OutgoingPayload> {
-  const _DatedSender(this._owner, this._sender);
+  const _DatedSender(this._sender, this._clock, this._attachments);
 
-  final AppOutbox _owner;
   final OutgoingMessageSender<OutgoingPayload> _sender;
+  final OutgoingClock _clock;
+  final OutgoingAttachments _attachments;
 
   @override
   Future<OutgoingSendAnswer<OutgoingPayload>> send(
     OutgoingSendRequest<OutgoingPayload> request,
   ) async {
     final payload = request.payload;
-    final clock = _owner.clock;
-    final asked = clock.now();
+    final asked = _clock.now();
     final answer = await _sender.send(
       OutgoingSendRequest(
         chatId: request.chatId,
         clientMessageId: request.clientMessageId,
-        payload: payload.withItems(_owner._withKeptPreviews(payload.items)),
+        payload: payload.withItems(
+          _attachments.withKeptPreviews(payload.items),
+        ),
         items: request.items,
         attempt: request.attempt,
         proposedId: request.proposedId,
       ),
     );
     if (answer case OutgoingSendResult(:final serverDate?)) {
-      clock.observeServerTime(serverDate, requestedAt: asked);
+      _clock.observeServerTime(serverDate, requestedAt: asked);
     }
     return answer;
   }

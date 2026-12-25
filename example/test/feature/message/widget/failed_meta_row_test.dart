@@ -22,6 +22,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/failed_badge.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/message_delivery_outbox.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -87,13 +88,13 @@ void main() {
     addTearDown(demo.dispose);
     final source = GeneratedChatDataSource(messageCount: 0);
     final bound = demo.chat(chat);
-    await bound.attach(source);
+    await bound.bind(source).restore();
     if (failed) server.script(chat, DemoServerScript.reject);
     final position = bound.sendText(_text)!.position;
     // The server answers on a timer.
     await tester.pump(const Duration(milliseconds: 50));
-    expect(bound.isFailedAt(position), failed);
-    expect(bound.isSendingAt(position), isFalse);
+    expect(bound.binding.isFailedAt(position), failed);
+    expect(bound.binding.isSendingAt(position), isFalse);
     final selection = ChatSelectionController();
     addTearDown(selection.dispose);
     await tester.pumpWidget(
@@ -117,7 +118,7 @@ void main() {
                   isOutgoing: true,
                   message: source.getMessage(position)!,
                   selection: selection,
-                  outbox: bound,
+                  delivery: MessageDelivery$Outbox(bound.binding),
                 ),
               ),
             ),

@@ -121,7 +121,7 @@ final class OutgoingMedia implements LocalContentSource {
   /// The local content key a send item's [mediaKey] is cached under: the
   /// content key the media key names (`content_assets`' mapping), so a
   /// cell reading the row's item tracks the upload of that very key. A key
-  /// of an earlier build of the demo, which names no content key, keeps its
+  /// of an earlier build of the app, which names no content key, keeps its
   /// old form.
   static ContentKey localKeyOf(MediaKey mediaKey) =>
       mediaKey.contentKey ?? ContentKey.document('$_prefix${mediaKey.encoded}');
@@ -363,7 +363,7 @@ final class _OutgoingRoute implements ContentFetcher {
     };
   }
 
-  // The request as [key]'s. The outgoing thumbnail reference is the demo's
+  // The request as [key]'s. The outgoing thumbnail reference is the app's
   // own: the source's fetcher reads its thumbnail at its default size.
   static FetchRequest _withKey(FetchRequest request, MediaKey key) {
     final d = request.descriptor;

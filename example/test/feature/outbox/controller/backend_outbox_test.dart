@@ -12,7 +12,7 @@ import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.da
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:content_model/content_model.dart' show SyncEngine, SyncUpdate;
 import 'package:content_model/testing.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
@@ -70,13 +70,15 @@ void main() {
     directory.deleteSync(recursive: true);
   });
 
-  Future<OutboxChat> bind({CapabilityDeniedHandler? onDenied}) async {
+  Future<OutboxChat> bind({OutboxDeniedListener? onDenied}) async {
     final source = BackendChatDataSource(
       client: server.transport.client,
       chatId: 1,
     )..seedBoundaries(newestKnownId: newest, reachedNewest: true);
     final bound = demo.chat(chat);
-    await bound.attach(source, onDenied: onDenied);
+    final binding = bound.bind(source);
+    if (onDenied case final heard?) binding.addDeniedListener(heard);
+    await binding.restore();
     return bound;
   }
 
@@ -106,7 +108,7 @@ void main() {
 
     for (final message in sent) {
       expect(statusOf(message), isNot(isA<OutgoingStatus$Failed>()));
-      expect(bound.deliveryOf(message.position), DeliveryGlyph.sending);
+      expect(bound.binding.deliveryOf(message.position), DeliveryMark.clock);
     }
     expect(server.stored, isEmpty);
 
@@ -125,7 +127,7 @@ void main() {
       final row = bound.source!.getMessage(newest + 1 + index);
       expect(row, isA<UserChatMessage>());
       expect((row! as UserChatMessage).content, text);
-      expect(bound.deliveryOf(row.id), isNot(DeliveryGlyph.sending));
+      expect(bound.binding.deliveryOf(row.id), isNot(DeliveryMark.clock));
     }
   });
 
@@ -162,7 +164,7 @@ void main() {
         OutgoingFailure.rejected('message_too_large'),
       ),
     );
-    expect(bound.isFailedAt(message.position), isTrue);
+    expect(bound.binding.isFailedAt(message.position), isTrue);
     expect(server.stored, isEmpty);
   });
 
@@ -173,13 +175,13 @@ void main() {
     final bound = await bind();
     server.reachable = false;
 
-    bound
+    bound.binding
       ..deleteMessages([3])
       ..markRead(2)
       ..markRead(4)
       ..flushActions();
     expect(bound.source!.getMessage(3), isNull, reason: 'gone at once');
-    expect(bound.pendingReadMark, 4);
+    expect(bound.binding.pendingReadMark, 4);
     await until(() => server.calls > 0, 'the first attempt');
 
     server.reachable = true;
@@ -190,7 +192,10 @@ void main() {
     );
     expect(server.deletes.single['message_id'], 3);
     expect(server.readMarks, [4]);
-    await until(() => bound.pendingReadMark == null, 'the read mark settled');
+    await until(
+      () => bound.binding.pendingReadMark == null,
+      'the read mark settled',
+    );
   });
 
   test('a media send is denied: the backend takes text alone. The chat hears '
@@ -213,7 +218,7 @@ void main() {
     expect(denied, [
       (CapabilityAction.sendPhoto, const DenialReason.everyone()),
     ]);
-    expect(bound.isFailedAt(message!.position), isTrue);
+    expect(bound.binding.isFailedAt(message!.position), isTrue);
     expect(server.calls, 0);
   });
 
@@ -238,8 +243,10 @@ void main() {
     Future<({OutboxChat bound, List<String> heard})> follow() async {
       final bound = await bind();
       final heard = <String>[];
-      bound.readElsewhere.addListener(() => heard.add('read elsewhere'));
-      bound.historyStale.addListener(() => heard.add('stale'));
+      bound.binding.addReadElsewhereListener(
+        (_) => heard.add('read elsewhere'),
+      );
+      bound.binding.addHistoryStaleListener(() => heard.add('stale'));
       return (bound: bound, heard: heard);
     }
 

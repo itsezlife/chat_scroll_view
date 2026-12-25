@@ -33,10 +33,7 @@ abstract final class TestOutbox {
         rows: ChatServerRows(known),
         cut: () => networkCut?.value ?? false,
         latency: latency,
-        ids: switch (localIds) {
-          final store? => OutboxIdStore$Stored(store),
-          null => null,
-        },
+        ids: localIds,
       ),
       media: known,
       appearance: appearance,

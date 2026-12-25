@@ -15,7 +15,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart'
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
@@ -36,7 +36,7 @@ void main() {
 
   Future<OutboxChat> open(AppOutbox demo, GeneratedChatDataSource on) {
     final bound = demo.chat(chat);
-    return bound.attach(on).then((_) => bound);
+    return bound.bind(on).restore().then((_) => bound);
   }
 
   setUp(() {
@@ -74,7 +74,7 @@ void main() {
     final bound = await open(demo, source);
     bound.sendText('before');
     await pumpEventQueue();
-    expect(bound.deliveryOf(history), isNot(DeliveryGlyph.sending));
+    expect(bound.binding.deliveryOf(history), isNot(DeliveryMark.clock));
     return bound;
   }
 
@@ -83,9 +83,9 @@ void main() {
     final demo = outboxOver();
     addTearDown(demo.dispose);
     final bound = await sentText(demo);
-    final serverId = bound.serverIdOf(history);
+    final serverId = bound.binding.serverIdOf(history);
 
-    bound.deleteMessages([history]);
+    bound.binding.deleteMessages([history]);
     expect(source.getMessage(history), isNull);
     await pumpEventQueue();
     expect(stored(serverId), isFalse);
@@ -96,10 +96,10 @@ void main() {
       'row hidden, and is applied once the network is back', () async {
     final demo = outboxOver();
     final bound = await sentText(demo);
-    final serverId = bound.serverIdOf(history);
+    final serverId = bound.binding.serverIdOf(history);
     cut.value = true;
 
-    bound.deleteMessages([history]);
+    bound.binding.deleteMessages([history]);
     await pumpEventQueue();
     expect(source.getMessage(history), isNull);
     expect(stored(serverId), isTrue);
@@ -129,10 +129,10 @@ void main() {
     final demo = outboxOver();
     addTearDown(demo.dispose);
     final bound = await sentText(demo);
-    final serverId = bound.serverIdOf(history);
+    final serverId = bound.binding.serverIdOf(history);
     server.script(chat, DemoServerScript.rejectDelete);
 
-    bound.deleteMessages([history]);
+    bound.binding.deleteMessages([history]);
     await pumpEventQueue();
     expect(source.getMessage(history), isNull);
     expect(stored(serverId), isTrue);
@@ -146,7 +146,7 @@ void main() {
     final bound = await open(demo, source);
     cut.value = true;
 
-    bound.deleteMessages([3]);
+    bound.binding.deleteMessages([3]);
     await pumpEventQueue();
     expect(server.historyChanges(chat).isDeleted(3), isFalse);
 
@@ -163,9 +163,9 @@ void main() {
     cut.value = true;
     bound.sendText('unsent');
     await pumpEventQueue();
-    expect(bound.isSendingAt(history), isTrue);
+    expect(bound.binding.isSendingAt(history), isTrue);
 
-    bound.deleteMessages([history]);
+    bound.binding.deleteMessages([history]);
     await pumpEventQueue();
     expect(source.getMessage(history), isNull);
     expect(actionJobs(), isEmpty);
@@ -177,13 +177,13 @@ void main() {
     final demo = outboxOver();
     addTearDown(demo.dispose);
     final bound = await sentText(demo);
-    final serverId = bound.serverIdOf(history);
+    final serverId = bound.binding.serverIdOf(history);
     cut.value = true;
     bound.edit(history, 'after');
     await pumpEventQueue();
-    expect(bound.isEditPendingAt(history), isTrue);
+    expect(bound.binding.isEditPendingAt(history), isTrue);
 
-    bound.deleteMessages([history]);
+    bound.binding.deleteMessages([history]);
     expect(
       demo.edits.pendingIn(chat),
       isEmpty,

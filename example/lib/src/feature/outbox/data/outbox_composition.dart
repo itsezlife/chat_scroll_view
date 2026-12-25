@@ -34,9 +34,8 @@ typedef OutboxParts = ({
 /// registered at once, so a job of an earlier run publishes once its chat is
 /// opened again.
 ///
-/// The demo server and the local ids it is shown at live in the key-value
-/// store, as a real server's history and a client's own ids outlive the
-/// app: after a restart a sent message is still sent, where it was.
+/// Where the device numbers the rows, its ids live in the key-value store, so
+/// after a restart a sent message is still sent, where it was.
 abstract final class OutboxComposition {
   /// Opens the engine (unless [transfers] stands in for it, as a test's fake
   /// does) and the outbox over it, and registers both on [teardowns]: the
@@ -100,7 +99,7 @@ abstract final class OutboxComposition {
         await AppTransfers.open(
           lifecycle: lifecycle,
           transports: AppTransfers.transportsFor(
-            demo: uploads,
+            backend: uploads,
             devServer: devServer,
             client: devServerClient,
           ),

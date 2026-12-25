@@ -81,10 +81,10 @@ void main() {
     final client = HttpBytesClient();
     addTearDown(client.close);
 
-    expect(AppTransfers.transportsFor(demo: transport), [transport]);
+    expect(AppTransfers.transportsFor(backend: transport), [transport]);
 
     final [first, second] = AppTransfers.transportsFor(
-      demo: transport,
+      backend: transport,
       devServer: Uri.parse('http://192.168.1.5:8090'),
       client: client,
     );

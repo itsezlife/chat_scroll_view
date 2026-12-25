@@ -1,14 +1,12 @@
 import 'dart:convert';
 
-import 'package:chat_outbox/chat_outbox.dart' as outbox show ChatId;
-import 'package:chat_outbox/chat_outbox.dart' show OutboxIdStore;
-import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_outbox/chat_outbox.dart' show ChatId, OutboxIdStore;
 import 'package:content_model/content_model.dart';
 
 /// Which local id shows each server message of a chat, kept across a
 /// restart in the host's [KeyValueStore].
 ///
-/// The demo numbers its rows with its own local ids (`LocalIds`): a failed
+/// Where the device numbers a chat's rows itself (`LocalIds`), a failed
 /// message keeps its id for good and later sends are confirmed below it,
 /// so a sent message's local id is not its server id. The chat's history
 /// after a restart is the server's messages, each put back at the local id
@@ -17,7 +15,7 @@ import 'package:content_model/content_model.dart';
 ///
 /// One value per chat, under [namespace], written as [LocalIdsCodec]
 /// describes.
-final class LocalIdStore {
+final class LocalIdStore implements OutboxIdStore {
   /// The ids kept in [store].
   const LocalIdStore(this._store);
 
@@ -32,6 +30,7 @@ final class LocalIdStore {
   /// The local id of each server message of [chatId], by server id, as
   /// last written; empty when none were, or when the value is of another
   /// version or does not decode.
+  @override
   Future<Map<int, int>> read(ChatId chatId) async {
     final stored = await _store.read(namespace, _keyOf(chatId));
     if (stored == null || stored.version != version) return const {};
@@ -43,6 +42,7 @@ final class LocalIdStore {
   }
 
   /// Keeps [localIds] (by server id) as [chatId]'s.
+  @override
   Future<void> write(ChatId chatId, Map<int, int> localIds) => _store.write(
     namespace,
     _keyOf(chatId),
@@ -55,25 +55,6 @@ final class LocalIdStore {
     for (final byte in utf8.encode(chatId))
       byte.toRadixString(16).padLeft(2, '0'),
   ].join();
-}
-
-/// The device's row ids as the outbox's numbering keeps them, over the
-/// [LocalIdStore].
-///
-/// Ticket 14 makes the store the seam's implementation itself.
-final class OutboxIdStore$Stored implements OutboxIdStore {
-  /// The ids kept in [store].
-  const OutboxIdStore$Stored(this._store);
-
-  final LocalIdStore _store;
-
-  @override
-  Future<Map<int, int>> read(outbox.ChatId chatId) =>
-      _store.read(ChatId.ofOutbox(chatId));
-
-  @override
-  Future<void> write(outbox.ChatId chatId, Map<int, int> localIds) =>
-      _store.write(ChatId.ofOutbox(chatId), localIds);
 }
 
 /// A chat's local ids by server id ↔ the text a [LocalIdStore] keeps.
