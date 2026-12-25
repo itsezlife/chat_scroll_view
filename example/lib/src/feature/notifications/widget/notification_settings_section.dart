@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notification_settings_store.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_rows.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -85,77 +87,46 @@ class NotificationSettingsSections extends StatefulWidget {
 }
 
 class _NotificationSettingsSectionsState
-    extends State<NotificationSettingsSections>
-    with WidgetsBindingObserver {
-  NotificationAccess? _access;
-
-  // One sheet or alert at a time: a burst of taps opens one.
-  bool _busy = false;
+    extends State<NotificationSettingsSections> {
+  late final NotificationAccessController? _access;
 
   NotificationSettingsStore get _store => widget.store;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    unawaited(_readAccess());
+    _access = switch (widget.access) {
+      final port? => NotificationAccessController(port),
+      null => null,
+    };
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
+    _access?.dispose();
     super.dispose();
   }
 
-  // Back from the system settings: the permission may have changed.
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(_readAccess());
-  }
-
-  Future<void> _readAccess() async {
-    final access = await widget.access?.access();
-    if (mounted) setState(() => _access = access);
-  }
-
-  Future<void> _guarded(Future<void> Function() action) async {
-    if (_busy) return;
-    _busy = true;
-    try {
-      await action();
-    } finally {
-      _busy = false;
-    }
-  }
-
-  Future<void> _allow(NotificationAccessPort access) => _guarded(() async {
-    switch (_access) {
-      case NotificationAccess.askable:
-        await access.request();
-      case _:
-        await access.openSettings();
-    }
-    await _readAccess();
-  });
-
-  Future<void> _openKind(ChatKind kind) => _guarded(
-    () => AppSheet.show<void>(
-      context,
-      builder: (context) => _KindSheet(store: _store, kind: kind),
-    ),
+  Future<void> _openKind(ChatKind kind) => AppSheet.show<void>(
+    context,
+    builder: (context) => _KindSheet(store: _store, kind: kind),
   );
 
-  Future<void> _reset() => _guarded(() async {
-    final confirmed = await ChromeAlert.show(
+  Future<void> _reset() async {
+    final l10n = context.l10n;
+    final confirmed = await AppNavigator.open(
       context,
-      title: context.l10n.notifyResetTitle,
-      message: context.l10n.notifyResetQuestion,
-      confirm: context.l10n.actionReset,
-      cancel: context.l10n.actionCancel,
-      destructive: true,
+      () => ChromeAlert.show(
+        context,
+        title: l10n.notifyResetTitle,
+        message: l10n.notifyResetQuestion,
+        confirm: l10n.actionReset,
+        cancel: l10n.actionCancel,
+        destructive: true,
+      ),
     );
     if (confirmed ?? false) await _store.reset();
-  });
+  }
 
   @override
   Widget build(BuildContext context) =>
@@ -178,19 +149,7 @@ class _NotificationSettingsSectionsState
       title: context.l10n.notifyChatsSection,
       footer: context.l10n.notifyChatsHint,
       rows: [
-        if ((widget.access, _access) case (
-          final access?,
-          final state?,
-        ) when !state.shows)
-          SettingsRow(
-            key: NotificationSettingsSections.permissionKey,
-            title: context.l10n.notifyAllow,
-            detail: switch (state) {
-              NotificationAccess.askable => context.l10n.notifyNotAllowedYet,
-              _ => context.l10n.notifyTurnedOff,
-            },
-            onTap: () => unawaited(_allow(access)),
-          ),
+        if (_access case final access?) _permission(access),
         for (final kind in ChatKind.values)
           _KindRow(
             key: NotificationSettingsSections.kindKey(kind),
@@ -211,6 +170,23 @@ class _NotificationSettingsSectionsState
       ],
     );
   }
+
+  // The permission's row, while the platform does not give it.
+  Widget _permission(NotificationAccessController access) =>
+      ValueListenableBuilder(
+        valueListenable: access.select((state) => state.data.access),
+        builder: (context, state, _) => switch (state) {
+          final state? when !state.shows => SettingsRow(
+            key: NotificationSettingsSections.permissionKey,
+            title: context.l10n.notifyAllow,
+            detail: state == NotificationAccess.askable
+                ? context.l10n.notifyNotAllowedYet
+                : context.l10n.notifyTurnedOff,
+            onTap: () => unawaited(access.allow()),
+          ),
+          _ => const SizedBox.shrink(),
+        },
+      );
 
   Widget _inApp(NotificationSettings settings) {
     final inApp = settings.inApp;
@@ -293,11 +269,11 @@ class _NotificationSettingsSectionsState
   Widget _other() => SettingsSection(
     title: context.l10n.notifyOtherSection,
     rows: [
-      if (widget.access case final access?)
+      if (_access case final access?)
         SettingsRow(
           title: context.l10n.notifySystemSettings,
           detail: context.l10n.notifySystemSettingsDetail,
-          onTap: () => unawaited(_guarded(access.openSettings)),
+          onTap: () => unawaited(access.openSettings()),
         ),
       SettingsRow(
         key: NotificationSettingsSections.resetKey,

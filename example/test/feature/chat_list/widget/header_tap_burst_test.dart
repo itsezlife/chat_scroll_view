@@ -154,7 +154,7 @@ void main() {
     await tapTwice(tester, backOf(ChatFolderNamePage));
     expect(find.byType(ChatFoldersPage), findsOneWidget);
     await tapTwice(tester, backOf(ChatFoldersPage));
-    expect(find.byType(SettingsPageFrame, skipOffstage: false), findsNothing);
+    expect(find.byType(SettingsPageFrame, skipOffstage: false), findsOneWidget);
     expect(find.byType(SettingsPage), findsOneWidget);
   });
 
@@ -207,14 +207,14 @@ void main() {
     unawaited(
       AppNavigator.push(
         settings,
-        JournalPage.route(journal: dependencies.journal),
+        DiagnosticsPage.route(journal: dependencies.journal),
       ),
     );
     await settle(tester);
-    expect(find.byType(JournalPage), findsOneWidget);
+    expect(find.byType(DiagnosticsPage), findsOneWidget);
     expect(held(), isTrue);
 
-    unawaited(AppNavigator.back(tester.element(find.byType(JournalPage))));
+    unawaited(AppNavigator.back(tester.element(find.byType(DiagnosticsPage))));
     await settle(tester);
     expect(held(), isFalse);
   });

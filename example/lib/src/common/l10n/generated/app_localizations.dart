@@ -4109,7 +4109,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsCacheState.
   ///
   /// In ru, this message translates to:
-  /// **'{state, select, clearing{Очищаем…} cleared{Очищено} other{Все чаты снова прочитаются с сервера}}'**
+  /// **'{state, select, clearing{Очищаем…} cleared{Очищено} failed{Не удалось очистить. Попробуйте ещё раз.} other{Все чаты снова прочитаются с сервера}}'**
   String settingsCacheState(String state);
 }
 

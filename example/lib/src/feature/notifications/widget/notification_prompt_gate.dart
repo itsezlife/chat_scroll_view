@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_prompt.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -41,20 +42,24 @@ class _NotificationPromptGateState extends State<NotificationPromptGate> {
     });
   }
 
-  Future<bool> _explain(NotificationAccess access) async {
-    if (!mounted) return false;
+  // Null when the user never saw it: the screen went, or it has something
+  // of its own open that the alert would come up over.
+  Future<bool?> _explain(NotificationAccess access) async {
+    if (!mounted) return null;
     final l10n = context.l10n;
-    final answer = await ChromeAlert.show(
-      context,
-      title: l10n.notificationPromptTitle,
-      message: l10n.notificationPromptMessage,
-      confirm: access == NotificationAccess.blocked
-          ? l10n.notificationPromptSettings
-          : l10n.notificationPromptProceed,
-      cancel: l10n.notificationPromptLater,
-      destructive: false,
-    );
-    return answer ?? false;
+    return AppNavigator.open(context, () async {
+      final confirmed = await ChromeAlert.show(
+        context,
+        title: l10n.notificationPromptTitle,
+        message: l10n.notificationPromptMessage,
+        confirm: access == NotificationAccess.blocked
+            ? l10n.notificationPromptSettings
+            : l10n.notificationPromptProceed,
+        cancel: l10n.notificationPromptLater,
+        destructive: false,
+      );
+      return confirmed ?? false;
+    });
   }
 
   @override

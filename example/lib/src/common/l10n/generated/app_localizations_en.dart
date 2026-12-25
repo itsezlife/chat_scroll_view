@@ -2939,6 +2939,7 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.selectLogic(state, {
       'clearing': 'Clearing…',
       'cleared': 'Cleared',
+      'failed': 'Couldn\'t clear. Try again.',
       'other': 'Every chat is read from the server again',
     });
     return '$_temp0';
