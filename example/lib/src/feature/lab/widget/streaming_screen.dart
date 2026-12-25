@@ -21,10 +21,10 @@ final _markHook = ChatInlineHook(
 
 /// A demo chat row: one fixed object per id, whoever speaks.
 @immutable
-class StreamingDemoMessage implements IChatMessage {
+class StreamingMessage implements IChatMessage {
   /// Creates a row of [id] spoken by [sender] with [text] (the settled text
   /// of an assistant row, or the whole text of the user's).
-  const StreamingDemoMessage({
+  const StreamingMessage({
     required this.id,
     required this.sender,
     required this.text,
@@ -48,10 +48,10 @@ class StreamingDemoMessage implements IChatMessage {
 }
 
 /// In-memory source: a short history plus rows the demo inserts.
-class StreamingDemoDataSource extends ChatDataSource {
+class StreamingDataSource extends ChatDataSource {
   /// Seeds one user message.
-  StreamingDemoDataSource() {
-    final first = StreamingDemoMessage(
+  StreamingDataSource() {
+    final first = StreamingMessage(
       id: 1,
       sender: 'me',
       text: 'Stream me a reply.',
@@ -111,7 +111,7 @@ controller.settle(finalText);
 /// Public so a test can read the live state.
 class StreamingScreenState extends State<StreamingScreen> {
   /// The in-memory source.
-  final source = StreamingDemoDataSource();
+  final source = StreamingDataSource();
 
   /// Viewport controller.
   final scroll = ChatScrollController();
@@ -153,13 +153,13 @@ class StreamingScreenState extends State<StreamingScreen> {
       liveId = replyId;
     });
     source.insertMessages([
-      StreamingDemoMessage(
+      StreamingMessage(
         id: userId,
         sender: 'me',
         text: 'Stream me a reply.',
         createdAt: now,
       ),
-      StreamingDemoMessage(
+      StreamingMessage(
         id: replyId,
         sender: 'assistant',
         text: '',
@@ -177,7 +177,7 @@ class StreamingScreenState extends State<StreamingScreen> {
       // The final text wins, then the row is swapped once.
       live.settle(reply);
       source.updateMessage(
-        StreamingDemoMessage(
+        StreamingMessage(
           id: replyId,
           sender: 'assistant',
           text: reply,
@@ -206,7 +206,7 @@ class StreamingScreenState extends State<StreamingScreen> {
     ChatMessageStatus status,
     MessageRunLayout run,
   ) {
-    if (message is! StreamingDemoMessage) return const SizedBox(height: 48);
+    if (message is! StreamingMessage) return const SizedBox(height: 48);
     final mine = message.sender == 'me';
     final live = id == liveId ? body : null;
     return Padding(

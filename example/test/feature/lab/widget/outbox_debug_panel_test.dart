@@ -36,7 +36,7 @@ void main() {
   late int exits;
   late OutboxDebugActions actions;
   late DiagnosticsJournal journal;
-  late DemoUploadTransport transport;
+  late UploadTransport$Fake transport;
 
   setUp(() {
     diagnostics = RecordingDiagnostics.install();
@@ -50,7 +50,7 @@ void main() {
     exits = 0;
     actions = OutboxDebugActions(engine: engine, exit: () => exits++);
     journal = DiagnosticsJournal.memory();
-    transport = DemoUploadTransport(latency: Duration.zero);
+    transport = UploadTransport$Fake(latency: Duration.zero);
   });
 
   tearDown(() async {

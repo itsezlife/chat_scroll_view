@@ -184,7 +184,7 @@ final Map<String, _InitializationStep> _processSteps =
         // app's (message menus, the composer's, the panel's) unless the app
         // takes it over.
         if (kIsWeb) unawaited(BrowserContextMenu.disableContextMenu());
-        ExamplePreImeBackNative.bind(
+        ChatPreImeBackNative$Channel.bind(
           onBack: () => dependencies.lab.onPreImeBack?.call(),
         );
       },
@@ -491,7 +491,7 @@ _dependencySteps = <String, _InitializationStep>{
         monitor: context.connection.monitor,
         store: dependencies.keyValueStore,
         startChatId: config.backendChatId,
-        uploads: DemoUploadTransport(),
+        uploads: UploadTransport$Fake(),
         describe: context.known.describe,
       ),
       AppBackend.fake => await AccountBackend$Fake.open(

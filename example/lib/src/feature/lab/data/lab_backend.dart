@@ -52,8 +52,8 @@ final class LabBackend {
   };
 
   /// The in-process end of the uploads, while a transfer engine sends to it.
-  DemoUploadTransport? get uploads => switch (_account.backend.uploads) {
-    final DemoUploadTransport uploads when _transfers != null => uploads,
+  UploadTransport$Fake? get uploads => switch (_account.backend.uploads) {
+    final UploadTransport$Fake uploads when _transfers != null => uploads,
     _ => null,
   };
 }

@@ -7,7 +7,7 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 void main() {
   test('uploads go to the in-process transport unless a dev server is named, '
       'which then comes first over tus', () {
-    final transport = DemoUploadTransport(latency: Duration.zero);
+    final transport = UploadTransport$Fake(latency: Duration.zero);
     final client = HttpBytesClient();
     addTearDown(client.close);
 

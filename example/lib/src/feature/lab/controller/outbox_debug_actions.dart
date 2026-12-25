@@ -29,7 +29,7 @@ abstract interface class TransferDebugHooks {
   factory TransferDebugHooks.engine(
     Transfers transfers, {
     required NetworkCut cut,
-    DemoUploadTransport? transport,
+    UploadTransport$Fake? transport,
   }) = _EngineDebugHooks;
 
   /// The engine's state now; null when there is none.
@@ -48,7 +48,7 @@ final class _EngineDebugHooks implements TransferDebugHooks {
 
   final Transfers _transfers;
   final NetworkCut cut;
-  final DemoUploadTransport? transport;
+  final UploadTransport$Fake? transport;
 
   @override
   TransfersDebugSnapshot snapshot() => _transfers.debugSnapshot();

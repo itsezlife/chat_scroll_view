@@ -74,7 +74,7 @@ class OutboxDebugPanel extends StatefulWidget {
 
   /// The in-process upload transport, for its switches; null when the
   /// engine has none (a test's fake outbox).
-  final DemoUploadTransport? transport;
+  final UploadTransport$Fake? transport;
 
   /// The development upload server uploads go to first; null without one.
   final Uri? uploadServer;
@@ -129,7 +129,7 @@ class OutboxDebugPanel extends StatefulWidget {
     required OutboxDebugActions actions,
     required DiagnosticsJournal journal,
     ChatServer$Fake? server,
-    DemoUploadTransport? transport,
+    UploadTransport$Fake? transport,
     Uri? uploadServer,
     AccountSync? accountSync,
     AwayPosts? away,

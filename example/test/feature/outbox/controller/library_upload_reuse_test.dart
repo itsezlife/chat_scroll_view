@@ -91,7 +91,7 @@ void main() {
     library = FakeMediaLibrary(assets: 1);
     diagnostics = RecordingDiagnostics.install();
     transport = _CountingTransport(
-      DemoUploadTransport(latency: Duration.zero, partBytes: 1 << 20),
+      UploadTransport$Fake(latency: Duration.zero, partBytes: 1 << 20),
     );
     preparation = AttachPreparation(
       prepare: prepare,

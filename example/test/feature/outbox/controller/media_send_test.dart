@@ -43,7 +43,7 @@ void main() {
       lifecycle: ManualPlaybackLifecycleSource(
         initial: AppLifecycleState.resumed,
       ),
-      transports: [DemoUploadTransport(latency: Duration.zero, partBytes: 4)],
+      transports: [UploadTransport$Fake(latency: Duration.zero, partBytes: 4)],
       online: true,
     );
     demo = TestOutbox.over(

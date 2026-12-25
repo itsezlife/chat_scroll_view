@@ -10,10 +10,10 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 ///
 /// Example only. A development server over the network takes its place
 /// once one is chosen; this one keeps the demo working with no network.
-final class DemoUploadTransport implements UploadTransport {
+final class UploadTransport$Fake implements UploadTransport {
   /// A transport that answers each call after [latency], in parts of
   /// [partBytes].
-  DemoUploadTransport({
+  UploadTransport$Fake({
     this.latency = const Duration(milliseconds: 150),
     int partBytes = 512 * 1024,
   }) : capabilities = UploadCapabilities(
@@ -44,11 +44,11 @@ final class DemoUploadTransport implements UploadTransport {
   Future<UploadSession> open(UploadInfo info, {String? resumeToken}) async {
     await _call();
     if (resumeToken != null && _$tokens.contains(resumeToken)) {
-      return _DemoUploadSession(this, resumeToken, resumed: true);
+      return _UploadSession(this, resumeToken, resumed: true);
     }
     final token = 'demo-${_$uploads++}';
     _$tokens.add(token);
-    return _DemoUploadSession(this, token, resumed: false);
+    return _UploadSession(this, token, resumed: false);
   }
 
   Future<void> _call() async {
@@ -67,14 +67,10 @@ final class DemoUploadTransport implements UploadTransport {
   }
 }
 
-final class _DemoUploadSession implements UploadSession {
-  _DemoUploadSession(
-    this._transport,
-    this.resumeToken, {
-    required this.resumed,
-  });
+final class _UploadSession implements UploadSession {
+  _UploadSession(this._transport, this.resumeToken, {required this.resumed});
 
-  final DemoUploadTransport _transport;
+  final UploadTransport$Fake _transport;
 
   @override
   final String resumeToken;

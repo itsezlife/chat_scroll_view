@@ -20,13 +20,13 @@ void main() {
   late Transfers transfers;
   late ValueNotifier<NetworkClass> device;
   late NetworkCut cut;
-  late DemoUploadTransport transport;
+  late UploadTransport$Fake transport;
   late VoidCallback stop;
 
   setUp(() async {
     final directory = Directory.systemTemp.createTempSync('cut_transfers_');
     addTearDown(() => directory.deleteSync(recursive: true));
-    transport = DemoUploadTransport(latency: Duration.zero);
+    transport = UploadTransport$Fake(latency: Duration.zero);
     transfers = await Transfers.open(
       cache: const TransferBytesCache(keyOf: MpxStack.cacheKeyOf),
       directory: directory.path,
