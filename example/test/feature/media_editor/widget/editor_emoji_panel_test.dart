@@ -17,8 +17,8 @@ import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart'
 import 'package:chat_scroll_view_example/src/feature/composer/data/emoji_panel_page.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/controller/editor_content.dart';
-import 'package:chat_scroll_view_example/src/feature/media_editor/model/app_editor_skin.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/model/editor_text_emoji.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/widget/app_editor_skin.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/widget/editor_emoji_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/widget/editor_emoji_popup.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/widget/editor_surfaces_screen.dart';

@@ -9,9 +9,8 @@ import 'package:chat_scroll_view_example/src/feature/media_editor/controller/edi
 import 'package:chat_scroll_view_example/src/feature/media_editor/data/created_stickers.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/data/kept_edits.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/data/kept_picture_image.dart';
-import 'package:chat_scroll_view_example/src/feature/media_editor/model/app_editor_skin.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/model/editor_dependencies.dart';
-import 'package:chrome_foundation/chrome_foundation.dart' show ChromeAlert;
+import 'package:chat_scroll_view_example/src/feature/media_editor/model/editor_motion_text.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
@@ -84,8 +83,10 @@ final class AppPictures {
   );
 
   /// Takes the profile picture away.
-  Future<void> removeAvatar(BuildContext context) =>
-      _take(context, (record) => record.withAvatar(null));
+  Future<void> removeAvatar(
+    BuildContext context, {
+    required EditorSurfaces surfaces,
+  }) => _take(context, surfaces, (record) => record.withAvatar(null));
 
   /// Puts a photo the user picks behind the chats.
   Future<void> changeWallpaper(
@@ -120,8 +121,10 @@ final class AppPictures {
   }
 
   /// Gives the chats the app's own wallpaper again.
-  Future<void> resetWallpaper(BuildContext context) =>
-      _take(context, (record) => record.withWallpaper(null));
+  Future<void> resetWallpaper(
+    BuildContext context, {
+    required EditorSurfaces surfaces,
+  }) => _take(context, surfaces, (record) => record.withWallpaper(null));
 
   /// Makes a sticker from a photo the user picks and answers its key; null
   /// when none was made.
@@ -164,10 +167,10 @@ final class AppPictures {
     AnimationEncoder Function()? animationEncoder,
     SubjectSegmenter Function()? segmenter,
     EditPolicy Function(EditPolicy preset)? policy,
-  }) => _once(() async {
+  }) => _once(context, surfaces, () async {
     final edits = _dependencies.edits;
     if (!edits.isAvailable) {
-      return _tell(
+      return surfaces.tell(
         context,
         context.l10n.editorUnavailableTitle,
         context.l10n.editorUnavailableMessage,
@@ -184,7 +187,7 @@ final class AppPictures {
       IntakeSource$Blob() => null,
     };
     if (source == null)
-      return _tell(context, context.l10n.editorOpenFailedPhoto);
+      return surfaces.tell(context, context.l10n.editorOpenFailedPhoto);
 
     final content = EditorContent(
       dependencies: _dependencies,
@@ -205,13 +208,13 @@ final class AppPictures {
         slots: EditSlots(
           pickEntity: content.pick,
           textPanel: panel,
-          confirmDiscard: AppEditorSkin.confirmDiscard,
+          confirmDiscard: surfaces.confirmDiscard,
           segmenter: segmenter?.call(),
         ),
         entityPicture: content.picture,
         memory: edits.memory,
         policy: policy,
-        skin: AppEditorSkin.of(context),
+        skin: surfaces.skin(context),
       );
       if (result case EditResult(
         stillFile: final file?,
@@ -240,16 +243,21 @@ final class AppPictures {
     }
     // Over the page that asked: the editor is closed.
     if (loss != null && context.mounted) {
-      await _tell(context, AppEditorSkin.motionLost(loss, context.l10n));
+      await surfaces.tell(context, EditorMotionText.of(loss, context.l10n));
     }
-  }, context);
+  });
 
   Future<void> _take(
     BuildContext context,
+    EditorSurfaces surfaces,
     KeptEditsRecord Function(KeptEditsRecord record) change,
-  ) => _once(() => kept.update(change), context);
+  ) => _once(context, surfaces, () => kept.update(change));
 
-  Future<void> _once(Future<void> Function() work, BuildContext context) async {
+  Future<void> _once(
+    BuildContext context,
+    EditorSurfaces surfaces,
+    Future<void> Function() work,
+  ) async {
     if (_isBusy) return;
     _isBusy = true;
     try {
@@ -264,27 +272,12 @@ final class AppPictures {
         ),
       );
       if (context.mounted) {
-        await _tell(context, context.l10n.editorNotKept);
+        await surfaces.tell(context, context.l10n.editorNotKept);
       }
     } finally {
       _isBusy = false;
     }
   }
-
-  static Future<void> _tell(
-    BuildContext context,
-    String title, [
-    String? message,
-  ]) => ChromeAlert.open<void>(
-    context,
-    barrierLabel: context.l10n.editorColourClose,
-    builder: (context) => ChromeAlert(
-      title: title,
-      message: message,
-      cancel: context.l10n.editorColourClose,
-      onAnswer: (_) => Navigator.of(context).pop(),
-    ),
-  );
 
   // The mean of the picture read very small.
   Future<Color> _averageOf(EditFile file) async {

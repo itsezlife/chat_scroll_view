@@ -1,12 +1,10 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
-import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/controller/editor_surfaces.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/data/moving_content.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/model/editor_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/platform/local_file.dart';
-import 'package:chrome_foundation/chrome_foundation.dart' show ChromeAlert;
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
@@ -34,7 +32,7 @@ final class EditorContent {
   /// The app's content.
   final EditorDependencies dependencies;
 
-  /// Where the content is picked.
+  /// Where the content is picked and what went wrong is told.
   final EditorSurfaces surfaces;
 
   /// The file picker.
@@ -116,15 +114,7 @@ final class EditorContent {
       };
       if (photo != null) return photo;
       if (!request.context.mounted) return null;
-      final l10n = request.context.l10n;
-      final picksAnother = await ChromeAlert.show(
-        request.context,
-        title: l10n.editorOpenFailedPhoto,
-        confirm: l10n.editorPickAnother,
-        cancel: l10n.editorCancel,
-        destructive: false,
-      );
-      if (picksAnother != true) return null;
+      if (!await surfaces.askAnotherPhoto(request.context)) return null;
     }
   }
 

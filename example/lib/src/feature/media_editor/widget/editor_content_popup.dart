@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/floating_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/widget/editor_content_pages.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
@@ -40,6 +41,7 @@ class EditorContentPopup extends StatefulWidget {
   final VoidCallback onGone;
 
   /// Opens it over [context]; completes with what was picked, or with null.
+  /// While one is open, another tap opens none and answers null.
   static Future<ContentPicked?> show(
     BuildContext context, {
     required PanelContent content,
@@ -69,7 +71,10 @@ class EditorContentPopup extends StatefulWidget {
         ),
       ),
     );
-    navigator.push(route).whenComplete(() => done(null)).ignore();
+    AppNavigator.open<void>(
+      context,
+      () => AppNavigator.raise(navigator, route),
+    ).whenComplete(() => done(null)).ignore();
     return picked.future;
   }
 

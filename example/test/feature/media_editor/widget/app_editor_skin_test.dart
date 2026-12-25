@@ -7,7 +7,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:chat_scroll_view_example/src/feature/media_editor/model/app_editor_skin.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/widget/app_editor_skin.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeInk;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -47,7 +47,7 @@ void main() {
       jsonDecode(File('lib/src/common/l10n/app_ru.arb').readAsStringSync())
           as Map<String, Object?>;
   final ours = File(
-    'lib/src/feature/media_editor/model/app_editor_skin.dart',
+    'lib/src/feature/media_editor/widget/app_editor_skin.dart',
   ).readAsStringSync();
 
   for (final (type, path) in const [

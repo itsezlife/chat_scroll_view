@@ -68,14 +68,6 @@ abstract final class AppEditorSkin {
       ) ??
       false;
 
-  /// What to say of content that moved in the editor and is not in the result
-  /// as it was.
-  static String motionLost(MotionLoss loss, AppLocalizations l10n) =>
-      switch (loss) {
-        MotionLoss.still => l10n.editorMotionStill,
-        MotionLoss.order => l10n.editorMotionReordered,
-      };
-
   static EditorLabels _labels(AppLocalizations l10n) => EditorLabels(
     done: l10n.editorDone,
     cancel: l10n.editorCancel,
@@ -177,7 +169,7 @@ abstract final class AppEditorSkin {
   static String _videoLine(VideoOutput output, MediaStrings media) {
     final MediaDimensions(:width, :height) = output.compression.size;
     return [
-      '${width}x$height',
+      [width, height].join('x'),
       media.duration(output.duration),
       if (output.estimatedBytes case final bytes?) '~${media.size(bytes)}',
     ].join(', ');

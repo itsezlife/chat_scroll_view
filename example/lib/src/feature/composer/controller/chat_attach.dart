@@ -22,7 +22,7 @@ import 'package:chat_scroll_view_example/src/feature/composer/model/attach_repla
 import 'package:chat_scroll_view_example/src/feature/composer/model/chat_drop_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/controller/editor_content.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/data/attach_edits.dart';
-import 'package:chat_scroll_view_example/src/feature/media_editor/model/app_editor_skin.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/model/editor_motion_text.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/platform/local_file.dart';
 import 'package:content_model/content_model.dart'
@@ -287,7 +287,7 @@ final class ChatAttach extends AttachSheetHost {
         pickEntity: content.pick,
         paste: content.paste,
         textPanel: panel,
-        confirmDiscard: AppEditorSkin.confirmDiscard,
+        confirmDiscard: surfaces.editor.confirmDiscard,
       ),
       entityPicture: content.picture,
       memory: edits.memory,
@@ -558,7 +558,7 @@ final class ChatAttach extends AttachSheetHost {
   }) async {
     _$context = context;
     if (picker case final pick?) {
-      final skin = AppEditorSkin.of(context);
+      final skin = surfaces.editor.skin(context);
       final outcome = await pick(context);
       return await _finish(
         outcome,
@@ -583,7 +583,7 @@ final class ChatAttach extends AttachSheetHost {
     final (intake, directory, open) = await (
       _$intake,
       _$work,
-      _begin(AppEditorSkin.of(context), replacing: replacing),
+      _begin(surfaces.editor.skin(context), replacing: replacing),
     ).wait;
     if (!context.mounted) {
       // Nobody saw the draft: it stays.
@@ -696,7 +696,7 @@ final class ChatAttach extends AttachSheetHost {
       (intake, directory, open) = await (
         _$intake,
         _$work,
-        _begin(AppEditorSkin.of(context), replacing: replacing, item: item),
+        _begin(surfaces.editor.skin(context), replacing: replacing, item: item),
       ).wait;
     } finally {
       _$joining = null;
@@ -1056,7 +1056,7 @@ final class ChatAttach extends AttachSheetHost {
       AttachInteraction$EditNotOpened() => l10n.attachEditNotOpened,
       AttachInteraction$EditNotFinished() => l10n.attachEditNotFinished,
       AttachInteraction$EditsLost(:final items) => l10n.attachEditsLost(items),
-      AttachInteraction$MotionLost(:final loss) => AppEditorSkin.motionLost(
+      AttachInteraction$MotionLost(:final loss) => EditorMotionText.of(
         loss,
         l10n,
       ),

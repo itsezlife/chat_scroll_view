@@ -90,7 +90,9 @@ class PicturesSettingsSections extends StatelessWidget {
                     icon: const ChromeIcon(ChromeIconId.delete),
                     label: l10n.settingsRemovePhoto,
                     destructive: true,
-                    onSelected: () => unawaited(pictures.removeAvatar(context)),
+                    onSelected: () => unawaited(
+                      pictures.removeAvatar(context, surfaces: surfaces),
+                    ),
                   ),
               ],
             ),
@@ -119,8 +121,9 @@ class PicturesSettingsSections extends StatelessWidget {
                     id: 'reset',
                     icon: const ChromeIcon(ChromeIconId.retry),
                     label: l10n.settingsWallpaperReset,
-                    onSelected: () =>
-                        unawaited(pictures.resetWallpaper(context)),
+                    onSelected: () => unawaited(
+                      pictures.resetWallpaper(context, surfaces: surfaces),
+                    ),
                   ),
               ],
             ),

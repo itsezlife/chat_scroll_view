@@ -16,7 +16,6 @@ import 'package:chat_scroll_view_example/src/feature/composer/controller/compose
 import 'package:chat_scroll_view_example/src/feature/composer/data/pasted_files.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/attach_replacement.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/controller/sent_media_finish.dart';
-import 'package:chat_scroll_view_example/src/feature/media_editor/model/app_editor_skin.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/model/chat_edit_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/platform/local_file.dart';
@@ -632,7 +631,7 @@ final class ChatMediaEdit {
           },
         ),
         skin: attach.surfaces.editor.sentSkin(
-          AppEditorSkin.of(context),
+          context,
           finish: finish,
           label: strings.sendAsNew,
         ),

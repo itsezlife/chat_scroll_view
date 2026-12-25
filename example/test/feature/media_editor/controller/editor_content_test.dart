@@ -301,6 +301,38 @@ void main() {
       variant: TargetPlatformVariant.only(TargetPlatform.macOS),
     );
 
+    testWidgets(
+      'a burst of taps opens one, and the next tap opens another',
+      (tester) async {
+        await pump(tester);
+        final answers = <EntityPick?>[];
+        final bridge = content();
+        void tap() => bridge
+            .pick(request(EditContentKind.sticker, anchor: button))
+            .then(answers.add)
+            .ignore();
+        for (var i = 0; i < 4; i++) {
+          tap();
+        }
+        await rest(tester);
+        expect(popup, findsOneWidget);
+        expect(answers, [null, null, null]);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await rest(tester);
+        expect(popup, findsNothing);
+        expect(answers, hasLength(4));
+
+        tap();
+        await rest(tester);
+        expect(popup, findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await rest(tester);
+        expect(tester.takeException(), isNull);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    );
+
     testWidgets('a phone keeps the sheet', (tester) async {
       await pump(tester);
       content().pick(request(EditContentKind.sticker, anchor: button)).ignore();
