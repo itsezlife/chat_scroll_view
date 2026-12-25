@@ -1,3 +1,4 @@
+import 'package:chat_capabilities/chat_capabilities.dart' show ChatCapabilities;
 import 'package:chat_outbox/chat_outbox.dart'
     show
         ChatActionSender,
@@ -9,6 +10,7 @@ import 'package:chat_outbox/chat_outbox.dart'
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatDataSource, IChatMessage;
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/self_user.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
@@ -265,4 +267,14 @@ abstract interface class AccountChats {
 
   /// Whether [chat] is the user's own saved chat.
   bool isSaved(CachedChatId chat);
+
+  /// What the user may do in the chat [chatId] of [kind] as it opens, at
+  /// [now] (a dated ban is dated from it); messages are held to
+  /// [messageLength] code points.
+  ChatCapabilities capabilitiesOf(
+    ChatId chatId, {
+    required ChatDeliveryKind kind,
+    required int messageLength,
+    required DateTime now,
+  });
 }

@@ -41,9 +41,11 @@ void main() {
     RecordingDiagnostics.install();
     now = _start;
     bulletins = BulletinController();
-    host = ChatCapabilitiesHost.forRights(
-      DemoChatRights.member,
-      messageLength: AppConfig.defaultMessageLengthMax,
+    host = ChatCapabilitiesHost(
+      initial: DemoChatRights.member.resolve(
+        now,
+        messageLength: AppConfig.defaultMessageLengthMax,
+      ),
       chatId: const ChatId('chat-1'),
       bulletins: BulletinSurfaces()..register(bulletins),
       strings: () => ChatDenialStrings.of(TestL10n.en),

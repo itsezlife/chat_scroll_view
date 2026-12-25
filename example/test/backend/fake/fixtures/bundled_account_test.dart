@@ -4,9 +4,14 @@
 /// **Seam:** `BundledAccount` and `AccountBackend.chats`.
 library;
 
+import 'package:chat_capabilities/chat_capabilities.dart' show ChatCapabilities;
+import 'package:chat_scroll_view_example/src/backend/backend.dart'
+    show AccountChats;
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -119,5 +124,41 @@ void main() {
       supabase.backend.chats.isSaved(const CachedChatId('backend.2')),
       isFalse,
     );
+  });
+
+  test('the backend says what the user may do in a chat: the bundled chats '
+      'by their fixtures, a real server\'s by their kind', () async {
+    final fake = await createTestDependencies();
+    addTearDown(fake.dispose);
+    final supabase = await createTestDependencies(
+      config: const AppConfig(backend: AppBackend.supabase, backendChatId: 2),
+      supabase: FakeBackendServer().project,
+    );
+    addTearDown(supabase.dispose);
+    final now = DateTime.utc(2026);
+
+    ChatCapabilities of(
+      AccountChats chats,
+      ChatId chat,
+      ChatDeliveryKind kind,
+    ) => chats.capabilitiesOf(chat, kind: kind, messageLength: 100, now: now);
+
+    for (final chat in BundledAccount.chats) {
+      expect(
+        of(fake.backend.chats, chat.id, chat.kind),
+        DemoChatRights.ofChat(
+          chat.id,
+          kind: chat.kind,
+        ).resolve(now, messageLength: 100),
+        reason: chat.title,
+      );
+    }
+    for (final kind in ChatDeliveryKind.values) {
+      expect(
+        of(supabase.backend.chats, const ChatId('backend.2'), kind),
+        DemoChatRights.forKind(kind).resolve(now, messageLength: 100),
+        reason: kind.name,
+      );
+    }
   });
 }

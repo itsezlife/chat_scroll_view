@@ -15,14 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// The imports still owed, each with the ticket that takes it out. The list
 /// may only shrink: a new import fails the test, and so does an entry whose
 /// import is gone.
-const Map<(String file, String import), String> _owed = {
-  ('app/widget/app.dart', 'fake/fixtures/demo_chat_rights.dart'): '17',
-  (
-    'capabilities/controller/chat_capabilities_binding.dart',
-    'fake/fixtures/demo_chat_rights.dart',
-  ): '17',
-  ('chat/widget/chat_screen.dart', 'fake/fixtures/demo_chat_rights.dart'): '17',
-};
+const Map<(String file, String import), String> _owed = {};
 
 void main() {
   test('no feature imports a server but the ones still owed', () {

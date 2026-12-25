@@ -1,7 +1,6 @@
 import 'package:account_cache_drift/account_cache_drift.dart'
     show DriftSyncStore;
 import 'package:chat_composer/chat_composer.dart' show ComposerView;
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/app_language.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
@@ -333,13 +332,8 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
     }
   }
 
-  Widget _chatOf(BuildContext context, ChatListEntry entry) => _chat(
-    context,
-    kind: entry.kind,
-    title: entry.title,
-    chatId: entry.id,
-    rights: DemoChatRights.ofChat(entry.id, kind: entry.kind),
-  );
+  Widget _chatOf(BuildContext context, ChatListEntry entry) =>
+      _chat(context, kind: entry.kind, title: entry.title, chatId: entry.id);
 
   // The account's chats: each over its history on the account's server.
   late final ChatRepository _accountChats = ChatComposition.repository(
@@ -356,7 +350,6 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
     ChatDeliveryKind kind = ChatDeliveryKind.standard,
     String? title,
     ChatId? chatId,
-    DemoChatRights? rights,
   }) => ViewerBackdropZoom(
     child: WidgetChatScreen(
       dependencies: _dependencies,
@@ -366,7 +359,6 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
       kind: kind,
       title: title,
       chatId: chatId ?? _dependencies.backend.chats.start,
-      rights: rights,
       attachPicker: widget.attachPicker,
     ),
   );

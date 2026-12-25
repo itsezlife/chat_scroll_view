@@ -4,7 +4,6 @@ import 'package:attach_sheet/attach_sheet.dart' show AttachCapabilities;
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_composer/chat_composer.dart' show ComposerPanelAction;
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
@@ -12,8 +11,7 @@ import 'package:flutter/foundation.dart';
 import 'package:listen/listen.dart' as listen;
 
 /// The host side of one chat's **chat capabilities**: the one signal the
-/// chat's consumers read, the denial feedback they report through, and the
-/// demo's resolution of both.
+/// chat's consumers read, and the denial feedback they report through.
 ///
 /// - [capabilities] is the chat's value, wrapped once with its diagnostics
 ///   (`valueChanged`, `invalidValue` under [chatId]); the screen passes this
@@ -33,7 +31,7 @@ import 'package:listen/listen.dart' as listen;
 ///   ([followSendInFlight]).
 /// - [set] and [update] replace the value live (the debug switcher).
 ///
-/// Created and disposed with the chat screen.
+/// Created and disposed with the open chat.
 final class ChatCapabilitiesHost {
   /// The host of [chatId], starting at [initial]; attempts show on the
   /// topmost live surface of [bulletins]. [now] is the clock slow mode and dated bans are read at.
@@ -53,25 +51,6 @@ final class ChatCapabilitiesHost {
     feedback = CapabilityFeedback(denialText: text, onDenied: _showDenied);
     panelFeedback = CapabilityFeedback(denialText: text);
   }
-
-  /// The host of a demo chat with [rights], resolved now under the
-  /// backend's limit of [messageLength].
-  factory ChatCapabilitiesHost.forRights(
-    DemoChatRights rights, {
-    required ChatId chatId,
-    required int messageLength,
-    required BulletinSurfaces bulletins,
-    required ChatDenialStrings Function() strings,
-    bool? hintBulletins,
-    DateTime Function() now = DateTime.now,
-  }) => ChatCapabilitiesHost(
-    chatId: chatId,
-    initial: rights.resolve(now(), messageLength: messageLength),
-    bulletins: bulletins,
-    strings: strings,
-    hintBulletins: hintBulletins,
-    now: now,
-  );
 
   /// The chat's id: every capabilities event of the chat carries it.
   final ChatId chatId;

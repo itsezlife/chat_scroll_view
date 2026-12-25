@@ -9,7 +9,6 @@ import 'package:chat_composer/chat_composer.dart' show ComposerBottomFade;
 import 'package:chat_outbox/chat_outbox.dart'
     show EditSettlement, EditSettlement$Rejected, OutboxSendPhase;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
@@ -176,7 +175,6 @@ class WidgetChatScreen extends StatefulWidget {
     this.presentationPolicy,
     this.kind = ChatDeliveryKind.standard,
     this.title,
-    this.rights,
     this.attachPicker,
     super.key,
   });
@@ -208,10 +206,6 @@ class WidgetChatScreen extends StatefulWidget {
 
   /// The chat's id: every capabilities event of the chat carries it.
   final ChatId chatId;
-
-  /// What the user may do in the chat, resolved into its capabilities; null
-  /// for the rights of its [kind] (`DemoChatRights.forKind`).
-  final DemoChatRights? rights;
 
   @override
   State<WidgetChatScreen> createState() => _WidgetChatScreenState();
@@ -383,10 +377,14 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// The chat's capabilities, resolved from its rights: the one signal the
   /// composer, the picker, the large-emoji gate and the Logs screen read,
   /// with the denial feedback that shows an attempt as a bulletin.
-  late final ChatCapabilitiesHost _rights = ChatCapabilitiesHost.forRights(
-    widget.rights ?? DemoChatRights.forKind(widget.kind),
+  late final ChatCapabilitiesHost _rights = ChatCapabilitiesHost(
     chatId: widget.chatId,
-    messageLength: widget.dependencies.config.messageLengthMax,
+    initial: widget.dependencies.backend.chats.capabilitiesOf(
+      widget.chatId,
+      kind: widget.kind,
+      messageLength: widget.dependencies.config.messageLengthMax,
+      now: DateTime.now(),
+    ),
     bulletins: _surfaces,
     strings: () => ChatDenialStrings.of(_l10n),
   );
