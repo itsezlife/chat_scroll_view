@@ -2,7 +2,7 @@
 /// over the chat, and after it closes.
 ///
 /// **Seam:** [ChatAttach.open] over the app's test dependencies, its keyboard
-/// hand-off given as callbacks standing in for the chat's input set (a
+/// hand-off a stand-in for the chat's input set (a
 /// claim stands in for the panel's); back is the native pre-IME back.
 library;
 
@@ -21,6 +21,8 @@ import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/attach_underlay_fake.dart';
+import '../../../support/chat_actions_fake.dart';
 import '../../../support/test_dependencies.dart';
 import '../../../support/test_l10n.dart';
 
@@ -31,19 +33,20 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 /// The chat under the sheet: its composer, a panel that stands in for the
-/// keyboard when asked (its claim under the sheet's), the sent messages.
+/// keyboard when asked (its claim under the sheet's).
 final class _Chat {
   _Chat(this.dependencies);
 
   final Dependencies dependencies;
   final composer = ComposerController();
-  final sent = <String>[];
   ChatPreImeBackClaim? panelClaim;
   int panelBacks = 0;
-  int yields = 0;
-  int returns = 0;
-  bool keyboardUp = true;
-  final owned = <bool>[];
+  late final underlay = AttachUnderlay$Fake(
+    onYield: () => panelClaim = ChatPreImeBackClaim.push(() async {
+      panelBacks++;
+      return true;
+    }),
+  )..keyboardUp = true;
   late BuildContext home;
   late final ChatAttach attach;
 
@@ -58,20 +61,8 @@ final class _Chat {
       composer: composer,
       l10n: () => TestL10n.en,
       bulletins: BulletinSurfaces()..register(bulletins),
-      send: (text) async => sent.add(text),
-      yieldKeyboard: () {
-        yields++;
-        // As the chat answers: only a raised keyboard gives its place.
-        if (!keyboardUp) return false;
-        panelClaim = ChatPreImeBackClaim.push(() async {
-          panelBacks++;
-          return true;
-        });
-        return true;
-      },
-      returnKeyboard: () => returns++,
-      keyboardUp: () => keyboardUp,
-      ownKeyboard: owned.add,
+      actions: ChatActions$Fake(),
+      underlay: underlay,
     );
     await tester.pumpWidget(
       MaterialApp(
@@ -185,14 +176,18 @@ void main() {
     chat.composer.focusNode.requestFocus();
     await tester.pump();
     await chat.open(tester);
-    expect(chat.yields, 1);
+    expect(chat.underlay.yields, 1);
     expect(chat.composer.focusNode.hasFocus, isFalse, reason: 'the sheet owns');
 
     expect(await ChatPreImeBackBinding.handleNativeBack(), isTrue);
     await _settle(tester);
     expect(find.byType(AttachSheet), findsNothing);
     expect(chat.panelBacks, 0, reason: 'the sheet took back first');
-    expect(chat.returns, 1, reason: 'the keyboard back in the panel place');
+    expect(
+      chat.underlay.returns,
+      1,
+      reason: 'the keyboard back in the panel place',
+    );
 
     expect(await ChatPreImeBackBinding.handleNativeBack(), isTrue);
     expect(chat.panelBacks, 1);
@@ -203,21 +198,21 @@ void main() {
       'focused with its keyboard down is not given the keyboard on close; '
       'the sheet owns the keyboard while it is up', (tester) async {
     final chat = await start(tester);
-    chat.keyboardUp = false;
+    chat.underlay.keyboardUp = false;
     chat.composer.focusNode.requestFocus();
     await tester.pump();
     await chat.open(tester);
-    expect(chat.owned, [true]);
-    expect(chat.yields, 1, reason: 'asked; the chat answers as it is');
+    expect(chat.underlay.owned, [true]);
+    expect(chat.underlay.yields, 1, reason: 'asked; the chat answers as it is');
 
     await tester.binding.handlePopRoute();
     await _settle(tester);
     expect(find.byType(AttachSheet), findsNothing);
-    expect(chat.owned, [true, false]);
+    expect(chat.underlay.owned, [true, false]);
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(chat.returns, 0);
+    expect(chat.underlay.returns, 0);
     expect(chat.composer.focusNode.hasFocus, isFalse, reason: 'no keyboard');
   });
 }

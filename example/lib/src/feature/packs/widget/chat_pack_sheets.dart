@@ -7,6 +7,7 @@ import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/controller/pack_edits.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/widget/chat_confirm_box.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/widget/chat_sheet_bulletins.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -30,12 +31,6 @@ typedef PackFeedback = ({String title, String info});
 /// stays [BulletinDuration.long] (2750 ms) and an addition
 /// [BulletinDuration.short] (1500 ms).
 abstract final class ChatPackSheets {
-  /// The library's undo window of a removal or an archiving: only a guard
-  /// (ADR 045, *Undo window*). The bulletin ends the window, committing the
-  /// edits when it leaves by anything but Undo; this is comfortably longer
-  /// than the bulletin can stay (its timeout and a press that holds it).
-  static const Duration undoGuard = Duration(seconds: 30);
-
   /// The bulletin after [applied], a favourite, recent or saved GIF edit,
   /// or null when [platform] (this app's when null) shows none: every one
   /// where it says library edits, and elsewhere only a full list that
@@ -59,12 +54,6 @@ abstract final class ChatPackSheets {
       strings: strings,
     );
   }
-
-  /// Whether [requests] take packs away (a removal or an archiving).
-  static bool takesAway(List<PackEditRequest> requests) => switch (requests) {
-    [(edit: LibraryEdit$InstallPack(), pack: _), ...] || [] => false,
-    _ => true,
-  };
 
   /// The box that asks before [requests] take packs away, naming their
   /// packs by title.
@@ -168,7 +157,7 @@ abstract final class ChatPackSheets {
     void edits(List<PackEditRequest> requests) {
       final sheet = sheetContext;
       if (platform.confirmsPackRemovals &&
-          takesAway(requests) &&
+          PackEdits.takesAway(requests) &&
           sheet != null &&
           sheet.mounted) {
         ChromeBoxLayer.of(sheet)
@@ -262,12 +251,8 @@ abstract final class ChatPackSheets {
   /// Applies [requests] to [library] and shows their bulletin through
   /// [bulletins], with Undo for a removal or an archiving.
   ///
-  /// A removal is held for as long as its bulletin shows Undo: the
-  /// bulletin's commit on leave commits the edits (timed out, replaced by
-  /// another, swiped away, the chat gone), and Undo takes them back. The
-  /// library's own window, [undoGuard], is only a bound. With no [bulletins],
-  /// or where [platform] (this app's when null) says no library edits, there
-  /// is no Undo, and the edits commit at once.
+  /// With no [bulletins], or where [platform] (this app's when null) says no
+  /// library edits, there is no Undo, and the edits are done at once.
   static void apply(
     ContentLibrary library,
     List<PackEditRequest> requests,
@@ -276,67 +261,38 @@ abstract final class ChatPackSheets {
     AppPlatformPolicy? platform,
   }) {
     if (requests.isEmpty) return;
-    // Where no bulletin says it, a removal holds no Undo: it is done once
-    // confirmed.
-    if (bulletins == null ||
-        !(platform ?? AppPlatformPolicy.current()).saysLibraryEdits) {
-      for (final request in requests) {
-        library.apply(request.edit, undoWindow: Duration.zero);
-      }
-      return;
-    }
-    final takesAway = ChatPackSheets.takesAway(requests);
-    final applied = [
-      for (final request in requests)
-        library.apply(
-          request.edit,
-          undoWindow: takesAway ? undoGuard : Duration.zero,
-        ),
-    ];
-    final feedback = feedbackOf(requests, strings);
-    final pack = requests.first.pack;
-    bulletins.show(
-      Bulletin(
-        title: feedback.title,
-        message: feedback.info,
-        leading: switch (pack.cover ?? pack.items.firstOrNull?.key) {
-          final cover? => BulletinLeading.thumbnail(cover),
-          null => null,
-        },
-        duration: takesAway ? BulletinDuration.long : BulletinDuration.short,
-        action: takesAway
-            ? BulletinAction.undo(
-                // Each comes back to its own place: the library replays the
-                // edits still in their window.
-                onUndo: () {
-                  for (final edit in applied.reversed) {
-                    edit.undo();
-                  }
-                },
-                // An edit already undone ignores its commit.
-                onCommit: () {
-                  for (final edit in applied) {
-                    edit.commit();
-                  }
-                },
-              )
-            : null,
-      ),
+    final says = (platform ?? AppPlatformPolicy.current()).saysLibraryEdits;
+    final edits = PackEdits.apply(
+      library,
+      requests,
+      undoable: says && bulletins != null,
     );
+    if (says) bulletins?.show(bulletinOf(edits, strings));
   }
 
-  // Nothing shows Undo for it: the window of the bulletin.
-  static const Duration _aloneWindow = Duration(milliseconds: 2750);
-
-  /// Applies [edit] of a pack nothing describes, with no bulletin to name
-  /// it: a removal still keeps its undo window.
-  static AppliedEdit applyAlone(ContentLibrary library, LibraryPackEdit edit) =>
-      library.apply(
-        edit,
-        undoWindow: edit is LibraryEdit$InstallPack
-            ? Duration.zero
-            : _aloneWindow,
-      );
+  /// The bulletin that says [edits], with Undo when they took packs away.
+  ///
+  /// A removal is held for as long as its bulletin shows Undo: the bulletin's
+  /// commit on leave commits the edits (timed out, replaced by another,
+  /// swiped away, the chat gone), and Undo takes them back.
+  static Bulletin bulletinOf(AppliedPackEdits edits, PackSheetStrings strings) {
+    final feedback = feedbackOf(edits.requests, strings);
+    final pack = edits.requests.first.pack;
+    return Bulletin(
+      title: feedback.title,
+      message: feedback.info,
+      leading: switch (pack.cover ?? pack.items.firstOrNull?.key) {
+        final cover? => BulletinLeading.thumbnail(cover),
+        null => null,
+      },
+      duration: edits.takesAway
+          ? BulletinDuration.long
+          : BulletinDuration.short,
+      action: edits.takesAway
+          ? BulletinAction.undo(onUndo: edits.undo, onCommit: edits.commit)
+          : null,
+    );
+  }
 
   /// What the bulletin after [requests] says, in [strings]: its texts by kind
   /// and by what happened.

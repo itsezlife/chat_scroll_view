@@ -129,6 +129,7 @@ import 'feature/capabilities/controller/chat_panel_availability_test.dart'
     as chat_panel_availability_test;
 import 'feature/capabilities/controller/chat_protection_test.dart'
     as chat_protection_test;
+import 'feature/chat/controller/chat_actions_test.dart' as chat_actions_test;
 import 'feature/chat/controller/chat_file_actions_test.dart'
     as chat_file_actions_test;
 import 'feature/chat/controller/chat_open_at_last_read_test.dart'
@@ -224,8 +225,6 @@ import 'feature/chat_list/widget/header_tap_burst_test.dart'
     as header_tap_burst_test;
 import 'feature/composer/controller/chat_attach_back_test.dart'
     as chat_attach_back_test;
-import 'feature/composer/controller/chat_attach_messages_test.dart'
-    as chat_attach_messages_test;
 import 'feature/composer/controller/chat_attach_ownership_test.dart'
     as chat_attach_ownership_test;
 import 'feature/composer/controller/chat_attach_spam_test.dart'
@@ -570,6 +569,10 @@ import 'panel_perf/report_test.dart' as panel_perf_report_test;
 
 void main() {
   group('backend/chat_history_remote_test.dart', chat_history_remote_test.main);
+  group(
+    'feature/chat/controller/chat_actions_test.dart',
+    chat_actions_test.main,
+  );
   group('feature/chat/data/chat_history_test.dart', chat_history_test.main);
   group('feature/chat/widget/chat_header_test.dart', chat_header_test.main);
   group(
@@ -1648,10 +1651,6 @@ void main() {
   group(
     'feature/composer/controller/chat_attach_spam_test.dart',
     chat_attach_spam_test.main,
-  );
-  group(
-    'feature/composer/controller/chat_attach_messages_test.dart',
-    chat_attach_messages_test.main,
   );
   group(
     'feature/composer/controller/chat_attach_ownership_test.dart',

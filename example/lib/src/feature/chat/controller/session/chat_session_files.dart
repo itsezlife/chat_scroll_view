@@ -27,13 +27,11 @@ final class ChatSession$Files {
     required ChatSession$Rights rights,
     required ChatSurfaces surfaces,
   }) {
-    final localContent = dependencies.localContent;
     actions = teardowns.own(
       ChatFileActions(
         chatId: chat.chatId,
         opener: dependencies.fileOpener,
-        lease: (key) async => await localContent?.leaseFile(key),
-        download: localContent?.download,
+        localContent: dependencies.localContent,
         bulletins: feedback.bulletinSurfaces,
         strings: () => ChatFileStrings.of(feedback.l10n),
         share: ChatFileShares.shareSheet,
@@ -59,7 +57,7 @@ final class ChatSession$Files {
         chatId: chat.chatId,
         entries: ChatSaveEntries.current(),
         mediaOf: (id) => chat.source.getMessage(id)?.media ?? const [],
-        allowedOf: rights.itemActionsOf,
+        allowedOf: rights.protection.itemActionsOf,
         reportDenied: (id) =>
             rights.protection.reportDenied(CapabilityAction.save, id),
         onStarted: (job, items, entry) {

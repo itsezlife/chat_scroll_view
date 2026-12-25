@@ -15,6 +15,8 @@ import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizat
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/util/mapped_value_listenable.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/address_link_preview_resolver.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/chat_outgoing_message.dart';
@@ -28,6 +30,7 @@ import 'package:listen/listen.dart' as listen;
 import 'package:panel_presentation/panel_presentation.dart';
 import 'package:viewport_scroll/viewport_scroll.dart' show ViewportScrollRouter;
 
+import 'chat_actions_fake.dart';
 import 'fake_soft_keyboard.dart';
 
 /// One chat's input set and bottom chrome under the app's scopes, as the chat
@@ -65,6 +68,9 @@ final class InputRig {
   /// Edits saved, as `id:body`.
   final List<String> edited = <String>[];
 
+  /// When set, every send is refused with it.
+  ChatActionOutcome? sendDenied;
+
   /// Kinds the user was asked to clear and agreed to.
   final List<SemanticKind> clearAsked = <SemanticKind>[];
 
@@ -90,6 +96,22 @@ final class InputRig {
 
   /// The screen's bulletins, mounted over the stack as the chat mounts its.
   late BulletinController bulletins;
+
+  // What the chat's own teller does with an outcome, as far as the set waits
+  // for it or a test reads it.
+  Future<void> _carryOut(ChatActionOutcome outcome) async {
+    switch (outcome) {
+      case ChatActionOutcome$OpensPack():
+        final sheet = Completer<void>();
+        packSheets.add(sheet);
+        await sheet.future;
+      case ChatActionOutcome$Done(
+        notice: ChatActionNotice$LibraryEdited(:final applied),
+      ):
+        libraryEdits.add(applied);
+      case _:
+    }
+  }
 
   final GlobalKey _island = GlobalKey();
   final GlobalKey _space = GlobalKey();
@@ -209,6 +231,72 @@ final class InputRig {
   }
 }
 
+/// The chat's commands, logged by the rig.
+final class _RigActions extends ChatActions$Fake {
+  _RigActions(this.rig);
+
+  final InputRig rig;
+
+  @override
+  Future<ChatActionOutcome> sendComposed(ChatOutgoingMessage message) async {
+    if (rig._failSends?.call() ?? false) throw Exception('network');
+    if (rig.sendDenied case final denied?) return denied;
+    rig.sent.add(message.body);
+    rig.messages.add(message);
+    return const ChatActionOutcome.quiet();
+  }
+
+  @override
+  Future<ChatActionOutcome> edit(int messageId, String text) async {
+    rig.edited.add('$messageId:$text');
+    return const ChatActionOutcome.quiet();
+  }
+
+  @override
+  ChatActionOutcome sendPasted(List<PastedMedia> media) {
+    rig.pastedMedia.add(media);
+    return const ChatActionOutcome.quiet();
+  }
+
+  @override
+  Future<ChatActionOutcome> openPack(
+    PackId? id, {
+    ContentKey? previewEmoji,
+  }) async {
+    if (id == null) return const ChatActionOutcome.quiet();
+    rig.packsAsked.add(id);
+    return ChatActionOutcome.opensPack(
+      id,
+      kind: PackKind.stickers,
+      canPick: true,
+    );
+  }
+
+  @override
+  ChatActionOutcome editLibrary(LibraryEdit edit) => ChatActionOutcome.done(
+    ChatActionNotice.libraryEdited(rig.dependencies.libraryShown.apply(edit)),
+  );
+
+  @override
+  ChatActionOutcome editPack(LibraryPackEdit edit) => editLibrary(edit);
+}
+
+/// The questions of the chat, answered by the rig.
+final class _RigSurfaces extends Fake implements ChatSurfaces {
+  _RigSurfaces(this.rig);
+
+  final InputRig rig;
+
+  @override
+  Future<bool> confirmClearRecents(SemanticKind kind) async {
+    rig.clearAsked.add(kind);
+    return rig.clearAnswer?.future ?? Future.value(true);
+  }
+
+  @override
+  Future<bool> confirmPastedMedia(List<PastedMedia> media) async => true;
+}
+
 class _Screen extends StatefulWidget {
   const _Screen({
     required this.rig,
@@ -244,27 +332,9 @@ class _ScreenState extends State<_Screen> {
     final input = _input ??= _rig.set = ChatInputSet(
       dependencies: _rig.dependencies,
       view: View.of(context),
-      send: (message) async {
-        if (_rig._failSends?.call() ?? false) throw Exception('network');
-        _rig.sent.add(message.body);
-        _rig.messages.add(message);
-      },
-      edit: (id, body) async => _rig.edited.add('$id:$body'),
-      confirmClearRecents: (kind) async {
-        _rig.clearAsked.add(kind);
-        return _rig.clearAnswer?.future ?? Future.value(true);
-      },
-      onPastedMedia: (media) async {
-        _rig.pastedMedia.add(media);
-        return true;
-      },
-      onPackRequested: (id) {
-        _rig.packsAsked.add(id);
-        final sheet = Completer<void>();
-        _rig.packSheets.add(sheet);
-        return sheet.future;
-      },
-      onLibraryEdited: _rig.libraryEdits.add,
+      actions: _RigActions(_rig),
+      surfaces: _RigSurfaces(_rig),
+      onOutcome: _rig._carryOut,
       selection: _rig.selection,
       keyboard: _rig.keyboard,
       policy: widget.policy,

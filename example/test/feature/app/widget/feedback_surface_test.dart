@@ -33,6 +33,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_surface_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/demo_photos.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/widget/chat_confirm_box.dart';
@@ -40,8 +41,7 @@ import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
-import 'package:content_model/testing.dart'
-    show FakeRichClipboard, RecordingDiagnostics;
+import 'package:content_model/testing.dart' show RecordingDiagnostics;
 import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
@@ -51,6 +51,7 @@ import 'package:mpx_core/testing.dart' show FakeAssetProducer;
 import 'package:mpx_library/mpx_library.dart' show IntakeFile, IntakeSource;
 import 'package:mpx_library/testing.dart' show FakeFileIntake;
 
+import '../../../support/chat_actions_fake.dart';
 import '../../../support/test_l10n.dart';
 
 class _OneMessage extends ChatDataSource {
@@ -280,13 +281,12 @@ void main() {
       addTearDown(source.dispose);
       final menu = MessageMenu(
         dataSource: source,
-        clipboard: FakeRichClipboard(),
-        actions: MessageMenuActions(
-          onDelete: (_) {},
-          onEdit: (_) {},
-          onNotBuilt: (feature) =>
-              surfaces.show(Bulletin(message: feature.text(TestL10n.en))),
-        ),
+        actions: ChatActions$Fake(),
+        onOutcome: (outcome) {
+          if (outcome case ChatActionOutcome$NotBuilt(:final feature)) {
+            surfaces.show(Bulletin(message: feature.text(TestL10n.en)));
+          }
+        },
       );
       unawaited(
         menu.present(

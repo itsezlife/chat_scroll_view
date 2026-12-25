@@ -17,6 +17,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/attach_underlay_fake.dart';
+import '../../../support/chat_actions_fake.dart';
 import '../../../support/test_dependencies.dart';
 import '../../../support/test_l10n.dart';
 
@@ -84,7 +86,8 @@ void main() {
       composer: composer,
       l10n: () => TestL10n.en,
       bulletins: BulletinSurfaces()..register(bulletins),
-      send: (_) async {},
+      actions: ChatActions$Fake(),
+      underlay: AttachUnderlay$Fake(),
     );
     final opened = attach.open(home);
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));

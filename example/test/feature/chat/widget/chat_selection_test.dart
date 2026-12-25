@@ -7,12 +7,14 @@ import 'package:chat_scroll_view/src/chat_widgets/chat_scroll_view.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_selectable_message.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_selection_chrome.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/cap_hit_shake.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_selection_actions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/chat_actions_fake.dart';
 import '../../../support/selection_header.dart';
 
 import '../../../support/test_l10n.dart';
@@ -100,6 +102,19 @@ ChatSelectionChromeState? _probeOf(WidgetTester tester, int id) {
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
+
+/// Commands whose copy ends the selection, as a phone's does.
+final class _Copying extends ChatActions$Fake {
+  _Copying(this.selection);
+
+  final ChatSelectionController selection;
+
+  @override
+  ChatActionOutcome copySelected() {
+    selection.clear();
+    return super.copySelected();
+  }
+}
 
 void main() {
   group('ChatScrollView selection', () {
@@ -529,18 +544,13 @@ void main() {
     Future<ChatSelectionActions> pumpHeader(
       WidgetTester tester,
       ChatSelectionController selection, {
-      VoidCallback? onCopy,
-      VoidCallback? onSelectText,
-      VoidCallback? onEdit,
-      bool Function(int)? canEdit,
+      ChatActions$Fake? commands,
     }) async {
       final actions = ChatSelectionActions(
         selection: selection,
         l10n: () => TestL10n.en,
-        onCopy: onCopy,
-        onSelectText: onSelectText,
-        onEdit: onEdit,
-        canEdit: canEdit,
+        actions: commands ?? ChatActions$Fake(),
+        onOutcome: (_) {},
       );
       addTearDown(actions.dispose);
       await tester.pumpWidget(selectionHeader(actions));
@@ -600,8 +610,7 @@ void main() {
       await pumpHeader(
         tester,
         selection,
-        onEdit: () {},
-        canEdit: (id) => id != 4,
+        commands: ChatActions$Fake(editable: (id) => id != 4),
       );
 
       selection.startSelection(3);
@@ -629,15 +638,8 @@ void main() {
     ) async {
       final selection = ChatSelectionController();
       addTearDown(selection.dispose);
-      var copied = 0;
-      await pumpHeader(
-        tester,
-        selection,
-        onCopy: () {
-          copied++;
-          selection.clear();
-        },
-      );
+      final commands = _Copying(selection);
+      await pumpHeader(tester, selection, commands: commands);
 
       selection
         ..startSelection(5)
@@ -653,7 +655,7 @@ void main() {
       }
       await tester.pumpAndSettle();
 
-      expect(copied, 1);
+      expect(commands.heard, ['copy selected']);
       expect(selection.isSelectionMode, isFalse);
     });
 
@@ -662,12 +664,8 @@ void main() {
     ) async {
       final selection = ChatSelectionController();
       addTearDown(selection.dispose);
-      var selectTextCalls = 0;
-      await pumpHeader(
-        tester,
-        selection,
-        onSelectText: () => selectTextCalls++,
-      );
+      final commands = ChatActions$Fake();
+      await pumpHeader(tester, selection, commands: commands);
 
       selection.startSelection(3);
       await tester.pumpAndSettle();
@@ -675,7 +673,7 @@ void main() {
 
       await tester.tap(action(ChatSelectionActions.selectTextId));
       await tester.pump();
-      expect(selectTextCalls, 1);
+      expect(commands.heard, ['select text']);
 
       selection.startSelection(4);
       await tester.pumpAndSettle();

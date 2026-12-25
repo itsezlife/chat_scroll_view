@@ -7,7 +7,7 @@ import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
 import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
-import 'package:mpx_core/mpx_core.dart' show ContentFileLease, MediaKey;
+import 'package:mpx_core/mpx_core.dart' show MediaKey, TrackedTransfers;
 import 'package:mpx_library/mpx_library.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -111,7 +111,7 @@ abstract final class ChatFileShares {
 /// - **Share**: the file through the platform's share sheet.
 /// - **Show in Folder** (desktops): the file where a save of this run put
 ///   it ([follow]); offered only once there is one ([canReveal]).
-/// - The file is read from where the device holds it ([lease]): the user's
+/// - The file is read from where the device holds it (`localContent`): the user's
 ///   own items from their local files, the rest from the transfer engine's
 ///   cache; the lease is given back once the system has it.
 /// - A failure shows a bulletin on the topmost live surface (the menu or the
@@ -126,18 +126,16 @@ final class ChatFileActions {
   ChatFileActions({
     required this.chatId,
     required FileOpener opener,
-    required Future<ContentFileLease?> Function(MediaKey key) lease,
     required BulletinSurfaces bulletins,
     required this.strings,
+    TrackedTransfers? localContent,
     ChatFileShare? share,
-    void Function(MediaKey key)? download,
     VoidCallback? closeKeyboard,
     DateTime Function()? now,
   }) : _opener = opener,
-       _lease = lease,
+       _localContent = localContent,
        _bulletins = bulletins,
        _share = share,
-       _download = download,
        _closeKeyboard = closeKeyboard,
        _now = now ?? DateTime.now;
 
@@ -152,10 +150,9 @@ final class ChatFileActions {
   final ChatFileStrings Function() strings;
 
   final FileOpener _opener;
-  final Future<ContentFileLease?> Function(MediaKey key) _lease;
+  final TrackedTransfers? _localContent;
   final BulletinSurfaces _bulletins;
   final ChatFileShare? _share;
-  final void Function(MediaKey key)? _download;
   final VoidCallback? _closeKeyboard;
   final DateTime Function() _now;
 
@@ -183,9 +180,9 @@ final class ChatFileActions {
       () => {'mime': _topType(mimeType)},
     );
     _closeKeyboard?.call();
-    final lease = await _lease(item.descriptor.key.mediaKey);
+    final lease = await _localContent?.leaseFile(item.descriptor.key.mediaKey);
     if (lease == null) {
-      _download?.call(item.descriptor.key.mediaKey);
+      _localContent?.download(item.descriptor.key.mediaKey);
       _emit(
         ChatEventLevel.info,
         ChatFileOp.openDownloading,
@@ -242,7 +239,7 @@ final class ChatFileActions {
     final share = _share;
     final correlation = _correlationOf(messageId, item);
     if (share == null || !_admit('share', item, correlation)) return;
-    final lease = await _lease(item.descriptor.key.mediaKey);
+    final lease = await _localContent?.leaseFile(item.descriptor.key.mediaKey);
     if (lease == null) {
       _emit(
         ChatEventLevel.info,

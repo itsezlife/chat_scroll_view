@@ -12,6 +12,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfac
 import 'package:chat_scroll_view_example/src/feature/chat/data/android_clipboard_toast.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/link_activation_labels.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/link_activation.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/controller/pack_edits.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/widget/chat_pack_sheets.dart';
 import 'package:content_model/content_model.dart'
     show AppliedEdit, LibraryLimits;
@@ -112,6 +113,15 @@ final class ChatSession$Feedback {
       bulletins.show(bulletin);
     }
   }
+
+  /// Says that packs were added or taken away, with Undo for what was taken.
+  /// Where nothing can say it the edits are final at once.
+  void showPackEdits(AppliedPackEdits edits) => switch (_surfaces.packStrings) {
+    final strings? when !_$isClosed => bulletins.show(
+      ChatPackSheets.bulletinOf(edits, strings),
+    ),
+    _ => edits.commit(),
+  };
 
   /// Says that the server refused an edit: the message went back to its text.
   /// On the topmost surface, as a denial is.

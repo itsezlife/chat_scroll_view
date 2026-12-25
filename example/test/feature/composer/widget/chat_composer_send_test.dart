@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:chat_capabilities/chat_capabilities.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -81,6 +83,30 @@ void main() {
 
       expect(asyncError, isA<Exception>());
     });
+  });
+
+  testWidgets('a refused message stays in the composer, to be sent when it '
+      'may be', (tester) async {
+    final rig = await InputRig.pump(
+      tester,
+      dependencies: await _services(tester),
+    );
+    rig.sendDenied = const ChatActionOutcome.denied(
+      CapabilityAction.sendText,
+      DenialReason.everyone(),
+    );
+    await _type(tester, rig, 'not yet');
+    await rig.tapAction(tester, ChatComposerActions.primary);
+    await _pumpAsync(tester);
+    expect(rig.sent, isEmpty);
+    expect(rig.set.composer.text.text, 'not yet');
+    expect(rig.set.busy.value, isFalse);
+
+    rig.sendDenied = null;
+    await rig.tapAction(tester, ChatComposerActions.primary);
+    await _pumpAsync(tester);
+    expect(rig.sent, ['not yet']);
+    expect(rig.set.composer.text.text, isEmpty);
   });
 
   group('the primary action', () {

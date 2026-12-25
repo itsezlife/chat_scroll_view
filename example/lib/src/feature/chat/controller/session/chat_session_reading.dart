@@ -5,6 +5,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/util/mapped_value_listenable.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_open_state.dart'
     show ChatOpenMissed;
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_reading_position.dart';
@@ -27,12 +28,14 @@ final class ChatSession$Reading {
   /// The reading of [chat], whose list [scroll] moves: puts it at the
   /// position the chat opens at. [store] keeps the reading position; a read
   /// goes to the account through [accountSync] and [notifications], each null
-  /// for an app without it. [missed] is what happened while the chat opened.
+  /// for an app without it. A send of [actions] clears the unread
+  /// boundary. [missed] is what happened while the chat opened.
   ChatSession$Reading(
     TeardownStack teardowns, {
     required OpenedChat chat,
     required ChatScrollController scroll,
     required ChatSession$Messages messages,
+    required ChatActions actions,
     required this.gate,
     required ChatCenterBandStore store,
     required AccountSync? accountSync,
@@ -68,7 +71,7 @@ final class ChatSession$Reading {
       (boundary) => boundary.dispose(),
     );
     // A send clears the unread boundary of the open it was sent from.
-    messages.addSentListener(boundary.clear);
+    actions.addSentListener(boundary.clear);
     serverUnread = chat.followsAccount
         ? accountSync?.unreadOf(chat.chatId)
         : null;

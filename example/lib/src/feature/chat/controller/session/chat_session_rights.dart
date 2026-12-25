@@ -8,9 +8,7 @@ import 'package:chat_scroll_view_example/src/feature/capabilities/controller/cha
 import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart';
-import 'package:content_model/content_model.dart' show MediaItem;
 import 'package:listen/listen.dart' as listen;
-import 'package:message_media/message_media.dart' show MediaItemAction;
 
 /// What the user may do in the open chat.
 ///
@@ -24,7 +22,7 @@ final class ChatSession$Rights {
     required ChatCapabilities initial,
     required ChatSession$Feedback feedback,
     required ChatSelectionController selection,
-  }) : _chat = chat {
+  }) {
     host = teardowns.own(
       ChatCapabilitiesHost(
         chatId: chat.chatId,
@@ -40,14 +38,13 @@ final class ChatSession$Rights {
         capabilities: host.capabilities,
         feedback: host.feedback,
         selection: selection,
-        messageProtected: isProtected,
+        messageProtected: (id) =>
+            chat.source.getMessage(id)?.isProtected ?? false,
       ),
       (protection) => protection.dispose(),
     );
     stickers = host.capabilities.select((c) => c.sending.stickers);
   }
-
-  final OpenedChat _chat;
 
   /// The chat's capabilities: the one signal the composer, the picker, the
   /// large-emoji gate and the Logs screen read, with the denial feedback that
@@ -62,23 +59,4 @@ final class ChatSession$Rights {
   /// The stickers right, which the large-emoji gate and the pack sheets
   /// follow.
   late final listen.ValueListenable<Capability> stickers;
-
-  /// Whether the message [messageId] is protected on its own.
-  bool isProtected(int messageId) =>
-      _chat.source.getMessage(messageId)?.isProtected ?? false;
-
-  /// The per-item actions protection allows on [item] of the message
-  /// [messageId].
-  Set<MediaItemAction> itemActionsOf(int messageId, MediaItem item) =>
-      MediaItemAction.allowedItemActions(
-        item,
-        protection: host.value.protection,
-        messageProtected: isProtected(messageId),
-      );
-
-  /// Whether the chat's protection forbids forwarding the message
-  /// [messageId].
-  bool forwardDeniedOf(int messageId) => host.value.protection
-      .forMessage(messageProtected: isProtected(messageId))
-      .contains(ProtectionFlags.forward);
 }

@@ -9,94 +9,40 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatPreImeBackClaim;
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/platform/cache_directory.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_actions.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/controller/panel_playback_hold.dart'
+    show ChatPlaybackClaim;
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_caption_dock.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_wiring.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/document_embed.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/sent_documents.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:mpx_capture/mpx_capture.dart';
-import 'package:mpx_core/mpx_core.dart' show PreparedMedia;
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_transfer/mpx_transfer.dart' show PublishSource;
 
-/// Turns a send plan into the demo chat's messages: one message per planned
-/// send, a send group as one message listing its items, the caption on the
-/// send the plan put it on, and the web's leading caption as a text message.
-///
-/// The demo's messages carry text, so a media item is a line naming it (and
-/// its prepared size when it was prepared); a file from disk goes as a
-/// document row, which the chat draws as one.
-abstract final class ChatAttachMessages {
-  /// The texts of [plan], in order. With [documents] a file from disk goes
-  /// as a document row (`![name](file:id)`), registered there.
-  static List<String> of(
-    SendPlan$Ready plan, {
-    Map<AttachItemId, PreparedMedia> prepared = const {},
-    SentDocuments? documents,
-  }) {
-    String line(AttachItem item) {
-      if (documents?.register(item) case final id?) {
-        final name = item.facts.name ?? id;
-        return '![$name](${DocumentEmbedResolver.scheme}:$id)';
-      }
-      final kind = switch (item.kind) {
-        AttachKind.photo => '🖼',
-        AttachKind.video => '🎬',
-        AttachKind.animation => 'GIF',
-        AttachKind.audio => '🎵',
-        AttachKind.file => '📎',
-      };
-      final name = item.facts.name ?? item.id;
-      final out = prepared[item.id];
-      final size = switch (out?.dimensions) {
-        final d? => ' ${d.width}×${d.height}',
-        null => '',
-      };
-      return '$kind $name$size';
-    }
+/// The chat's composer under an attach surface, as the surface takes the
+/// keyboard and the chat's playback over and gives them back.
+abstract interface class AttachUnderlay {
+  /// Whether the soft keyboard is up for the chat now (not merely whether
+  /// its field has focus: a field keeps focus with the keyboard down).
+  bool get keyboardUp;
 
-    return [
-      for (final send in plan.sends)
-        switch (send) {
-          PlannedSend$Single(:final item, :final caption) => [
-            line(item),
-            if (caption != null) caption.plain,
-          ].join('\n'),
-          final PlannedSend$Group group => [
-            for (var i = 0; i < group.items.length; i++) ...[
-              line(group.items[i]),
-              ?group.captionOf(i)?.plain,
-            ],
-          ].join('\n'),
-          PlannedSend$Text(:final caption) => caption.plain,
-        },
-    ];
-  }
+  /// Puts the chat's panel in a raised keyboard's place as the surface
+  /// opens, so the chat does not move under it; true when it did.
+  bool yieldKeyboardToPanel();
 
-  /// The text a message of [send] shows beside its items as media: its
-  /// caption (an album's on the item the plan put it on), empty without
-  /// one.
-  static String captionOf(PlannedSend send) => switch (send) {
-    PlannedSend$Single(:final caption) => caption?.plain ?? '',
-    final PlannedSend$Group group => [
-      for (var i = 0; i < group.items.length; i++) ?group.captionOf(i)?.plain,
-    ].join('\n'),
-    PlannedSend$Text(:final caption) => caption.plain,
-  };
+  /// Gives the place back to the keyboard once the surface has gone.
+  void handOffToKeyboard();
+
+  /// Hands the soft keyboard to the surface (true) and back (false).
+  set surfaceOwnsKeyboard(bool owned);
+
+  /// Holds the chat's animations under the surface, which plays its own.
+  ChatPlaybackClaim holdChatPlayback();
 }
-
-/// Sends a plan's [sends] through the chat's outbox; see
-/// [ChatAttach.sendPlanned].
-typedef AttachPlanSender =
-    void Function(
-      List<PlannedSend> sends, {
-      required Map<AttachItemId, PreparedMedia> prepared,
-      required Map<AttachItemId, PublishSource> sources,
-      required List<List<Rect?>> origins,
-    });
 
 /// Picks what to send in place of the attach sheet or the confirm box: a
 /// harness's picker, answering the outcome a surface would close with.
@@ -123,15 +69,10 @@ final class ChatAttach extends AttachSheetHost {
     required this.dependencies,
     required this.composer,
     required this.bulletins,
-    required this.send,
+    required this.actions,
     required this.l10n,
-    this.sendPlanned,
+    this.underlay,
     this.chatTitle,
-    this.yieldKeyboard,
-    this.returnKeyboard,
-    this.holdChatPlayback,
-    this.keyboardUp,
-    this.ownKeyboard,
     this.capabilities,
     this.picker,
   });
@@ -161,38 +102,17 @@ final class ChatAttach extends AttachSheetHost {
   /// the send's outcome).
   final BulletinSurfaces bulletins;
 
-  /// Posts one message.
-  final Future<void> Function(String text) send;
+  /// The chat's commands: a plan's messages are sent through them, one per
+  /// planned send, the items not prepared yet prepared in their own jobs.
+  final ChatActions actions;
 
-  /// Sends a plan's messages through the chat's outbox, one per planned
-  /// send: each with the text the demo shows for it ([bodies]), the items'
-  /// prepared files, the sources the items not prepared yet are prepared
-  /// from in their publish jobs, and the picker's send origins (by planned
-  /// send, each by item order). Null posts each text through [send]
-  /// instead.
-  final AttachPlanSender? sendPlanned;
+  /// The chat's composer and playback under the surface; null holds nothing.
+  final AttachUnderlay? underlay;
 
   /// The chat's name: the picker viewer's title.
   final String? chatTitle;
 
-  /// Puts the chat's panel in a raised keyboard's place as the sheet opens,
-  /// so the chat does not move under it; true when it did.
-  final bool Function()? yieldKeyboard;
-
-  /// Gives the place back to the keyboard once the sheet has gone.
-  final VoidCallback? returnKeyboard;
-
-  /// Whether the soft keyboard is up for the chat now (not merely whether
-  /// its field has focus: a field keeps focus with the keyboard down).
-  final bool Function()? keyboardUp;
-
-  /// Hands the soft keyboard to the sheet (true) and back (false).
-  final ValueChanged<bool>? ownKeyboard;
-
-  /// Holds the chat's animations under the sheet while it is up (the sheet
-  /// plays its own); the returned function gives the hold back.
-  final VoidCallback Function()? holdChatPlayback;
-  VoidCallback? _chatHold;
+  ChatPlaybackClaim? _chatHold;
 
   // Whether the open put the chat's panel in the keyboard's place.
   bool _panelForKeyboard = false;
@@ -262,32 +182,27 @@ final class ChatAttach extends AttachSheetHost {
       SendOptionStore(dependencies.keyValueStore, policy: attachPolicy);
 
   /// The attach button. A press while the sheet (or the file picker) is
-  /// opening or open does nothing: the sheet is modal, and the time before
-  /// it shows must not open a second.
-  Future<void> open(BuildContext context) async {
-    if (_$opening) return;
-    _$opening = true;
-    try {
-      _$context = context;
-      if (picker case final pick?) {
-        return await _finish(
-          await pick(context),
-          library: dependencies.deviceLibrary.library,
-        );
-      }
-      if (policy.confirmBox != null) {
-        final files = await (await _$intake).pickFiles();
-        if (files.isEmpty || !context.mounted) return;
-        return await openBox(context, files);
-      }
-      await _openSheet(context);
-    } finally {
-      _$opening = false;
-    }
-  }
+  /// opening or open does nothing: the page opens one thing at a time
+  /// ([AppNavigator.open]), and the time before the sheet shows must not
+  /// open a second.
+  Future<void> open(BuildContext context) =>
+      AppNavigator.open<void>(context, () => _open(context));
 
-  // Whether an open (the sheet, or the picker before the box) runs.
-  var _$opening = false;
+  Future<void> _open(BuildContext context) async {
+    _$context = context;
+    if (picker case final pick?) {
+      return await _finish(
+        await pick(context),
+        library: dependencies.deviceLibrary.library,
+      );
+    }
+    if (policy.confirmBox != null) {
+      final files = await (await _$intake).pickFiles();
+      if (files.isEmpty || !context.mounted) return;
+      return await openBox(context, files);
+    }
+    await _openSheet(context);
+  }
 
   Future<void> _openSheet(BuildContext context) async {
     final intake = await _$intake;
@@ -327,7 +242,7 @@ final class ChatAttach extends AttachSheetHost {
         host: this,
         capabilities: capabilities,
         opening: AttachSheetOpening(
-          keyboardWasUp: keyboardUp?.call() ?? composer.hasFocus,
+          keyboardWasUp: underlay?.keyboardUp ?? composer.hasFocus,
         ),
         initialCaption: caption,
         optionStore: _store,
@@ -468,51 +383,31 @@ final class ChatAttach extends AttachSheetHost {
           );
           return;
         }
-        var outputs = prepared;
-        var sources = const <AttachItemId, PublishSource>{};
-        if (outputs.isEmpty) {
-          // The sheet hands the request over unprepared. Through the outbox
-          // the messages go at once, each item prepared in its publish job
-          // behind the row's local preview (the engine's preparation is the
-          // same as this one); waiting here for every item showed nothing
-          // for seconds with tens of them. Posted as texts, the items are
-          // prepared here first, two at a time.
-          final preparation = _preparation(await _$work, library);
-          if (preparation != null) {
-            if (sendPlanned != null) {
-              sources = {
+        // The sheet hands the request over unprepared: the messages go at
+        // once, each item prepared in its publish job behind the row's local
+        // preview; waiting here for every item would show nothing for
+        // seconds with tens of them.
+        final preparation = prepared.isEmpty
+            ? _preparation(await _$work, library)
+            : null;
+        final sends = (plan as SendPlan$Ready).sends;
+        // A refused send is told by the outbox's denial.
+        unawaited(
+          actions.sendPlanned(
+            sends,
+            prepared: prepared,
+            sources: {
+              if (preparation != null)
                 for (final item in request.items)
                   if (preparation.inputOf(item) case final input?)
                     item.id: PublishSource.prepare(
                       input,
                       AttachPreparation.intentOf(item, request.options),
                     ),
-              };
-            } else {
-              outputs = await preparation.prepareAll(request);
-            }
-          }
-        }
-        final ready = plan as SendPlan$Ready;
-        if (sendPlanned case final sendPlan?) {
-          sendPlan(
-            ready.sends,
-            prepared: outputs,
-            sources: sources,
-            origins: [
-              for (final planned in ready.sends) outcome.originsOf(planned),
-            ],
-          );
-          return;
-        }
-        final bodies = ChatAttachMessages.of(
-          ready,
-          prepared: outputs,
-          documents: dependencies.sentDocuments,
+            },
+            origins: [for (final planned in sends) outcome.originsOf(planned)],
+          ),
         );
-        for (final text in bodies) {
-          await send(text);
-        }
       case AttachOutcome$Custom():
         return;
     }
@@ -529,11 +424,11 @@ final class ChatAttach extends AttachSheetHost {
   @override
   void opened(AttachSheetOpening opening) {
     _keyboardWasUp = opening.keyboardWasUp;
-    _chatHold?.call();
-    _chatHold = holdChatPlayback?.call();
-    _panelForKeyboard = yieldKeyboard?.call() ?? false;
+    _chatHold?.release();
+    _chatHold = underlay?.holdChatPlayback();
+    _panelForKeyboard = underlay?.yieldKeyboardToPanel() ?? false;
     composer.focusNode.unfocus();
-    ownKeyboard?.call(true);
+    underlay?.surfaceOwnsKeyboard = true;
     AttachLog.log(
       AttachLog.chat,
       'open: keyboard ${_keyboardWasUp ? 'up' : 'down'}, its place '
@@ -553,9 +448,9 @@ final class ChatAttach extends AttachSheetHost {
   // The sheet has gone: the chat plays again.
   @override
   void closed(AttachSheetOpening opening) {
-    _chatHold?.call();
+    _chatHold?.release();
     _chatHold = null;
-    ownKeyboard?.call(false);
+    underlay?.surfaceOwnsKeyboard = false;
     AttachLog.log(
       AttachLog.chat,
       'close: the keyboard ${_panelForKeyboard
@@ -609,7 +504,7 @@ final class ChatAttach extends AttachSheetHost {
   void restoreKeyboard() {
     if (_panelForKeyboard) {
       _panelForKeyboard = false;
-      returnKeyboard?.call();
+      underlay?.handOffToKeyboard();
       return;
     }
     if (_keyboardWasUp) composer.focusNode.requestFocus();

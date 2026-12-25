@@ -23,6 +23,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:listen/listen.dart' as listen;
 
+import '../../../support/chat_actions_fake.dart';
+
 class _Source extends ChatDataSource {
   _Source() {
     upsertMessages(<IChatMessage>[
@@ -43,6 +45,17 @@ class _Source extends ChatDataSource {
     required int fromId,
     required int toId,
   }) async => const <IChatMessage>[];
+}
+
+/// Commands of a chat under [host]'s protection.
+final class _Protected extends ChatActions$Fake {
+  _Protected(this.host);
+
+  final ChatProtectionHost host;
+
+  @override
+  ProtectionFlags protectionOf(Iterable<int> messageIds) =>
+      host.flagsOfAll(messageIds);
 }
 
 void main() {
@@ -161,9 +174,8 @@ void main() {
       final menu = MessageMenu(
         dataSource: source,
         selection: selection,
-        actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
-        clipboard: FakeRichClipboard(),
-        protectionOf: host.flagsOfAll,
+        actions: _Protected(host),
+        onOutcome: (_) {},
       );
       await tester.pumpWidget(
         ChromeThemeScope(

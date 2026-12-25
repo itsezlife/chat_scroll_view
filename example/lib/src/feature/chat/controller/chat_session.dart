@@ -6,6 +6,7 @@ import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/common/widget/glass_header.dart'
     show GlassHeaderMetrics;
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_open_state.dart'
     show ChatOpenMissed;
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
@@ -20,6 +21,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/controller/session/cha
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_rights.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_search.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_viewport.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_session_environment.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/debug_tools.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart';
@@ -53,11 +55,15 @@ enum ChatSessionGroup {
   /// The saves and the file actions, for what the rights allow.
   files,
 
+  /// The user's commands on the chat's messages, over all of the above; what
+  /// comes after runs them.
+  actions,
+
   /// The media cells' state, the link previews and the viewer, whose actions
-  /// save.
+  /// are commands.
   media,
 
-  /// The composer and its panel, which send through the messages and look
+  /// The composer and its panel, which send through the commands and look
   /// links up with the media.
   composer,
 
@@ -144,9 +150,9 @@ final class ChatSession {
           libraryLimits: dependencies.library.limits,
         ),
       );
-      // The two calls that go up the order, each from a callback of the
-      // running chat: what the user does in the viewport, and an item's
-      // options, are commands.
+      // The calls that go up the order, each from a callback of the running
+      // chat: what the user does in the viewport, an item's options, and what
+      // a command run below came to.
       late final ChatSession$Commands commands;
       final viewport = group(
         ChatSessionGroup.viewport,
@@ -182,7 +188,6 @@ final class ChatSession {
           self: () => dependencies.backend.session.user,
           feedback: feedback,
           rights: rights,
-          scroll: viewport.scroll,
           surfaces: surfaces,
         ),
       );
@@ -197,6 +202,29 @@ final class ChatSession {
           surfaces: surfaces,
         ),
       );
+      final actions = group(
+        ChatSessionGroup.actions,
+        (teardowns) => teardowns.own(
+          ChatActions(
+            source: chat.source,
+            outbox: chat.outbox,
+            delivery: messages.delivery,
+            rights: rights.host,
+            protection: rights.protection,
+            saves: files.saves,
+            files: files.actions,
+            selection: viewport.selection,
+            scroll: viewport.scroll,
+            clipboard: dependencies.clipboard,
+            packs: dependencies.packs,
+            library: dependencies.library,
+            libraryShown: dependencies.libraryShown,
+          ),
+          (actions) => actions.dispose(),
+        ),
+      );
+      Future<void> carryOut(ChatActionOutcome outcome) =>
+          commands.carryOut(outcome);
       final media = group(
         ChatSessionGroup.media,
         (teardowns) => ChatSession$Media(
@@ -207,7 +235,8 @@ final class ChatSession {
           feedback: feedback,
           rights: rights,
           files: files,
-          scroll: viewport.scroll,
+          actions: actions,
+          onOutcome: carryOut,
           surfaces: surfaces,
           openItemMenu: (context, messageId, part, rect) =>
               commands.openItemMenu(context, messageId, part, rect),
@@ -228,7 +257,8 @@ final class ChatSession {
           attachPicker: attachPicker,
           feedback: feedback,
           rights: rights,
-          messages: messages,
+          actions: actions,
+          onOutcome: carryOut,
           media: media,
           selection: viewport.selection,
           surfaces: surfaces,
@@ -269,11 +299,9 @@ final class ChatSession {
           teardowns,
           chat: chat,
           dependencies: dependencies,
+          actions: actions,
           feedback: feedback,
           rights: rights,
-          messages: messages,
-          files: files,
-          media: media,
           composer: composer,
           bodies: bodies,
           selection: viewport.selection,
@@ -286,7 +314,7 @@ final class ChatSession {
         (teardowns) => ChatSession$Search(
           teardowns,
           source: chat.source,
-          scroll: viewport.scroll,
+          actions: actions,
         ),
       );
       final readingGroup = group(
@@ -296,6 +324,7 @@ final class ChatSession {
           chat: chat,
           scroll: viewport.scroll,
           messages: messages,
+          actions: actions,
           gate: reading,
           store: dependencies.centerBands,
           accountSync: dependencies.accountSync,
@@ -311,6 +340,7 @@ final class ChatSession {
         rights: rights,
         messages: messages,
         files: files,
+        actions: actions,
         media: media,
         composer: composer,
         bodies: bodies,
@@ -335,6 +365,7 @@ final class ChatSession {
     required this.rights,
     required this.messages,
     required this.files,
+    required this.actions,
     required this.media,
     required this.composer,
     required this.bodies,
@@ -363,6 +394,9 @@ final class ChatSession {
 
   /// See [ChatSessionGroup.files].
   final ChatSession$Files files;
+
+  /// See [ChatSessionGroup.actions].
+  final ChatActions actions;
 
   /// See [ChatSessionGroup.media].
   final ChatSession$Media media;
