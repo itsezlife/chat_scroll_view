@@ -19,7 +19,7 @@ void main() {
   const title = 'Sheet title';
   late BuildContext home;
 
-  Future<void> pumpHome(WidgetTester tester) async {
+  Future<void> pumpHome(WidgetTester tester, {double keyboard = 0}) async {
     tester.view
       ..physicalSize = const Size(400, 800)
       ..devicePixelRatio = 1;
@@ -28,7 +28,10 @@ void main() {
       Directionality(
         textDirection: TextDirection.ltr,
         child: MediaQuery(
-          data: const MediaQueryData(size: Size(400, 800)),
+          data: MediaQueryData(
+            size: const Size(400, 800),
+            viewInsets: EdgeInsets.only(bottom: keyboard),
+          ),
           child: ChromeThemeScope(
             palette: const ChromePalette.light(),
             child: Navigator(
@@ -105,6 +108,12 @@ void main() {
     await pumpHome(tester);
     await open(tester);
     expectChromeText(tester, within: find.byKey(sheetKey));
+  });
+
+  testWidgets('sits on a raised keyboard', (tester) async {
+    await pumpHome(tester, keyboard: 300);
+    await open(tester);
+    expect(tester.getRect(find.byKey(sheetKey)).bottom, 500);
   });
 
   testWidgets('a pull from a short body closes it', (tester) async {

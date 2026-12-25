@@ -6,6 +6,10 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Fixed (a box over a raised keyboard)
+
+- `ChromeBoxLayer` makes room for the keyboard once: its boxes read no keyboard inset. A box with a `ChromeSheetRoot` (the pack box) rose twice as high.
+
 ### Fixed (back over a page that steps back by itself)
 
 - `ChromeBackClaim`: the back a chrome menu or a peek takes from the page under it. A page whose own `PopScope` acts asks `ChromeBackClaim.isHeldOn` first; it acted on the same press, and left with the menu still open. A menu or a peek gives the back up as it starts to close.
