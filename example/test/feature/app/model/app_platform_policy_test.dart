@@ -6,6 +6,7 @@ library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_look.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_chrome.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/foundation.dart';

@@ -12,7 +12,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_emoji_packs.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_chrome.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_gap_band.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart' show Pack, PackId, PackKind;
 import 'package:content_model/testing.dart';

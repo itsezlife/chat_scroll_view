@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:bulletins/bulletins.dart' show BulletinSurfaces;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_actions.dart';
@@ -14,328 +13,25 @@ import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_
 import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart'
     show FailedBadgePart;
 import 'package:chat_scroll_view_example/src/feature/message_menu/data/message_menu_lookup.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_action_id.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_catalog.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_icons.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_label.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_emoji_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_chrome.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_gap_band.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_media.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_packs_column.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_pointer_row.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_surface.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ChromeIconId, ChromeInputClass;
 import 'package:content_model/content_model.dart'
     show LibraryEdit, MediaItem, MediaItemKind, PackId;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:message_media/message_media.dart'
     show LinkPreviewHitPart, MediaHitPart, MediaItemAction, MediaPart;
-
-/// Stable action ids of the message menu's rows.
-///
-/// String values match [ChatMessageMenuAction.id] on the package presenter.
-/// Labels change with the platform and with bulk vs single; **ids** stay
-/// stable for [MessageMenu] dispatch and [MessageMenu.excludeActionIds].
-abstract final class MessageMenuActionId {
-  /// Reply to the target message.
-  static const reply = 'reply';
-
-  /// Copy message body / selected set as text (label varies).
-  static const copy = 'copy';
-
-  /// Copy the live **text selection** snapshot from the request.
-  static const copySelected = 'copy_selected';
-
-  /// Copy the URL from an inline link hit on the request.
-  static const copyLink = 'copy_link';
-
-  /// Copy the code payload from an inline code hit on the request.
-  static const copyCode = 'copy_code';
-
-  /// Pin the target message.
-  static const pin = 'pin';
-
-  /// Forward the target message or selected set (label varies).
-  static const forward = 'forward';
-
-  /// Edit the target message.
-  static const edit = 'edit';
-
-  /// Delete the target message or selected set (label varies).
-  static const delete = 'delete';
-
-  /// Enter **message selection** starting at the target.
-  static const select = 'select';
-
-  /// Extend **message selection** from the nearest selected id through
-  /// [ChatMessageMenuRequest.selectUpToIds].
-  static const selectUpTo = 'select_up_to';
-
-  /// Clear the selected set.
-  static const clearSelection = 'clear_selection';
-
-  /// Open the packs of the message's custom emoji: the "contains emoji from
-  /// N packs" entry under the actions ([MessageEmojiPacks]).
-  static const emojiPacks = 'emoji_packs';
-
-  /// Open the pack sheet of the message's sticker.
-  static const viewPack = 'view_pack';
-
-  /// Mark the message's sticker as a favourite.
-  static const addFavourite = 'add_favourite';
-
-  /// Take the message's sticker out of the favourites.
-  static const removeFavourite = 'remove_favourite';
-
-  /// Save the message's GIF.
-  static const saveGif = 'save_gif';
-
-  /// Open the Logs screen on the message's events (debug builds; see
-  /// [MessageMenu.onLogs]).
-  static const messageLogs = 'message_logs';
-
-  /// Send a failed message again (`ChatActions.retry`).
-  static const retry = 'retry';
-
-  /// Delete a message the server does not have: its send is cancelled and
-  /// its row goes (`ChatActions.deleteUnsent`).
-  static const deleteUnsent = 'delete_unsent';
-
-  /// Cancel the sending of the one item the press was on
-  /// (`ChatActions.cancelSending`).
-  static const cancelSending = 'cancel_sending';
-
-  /// Cancel the sending of the whole message on its way
-  /// (`ChatActions.deleteUnsent`).
-  static const cancelSendingMessage = 'cancel_sending_message';
-
-  /// Cancel an edit on its way: the message goes back to its text before
-  /// (`ChatActions.cancelEditing`).
-  static const cancelEditing = 'cancel_editing';
-
-  /// Forward the one item of an album the press was on
-  /// (`ChatActions.forwardItem`).
-  static const forwardItem = 'forward_item';
-
-  /// Delete the one item of an album the press was on
-  /// (`ChatActions.deleteItem`).
-  static const deleteItem = 'delete_item';
-}
-
-/// The rows of the message menu's entries: each [MessageMenuEntry] as the
-/// platform labels it. Which entries a menu has, and in which order, is
-/// [MessageMenuPolicy]'s.
-abstract final class MessageMenuCatalog {
-  /// Default reaction glyphs for the reaction row.
-  static const List<String> mobileReactions = <String>[
-    '👍',
-    '❤️',
-    '🔥',
-    '🥰',
-    '👏',
-    '😁',
-    '🤔',
-    '🎉',
-  ];
-
-  /// The id of [entry]; null for [MessageMenuEntry.media], which the
-  /// per-item rows fill ([MessageMenuMediaRows]).
-  static String? idOf(MessageMenuEntry entry) => switch (entry) {
-    MessageMenuEntry.retry => MessageMenuActionId.retry,
-    MessageMenuEntry.reply => MessageMenuActionId.reply,
-    MessageMenuEntry.copy ||
-    MessageMenuEntry.copySelectedMessages => MessageMenuActionId.copy,
-    MessageMenuEntry.copySelectedText => MessageMenuActionId.copySelected,
-    MessageMenuEntry.copyLink => MessageMenuActionId.copyLink,
-    MessageMenuEntry.copyCode => MessageMenuActionId.copyCode,
-    MessageMenuEntry.addFavourite => MessageMenuActionId.addFavourite,
-    MessageMenuEntry.removeFavourite => MessageMenuActionId.removeFavourite,
-    MessageMenuEntry.viewPack => MessageMenuActionId.viewPack,
-    MessageMenuEntry.saveGif => MessageMenuActionId.saveGif,
-    MessageMenuEntry.media => null,
-    MessageMenuEntry.edit => MessageMenuActionId.edit,
-    MessageMenuEntry.pin => MessageMenuActionId.pin,
-    MessageMenuEntry.forward ||
-    MessageMenuEntry.forwardSelected => MessageMenuActionId.forward,
-    MessageMenuEntry.forwardItem => MessageMenuActionId.forwardItem,
-    MessageMenuEntry.deleteItem => MessageMenuActionId.deleteItem,
-    MessageMenuEntry.cancelSending => MessageMenuActionId.cancelSendingMessage,
-    MessageMenuEntry.cancelSendingItem => MessageMenuActionId.cancelSending,
-    MessageMenuEntry.cancelEditing => MessageMenuActionId.cancelEditing,
-    MessageMenuEntry.deleteUnsent => MessageMenuActionId.deleteUnsent,
-    MessageMenuEntry.delete ||
-    MessageMenuEntry.deleteSelected => MessageMenuActionId.delete,
-    MessageMenuEntry.select => MessageMenuActionId.select,
-    MessageMenuEntry.selectUpTo => MessageMenuActionId.selectUpTo,
-    MessageMenuEntry.clearSelection => MessageMenuActionId.clearSelection,
-    MessageMenuEntry.logs => MessageMenuActionId.messageLogs,
-    MessageMenuEntry.emojiPacks => MessageMenuActionId.emojiPacks,
-  };
-
-  /// The row of [entry] under [policy] in [l10n]'s language, [content] the
-  /// message's sticker (whose pack row reads by whether it is installed);
-  /// null for [MessageMenuEntry.media] and [MessageMenuEntry.emojiPacks], which
-  /// are drawn on their own.
-  static ChatMessageMenuItem? rowOf(
-    MessageMenuEntry entry,
-    MessageMenuPolicy policy, {
-    required AppLocalizations l10n,
-    MessageMenuContent? content,
-  }) {
-    final id = idOf(entry);
-    if (id == null || entry == MessageMenuEntry.emojiPacks) return null;
-    final (label, icon) = _lookOf(entry, policy, content);
-    return ChatMessageMenuItem(id: id, label: label.text(l10n), icon: icon);
-  }
-
-  static (MessageMenuLabel, IconData) _lookOf(
-    MessageMenuEntry entry,
-    MessageMenuPolicy policy,
-    MessageMenuContent? content,
-  ) => switch (entry) {
-    MessageMenuEntry.retry => (
-      MessageMenuLabel.retry,
-      MessageMenuIcons.of(ChromeIconId.retry),
-    ),
-    MessageMenuEntry.reply => (
-      MessageMenuLabel.reply,
-      MessageMenuIcons.of(ChromeIconId.reply),
-    ),
-    MessageMenuEntry.copy => (
-      MessageMenuLabel.copy,
-      MessageMenuIcons.of(ChromeIconId.copy),
-    ),
-    MessageMenuEntry.copySelectedMessages => (
-      MessageMenuLabel.copySelectedMessages,
-      MessageMenuIcons.of(ChromeIconId.copy),
-    ),
-    MessageMenuEntry.copySelectedText => (
-      MessageMenuLabel.copySelectedText,
-      MessageMenuIcons.of(ChromeIconId.copy),
-    ),
-    MessageMenuEntry.copyLink => (
-      MessageMenuLabel.copyLink,
-      MessageMenuIcons.of(ChromeIconId.link),
-    ),
-    MessageMenuEntry.copyCode => (
-      MessageMenuLabel.copyCode,
-      MessageMenuIcons.of(ChromeIconId.code),
-    ),
-    MessageMenuEntry.addFavourite => (
-      MessageMenuLabel.addFavourite,
-      MessageMenuIcons.of(ChromeIconId.favourite),
-    ),
-    MessageMenuEntry.removeFavourite => (
-      switch (policy) {
-        MessageMenuPolicy$Android() ||
-        MessageMenuPolicy$Web() => MessageMenuLabel.deleteFavourite,
-        MessageMenuPolicy$IOS() ||
-        MessageMenuPolicy$Desktop() => MessageMenuLabel.removeFavourite,
-      },
-      MessageMenuIcons.of(ChromeIconId.unfavourite),
-    ),
-    MessageMenuEntry.viewPack => (
-      switch ((policy, content)) {
-        (MessageMenuPolicy$Android(), _) => MessageMenuLabel.addToStickers,
-        (
-          MessageMenuPolicy$Desktop(),
-          MessageMenuContent$Sticker(packInstalled: false),
-        ) =>
-          MessageMenuLabel.addStickers,
-        (MessageMenuPolicy$Desktop(), _) => MessageMenuLabel.viewStickerSet,
-        (MessageMenuPolicy$IOS() || MessageMenuPolicy$Web(), _) =>
-          MessageMenuLabel.viewPack,
-      },
-      MessageMenuIcons.of(ChromeIconId.stickers),
-    ),
-    MessageMenuEntry.saveGif => (
-      switch (policy) {
-        MessageMenuPolicy$Android() ||
-        MessageMenuPolicy$Web() => MessageMenuLabel.saveToGifs,
-        MessageMenuPolicy$IOS() ||
-        MessageMenuPolicy$Desktop() => MessageMenuLabel.saveGif,
-      },
-      MessageMenuIcons.of(ChromeIconId.gif),
-    ),
-    MessageMenuEntry.media ||
-    MessageMenuEntry.emojiPacks => throw StateError('$entry has no plain row'),
-    MessageMenuEntry.edit => (
-      MessageMenuLabel.edit,
-      MessageMenuIcons.of(ChromeIconId.edit),
-    ),
-    MessageMenuEntry.pin => (
-      MessageMenuLabel.pin,
-      MessageMenuIcons.of(ChromeIconId.pin),
-    ),
-    MessageMenuEntry.forward || MessageMenuEntry.forwardItem => (
-      MessageMenuLabel.forward,
-      MessageMenuIcons.of(ChromeIconId.forward),
-    ),
-    MessageMenuEntry.forwardSelected => (
-      MessageMenuLabel.forwardSelected,
-      MessageMenuIcons.of(ChromeIconId.forward),
-    ),
-    MessageMenuEntry.cancelSending || MessageMenuEntry.cancelSendingItem => (
-      switch (policy) {
-        MessageMenuPolicy$Android() ||
-        MessageMenuPolicy$Web() => MessageMenuLabel.cancelSending,
-        MessageMenuPolicy$IOS() => MessageMenuLabel.cancelSendingTitled,
-        MessageMenuPolicy$Desktop() => MessageMenuLabel.cancelUpload,
-      },
-      MessageMenuIcons.of(ChromeIconId.delete),
-    ),
-    // Android names the cancel of an edit as the cancel of a send.
-    MessageMenuEntry.cancelEditing => (
-      switch (policy) {
-        MessageMenuPolicy$Android() => MessageMenuLabel.cancelSending,
-        MessageMenuPolicy$IOS() => MessageMenuLabel.cancelEditingTitled,
-        MessageMenuPolicy$Desktop() ||
-        MessageMenuPolicy$Web() => MessageMenuLabel.cancelEditing,
-      },
-      MessageMenuIcons.of(ChromeIconId.close),
-    ),
-    MessageMenuEntry.deleteUnsent ||
-    MessageMenuEntry.delete ||
-    MessageMenuEntry.deleteItem => (
-      MessageMenuLabel.delete,
-      MessageMenuIcons.of(ChromeIconId.delete),
-    ),
-    MessageMenuEntry.deleteSelected => (
-      MessageMenuLabel.deleteSelected,
-      MessageMenuIcons.of(ChromeIconId.delete),
-    ),
-    MessageMenuEntry.select => (
-      MessageMenuLabel.selectMessage,
-      MessageMenuIcons.of(ChromeIconId.select),
-    ),
-    MessageMenuEntry.selectUpTo => (
-      MessageMenuLabel.selectUpTo,
-      MessageMenuIcons.of(ChromeIconId.selectUpTo),
-    ),
-    MessageMenuEntry.clearSelection => (
-      MessageMenuLabel.clearSelection,
-      MessageMenuIcons.of(ChromeIconId.deselect),
-    ),
-    MessageMenuEntry.logs => (
-      MessageMenuLabel.messageLogs,
-      MessageMenuIcons.of(ChromeIconId.log),
-    ),
-  };
-
-  /// Drops rows whose [ChatMessageMenuItem.id] is in [excludeActionIds].
-  static List<ChatMessageMenuItem> excluding(
-    List<ChatMessageMenuItem> items,
-    Iterable<String>? excludeActionIds,
-  ) {
-    if (excludeActionIds == null) return items;
-    final banned = excludeActionIds is Set<String>
-        ? excludeActionIds
-        : excludeActionIds.toSet();
-    if (banned.isEmpty) return items;
-    return [
-      for (final item in items)
-        if (item is! ChatMessageMenuAction || !banned.contains(item.id)) item,
-    ];
-  }
-}
 
 /// Host-owned **message menu** session.
 ///
@@ -681,7 +377,7 @@ final class MessageMenu {
           ChatMessageMenuItem.entry(
             id: MessageMenuActionId.emojiPacks,
             // Wraps to the card's width; it does not widen it.
-            builder: (context, onSelect) => _NoIntrinsicWidth(
+            builder: (context, onSelect) => MessageMenuNoIntrinsicWidth(
               child: MessageContainsEmojiButton(
                 packs: packs,
                 source: packsSource,
@@ -696,15 +392,16 @@ final class MessageMenu {
       selectionPolicy: selectPolicy,
       menuBuilder: switch ((packs, emojiPacks)) {
         _ when packsInCard => null,
-        ([_, ...], final emojiPacks?) => (context, slots) => _WithEmojiPacks(
-          slots: slots,
-          button: MessageContainsEmojiButton(
-            packs: packs,
-            source: emojiPacks.source,
-            onTap: () => slots.onSelectItem(MessageMenuActionId.emojiPacks),
-            surfaceBuilder: surfaceBuilder,
+        ([_, ...], final emojiPacks?) =>
+          (context, slots) => MessageMenuPacksColumn(
+            slots: slots,
+            button: MessageContainsEmojiButton(
+              packs: packs,
+              source: emojiPacks.source,
+              onTap: () => slots.onSelectItem(MessageMenuActionId.emojiPacks),
+              surfaceBuilder: surfaceBuilder,
+            ),
           ),
-        ),
         _ => null,
       },
       // The chrome's rows, surface and appear motion, as every other menu
@@ -933,54 +630,4 @@ final class MessageMenu {
       _ => emojiPacks.of(request.messageId),
     };
   }
-}
-
-/// The default menu column with the contains-emoji entry under the action
-/// card, 8 px apart.
-///
-/// As wide as the column: the entry wraps its text to the card's width and
-/// does not widen the menu.
-class _WithEmojiPacks extends StatelessWidget {
-  const _WithEmojiPacks({required this.slots, required this.button});
-
-  final ChatMessageMenuSlots slots;
-  final Widget button;
-
-  @override
-  Widget build(BuildContext context) => IntrinsicWidth(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ChatMessageMenuColumn(slots: slots),
-        const SizedBox(height: 8),
-        _NoIntrinsicWidth(
-          child: Padding(
-            padding: const EdgeInsets.only(
-              left: ChatMessageMenuReactions.startOverhang,
-              right: ChatMessageMenuReactions.endOverhang,
-            ),
-            child: button,
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-/// Reports no intrinsic width, so [child] takes the width the others set.
-class _NoIntrinsicWidth extends SingleChildRenderObjectWidget {
-  const _NoIntrinsicWidth({required super.child});
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderNoIntrinsicWidth();
-}
-
-class _RenderNoIntrinsicWidth extends RenderProxyBox {
-  @override
-  double computeMinIntrinsicWidth(double height) => 0;
-
-  @override
-  double computeMaxIntrinsicWidth(double height) => 0;
 }
