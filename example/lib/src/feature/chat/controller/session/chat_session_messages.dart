@@ -8,8 +8,8 @@ import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfac
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_rights.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/message_delivery_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/outbox_notice.dart';
 import 'package:flutter/widgets.dart' show WidgetsBinding;
 

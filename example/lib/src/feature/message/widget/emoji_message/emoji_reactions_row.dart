@@ -1,6 +1,5 @@
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_chrome.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_meta_pill.dart'
-    show measureEmojiLine;
+import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_meta_pill.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_service_colors.dart';
 import 'package:flutter/widgets.dart';
 
@@ -95,7 +94,7 @@ class EmojiReactionsRow extends StatelessWidget {
       unverifiedPadding * 2 +
       unverifiedEmojiSize +
       unverifiedInnerGap +
-      measureEmojiLine('${reaction.count}', _style(), direction).width;
+      EmojiMetaPill.measureLine('${reaction.count}', _style(), direction).width;
 
   @override
   Widget build(BuildContext context) {

@@ -1,7 +1,7 @@
 import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/demo_documents.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/demo_photos.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/video_sticker_pack.dart';
 import 'package:content_model/content_model.dart';
@@ -117,7 +117,7 @@ abstract final class DemoMediaMessages {
 
   // A bundled document as a file row.
   static DemoMediaPart _document(String id) {
-    final document = DemoDocuments.all.singleWhere((d) => d.id == id);
+    final document = BundledDocuments.all.singleWhere((d) => d.id == id);
     return (
       descriptor: document.descriptor.copyWith(
         fileName: document.name,

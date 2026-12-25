@@ -9,7 +9,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
-    'DemoMessageBubble registers the message Markdown instance without re-parsing',
+    'MessageBubble registers the message Markdown instance without re-parsing',
     (tester) async {
       final parsed = Markdown.fromString('hello **world**');
       final message = UserChatMessage.preParsed(
@@ -31,7 +31,7 @@ void main() {
             body: Center(
               child: SizedBox(
                 width: 400,
-                child: DemoMessageBubble(
+                child: MessageBubble(
                   isOutgoing: false,
                   message: message,
                   selection: selection,

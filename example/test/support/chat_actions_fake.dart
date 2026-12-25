@@ -5,7 +5,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_action
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/chat_outgoing_message.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show Rect;

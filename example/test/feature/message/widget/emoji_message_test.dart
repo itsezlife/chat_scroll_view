@@ -13,13 +13,15 @@ import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizat
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_tokens.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/demo_emoji_message.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_glyphs.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_header_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_meta_pill.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_reactions_row.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart';
@@ -47,13 +49,18 @@ void main() {
 
   late ContentAssetScope scope;
   late ValueNotifier<LargeEmojiPolicy> policy;
-  late ChatBodyHost host;
+  late MessageBodyContext host;
   late ChatSelectionController selection;
 
   setUp(() {
     scope = ContentAssetScope.withMedia(producer: FakeAssetProducer());
     policy = ValueNotifier(const LargeEmojiPolicy(enabled: true));
-    host = ChatBodyHost(assets: scope, policy: policy);
+    host = MessageBodyContext(
+      documents: BundledDocuments.document,
+      stickerFor: AnimatedEmojiPack.stickerFor,
+      assets: scope,
+      policy: policy,
+    );
     selection = ChatSelectionController();
   });
   tearDown(() {
@@ -119,7 +126,7 @@ void main() {
                       onTap: () {},
                       onLongPress: () {},
                     ),
-                    child: DemoEmojiMessage(
+                    child: EmojiMessage(
                       messageId: 1,
                       emojiOnly: emojiOnly,
                       selection: selection,
@@ -228,7 +235,7 @@ void main() {
 
         // `edited 09:05` is 12 em = 144 wide, the pill 156: wider than the
         // 89.6 box. Nothing paints outside the chrome's own box.
-        final chrome = tester.getRect(find.byType(DemoEmojiMessage));
+        final chrome = tester.getRect(find.byType(EmojiMessage));
         expect(chrome.width, greaterThanOrEqualTo(pill(tester).width));
         expect(chrome.left, lessThanOrEqualTo(pill(tester).left + 0.01));
         expect(chrome.right, greaterThanOrEqualTo(pill(tester).right - 0.01));

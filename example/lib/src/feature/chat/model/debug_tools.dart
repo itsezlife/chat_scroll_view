@@ -44,7 +44,7 @@ abstract interface class ChatDebugTools {
   void followScroll(ChatScrollController controller);
 
   /// The chat's input set, as it was made. It outlives these tools.
-  void followInput(ChatInputSet input);
+  void followInput(ComposerSession input);
 
   /// Stops what follows the chat.
   void dispose();

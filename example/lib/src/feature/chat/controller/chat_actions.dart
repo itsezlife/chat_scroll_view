@@ -16,11 +16,11 @@ import 'package:chat_scroll_view_example/src/feature/chat/model/chat_messages_co
 import 'package:chat_scroll_view_example/src/feature/composer/model/chat_outgoing_message.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_media_saves.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_editability.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_policy.dart'
     show MessageMenuDelivery;
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/outbox_notice.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/controller/pack_edits.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/deferred_library_view.dart';
@@ -30,6 +30,7 @@ import 'package:content_model/content_model.dart'
         ContentLibrary,
         LibraryEdit,
         LibraryPackEdit,
+        LinkPreview,
         MediaItem,
         PackId,
         PackKind,
@@ -40,7 +41,8 @@ import 'package:content_model/content_model.dart'
         RichText;
 import 'package:flutter/foundation.dart' show VoidCallback;
 import 'package:flutter/widgets.dart' show Rect;
-import 'package:message_media/message_media.dart' show MediaItemAction;
+import 'package:message_media/message_media.dart'
+    show LinkPreviewZone, MediaItemAction;
 import 'package:mpx_core/mpx_core.dart' show PreparedMedia;
 import 'package:mpx_transfer/mpx_transfer.dart' show PublishSource;
 import 'package:panel_pages/panel_pages.dart' show PackEditRequest;
@@ -58,6 +60,7 @@ import 'package:panel_pages/panel_pages.dart' show PackEditRequest;
 /// | copy | done, with what was copied; denied while protection refuses it |
 /// | save, share, show in folder | quiet (the save and the share sheet tell their own), or denied |
 /// | forward, reply, pin, react | not built; a protected message's forward is denied |
+/// | open a link preview | its page opens; its button's action is not built |
 /// | open a pack | its sheet opens |
 /// | edit a pack | done with Undo; a removal under a pointer is asked first |
 ///
@@ -607,6 +610,21 @@ interface class ChatActions {
     );
     return _quiet;
   }
+
+  // --- Link previews ---------------------------------------------------------
+
+  /// Runs a tap on the card of [page]: its body opens the page, its button
+  /// the button's own action.
+  ChatActionOutcome openLinkPreview(LinkPreviewZone zone, LinkPreview page) =>
+      switch (zone) {
+        _ when _closed => _quiet,
+        LinkPreviewZone.body => ChatActionOutcome.opensLink(
+          page.url.toString(),
+        ),
+        LinkPreviewZone.button => const ChatActionOutcome.notBuilt(
+          NotBuilt.pageInPlace,
+        ),
+      };
 
   // --- Packs -----------------------------------------------------------------
 

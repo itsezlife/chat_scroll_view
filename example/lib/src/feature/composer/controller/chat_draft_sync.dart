@@ -4,12 +4,12 @@ import 'dart:developer' as dev;
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_link_preview.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/data/chat_draft_store.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/foundation.dart';
 
-/// Keeps one chat's [ChatDraftStore] record equal to its composer: written a
+/// Keeps one chat's [DraftStore] record equal to its composer: written a
 /// moment after the text, the edit target or the link preview's draft fields
 /// change, removed when the composer is empty and not editing.
 ///
@@ -48,7 +48,7 @@ final class ChatDraftSync {
   static const Duration defaultDebounce = Duration(milliseconds: 500);
 
   /// The store written to.
-  final ChatDraftStore store;
+  final DraftStore store;
 
   /// The chat the record belongs to.
   final ChatId chatId;

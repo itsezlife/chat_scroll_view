@@ -13,7 +13,7 @@ import 'package:flutter/painting.dart';
 /// so a message without a bubble stays legible over it.
 ///
 /// The wallpaper is a host input: the average colour of what is behind the
-/// chat, or null when the host has none (this demo has none). Null takes
+/// chat, or null when the host has none (this app has none). Null takes
 /// [EmojiServiceTokens.wallpaper], so the colour is always the platform's own derivation of
 /// a plausible wallpaper, not a fixed black.
 ///

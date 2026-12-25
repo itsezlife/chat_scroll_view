@@ -2,8 +2,8 @@
 /// whole chat's list of the tapped item's kind, at the item's place in it,
 /// paging from message to message, with each message's chrome.
 ///
-/// **Seam:** a tap on a `DemoMessageBubble` cell of a mounted
-/// `ChatScrollView` whose `ChatMediaHost` opens `ChatMediaViewer.open` with
+/// **Seam:** a tap on a `MessageBubble` cell of a mounted
+/// `ChatScrollView` whose `MessageMediaBinding` opens `ChatMediaViewer.open` with
 /// a `ChatMediaViewerContext.forSource` over the chat's data source (a
 /// `ChatMessageArchive`), a `ScanningChatMediaHistory` and the chat's
 /// `MessageMediaState`, composed as the chat screen composes them; over a
@@ -23,6 +23,8 @@ import 'package:chat_scroll_view_example/src/feature/message/model/message_body_
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/demo_photos.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/video_sticker_pack.dart';
 import 'package:chat_ui/chat_ui.dart';
@@ -37,6 +39,7 @@ import 'package:mpx_core/mpx_core.dart' show AssetCacheProvider;
 import 'package:mpx_core/testing.dart' show FakeAssetProducer;
 import 'package:mpx_ui/mpx_ui.dart';
 
+import '../../../support/message_media_taps_fake.dart';
 import '../../../support/test_l10n.dart';
 
 final class _Source extends ChatDataSource implements ChatMessageArchive {
@@ -177,27 +180,30 @@ void main() {
     );
     addTearDown(source.dispose);
     addTearDown(history.dispose);
-    final media = ChatMediaHost(
+    final media = MessageMediaBinding(
       chatId: const ChatId('chat-1'),
       resolver: FakeLinkPreviewResolver(),
       policy: const MessageMediaPolicy.android(),
-      onOpenViewer: (context, request, items) => ChatMediaViewer.open(
-        context,
-        request,
-        items,
-        chat: ChatMediaViewerContext.forSource(
+      taps: _OpensViewer(
+        () => ChatMediaViewerContext.forSource(
           source,
           chatId: 'chat-1',
           entriesOf: ChatMediaEntries.of,
           history: history,
           state: state,
-          dateOf: DemoMessageMeta.formatTime,
+          dateOf: MessageMeta.formatTime,
           actionsOf: actionsOf,
         ),
       ),
     );
     addTearDown(media.dispose);
-    final host = ChatBodyHost(assets: scope, policy: emoji, media: media);
+    final host = MessageBodyContext(
+      documents: BundledDocuments.document,
+      stickerFor: AnimatedEmojiPack.stickerFor,
+      assets: scope,
+      policy: emoji,
+      media: media,
+    );
     final selection = ChatSelectionController(chatId: 'chat-1');
     final controller = ChatScrollController()..jumpTo(sending ? 5 : 4);
     addTearDown(selection.dispose);
@@ -225,7 +231,7 @@ void main() {
                   selectionController: selection,
                   messageBuilder: (context, id, message, status, runLayout) =>
                       switch (message) {
-                        final message? => DemoMessageBubble(
+                        final message? => MessageBubble(
                           isOutgoing: false,
                           message: message,
                           selection: selection,
@@ -421,4 +427,18 @@ void main() {
     expect(find.byType(MediaViewer), findsNothing);
     expect(focus.hasFocus, isFalse);
   });
+}
+
+/// Opens the viewer of the chat [chat] gives.
+final class _OpensViewer extends MessageMediaTaps$Fake {
+  _OpensViewer(this.chat);
+
+  final ChatMediaViewerContext Function() chat;
+
+  @override
+  void openViewer(
+    BuildContext cell,
+    MediaViewerRequest request,
+    List<MediaItem> items,
+  ) => ChatMediaViewer.open(cell, request, items, chat: chat());
 }

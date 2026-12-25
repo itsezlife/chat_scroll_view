@@ -57,7 +57,7 @@ final class _Chat {
     addTearDown(bulletins.dispose);
     addTearDown(composer.dispose);
     attach = ChatAttach(
-      dependencies: dependencies,
+      dependencies: dependencies.attach,
       composer: composer,
       l10n: () => TestL10n.en,
       bulletins: BulletinSurfaces()..register(bulletins),

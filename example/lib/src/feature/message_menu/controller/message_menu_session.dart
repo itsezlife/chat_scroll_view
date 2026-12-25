@@ -11,6 +11,8 @@ import 'package:chat_scroll_view_example/src/feature/chat/model/chat_messages_co
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_media_saves.dart'
     show ChatSaveSource;
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart'
+    show FailedBadgePart;
 import 'package:chat_scroll_view_example/src/feature/message_menu/data/message_menu_lookup.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_icons.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_label.dart';
@@ -18,8 +20,6 @@ import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_emoji_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_media.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart'
-    show FailedBadgePart;
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ChromeIconId, ChromeInputClass;
 import 'package:content_model/content_model.dart'

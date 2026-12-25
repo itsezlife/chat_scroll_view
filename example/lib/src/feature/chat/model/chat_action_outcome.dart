@@ -43,6 +43,10 @@ sealed class ChatActionOutcome {
     required bool caption,
   }) = ChatActionOutcome$Edits;
 
+  /// The page at [url] opens.
+  const factory ChatActionOutcome.opensLink(String url) =
+      ChatActionOutcome$OpensLink;
+
   /// The sheet of [pack], which holds [kind], opens. [canPick] is whether its
   /// items may be sent here; [previewEmoji] shows above it.
   const factory ChatActionOutcome.opensPack(
@@ -116,6 +120,15 @@ final class ChatActionOutcome$Edits extends ChatActionOutcome {
 
   /// Whether the text is a media message's caption, which may be cleared.
   final bool caption;
+}
+
+/// See [ChatActionOutcome.opensLink].
+final class ChatActionOutcome$OpensLink extends ChatActionOutcome {
+  /// See [ChatActionOutcome.opensLink].
+  const ChatActionOutcome$OpensLink(this.url) : super._();
+
+  /// The page's address.
+  final String url;
 }
 
 /// See [ChatActionOutcome.opensPack].

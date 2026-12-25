@@ -4,12 +4,12 @@ import 'package:content_model/content_model.dart';
 
 /// The body of the message a picked sticker or GIF is sent as: the item as a
 /// lone document, `![alt](document:id)`, which the chat reads as an emoji-only
-/// body of one document and shows as the sticker it is (`ChatBodyHost`). The
+/// body of one document and shows as the sticker it is (`MessageBodyContext`). The
 /// alt is the emoji the item stands for when its pack lists one (what a
 /// chat list row names it by, and what it reads as copied), else its spoken
 /// name.
 ///
-/// The same body the showcase conversation carries for the items of the demo
+/// The same body the showcase conversation carries for the items of the bundled
 /// packs, so a sent sticker looks like a seeded one.
 abstract final class StickerMessageBody {
   /// The body that sends [item].

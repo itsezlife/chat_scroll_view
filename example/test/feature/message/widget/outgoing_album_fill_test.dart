@@ -2,7 +2,7 @@
 /// picture is painted over its whole slot (cropped to cover it), and the
 /// slots tile the media, so no bubble colour shows between or beside them.
 ///
-/// **Seam:** `DemoMessageBubble` rows of a mounted `ChatScrollView` over a
+/// **Seam:** `MessageBubble` rows of a mounted `ChatScrollView` over a
 /// chat bound to a `AppOutbox` whose items are routed by the app's
 /// `OutgoingMedia`, drawn by an `AssetPipeline` with the real image
 /// codec; the pictures are read where the cells paint them.
@@ -27,6 +27,8 @@ import 'package:chat_scroll_view_example/src/feature/message/model/message_media
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/message_delivery_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/testing.dart' show FakeLinkPreviewResolver;
@@ -154,12 +156,18 @@ void main() {
         final bound = demo.chat(chat);
         final source = GeneratedChatDataSource(messageCount: 3);
         await tester.runAsync(() => bound.bind(source).restore());
-        final host = ChatMediaHost(
+        final host = MessageMediaBinding(
           chatId: chat,
           resolver: FakeLinkPreviewResolver(),
           policy: policy,
         );
-        final body = ChatBodyHost(assets: scope, policy: emoji, media: host);
+        final body = MessageBodyContext(
+          documents: BundledDocuments.document,
+          stickerFor: AnimatedEmojiPack.stickerFor,
+          assets: scope,
+          policy: emoji,
+          media: host,
+        );
         final selection = ChatSelectionController(chatId: chat);
         final controller = ChatScrollController();
         tester.view
@@ -188,7 +196,7 @@ void main() {
                     selectionController: selection,
                     messageBuilder: (context, id, message, status, runLayout) =>
                         switch (message) {
-                          final message? => DemoMessageBubble(
+                          final message? => MessageBubble(
                             isOutgoing: message.isFrom(
                               AccountSession$Fake.me.id,
                             ),

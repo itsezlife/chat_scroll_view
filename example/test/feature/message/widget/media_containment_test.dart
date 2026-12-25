@@ -3,7 +3,7 @@
 /// a caption, on every platform's policy and both sides, every cell is
 /// drawn within the bubble's painted rect.
 ///
-/// **Seam:** `DemoMessageBubble` rows of a mounted `ChatScrollView`, each a
+/// **Seam:** `MessageBubble` rows of a mounted `ChatScrollView`, each a
 /// media message; each cell's rect against the bubble's painted rect.
 library;
 
@@ -15,6 +15,8 @@ import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_p
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/demo_photos.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
@@ -69,13 +71,19 @@ void main() {
     required DemoMediaMessage message,
     required double width,
   }) async {
-    final media = ChatMediaHost(
+    final media = MessageMediaBinding(
       chatId: const ChatId('chat-1'),
       resolver: FakeLinkPreviewResolver(),
       policy: policy,
     );
     addTearDown(media.dispose);
-    final host = ChatBodyHost(assets: scope, policy: emoji, media: media);
+    final host = MessageBodyContext(
+      documents: BundledDocuments.document,
+      stickerFor: AnimatedEmojiPack.stickerFor,
+      assets: scope,
+      policy: emoji,
+      media: media,
+    );
     final selection = ChatSelectionController(chatId: 'chat-1');
     final controller = ChatScrollController()..jumpTo(0);
     final source = _Source(
@@ -107,7 +115,7 @@ void main() {
                 selectionController: selection,
                 messageBuilder: (context, id, message, status, runLayout) =>
                     switch (message) {
-                      final message? => DemoMessageBubble(
+                      final message? => MessageBubble(
                         isOutgoing: message.sender == 'Hixie',
                         message: message,
                         selection: selection,

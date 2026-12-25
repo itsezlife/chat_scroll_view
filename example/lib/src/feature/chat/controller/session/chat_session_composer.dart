@@ -18,6 +18,8 @@ import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outc
 import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/composer_chat.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/composer_link_previews.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/media_panel_pages.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:content_model/content_model.dart' show PackId;
@@ -29,13 +31,10 @@ import 'package:panel_presentation/panel_presentation.dart'
 /// The open chat's composer: its text and panel, what is attached, what the
 /// peer sees of the typing, and the packs whose content goes into it.
 final class ChatSession$Composer {
-  /// The composer of [chat], called [title], on [view]. What it
-  /// sends, edits and changes goes through [actions], each outcome to
+  /// The composer of [chat], called [title], on [view]. What it sends,
+  /// edits and changes goes through [actions], each outcome to
   /// [onOutcome]; back clears [selection] before it closes the panel.
   /// [draftBubble] draws the draft as this chat draws a message it sent.
-  ///
-  /// The composer takes the app's container whole: its panel's pages and the
-  /// attach sheet are composed from it.
   ChatSession$Composer(
     TeardownStack teardowns, {
     required OpenedChat chat,
@@ -57,37 +56,38 @@ final class ChatSession$Composer {
        _surfaces = surfaces {
     final host = rights.host;
     input = teardowns.own(
-      ChatInputSet(
-        dependencies: dependencies,
+      ComposerSession(
+        dependencies: dependencies.composer,
         view: view,
         actions: actions,
         surfaces: surfaces,
         onOutcome: onOutcome,
         keyboard: softKeyboard,
         policy: presentationPolicy,
-        selection: selection,
-        // The composer's length follows the chat's limits.
-        messageLengthLimit: null,
-        capabilities: host.capabilities,
-        capabilityFeedback: host.feedback,
-        panelFeedback: host.panelFeedback,
-        chatId: chat.chatId,
-        accessAction: host.accessAction,
-        linkPreviewResolver: media.linkPreviews,
+        chat: ComposerChat(
+          id: chat.chatId,
+          messages: chat.source,
+          // A chat that does not outlive a relaunch keeps no unsent text.
+          drafts: chat.outlivesLaunch
+              ? ComposerDrafts(store: dependencies.drafts, saved: chat.draft)
+              : null,
+          selection: selection,
+          // The composer's length follows the chat's limits.
+          capabilities: host.capabilities,
+          feedback: host.feedback,
+          panelFeedback: host.panelFeedback,
+          accessAction: host.accessAction,
+        ),
         // The strip's draft options preview the draft as this chat draws a
         // message it sent, by its media policy.
-        mediaPolicy: media.host.policy,
-        draftBubble: draftBubble,
+        linkPreviews: ComposerLinkPreviews(
+          resolver: media.linkPreviews,
+          mediaPolicy: media.host.policy,
+          optionsBubble: draftBubble,
+        ),
       ),
       (input) => input.dispose(),
     );
-    // An edit ends when its message is deleted.
-    input.bindMessages(chat.source);
-    // The composer keeps this chat's unsent text; a chat that does not
-    // outlive a relaunch keeps none.
-    if (chat.outlivesLaunch) {
-      input.keepDraft(dependencies.drafts, chat.chatId, saved: chat.draft);
-    }
     if (dependencies.presence case final presence?) {
       final feed = teardowns.own(
         ChatPresenceFeed(
@@ -110,7 +110,7 @@ final class ChatSession$Composer {
     }
     attach = teardowns.own(
       ChatAttach(
-        dependencies: dependencies,
+        dependencies: dependencies.attach,
         composer: input.composer,
         l10n: () => feedback.l10n,
         bulletins: feedback.bulletinSurfaces,
@@ -134,7 +134,7 @@ final class ChatSession$Composer {
   final ChatSurfaces _surfaces;
 
   /// The composer, the panel shell and its presentation.
-  late final ChatInputSet input;
+  late final ComposerSession input;
 
   /// The attach host: the sheet, the confirm box and the drop zones.
   late final ChatAttach attach;

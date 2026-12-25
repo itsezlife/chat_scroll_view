@@ -4,7 +4,7 @@
 /// outline in the bubble's coordinates.
 ///
 /// **Seam:** `ChatDraftPreviewBubble` under the app's chrome and media
-/// scopes, over a `ChatBodyHost` whose media host lays the card out with the
+/// scopes, over a `MessageBodyContext` whose media host lays the card out with the
 /// Android media policy.
 library;
 
@@ -17,6 +17,8 @@ import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_draft_
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_assets/content_assets.dart';
@@ -44,19 +46,25 @@ void main() {
   late ContentAssetScope scope;
   late ValueNotifier<LargeEmojiPolicy> emoji;
   late MessageMediaState state;
-  late ChatBodyHost bodies;
+  late MessageBodyContext bodies;
   late List<(String, Path)> taps;
 
   setUp(() {
     scope = ContentAssetScope.withMedia(producer: FakeAssetProducer());
     emoji = ValueNotifier(const LargeEmojiPolicy(enabled: true));
     state = MessageMediaState();
-    final media = ChatMediaHost(
+    final media = MessageMediaBinding(
       chatId: const ChatId('chat-1'),
       resolver: FakeLinkPreviewResolver(),
       policy: const MessageMediaPolicy.android(),
     );
-    bodies = ChatBodyHost(assets: scope, policy: emoji, media: media);
+    bodies = MessageBodyContext(
+      documents: BundledDocuments.document,
+      stickerFor: AnimatedEmojiPack.stickerFor,
+      assets: scope,
+      policy: emoji,
+      media: media,
+    );
     taps = [];
     addTearDown(scope.dispose);
     addTearDown(emoji.dispose);

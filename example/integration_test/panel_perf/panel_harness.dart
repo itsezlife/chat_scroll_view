@@ -85,7 +85,7 @@ final class PanelHarness {
     final shell = PanelShellController(
       pages: [
         EmojiPanelPage.of(
-          dependencies: dependencies,
+          content: dependencies.panel.emoji,
           frames: frames,
           deferChrome: () =>
               presentation.state.value.kind is KeyboardReplacement &&

@@ -104,7 +104,7 @@ void main() {
   // the message it draws.
   Finder bubbleOf(String text) => find.byWidgetPredicate(
     (widget) => switch (widget) {
-      DemoMessageBubble(message: UserChatMessage(:final content)) =>
+      MessageBubble(message: UserChatMessage(:final content)) =>
         content.contains(text),
       _ => false,
     },

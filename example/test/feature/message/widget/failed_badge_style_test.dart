@@ -4,8 +4,8 @@
 /// with its bottom, and the time shows no status; on the desktop a red
 /// circle sits beside the time.
 ///
-/// **Seam:** `DemoErrorBadgeStyle` (the presets and the per-platform
-/// choice) and a failed `DemoMessageBubble` bound to a `AppOutbox` (fake
+/// **Seam:** `FailedBadgeStyle` (the presets and the per-platform
+/// choice) and a failed `MessageBubble` bound to a `AppOutbox` (fake
 /// transfers, a rejecting fake server), observed through the widget tree.
 library;
 
@@ -117,8 +117,8 @@ void main() {
     final darkFill = MessageTokens.dark.failed.fill;
 
     test('Android: a 14 px square with 1 px corners in the time, red', () {
-      const style = DemoErrorBadgeStyle.android();
-      expect(style.placement, DemoErrorBadgePlacement.time);
+      const style = FailedBadgeStyle.android();
+      expect(style.placement, FailedBadgePlacement.time);
       expect(style.size, 14);
       expect(style.cornerRadius, 1);
       expect(lightFill.of(style.family), const Color(0xFFDB3535));
@@ -129,8 +129,8 @@ void main() {
 
     test('iOS: a 22 px circle beside the bubble, 2 px off it, red by '
         'theme', () {
-      const style = DemoErrorBadgeStyle.ios();
-      expect(style.placement, DemoErrorBadgePlacement.besideBubble);
+      const style = FailedBadgeStyle.ios();
+      expect(style.placement, FailedBadgePlacement.besideBubble);
       expect(style.size, 22);
       expect(style.cornerRadius, 11);
       expect(style.gap, 2);
@@ -142,8 +142,8 @@ void main() {
 
     test('desktop: a 16 px circle in the time, which a click does not '
         'open', () {
-      const style = DemoErrorBadgeStyle.desktop();
-      expect(style.placement, DemoErrorBadgePlacement.time);
+      const style = FailedBadgeStyle.desktop();
+      expect(style.placement, FailedBadgePlacement.time);
       expect(style.size, 16);
       expect(style.cornerRadius, 8);
       expect(lightFill.of(style.family), const Color(0xFFE53935));
@@ -154,18 +154,18 @@ void main() {
   });
 
   group('the choice', () {
-    Future<DemoErrorBadgeStyle> styleAt(
+    Future<FailedBadgeStyle> styleAt(
       WidgetTester tester,
       AppPlatformPolicy platform, {
       Size size = const Size(400, 800),
     }) async {
-      late DemoErrorBadgeStyle style;
+      late FailedBadgeStyle style;
       await tester.pumpWidget(
         MediaQuery(
           data: MediaQueryData(size: size),
           child: Builder(
             builder: (context) {
-              style = DemoErrorBadgeStyle.of(context, platform: platform);
+              style = FailedBadgeStyle.of(context, platform: platform);
               return const SizedBox();
             },
           ),
@@ -177,15 +177,15 @@ void main() {
     testWidgets('follows the platform family', (tester) async {
       expect(
         await styleAt(tester, const AppPlatformPolicy.android()),
-        const DemoErrorBadgeStyle.android(),
+        const FailedBadgeStyle.android(),
       );
       expect(
         await styleAt(tester, const AppPlatformPolicy.iOS()),
-        const DemoErrorBadgeStyle.ios(),
+        const FailedBadgeStyle.ios(),
       );
       expect(
         await styleAt(tester, const AppPlatformPolicy.desktop()),
-        const DemoErrorBadgeStyle.desktop(),
+        const FailedBadgeStyle.desktop(),
       );
     });
 
@@ -196,7 +196,7 @@ void main() {
           const AppPlatformPolicy.web(),
           size: const Size(1200, 800),
         ),
-        const DemoErrorBadgeStyle.desktop(),
+        const FailedBadgeStyle.desktop(),
       );
     });
   });
@@ -245,7 +245,7 @@ void main() {
                   alignment: Alignment.bottomCenter,
                   child: RepaintBoundary(
                     key: _shot,
-                    child: DemoMessageBubble(
+                    child: MessageBubble(
                       isOutgoing: true,
                       message: source.getMessage(message.position)!,
                       selection: selection,
@@ -265,7 +265,7 @@ void main() {
 
     Rect drawn(WidgetTester tester) => tester.getRect(
       find.descendant(
-        of: find.byType(DemoErrorBadge),
+        of: find.byType(FailedBadge),
         matching: find.byType(DecoratedBox),
       ),
     );
@@ -274,7 +274,7 @@ void main() {
         tester
                 .widget<DecoratedBox>(
                   find.descendant(
-                    of: find.byType(DemoErrorBadge),
+                    of: find.byType(FailedBadge),
                     matching: find.byType(DecoratedBox),
                   ),
                 )
@@ -287,7 +287,7 @@ void main() {
         await pumpFailed(tester);
 
         final badge = drawn(tester);
-        final time = tester.getRect(find.byType(DemoMessageMeta));
+        final time = tester.getRect(find.byType(MessageMeta));
         expect(badge.size, const Size.square(14));
         expect(badge.left, greaterThanOrEqualTo(time.right));
         expect(bubbleRect(tester).contains(badge.center), isTrue);
@@ -308,7 +308,7 @@ void main() {
           }
           await pumpFailed(tester, textScale: scale, fontFamily: family);
 
-          final time = tester.getRect(find.byType(DemoMessageMeta));
+          final time = tester.getRect(find.byType(MessageMeta));
           final badge = drawn(tester);
           final ink = await _InkRows.of(tester);
           final digits = ink.span(
@@ -331,14 +331,14 @@ void main() {
         (tester) async {
           await pumpFailed(tester, textScale: scale);
 
-          final meta = find.byType(DemoMessageMeta);
+          final meta = find.byType(MessageMeta);
           final box = tester.renderObject<RenderBox>(meta);
           final baseline =
               tester.getRect(meta).top +
               box.getDryBaseline(box.constraints, TextBaseline.alphabetic)!;
           final line =
               baseline -
-              DemoMessageMeta.lineMiddleAboveBaseline(TextScaler.linear(scale));
+              MessageMeta.lineMiddleAboveBaseline(TextScaler.linear(scale));
           expect(drawn(tester).center.dy, closeTo(line, 0.5));
         },
         variant: TargetPlatformVariant.only(TargetPlatform.android),
@@ -371,7 +371,7 @@ void main() {
         await pumpFailed(tester);
 
         final badge = drawn(tester);
-        final time = tester.getRect(find.byType(DemoMessageMeta));
+        final time = tester.getRect(find.byType(MessageMeta));
         expect(badge.size, const Size.square(16));
         expect(badge.left, greaterThanOrEqualTo(time.right));
         expect(bubbleRect(tester).contains(badge.center), isTrue);

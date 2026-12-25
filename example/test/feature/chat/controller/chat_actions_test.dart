@@ -26,7 +26,8 @@ import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:message_media/message_media.dart' show MediaItemAction;
+import 'package:message_media/message_media.dart'
+    show LinkPreviewZone, MediaItemAction;
 import 'package:mpx_core/mpx_core.dart'
     show MediaDimensions, PreparedKind, PreparedMedia;
 import 'package:mpx_transfer/mpx_transfer.dart';
@@ -778,6 +779,27 @@ void main() {
       await pumpEventQueue();
       expect(rig.library.committed.last, remove);
     });
+  });
+
+  test("a link preview's card opens its page; its button is not built", () {
+    final rig = start();
+    final page = LinkPreview(url: Uri.parse('https://a.test/x'));
+    expect(
+      rig.actions.openLinkPreview(LinkPreviewZone.body, page),
+      isA<ChatActionOutcome$OpensLink>().having(
+        (opened) => opened.url,
+        'url',
+        'https://a.test/x',
+      ),
+    );
+    expect(
+      rig.actions.openLinkPreview(LinkPreviewZone.button, page),
+      isA<ChatActionOutcome$NotBuilt>().having(
+        (missing) => missing.feature,
+        'feature',
+        NotBuilt.pageInPlace,
+      ),
+    );
   });
 
   test('a closed chat does nothing, whatever is asked', () async {

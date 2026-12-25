@@ -31,7 +31,7 @@ final _sticker = EmojiOnly(const [
 
 void main() {
   useGoldenBaselines(
-    'test/feature/message_menu/widget/demo_emoji_message_menu_golden_test.dart',
+    'test/feature/message_menu/widget/emoji_message_menu_golden_test.dart',
     tolerance: 0.005,
   );
   TestWidgetsFlutterBinding.ensureInitialized();

@@ -1,12 +1,12 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/chat_received_link_preview.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_tokens.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/delivery_mark_motion.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/failed_badge.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/widget/delivery_mark_motion.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeWidthClass;
 import 'package:content_model/content_model.dart';
 import 'package:content_model/markdown.dart' show RichTextMarkdown;
@@ -20,7 +20,7 @@ import 'package:message_media/message_media.dart';
 /// The link preview comes from the message's payload through
 /// [ChatReceivedLinkPreview.read]: a page the sender attached is drawn as it
 /// came, a field without a page is looked up through the chat's resolver
-/// ([ChatMediaHost.lookUp]) and drawn once it loads.
+/// ([MessageMediaBinding.lookUp]) and drawn once it loads.
 ///
 /// The host measures the caption (its plain text in the bubble's style), so
 /// a policy that widens media to its caption gets the width
@@ -33,9 +33,9 @@ import 'package:message_media/message_media.dart';
 /// its platform puts it ([errorBadge]: beside the time, or beside the
 /// bubble); wherever it is, it answers through the media's own hit order
 /// (`chromeHitAt`), since the media is the message's one non-text body.
-class DemoMediaBubble extends StatefulWidget {
+class MediaBubble extends StatefulWidget {
   /// The bubble of the message [messageId].
-  const DemoMediaBubble({
+  const MediaBubble({
     required this.messageId,
     required this.items,
     required this.payload,
@@ -54,13 +54,13 @@ class DemoMediaBubble extends StatefulWidget {
     this.selection,
     this.delivery,
     this.onRetry,
-    this.errorBadge = const DemoErrorBadgeStyle.android(),
+    this.errorBadge = const FailedBadgeStyle.android(),
     super.key,
   });
 
   /// How a failed message looks: its badge in the time (over the media or
   /// beside the time under it) or beside the bubble.
-  final DemoErrorBadgeStyle errorBadge;
+  final FailedBadgeStyle errorBadge;
 
   /// What the time pill of the user's own message shows; null for
   /// another's.
@@ -84,7 +84,7 @@ class DemoMediaBubble extends StatefulWidget {
   final String body;
 
   /// The chat's media seams.
-  final ChatMediaHost host;
+  final MessageMediaBinding host;
 
   /// When the message was sent.
   final DateTime createdAt;
@@ -121,12 +121,12 @@ class DemoMediaBubble extends StatefulWidget {
   final ChatSelectionController? selection;
 
   @override
-  State<DemoMediaBubble> createState() => _DemoMediaBubbleState();
+  State<MediaBubble> createState() => _MediaBubbleState();
 }
 
-class _DemoMediaBubbleState extends State<DemoMediaBubble> {
+class _MediaBubbleState extends State<MediaBubble> {
   /// Where the error badge answers, for the media to ask first.
-  final DemoErrorBadgeHitArea _badgeHits = DemoErrorBadgeHitArea();
+  final FailedBadgeHitArea _badgeHits = FailedBadgeHitArea();
 
   ChatReceivedLinkPreview _received = ChatReceivedLinkPreview.none;
   LinkPreviewRequest? _lookup;
@@ -140,7 +140,7 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
   }
 
   @override
-  void didUpdateWidget(DemoMediaBubble oldWidget) {
+  void didUpdateWidget(MediaBubble oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.payload != widget.payload ||
         oldWidget.body != widget.body ||
@@ -224,8 +224,8 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
   // failed message's [badge], drawn in that slot; otherwise the glyph is in
   // the meta and the badge follows it at its drawn size. The badge's
   // larger press square never widens the pill.
-  double _timeWidthOf(BuildContext context, {DemoErrorBadgeStyle? badge}) {
-    final meta = DemoMessageMeta.sizeOf(
+  double _timeWidthOf(BuildContext context, {FailedBadgeStyle? badge}) {
+    final meta = MessageMeta.sizeOf(
       context,
       createdAt: widget.createdAt,
       delivery: widget.delivery,
@@ -236,13 +236,13 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
         : 0.0;
     if (slot > 0) {
       return meta.width -
-          (DemoMessageMeta.showsStatus(widget.delivery)
-              ? DemoMessageMeta.statusWidth
+          (MessageMeta.showsStatus(widget.delivery)
+              ? MessageMeta.statusWidth
               : 0);
     }
     return meta.width +
         switch (badge) {
-          final badge? => DemoMessageMeta.statusGap + badge.size,
+          final badge? => MessageMeta.statusGap + badge.size,
           null => 0,
         };
   }
@@ -280,7 +280,7 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
         widget.onRetry,
       )) {
         (DeliveryGlyph.notSent, final selection?, final onRetry?) =>
-          DemoErrorBadge(
+          FailedBadge(
             messageId: widget.messageId,
             selection: selection,
             onRetry: onRetry,
@@ -292,11 +292,11 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
       // The badge in the time; one beside the bubble is placed below, and
       // the bubble gives up its width.
       final badge = switch (errorBadge.placement) {
-        DemoErrorBadgePlacement.time => failedBadge,
-        DemoErrorBadgePlacement.besideBubble => null,
+        FailedBadgePlacement.time => failedBadge,
+        FailedBadgePlacement.besideBubble => null,
       };
       final maxWidth = switch ((failedBadge, errorBadge.placement)) {
-        (_?, DemoErrorBadgePlacement.besideBubble) =>
+        (_?, FailedBadgePlacement.besideBubble) =>
           rowWidth - errorBadge.gap - errorBadge.hitSize,
         _ => rowWidth,
       };
@@ -347,7 +347,7 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
       );
       // The badge sits beside the time, mirrored with the chat's direction.
       final meta = switch (badge) {
-        final badge? => DemoErrorBadgeAfterTime(time: time, badge: badge),
+        final badge? => FailedBadgeAfterTime(time: time, badge: badge),
         null => time,
       };
       final placement = MediaBubbleTime.of(layout, input);
@@ -412,12 +412,16 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
           null => MediaSendState.none,
         },
         chromeHitAt: failedBadge == null ? null : _badgeHits.inlineHitAt,
-        onOpenViewer: switch (widget.host.onOpenViewer) {
-          final open? => (request) => open(context, request, widget.items),
+        onOpenViewer: switch (widget.host.taps) {
+          final taps? => (request) => taps.openViewer(
+            context,
+            request,
+            widget.items,
+          ),
           null => null,
         },
-        onItemMenu: switch (widget.host.onItemMenu) {
-          final menu? => (part, rect) => menu(
+        onItemMenu: switch (widget.host.taps) {
+          final taps? => (part, rect) => taps.openItemMenu(
             context,
             widget.messageId,
             part,
@@ -425,8 +429,12 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
           ),
           null => null,
         },
-        onLinkPreview: switch (widget.host.onLinkPreview) {
-          final open? => (part, page) => open(widget.messageId, part, page),
+        onLinkPreview: switch (widget.host.taps) {
+          final taps? => (part, page) => taps.openLinkPreview(
+            widget.messageId,
+            part,
+            page,
+          ),
           null => null,
         },
         linkPreviewColors: LinkPreviewCardColors(
@@ -474,8 +482,10 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
       // Beside the bubble the badge still answers through the media's hit
       // order: the message's row is where a press is looked up.
       return switch ((failedBadge, errorBadge.placement)) {
-        (final badge?, DemoErrorBadgePlacement.besideBubble) =>
-          DemoErrorBadgeBeside(bubble: surface, badge: badge),
+        (final badge?, FailedBadgePlacement.besideBubble) => FailedBadgeBeside(
+          bubble: surface,
+          badge: badge,
+        ),
         _ => surface,
       };
     },
@@ -550,9 +560,9 @@ class _TimePill extends StatelessWidget {
               ),
               badge,
             )) {
-              (final time, final badge?) => DemoErrorBadgeAfterTime(
+              (final time, final badge?) => FailedBadgeAfterTime(
                 time: time,
-                gap: DemoMessageMeta.statusGap,
+                gap: MessageMeta.statusGap,
                 badge: SizedBox.square(
                   dimension: badgeSize,
                   child: OverflowBox(

@@ -12,6 +12,7 @@ import 'package:chat_scroll_view_example/src/backend/supabase/presence_source_su
 import 'package:chat_scroll_view_example/src/backend/supabase/push_registry_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/sync_source_supabase.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/push_devices.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -121,6 +122,10 @@ final class AccountBackend$Supabase implements AccountBackend {
 
   @override
   final AccountChats chats;
+
+  /// The server lists neither a chat's members nor its tags yet.
+  @override
+  MentionDirectory get mentions => const MentionDirectory.none();
 
   bool _$disposed = false;
 

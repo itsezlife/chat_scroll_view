@@ -4,90 +4,15 @@ import 'package:chat_composer/chat_composer.dart'
     show LinkPreviewDismissalState;
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/storage/chat_records.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.dart';
 import 'package:content_model/content_model.dart';
-import 'package:meta/meta.dart';
 
-/// The operation of the `linkPreview` diagnostics event [ChatDraftStore]
+/// The operation of the `linkPreview` diagnostics event [DraftStore$Stored]
 /// emits.
 enum ChatDraftOp implements DiagnosticOp {
   /// A stored record could not be read (warning): `errorType`, the kind of
   /// problem (`noBody`). The record is ignored.
   draftDecodeFailed,
-}
-
-/// The unsent state of one chat's composer: the markdown the wire would
-/// carry, the message being edited when the composer was in edit mode, and
-/// the link preview fields.
-@immutable
-final class ComposerDraft {
-  /// A draft of [markdown], for editing message [editing] when it is not
-  /// null, with the link preview fields of [linkPreview].
-  const ComposerDraft({
-    required this.markdown,
-    this.editing,
-    this.linkPreview = ChatLinkPreviewDraft.empty,
-  });
-
-  /// The composer's text as markdown, with the blanks the user left in it.
-  final String markdown;
-
-  /// The id of the message the draft edits, or null for a new message.
-  final int? editing;
-
-  /// The link preview's options, the message's `invertMedia` and the
-  /// dismissal state.
-  final ChatLinkPreviewDraft linkPreview;
-
-  @override
-  bool operator ==(Object other) =>
-      other is ComposerDraft &&
-      other.markdown == markdown &&
-      other.editing == editing &&
-      other.linkPreview == linkPreview;
-
-  @override
-  int get hashCode => Object.hash(markdown, editing, linkPreview);
-
-  @override
-  String toString() =>
-      'ComposerDraft(editing: $editing, ${markdown.length} chars)';
-}
-
-/// The link preview fields of a draft: the options, the message's
-/// [invertMedia] and the dismissal state, which is never sent.
-@immutable
-final class ChatLinkPreviewDraft {
-  /// The fields of a draft.
-  const ChatLinkPreviewDraft({
-    this.options,
-    this.invertMedia = false,
-    this.dismissal,
-  });
-
-  /// Nothing to keep.
-  static const ChatLinkPreviewDraft empty = ChatLinkPreviewDraft();
-
-  /// The options of the preview the draft showed, if any.
-  final LinkPreviewOptions? options;
-
-  /// Whether the message puts its media above its text.
-  final bool invertMedia;
-
-  /// What the dismissal had turned off; null when nothing.
-  final LinkPreviewDismissalState? dismissal;
-
-  /// Whether there is nothing to keep.
-  bool get isEmpty => options == null && !invertMedia && dismissal == null;
-
-  @override
-  bool operator ==(Object other) =>
-      other is ChatLinkPreviewDraft &&
-      other.options == options &&
-      other.invertMedia == invertMedia &&
-      other.dismissal == dismissal;
-
-  @override
-  int get hashCode => Object.hash(options, invertMedia, dismissal);
 }
 
 /// Hears a chat's draft as it is written: null when it was removed.
@@ -100,9 +25,9 @@ typedef ChatDraftListener = void Function(ChatId chatId, ComposerDraft? draft);
 /// the id of another; [ComposerDraftCodec] describes it. A record of version 1
 /// (the edited message's id on the first line, the markdown after it) reads
 /// as a draft of that text alone; there is no migration.
-final class ChatDraftStore {
+final class DraftStore$Stored implements DraftStore {
   /// A store over [storage].
-  ChatDraftStore(KeyValueStore storage)
+  DraftStore$Stored(KeyValueStore storage)
     : _records = ChatRecords(storage, namespace: namespace);
 
   /// The key-value namespace of every record.
@@ -133,6 +58,7 @@ final class ChatDraftStore {
   ///
   /// Throws an [ArgumentError] for a [chatId] outside the key-value name
   /// alphabet.
+  @override
   Future<ComposerDraft?> read(ChatId chatId) async {
     final stored = await _records.read(chatId);
     try {
@@ -161,6 +87,7 @@ final class ChatDraftStore {
   /// [read] sees the write as soon as this is called, and the write
   /// listeners hear it; the returned future completes when it reaches the
   /// platform store.
+  @override
   Future<void> write(ChatId chatId, ComposerDraft? draft) {
     final written = _records.write(chatId, switch (draft) {
       final draft? => StoredValue(
@@ -176,7 +103,7 @@ final class ChatDraftStore {
   }
 }
 
-/// A [ComposerDraft] ↔ the text a [ChatDraftStore] keeps.
+/// A [ComposerDraft] ↔ the text a [DraftStore$Stored] keeps.
 ///
 /// ## Format
 ///
@@ -276,7 +203,7 @@ final class _Decoder extends Converter<String, ComposerDraft> {
   );
 }
 
-// A record of [ChatDraftStore.legacyVersion]; null for one that is not.
+// A record of [DraftStore$Stored.legacyVersion]; null for one that is not.
 final class _LegacyDecoder extends Converter<String, ComposerDraft?> {
   const _LegacyDecoder();
 

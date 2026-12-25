@@ -5,7 +5,7 @@ import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_center_band_store.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_settings.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/data/chat_draft_store.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store_stored.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/message_settings.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/shipped_packs_seed.dart';
 import 'package:content_model/content_model.dart';
@@ -28,7 +28,7 @@ typedef LoadedStores = ({
   StoredSetting<ChatSwipeAction?> swipeAction,
   StoredSetting<AppLanguage> language,
   ChatCenterBandStore centerBands,
-  ChatDraftStore drafts,
+  DraftStore$Stored drafts,
   ShippedPacksSeed packSeed,
 });
 
@@ -139,7 +139,7 @@ abstract final class AppStores {
       swipeAction: swipeAction,
       language: language,
       centerBands: ChatCenterBandStore(storage),
-      drafts: ChatDraftStore(storage),
+      drafts: DraftStore$Stored(storage),
       packSeed: packSeed,
     );
   }

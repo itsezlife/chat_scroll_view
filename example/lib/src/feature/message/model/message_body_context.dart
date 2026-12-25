@@ -7,15 +7,14 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatMediaSizePolicy,
         ChatStickerPlayback;
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/chat_document.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/reference_media_sizes.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/sticker_play_memory.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/document_embed.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart'
     show DescribeContent;
-import 'package:chat_scroll_view_example/src/feature/packs/data/demo_documents.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
@@ -30,11 +29,15 @@ import 'package:mpx_core/mpx_core.dart';
 /// One per chat screen, created with it (ADR 029: per-chat controllers), and
 /// kept for its life. The embed seams are stable instances because a body
 /// disposes and re-makes every embed when handed a different one.
-final class ChatBodyHost {
+final class MessageBodyContext {
   /// Connects the bodies to [assets] and weighs [policy] for each message.
   ///
-  /// [stickerFor] is the host's `unicode` to `document` map for a lone emoji;
-  /// by default the animated pack's. [plays] is the memory of what already
+  /// [documents] answers what the row of a document a message names by id
+  /// shows, null for an id nobody knows; [documentPreviews] is the policy of
+  /// SVG previews on those rows, null for none.
+  ///
+  /// [stickerFor] is the host's `unicode` to `document` map for a lone emoji.
+  /// [plays] is the memory of what already
   /// played on this screen. [playbackFor] is the host's choice of how the
   /// sticker of an emoji plays, from the kind of asset and the user's
   /// animation settings; by default a unicode emoji plays once and rests on
@@ -65,11 +68,11 @@ final class ChatBodyHost {
   ///
   /// [trace] is told what the chat embeds. [plainText], where given, shows
   /// the bodies as the plain text of their markdown while it is on.
-  ChatBodyHost({
+  MessageBodyContext({
     required ContentAssetScope assets,
     required this.policy,
-    ContentKey? Function(ContentKey key) stickerFor =
-        AnimatedEmojiPack.stickerFor,
+    required ChatDocument? Function(String id) documents,
+    required ContentKey? Function(ContentKey key) stickerFor,
     StickerPlayMemory? plays,
     this.playbackFor = ChatStickerPlayback.defaultFor,
     DescribeContent? describe,
@@ -77,8 +80,7 @@ final class ChatBodyHost {
     ChatMediaSizePolicy? mediaSizes,
     AutoDownloadContext? downloadContext,
     ValueListenable<MediaStageStyle>? stages,
-    ChatDocument? Function(String id) documents = DemoDocuments.document,
-    SvgDocumentPreview? documentPreviews = DemoDocuments.previews,
+    SvgDocumentPreview? documentPreviews = const SvgDocumentPreview(),
     ValueListenable<DocumentRowStyle>? documentStyle,
     this.media,
     this.plainText,
@@ -160,7 +162,7 @@ final class ChatBodyHost {
 
   /// The chat's media seams: the message media policy, the link preview
   /// lookups and where a tap on media goes; null draws no media.
-  final ChatMediaHost? media;
+  final MessageMediaBinding? media;
 
   /// Whether the bodies show as plain text, live; null never does.
   final ValueListenable<bool>? plainText;

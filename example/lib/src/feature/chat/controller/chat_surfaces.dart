@@ -7,7 +7,7 @@ import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_v
     show JournalFilter;
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_save_feedback.dart'
     show ChatSaveProgress;
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart'
+import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart'
     show DeliveryGlyph;
 import 'package:chat_ui/chat_ui.dart' show ChatMediaViewerContext;
 import 'package:chrome_foundation/chrome_foundation.dart' show PackSheetStrings;

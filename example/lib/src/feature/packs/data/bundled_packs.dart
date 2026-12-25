@@ -1,7 +1,7 @@
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundle_fetcher.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_pack_source.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/demo_documents.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/demo_photos.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/lottie_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/static_sticker_pack.dart';
@@ -26,7 +26,7 @@ abstract final class BundledPacks {
     ...LottieStickerPack.descriptors,
     ...StaticStickerPack.descriptors,
     ...VideoStickerPack.descriptors,
-    ...DemoDocuments.descriptors,
+    ...BundledDocuments.descriptors,
     ...DemoPhotos.descriptors,
   ];
 
@@ -40,7 +40,7 @@ abstract final class BundledPacks {
       LottieStickerPack.of(key) ??
       StaticStickerPack.of(key) ??
       VideoStickerPack.of(key) ??
-      DemoDocuments.of(key) ??
+      BundledDocuments.of(key) ??
       DemoPhotos.of(key) ??
       extra.where((item) => item.key == key).firstOrNull;
 

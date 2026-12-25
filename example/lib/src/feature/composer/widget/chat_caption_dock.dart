@@ -8,8 +8,8 @@ import 'package:chat_scroll_view_example/src/common/widget/listen_value_builder.
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_panel_field.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/ime_sample_feed.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/emoji_panel_page.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
     show SurfaceKeyboard, SurfaceKeyboardHold;
 import 'package:content_model/content_model.dart';
@@ -17,6 +17,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/widgets.dart' hide RichText;
 import 'package:glyph_atlas/glyph_atlas.dart';
+import 'package:panel_pages/panel_pages.dart' show ContentPreviewController;
 import 'package:panel_presentation/panel_presentation.dart';
 import 'package:panel_shell/panel_shell.dart';
 
@@ -30,10 +31,14 @@ import 'package:panel_shell/panel_shell.dart';
 /// whichever stands, the bottom safe area in it; the bar pads the part of
 /// the safe area the place does not cover ([fieldBottomPad]).
 final class ChatCaptionDock implements AttachCaptionDock {
-  /// The dock of [caption] over [dependencies], in [view]; [keyboard] is the
+  /// The dock of [caption] over the emoji page of [emoji], in [view], its
+  /// picks recorded in [recents]; [keyboardHeights] is the height remembered
+  /// per orientation; [keyboard] is the
   /// platform's soft keyboard; [onDispose] runs as the dock is disposed.
   factory ChatCaptionDock({
-    required Dependencies dependencies,
+    required EmojiPanelContent emoji,
+    required RecentsStore recents,
+    required KeyboardHeightStore keyboardHeights,
     required FlutterView view,
     required ComposerController caption,
     SoftKeyboardPort keyboard = const PlatformSoftKeyboard(),
@@ -45,21 +50,21 @@ final class ChatCaptionDock implements AttachCaptionDock {
     );
     final slot = KeyboardReplacementStrategy(
       ime: ime,
-      heights: dependencies.keyboardHeights,
+      heights: keyboardHeights,
       window: window,
     );
     final frames = SchedulerBakeFrameSource(view: view);
     final shell = PanelShellController(
       pages: [
         EmojiPanelPage.of(
-          dependencies: dependencies,
+          content: emoji,
           frames: frames,
           // Over a raised keyboard the panel is on screen at once; rising
           // into a free place it mounts while nothing else moves.
           deferChrome: () => !slot.keyboardIsUp,
         ),
       ],
-      preferences: dependencies.preferences,
+      preferences: emoji.preferences,
     );
     final presentation = PanelPresentationController(
       shell: shell,
@@ -67,7 +72,8 @@ final class ChatCaptionDock implements AttachCaptionDock {
       strategies: [slot],
     );
     return ChatCaptionDock._(
-      dependencies: dependencies,
+      previews: emoji.previews,
+      recents: recents,
       caption: caption,
       keyboard: keyboard,
       ime: ime,
@@ -81,7 +87,8 @@ final class ChatCaptionDock implements AttachCaptionDock {
   }
 
   ChatCaptionDock._({
-    required this.dependencies,
+    required ContentPreviewController previews,
+    required RecentsStore recents,
     required this.caption,
     required SoftKeyboardPort keyboard,
     required this.ime,
@@ -91,7 +98,9 @@ final class ChatCaptionDock implements AttachCaptionDock {
     required this.shell,
     required this.presentation,
     VoidCallback? onDispose,
-  }) : _onDispose = onDispose,
+  }) : _previews = previews,
+       _recents = recents,
+       _onDispose = onDispose,
        _keyboard = keyboard,
        _window = window,
        _frames = frames {
@@ -118,8 +127,8 @@ final class ChatCaptionDock implements AttachCaptionDock {
     );
   }
 
-  /// The app's dependencies: the emoji sources, the recents, the previews.
-  final Dependencies dependencies;
+  final ContentPreviewController _previews;
+  final RecentsStore _recents;
 
   /// The caption the panel types into.
   final ComposerController caption;
@@ -194,18 +203,13 @@ final class ChatCaptionDock implements AttachCaptionDock {
   void _onEvent(PanelEvent event) {
     switch (event) {
       case ContentPicked(:final key, :final recentsKind, :final source):
-        final text = switch (key) {
-          ContentKey$Unicode(:final sequence) => sequence,
-          _ => AnimatedEmojiPack.of(key)?.sequence,
-        };
+        final text = AnimatedEmojiPack.textOf(key);
         if (text == null) return;
         unawaited(HapticFeedback.selectionClick());
         caption.insertContent(
           InlineContentRef(key: key, alternativeText: text),
         );
-        unawaited(
-          dependencies.recents.record(key, kind: recentsKind, source: source),
-        );
+        unawaited(_recents.record(key, kind: recentsKind, source: source));
       case BackspaceRequested():
         unawaited(HapticFeedback.selectionClick());
         caption.backspace();
@@ -248,7 +252,7 @@ final class ChatCaptionDock implements AttachCaptionDock {
   @override
   bool handleBack() {
     if (_disposed) return false;
-    if (dependencies.previews.dismiss()) return true;
+    if (_previews.dismiss()) return true;
     if (swap.backDuringHandOff()) return true;
     if (shell.search.value.isOpen && _feed.height > 1) {
       unawaited(_hideKeyboard('back with search open'));

@@ -22,6 +22,8 @@ import 'package:chat_scroll_view_example/src/feature/message/model/message_body_
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_meta_pill.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:flutter/foundation.dart';
@@ -88,12 +90,17 @@ void main() {
 
   late ContentAssetScope scope;
   late ValueNotifier<LargeEmojiPolicy> policy;
-  late ChatBodyHost host;
+  late MessageBodyContext host;
 
   setUp(() {
     scope = ContentAssetScope.withMedia(producer: FakeAssetProducer());
     policy = ValueNotifier(const LargeEmojiPolicy(enabled: true));
-    host = ChatBodyHost(assets: scope, policy: policy);
+    host = MessageBodyContext(
+      documents: BundledDocuments.document,
+      stickerFor: AnimatedEmojiPack.stickerFor,
+      assets: scope,
+      policy: policy,
+    );
   });
   tearDown(() {
     policy.dispose();
@@ -158,7 +165,7 @@ void main() {
             messageBuilder: (context, id, message, status, runLayout) =>
                 KeyedSubtree(
                   key: ValueKey(id),
-                  child: DemoMessageBubble(
+                  child: MessageBubble(
                     isOutgoing: (message ?? messages[id]).sender == 'Hixie',
                     message: message ?? messages[id],
                     runLayout: runLayout,
@@ -518,7 +525,7 @@ void main() {
 
   group('time of an ordinary message', () {
     // The time is the meta: one render object.
-    final time = find.byType(DemoMessageMeta);
+    final time = find.byType(MessageMeta);
 
     Future<_Rig> mountBubble(
       WidgetTester tester, {
@@ -539,7 +546,7 @@ void main() {
       await click(
         tester,
         rig,
-        tester.getTopLeft(inRow(1, find.byType(DemoMessageMeta))) -
+        tester.getTopLeft(inRow(1, find.byType(MessageMeta))) -
             const Offset(40, 0),
       );
       expect(rig.selection.selectedIds, <int>{0, 1});

@@ -12,19 +12,19 @@
 /// | fill | black at 0.24 | black at 0.3 | black at 0.33 |
 /// | corners | 8 | 9 | half the height |
 ///
-/// **Seam:** `DemoMediaBubble` over a `ContentAssetScope` with a
+/// **Seam:** `MediaBubble` over a `ContentAssetScope` with a
 /// `FakeAssetProducer`, its time pill found around its `DeliveryMeta`.
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/delivery_mark_motion.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/failed_badge.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/media_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/widget/delivery_mark_motion.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
@@ -51,7 +51,7 @@ void main() {
       'android',
       TargetPlatform.android,
       const MessageMediaPolicy.android(),
-      const DemoErrorBadgeStyle.android(),
+      const FailedBadgeStyle.android(),
       6.0,
       const Color(0x3D000000),
       20.0,
@@ -60,7 +60,7 @@ void main() {
       'ios',
       TargetPlatform.iOS,
       const MessageMediaPolicy.ios(),
-      const DemoErrorBadgeStyle.ios(),
+      const FailedBadgeStyle.ios(),
       7.0,
       const Color(0x4D000000),
       null,
@@ -69,7 +69,7 @@ void main() {
       'desktop',
       TargetPlatform.macOS,
       const MessageMediaPolicy.desktop(),
-      const DemoErrorBadgeStyle.desktop(),
+      const FailedBadgeStyle.desktop(),
       8.0,
       const Color(0x54000000),
       null,
@@ -88,7 +88,7 @@ void main() {
             producer: FakeAssetProducer(),
           );
           addTearDown(scope.dispose);
-          final host = ChatMediaHost(
+          final host = MessageMediaBinding(
             chatId: const ChatId('chat-1'),
             resolver: FakeLinkPreviewResolver(),
             policy: policy,
@@ -116,7 +116,7 @@ void main() {
                     alignment: Alignment.topRight,
                     child: SizedBox(
                       width: 320,
-                      child: DemoMediaBubble(
+                      child: MediaBubble(
                         messageId: 1,
                         items: [photo],
                         payload: const {},
@@ -150,19 +150,19 @@ void main() {
           final drawnMeta = tester.getSize(meta);
           final inPill =
               delivery == DeliveryGlyph.notSent &&
-              badge.placement == DemoErrorBadgePlacement.time;
+              badge.placement == FailedBadgePlacement.time;
           // What the meta shows: its time (and "edited") and, but for a
           // failed message, its status glyph after a gap.
           final glyph = delivery == DeliveryGlyph.notSent
               ? 0.0
-              : DemoMessageMeta.statusWidth;
+              : MessageMeta.statusWidth;
           final content = switch (statusSlot) {
             // Android keeps a slot of its own for the status, the failed
             // badge's place too.
             final slot? => drawnMeta.width - glyph + slot,
             null =>
               drawnMeta.width +
-                  (inPill ? DemoMessageMeta.statusGap + badge.size : 0),
+                  (inPill ? MessageMeta.statusGap + badge.size : 0),
           };
           final drawn = tester.getRect(pill);
           expect(drawn.width, moreOrLessEquals(content + 2 * padding));

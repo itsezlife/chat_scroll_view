@@ -85,7 +85,9 @@ final class _Rig {
     final caption = ComposerController();
     addTearDown(caption.dispose);
     final dock = ChatCaptionDock(
-      dependencies: dependencies,
+      emoji: dependencies.panel.emoji,
+      recents: dependencies.recents,
+      keyboardHeights: dependencies.keyboardHeights,
       view: tester.view,
       caption: caption,
       keyboard: keyboard,

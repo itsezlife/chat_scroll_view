@@ -280,7 +280,7 @@ final class ChatDebugTools$Lab implements ChatDebugTools {
       ScrollLab.watch(controller);
 
   @override
-  void followInput(ChatInputSet input) {
+  void followInput(ComposerSession input) {
     if (!lab._dependencies.config.lab.panelTrace) return;
     _$trace?.dispose();
     _$trace = PanelTrace(input);

@@ -240,14 +240,16 @@ import 'feature/composer/controller/chat_link_preview_test.dart'
     as chat_link_preview_test;
 import 'feature/composer/controller/composer_keyboard_intent_host_test.dart'
     as composer_keyboard_intent_host_test;
+import 'feature/composer/controller/composer_session_seams_test.dart'
+    as composer_session_seams_test;
 import 'feature/composer/controller/composer_session_test.dart'
     as composer_session_test;
 import 'feature/composer/controller/panel_playback_hold_test.dart'
     as panel_playback_hold_test;
 import 'feature/composer/controller/panel_texture_warmer_test.dart'
     as panel_texture_warmer_test;
-import 'feature/composer/data/chat_draft_store_test.dart'
-    as chat_draft_store_test;
+import 'feature/composer/data/draft_store_stored_test.dart'
+    as draft_store_stored_test;
 import 'feature/composer/data/http_open_graph_resolver_test.dart'
     as http_open_graph_resolver_test;
 import 'feature/composer/widget/chat_caption_dock_test.dart'
@@ -374,6 +376,8 @@ import 'feature/message/model/link_activation_test.dart'
     as link_activation_test;
 import 'feature/message/model/message_body_context_test.dart'
     as message_body_context_test;
+import 'feature/message/model/message_delivery_test.dart'
+    as message_delivery_test;
 import 'feature/message/model/message_editability_test.dart'
     as message_editability_test;
 import 'feature/message/model/message_tokens_test.dart' as message_tokens_test;
@@ -383,14 +387,8 @@ import 'feature/message/model/sticker_message_body_test.dart'
     as sticker_message_body_test;
 import 'feature/message/widget/body_prefill_test.dart' as body_prefill_test;
 import 'feature/message/widget/cached_label_test.dart' as cached_label_test;
-import 'feature/message/widget/demo_emoji_message_golden_test.dart'
-    as demo_emoji_message_golden_test;
-import 'feature/message/widget/demo_emoji_message_test.dart'
-    as demo_emoji_message_test;
-import 'feature/message/widget/demo_markdown_theme_test.dart'
-    as demo_markdown_theme_test;
-import 'feature/message/widget/demo_widgets_golden_test.dart'
-    as demo_widgets_golden_test;
+import 'feature/message/widget/delivery_mark_motion_test.dart'
+    as delivery_mark_motion_test;
 import 'feature/message/widget/document_embed_test.dart' as document_embed_test;
 import 'feature/message/widget/document_row_bubble_test.dart'
     as document_row_bubble_test;
@@ -398,6 +396,9 @@ import 'feature/message/widget/emoji_message/emoji_chrome_test.dart'
     as emoji_chrome_test;
 import 'feature/message/widget/emoji_message/emoji_service_colors_test.dart'
     as emoji_service_colors_test;
+import 'feature/message/widget/emoji_message_golden_test.dart'
+    as emoji_message_golden_test;
+import 'feature/message/widget/emoji_message_test.dart' as emoji_message_test;
 import 'feature/message/widget/emoji_selection_clear_test.dart'
     as emoji_selection_clear_test;
 import 'feature/message/widget/failed_badge_style_test.dart'
@@ -419,10 +420,15 @@ import 'feature/message/widget/message_bubble_edit_transition_test.dart'
     as message_bubble_edit_transition_test;
 import 'feature/message/widget/message_bubble_markdown_registration_test.dart'
     as message_bubble_markdown_registration_test;
+import 'feature/message/widget/message_bubble_test.dart' as message_bubble_test;
+import 'feature/message/widget/message_markdown_theme_test.dart'
+    as markdown_theme_test;
 import 'feature/message/widget/message_row_frame_test.dart'
     as message_row_frame_test;
 import 'feature/message/widget/message_tokens_scope_test.dart'
     as message_tokens_scope_test;
+import 'feature/message/widget/message_widgets_golden_test.dart'
+    as widgets_golden_test;
 import 'feature/message/widget/outgoing_album_fill_test.dart'
     as outgoing_album_fill_test;
 import 'feature/message/widget/outgoing_badge_rtl_test.dart'
@@ -444,10 +450,10 @@ import 'feature/message_menu/controller/sending_item_menu_test.dart'
     as sending_item_menu_test;
 import 'feature/message_menu/model/message_menu_policy_test.dart'
     as message_menu_policy_test;
-import 'feature/message_menu/widget/demo_emoji_message_menu_golden_test.dart'
-    as demo_emoji_message_menu_golden_test;
-import 'feature/message_menu/widget/demo_emoji_message_menu_test.dart'
-    as demo_emoji_message_menu_test;
+import 'feature/message_menu/widget/emoji_message_menu_golden_test.dart'
+    as emoji_message_menu_golden_test;
+import 'feature/message_menu/widget/emoji_message_menu_test.dart'
+    as emoji_message_menu_test;
 import 'feature/message_menu/widget/message_emoji_packs_test.dart'
     as message_emoji_packs_test;
 import 'feature/message_menu/widget/message_menu_media_test.dart'
@@ -502,12 +508,8 @@ import 'feature/outbox/controller/unsent_messages_test.dart'
 import 'feature/outbox/data/app_transfers_test.dart' as app_transfers_test;
 import 'feature/outbox/data/local_id_store_test.dart' as local_id_store_test;
 import 'feature/outbox/data/outgoing_media_test.dart' as outgoing_media_test;
-import 'feature/outbox/model/message_delivery_test.dart'
-    as message_delivery_test;
 import 'feature/outbox/model/outgoing_payload_test.dart'
     as outgoing_payload_test;
-import 'feature/outbox/widget/delivery_mark_motion_test.dart'
-    as delivery_mark_motion_test;
 import 'feature/outbox/widget/source_lost_prompt_test.dart'
     as source_lost_prompt_test;
 import 'feature/packs/data/animated_emoji_pack_test.dart'
@@ -869,7 +871,7 @@ void main() {
     message_editability_test.main,
   );
   group(
-    'feature/outbox/model/message_delivery_test.dart',
+    'feature/message/model/message_delivery_test.dart',
     message_delivery_test.main,
   );
   group(
@@ -942,7 +944,7 @@ void main() {
     outgoing_media_test.main,
   );
   group(
-    'feature/outbox/widget/delivery_mark_motion_test.dart',
+    'feature/message/widget/delivery_mark_motion_test.dart',
     delivery_mark_motion_test.main,
   );
   group(
@@ -1248,8 +1250,8 @@ void main() {
     chat_draft_options_test.main,
   );
   group(
-    'feature/composer/data/chat_draft_store_test.dart',
-    chat_draft_store_test.main,
+    'feature/composer/data/draft_store_stored_test.dart',
+    draft_store_stored_test.main,
   );
   group(
     'feature/app/widget/feedback_surface_test.dart',
@@ -1410,16 +1412,16 @@ void main() {
     glyph_probe_wiring_test.main,
   );
   group(
-    'feature/message/widget/demo_emoji_message_golden_test.dart',
-    demo_emoji_message_golden_test.main,
+    'feature/message/widget/emoji_message_golden_test.dart',
+    emoji_message_golden_test.main,
   );
   group(
-    'feature/message_menu/widget/demo_emoji_message_menu_golden_test.dart',
-    demo_emoji_message_menu_golden_test.main,
+    'feature/message_menu/widget/emoji_message_menu_golden_test.dart',
+    emoji_message_menu_golden_test.main,
   );
   group(
-    'feature/message/widget/demo_widgets_golden_test.dart',
-    demo_widgets_golden_test.main,
+    'feature/message/widget/message_widgets_golden_test.dart',
+    widgets_golden_test.main,
   );
   group(
     'common/util/mapped_value_listenable_test.dart',
@@ -1448,8 +1450,12 @@ void main() {
     demo_chat_theme_test.main,
   );
   group(
-    'feature/message/widget/demo_markdown_theme_test.dart',
-    demo_markdown_theme_test.main,
+    'feature/message/widget/message_bubble_test.dart',
+    message_bubble_test.main,
+  );
+  group(
+    'feature/message/widget/message_markdown_theme_test.dart',
+    markdown_theme_test.main,
   );
   group(
     'feature/message/widget/body_prefill_test.dart',
@@ -1492,6 +1498,10 @@ void main() {
     chat_edit_focus_test.main,
   );
   group(
+    'feature/composer/controller/composer_session_seams_test.dart',
+    composer_session_seams_test.main,
+  );
+  group(
     'feature/composer/controller/composer_session_test.dart',
     composer_session_test.main,
   );
@@ -1520,13 +1530,13 @@ void main() {
     chat_selection_test.main,
   );
   group(
-    'feature/message_menu/widget/demo_emoji_message_menu_test.dart',
-    demo_emoji_message_menu_test.main,
+    'feature/message_menu/widget/emoji_message_menu_test.dart',
+    emoji_message_menu_test.main,
   );
   group('feature/chat/widget/copy_feedback_test.dart', copy_feedback_test.main);
   group(
-    'feature/message/widget/demo_emoji_message_test.dart',
-    demo_emoji_message_test.main,
+    'feature/message/widget/emoji_message_test.dart',
+    emoji_message_test.main,
   );
   group(
     'feature/media_viewer/data/chat_media_viewer_test.dart',

@@ -80,7 +80,7 @@ void main() {
     expect(find.byType(ChatOpenFailedPage), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.byType(ChatScrollView), findsOneWidget);
-    expect(find.byType(DemoMessageBubble), findsWidgets);
+    expect(find.byType(MessageBubble), findsWidgets);
   });
 
   testWidgets('the unsent text is kept under the chat id, and not at all '
@@ -213,7 +213,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect(find.byType(CircularProgressIndicator), findsNothing);
-    expect(find.byType(DemoMessageBubble), findsWidgets);
+    expect(find.byType(MessageBubble), findsWidgets);
   });
 
   group('over a backend chat', () {
@@ -491,7 +491,7 @@ void main() {
       }
 
       expect(source!.openedFromCache, isTrue);
-      expect(find.byType(DemoMessageBubble), findsWidgets);
+      expect(find.byType(MessageBubble), findsWidgets);
       await leaveChat(tester);
     });
   });

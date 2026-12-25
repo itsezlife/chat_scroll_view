@@ -70,7 +70,7 @@ void main() {
   }
 
   Finder arrived() => find.byWidgetPredicate(
-    (widget) => widget is DemoMessageBubble && widget.message.id == history,
+    (widget) => widget is MessageBubble && widget.message.id == history,
   );
 
   Finder counter(String count) => find.descendant(
@@ -84,7 +84,7 @@ void main() {
     await settle(tester);
 
     expect(arrived(), findsOneWidget, reason: 'the list follows it');
-    expect(tester.widget<DemoMessageBubble>(arrived()).isOutgoing, isTrue);
+    expect(tester.widget<MessageBubble>(arrived()).isOutgoing, isTrue);
     expect(counter('1'), findsNothing);
   });
 
@@ -98,6 +98,6 @@ void main() {
 
     await tester.tap(find.byType(ChatScrollToBottomButton));
     await settle(tester);
-    expect(tester.widget<DemoMessageBubble>(arrived()).isOutgoing, isFalse);
+    expect(tester.widget<MessageBubble>(arrived()).isOutgoing, isFalse);
   });
 }

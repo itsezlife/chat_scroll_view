@@ -1,8 +1,8 @@
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_record.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_wiring.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/demo_documents.dart';
 import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -139,7 +139,7 @@ void main() {
       return job.results;
     }
 
-    SaveRequest requestOf(DemoDocument document) => SaveRequest(
+    SaveRequest requestOf(BundledDocument document) => SaveRequest(
       document.key.mediaKey,
       name: document.name,
       mimeType: document.mimeType,
@@ -148,7 +148,7 @@ void main() {
 
     test('a bundled demo document saves from its bytes in the bundle, '
         'with no download asked of the engine', () async {
-      final notes = DemoDocuments.all.singleWhere((d) => d.id == 'notes');
+      final notes = BundledDocuments.all.singleWhere((d) => d.id == 'notes');
 
       final results = await saveAll([requestOf(notes)]);
 

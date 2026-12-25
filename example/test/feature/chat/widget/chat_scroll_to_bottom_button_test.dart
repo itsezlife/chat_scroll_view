@@ -326,8 +326,8 @@ class _DemoPillScaffoldState extends State<_DemoPillScaffold> {
       MessageRunLayout runLayout,
     ) {
       if (status.isAbsent) return const SizedBox.shrink();
-      if (message == null) return const DemoShimmerBubble();
-      return DemoMessageBubble(
+      if (message == null) return const MessageSkeleton();
+      return MessageBubble(
         isOutgoing: message.sender == 'Hixie',
         message: message,
         runLayout: runLayout,

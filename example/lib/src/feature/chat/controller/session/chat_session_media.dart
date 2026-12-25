@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:chat_capabilities/chat_capabilities.dart';
-import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_actions.dart';
@@ -41,7 +40,7 @@ typedef ChatItemMenuOpener =
 
 /// The open chat's media: what its cells remember, the lookups of its link
 /// previews, and the viewer over its lists.
-final class ChatSession$Media {
+final class ChatSession$Media implements MessageMediaTaps {
   /// The media of [chat], a chat of [kind], over the app's outbox and players
   /// of [dependencies]. A viewer's action is one of [actions], its outcome
   /// heard by [onOutcome]; [openItemMenu] opens an item's options.
@@ -65,7 +64,8 @@ final class ChatSession$Media {
        _files = files,
        _actions = actions,
        _onOutcome = onOutcome,
-       _surfaces = surfaces {
+       _surfaces = surfaces,
+       _openItemMenu = openItemMenu {
     final client = teardowns.own(http.Client(), (client) => client.close());
     linkPreviews = kIsWeb
         ? const AddressLinkPreviewResolver()
@@ -76,15 +76,13 @@ final class ChatSession$Media {
     );
     teardowns.add(() => _$history?.dispose());
     host = teardowns.own(
-      ChatMediaHost(
+      MessageMediaBinding(
         chatId: chat.chatId,
         resolver: linkPreviews,
         downloadContext: kind.downloadContext,
         resolveHistoryLinkPreviews:
             dependencies.config.resolveHistoryLinkPreviews,
-        onOpenViewer: _openViewer,
-        onItemMenu: openItemMenu,
-        onLinkPreview: _onLinkPreview,
+        taps: this,
       ),
       (host) => host.dispose(),
     );
@@ -99,6 +97,7 @@ final class ChatSession$Media {
   final ChatActions _actions;
   final ValueChanged<ChatActionOutcome> _onOutcome;
   final ChatSurfaces _surfaces;
+  final ChatItemMenuOpener _openItemMenu;
 
   /// Looks up link previews, for the composer's strip and for a received
   /// message that came without a page: the page's Open Graph tags, fetched
@@ -115,7 +114,7 @@ final class ChatSession$Media {
 
   /// The chat's media seams: the platform's media policy, the link preview
   /// lookups, the viewer, the item menu and the card's taps.
-  late final ChatMediaHost host;
+  late final MessageMediaBinding host;
 
   // The chat's media lists the viewer pages through; made on the first open.
   ScanningChatMediaHistory? _$history;
@@ -123,8 +122,9 @@ final class ChatSession$Media {
   // Opens the viewer on a tapped picture, over the chat's whole list of its
   // kind; a file alone has no page in it and opens with the system
   // ([ChatFileActions.open]; on the web a tap downloads it).
-  void _openViewer(
-    BuildContext context,
+  @override
+  void openViewer(
+    BuildContext cell,
     MediaViewerRequest request,
     List<MediaItem> items,
   ) {
@@ -154,7 +154,7 @@ final class ChatSession$Media {
     final saves = <int, ChatViewerSaves>{};
     final source = _chat.source;
     _surfaces.openViewer(
-      context,
+      cell,
       request,
       items,
       chat: (stage) => ChatMediaViewerContext.forSource(
@@ -168,7 +168,7 @@ final class ChatSession$Media {
         state: state,
         players: _library.players,
         downloadContext: _kind.downloadContext,
-        dateOf: DemoMessageMeta.formatTime,
+        dateOf: MessageMeta.formatTime,
         // Save, Share and Forward leave the open viewer when protection
         // turns on.
         changes: ListenableBridge(
@@ -230,14 +230,18 @@ final class ChatSession$Media {
     return _actions.reply(messageId);
   }
 
-  // A tap on a link preview card: its body opens the page, its button runs
-  // the button's action.
-  void _onLinkPreview(
+  @override
+  void openItemMenu(
+    BuildContext cell,
+    int messageId,
+    MediaHitPart part,
+    Rect rect,
+  ) => _openItemMenu(cell, messageId, part, rect);
+
+  @override
+  void openLinkPreview(
     int messageId,
     LinkPreviewHitPart part,
     LinkPreview page,
-  ) => switch (part.zone) {
-    LinkPreviewZone.body => _feedback.showLink(page.url.toString()),
-    LinkPreviewZone.button => _feedback.showNotBuilt(NotBuilt.pageInPlace),
-  };
+  ) => _onOutcome(_actions.openLinkPreview(part.zone, page));
 }

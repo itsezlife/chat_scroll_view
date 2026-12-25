@@ -118,6 +118,14 @@ abstract final class AnimatedEmojiPack {
   /// The emoji of [key], or null for content that is not the pack's.
   static AnimatedEmoji? of(ContentKey key) => _byKey[key];
 
+  /// The text [key] reads as where it cannot be drawn: a unicode emoji
+  /// itself, one of the pack the emoji it animates; null for content that is
+  /// not inserted into text.
+  static String? textOf(ContentKey key) => switch (key) {
+    ContentKey$Unicode(:final sequence) => sequence,
+    _ => of(key)?.sequence,
+  };
+
   // Without the variation selector: a message typed on a keyboard that omits
   // it ("\u2764") and one that adds it ("\u2764\uFE0F") are the same emoji.
   static final Map<String, ContentKey> _stickerBySequence = {

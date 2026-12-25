@@ -15,10 +15,10 @@ import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_selection_
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_view.dart'
     show JournalFilter;
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/data/message_menu_lookup.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_emoji_packs.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart'
     show DescribeContent;
 import 'package:chat_scroll_view_example/src/feature/packs/data/chat_pack_targets.dart';
@@ -126,6 +126,8 @@ final class ChatSession$Commands {
       ):
         if (_feedback.isClosed) return;
         _composer.input.beginEdit(messageId, content, caption: caption);
+      case ChatActionOutcome$OpensLink(:final url):
+        _feedback.showLink(url);
       case ChatActionOutcome$OpensPack():
         if (_feedback.isClosed) return;
         await _composer.openPack(outcome);
