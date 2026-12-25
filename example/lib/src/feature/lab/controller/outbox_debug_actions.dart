@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/platform/process_kill.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_transfers.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/app_transfers.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';

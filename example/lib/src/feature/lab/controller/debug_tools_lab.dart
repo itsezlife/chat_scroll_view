@@ -19,7 +19,7 @@ import 'package:chat_scroll_view_example/src/feature/lab/widget/notifications_de
 import 'package:chat_scroll_view_example/src/feature/lab/widget/outbox_debug_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/presence_debug_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/save_debug_panel.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_transfers.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/app_transfers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:mpx_library/mpx_library.dart';

@@ -381,7 +381,7 @@ only, so a failure after a restart has nothing to revert to.
 
 **State × trigger** (one policy, `ChatEdits`; table test
 `packages/chat_outbox/test/edits/chat_edits_test.dart`, the demo's
-`example/test/feature/outbox/controller/demo_pending_edits_test.dart`):
+`example/test/feature/outbox/controller/pending_edits_test.dart`):
 
 | The message | Trigger | Effect |
 | --- | --- | --- |
@@ -441,7 +441,7 @@ highest id (`MessagesController.java:14840-14858`,
 **Kind × trigger** (one policy, `ChatActionPolicy`; table tests
 `packages/chat_outbox/test/actions/chat_action_policy_test.dart` and
 `chat_actions_test.dart` over the real engine; the demo's
-`example/test/feature/outbox/controller/demo_action_log_test.dart`):
+`example/test/feature/outbox/controller/action_log_test.dart`):
 
 | Kind (target) | Online | Offline | Restart | Server refuses | Newer one of the kind and target |
 | --- | --- | --- | --- | --- | --- |
@@ -484,7 +484,7 @@ when confirmed.
 
 **One policy, `OutgoingClock`** (`chat_outbox`, pure; table test
 `packages/chat_outbox/test/send/outgoing_clock_test.dart`; the demo's
-`example/test/feature/outbox/controller/demo_outgoing_time_test.dart`):
+`example/test/feature/outbox/controller/outgoing_time_test.dart`):
 
 | Clock | Heard | `now()` |
 | --- | --- | --- |

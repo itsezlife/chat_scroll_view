@@ -10,7 +10,7 @@ import 'package:chat_scroll_view_example/src/feature/lab/data/lab_net.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/pointer_tape.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/playback_tuning.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_transfers.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/app_transfers.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier;
 
 /// Builds the lab and answers its part of each of the app's seams.

@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:chat_outbox/chat_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:content_assets/content_assets.dart'
     show ContentDescriptorMedia, MediaKeyContent;
 import 'package:content_model/content_model.dart';

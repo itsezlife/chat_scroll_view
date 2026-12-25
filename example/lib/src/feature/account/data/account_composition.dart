@@ -16,7 +16,7 @@ import 'package:chat_scroll_view_example/src/feature/composer/data/chat_draft_st
     show ChatDraftStore, ComposerDraft;
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_transfers.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/app_transfers.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' as foundation;
 import 'package:mpx/mpx.dart' show NetworkClass;
