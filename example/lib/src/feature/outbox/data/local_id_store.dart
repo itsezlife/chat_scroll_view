@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:chat_outbox/chat_outbox.dart' as outbox show ChatId;
+import 'package:chat_outbox/chat_outbox.dart' show OutboxIdStore;
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart';
 
@@ -53,6 +55,25 @@ final class DemoLocalIdStore {
     for (final byte in utf8.encode(chatId))
       byte.toRadixString(16).padLeft(2, '0'),
   ].join();
+}
+
+/// The device's row ids as the outbox's numbering keeps them, over the
+/// [DemoLocalIdStore].
+///
+/// Ticket 14 makes the store the seam's implementation itself.
+final class OutboxIdStore$Stored implements OutboxIdStore {
+  /// The ids kept in [store].
+  const OutboxIdStore$Stored(this._store);
+
+  final DemoLocalIdStore _store;
+
+  @override
+  Future<Map<int, int>> read(outbox.ChatId chatId) =>
+      _store.read(ChatId.ofOutbox(chatId));
+
+  @override
+  Future<void> write(outbox.ChatId chatId, Map<int, int> localIds) =>
+      _store.write(ChatId.ofOutbox(chatId), localIds);
 }
 
 /// A chat's local ids by server id ↔ the text a [DemoLocalIdStore] keeps.

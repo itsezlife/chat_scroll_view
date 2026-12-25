@@ -1,7 +1,9 @@
 import 'package:chat_outbox/chat_outbox.dart'
     show
         ChatActionSender,
+        ClientMessageId,
         OutboxNumbering,
+        OutboxStoredMessage,
         OutgoingEditSender,
         OutgoingMessageSender;
 import 'package:chat_scroll_view/chat_scroll_view.dart'
@@ -134,6 +136,33 @@ abstract interface class AccountMessages {
 
   /// Whether a sent row sits at the server's id or at one of the device's.
   OutboxNumbering get numbering;
+
+  /// Opens [chatId], shown from [source], and answers what the server says
+  /// in it beside its messages. Called once per chat, before anything is sent
+  /// from it; null for a server whose chat needs no such thing.
+  OpenChatRemote? openChat(ChatId chatId, ChatDataSource source);
+}
+
+/// What a server tells of an open chat without account sync, and takes of it
+/// beside the outbox's own messages.
+abstract interface class OpenChatRemote {
+  /// Every message stored in the chat from now on. Account sync brings the
+  /// same messages where it runs, and nobody listens then.
+  Stream<OutboxStoredMessage> get deliveries;
+
+  /// The server id up to which a peer has read the chat, or null before any
+  /// read.
+  ValueListenable<int?> get readPoint;
+
+  /// Whether the server keeps its message [serverId] deleted.
+  bool isDeleted(int serverId);
+
+  /// The outbox took a message with media: the chat's peers may be told that
+  /// it is on its way.
+  void sendStarted(ClientMessageId clientMessageId);
+
+  /// Takes [item] out of the stored message [serverId].
+  void removeItem(int serverId, MediaItemId item);
 }
 
 /// The device's push registration with the server. Declared, not wired: no

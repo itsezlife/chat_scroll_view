@@ -550,3 +550,18 @@ there.
 | Its answer, an accept | The server holds a copy the user cancelled: `onStoredAfterCancel` hands the host `OutgoingStoredAfterCancel` (the message, the server id). The host deletes it for everyone and keeps it out of the chat if its own delivery brings it first. Op `storedAfterCancel`. Nothing returns to the tail. |
 | The accept came, the job not completed | Too late, as before (`tooLate`). |
 | Example | `DemoOutbox` puts a delete of the copy in the action log and hides its row while the delete is pending, so a held answer leaves no row and no duplicate. |
+
+## Amendment (2026-12-25, proposed): each backend's own senders
+
+Replaces the row *Example (O3)* of the amendment of 2026-12-01, and what
+earlier amendments say the example's outbox sends through.
+
+| Case | Decision |
+| --- | --- |
+| Senders | Each backend brings its three senders and its `OutboxNumbering` as one bundle member (`AccountMessages`). The outbox registers them as they are and asks neither which server is behind them nor what kind of source a chat has. |
+| Around the message sender | The outbox alone dates its rows, so it wraps the sender: it adds the previews made since the send and teaches the outgoing clock from the answer's `serverDate`. A backend's sender knows no clock. |
+| Failures | The backend's sender reads its own: what may pass (a timeout, no connection, a transient slug, a cut network) is unreachable, anything else a rejection with its code. |
+| Media on a server that takes text alone | Denied by that server's sender, by the first item's kind. The chat shows the denial and the row stays failed. It is no longer sent as text. |
+| A read mark | An action of the log on every backend. Whether a read came from another device is the outbox's to know, as it sent this device's marks. |
+| What the server says of an open chat beside its messages | `AccountMessages.openChat`: deliveries and the peers' read point where no account sync runs, kept deletes, an item taken out. None for a server whose source and sync hear it. |
+| The in-process server | Still `OutboxNumbering.local`: its messages are placed by the outbox, read through `OutboxHistory`. |

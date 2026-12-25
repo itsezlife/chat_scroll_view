@@ -1,5 +1,5 @@
 import 'package:chat_outbox/testing.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
@@ -19,6 +19,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
+import '../../../support/test_outbox.dart';
+
 void main() {
   const chat = ChatId('c1');
   const secret = 'meet me at the usual place';
@@ -37,10 +39,10 @@ void main() {
   setUp(() {
     diagnostics = RecordingDiagnostics.install();
     server = DemoChatServer(peerDelay: Duration.zero);
-    demo = DemoOutbox(
-      transfers: FakeOutboxTransfers(),
+    demo = TestOutbox.over(
+      FakeOutboxTransfers(),
       server: server,
-      session: const AccountSession$Fake(),
+      latency: AccountMessages$Fake.defaultLatency,
     );
     engine = _FakeEngine();
     exits = 0;
@@ -85,6 +87,7 @@ void main() {
                     chatId: chat,
                     actions: actions,
                     journal: journal,
+                    server: server,
                     transport: transport,
                   ),
                 ),

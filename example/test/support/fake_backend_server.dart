@@ -32,6 +32,9 @@ final class FakeBackendServer implements BackendTransport {
   /// Whether calls reach the server.
   bool reachable = true;
 
+  /// Whether the next message sent is stored and its answer lost.
+  bool loseNextAnswer = false;
+
   /// Refusals by function name, thrown instead of answering.
   final Map<String, String> refuse = {};
 
@@ -105,6 +108,7 @@ final class FakeBackendServer implements BackendTransport {
       'flags': 0,
       'content_preview': content,
     };
+    room.messages[id] = message;
     for (final member in room.members) {
       if (member != from && id > room.readOf(member)) {
         room.unread[member] = room.unreadOf(member) + 1;
@@ -388,6 +392,61 @@ final class FakeBackendServer implements BackendTransport {
     final user = _caller();
     final state = {'pts': _ptsOf(user), 'date': _seconds(_now)};
     switch (function) {
+      case 'send_message':
+        final chat = body['chat_id']! as int;
+        final client = body['client_message_id'] as String?;
+        final room = _chats[chat]!;
+        // Once per client message id.
+        if (client == null ||
+            room.named({'client_message_id': client}) == null) {
+          send(
+            chat,
+            from: user,
+            content: (body['content']! as String).trim(),
+            client: client,
+          );
+        }
+        if (loseNextAnswer) {
+          loseNextAnswer = false;
+          throw const BackendFailure$Unreachable('timed out');
+        }
+        return {
+          'message': room.named({'client_message_id': client}),
+        };
+      case 'edit_message':
+        final room = _chats[body['chat_id']! as int]!;
+        final message = room.named(body);
+        if (message == null) {
+          throw const BackendFailure$Refused('message_not_found');
+        }
+        final id = message['id']! as int;
+        final edit = body['edit_id']! as String;
+        // The last edit of a message is not applied again.
+        if (room.edits[id] == edit) return {'message': message};
+        room.edits[id] = edit;
+        final edited = room.messages[id] = {
+          ...message,
+          'content': body['content'],
+          'updated_at': _seconds(_now),
+        };
+        for (final member in room.members) {
+          _append(member, 'edit_message', room.id, id, {'message': edited});
+        }
+        return {'message': edited};
+      case 'delete_message':
+        final room = _chats[body['chat_id']! as int]!;
+        // One deleted before, or never stored, is deleted too.
+        if (room.named(body)?['id'] case final int id) {
+          room.messages.remove(id);
+          for (final member in room.members) {
+            _append(member, 'delete_messages', room.id, null, {
+              'ids': [id],
+              'top_changed': false,
+              'new_top': null,
+            });
+          }
+        }
+        return {'deleted': true};
       case 'get_state':
         return {'user_id': user, ...state};
       case 'get_difference':
@@ -564,6 +623,22 @@ final class _Chat {
   final Map<int, _Member> own = {};
   int lastId = 0;
   Map<String, dynamic>? top;
+
+  /// The messages stored and not deleted, by id.
+  final Map<int, Map<String, dynamic>> messages = {};
+
+  /// The last edit applied to each message.
+  final Map<int, String> edits = {};
+
+  /// The message a request's `message_id` or `client_message_id` names.
+  Map<String, dynamic>? named(Map<String, Object?> body) =>
+      switch ((body['message_id'], body['client_message_id'])) {
+        (final int id, _) => messages[id],
+        (_, final client) =>
+          messages.values
+              .where((message) => message['client_message_id'] == client)
+              .firstOrNull,
+      };
 
   int readOf(int user) => read[user] ?? 0;
   int unreadOf(int user) => unread[user] ?? 0;

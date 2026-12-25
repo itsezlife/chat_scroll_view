@@ -351,7 +351,7 @@ What the Supabase backend does not do yet:
 
 | | In process | Supabase |
 | --- | --- | --- |
-| media in a message | sent and stored | the text alone is stored; the upload stays in the process |
+| media in a message | sent and stored | denied: the backend takes text alone, and the chat says so |
 | a chat's draft in the list | written by the composer | read from other devices; the composer keeps its own on the device |
 | reactions in the list | shown | none |
 | push | none | the device RPCs exist; push is not wired in the app (see [Notifications](#notifications)) |

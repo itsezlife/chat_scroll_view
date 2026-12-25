@@ -1,13 +1,18 @@
 import 'dart:async';
 
+import 'package:attach_model/attach_model.dart';
+import 'package:attach_model/testing.dart';
+import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_composer/chat_composer.dart' show ComposerView;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
+import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/demo_backend_error.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
@@ -27,6 +32,7 @@ import '../../../support/backend_transport_fake.dart';
 import '../../../support/fake_soft_keyboard.dart';
 import '../../../support/synced_chat_list.dart';
 import '../../../support/test_dependencies.dart';
+import '../../../support/test_l10n.dart';
 
 /// The chat screen runs from a generated, backend-free message source.
 ///
@@ -261,6 +267,24 @@ void main() {
       fail('unexpected $name');
     }
 
+    // The app over the backend, which takes the chat's sends.
+    Future<Dependencies> onBackend() => createTestDependencies(
+      config: const AppConfig(backend: AppBackend.supabase, backendChatId: 1),
+      supabase: SupabaseProject(
+        url: 'http://fake.backend',
+        transport: BackendTransport$Fake(
+          invoke: invoke,
+          rpc: (name, _) => switch (name) {
+            'join_demo' => {
+              'user_id': 1,
+              'state': {'pts': 0, 'date': 0},
+            },
+            _ => const <String, Object?>{},
+          },
+        ),
+      ),
+    );
+
     late Dependencies dependencies;
     BackendChatDataSource? source;
 
@@ -305,7 +329,7 @@ void main() {
 
     testWidgets('a message is detected once as it is materialised, never on '
         'mount', (tester) async {
-      dependencies = (await tester.runAsync(createTestDependencies))!;
+      dependencies = (await tester.runAsync(onBackend))!;
       addTearDown(dependencies.dispose);
       final before = ChatBodyMarkdown.detectionRuns;
 
@@ -337,7 +361,7 @@ void main() {
 
     testWidgets('a send is detected, encoded and replaced by the stored '
         'body', (tester) async {
-      dependencies = (await tester.runAsync(createTestDependencies))!;
+      dependencies = (await tester.runAsync(onBackend))!;
       addTearDown(dependencies.dispose);
       await openChat(tester);
 
@@ -356,9 +380,36 @@ void main() {
       await leaveChat(tester);
     });
 
+    testWidgets('a photo is refused as a denial of the chat, never sent as '
+        'text', (tester) async {
+      dependencies = (await tester.runAsync(onBackend))!;
+      addTearDown(dependencies.dispose);
+      await openChat(tester);
+
+      final chat = dependencies.outbox.chat(dependencies.backend.chats.start);
+      final [message] = chat.sendPlanned(
+        [PlannedSend.single(AttachItems.photo('p'), form: SendForm.media)],
+        bodies: ['A caption'],
+      );
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      expect(chat.isFailedAt(message!.position), isTrue);
+      expect(sentBodies, isEmpty);
+      final said = ChatDenialStrings.of(TestL10n.en).text(
+        CapabilityAction.sendPhoto,
+        const DenialReason.everyone(),
+        now: DateTime.now(),
+      );
+      expect(find.text(said), findsOneWidget);
+      await tester.pump(const Duration(seconds: 6));
+      await leaveChat(tester);
+    });
+
     testWidgets('the unsent text survives leaving the chat and reopening it, '
         'and a send clears it', (tester) async {
-      dependencies = (await tester.runAsync(createTestDependencies))!;
+      dependencies = (await tester.runAsync(onBackend))!;
       addTearDown(dependencies.dispose);
       await openChat(tester);
       composerView(tester).controller.restore(
@@ -389,7 +440,7 @@ void main() {
 
     testWidgets('a chat read before opens from the message cache with its '
         'rows, no spinner, while the server is slow to answer', (tester) async {
-      dependencies = (await tester.runAsync(createTestDependencies))!;
+      dependencies = (await tester.runAsync(onBackend))!;
       addTearDown(dependencies.dispose);
       final cache = FakeMessageCache();
       // The first run reads the chat online: its span reaches the cache.

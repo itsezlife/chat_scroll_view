@@ -1,7 +1,7 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/outgoing_payload.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:content_model/content_model.dart';
@@ -43,7 +43,7 @@ abstract final class ChatMessagePreview {
         items.add(
           item.toMediaItem(
             id: MediaItemId(key),
-            localKey: DemoOutbox.localKeyOf(item.mediaKey),
+            localKey: DemoOutgoingMedia.localKeyOf(item.mediaKey),
           ),
         );
       } on FormatException {
@@ -69,7 +69,7 @@ abstract final class ChatMessagePreview {
       for (final (index, item) in payload.items.indexed)
         item.toMediaItem(
           id: MediaItemId('outgoing-$index'),
-          localKey: DemoOutbox.localKeyOf(item.mediaKey),
+          localKey: DemoOutgoingMedia.localKeyOf(item.mediaKey),
         ),
     ],
     describe: describe,

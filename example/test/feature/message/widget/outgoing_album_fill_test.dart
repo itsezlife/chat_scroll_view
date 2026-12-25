@@ -14,6 +14,7 @@ import 'dart:ui' as ui;
 import 'package:attach_model/attach_model.dart';
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
@@ -24,7 +25,6 @@ import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_p
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
@@ -36,6 +36,7 @@ import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
 
 import '../../../support/test_l10n.dart';
+import '../../../support/test_outbox.dart';
 
 /// The device's library as a fetcher: each asset's picture (its thumbnail
 /// and its content alike) is a PNG of the asset's own proportion.
@@ -143,11 +144,11 @@ void main() {
         );
         final emoji = ValueNotifier(const LargeEmojiPolicy(enabled: true));
         final state = MessageMediaState();
-        final demo = DemoOutbox(
-          transfers: FakeOutboxTransfers(),
+        final demo = TestOutbox.over(
+          FakeOutboxTransfers(),
           server: DemoChatServer(peerDelay: Duration.zero),
           media: media,
-          session: const AccountSession$Fake(),
+          latency: AccountMessages$Fake.defaultLatency,
         );
         final bound = demo.chat(chat);
         final source = GeneratedChatDataSource(messageCount: 3);

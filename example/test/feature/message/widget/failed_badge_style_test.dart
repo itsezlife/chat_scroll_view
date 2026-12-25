@@ -14,7 +14,7 @@ import 'dart:ui' as ui;
 
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
@@ -24,12 +24,13 @@ import 'package:chat_scroll_view_example/src/feature/message/model/message_token
 import 'package:chat_scroll_view_example/src/feature/message/widget/failed_badge.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../../support/test_outbox.dart';
 
 const _shot = ValueKey('failed bubble');
 
@@ -207,10 +208,10 @@ void main() {
       String? fontFamily,
     }) async {
       final server = DemoChatServer(peerDelay: Duration.zero);
-      final demo = DemoOutbox(
-        transfers: FakeOutboxTransfers(),
+      final demo = TestOutbox.over(
+        FakeOutboxTransfers(),
         server: server,
-        session: const AccountSession$Fake(),
+        latency: AccountMessages$Fake.defaultLatency,
       );
       addTearDown(demo.dispose);
       final source = GeneratedChatDataSource(messageCount: 0);

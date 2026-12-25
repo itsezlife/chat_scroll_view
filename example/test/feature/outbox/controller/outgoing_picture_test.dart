@@ -16,7 +16,7 @@ import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -29,6 +29,8 @@ import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
+
+import '../../../support/test_outbox.dart';
 
 /// The device's library as a fetcher: every key's picture is one PNG.
 final class _Library implements ContentFetcher {
@@ -67,11 +69,11 @@ void main() {
     );
     tracked = FakeTrackedTransfers();
     scope = ContentAssetScope.withMedia(producer: pipeline, tracked: tracked);
-    demo = DemoOutbox(
-      transfers: FakeOutboxTransfers(),
+    demo = TestOutbox.over(
+      FakeOutboxTransfers(),
       server: DemoChatServer(peerDelay: Duration.zero),
       media: media,
-      session: const AccountSession$Fake(),
+      latency: AccountMessages$Fake.defaultLatency,
     );
   });
 

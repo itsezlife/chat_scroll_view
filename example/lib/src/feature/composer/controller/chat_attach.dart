@@ -93,7 +93,6 @@ abstract final class ChatAttachMessages {
 typedef AttachPlanSender =
     void Function(
       List<PlannedSend> sends, {
-      required List<String> bodies,
       required Map<AttachItemId, PreparedMedia> prepared,
       required Map<AttachItemId, PublishSource> sources,
       required List<List<Rect?>> origins,
@@ -495,15 +494,9 @@ final class ChatAttach extends AttachSheetHost {
           }
         }
         final ready = plan as SendPlan$Ready;
-        final bodies = ChatAttachMessages.of(
-          ready,
-          prepared: outputs,
-          documents: dependencies.sentDocuments,
-        );
         if (sendPlanned case final sendPlan?) {
           sendPlan(
             ready.sends,
-            bodies: bodies,
             prepared: outputs,
             sources: sources,
             origins: [
@@ -512,6 +505,11 @@ final class ChatAttach extends AttachSheetHost {
           );
           return;
         }
+        final bodies = ChatAttachMessages.of(
+          ready,
+          prepared: outputs,
+          documents: dependencies.sentDocuments,
+        );
         for (final text in bodies) {
           await send(text);
         }

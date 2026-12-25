@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/attach_sheet.dart';
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
-import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
@@ -18,6 +18,8 @@ import 'package:mpx_core/testing.dart';
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_library/testing.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
+
+import '../../../support/test_outbox.dart';
 
 /// A library item sent again is not uploaded again: the host names it by
 /// the library's asset and its modification date, which hold across picks
@@ -65,10 +67,10 @@ void main() {
       preparation: AttachMediaPreparation(() => preparation),
       online: true,
     );
-    final made = demo = DemoOutbox(
-      transfers: OutboxTransfers.of(opened),
+    final made = demo = TestOutbox.over(
+      OutboxTransfers.of(opened),
       server: DemoChatServer(peerDelay: Duration.zero),
-      session: const AccountSession$Fake(),
+      latency: AccountMessages$Fake.defaultLatency,
     );
     await made.chat(chat).attach(GeneratedChatDataSource(messageCount: 3));
     return made;

@@ -1,7 +1,7 @@
 import 'dart:ui' show AppLifecycleState;
 
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
-import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -11,6 +11,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/testing.dart' show ManualPlaybackLifecycleSource;
 import 'package:mpx_transfer/testing.dart';
+
+import '../../../support/test_outbox.dart';
 
 /// The fake server's held answer (`DemoServerScript.holdAnswer`) over the
 /// real transfer engine: the send's publish call stays out for the hold,
@@ -48,11 +50,11 @@ void main() {
     cut = ValueNotifier(false);
     addTearDown(cut.dispose);
     server = DemoChatServer(answerHold: hold, peerDelay: Duration.zero);
-    demo = DemoOutbox(
-      transfers: OutboxTransfers.of(harness.transfers),
+    demo = TestOutbox.over(
+      OutboxTransfers.of(harness.transfers),
       server: server,
       networkCut: cut,
-      session: const AccountSession$Fake(),
+      latency: AccountMessages$Fake.defaultLatency,
     );
     addTearDown(demo.dispose);
   });
@@ -170,7 +172,7 @@ void main() {
     expect(rowsReading('held'), isEmpty);
 
     // The copy's delete reaches the server.
-    await Future<void>.delayed(DemoOutbox.defaultEditLatency * 2);
+    await Future<void>.delayed(AccountMessages$Fake.defaultLatency * 2);
     await pumpEventQueue();
     expect(rowsReading('held'), isEmpty);
     expect(

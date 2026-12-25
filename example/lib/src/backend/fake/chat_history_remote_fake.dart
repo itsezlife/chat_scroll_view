@@ -3,8 +3,8 @@ import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:content_model/content_model.dart'
     show CachedChatId, MessageChangesSource;
 
@@ -14,10 +14,11 @@ import 'package:content_model/content_model.dart'
 /// not among them, and nothing lists what changed. Ticket 10 moves the
 /// shipped history onto the server and answers [changes].
 final class ChatHistoryRemote$Fake implements ChatHistoryRemote {
-  /// The messages [server] stores.
-  const ChatHistoryRemote$Fake(this._server);
+  /// The messages the server stores, as the rows read them.
+  const ChatHistoryRemote$Fake(this._server, this._rows);
 
   final DemoChatServer _server;
+  final ChatServerRows _rows;
 
   @override
   Future<List<IChatMessage>> span(
@@ -26,8 +27,7 @@ final class ChatHistoryRemote$Fake implements ChatHistoryRemote {
     required int toId,
   }) async => [
     for (final message in _server.history(ChatId.ofAccount(chat)))
-      if (message.id >= fromId && message.id <= toId)
-        DemoOutbox.rowOfServer(message),
+      if (message.id >= fromId && message.id <= toId) _rows.rowOf(message),
   ];
 
   @override
@@ -41,15 +41,16 @@ final class ChatHistoryRemote$Fake implements ChatHistoryRemote {
 /// The same messages as a chat's binding asks for them, for rows the device
 /// numbers itself.
 final class OutboxHistory$Fake implements OutboxHistory {
-  /// The messages [server] stores.
-  const OutboxHistory$Fake(this._server);
+  /// The messages the server stores, as the rows read them.
+  const OutboxHistory$Fake(this._server, this._rows);
 
   final DemoChatServer _server;
+  final ChatServerRows _rows;
 
   @override
   Future<List<OutboxStoredMessage>> messagesOf(outbox.ChatId chatId) async => [
     for (final message in _server.history(ChatId.ofOutbox(chatId)))
-      _stored(message),
+      _rows.storedOf(message),
   ];
 
   @override
@@ -58,15 +59,6 @@ final class OutboxHistory$Fake implements OutboxHistory {
     Set<int> serverIds,
   ) async => [
     for (final message in _server.history(ChatId.ofOutbox(chatId)))
-      if (serverIds.contains(message.id)) _stored(message),
+      if (serverIds.contains(message.id)) _rows.storedOf(message),
   ];
-
-  static OutboxStoredMessage _stored(DemoServerMessage message) =>
-      OutboxStoredMessage(
-        DemoOutbox.rowOfServer(message),
-        clientMessageId: switch (message.clientMessageId) {
-          final id? => ClientMessageId(id),
-          null => null,
-        },
-      );
 }

@@ -109,14 +109,6 @@ abstract final class AccountComposition {
     final bundled = {
       for (final chat in backend.chats.bundled) ChatId.ofAccount(chat.chat),
     };
-    // The user's own media in the chats' newest messages comes from where it
-    // was picked: told again now, the chat list's thumbs of it draw and warm
-    // before any chat is opened.
-    outbox
-      ..knowNewestMedia(bundled)
-      // The chat list's commands reach the account through the outbox's
-      // action log.
-      ..commands = backend.commands;
     // The composer's draft of a bundled chat is the account's draft of it:
     // the row shows it, dates the chat by it, and a send clears it.
     void onDraft(ChatId chatId, ComposerDraft? draft) {

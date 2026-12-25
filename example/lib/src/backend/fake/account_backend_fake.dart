@@ -1,9 +1,12 @@
+import 'package:chat_outbox/chat_outbox.dart' show OutboxIdStore;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_chats_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_commands_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_history_remote_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/notify_settings_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/presence_source_fake.dart';
@@ -13,6 +16,7 @@ import 'package:chat_scroll_view_example/src/common/config/app_config.dart'
     show BundledMessages;
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/push_devices.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 
@@ -25,6 +29,7 @@ final class AccountBackend$Fake implements AccountBackend {
     required this.commands,
     required this.link,
     required this.messages,
+    required this.history,
     required this.chats,
     required ValueListenable<bool> reachable,
   }) : _reachable = reachable;
@@ -39,8 +44,12 @@ final class AccountBackend$Fake implements AccountBackend {
   /// [link] is the server's on the connection status and [reachable] the
   /// same as a listenable; [cut] says at a command's own time that nothing
   /// gets through. [commandLatency] is how long a chat list command
-  /// takes. The chats open with [bundledMessages], a showcase with
-  /// [showcaseClips] among its bodies.
+  /// takes, an edit, a delete and a read mark too. The chats open with
+  /// [bundledMessages], a showcase with [showcaseClips] among its bodies.
+  ///
+  /// The user's own media is told to [media] as its messages are read, the
+  /// newest of each chat at once: the chat list's thumbs draw before any chat
+  /// is opened. [ids] keeps the device's row ids.
   static Future<AccountBackend$Fake> open({
     required DemoChatServer server,
     required Future<RichText?> Function(ChatId chatId)? draftOf,
@@ -49,7 +58,8 @@ final class AccountBackend$Fake implements AccountBackend {
     required bool Function() cut,
     required Duration commandLatency,
     required BundledMessages bundledMessages,
-    required AccountMessages messages,
+    required DemoOutgoingMedia media,
+    required OutboxIdStore ids,
     List<String> showcaseClips = const [],
     KeyValueStore? store,
   }) async {
@@ -70,16 +80,31 @@ final class AccountBackend$Fake implements AccountBackend {
       reachable: reachable,
       store: store,
     );
+    final rows = ChatServerRows(media);
+    for (final chat in seed.chats) {
+      if (server.history(chat.id).lastOrNull case final newest?) {
+        rows.mediaOf(newest);
+      }
+    }
+    final commands = AccountCommands$Fake(
+      log,
+      cut: cut,
+      stateLatency: commandLatency,
+    );
     return AccountBackend$Fake._(
       server: server,
       log: log,
-      commands: AccountCommands$Fake(
-        log,
-        cut: cut,
-        stateLatency: commandLatency,
-      ),
+      commands: commands,
       link: link,
-      messages: messages,
+      messages: AccountMessages$Fake(
+        server,
+        rows: rows,
+        cut: cut,
+        latency: commandLatency,
+        commands: commands,
+        ids: ids,
+      ),
+      history: ChatHistoryRemote$Fake(server, rows),
       chats: AccountChats$Fake(
         messages: bundledMessages,
         user: AccountSession$Fake.me.name,
@@ -127,7 +152,7 @@ final class AccountBackend$Fake implements AccountBackend {
   );
 
   @override
-  ChatHistoryRemote get history => ChatHistoryRemote$Fake(server);
+  final ChatHistoryRemote history;
 
   @override
   final AccountMessages messages;

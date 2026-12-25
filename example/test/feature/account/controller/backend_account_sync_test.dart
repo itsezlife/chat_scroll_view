@@ -14,6 +14,7 @@ import 'package:chat_outbox/chat_outbox.dart' show ChatAction;
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/account_messages_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/sync_source_supabase.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -51,6 +52,11 @@ void main() {
     demo = DemoOutbox(
       transfers: FakeOutboxTransfers(),
       session: const AccountSession$Fake(),
+      messages: AccountMessages$Supabase(
+        server.client,
+        session: const AccountSession$Fake(),
+        commands: AccountCommands$Supabase(server.client),
+      ),
     );
     // A phone's policy that pauses at once in the background.
     sync = AccountSync(
@@ -73,9 +79,7 @@ void main() {
 
   test('a chat list command in the action log reaches the server and comes '
       'back on the row', () async {
-    demo
-      ..commands = AccountCommands$Supabase(server.client)
-      ..actions.put(_demo, const ChatAction.pinChat(pinned: true));
+    demo.actions.put(_demo, const ChatAction.pinChat(pinned: true));
     await _settle();
     expect(summaryOf(_demo)?.pinnedRank, 0);
   });

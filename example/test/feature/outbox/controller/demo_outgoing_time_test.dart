@@ -1,6 +1,6 @@
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -8,6 +8,8 @@ import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbo
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
+
+import '../../../support/test_outbox.dart';
 
 /// The time an outgoing row shows, over the in-process server.
 ///
@@ -42,12 +44,12 @@ void main() {
   }
 
   DemoOutbox outboxOver(FakeOutboxTransfers transfers, {OutgoingClock? of}) =>
-      DemoOutbox(
-        transfers: transfers,
+      TestOutbox.over(
+        transfers,
         server: server,
         clock: of ?? clock(),
         networkCut: cut,
-        session: const AccountSession$Fake(),
+        latency: AccountMessages$Fake.defaultLatency,
       );
 
   Future<DemoOutboxChat> openChat() async {

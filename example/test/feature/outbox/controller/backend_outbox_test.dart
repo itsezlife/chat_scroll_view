@@ -1,13 +1,20 @@
 import 'dart:io';
 
+import 'package:attach_model/attach_model.dart';
+import 'package:attach_model/testing.dart';
+import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/account_messages_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
+import 'package:content_model/content_model.dart' show SyncEngine, SyncUpdate;
+import 'package:content_model/testing.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx/mpx.dart';
@@ -23,7 +30,7 @@ import '../../../support/backend_transport_fake.dart';
 /// when the network is back, in the order the user sent; only its refusal
 /// fails a message.
 void main() {
-  const chat = ChatId('backend-1');
+  const chat = ChatId.ofBackend(1);
   const newest = 5;
 
   late Directory directory;
@@ -44,6 +51,11 @@ void main() {
     demo = DemoOutbox(
       transfers: OutboxTransfers.of(transfers),
       session: const AccountSession$Fake(),
+      messages: AccountMessages$Supabase(
+        server.transport.client,
+        session: const AccountSession$Fake(),
+        commands: AccountCommands$Supabase(server.transport.client),
+      ),
     );
   }
 
@@ -58,13 +70,13 @@ void main() {
     directory.deleteSync(recursive: true);
   });
 
-  Future<DemoOutboxChat> bind() async {
+  Future<DemoOutboxChat> bind({CapabilityDeniedHandler? onDenied}) async {
     final source = BackendChatDataSource(
       client: server.transport.client,
       chatId: 1,
     )..seedBoundaries(newestKnownId: newest, reachedNewest: true);
     final bound = demo.chat(chat);
-    await bound.attach(source);
+    await bound.attach(source, onDenied: onDenied);
     return bound;
   }
 
@@ -179,6 +191,95 @@ void main() {
     expect(server.deletes.single['message_id'], 3);
     expect(server.readMarks, [4]);
     await until(() => bound.pendingReadMark == null, 'the read mark settled');
+  });
+
+  test('a media send is denied: the backend takes text alone. The chat hears '
+      'the denial once, and the row says it was not sent', () async {
+    await open(online: true);
+    final denied = <(CapabilityAction, DenialReason)>[];
+    final bound = await bind(
+      onDenied: (action, reason) => denied.add((action, reason)),
+    );
+
+    final [message] = bound.sendPlanned(
+      [PlannedSend.single(AttachItems.photo('p'), form: SendForm.media)],
+      bodies: ['A caption'],
+    );
+    await until(
+      () => statusOf(message!) is OutgoingStatus$Failed,
+      'the denial',
+    );
+
+    expect(denied, [
+      (CapabilityAction.sendPhoto, const DenialReason.everyone()),
+    ]);
+    expect(bound.isFailedAt(message!.position), isTrue);
+    expect(server.calls, 0);
+  });
+
+  group('account sync:', () {
+    late FakeSyncSource log;
+    late SyncEngine engine;
+    late OutgoingReceipts receipts;
+
+    setUp(() async {
+      log = FakeSyncSource();
+      engine = SyncEngine(source: log, store: FakeSyncStore())..launched();
+      await open(online: true);
+      receipts = OutgoingReceipts(demo.outbox);
+      demo.followSync(engine, receipts);
+      await pumpEventQueue();
+    });
+    tearDown(() async {
+      receipts.dispose();
+      engine.dispose();
+    });
+
+    Future<({DemoOutboxChat bound, List<String> heard})> follow() async {
+      final bound = await bind();
+      final heard = <String>[];
+      bound.readElsewhere.addListener(() => heard.add('read elsewhere'));
+      bound.historyStale.addListener(() => heard.add('stale'));
+      return (bound: bound, heard: heard);
+    }
+
+    Future<void> commit(SyncUpdate update) async {
+      log.append([update]);
+      await pumpEventQueue();
+    }
+
+    test('a read mark above the ones this device sent is a read '
+        'elsewhere', () async {
+      final (bound: _, :heard) = await follow();
+      await commit(const SyncUpdate.readInbox(chat, maxId: 5, stillUnread: 0));
+      expect(heard, ['read elsewhere']);
+    });
+
+    test("this device's own read mark coming back is not", () async {
+      final (:bound, :heard) = await follow();
+      bound.markRead(5);
+      await commit(const SyncUpdate.readInbox(chat, maxId: 4, stillUnread: 1));
+      await commit(const SyncUpdate.readInbox(chat, maxId: 5, stillUnread: 0));
+      expect(heard, isEmpty);
+    });
+
+    test('a history too long to list is stale', () async {
+      final (bound: _, :heard) = await follow();
+      await commit(const SyncUpdate.chatTooLong(chat));
+      expect(heard, ['stale']);
+    });
+
+    test("another chat's changes are not this chat's", () async {
+      final (bound: _, :heard) = await follow();
+      await commit(
+        const SyncUpdate.readInbox(
+          ChatId.ofBackend(2),
+          maxId: 9,
+          stillUnread: 0,
+        ),
+      );
+      expect(heard, isEmpty);
+    });
   });
 }
 

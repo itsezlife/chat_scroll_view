@@ -10,7 +10,7 @@ import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -20,6 +20,8 @@ import 'package:content_model/content_model.dart' show MediaItemId;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
+
+import '../../../support/test_outbox.dart';
 
 void main() {
   const chat = ChatId('c1');
@@ -34,10 +36,10 @@ void main() {
   setUp(() {
     transfers = FakeOutboxTransfers();
     server = DemoChatServer(peerDelay: Duration.zero);
-    demo = DemoOutbox(
-      transfers: transfers,
+    demo = TestOutbox.over(
+      transfers,
       server: server,
-      session: const AccountSession$Fake(),
+      latency: AccountMessages$Fake.defaultLatency,
     );
     source = GeneratedChatDataSource(messageCount: history);
     announced = [];

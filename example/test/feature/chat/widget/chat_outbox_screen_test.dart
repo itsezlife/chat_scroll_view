@@ -17,6 +17,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dar
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/debug_tools_lab.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/lab_backend.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_debug_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/outbox_debug_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
@@ -135,7 +136,7 @@ void main() {
   testWidgets('a peer posting during an upload rebases the row with no twin '
       'and no jump', (tester) async {
     final dependencies = await pumpApp(tester);
-    dependencies.outbox.server.script(chat, DemoServerScript.peer);
+    LabBackend(dependencies).server!.script(chat, DemoServerScript.peer);
 
     dependencies.outbox
         .chat(chat)
@@ -175,7 +176,7 @@ void main() {
   testWidgets('a peer the server stored first is delivered below the sent '
       'message, which stays where it was sent', (tester) async {
     final dependencies = await pumpApp(tester);
-    dependencies.outbox.server.script(chat, DemoServerScript.conflict);
+    LabBackend(dependencies).server!.script(chat, DemoServerScript.conflict);
 
     await sendFromComposer(tester, 'after a conflict');
 
@@ -187,7 +188,7 @@ void main() {
 
   testWidgets('a rejection shows the message failed', (tester) async {
     final dependencies = await pumpApp(tester);
-    dependencies.outbox.server.script(chat, DemoServerScript.reject);
+    LabBackend(dependencies).server!.script(chat, DemoServerScript.reject);
 
     await sendFromComposer(tester, 'rejected one');
 
@@ -201,7 +202,7 @@ void main() {
   testWidgets("the chat's debug tools open the outbox debug panel on the "
       'chat', (tester) async {
     final dependencies = await pumpApp(tester);
-    dependencies.outbox.server.script(chat, DemoServerScript.reject);
+    LabBackend(dependencies).server!.script(chat, DemoServerScript.reject);
     await sendFromComposer(tester, 'kept in the tail');
 
     await tester.tap(find.byKey(ChatHeader.menuKey));
