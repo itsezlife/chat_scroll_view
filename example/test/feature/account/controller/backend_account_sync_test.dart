@@ -5,7 +5,7 @@
 /// backend chat hears a read on another device. Plus the account cache's
 /// owner: a cache filled from another log is dropped.
 ///
-/// **Seam:** `AccountSync` over `BackendSyncSource` (over the in-memory
+/// **Seam:** `AccountSync` over `SyncSource$Supabase` (over the in-memory
 /// `FakeBackendServer`) and the fake account cache, with the demo outbox;
 /// the app's visibility through the test binding's lifecycle.
 library;
@@ -33,16 +33,19 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late FakeBackendServer server;
-  late BackendSyncSource source;
+  late SyncSource$Supabase source;
   late FakeSyncStore store;
   late DemoOutbox demo;
   late AccountSync sync;
 
   setUp(() async {
     server = FakeBackendServer();
-    source = BackendSyncSource(
-      transport: server,
-      session: BackendSession(transport: server, store: FakeKeyValueStore()),
+    source = SyncSource$Supabase(
+      client: server.client,
+      session: BackendSession(
+        client: server.client,
+        store: FakeKeyValueStore(),
+      ),
     );
     store = FakeSyncStore();
     demo = DemoOutbox(
@@ -71,7 +74,7 @@ void main() {
   test('a chat list command in the action log reaches the server and comes '
       'back on the row', () async {
     demo
-      ..commands = AccountCommands$Supabase(server)
+      ..commands = AccountCommands$Supabase(server.client)
       ..actions.put(_demo, const ChatAction.pinChat(pinned: true));
     await _settle();
     expect(summaryOf(_demo)?.pinnedRank, 0);

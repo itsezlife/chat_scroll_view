@@ -5,9 +5,10 @@
 // of the wrong type throws (`CheckedFromJsonException`), never a default.
 // Keys the backend adds later are ignored.
 //
-// Nothing here means anything to the app: `BackendSyncAdapter` maps these
-// to the sync domain.
+// Nothing here means anything to the app: `BackendAdapter` maps these
+// to the domain.
 
+import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_settings_dto.dart';
 import 'package:json_annotation/json_annotation.dart';
 import 'package:meta/meta.dart';
 
@@ -278,9 +279,10 @@ enum BackendChatFilterKind {
 
 /// One chat filter (`get_chat_filters`, a `filters` update): `{ id, title,
 /// include_kinds, exclude_muted, exclude_read, exclude_archived, always,
-/// never, pinned }`, the sets as chat ids.
+/// never, pinned }`, the sets as chat ids; `save_chat_filter` takes the same
+/// object.
 @immutable
-@_$dto
+@JsonSerializable(fieldRename: FieldRename.snake, checked: true)
 final class BackendChatFilterDto {
   /// See the fields.
   const BackendChatFilterDto({
@@ -298,6 +300,9 @@ final class BackendChatFilterDto {
   /// Decodes a filter.
   factory BackendChatFilterDto.fromJson(Map<String, dynamic> json) =>
       _$BackendChatFilterDtoFromJson(json);
+
+  /// The filter as `save_chat_filter` takes it.
+  Map<String, dynamic> toJson() => _$BackendChatFilterDtoToJson(this);
 
   /// The filter's id among the user's.
   final int id;
@@ -326,30 +331,6 @@ final class BackendChatFilterDto {
 
   /// Its own pinned chats, top first.
   final List<int> pinned;
-}
-
-/// A list of filters as `get_chat_filters` answers it (a JSON array).
-@immutable
-final class BackendChatFiltersDto {
-  /// See the fields.
-  const BackendChatFiltersDto(this.filters);
-
-  /// Decodes the answer, a list of filter objects.
-  factory BackendChatFiltersDto.fromJson(List<dynamic> json) =>
-      BackendChatFiltersDto([
-        for (final item in json)
-          switch (item) {
-            final Map<dynamic, dynamic> filter => BackendChatFilterDto.fromJson(
-              filter.cast<String, dynamic>(),
-            ),
-            _ => throw const FormatException(
-              'A chat filter that is not an object',
-            ),
-          },
-      ]);
-
-  /// The filters, in order.
-  final List<BackendChatFilterDto> filters;
 }
 
 /// A chat's newest message as the list previews it (`chat_last_message`).
@@ -709,24 +690,19 @@ final class BackendPayloadDto$Filters extends BackendPayloadDto {
 }
 
 /// `notify_settings`: the account's notification settings per kind of
-/// chat after a change (no chat). The object is kept as the server wrote
-/// it; its codec reads it.
+/// chat after a change (no chat).
+@_$dto
 final class BackendPayloadDto$NotifySettings extends BackendPayloadDto {
   /// See the fields.
   const BackendPayloadDto$NotifySettings({required this.settings});
 
-  /// Decodes the payload: `{"settings": {...}}`.
+  /// Decodes the payload.
   factory BackendPayloadDto$NotifySettings.fromJson(
     Map<String, dynamic> json,
-  ) => switch (json['settings']) {
-    final Map<String, dynamic> settings => BackendPayloadDto$NotifySettings(
-      settings: settings,
-    ),
-    _ => throw const FormatException('A notify_settings without settings'),
-  };
+  ) => _$BackendPayloadDto$NotifySettingsFromJson(json);
 
-  /// `{direct, group, channel: {muted_until, preview}}`.
-  final Map<String, Object?> settings;
+  /// The settings now.
+  final BackendNotifySettingsDto settings;
 }
 
 /// A kind this build does not know.

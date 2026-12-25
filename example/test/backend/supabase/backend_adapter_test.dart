@@ -1,16 +1,22 @@
-/// The backend's account sync wire as the sync domain: one row per update
-/// kind, a dialog, the counters taken as sent, and strict decoding.
+/// The backend's DTOs as the domain: one row per update kind, a dialog, the
+/// counters taken as sent, strict decoding, a chat's messages, presence and
+/// the notification settings.
 ///
 /// **Seam:** `BackendUpdateDto.fromJson` / `BackendDialogDto.fromJson` (the
-/// generated decoding) and `BackendSyncAdapter`, over JSON of the shapes
+/// generated decoding) and `BackendAdapter`, over JSON of the shapes
 /// the SQL functions send.
 library;
 
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_sync_adapter.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_adapter.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_message_dto.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_presence_dto.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_settings_dto.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_sync_dto.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:json_annotation/json_annotation.dart';
+
+import '../../support/backend_payloads.dart';
 
 const _me = 1;
 const _chat = CachedChatId('backend.3');
@@ -81,7 +87,7 @@ Map<String, dynamic> _dialog() => {
 };
 
 void main() {
-  const adapter = BackendSyncAdapter(userId: _me, now: _now);
+  const adapter = BackendAdapter(userId: _me, now: _now);
   final message = adapter.messageOf(BackendMessageDto.fromJson(_message()));
 
   SyncUpdate updateOf(Map<String, dynamic> row) =>
@@ -417,6 +423,166 @@ void main() {
 
       expect(updateOf(row), const SyncUpdate.readOutbox(_chat, maxId: 39));
     });
+  });
+
+  group('messages', () {
+    BackendMessageDto message(
+      int id, {
+      String content = 'hello',
+      Map<String, dynamic>? extra,
+    }) => BackendMessageDto.fromJson(
+      BackendPayloads.message(id, content: content, extra: extra),
+    );
+
+    test("a row is named by its sender, or by the shipped history's", () {
+      final row = BackendAdapter.rowOf(message(7));
+
+      expect((row.id, row.sender, row.content), (7, 'user2', 'hello'));
+      expect(row.senderId, const UserId(2));
+      expect(row.createdAt, DateTime.utc(2020, 3, 2, 0, 19, 16));
+      expect(row.updatedAt, DateTime.utc(2020, 3, 2, 0, 20, 16));
+      final shipped = BackendAdapter.rowOf(
+        message(7, extra: {'legacy_sender': 'alice'}),
+      );
+      expect((shipped.sender, shipped.senderId), ('alice', null));
+    });
+
+    test('a stored body with no link is detected as the row is made', () {
+      expect(
+        BackendAdapter.rowOf(message(7, content: 'https://a.com')).content,
+        '[https://a.com](https://a.com)',
+      );
+    });
+
+    test('a range leaves its tombstones out', () {
+      final range = BackendMessagesDto.fromJson(
+        BackendPayloads.messages([
+          BackendPayloads.message(64),
+          BackendPayloads.message(65, content: '', flags: 2),
+          BackendPayloads.message(66, flags: 1),
+        ]),
+      );
+
+      expect(
+        [for (final row in BackendAdapter.rowsOf(range)) row.id],
+        [64, 66],
+      );
+    });
+
+    test('changes: a delete, an upsert as the cache keeps it, a tombstone '
+        'as a delete', () {
+      final changes = BackendAdapter.changesOf(
+        BackendChangesDto.fromJson(BackendPayloads.changes()),
+      );
+
+      final since = changes as MessageChanges$Since;
+      expect(since.cursor, '1583108356000000:5');
+      final [deleted, upserted, tombstone] = since.changes;
+      expect((deleted as MessageChange$Delete).id, 3);
+      expect(
+        (upserted as MessageChange$Upsert).message,
+        adapter.messageOf(message(4, content: 'edited')),
+      );
+      expect((tombstone as MessageChange$Delete).id, 5);
+    });
+
+    test('changes too far to list keep the cursor to start from', () {
+      final changes = BackendAdapter.changesOf(
+        BackendChangesDto.fromJson(const {
+          'changes': <Object?>[],
+          'cursor': '9:9',
+          'too_far': true,
+        }),
+      );
+
+      expect(
+        changes,
+        isA<MessageChanges$TooFar>().having((c) => c.cursor, 'cursor', '9:9'),
+      );
+    });
+
+    test('a change of a message without it is refused', () {
+      expect(
+        () => BackendAdapter.changesOf(
+          BackendChangesDto.fromJson(const {
+            'changes': [
+              {'id': 4, 'deleted': false},
+            ],
+            'cursor': '9:9',
+            'too_far': false,
+          }),
+        ),
+        throwsFormatException,
+      );
+    });
+  });
+
+  group('presence', () {
+    final ms = _at.millisecondsSinceEpoch;
+
+    test('a status; none for a later kind or one without its time', () {
+      final rows = <(Map<String, dynamic>, UserStatus?)>[
+        ({'kind': 'online', 'until': ms}, UserStatus.online(_at)),
+        ({'kind': 'offline', 'last_seen': ms}, UserStatus.offline(_at)),
+        ({'kind': 'recently'}, const UserStatus.recently()),
+        ({'kind': 'within_week'}, const UserStatus.withinWeek()),
+        ({'kind': 'within_month'}, const UserStatus.withinMonth()),
+        ({'kind': 'long_ago'}, const UserStatus.longAgo()),
+        ({'kind': 'online'}, null),
+        ({'kind': 'offline', 'until': ms}, null),
+        ({'kind': 'asleep'}, null),
+      ];
+      for (final (json, status) in rows) {
+        expect(
+          BackendAdapter.statusOf(
+            BackendStatusDto.fromJson({'user_id': 3, ...json}),
+          ),
+          status == null ? isNull : (const UserId(3), status),
+          reason: '$json',
+        );
+      }
+    });
+
+    test('a send action, and its cancel', () {
+      PresenceSignal of(String? kind) => BackendAdapter.actionOf(
+        BackendChatActionDto(chatId: 3, userId: 2, name: 'Ada', kind: kind),
+      );
+
+      expect(
+        of('typing'),
+        const PresenceSignal.action(
+          SendAction(
+            chat: _chat,
+            user: UserId(2),
+            name: 'Ada',
+            kind: SendActionKind.typing,
+          ),
+        ),
+      );
+      expect(of(null), const PresenceSignal.cancel(_chat, UserId(2)));
+    });
+
+    test("a chat online and the server's time", () {
+      expect(
+        BackendAdapter.onlineOf(
+          const BackendChatOnlineDto(members: 12, online: 3),
+        ),
+        const ChatOnline(members: 12, online: 3),
+      );
+      expect(BackendAdapter.timeOf(BackendServerTimeDto(serverTime: ms)), _at);
+    });
+  });
+
+  test('the notification settings', () {
+    expect(
+      BackendAdapter.notifySettingsOf(
+        BackendNotifySettingsDto.fromJson(BackendPayloads.notifySettings()),
+      ),
+      AccountNotifySettings(
+        group: KindNotifySettings(mute: ChatMute.until(DateTime.utc(2100))),
+        channel: const KindNotifySettings(preview: false),
+      ),
+    );
   });
 }
 
