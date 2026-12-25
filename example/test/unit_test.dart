@@ -245,6 +245,8 @@ import 'feature/initialization/data/app_binding_test.dart' as app_binding_test;
 import 'feature/initialization/data/app_migrator_test.dart'
     as app_migrator_test;
 import 'feature/initialization/data/error_log_test.dart' as error_log_test;
+import 'feature/initialization/data/initialization_awaits_test.dart'
+    as initialization_awaits_test;
 import 'feature/initialization/data/initialization_test.dart'
     as initialization_test;
 import 'feature/initialization/data/initialize_dependencies_test.dart'
@@ -644,6 +646,10 @@ void main() {
   group(
     'feature/app/model/app_platform_policy_test.dart',
     app_platform_policy_test.main,
+  );
+  group(
+    'feature/initialization/data/initialization_awaits_test.dart',
+    initialization_awaits_test.main,
   );
   group(
     'feature/initialization/data/initialize_dependencies_test.dart',
