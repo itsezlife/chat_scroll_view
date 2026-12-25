@@ -29,17 +29,18 @@ final class AccountSync {
   /// Keeps [store] equal to [source] under [policy], showing Updating on
   /// [connection]; [outbox]'s messages get their receipts. [chatBoxes]
   /// catches each cached chat up on its own when the log answers too long
-  /// (the engine's chat-box tier). [log] is the demo server's update log
-  /// when [source] is it.
+  /// (the engine's chat-box tier).
   AccountSync({
     required SyncSource source,
     required SyncStore store,
     required ChatOutbox<Object?> outbox,
-    this.log,
     this.chatBoxes,
     ConnectionMonitor? connection,
     SyncPolicy policy = SyncPolicy.mobile,
-  }) {
+  }) : log = switch (source) {
+         final DemoUpdateLog log => log,
+         _ => null,
+       } {
     engine = SyncEngine(
       source: source,
       store: store,
@@ -52,7 +53,7 @@ final class AccountSync {
     _$stopReceipts = receipts.follow(engine);
   }
 
-  /// The demo server's update log; null for another source.
+  /// The demo server's update log, when it is the source; null for another.
   final DemoUpdateLog? log;
 
   /// The engine's chat-box tier, which an open chat follows too; null

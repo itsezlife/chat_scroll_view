@@ -38,8 +38,6 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         OptimisticChatListCommands,
         SyncChatListDataSource;
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
-import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
@@ -101,19 +99,14 @@ import 'package:swipe_pager/swipe_pager.dart' show SwipePagerController;
 /// in their order, with their counters, drafts, pinned marks and the marks
 /// of the user's own top message (the outbox's clock or failed mark while
 /// it holds an unsent message of the chat, [unsentStatusOf]; else sent or
-/// read by the others' read mark). A row opens the demo entry of its chat
-/// (its kind and rights), or, for a chat the demo has no entry of (a
-/// backend's), an entry made from its summary. Without account sync the
-/// rows are the demo [entries] as they are.
+/// read by the others' read mark). Without account sync the rows are the
+/// [entries] as they are.
 ///
-/// Every row opens the same demo chat as its entry's [ChatListEntry.kind]
-/// (private, saved messages, group, channel), which weighs what its media
-/// download by themselves and the marks of the user's messages
-/// follow, and with its entry's [ChatListEntry.rights] (a channel is
-/// read only; one group bans some sends, another is in slow mode); the list
-/// exists so that a chat opens
-/// the way it does in a product, slid in over a page that keeps painting,
-/// with the wallpaper and glass scopes above the navigator.
+/// A row opens its chat as the [ChatListEntry] of it: its id, its title and
+/// its kind (private, saved messages, group, channel), which weighs what its
+/// media download by themselves and which the marks of the user's messages
+/// follow. The chat slides in over a page that keeps painting, with the
+/// wallpaper and glass scopes above the navigator.
 ///
 /// A chat opens held ([HeldOpen]): it is built at the tap and slides in
 /// with its first rows, and taps while one opens open nothing more.
@@ -173,7 +166,7 @@ class ChatListScreen extends StatelessWidget {
   /// Lists [entries]; a tap pushes [chat].
   const ChatListScreen({
     required this.chat,
-    this.entries = demoEntries,
+    this.entries = const [],
     this.connection,
     this.settings,
     this.chatList,
@@ -189,7 +182,6 @@ class ChatListScreen extends StatelessWidget {
     this.archiveHintShown,
     this.archiveHelpShown,
     this.swipeAction,
-    this.archivedEntries = archivedDemoEntries,
     this.folder = ChatFolder.main,
     this.accountCommands,
     this.opens,
@@ -225,9 +217,6 @@ class ChatListScreen extends StatelessWidget {
   /// The user's one swipe action, kept on the device; null takes the
   /// platform's default for this screen's life.
   final StoredSetting<ChatSwipeAction?>? swipeAction;
-
-  /// The demo's archived rows: what a row of an archived chat opens.
-  final List<ChatListEntry> archivedEntries;
 
   /// Whether the user hid the archive row, kept on the device; null keeps
   /// it pinned for this screen's life.
@@ -325,119 +314,12 @@ class ChatListScreen extends StatelessWidget {
   /// Builds the chat a row opens, for the row's entry.
   final Widget Function(BuildContext context, ChatListEntry entry) chat;
 
-  /// The rows.
+  /// The rows without a [chatList].
   final List<ChatListEntry> entries;
 
   /// Key of the row at [index], for a test to tap.
   static ValueKey<String> tileKey(int index) =>
       ValueKey<String>('chat-list-tile-$index');
-
-  /// Whether [chat] is the user's own saved chat: the demo's entry of that
-  /// kind. The app tells every surface once ([ChatIdentityScope]).
-  static bool isSavedChat(CachedChatId chat) => demoEntries.any(
-    (entry) => entry.kind == ChatKind.savedMessages && entry.id == chat.value,
-  );
-
-  /// The rows the demo shows.
-  static const List<ChatListEntry> demoEntries = [
-    ChatListEntry(
-      id: 'design-review',
-      title: 'Design review',
-      preview: 'The wallpaper moves on send now',
-      time: '14:02',
-    ),
-    ChatListEntry(
-      id: 'ada',
-      title: 'Ada',
-      preview: 'Sent a sticker',
-      time: '13:47',
-      kind: ChatKind.privateChat,
-    ),
-    ChatListEntry(
-      id: 'saved',
-      title: 'Saved Messages',
-      preview: 'Notes to self',
-      time: '13:31',
-      kind: ChatKind.savedMessages,
-    ),
-    ChatListEntry(
-      id: 'moderated',
-      title: 'Moderated group',
-      preview: 'Photos and stickers are off for you',
-      time: '13:20',
-      rights: DemoChatRights.banned,
-    ),
-    ChatListEntry(
-      id: 'slow-lane',
-      title: 'Slow lane',
-      preview: 'One message every 30 seconds',
-      time: '12:41',
-      rights: DemoChatRights.slowMode,
-    ),
-    ChatListEntry(
-      id: 'release-train',
-      title: 'Release train',
-      preview: 'Profile build is up on the device',
-      time: '12:10',
-      kind: ChatKind.channel,
-    ),
-    ChatListEntry(
-      id: 'grace',
-      title: 'Grace',
-      preview: 'See you tomorrow',
-      time: 'Yesterday',
-      kind: ChatKind.privateChat,
-    ),
-    ChatListEntry(
-      id: 'perf-notes',
-      title: 'Perf notes',
-      preview: 'p99 raster under budget on open',
-      time: 'Mon',
-      kind: ChatKind.channel,
-    ),
-    ChatListEntry(
-      id: 'helper-bot',
-      title: 'Helper Bot',
-      preview: 'Send /help to see what I can do',
-      time: 'Sun',
-      kind: ChatKind.privateChat,
-    ),
-  ];
-
-  /// The demo chats whose other user is a contact (the saved chat counts
-  /// as one), for the chat filters' kinds.
-  static const Set<String> demoContacts = {'ada', 'saved'};
-
-  /// The demo chats whose other user is a bot.
-  static const Set<String> demoBots = {'helper-bot'};
-
-  /// The demo's chats that start in the archive (with account sync), older
-  /// than [demoEntries]; [archivedUnreadDemoEntry] starts marked unread.
-  static const List<ChatListEntry> archivedDemoEntries = [
-    ChatListEntry(
-      id: 'weekly-digest',
-      title: 'Weekly digest',
-      preview: 'Issue 42: scroll physics, from fling to settle',
-      time: 'Sun',
-      kind: ChatKind.channel,
-    ),
-    ChatListEntry(
-      id: 'old-project',
-      title: 'Old project',
-      preview: 'Wrapping up, thanks everyone',
-      time: 'Sat',
-    ),
-    ChatListEntry(
-      id: 'linus',
-      title: 'Linus',
-      preview: 'Talk next week',
-      time: 'Fri',
-      kind: ChatKind.privateChat,
-    ),
-  ];
-
-  /// The id of the archived demo chat that starts unread.
-  static const String archivedUnreadDemoEntry = 'weekly-digest';
 
   // The list's own notices (a delete's Undo, a mute) over the list. Their
   // surface is above the page's state, so the state reaches it from its own
@@ -654,7 +536,7 @@ class _ChatListPageState extends State<_ChatListPage>
   }
 
   /// The account's rules: the saved chat is the one the app names
-  /// ([ChatIdentityScope], from [isSavedChat]).
+  /// ([ChatIdentityScope]).
   late final ChatListActionPolicy _policy = ChatListActionPolicy(
     isSaved: (summary) => ChatIdentityScope.isSavedIn(context, summary.chat),
   );
@@ -777,7 +659,6 @@ class _ChatListPageState extends State<_ChatListPage>
           folder: ChatFolder.archive,
           chat: _screen.chat,
           entries: _screen.entries,
-          archivedEntries: _screen.archivedEntries,
           archiveHintShown: _screen.archiveHintShown,
           archiveHelpShown: _screen.archiveHelpShown,
           swipeAction: _screen.swipeAction,
@@ -935,13 +816,11 @@ class _ChatListPageState extends State<_ChatListPage>
     AppPageRoute<void>(builder: (context) => _screen.chat(context, entry)),
   );
 
-  // The demo entry of [summary]'s chat, or one made from the summary.
-  ChatListEntry _entryOf(ChatSummary summary) =>
-      [
-        ..._screen.entries,
-        ..._screen.archivedEntries,
-      ].firstWhereOrNull((entry) => entry.id == summary.chat.value) ??
-      ChatListEntry.ofSummary(summary);
+  // What opens [summary]'s chat.
+  ChatListEntry _entryOf(ChatSummary summary) => ChatListEntry.ofSummary(
+    summary,
+    saved: ChatIdentityScope.isSavedIn(context, summary.chat),
+  );
 
   EdgeInsets _padding(BuildContext context, {bool tabs = false}) =>
       EdgeInsets.only(

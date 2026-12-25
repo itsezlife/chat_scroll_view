@@ -8,6 +8,7 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatSwipeAction;
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
@@ -79,24 +80,26 @@ void main() {
       }
     }
 
-    final first = ChatListScreen.demoEntries[0].id;
-    final second = ChatListScreen.demoEntries[1].id;
+    final first = BundledAccount.chats[0].id;
+    final second = BundledAccount.chats[1].id;
 
     testWidgets('the demo starts with its archived chats under the archive '
         'row, one unread', (tester) async {
       await pumpList(tester);
       expect(find.byType(ChatListArchiveCell), findsOneWidget);
-      for (final entry in ChatListScreen.archivedDemoEntries) {
+      for (final entry in BundledAccount.chats.where((chat) => chat.archived)) {
         expect(row(entry.id), findsNothing, reason: 'in the archive');
         expect(dependencies.accountSync!.log!.isArchived(entry.id), isTrue);
       }
       final log = dependencies.accountSync!.log!;
       expect(
         [
-          for (final entry in ChatListScreen.archivedDemoEntries)
+          for (final entry in BundledAccount.chats.where(
+            (chat) => chat.archived,
+          ))
             if (log.isMarkedUnread(entry.id)) entry.id,
         ],
-        [ChatListScreen.archivedUnreadDemoEntry],
+        ['weekly-digest'],
       );
     });
 

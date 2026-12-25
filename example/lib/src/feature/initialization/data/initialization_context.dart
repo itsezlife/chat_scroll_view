@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
-import 'package:chat_scroll_view_example/src/feature/media_stack/data/lottie_playback.dart';
-import 'package:chat_scroll_view_example/src/feature/media_stack/data/video_playback.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_stack_composition.dart'
+    show MediaDecoders;
 import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_transfers.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/sent_files.dart';
@@ -114,23 +114,11 @@ final class InitializationContext {
   /// See [chatServer].
   late final ShippedPacksSeed packSeed;
 
-  /// The playback clock, the host's rather than the scope's: the Lottie
-  /// frame scheduler follows it, and it must exist before the decoder does,
-  /// which is before the scope.
-  late final PlaybackClock clock;
-
-  /// The pool of platform textures the decoders write into, or null where
-  /// there is none (or the switch is off).
-  late final FrameTexturePool? textures;
-
-  /// The decoders by kind, for the pipeline.
-  late final DecoderRegistry decoders;
-
-  /// The Lottie and the video playback, when the platform could start them.
-  late final LottiePlayback? lottiePlayback;
-
-  /// See [lottiePlayback].
-  late final VideoPlayback? videoPlayback;
+  /// The decoders by kind, for the pipeline, and what they share with the
+  /// asset cache. The clock among it is the host's rather than the scope's:
+  /// the Lottie frame scheduler follows it, and it must exist before the
+  /// decoder does, which is before the scope.
+  late final MediaDecoders media;
 
   /// The bytes store's HTTP client when Giphy made one; the captures read
   /// through it.
@@ -151,12 +139,6 @@ final class InitializationContext {
   /// The debug panel's network cut: the connection, the in-process server,
   /// the engine's network feed and the dev server's client read it.
   late final DemoNetworkCut networkCut;
-
-  /// The chats the in-process server's account lists; empty over another
-  /// backend.
-  ///
-  /// Ticket 09 moves them into that server's own fixtures.
-  Set<String> bundledChats = const {};
 
   /// The file each of the user's own items went out as, made with the
   /// outbox: the saver reads it before the item's source.

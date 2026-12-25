@@ -10,6 +10,7 @@ library;
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatListLocalSlot, ChatListWrite;
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
@@ -136,7 +137,7 @@ void main() {
     testWidgets('pinning past the limit: refused with a notice, nothing '
         'pinned, the selection kept', (tester) async {
       await pumpList(tester);
-      final ids = [for (final e in ChatListScreen.demoEntries.take(6)) e.id];
+      final ids = [for (final e in BundledAccount.chats.take(6)) e.id];
       await select(tester, ids);
       await tester.tap(find.byKey(ChatListScreen.actionKey('pin')));
       await _settle(tester);
@@ -152,7 +153,7 @@ void main() {
     testWidgets('delete: the reference\'s question, the row gone at once, '
         'Undo brings it back', (tester) async {
       await pumpList(tester);
-      final ada = ChatListScreen.demoEntries[1].id;
+      final ada = BundledAccount.chats[1].id;
       await select(tester, [ada]);
       await tester.tap(find.byKey(ChatListScreen.actionKey('delete')));
       await _settle(tester);
@@ -177,10 +178,7 @@ void main() {
       tester,
     ) async {
       await pumpList(tester);
-      final ids = [
-        ChatListScreen.demoEntries[0].id,
-        ChatListScreen.demoEntries[2].id,
-      ];
+      final ids = [BundledAccount.chats[0].id, BundledAccount.chats[2].id];
       await select(tester, ids);
       await tester.tap(find.byKey(ChatListScreen.actionKey('mute')));
       await _settle(tester);
@@ -216,7 +214,7 @@ void main() {
         tester,
       ) async {
         await pumpList(tester);
-        await select(tester, [ChatListScreen.demoEntries[1].id]);
+        await select(tester, [BundledAccount.chats[1].id]);
         expect(find.byKey(ChatListScreen.selectedCountKey), findsOneWidget);
         await back(tester);
         await _settle(tester);
@@ -229,8 +227,8 @@ void main() {
         'server takes the order', (tester) async {
       await pumpList(tester);
       final log = dependencies.accountSync!.log!;
-      final first = ChatListScreen.demoEntries[3].id;
-      final second = ChatListScreen.demoEntries[4].id;
+      final first = BundledAccount.chats[3].id;
+      final second = BundledAccount.chats[4].id;
       log
         ..setPinned(first, pinned: true)
         ..setPinned(second, pinned: true);
@@ -239,7 +237,7 @@ void main() {
       expect(log.pinned.take(2), [second, first]);
 
       // A chat on screen under the folder tabs.
-      await select(tester, [ChatListScreen.demoEntries[0].id]);
+      await select(tester, [BundledAccount.chats[0].id]);
       final extent = tester.getSize(row(second)).height;
       final gesture = await tester.startGesture(tester.getCenter(row(second)));
       await tester.pump(PeekTiming.rowHold);
@@ -263,7 +261,7 @@ void main() {
     testWidgets('a message on its way is the row\'s top message, with the '
         'clock, until the server\'s copy takes its place', (tester) async {
       await pumpList(tester);
-      final chat = ChatListScreen.demoEntries[1].id;
+      final chat = BundledAccount.chats[1].id;
       final tops = ValueNotifier<Map<String, ChatTopMessage>>({});
       addTearDown(tops.dispose);
       final sent = <String>{};

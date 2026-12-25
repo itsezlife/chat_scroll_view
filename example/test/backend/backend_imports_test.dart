@@ -32,14 +32,6 @@ const Map<(String file, String import), String> _owed = {
   ('chat/widget/chat_screen.dart', 'supabase/backend_chat_data_source.dart'):
       '12',
   (
-    'chat_list/widget/chat_list_screen.dart',
-    'fake/fixtures/demo_chat_rights.dart',
-  ): '09',
-  (
-    'chat_list/widget/chat_list_tile.dart',
-    'fake/fixtures/demo_chat_rights.dart',
-  ): '09',
-  (
     'message/model/message_body_context.dart',
     'fake/fixtures/demo_documents.dart',
   ): '12',
@@ -90,6 +82,20 @@ void main() {
       _owed.keys.toSet().difference(found),
       isEmpty,
       reason: 'gone from the code: take the entry off the list',
+    );
+  });
+
+  test('the initialization builds no fixture and imports no screen', () {
+    final steps = File(
+      'lib/src/feature/initialization/data/initialize_dependencies.dart',
+    ).readAsStringSync();
+    expect(
+      RegExp(
+        r'''^import\s+'[^']*(?:/widget/|backend/fake/fixtures/).*$''',
+        multiLine: true,
+      ).allMatches(steps).map((match) => match.group(0)),
+      isEmpty,
+      reason: 'a feature composes itself in its own data/',
     );
   });
 }

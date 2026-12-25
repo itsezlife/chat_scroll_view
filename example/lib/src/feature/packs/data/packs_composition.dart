@@ -17,12 +17,13 @@ import 'package:chat_scroll_view_example/src/feature/packs/data/shipped_packs_se
 import 'package:chat_scroll_view_example/src/feature/packs/data/static_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/video_sticker_pack.dart';
 import 'package:content_model/content_model.dart';
+import 'package:emoji_data/emoji_data.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:http_bytes_cache/http_bytes_cache.dart';
 import 'package:l/l.dart';
 
-/// What the panel lists beyond the emoji catalogue: the local sticker
+/// What the panel lists: the emoji of the catalogue, the local sticker
 /// corpus, Giphy, the packs by id, and the stickers and GIF pages over the
 /// user's library.
 ///
@@ -91,6 +92,61 @@ abstract final class PacksComposition {
       ),
     );
     return (giphy: giphy, bytesClient: bytesClient);
+  }
+
+  /// The emoji collections and their search over [catalog], those
+  /// [glyphSupport] says the system draws. What the panel lists of the
+  /// [recents] is `shown`, a view that catches up with the store when the
+  /// panel opens and when search ends, not on every pick. [loader] reads the
+  /// shortcodes the pointer arrangement's tooltip shows.
+  static ({
+    DeferredRecentsStore shown,
+    EmojiCollectionSource source,
+    EmojiSearchSource search,
+  })
+  emoji({
+    required TeardownStack teardowns,
+    required EmojiCatalog catalog,
+    required KeywordSource keywords,
+    required EmojiCatalogLoader loader,
+    required RecentsStore recents,
+    required PreferenceStore preferences,
+    required GlyphSupport glyphSupport,
+    required List<String> languages,
+  }) {
+    final shown = teardowns.own(
+      DeferredRecentsStore(recents),
+      (view) => view.dispose(),
+    );
+    return (
+      shown: shown,
+      source: teardowns.own(
+        EmojiCollectionSource(
+          catalog: catalog,
+          recents: shown,
+          preferences: preferences,
+          glyphSupport: glyphSupport,
+          keywords: keywords,
+          shortcodes: loader.shortcodes,
+          // The recents hold the pack's emoji too, picked on the same page.
+          resolver: BundledPacks.resolver(),
+          languages: languages,
+        ),
+        (source) => source.dispose(),
+      ),
+      search: teardowns.own(
+        EmojiSearchSource(
+          catalog: catalog,
+          keywords: keywords,
+          languages: languages,
+          recents: shown,
+          preferences: preferences,
+          glyphSupport: glyphSupport,
+          shortcodes: loader.shortcodes,
+        ),
+        (source) => source.dispose(),
+      ),
+    );
   }
 
   /// The pack source and the panel's stickers and GIF pages over [library],
