@@ -35,6 +35,8 @@ import 'package:chat_scroll_view_example/src/feature/app/widget/chat_surface_bul
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
+import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_record.dart';
+import 'package:chat_scroll_view_example/src/feature/diagnostics/widget/journal_record_details_dialog.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/widget/chat_confirm_box.dart';
 import 'package:chat_ui/chat_ui.dart';
@@ -43,7 +45,7 @@ import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart' show RecordingDiagnostics;
 import 'package:flutter/material.dart' hide RichText;
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 import 'package:mpx_core/mpx_core.dart' show AssetCacheProvider;
@@ -375,6 +377,39 @@ void main() {
     expect(draft.isOpen, isFalse);
     expect(find.text(text), findsNothing);
     expect(chat.current.value, isNull, reason: 'did not move below');
+  });
+
+  testWidgets("a record's details: Copy says so on the details' own surface, "
+      'not on the page behind', (tester) async {
+    final messenger = tester.binding.defaultBinaryMessenger
+      ..setMockMethodCallHandler(SystemChannels.platform, (_) async => null);
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await pumpChat(tester);
+    unawaited(
+      JournalRecordDetailsDialog.show(
+        home,
+        JournalRecord(
+          time: DateTime.utc(2026, 11, 29),
+          level: ChatEventLevel.info,
+          source: JournalSource.chat,
+          category: 'sync',
+          op: 'done',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(TestL10n.en.actionCopy));
+    await frames(tester);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(chat.current.value, isNull, reason: 'not on the chat behind');
+    expect(find.text(TestL10n.en.logCopied).hitTestable(), findsOneWidget);
+
+    Navigator.of(home).pop();
+    await frames(tester);
+    expect(find.text(TestL10n.en.logCopied), findsNothing);
   });
 
   testWidgets('a pointer menu covers nothing: a denial raised while it is up '
