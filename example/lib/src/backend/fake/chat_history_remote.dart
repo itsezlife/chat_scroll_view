@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:chat_outbox/chat_outbox.dart' as outbox show ChatId;
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
+import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_seeds.dart';
@@ -9,8 +12,9 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart'
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/message_changes_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/storage/chat_message_cache_codec.dart';
 import 'package:content_model/content_model.dart'
-    show CachedChatId, MessageChangesSource;
+    show CachedChatId, CachedMessage, MessageChangesSource;
 
 /// The in-process server's messages: the history each chat starts with
 /// ([ChatSeeds]) as the user's deletes and edits left it, and what was sent or
@@ -82,6 +86,15 @@ final class ChatHistoryRemote$Fake implements ChatHistoryRemote {
       hasNewer: ends != null && ends.newest > toId,
     );
   }
+
+  // The log keeps the server's stored form, a history the app's own; only the
+  // first names its id in the body.
+  @override
+  IChatMessage rowOf(CachedMessage row) => switch (jsonDecode(row.body)) {
+    final Map<String, Object?> stored when stored.containsKey('id') =>
+      _rows.rowOf(const ChatServerMessageCodec().decode(stored)),
+    _ => const ChatMessageCacheCodec().decode(row),
+  };
 
   /// Also the start of an open: the reads right after it are the open's.
   @override

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
+import android.os.Environment
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.view.KeyEvent
@@ -65,14 +66,20 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
-        // The app's cache folder, for the caches the Dart side keeps on disk
-        // (the example takes no path_provider).
+        // The app's cache folder, for the caches the Dart side keeps on disk,
+        // and the public Downloads, where its saves are listed from (the
+        // example takes no path_provider).
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             PATHS_CHANNEL,
         ).setMethodCallHandler { call, result ->
             when (call.method) {
                 "cacheDir" -> result.success(cacheDir.path)
+                "downloadsDir" -> result.success(
+                    Environment.getExternalStoragePublicDirectory(
+                        Environment.DIRECTORY_DOWNLOADS,
+                    ).path,
+                )
                 else -> result.notImplemented()
             }
         }

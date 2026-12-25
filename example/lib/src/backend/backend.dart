@@ -133,6 +133,11 @@ abstract interface class ChatHistoryRemote {
     bool scan = false,
   });
 
+  /// The message [row] keeps on the device, in whichever form this server's
+  /// messages are kept there (the history's and the update log's may differ).
+  /// Throws a [FormatException] for a row in none.
+  IChatMessage rowOf(CachedMessage row);
+
   /// Where [chat] begins and ends: asked once, as it opens.
   Future<ChatHistoryEnds> ends(CachedChatId chat);
 

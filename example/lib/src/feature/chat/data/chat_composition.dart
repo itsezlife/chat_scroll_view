@@ -11,6 +11,8 @@ import 'package:chat_scroll_view_example/src/feature/chat/data/chat_repository.d
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/local_file_pictures.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/sent_document_history.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/attach_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
@@ -21,6 +23,8 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipe
     show DeviceLibrary;
 import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/sent_files.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
 import 'package:content_assets/content_assets.dart' show ContentAssetScope;
 import 'package:content_model/content_model.dart'
@@ -94,6 +98,9 @@ abstract final class ChatComposition {
     required Future<int> Function(Iterable<MediaKey> keys) warmPreviews,
     required DeviceLibrary deviceLibrary,
     required CaptureCache captures,
+    required MessageCache messageCache,
+    required SentFiles sentFiles,
+    required OutgoingMedia outgoingMedia,
     required RichClipboard clipboard,
     required KeyValueStore storage,
     required DiagnosticsJournal journal,
@@ -118,6 +125,16 @@ abstract final class ChatComposition {
       recents: panel.recents,
       keyboardHeights: panel.keyboardHeights,
       editor: editor,
+      filePictures: LocalFilePictures(outgoingMedia),
+      openSentHistory: ({required monthOf}) => SentDocumentHistory(
+        cache: messageCache,
+        user: () => account.backend.session.user,
+        rowOf: account.backend.history.rowOf,
+        // What an item went out as before what it was picked as.
+        pathOf: (key) async =>
+            await sentFiles.pathOf(key) ?? await outgoingMedia.pathOf(key),
+        monthOf: monthOf,
+      ),
     ),
     pictures: pictures,
     files: files,

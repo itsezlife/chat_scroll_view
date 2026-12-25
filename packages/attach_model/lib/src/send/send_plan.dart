@@ -103,7 +103,8 @@ final class PlannedSend$Single extends PlannedSend {
   const PlannedSend$Single(this.item, {required this.form, this.caption})
     : super._();
 
-  /// The item, as it is sent (timers cleared when sent as a file).
+  /// The item, as it is sent (what does not apply to its form
+  /// cleared: a file's timer).
   final AttachItem item;
 
   /// How it goes.
@@ -247,6 +248,10 @@ int _codePoints(RichText? text) => text?.plain.runes.length ?? 0;
 /// never grouped, and [AttachPolicy.ungroupsBatch] can turn grouping off for
 /// the whole batch. Under "as files", timers are cleared. Spoilers never
 /// change the grouping.
+///
+/// An item of kind file goes as a file whatever the options say, a library
+/// photo or video picked that way too: it groups with files, and a timer or
+/// a spoiler set on it is cleared.
 SendPlan planSend(
   SendRequest request,
   AttachPolicy policy,
@@ -354,8 +359,10 @@ AttachItem _asSent(
   required bool asFiles,
   required AttachLimits limits,
 }) {
-  final clearTimer = asFiles || !limits.timerAllowed;
-  final clearSpoiler = !limits.spoilerAllowed;
+  // Neither applies to an item that is a file of its own kind.
+  final isFile = item.kind == AttachKind.file;
+  final clearTimer = asFiles || isFile || !limits.timerAllowed;
+  final clearSpoiler = isFile || !limits.spoilerAllowed;
   if (!(clearTimer && item.timer != null) && !(clearSpoiler && item.spoiler)) {
     return item;
   }

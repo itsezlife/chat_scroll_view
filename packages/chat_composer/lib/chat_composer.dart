@@ -56,6 +56,7 @@ export 'src/text/mention_downgrade.dart';
 export 'src/view/composer_bottom_fade.dart';
 export 'src/view/composer_edit_bar_style.dart';
 export 'src/view/composer_form_field.dart';
+export 'src/view/composer_island_style.dart';
 export 'src/view/composer_length_counter.dart';
 export 'src/view/composer_metrics.dart';
 export 'src/view/composer_primary_style.dart';

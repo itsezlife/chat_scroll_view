@@ -25,17 +25,32 @@ import 'package:mpx_core/testing.dart'
     show FakeAssetProducer, FakeFetcher, ManualPlaybackTickSource;
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_library/testing.dart';
+import 'package:mpx_ui/mpx_ui.dart' show FileBadge;
 
 import '../edit/attach_edit_driver.dart';
 
 import 'confirm_box_driver.dart';
 
-Finder _icon(ChromeIconId id) =>
-    find.byWidgetPredicate((widget) => widget is ChromeIcon && widget.id == id);
-
 final PaintPattern _paintsPress = paints..circle();
 
 void main() {
+  testWidgets('with every file refused there is nothing to open', (
+    tester,
+  ) async {
+    final rig = await ConfirmBoxRig.open(
+      tester,
+      files: [
+        const IntakeFile(
+          source: IntakeSource.path('/d/empty.txt'),
+          name: 'empty.txt',
+          size: 0,
+        ),
+      ],
+    );
+    expect(find.byType(ConfirmBoxView), findsNothing);
+    expect(rig.outcome, isA<AttachOutcome$Cancelled>());
+  });
+
   group('titles', () {
     testWidgets('desktop', (tester) async {
       final rig = await ConfirmBoxRig.open(
@@ -153,7 +168,7 @@ void main() {
       ]);
       await tester.pump();
       expect(drawn(tester), {keyOf(0), keyOf(1)});
-      expect(_icon(ChromeIconId.file), findsOneWidget);
+      expect(find.byType(FileBadge), findsOneWidget);
 
       rig.box.asFiles = true;
       await tester.pump();

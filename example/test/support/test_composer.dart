@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:attach_sheet/attach_sheet.dart' show AttachSentEdits;
 import 'package:chat_scroll_view_example/src/backend/fake/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/storage/chat_message_cache_codec.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_chrome_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/local_file_pictures.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/sent_document_history.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/attach_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
@@ -17,6 +20,7 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipe
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_stack_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/playback_tuning.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/packs_composition.dart';
@@ -289,6 +293,14 @@ final class TestComposer {
         recents: panel.recents,
         keyboardHeights: panel.keyboardHeights,
         editor: editor,
+        filePictures: LocalFilePictures(OutgoingMedia()),
+        openSentHistory: ({required monthOf}) => SentDocumentHistory(
+          cache: FakeMessageCache(),
+          user: () => null,
+          rowOf: const ChatMessageCacheCodec().decode,
+          pathOf: (_) async => null,
+          monthOf: monthOf,
+        ),
       ),
       assets: opened.assets,
       drafts: stores.drafts,

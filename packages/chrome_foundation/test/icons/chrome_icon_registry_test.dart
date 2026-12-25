@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:chrome_foundation/src/icons/lucide/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -40,6 +41,30 @@ void main() {
         ('Lucide', 'chrome_foundation'),
       });
     });
+  });
+
+  test('the media and paging ids paint their Lucide glyphs', () {
+    final expected = {
+      ChromeIconId.camera: LucideIcons.camera,
+      ChromeIconId.video: LucideIcons.film,
+      ChromeIconId.audio: LucideIcons.music,
+      ChromeIconId.file: LucideIcons.file,
+      ChromeIconId.spoiler: LucideIcons.sparkles,
+      ChromeIconId.next: LucideIcons.chevronRight,
+      ChromeIconId.previous: LucideIcons.chevronLeft,
+      ChromeIconId.preview: LucideIcons.eye,
+      ChromeIconId.openExternal: LucideIcons.externalLink,
+      ChromeIconId.ungroup: LucideIcons.ungroup,
+      ChromeIconId.highQuality: LucideIcons.imageUp,
+    };
+    for (final MapEntry(key: id, value: icon) in expected.entries) {
+      expect(ChromeIconId.stockIds, contains(id), reason: id.value);
+      expect(
+        ChromeIconRegistry.stock.painterFor(id),
+        ChromeIconPainter.font(icon),
+        reason: id.value,
+      );
+    }
   });
 
   group('filled marks', () {

@@ -2081,5 +2081,63 @@
   "settingsWallpaper": "Фон чатов",
   "settingsWallpaperDefault": "Стандартный",
   "settingsWallpaperOwn": "Своё фото",
-  "settingsWallpaperReset": "Вернуть стандартный"
+  "settingsWallpaperReset": "Вернуть стандартный",
+  "attachShowPreview": "Показать предпросмотр",
+  "attachLibraryFailed": "Не удалось загрузить фото и видео",
+  "attachLibraryRetry": "Повторить",
+  "attachFileUnreadable": "Не удалось открыть файл",
+  "attachFilesUnavailable": "Не удалось открыть файлы",
+  "attachFilesTitle": "Выберите файл",
+  "attachFilesBack": "Назад",
+  "attachFilesSearch": "Поиск",
+  "attachFilesClearSearch": "Очистить",
+  "attachFilesCloseSearch": "Закрыть поиск",
+  "attachFilesSortByDate": "Сортировать по дате",
+  "attachFilesSortByName": "Сортировать по имени",
+  "attachFilesStorageTitle": "Внутренняя память",
+  "attachFilesStorageText": "Обзор файловой системы",
+  "attachFilesRemovableTitle": "Карта памяти",
+  "attachFilesRemovableText": "Обзор внешнего накопителя",
+  "attachFilesAppFolderTitle": "Папка приложения",
+  "attachFilesAppFolderText": "Обзор файлов приложения",
+  "attachFilesGalleryTitle": "Галерея",
+  "attachFilesGalleryText": "Отправка изображений без сжатия",
+  "attachFilesFolder": "Папка",
+  "attachFilesPickedElsewhere": "Выбранные файлы",
+  "attachFilesSent": "Недавно отправленные файлы",
+  "attachFilesByName": "Файлы А–Я",
+  "attachFilesLoading": "Загрузка файлов",
+  "attachFilesNoneTitle": "Нет недавних файлов",
+  "attachFilesNoneText": "Здесь появятся отправленные файлы.",
+  "attachFilesEmptyFolderTitle": "Пустая папка",
+  "attachFilesEmptyFolderText": "Здесь нет файлов.",
+  "attachFilesNoResultsTitle": "Ничего не найдено",
+  "attachFilesNoResultsText": "По запросу «{query}» ничего не найдено.",
+  "@attachFilesNoResultsText": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "attachFilesSearchFailedTitle": "Поиск не удался",
+  "attachFilesSearchFailedText": "Попробуйте ещё раз позже.",
+  "attachFilesNoAccessTitle": "Нет доступа",
+  "attachFilesAccessNeeded": "Разрешите доступ, чтобы видеть эти файлы.",
+  "attachFilesAccessDenied": "Доступ запрещён. Разрешите его в настройках системы.",
+  "attachFilesAccessGone": "Это хранилище больше недоступно.",
+  "attachFilesDate": "{day}.{month}.{year}",
+  "@attachFilesDate": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  }
 }

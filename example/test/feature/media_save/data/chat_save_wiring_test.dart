@@ -103,6 +103,53 @@ void main() {
     );
   });
 
+  group('the folder saves land in', () {
+    const paths = MethodChannel('chat_scroll_view_example/paths');
+
+    void answer(Future<Object?> Function(MethodCall call)? handler) {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final messenger =
+          TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(paths, handler);
+      addTearDown(() => messenger.setMockMethodCallHandler(paths, null));
+    }
+
+    Iterable<ChatEvent> unknown() => diagnostics.events.where(
+      (event) => event.op == ChatSaveOp.folderUnknown,
+    );
+
+    test("is the example's own in the platform's Downloads", () async {
+      answer((_) async => '/downloads');
+      expect(
+        await ChatSaveWiring.savesFolder(),
+        '/downloads/${ChatSaveWiring.subfolder}',
+      );
+      expect(unknown(), isEmpty);
+    });
+
+    test('is none, and reported by type and code, when the platform '
+        'fails', () async {
+      answer(
+        (_) async => throw PlatformException(code: 'boom', message: '/secret'),
+      );
+      expect(await ChatSaveWiring.savesFolder(), isNull);
+      final event = unknown().single;
+      expect(event.level, ChatEventLevel.warning);
+      expect(event.stackTrace, isNotNull);
+      expect(event.fields, {
+        'errorType': 'PlatformException',
+        'errorCode': 'boom',
+      });
+    });
+
+    test('is none, and reported, when nothing answers', () async {
+      answer(null);
+      expect(await ChatSaveWiring.savesFolder(), isNull);
+      expect(unknown().single.fields, {'errorType': 'MissingPluginException'});
+    });
+  });
+
   group('bundled content', () {
     late FakeTrackedTransfers engine;
     late TrackedTransfers transfers;

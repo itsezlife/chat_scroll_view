@@ -254,10 +254,15 @@ final class AttachPickerSelection implements PickerSelection {
 
   @override
   PickerToggle toggle(MediaKey key) {
+    _rangeRefused.clear();
     final item = _itemOf(key);
     if (item == null) return const PickerToggle$Refused(PickerRefusal.other);
     return _toPicker(selection.toggle(item), item);
   }
+
+  // What the ranges since the last single toggle were refused for. A swipe
+  // starts with one and goes on in ranges: each reason is reported once.
+  final Set<AttachRefusal> _rangeRefused = {};
 
   @override
   List<(MediaKey, PickerRefusal)> toggleRange(List<MediaKey> keys, {bool? to}) {
@@ -274,7 +279,7 @@ final class AttachPickerSelection implements PickerSelection {
       final result = selection.toggle(item);
       if (result case AttachToggle$Refused(:final reason)) {
         refused.add((key, _pickerReason(reason)!));
-        _report(item, reason);
+        if (_rangeRefused.add(reason)) _report(item, reason);
       }
     }
     return refused;
@@ -290,6 +295,7 @@ final class AttachPickerSelection implements PickerSelection {
       };
 
   PickerToggle _refuse(AttachItem item, AttachRefusal reason) {
+    _rangeRefused.add(reason);
     _report(item, reason);
     return PickerToggle$Refused(_pickerReason(reason)!);
   }
@@ -304,6 +310,7 @@ final class AttachPickerSelection implements PickerSelection {
         AttachRefusal.capReached => PickerRefusal.cap,
         AttachRefusal.kindNotAllowed => PickerRefusal.kind,
         AttachRefusal.fileTooLarge ||
+        AttachRefusal.unreadable ||
         AttachRefusal.emptyFile => PickerRefusal.other,
         null => null,
       };
@@ -343,6 +350,9 @@ final class _RecordingLibrary implements MediaLibrary {
 
   @override
   ValueListenable<LibraryAccess> get access => _source.access;
+
+  @override
+  bool get canPrompt => _source.canPrompt;
 
   @override
   Future<LibraryAccess> requestAccess() => _source.requestAccess();

@@ -1,14 +1,17 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_history_remote.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_seeds.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_message.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/storage/chat_message_cache_codec.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -58,6 +61,22 @@ void main() {
         withSent ? sent.id : rig.newest,
       );
     }
+  });
+
+  test('in process, a row the update log keeps is read too', () {
+    final server = ChatServer$Fake();
+    final rig = _inProcess(withSent: false, server: server);
+    final sent = server.postPeer(const ChatId('ada'), body: 'New');
+    final row = rig.remote.rowOf(
+      CachedMessage(
+        id: sent.id,
+        sender: sent.sender,
+        createdAt: sent.sentAt,
+        updatedAt: sent.sentAt,
+        body: jsonEncode(const ChatServerMessageCodec().encode(sent)),
+      ),
+    );
+    expect((row.id, (row as ChatMessage$User).body.text), (sent.id, 'New'));
   });
 
   test('over Supabase, a server not reached is said so', () async {
@@ -171,6 +190,38 @@ void _contract(String name, _Rig Function() make) {
           await changes.changesSince(rig.chat, since.cursor)
               as MessageChanges$Since;
       expect(after.changes, isEmpty);
+    });
+
+    test('a message kept as the history gave it is read back', () async {
+      final rig = make();
+      final range = await rig.remote.span(
+        rig.chat,
+        fromId: rig.oldest,
+        toId: rig.oldest,
+      );
+      final message = range.messages.single as ChatMessage$User;
+      final kept = const ChatMessageCacheCodec().encode(message);
+      final back = rig.remote.rowOf(kept) as ChatMessage$User;
+      expect(
+        (back.id, back.senderId, back.body.text),
+        (message.id, message.senderId, message.body.text),
+      );
+    });
+
+    test('a row in no form of the server throws', () {
+      final at = DateTime.utc(2026);
+      expect(
+        () => make().remote.rowOf(
+          CachedMessage(
+            id: 1,
+            sender: 'Ada',
+            createdAt: at,
+            updatedAt: at,
+            body: 'not json',
+          ),
+        ),
+        throwsFormatException,
+      );
     });
 
     test('a read mark is answered where the server keeps them', () async {

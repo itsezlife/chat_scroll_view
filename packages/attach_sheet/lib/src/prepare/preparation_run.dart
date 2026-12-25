@@ -48,16 +48,19 @@ final class PreparationRun implements PreparationHandle {
     }
   }
 
+  /// Tells how much of the item is done where nothing followed tells it: the
+  /// download of its original. Never backwards, and whole only with the result.
+  void report(double share) {
+    if (_result.isCompleted) return;
+    if (share < 1 && share > _progress.value) _progress.value = share;
+  }
+
   /// Starts [start]'s preparation and answers its result: its progress is the
   /// item's, and a cancel reaches it. Throws once the item is cancelled.
   Future<PreparedMedia> follow(PreparationHandle Function() start) async {
     if (cancellation.isCancelled) throw const PreparationCancelled();
     final handle = _followed = start();
-    void tell() {
-      // Whole only with the result.
-      final share = handle.progress.value;
-      if (share < 1 && share > _progress.value) _progress.value = share;
-    }
+    void tell() => report(handle.progress.value);
 
     handle.progress.addListener(tell);
     try {

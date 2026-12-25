@@ -54,17 +54,17 @@ dependencies:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_core
-      ref: f4cb8881433b9726f41887c39c3ec862df4065e0
+      ref: 696d35312f4996416ccaf29b9f90a1238c83f819
   mpx_player:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_player
-      ref: f4cb8881433b9726f41887c39c3ec862df4065e0
+      ref: 696d35312f4996416ccaf29b9f90a1238c83f819
   mpx_ui:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_ui
-      ref: f4cb8881433b9726f41887c39c3ec862df4065e0
+      ref: 696d35312f4996416ccaf29b9f90a1238c83f819
 
 dev_dependencies:
   # The notice banner's controller times its banners on fake time.

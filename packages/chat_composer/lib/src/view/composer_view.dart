@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:chat_capabilities/chat_capabilities.dart';
@@ -18,6 +19,7 @@ import 'package:chat_composer/src/view/composer_access_panel.dart';
 import 'package:chat_composer/src/view/composer_button.dart';
 import 'package:chat_composer/src/view/composer_field.dart';
 import 'package:chat_composer/src/view/composer_header_strip.dart';
+import 'package:chat_composer/src/view/composer_island_style.dart';
 import 'package:chat_composer/src/view/composer_length_counter.dart';
 import 'package:chat_composer/src/view/composer_metrics.dart';
 import 'package:chat_composer/src/view/composer_primary_style.dart';
@@ -127,6 +129,8 @@ class ComposerView extends StatefulWidget {
     this.accessAction,
     this.deniedForms,
     this.capabilities,
+    this.island = const ComposerIslandStyle(),
+    this.trailing,
     super.key,
   });
 
@@ -152,6 +156,14 @@ class ComposerView extends StatefulWidget {
   /// sees, and a field that mounts later costs no platform call.
   static BinaryMessenger shareTextActions(BinaryMessenger platform) =>
       ProcessTextQueryCache(platform);
+
+  /// The island's measures; the chat's own unless the host gives others.
+  final ComposerIslandStyle island;
+
+  /// The host's own widget at the row's end, inside the island and on its
+  /// bottom line: a button an [ActionDescriptor] does not draw. It is laid
+  /// out in the row, so the text ends before it. Null for none.
+  final Widget? trailing;
 
   /// The input state: text, focus, selection, soft keyboard mode. Its
   /// `extent` and `fieldHeight` receive what the view measures.
@@ -277,8 +289,8 @@ class _ComposerViewState extends State<ComposerView>
   // Whether the next field built takes focus: true until the first one is.
   late var _autofocusPending = widget.autofocus;
 
-  double _rowFrom = ComposerMetrics.islandHeight;
-  double _rowTo = ComposerMetrics.islandHeight;
+  late double _rowFrom = widget.island.height;
+  late double _rowTo = widget.island.height;
   var _rowLaidOut = false;
 
   late final Map<Type, Action<Intent>> _intentActions = {
@@ -477,13 +489,12 @@ class _ComposerViewState extends State<ComposerView>
   // --- Row height ---
 
   double get _rowHeight =>
-      lerpDouble(_rowFrom, _rowTo, _rowProgress.value) ??
-      ComposerMetrics.islandHeight;
+      lerpDouble(_rowFrom, _rowTo, _rowProgress.value) ?? widget.island.height;
 
   void _onRowMeasured(Size size) {
     if (!mounted) return;
-    final target = size.height < ComposerMetrics.islandHeight
-        ? ComposerMetrics.islandHeight
+    final target = size.height < widget.island.height
+        ? widget.island.height
         : size.height;
 
     // The first layout sets the height at once. It must run before the
@@ -575,6 +586,10 @@ class _ComposerViewState extends State<ComposerView>
     );
   }
 
+  // A button is as tall as an action, and no taller than the island.
+  double get _actionHeight =>
+      math.min(ComposerMetrics.actionSize, widget.island.height);
+
   ComposerButton _face(
     ActionDescriptor action, {
     required bool enabled,
@@ -597,6 +612,7 @@ class _ComposerViewState extends State<ComposerView>
     fill: action.fill,
     onFill: action.onFill,
     iconSize: action.iconSize ?? ComposerMetrics.actionIconSize,
+    height: _actionHeight,
     active: action.active,
   );
 
@@ -655,6 +671,7 @@ class _ComposerViewState extends State<ComposerView>
         fill: action.fill,
         onFill: action.onFill,
         iconSize: action.iconSize ?? ComposerMetrics.actionIconSize,
+        height: _actionHeight,
       ),
     );
     final wrap = action.wrap;
@@ -674,6 +691,7 @@ class _ComposerViewState extends State<ComposerView>
       final textDenial = capabilities.textDenial;
       final locked = textDenial != null;
       final field = ComposerField(
+        layout: ComposerFieldLayout.island(widget.island),
         controller: _controller,
         enabled: _spec.enabled && !locked,
         autofocus: autofocus,
@@ -722,9 +740,7 @@ class _ComposerViewState extends State<ComposerView>
     );
     // A short panel centres in the island height; a taller one sets it.
     return ConstrainedBox(
-      constraints: const BoxConstraints(
-        minHeight: ComposerMetrics.islandHeight,
-      ),
+      constraints: BoxConstraints(minHeight: widget.island.height),
       child: Align(child: built),
     );
   }
@@ -801,6 +817,7 @@ class _ComposerViewState extends State<ComposerView>
         ),
         for (final action in _rowActions(ActionPlacement.trailing))
           _button(action),
+        ?widget.trailing,
       ],
     );
 
@@ -813,8 +830,8 @@ class _ComposerViewState extends State<ComposerView>
           constraints: BoxConstraints(maxWidth: widget.maxWidth),
           child: Padding(
             padding: EdgeInsetsDirectional.only(
-              start: ComposerMetrics.islandSideGap,
-              end: ComposerMetrics.islandSideGap,
+              start: widget.island.sideGap,
+              end: widget.island.sideGap,
               top: ComposerMetrics.islandTopGap,
               bottom: ComposerMetrics.islandBottomGap + safeBottom,
             ),
@@ -830,7 +847,7 @@ class _ComposerViewState extends State<ComposerView>
                       GlassSurface(
                         key: widget.islandKey,
                         material: GlassMaterial.island,
-                        cornerRadius: ComposerMetrics.islandRadius,
+                        cornerRadius: widget.island.radius,
                         child: AnimatedBuilder(
                           animation: Listenable.merge([_reveal, _rowProgress]),
                           child: row,
@@ -864,7 +881,7 @@ class _ComposerViewState extends State<ComposerView>
                           when _capabilities.offersActions)
                         PositionedDirectional(
                           end: _rowInset,
-                          bottom: ComposerMetrics.actionSize,
+                          bottom: _actionHeight,
                           width: ComposerLengthCounter.width,
                           height: ComposerLengthCounter.height,
                           child: ComposerLengthCounter(

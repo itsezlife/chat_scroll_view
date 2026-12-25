@@ -38,6 +38,9 @@ base class PictureLibrary implements MediaLibrary {
   Stream<LibraryChange> get changes => fake.changes;
 
   @override
+  bool get canPrompt => fake.canPrompt;
+
+  @override
   Future<LibraryAccess> requestAccess() => fake.requestAccess();
 
   @override

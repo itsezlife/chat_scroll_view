@@ -34,12 +34,19 @@ abstract final class ConfirmBox {
   ///
   /// Where the controller reads facts the box comes in once they are read, at
   /// most `ConfirmBoxStyle.wait` later.
+  ///
+  /// Nothing opens over an empty selection (each file was refused): it is
+  /// cancelled at once, as when the last item is removed from the box.
   static Future<AttachOutcome> show(
     BuildContext context, {
     required ConfirmBoxController controller,
     ConfirmBoxSlots slots = const ConfirmBoxSlots(),
     VoidCallback? onGone,
   }) async {
+    if (controller.selection.isEmpty) {
+      onGone?.call();
+      return AttachOutcome.cancelled(controller.panel.caption.richText);
+    }
     final style = controller.style;
     SurfaceKeyboard.closeForOpen();
     if (controller.isReadingFacts) {

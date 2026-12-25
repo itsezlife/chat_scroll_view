@@ -1,11 +1,13 @@
+import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_adapter.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_client.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_request_adapter.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/message_changes_source_supabase.dart';
+import 'package:chat_scroll_view_example/src/common/storage/chat_message_cache_codec.dart';
 import 'package:content_model/content_model.dart'
-    show CachedChatId, MessageChangesSource;
+    show CachedChatId, CachedMessage, MessageChangesSource;
 
 /// The backend's messages of its chats, read as the session's user.
 ///
@@ -43,6 +45,10 @@ final class ChatHistoryRemote$Supabase implements ChatHistoryRemote {
       hasNewer: range.hasNewer,
     );
   });
+
+  @override
+  IChatMessage rowOf(CachedMessage row) =>
+      const ChatMessageCacheCodec().decode(row);
 
   @override
   Future<ChatHistoryEnds> ends(CachedChatId chat) => _reach(

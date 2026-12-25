@@ -3622,4 +3622,124 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsWallpaperReset => 'Вернуть стандартный';
+
+  @override
+  String get attachShowPreview => 'Показать предпросмотр';
+
+  @override
+  String get attachLibraryFailed => 'Не удалось загрузить фото и видео';
+
+  @override
+  String get attachLibraryRetry => 'Повторить';
+
+  @override
+  String get attachFileUnreadable => 'Не удалось открыть файл';
+
+  @override
+  String get attachFilesUnavailable => 'Не удалось открыть файлы';
+
+  @override
+  String get attachFilesTitle => 'Выберите файл';
+
+  @override
+  String get attachFilesBack => 'Назад';
+
+  @override
+  String get attachFilesSearch => 'Поиск';
+
+  @override
+  String get attachFilesClearSearch => 'Очистить';
+
+  @override
+  String get attachFilesCloseSearch => 'Закрыть поиск';
+
+  @override
+  String get attachFilesSortByDate => 'Сортировать по дате';
+
+  @override
+  String get attachFilesSortByName => 'Сортировать по имени';
+
+  @override
+  String get attachFilesStorageTitle => 'Внутренняя память';
+
+  @override
+  String get attachFilesStorageText => 'Обзор файловой системы';
+
+  @override
+  String get attachFilesRemovableTitle => 'Карта памяти';
+
+  @override
+  String get attachFilesRemovableText => 'Обзор внешнего накопителя';
+
+  @override
+  String get attachFilesAppFolderTitle => 'Папка приложения';
+
+  @override
+  String get attachFilesAppFolderText => 'Обзор файлов приложения';
+
+  @override
+  String get attachFilesGalleryTitle => 'Галерея';
+
+  @override
+  String get attachFilesGalleryText => 'Отправка изображений без сжатия';
+
+  @override
+  String get attachFilesFolder => 'Папка';
+
+  @override
+  String get attachFilesPickedElsewhere => 'Выбранные файлы';
+
+  @override
+  String get attachFilesSent => 'Недавно отправленные файлы';
+
+  @override
+  String get attachFilesByName => 'Файлы А–Я';
+
+  @override
+  String get attachFilesLoading => 'Загрузка файлов';
+
+  @override
+  String get attachFilesNoneTitle => 'Нет недавних файлов';
+
+  @override
+  String get attachFilesNoneText => 'Здесь появятся отправленные файлы.';
+
+  @override
+  String get attachFilesEmptyFolderTitle => 'Пустая папка';
+
+  @override
+  String get attachFilesEmptyFolderText => 'Здесь нет файлов.';
+
+  @override
+  String get attachFilesNoResultsTitle => 'Ничего не найдено';
+
+  @override
+  String attachFilesNoResultsText(String query) {
+    return 'По запросу «$query» ничего не найдено.';
+  }
+
+  @override
+  String get attachFilesSearchFailedTitle => 'Поиск не удался';
+
+  @override
+  String get attachFilesSearchFailedText => 'Попробуйте ещё раз позже.';
+
+  @override
+  String get attachFilesNoAccessTitle => 'Нет доступа';
+
+  @override
+  String get attachFilesAccessNeeded =>
+      'Разрешите доступ, чтобы видеть эти файлы.';
+
+  @override
+  String get attachFilesAccessDenied =>
+      'Доступ запрещён. Разрешите его в настройках системы.';
+
+  @override
+  String get attachFilesAccessGone => 'Это хранилище больше недоступно.';
+
+  @override
+  String attachFilesDate(String day, String month, String year) {
+    return '$day.$month.$year';
+  }
 }

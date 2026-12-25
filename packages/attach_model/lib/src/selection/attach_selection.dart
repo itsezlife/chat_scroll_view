@@ -20,6 +20,10 @@ enum AttachRefusal {
 
   /// The item is a file of no bytes.
   emptyFile,
+
+  /// The item is a file that does not open. The selection reads no files:
+  /// what adds one checks it and refuses for this reason.
+  unreadable,
 }
 
 /// The outcome of one toggle of the attach selection.

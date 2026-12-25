@@ -16,7 +16,7 @@ Decisions: [ADR 046](../../docs/adr/046-media-picker.md).
 | --- | --- |
 | `AttachItem` | One thing picked to send: `id`, `source`, `kind`, `facts`, and per-item state (`spoiler`, `timer`, `caption`, `edits`, `derived`). `effectiveDimensions` / `effectiveDuration` / `isMuted` / `isAnimated` read the derived output when there is one. |
 | `AttachSource` | Sealed, by plain values: `library(assetId)`, `file(path)`, `blob(handle)`, `captured(localKey)`, `pasted(localKey)`. |
-| `AttachKind` | `photo`, `video`, `animation`, `audio`, `file`; classification is the intake's. |
+| `AttachKind` | `photo`, `video`, `animation`, `audio`, `file`; classification is the intake's. `AttachItem.asFile` is the same pick as a `file`: a library photo or video sent as its original beside media in one send. |
 | `AttachFacts`, `AttachDimensions`, `AttachTimer` | Byte size, pixel size, duration, MIME, name, modified time; a timer that is `once` or `after(duration)`. |
 | `ItemEdits`, `EditFile`, `DerivedOutput` | The **edited item**: an editor's encoded recipe, settings and motion as bytes the model never decodes, with the names of the files the result owns; and what the item is sent as (rendered output, thumbnail, cover, kind after the edit, size, duration, `muted`, `animated`). `withoutEdits()` goes back to the source. |
 | `AttachLimits` | Injected per open: allowed kinds, single select, caption length, file size limit, timer / schedule / grouping / spoiler / send-as-file allowed. |

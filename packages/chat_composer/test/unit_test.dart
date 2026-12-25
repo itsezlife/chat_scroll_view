@@ -112,6 +112,7 @@ import 'view/composer_form_field_test.dart' as composer_form_field_test;
 import 'view/composer_formatting_shortcuts_test.dart'
     as composer_formatting_shortcuts_test;
 import 'view/composer_golden_test.dart' as composer_golden_test;
+import 'view/composer_island_style_test.dart' as composer_island_style_test;
 import 'view/composer_length_budget_test.dart' as composer_length_budget_test;
 import 'view/composer_link_preview_strip_test.dart'
     as composer_link_preview_strip_test;
@@ -343,6 +344,10 @@ void main() {
     composer_formatting_shortcuts_test.main,
   );
   group('view/composer_golden_test.dart', composer_golden_test.main);
+  group(
+    'view/composer_island_style_test.dart',
+    composer_island_style_test.main,
+  );
   group(
     'view/composer_length_budget_test.dart',
     composer_length_budget_test.main,

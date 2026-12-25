@@ -6,6 +6,37 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (the attach overflow menu)
+
+- Stock icon ids `preview`, `openExternal`, `ungroup` and `highQuality` (the
+  Lucide glyphs `eye`, `external-link`, `ungroup`, `image-up`); the bundled
+  font is subset again with them.
+- `AttachStrings.showPreview` (required).
+- `ChromeMenuStyle.detailDrop`: how far a row's detail stands below its label.
+- `ChromePillButton.scale`: how the button shrinks under a press.
+
+### Added (the failed library read)
+
+- `AttachStrings.libraryFailed` and `libraryRetry` (required): the words and
+  the button of a photo library that could not be read.
+
+### Added (media and paging icons)
+
+- Stock icon ids `camera`, `video`, `audio`, `file`, `spoiler`, `next` and
+  `previous`, painted by the Lucide glyphs `camera`, `film`, `music`,
+  `file`, `sparkles`, `chevron-right` and `chevron-left`. The bundled font
+  is subset again with them, the stroke glyphs and font icons regenerated,
+  and the licence notice lists the ones from Feather.
+
+### Added (attach file browser)
+
+- `AttachStrings.files` (required): `AttachFilesStrings`, the words of the
+  attach sheet's file browser and the units of a file's size. A host's
+  `AttachStrings` must now supply them, `pickedElsewhere`,
+  `searchFailedTitle` and `searchFailedText` among them.
+- `AttachTokens.files` (required): `AttachFilesTokens`, its cards, root discs
+  and file badges; `fromPalette` derives them.
+
 ### Fixed
 
 - A page that hears its own shortcuts hears them again once a route, box, sheet,
@@ -14,8 +45,7 @@ package is pre-1.0.
 
 ### Added (the send box)
 
-- `ChromeIconId.video`, `music`, `file`, `timer` and `spoiler`, with Lucide's
-  glyphs.
+- `ChromeIconId.timer` and `hide` (an eye crossed out), with Lucide's glyphs.
 - `ChromeIconPainter.draw`: an icon on a canvas, for a painter that has no widget
   to put.
 - `ChromeBoxLayer` takes a `transition`, a `barrierCurve` and a
@@ -51,7 +81,6 @@ package is pre-1.0.
 
 - `AttachStrings.libraryEdited` (required): what a screen reader adds to an
   edited photo.
-
 
 ### Changed (archive pull)
 

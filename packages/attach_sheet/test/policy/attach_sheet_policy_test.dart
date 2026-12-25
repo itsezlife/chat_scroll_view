@@ -26,7 +26,7 @@ void main() {
     test('rests at 1/3.5 of the height in landscape', () {
       expect(
         android.collapsedTop(const Size(800, 400), EdgeInsets.zero),
-        closeTo(400 / 3.5 + 4 - 24, 0.01),
+        closeTo(400 / 3.5 - 4 - 24, 0.01),
       );
     });
 
@@ -37,7 +37,38 @@ void main() {
     });
 
     test('pins under the status bar', () {
-      expect(android.expandedTop(const EdgeInsets.only(top: 24)), 24);
+      expect(
+        android.expandedTop(
+          const Size(400, 800),
+          const EdgeInsets.only(top: 24),
+        ),
+        24,
+      );
+    });
+
+    test('its bar and what follows from it, by the screen', () {
+      // Size: bar, the docked content's bleed, the line the bar shows at.
+      for (final (size, bar, bleed, within) in const [
+        (Size(400, 800), 56.0, 39.0, 44.0),
+        (Size(800, 400), 48.0, 31.0, 36.0),
+        (Size(800, 1280), 58.0, 41.0, 46.0),
+        (Size(1280, 800), 58.0, 41.0, 46.0),
+      ]) {
+        expect(android.pinnedBarHeight(size), bar, reason: '$size');
+        expect(android.topBleed(size), bleed, reason: '$size');
+        expect(android.pinnedWithin(size), within, reason: '$size');
+        expect(android.pinSnapZone(size), bar, reason: '$size');
+      }
+      expect(ios.pinnedBarHeight(const Size(390, 844)), 0);
+    });
+
+    test('corners of 24; the bar fades over 380 ms on a quintic', () {
+      expect(android.cornerRadius, 24);
+      expect(
+        android.headerFade,
+        const MotionSpec(Duration(milliseconds: 380), Cubic(0.23, 1, 0.32, 1)),
+      );
+      expect(android.floatFor(const Size(400, 800), EdgeInsets.zero), isNull);
     });
 
     test('dims to 51/255 over 400 ms with an overshoot, after 20 ms', () {
@@ -138,7 +169,7 @@ void main() {
       'docks at the top from within the action bar (56), as the list '
       'smooth-scrolls: 300 ms and its share of the viewport, on a quintic',
       () {
-        expect(android.pinSnapZone, 56);
+        expect(android.pinSnapZone(const Size(400, 800)), 56);
         final motion = android.dockMotion(40, 800) as AttachSheetMotion$Timed;
         expect(motion.spec.duration, const Duration(milliseconds: 315));
         expect(motion.spec.curve.transform(0.5), closeTo(1 - 1 / 32, 1e-9));
@@ -149,22 +180,67 @@ void main() {
   });
 
   group('iOS geometry', () {
-    test('the collapsed inset is 0.2488 of the long side, floored', () {
+    test('raised, 10 under the status bar; at rest 0.2488 of the long side, '
+        'floored, below that', () {
+      const size = Size(390, 844);
+      expect(ios.expandedTop(size, const EdgeInsets.only(top: 47)), 57);
       expect(
         ios.collapsedTop(const Size(390, 844), const EdgeInsets.only(top: 47)),
-        (844 * 0.2488).floorToDouble(),
+        // 47 + 10 + floor(209.98)
+        266,
       );
     });
 
     test('0.15 on a narrow screen', () {
       expect(
         ios.collapsedTop(const Size(320, 568), EdgeInsets.zero),
-        (568 * 0.15).floorToDouble(),
+        // 10 + floor(85.2)
+        95,
       );
     });
 
     test('none in landscape', () {
-      expect(ios.collapsedTop(const Size(844, 390), EdgeInsets.zero), 0);
+      const size = Size(844, 390);
+      const padding = EdgeInsets.only(top: 20);
+      expect(ios.collapsedTop(size, padding), 0);
+      expect(ios.expandedTop(size, padding), 0);
+      expect(ios.floatFor(size, padding), isNull);
+    });
+
+    test('at rest 5 stand free at either side, going as the sheet rises', () {
+      const size = Size(390, 844);
+      final float = ios.floatFor(size, const EdgeInsets.only(bottom: 34))!;
+      ({double scale, double topOffset, double bottomRadius}) at(double top) =>
+          float.at(
+            top: top,
+            expandedTop: 57,
+            collapsedTop: 266,
+            width: size.width,
+          );
+      expect(at(266).scale, closeTo(380 / 390, 1e-9));
+      expect(at(266).topOffset, 2);
+      expect(at(266).bottomRadius, 45);
+      expect(at(400), at(266), reason: 'below its rest as at it');
+      expect(at(161.5).scale, closeTo(385 / 390, 1e-9));
+      expect(at(161.5).topOffset, 1);
+      expect(at(57), (scale: 1.0, topOffset: 0.0, bottomRadius: 0.0));
+      expect(ios.floatFor(size, EdgeInsets.zero)!.bottomRadius, 22);
+    });
+
+    test('its tab bar: 240 for three tabs, 300 for four, else all but 20 a '
+        'side', () {
+      double bar(int tabs) => ios
+          .tabWidths(List.filled(tabs, 30), 350)
+          .fold(0, (sum, width) => sum + width);
+      expect(ios.tabBar.sidePadding, 20);
+      for (final (tabs, width) in const [
+        (2, 350.0),
+        (3, 240.0),
+        (4, 300.0),
+        (5, 350.0),
+      ]) {
+        expect(bar(tabs), closeTo(width, 1e-9), reason: '$tabs tabs');
+      }
     });
 
     test('radius 38, grabber 36 x 5 at 5, dim 25 %', () {
@@ -304,8 +380,8 @@ void main() {
         anchor: const Rect.fromLTWH(20, 700, 44, 44),
       );
       // x = min(1024 - 390 - 28, 42 - 195 - 2) = -155, kept on screen at 28.
-      // height = min(670, 768); y = min(768 - 670 - 0 - 54, 700 - 670) = 30.
-      expect(card, const Rect.fromLTWH(28, 30, 390, 670));
+      // height = min(620, 768); y = min(768 - 620 - 0 - 54, 700 - 620) = 80.
+      expect(card, const Rect.fromLTWH(28, 80, 390, 620));
     });
 
     test('none on a phone', () {
@@ -325,6 +401,43 @@ void main() {
 
     test('dims to 10 % behind the card', () {
       expect(ios.cardDimOpacity, 0.1);
+    });
+  });
+
+  group('around the grid', () {
+    test('the picture of a state, by the screen', () {
+      final a = android.galleryStyle.state;
+      final i = ios.galleryStyle.state;
+      for (final (size, androidSide, iosSide) in const [
+        (Size(390, 844), 110.0, 144.0),
+        (Size(320, 568), 110.0, 112.0),
+        (Size(844, 390), 110.0, 0.0),
+        (Size(800, 1280), 0.0, 144.0),
+      ]) {
+        expect(a.pictureExtentFor(size), androidSide, reason: '$size');
+        expect(i.pictureExtentFor(size), iosSide, reason: '$size');
+      }
+    });
+
+    test("a state's words and buttons", () {
+      final a = android.galleryStyle.state;
+      expect((a.pictureGap, a.titleSize, a.titleGap), (15.0, 20.0, 7.0));
+      expect((a.textSize, a.textWidth, a.buttonsGap), (14.0, 260.0, 14.0));
+      expect((a.buttonHeight, a.buttonPadding, a.buttonGap), (44.0, 40.0, 8.0));
+      final i = ios.galleryStyle.state;
+      expect((i.pictureGap, i.titleSize, i.titleGap), (12.0, 17.0, 12.0));
+      expect((i.textSize, i.buttonsGap), (15.0, 20.0));
+      expect((i.buttonHeight, i.buttonWidth, i.buttonGap), (52.0, 248.0, 13.0));
+      expect((i.cameraHeight, i.cameraTextSize), (44.0, 17.0));
+    });
+
+    test('a denied camera is a row on Android and a banner on iOS', () {
+      final row = android.galleryStyle.cameraDeniedRow!;
+      expect(
+        (row.height, row.side, row.bottom, row.padding),
+        (44.0, 10.0, 12.0, 28.0),
+      );
+      expect(ios.galleryStyle.cameraDeniedRow, isNull);
     });
   });
 

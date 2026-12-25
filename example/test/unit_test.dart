@@ -266,6 +266,8 @@ import 'feature/composer/controller/composer_session_seams_test.dart'
     as composer_session_seams_test;
 import 'feature/composer/controller/composer_session_test.dart'
     as composer_session_test;
+import 'feature/composer/controller/files_page_wiring_test.dart'
+    as files_page_wiring_test;
 import 'feature/composer/controller/panel_playback_hold_test.dart'
     as panel_playback_hold_test;
 import 'feature/composer/controller/panel_texture_warmer_test.dart'
@@ -274,6 +276,10 @@ import 'feature/composer/data/draft_store_stored_test.dart'
     as draft_store_stored_test;
 import 'feature/composer/data/http_open_graph_resolver_test.dart'
     as http_open_graph_resolver_test;
+import 'feature/composer/data/local_file_pictures_test.dart'
+    as local_file_pictures_test;
+import 'feature/composer/data/sent_document_history_test.dart'
+    as sent_document_history_test;
 import 'feature/composer/model/chat_drop_zones_test.dart'
     as chat_drop_zones_test;
 import 'feature/composer/widget/chat_box_album_test.dart'
@@ -1104,6 +1110,18 @@ void main() {
   group(
     'backend/supabase/backend_transport_observed_test.dart',
     backend_transport_observed_test.main,
+  );
+  group(
+    'feature/composer/data/local_file_pictures_test.dart',
+    local_file_pictures_test.main,
+  );
+  group(
+    'feature/composer/data/sent_document_history_test.dart',
+    sent_document_history_test.main,
+  );
+  group(
+    'feature/composer/controller/files_page_wiring_test.dart',
+    files_page_wiring_test.main,
   );
   group(
     'feature/chat/controller/chat_file_actions_test.dart',

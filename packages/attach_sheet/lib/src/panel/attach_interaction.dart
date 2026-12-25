@@ -36,6 +36,11 @@ sealed class AttachInteraction {
   const factory AttachInteraction.videoRefused(AttachVideoRefusal reason) =
       AttachInteraction$VideoRefused;
 
+  /// A folder on the Files page could not be listed any more (its storage was
+  /// taken away), or the system file picker did not open.
+  const factory AttachInteraction.filesUnavailable() =
+      AttachInteraction$FilesUnavailable;
+
   /// A photo or a video of the confirm box could not be opened in the editor.
   const factory AttachInteraction.editNotOpened() =
       AttachInteraction$EditNotOpened;
@@ -54,6 +59,21 @@ sealed class AttachInteraction {
   /// as it was, by [loss].
   const factory AttachInteraction.motionLost(MotionLoss loss) =
       AttachInteraction$MotionLost;
+}
+
+/// [AttachInteraction.filesUnavailable].
+final class AttachInteraction$FilesUnavailable extends AttachInteraction {
+  /// Files that could not be reached.
+  const AttachInteraction$FilesUnavailable() : super._();
+
+  @override
+  bool operator ==(Object other) => other is AttachInteraction$FilesUnavailable;
+
+  @override
+  int get hashCode => (AttachInteraction$FilesUnavailable).hashCode;
+
+  @override
+  String toString() => 'AttachInteraction.filesUnavailable()';
 }
 
 /// [AttachInteraction.motionLost].

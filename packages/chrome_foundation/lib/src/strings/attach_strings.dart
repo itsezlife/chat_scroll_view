@@ -1,5 +1,6 @@
 import 'package:chrome_foundation/src/strings/attach_box_strings.dart';
 import 'package:chrome_foundation/src/strings/attach_drop_strings.dart';
+import 'package:chrome_foundation/src/strings/attach_files_strings.dart';
 
 /// Strings of the attach sheet's own chrome: the questions asked before a
 /// selection is thrown away, and its stock page labels.
@@ -30,6 +31,7 @@ final class AttachStrings {
     required this.sendWhenOnline,
     required this.captionAbove,
     required this.captionBelow,
+    required this.showPreview,
     required this.openExternal,
     required this.sendAsFile,
     required this.sendAsFiles,
@@ -47,9 +49,12 @@ final class AttachStrings {
     required this.libraryNoAccess,
     required this.libraryAllowAccess,
     required this.libraryEmpty,
+    required this.libraryFailed,
+    required this.libraryRetry,
     required this.chooseFromGallery,
     required this.chooseFromFiles,
     required this.recentFiles,
+    required this.files,
     required this.sendPhoto,
     required this.sendVideo,
     required this.sendFile,
@@ -174,6 +179,9 @@ final class AttachStrings {
   /// The menu entry that moves the caption below the media.
   final String captionBelow;
 
+  /// The overflow entry that shows the selected items as they will arrive.
+  final String showPreview;
+
   /// The overflow entry that opens the system picker.
   final String openExternal;
 
@@ -213,7 +221,7 @@ final class AttachStrings {
   /// The spoken action that selects a cell.
   final String librarySelect;
 
-  /// The badge of a GIF cell.
+  /// The mark of a GIF in the confirm box.
   final String libraryGif;
 
   /// The Gallery page without access to the library.
@@ -225,6 +233,12 @@ final class AttachStrings {
   /// The Gallery page with an empty library.
   final String libraryEmpty;
 
+  /// A library whose albums could not be read.
+  final String libraryFailed;
+
+  /// The button that reads the library again.
+  final String libraryRetry;
+
   /// The Files page row that picks from the gallery as files.
   final String chooseFromGallery;
 
@@ -233,6 +247,9 @@ final class AttachStrings {
 
   /// The header of the Files page's recent files.
   final String recentFiles;
+
+  /// The file browser and its file rows.
+  final AttachFilesStrings files;
 
   /// The confirm box title for one photo.
   final String sendPhoto;

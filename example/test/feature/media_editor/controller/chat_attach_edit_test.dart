@@ -148,6 +148,7 @@ final class _App {
       'dev.mpx.device_signals',
       'dev.mpx.library',
       'dev.mpx.library/events',
+      'dev.mpx.library/files',
       'plugins.flutter.io/path_provider',
     ]) {
       final channel = MethodChannel(name);

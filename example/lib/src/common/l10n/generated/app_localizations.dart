@@ -5371,6 +5371,234 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Вернуть стандартный'**
   String get settingsWallpaperReset;
+
+  /// No description provided for @attachShowPreview.
+  ///
+  /// In ru, this message translates to:
+  /// **'Показать предпросмотр'**
+  String get attachShowPreview;
+
+  /// No description provided for @attachLibraryFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось загрузить фото и видео'**
+  String get attachLibraryFailed;
+
+  /// No description provided for @attachLibraryRetry.
+  ///
+  /// In ru, this message translates to:
+  /// **'Повторить'**
+  String get attachLibraryRetry;
+
+  /// No description provided for @attachFileUnreadable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось открыть файл'**
+  String get attachFileUnreadable;
+
+  /// No description provided for @attachFilesUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось открыть файлы'**
+  String get attachFilesUnavailable;
+
+  /// No description provided for @attachFilesTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выберите файл'**
+  String get attachFilesTitle;
+
+  /// No description provided for @attachFilesBack.
+  ///
+  /// In ru, this message translates to:
+  /// **'Назад'**
+  String get attachFilesBack;
+
+  /// No description provided for @attachFilesSearch.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поиск'**
+  String get attachFilesSearch;
+
+  /// No description provided for @attachFilesClearSearch.
+  ///
+  /// In ru, this message translates to:
+  /// **'Очистить'**
+  String get attachFilesClearSearch;
+
+  /// No description provided for @attachFilesCloseSearch.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закрыть поиск'**
+  String get attachFilesCloseSearch;
+
+  /// No description provided for @attachFilesSortByDate.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сортировать по дате'**
+  String get attachFilesSortByDate;
+
+  /// No description provided for @attachFilesSortByName.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сортировать по имени'**
+  String get attachFilesSortByName;
+
+  /// No description provided for @attachFilesStorageTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Внутренняя память'**
+  String get attachFilesStorageTitle;
+
+  /// No description provided for @attachFilesStorageText.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обзор файловой системы'**
+  String get attachFilesStorageText;
+
+  /// No description provided for @attachFilesRemovableTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Карта памяти'**
+  String get attachFilesRemovableTitle;
+
+  /// No description provided for @attachFilesRemovableText.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обзор внешнего накопителя'**
+  String get attachFilesRemovableText;
+
+  /// No description provided for @attachFilesAppFolderTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Папка приложения'**
+  String get attachFilesAppFolderTitle;
+
+  /// No description provided for @attachFilesAppFolderText.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обзор файлов приложения'**
+  String get attachFilesAppFolderText;
+
+  /// No description provided for @attachFilesGalleryTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Галерея'**
+  String get attachFilesGalleryTitle;
+
+  /// No description provided for @attachFilesGalleryText.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отправка изображений без сжатия'**
+  String get attachFilesGalleryText;
+
+  /// No description provided for @attachFilesFolder.
+  ///
+  /// In ru, this message translates to:
+  /// **'Папка'**
+  String get attachFilesFolder;
+
+  /// No description provided for @attachFilesPickedElsewhere.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбранные файлы'**
+  String get attachFilesPickedElsewhere;
+
+  /// No description provided for @attachFilesSent.
+  ///
+  /// In ru, this message translates to:
+  /// **'Недавно отправленные файлы'**
+  String get attachFilesSent;
+
+  /// No description provided for @attachFilesByName.
+  ///
+  /// In ru, this message translates to:
+  /// **'Файлы А–Я'**
+  String get attachFilesByName;
+
+  /// No description provided for @attachFilesLoading.
+  ///
+  /// In ru, this message translates to:
+  /// **'Загрузка файлов'**
+  String get attachFilesLoading;
+
+  /// No description provided for @attachFilesNoneTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет недавних файлов'**
+  String get attachFilesNoneTitle;
+
+  /// No description provided for @attachFilesNoneText.
+  ///
+  /// In ru, this message translates to:
+  /// **'Здесь появятся отправленные файлы.'**
+  String get attachFilesNoneText;
+
+  /// No description provided for @attachFilesEmptyFolderTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пустая папка'**
+  String get attachFilesEmptyFolderTitle;
+
+  /// No description provided for @attachFilesEmptyFolderText.
+  ///
+  /// In ru, this message translates to:
+  /// **'Здесь нет файлов.'**
+  String get attachFilesEmptyFolderText;
+
+  /// No description provided for @attachFilesNoResultsTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ничего не найдено'**
+  String get attachFilesNoResultsTitle;
+
+  /// No description provided for @attachFilesNoResultsText.
+  ///
+  /// In ru, this message translates to:
+  /// **'По запросу «{query}» ничего не найдено.'**
+  String attachFilesNoResultsText(String query);
+
+  /// No description provided for @attachFilesSearchFailedTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поиск не удался'**
+  String get attachFilesSearchFailedTitle;
+
+  /// No description provided for @attachFilesSearchFailedText.
+  ///
+  /// In ru, this message translates to:
+  /// **'Попробуйте ещё раз позже.'**
+  String get attachFilesSearchFailedText;
+
+  /// No description provided for @attachFilesNoAccessTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет доступа'**
+  String get attachFilesNoAccessTitle;
+
+  /// No description provided for @attachFilesAccessNeeded.
+  ///
+  /// In ru, this message translates to:
+  /// **'Разрешите доступ, чтобы видеть эти файлы.'**
+  String get attachFilesAccessNeeded;
+
+  /// No description provided for @attachFilesAccessDenied.
+  ///
+  /// In ru, this message translates to:
+  /// **'Доступ запрещён. Разрешите его в настройках системы.'**
+  String get attachFilesAccessDenied;
+
+  /// No description provided for @attachFilesAccessGone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Это хранилище больше недоступно.'**
+  String get attachFilesAccessGone;
+
+  /// No description provided for @attachFilesDate.
+  ///
+  /// In ru, this message translates to:
+  /// **'{day}.{month}.{year}'**
+  String attachFilesDate(String day, String month, String year);
 }
 
 class _AppLocalizationsDelegate

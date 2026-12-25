@@ -203,6 +203,7 @@ abstract final class ChromeStringsL10n {
       sendWhenOnline: l10n.attachSendWhenOnline,
       captionAbove: l10n.attachCaptionAbove,
       captionBelow: l10n.attachCaptionBelow,
+      showPreview: l10n.attachShowPreview,
       openExternal: l10n.attachOpenExternal,
       sendAsFile: l10n.attachSendAsFile,
       sendAsFiles: l10n.attachSendAsFiles,
@@ -220,9 +221,12 @@ abstract final class ChromeStringsL10n {
       libraryNoAccess: l10n.attachLibraryNoAccess,
       libraryAllowAccess: l10n.attachLibraryAllowAccess,
       libraryEmpty: l10n.attachLibraryEmpty,
+      libraryFailed: l10n.attachLibraryFailed,
+      libraryRetry: l10n.attachLibraryRetry,
       chooseFromGallery: l10n.attachChooseFromGallery,
       chooseFromFiles: l10n.attachChooseFromFiles,
       recentFiles: l10n.attachRecentFiles,
+      files: _filesOf(l10n),
       sendPhoto: l10n.attachSendPhoto,
       sendVideo: l10n.attachSendVideo,
       sendFile: l10n.attachSendFile,
@@ -562,6 +566,72 @@ abstract final class ChromeStringsL10n {
     ),
   );
 
+  // The Files page's own texts.
+  static AttachFilesStrings _filesOf(AppLocalizations l10n) =>
+      AttachFilesStrings(
+        title: l10n.attachFilesTitle,
+        back: l10n.attachFilesBack,
+        search: l10n.attachFilesSearch,
+        clearSearch: l10n.attachFilesClearSearch,
+        closeSearch: l10n.attachFilesCloseSearch,
+        sortByDate: l10n.attachFilesSortByDate,
+        sortByName: l10n.attachFilesSortByName,
+        storage: (
+          title: l10n.attachFilesStorageTitle,
+          text: l10n.attachFilesStorageText,
+        ),
+        removable: (
+          title: l10n.attachFilesRemovableTitle,
+          text: l10n.attachFilesRemovableText,
+        ),
+        appFolder: (
+          title: l10n.attachFilesAppFolderTitle,
+          text: l10n.attachFilesAppFolderText,
+        ),
+        gallery: (
+          title: l10n.attachFilesGalleryTitle,
+          text: l10n.attachFilesGalleryText,
+        ),
+        folder: l10n.attachFilesFolder,
+        pickedElsewhere: l10n.attachFilesPickedElsewhere,
+        sentFiles: l10n.attachFilesSent,
+        filesByName: l10n.attachFilesByName,
+        loading: l10n.attachFilesLoading,
+        noFiles: (
+          title: l10n.attachFilesNoneTitle,
+          text: l10n.attachFilesNoneText,
+        ),
+        emptyFolder: (
+          title: l10n.attachFilesEmptyFolderTitle,
+          text: l10n.attachFilesEmptyFolderText,
+        ),
+        noResultsTitle: l10n.attachFilesNoResultsTitle,
+        noResultsText: l10n.attachFilesNoResultsText,
+        searchFailedTitle: l10n.attachFilesSearchFailedTitle,
+        searchFailedText: l10n.attachFilesSearchFailedText,
+        noAccessTitle: l10n.attachFilesNoAccessTitle,
+        accessNeeded: l10n.attachFilesAccessNeeded,
+        accessDenied: l10n.attachFilesAccessDenied,
+        accessGone: l10n.attachFilesAccessGone,
+        byte: _byteUnit(l10n, 'b'),
+        kilobyte: _byteUnit(l10n, 'kb'),
+        megabyte: _byteUnit(l10n, 'mb'),
+        gigabyte: _byteUnit(l10n, 'gb'),
+        decimalMark: _decimalMark(l10n),
+        date: (local) => l10n.attachFilesDate(
+          _two(local.day),
+          _two(local.month),
+          '${local.year}',
+        ),
+      );
+
+  // The unit a size is written with, alone; [unit] is the ARB's discriminator.
+  static String _byteUnit(AppLocalizations l10n, String unit) =>
+      l10n.byteSize(unit, '').trim();
+
+  static String _decimalMark(AppLocalizations l10n) =>
+      NumberFormat.decimalPattern(l10n.localeName).symbols.DECIMAL_SEP;
+
   // A send action's words: alone in a direct chat, with the actor's name in
   // a group. [action] is the ARB's discriminator.
   static SendActionWords _acting(AppLocalizations l10n, String action) =>
@@ -589,9 +659,7 @@ abstract final class ChromeStringsL10n {
   // A byte count with the language's decimal separator: `512 B`, `1.2 KB`,
   // `1.25 GB`.
   static String _byteSize(AppLocalizations l10n, int bytes) {
-    final separator = NumberFormat.decimalPattern(
-      l10n.localeName,
-    ).symbols.DECIMAL_SEP;
+    final separator = _decimalMark(l10n);
     String fixed(double value, int digits) =>
         value.toStringAsFixed(digits).replaceAll('.', separator);
     return switch (bytes) {

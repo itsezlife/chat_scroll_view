@@ -195,21 +195,49 @@ extension type const ChromeIconId._(String value) {
   /// (a chat's in its list): a filled heart. A favourite is [favourite].
   static const ChromeIconId reaction = ChromeIconId('reaction');
 
+  /// A camera, such as a button that opens one.
+  static const ChromeIconId camera = ChromeIconId('camera');
+
   /// A video, or a file that holds one: a strip of film.
   static const ChromeIconId video = ChromeIconId('video');
 
-  /// Music, or a file that is played: a note.
-  static const ChromeIconId music = ChromeIconId('music');
+  /// Audio, or a file that is played: a note.
+  static const ChromeIconId audio = ChromeIconId('audio');
 
   /// A file with no picture of its own: a sheet with a folded corner.
   static const ChromeIconId file = ChromeIconId('file');
 
+  /// Hide under a spoiler, such as media before it is sent: sparkles.
+  static const ChromeIconId spoiler = ChromeIconId('spoiler');
+
+  /// On to what follows, such as a row that opens a further page: a
+  /// chevron pointing to the right. A right-to-left surface shows
+  /// [previous] in its place.
+  static const ChromeIconId next = ChromeIconId('next');
+
+  /// Back to what came before, such as a title that leaves a further page:
+  /// a chevron pointing to the left. A right-to-left surface shows [next]
+  /// in its place.
+  static const ChromeIconId previous = ChromeIconId('previous');
+
+  /// Look at something before acting on it, such as the selected items.
+  static const ChromeIconId preview = ChromeIconId('preview');
+
+  /// Open in another app.
+  static const ChromeIconId openExternal = ChromeIconId('openExternal');
+
+  /// Take a group apart, such as an album into messages of its own.
+  static const ChromeIconId ungroup = ChromeIconId('ungroup');
+
+  /// The higher quality of a picture or a video.
+  static const ChromeIconId highQuality = ChromeIconId('highQuality');
+
   /// What is gone some time after it is seen: a stopwatch.
   static const ChromeIconId timer = ChromeIconId('timer');
 
-  /// Hide under a spoiler, such as a picture before it is sent: an eye
-  /// crossed out.
-  static const ChromeIconId spoiler = ChromeIconId('spoiler');
+  /// Hide from sight, such as a picture of an album before it is sent: an eye
+  /// crossed out. The entry of a menu that covers media is [spoiler].
+  static const ChromeIconId hide = ChromeIconId('hide');
 
   /// Every id the stock registry paints.
   static const List<ChromeIconId> stockIds = [
@@ -273,11 +301,19 @@ extension type const ChromeIconId._(String value) {
     reorder,
     mention,
     reaction,
+    camera,
     video,
-    music,
+    audio,
     file,
-    timer,
     spoiler,
+    next,
+    previous,
+    preview,
+    openExternal,
+    ungroup,
+    highQuality,
+    timer,
+    hide,
   ];
 
   /// The stock ids painted as filled outlines rather than font glyphs:

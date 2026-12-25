@@ -281,13 +281,22 @@ final class AttachSendController {
         item,
   ];
 
-  /// The overflow menu's entries that show now, in the policy's order.
-  List<AttachOverflowItem> get overflow {
+  /// The overflow menu's entries that show now, in the policy's groups and
+  /// order; a group with none is left out.
+  List<List<AttachOverflowItem>> get overflow => [
+    for (final group in policy.panel.overflow)
+      if (_shownOf(group) case final shown when shown.isNotEmpty) shown,
+  ];
+
+  List<AttachOverflowItem> _shownOf(List<AttachOverflowItem> group) {
     final shown = visibility;
     final some = selection.isNotEmpty;
+    final AttachSelectionHeaderValue(:canOpenPreview, :previewing) =
+        header.value;
     return [
-      for (final item in policy.panel.overflow)
+      for (final item in group)
         if (switch (item) {
+          AttachOverflowItem.preview => canOpenPreview && !previewing,
           AttachOverflowItem.openExternal => !some,
           AttachOverflowItem.sendAsFiles => some && shown.sendAsFile,
           AttachOverflowItem.withoutGrouping => shown.withoutGrouping,
@@ -455,6 +464,8 @@ final class AttachSendController {
   /// Runs the overflow menu's [item].
   void runOverflow(AttachOverflowItem item) {
     switch (item) {
+      case AttachOverflowItem.preview:
+        header.togglePreview();
       case AttachOverflowItem.openExternal:
         host.openExternalPicker();
       case AttachOverflowItem.sendAsFiles:

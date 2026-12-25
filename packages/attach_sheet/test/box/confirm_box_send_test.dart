@@ -437,7 +437,13 @@ void main() {
         'kept', (tester) async {
       final rig = await ConfirmBoxRig.open(tester, files: [doc('report.pdf')]);
       final id = rig.box.selection.items.single.id;
-      expect(tester.widget<Text>(_key('confirm-box-size-$id')).data, '900 B');
+      expect(
+        find.descendant(
+          of: _key('confirm-box-file-$id'),
+          matching: find.text('900 B'),
+        ),
+        findsOneWidget,
+      );
 
       await tester.tap(_key('confirm-box-name-$id'));
       await tester.pumpAndSettle();
@@ -522,11 +528,11 @@ void main() {
       final id = rig.box.selection.items.single.id;
       final shown = tester.widget<Text>(
         find.descendant(
-          of: _key('confirm-box-name-$id'),
-          matching: find.byType(Text),
+          of: _key('confirm-box-file-$id'),
+          matching: find.textContaining('…'),
         ),
       );
-      expect(shown.data, allOf(contains('…'), endsWith('.pdf')));
+      expect(shown.data, endsWith('.pdf'));
     });
   });
 

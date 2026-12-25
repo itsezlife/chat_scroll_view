@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:attach_sheet/src/policy/attach_gallery_style.dart';
 import 'package:attach_sheet/src/policy/attach_panel_style.dart';
 import 'package:attach_sheet/src/policy/attach_selection_header_style.dart';
 import 'package:attach_sheet/src/policy/attach_tab_bar_style.dart';
@@ -7,11 +8,13 @@ import 'package:attach_sheet/src/policy/confirm_box_style.dart';
 import 'package:attach_sheet/src/policy/drop_targets_policy.dart';
 import 'package:attach_sheet/src/policy/drop_zone_policy.dart';
 import 'package:attach_sheet/src/policy/drop_zone_style.dart';
+import 'package:chat_composer/chat_composer.dart' show ComposerIslandStyle;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
-import 'package:mpx_ui/mpx_ui.dart' show LibraryGridPolicy;
+import 'package:mpx_ui/mpx_ui.dart'
+    show FileBrowserPolicy, FileBrowserStyle, LibraryGridPolicy;
 import 'package:viewport_scroll/viewport_scroll.dart' show FastScrollbarPolicy;
 
 /// How a sheet motion runs: on a spring (physical, no motion role times it)
@@ -214,6 +217,59 @@ final class AttachSheetReleaseInput {
   final double devicePixelRatio;
 }
 
+/// How a sheet at rest stands off the screen's edges, as a card over what it
+/// covers: drawn smaller about its middle, so that [sideGap] shows at either
+/// side and as much in proportion above and below it, and [topOffset] lower,
+/// its bottom corners rounded by [bottomRadius]. As the sheet rises to its
+/// top it grows to the screen's edges.
+@immutable
+final class AttachSheetFloat {
+  /// A float.
+  const AttachSheetFloat({
+    required this.sideGap,
+    required this.topOffset,
+    required this.bottomRadius,
+  });
+
+  /// The room at either side of the sheet at rest.
+  final double sideGap;
+
+  /// How far under its place the sheet's edge starts at rest.
+  final double topOffset;
+
+  /// The radius of the bottom corners at rest.
+  final double bottomRadius;
+
+  /// How the sheet is drawn at [top], between [expandedTop] and
+  /// [collapsedTop], on a screen [width] wide: its scale about its middle,
+  /// how far down its edge starts, and its bottom corners. Below its rest it
+  /// is as it is there.
+  ({double scale, double topOffset, double bottomRadius}) at({
+    required double top,
+    required double expandedTop,
+    required double collapsedTop,
+    required double width,
+  }) {
+    final way = collapsedTop - expandedTop;
+    final share = way <= 0 ? 0.0 : ((top - expandedTop) / way).clamp(0.0, 1.0);
+    return (
+      scale: width <= 0 ? 1 : 1 - share * 2 * sideGap / width,
+      topOffset: topOffset * share,
+      bottomRadius: bottomRadius * share,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is AttachSheetFloat &&
+      other.sideGap == sideGap &&
+      other.topOffset == topOffset &&
+      other.bottomRadius == bottomRadius;
+
+  @override
+  int get hashCode => Object.hash(sideGap, topOffset, bottomRadius);
+}
+
 /// The **attach sheet policy**: geometry, motion, gestures, thresholds and
 /// the discard rule of the attach sheet on one platform family. Plain
 /// values with no widgets and no platform reads.
@@ -272,27 +328,37 @@ abstract base class AttachSheetPolicy {
   /// with the safe [padding]. A page may move it (its top offset).
   double collapsedTop(Size size, EdgeInsets padding);
 
-  /// The sheet's top edge when expanded.
-  double expandedTop(EdgeInsets padding);
+  /// The sheet's top edge when expanded, for a screen of [size] with the safe
+  /// [padding].
+  double expandedTop(Size size, EdgeInsets padding);
 
-  /// How far below its edge an expanded sheet's content starts: the sheet
-  /// docks that much below [expandedTop], and over the last of its way up
-  /// its edge bleeds up to [expandedTop] while the content moves with the
-  /// finger. 0 for none.
-  double get topBleed => 0;
+  /// The height of the bar pinned at the sheet's top on a screen of [size],
+  /// under the status bar; 0 for none.
+  double pinnedBarHeight(Size size) => 0;
+
+  /// How far below its edge an expanded sheet's content starts on a screen
+  /// of [size]: the sheet docks that much below [expandedTop], and over the
+  /// last of its way up its edge bleeds up to [expandedTop] while the
+  /// content moves with the finger. 0 for none.
+  double topBleed(Size size) => 0;
 
   /// How far below the edge's highest (the expanded top less [topBleed])
-  /// the sheet's top turns the pinned bar on: crossing it either way, the
-  /// pinned bar and the edge's run up to the top ([headerFade]) play out
-  /// on their own, the content following the finger. Null for at the
-  /// expanded top.
-  double? get pinnedWithin => null;
+  /// the sheet's top turns the pinned bar on, on a screen of [size]:
+  /// crossing it either way, the pinned bar and the edge's run up to the top
+  /// ([headerFade]) play out on their own, the content following the finger.
+  /// Null for at the expanded top.
+  double? pinnedWithin(Size size) => null;
 
   /// The radius of the sheet's top corners at rest.
   double get cornerRadius;
 
   /// The top corners' radius on a screen of [size].
   double cornerRadiusFor(Size size) => cornerRadius;
+
+  /// How the sheet at rest stands off the screen's edges, on a screen of
+  /// [size] with the safe [padding]; null for a sheet from side to side.
+  /// It widens to the edges as it rises to its top.
+  AttachSheetFloat? floatFor(Size size, EdgeInsets padding) => null;
 
   /// Whether the corners square off as the pinned header fades in.
   bool get squaresCornersWhenPinned;
@@ -366,9 +432,9 @@ abstract base class AttachSheetPolicy {
   MotionSpec holdMotion(double distance);
 
   /// How far below the top a sheet left by a drag or a fling still snaps
-  /// to the top, measured from the edge drawn (a page header's growth
-  /// counted); null for no snap.
-  double? get pinSnapZone;
+  /// to the top on a screen of [size], measured from the edge drawn (a page
+  /// header's growth counted); null for no snap.
+  double? pinSnapZone(Size size);
 
   /// How a sheet [distance] below its top docks there, in a [viewport] of
   /// the page's height; the policy's expand motion unless a platform says.
@@ -428,6 +494,17 @@ abstract base class AttachSheetPolicy {
   /// The Gallery page's library grid: columns, cells, checks, swipe select,
   /// camera placement.
   LibraryGridPolicy get libraryGrid => LibraryGridPolicy.$Android;
+
+  /// What the Gallery page draws around its grid: the banners, the states in
+  /// its place, the camera cell's mark.
+  AttachGalleryStyle get galleryStyle => AttachGalleryStyle.$Android;
+
+  /// The Files page's browser: what a tap does, its search, its sort.
+  FileBrowserPolicy get fileBrowser => FileBrowserPolicy.$Android;
+
+  /// How the Files page's browser looks: its measures, its type, the form of
+  /// its motion.
+  FileBrowserStyle get fileBrowserStyle => FileBrowserStyle.$Android;
 
   // --- Selection header ---
 
@@ -512,34 +589,47 @@ base class AttachSheetPolicy$Android extends AttachSheetPolicy {
   /// The downward fling, in physical pixels per second, that dismisses.
   static const double dismissFlingVelocity = 3500;
 
+  /// The shortest side from which a screen is a tablet's.
+  static const double tabletSide = 600;
+
+  /// The action bar: 58 on a tablet, 48 on a phone in landscape, else 56.
+  @override
+  double pinnedBarHeight(Size size) => switch (size) {
+    _ when size.shortestSide >= tabletSide => 58,
+    _ when size.width > size.height => 48,
+    _ => 56,
+  };
+
   /// The resting top: under the status bar, the grid's top padding (2/5
   /// of the window's whole height in portrait, 1/3.5 in landscape) plus
-  /// the header line (56) less 52, which puts the first row there; the
-  /// sheet's edge stands 24 above it (11, and the 13 of its band).
+  /// the action bar ([pinnedBarHeight]) less 52, which puts the first row
+  /// there; the sheet's edge stands 24 above it (11, and the 13 of its band).
   @override
   double collapsedTop(Size size, EdgeInsets padding) {
     final share = size.width > size.height
         ? size.height / 3.5
         : size.height * 2 / 5;
-    return padding.top + share + 56 - 52 - 11 - 13;
+    return padding.top + share + pinnedBarHeight(size) - 52 - 11 - 13;
   }
 
   @override
-  double expandedTop(EdgeInsets padding) => padding.top;
+  double expandedTop(Size size, EdgeInsets padding) => padding.top;
 
-  /// Docked, the first row stands 7 below the pinned bar (56): the list's
-  /// top scroll offset. Rows stand 24 under the sheet's top (its band), so
-  /// the sheet docks 39 under the status bar and its edge bleeds up to it.
+  /// Docked, the first row stands 7 below the pinned bar: the list's top
+  /// scroll offset. Rows stand 24 under the sheet's top (its band), so the
+  /// sheet docks 39 under the status bar in portrait and its edge bleeds up
+  /// to it.
   @override
-  double get topBleed => 56 + 7 - 24;
+  double topBleed(Size size) => pinnedBarHeight(size) + 7 - 24;
 
   /// The action bar shows once the list's first row is within 12 and the
-  /// bar's 56 of the top: the sheet's top 24 above it, so within 44.
+  /// bar's height of the top: the sheet's top 24 above it, so within 44 in
+  /// portrait.
   @override
-  double? get pinnedWithin => 12 + 56 - 24;
+  double? pinnedWithin(Size size) => 12 + pinnedBarHeight(size) - 24;
 
   @override
-  double get cornerRadius => 12;
+  double get cornerRadius => 24;
 
   @override
   bool get squaresCornersWhenPinned => true;
@@ -594,13 +684,11 @@ base class AttachSheetPolicy$Android extends AttachSheetPolicy {
   MotionSpec get dimOut =>
       const MotionSpec(Duration(milliseconds: 250), Cubic(0, 0, 0.58, 1));
 
-  /// The action bar's fade at the top: 180 ms for the whole way, on the
-  /// platform's ease in and out.
+  /// The action bar's fade at the top: 380 ms easing out on a quintic,
+  /// however much of the way is left.
   @override
-  MotionSpec? get headerFade => const MotionSpec(
-    Duration(milliseconds: 180),
-    AttachSelectionHeaderStyle.accelerateDecelerate,
-  );
+  MotionSpec? get headerFade =>
+      const MotionSpec(Duration(milliseconds: 380), Cubic(0.23, 1, 0.32, 1));
 
   @override
   AttachSelectionHeaderStyle get selectionHeader =>
@@ -647,7 +735,7 @@ base class AttachSheetPolicy$Android extends AttachSheetPolicy {
   /// The action bar's height: a sheet whose edge is left closer than it to
   /// the top, once its drag and fling are over, docks at the top.
   @override
-  double? get pinSnapZone => 56;
+  double? pinSnapZone(Size size) => pinnedBarHeight(size);
 
   /// The list's smooth scroll: 300 ms and 300 more for the share of the
   /// viewport it moves (at most 2000), easing out on a quintic.
@@ -787,14 +875,26 @@ base class AttachSheetPolicy$Android extends AttachSheetPolicy {
       AttachSendMenuItem.captionAbove,
     ],
     overflow: [
-      AttachOverflowItem.openExternal,
-      AttachOverflowItem.sendAsFiles,
-      AttachOverflowItem.withoutGrouping,
-      AttachOverflowItem.spoiler,
-      AttachOverflowItem.quality,
-      AttachOverflowItem.captionAbove,
+      [AttachOverflowItem.preview],
+      [
+        AttachOverflowItem.openExternal,
+        AttachOverflowItem.sendAsFiles,
+        AttachOverflowItem.withoutGrouping,
+      ],
+      [
+        AttachOverflowItem.spoiler,
+        AttachOverflowItem.quality,
+        AttachOverflowItem.captionAbove,
+      ],
     ],
-    sendButtonSize: 56,
+    send: AttachSendButtonStyle(
+      size: Size(52, 38),
+      iconSize: 24,
+      // On its top-start corner.
+      countAt: Offset(2, 8.34),
+      inset: 3,
+    ),
+    caption: ComposerIslandStyle(maxLines: 4),
   );
 }
 
@@ -814,17 +914,33 @@ base class AttachSheetPolicy$IOS extends AttachSheetPolicy {
     damping: 124,
   );
 
-  /// `floor(max(w, h) * 0.2488)`, 0.15 on a screen 320 wide or narrower,
-  /// and none in landscape.
+  /// `floor(max(w, h) * 0.2488)` below the expanded top, 0.15 on a screen 320
+  /// wide or narrower; the screen's top in landscape.
   @override
   double collapsedTop(Size size, EdgeInsets padding) {
     if (size.width > size.height) return 0;
     final share = size.width <= 320 ? 0.15 : 0.2488;
-    return (math.max(size.width, size.height) * share).floorToDouble();
+    return expandedTop(size, padding) +
+        (math.max(size.width, size.height) * share).floorToDouble();
   }
 
+  /// 10 below the status bar; the screen's top in landscape.
   @override
-  double expandedTop(EdgeInsets padding) => padding.top;
+  double expandedTop(Size size, EdgeInsets padding) =>
+      size.width > size.height ? 0 : padding.top + 10;
+
+  /// 5 from each side at rest and 2 lower, its bottom corners 2 less than the
+  /// screen's: those are taken as 47 on a screen with a home indicator, and
+  /// as 24, the least, without one. None in landscape.
+  @override
+  AttachSheetFloat? floatFor(Size size, EdgeInsets padding) =>
+      size.width > size.height
+      ? null
+      : AttachSheetFloat(
+          sideGap: 5,
+          topOffset: 2,
+          bottomRadius: (padding.bottom > 0 ? 47 : 24) - 2,
+        );
 
   @override
   double get cornerRadius => 38;
@@ -846,13 +962,13 @@ base class AttachSheetPolicy$IOS extends AttachSheetPolicy {
   @override
   double get dimOpacity => 0.25;
 
-  /// 390 x min(670, available), centred on the button's middle and above
+  /// 390 x min(620, available), centred on the button's middle and above
   /// it, kept 28 from the sides and 54 above the bottom inset.
   @override
   Rect? cardFor(Size size, EdgeInsets padding, {required Rect anchor}) {
     if (size.shortestSide < regularWidth) return null;
     const width = 390.0;
-    final height = math.min(670, size.height - padding.vertical).toDouble();
+    final height = math.min(620, size.height - padding.vertical).toDouble();
     final x = math.max(
       28,
       math.min(size.width - width - 28, anchor.center.dx - width / 2 - 2),
@@ -908,6 +1024,10 @@ base class AttachSheetPolicy$IOS extends AttachSheetPolicy {
   @override
   MotionSpec? get headerFade => null;
 
+  @override
+  AttachSelectionHeaderStyle get selectionHeader =>
+      AttachSelectionHeaderStyle.ios;
+
   /// A spring of 0.5 s.
   @override
   AttachSheetMotion get expandMotion =>
@@ -960,7 +1080,7 @@ base class AttachSheetPolicy$IOS extends AttachSheetPolicy {
       const MotionSpec(Duration(milliseconds: 300), Curves.easeInOut);
 
   @override
-  double? get pinSnapZone => null;
+  double? pinSnapZone(Size size) => null;
 
   @override
   bool get panDisabledWithKeyboard => true;
@@ -978,30 +1098,34 @@ base class AttachSheetPolicy$IOS extends AttachSheetPolicy {
   @override
   bool get expandsOnCaptionFocus => true;
 
-  /// A capsule 62 tall, 22 from the sides and 8 above the bottom inset,
-  /// its tabs a 24 icon over a 12 label, the shown one in the accent under
-  /// the lens and the others muted; it fades over 0.1 s and shrinks to 0.85
-  /// while something is selected, and fades back over 0.25 s.
+  /// A capsule 62 tall, 20 from the sides and 8 above the bottom inset, its
+  /// tabs a 30 icon 9 from the top over a medium 10 label, the shown one in
+  /// the accent under the lens and the others muted; while something is
+  /// selected it fades over 0.1 s, and over 0.25 s shrinks to 0.85 and moves
+  /// 27 toward the start; it comes back over 0.25 s.
   @override
   AttachTabBarStyle get tabBar => const AttachTabBarStyle(
     height: 62,
     radius: 31,
     innerPadding: 0,
-    sidePadding: 22,
+    sidePadding: 20,
     colors: _iosTabColors,
     tab: AttachTabStyle(
-      iconTop: 11,
-      labelTop: 37,
-      labelSize: 12,
-      labelWeight: FontWeight.normal,
-      selectedLabelWeight: FontWeight.normal,
+      iconSize: 30,
+      iconTop: 9,
+      labelTop: 39.5,
+      labelSize: 10,
+      labelWeight: FontWeight.w500,
+      selectedLabelWeight: FontWeight.w500,
       labelPadding: 0,
       indicator: null,
       ripple: null,
     ),
     hideMotion: MotionSpec(Duration(milliseconds: 100), Curves.linear),
     showMotion: MotionSpec(Duration(milliseconds: 250), Curves.easeInOut),
+    moveMotion: MotionSpec(Duration(milliseconds: 250), Curves.easeInOut),
     hideScale: 0.85,
+    hideShift: 27,
     permissionBadges: false,
     lens: AttachTabLens(
       inset: 3,
@@ -1010,13 +1134,12 @@ base class AttachSheetPolicy$IOS extends AttachSheetPolicy {
     ),
   );
 
-  /// The bar is 160 wide for two tabs, 240 for three, 300 for four, else the
-  /// screen less 22 a side; the tabs share it evenly.
+  /// The bar is 240 wide for three tabs, 300 for four, and for any other
+  /// number the screen less 20 a side; the tabs share it evenly.
   @override
   List<double> tabWidths(List<double> labelWidths, double available) {
     final n = labelWidths.length;
     final bar = switch (n) {
-      2 => 160.0,
       3 => 240.0,
       4 => 300.0,
       _ => available,
@@ -1036,6 +1159,15 @@ base class AttachSheetPolicy$IOS extends AttachSheetPolicy {
 
   @override
   LibraryGridPolicy get libraryGrid => LibraryGridPolicy.$IOS;
+
+  @override
+  AttachGalleryStyle get galleryStyle => AttachGalleryStyle.$IOS;
+
+  @override
+  FileBrowserPolicy get fileBrowser => FileBrowserPolicy.$IOS;
+
+  @override
+  FileBrowserStyle get fileBrowserStyle => FileBrowserStyle.$IOS;
 
   /// The grid stays: the chat's denied kinds are not selectable in it.
   @override
@@ -1058,8 +1190,8 @@ base class AttachSheetPolicy$IOS extends AttachSheetPolicy {
   int get libraryFastScrollMinCount => 0;
 
   /// The counter under 5 left, the error haptic on a refused send; the
-  /// panel rises 44 and fades in over 0.25 s; the count bumps to 1.2 (up) or
-  /// 0.8 (down) over 0.1 s and back over 0.1 s. The send menu: without
+  /// caption fades in over 0.25 s in the tab bar's place as the send button
+  /// grows from nothing. The send menu: without
   /// sound, schedule, when online, caption above; the header menu: send as
   /// files, in HD, without grouping, caption up or down, spoiler.
   @override
@@ -1067,8 +1199,8 @@ base class AttachSheetPolicy$IOS extends AttachSheetPolicy {
     counterRemaining: 4,
     overLimitHaptic: AttachHaptic.error,
     reveal: MotionSpec(Duration(milliseconds: 250), Curves.easeInOut),
-    revealRise: 44,
-    sendButtonFromScale: 1,
+    revealRise: 0,
+    sendButtonFromScale: 0.01,
     countBounce: AttachCountBounce(
       up: 1.2,
       down: 0.8,
@@ -1082,13 +1214,37 @@ base class AttachSheetPolicy$IOS extends AttachSheetPolicy {
       AttachSendMenuItem.captionAbove,
     ],
     overflow: [
-      AttachOverflowItem.sendAsFiles,
-      AttachOverflowItem.highQuality,
-      AttachOverflowItem.withoutGrouping,
-      AttachOverflowItem.captionAbove,
-      AttachOverflowItem.spoiler,
+      [
+        AttachOverflowItem.sendAsFiles,
+        AttachOverflowItem.highQuality,
+        AttachOverflowItem.withoutGrouping,
+      ],
+      [AttachOverflowItem.captionAbove, AttachOverflowItem.spoiler],
     ],
-    sendButtonSize: 34,
+    // The header counts the selection.
+    send: AttachSendButtonStyle(
+      size: Size(40, 34),
+      iconSize: 20,
+      countAt: null,
+      inset: 3,
+      press: ChromeInkBounce(
+        factor: 0.75,
+        pressDuration: Duration(milliseconds: 400),
+        pressCurve: Curves.easeOut,
+        releaseDuration: Duration(milliseconds: 250),
+        releaseCurve: Curves.easeInOut,
+      ),
+    ),
+    caption: ComposerIslandStyle(
+      height: 40,
+      radius: 20,
+      sideGap: 16,
+      fontSize: 17,
+      topPad: 9,
+      bottomPad: 9.75,
+      maxLines: 12,
+    ),
+    captionStartInset: 13,
   );
 }
 
@@ -1122,7 +1278,11 @@ base class AttachSheetPolicy$Desktop extends AttachSheetPolicy$Android {
       AttachSendMenuItem.captionAbove,
     ],
     overflow: [],
-    sendButtonSize: 40,
+    send: AttachSendButtonStyle(
+      size: Size.square(40),
+      iconSize: 20,
+      countAt: Offset(0, 11),
+    ),
   );
 
   /// [ConfirmBoxStyle.$Desktop].
@@ -1181,7 +1341,11 @@ base class AttachSheetPolicy$Web extends AttachSheetPolicy$Android {
       AttachSendMenuItem.whenOnline,
     ],
     overflow: [],
-    sendButtonSize: 40,
+    send: AttachSendButtonStyle(
+      size: Size.square(40),
+      iconSize: 20,
+      countAt: Offset(0, 11),
+    ),
   );
 
   /// [ConfirmBoxStyle.$Web].

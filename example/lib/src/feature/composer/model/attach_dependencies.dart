@@ -1,3 +1,5 @@
+import 'package:chat_scroll_view_example/src/feature/composer/data/local_file_pictures.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/sent_document_history.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/model/editor_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart'
     show DeviceLibrary;
@@ -23,6 +25,8 @@ final class AttachDependencies {
     required this.recents,
     required this.keyboardHeights,
     required this.editor,
+    required this.filePictures,
+    required this.openSentHistory,
   });
 
   /// The device's photo library and its players.
@@ -52,4 +56,15 @@ final class AttachDependencies {
   /// What the media editor over the sheet or the box takes: the drafts of the
   /// picks among it.
   final EditorDependencies editor;
+
+  /// The pictures of the device's image files, for the Files page's rows.
+  final LocalFilePictures filePictures;
+
+  /// Makes the list of the files the user sent over all chats, for one open of
+  /// the sheet, a month named by [monthOf]. Its messages are read when it is
+  /// asked, none as it is made.
+  final SentDocumentHistory Function({
+    required String Function(DateTime local) monthOf,
+  })
+  openSentHistory;
 }

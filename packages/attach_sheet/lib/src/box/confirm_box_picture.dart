@@ -250,7 +250,7 @@ final class ConfirmBoxKindIcon extends AssetPaintable {
   static ChromeIconId iconOf(AttachKind kind) => switch (kind) {
     AttachKind.photo => ChromeIconId.image,
     AttachKind.video || AttachKind.animation => ChromeIconId.video,
-    AttachKind.audio => ChromeIconId.music,
+    AttachKind.audio => ChromeIconId.audio,
     AttachKind.file => ChromeIconId.file,
   };
 

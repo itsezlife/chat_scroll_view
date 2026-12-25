@@ -2,7 +2,8 @@ import 'package:chat_scroll_view_example/src/feature/outbox/data/local_content_s
 import 'package:content_assets/content_assets.dart' show MediaKeyContent;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show AssetBundle, PlatformException;
+import 'package:flutter/services.dart'
+    show AssetBundle, MethodChannel, MissingPluginException, PlatformException;
 import 'package:mpx_core/mpx_core.dart'
     show
         AssetTransfer,
@@ -33,6 +34,11 @@ enum ChatSaveOp implements DiagnosticOp {
   /// `destination`, with the save job as `jobId`; at warning, with the
   /// error's `errorType` and no job, when the demo item could not be read.
   debugSave,
+
+  /// The platform did not say where saves to Downloads land (warning, with
+  /// the failure's `errorType` and, for a platform error, its `errorCode`):
+  /// that folder is not offered as a place to pick files from.
+  folderUnknown,
 
   /// A menu or the selection bar offers a save entry (debug): the items'
   /// `kind` (`mixed` for several kinds), the `platform`, the entry's
@@ -96,6 +102,45 @@ abstract final class ChatSaveWiring {
   static const SaveDestination downloads = SaveDestination.downloads(
     subfolder: subfolder,
   );
+
+  static const MethodChannel _paths = MethodChannel(
+    'chat_scroll_view_example/paths',
+  );
+
+  /// Where the example's saves to Downloads land on Android, whether or not
+  /// anything was saved yet; null elsewhere, and when the platform does not
+  /// say, which is reported ([ChatSaveOp.folderUnknown]).
+  static Future<String?> savesFolder() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
+    try {
+      return switch (await _paths.invokeMethod<String>('downloadsDir')) {
+        final downloads? => '$downloads/$subfolder',
+        null => null,
+      };
+    } on MissingPluginException catch (error, stackTrace) {
+      _folderUnknown(error, stackTrace);
+    } on PlatformException catch (error, stackTrace) {
+      _folderUnknown(error, stackTrace);
+    }
+    return null;
+  }
+
+  static void _folderUnknown(Object error, StackTrace stackTrace) =>
+      ChatDiagnostics.current.emit(
+        ChatEventLevel.warning,
+        ChatEventCategory.save,
+        ChatSaveOp.folderUnknown,
+        stackTrace: stackTrace,
+        fields: () => _failureFields(error),
+      );
+
+  // The error's type and code: a platform error's message is native text that
+  // can hold a path.
+  static Map<String, Object> _failureFields(Object error) => {
+    'errorType': ChatEvent.clip(error.runtimeType.toString()),
+    if (error case PlatformException(:final code))
+      'errorCode': ChatEvent.clip(code),
+  };
 
   /// The platform's saver, downloading what is not local through
   /// [transfers] first.
@@ -163,12 +208,7 @@ abstract final class ChatSaveWiring {
         'transfers': transfers,
         'subfolder': subfolder.isNotEmpty,
         'define': define,
-        // The error's type and code: a platform error's message is native
-        // text that can hold a path.
-        if (failure != null)
-          'errorType': ChatEvent.clip(failure.runtimeType.toString()),
-        if (failure case PlatformException(:final code))
-          'errorCode': ChatEvent.clip(code),
+        if (failure case final failure?) ..._failureFields(failure),
       },
     );
   }

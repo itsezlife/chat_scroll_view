@@ -108,7 +108,7 @@ from `packages/` has not landed yet. `scripts/check` enforces the rules.
 
 | Branch                                                                                   | Doc                                                                   |
 | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Glossaries                                                                               | [Content and Assets](docs/content/CONTEXT.md), [Chat Chrome](docs/chrome/CONTEXT.md), [Panel Catalog](docs/panel-catalog/CONTEXT.md) |
+| Glossaries                                                                               | [Content and Assets](docs/content/CONTEXT.md), [Chat Chrome](docs/chrome/CONTEXT.md), [Panel Catalog](docs/panel-catalog/CONTEXT.md), [Attach](docs/attach/CONTEXT.md) |
 | Content identity, collections                                                            | [ADR 021](docs/adr/021-content-identity-and-collections.md)           |
 | Asset cache, media pipeline, glyph atlas (cache and pipeline now in mpx)                 | [ADR 022](docs/adr/022-asset-cache-and-media-pipeline.md), mpx ADRs 0002 / 0003 |
 | Data seams, catalog shipping, persistence                                                | [ADR 023](docs/adr/023-data-layering-and-persistence.md)              |
@@ -129,6 +129,7 @@ from `packages/` has not landed yet. `scripts/check` enforces the rules.
 | Chrome menu family: one core, glass and classic looks, per-platform motion (supersedes ADR 052) | [ADR 054](docs/adr/054-chrome-menu-family.md)                         |
 | Chat list engine: data source, typed-listener controller, row rules in the root package; `MessagePreview`; skin in `chat_ui` | [ADR 055](docs/adr/055-chat-list-engine.md)                         |
 | Chat list next: swipe actions, archive (row, page, pull), folders as chat filters (`ChatListScope`), counter roll, reaction badge | [ADR 059](docs/adr/059-chat-list-next.md)                         |
+| Media picker: attach sheet and pages, confirm box, attach selection, send plan; the Files page hosting the media set's file browser | [ADR 046](docs/adr/046-media-picker.md), [ADR 062](docs/adr/062-file-browser-on-the-files-page.md) |
 | Peek: one press-and-hold preview core (policy table, session, card frame, embeddable menu); content preview and chat preview on it | [ADR 056](docs/adr/056-peek.md)                                       |
 | Presence: send actions, user status, own heartbeat, per-platform presets, privacy buckets, group online | [ADR 057](docs/adr/057-presence.md)                                   |
 | Message notifications: notice board projection, sink and push seams, per-platform presets, sealed push wire, settings split, in-app banner | [ADR 058](docs/adr/058-message-notifications.md)                      |

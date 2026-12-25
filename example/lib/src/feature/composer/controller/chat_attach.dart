@@ -7,6 +7,7 @@ import 'package:bulletins/bulletins.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatPreImeBackClaim;
+import 'package:chat_scroll_view_example/src/common/l10n/chrome_strings_l10n.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/common/platform/cache_directory.dart';
@@ -29,6 +30,7 @@ import 'package:content_model/content_model.dart'
     show PastedMedia, RichClipboard, RichText;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide RichText;
+import 'package:l/l.dart';
 import 'package:message_media/message_media.dart' show MessageMediaPolicy;
 import 'package:mpx_capture/mpx_capture.dart';
 import 'package:mpx_core/mpx_core.dart'
@@ -505,6 +507,11 @@ final class ChatAttach extends AttachSheetHost {
 
   late final Future<FileIntake> _$intake = PlatformIntake.fileIntake();
   late final Future<String> _$work = workDirectory();
+  // Where the chat's saves are, a root of the Files page while it exists.
+  late final Future<String?> _$saves = ChatSaveWiring.savesFolder();
+  // Opened with the first sheet. A platform without a source picks through
+  // the confirm box, so its sheet has no roots to offer.
+  FileSource? _$source;
   // The app's one: the pipeline draws the box's pictures from it.
   IntakeItems get _$items => dependencies.library.picked;
   ConfirmBoxController? _$box;
@@ -580,9 +587,10 @@ final class ChatAttach extends AttachSheetHost {
     BuildContext context, {
     AttachReplacement? replacing,
   }) async {
-    final (intake, directory, open) = await (
+    final (intake, directory, saves, open) = await (
       _$intake,
       _$work,
+      _$saves,
       _begin(surfaces.editor.skin(context), replacing: replacing),
     ).wait;
     if (!context.mounted) {
@@ -590,6 +598,13 @@ final class ChatAttach extends AttachSheetHost {
       unawaited(open.editor?.dispose());
       return;
     }
+    final source = _$source ??=
+        PlatformFileSource.create(appFolder: saves) ??
+        CombinedFileSource(const []);
+    final pictures = dependencies.filePictures;
+    final sent = dependencies.openSentHistory(
+      monthOf: ChromeStringsL10n.of(l10n()).attach.libraryMonth,
+    );
     final library = dependencies.library.library;
     // Back goes to the topmost surface: the sheet's claim stacks over the
     // panel's and is taken before the keyboard sees it, so it does what the
@@ -634,6 +649,7 @@ final class ChatAttach extends AttachSheetHost {
               icon: const Icon(Icons.photo_library_outlined),
               players: dependencies.library.players,
               viewerTitle: chatTitle,
+              statePicture: surfaces.galleryPicture,
               camera: GalleryCamera(
                 sessions: const PlatformCameraSessions(),
                 outputDirectory: directory,
@@ -651,9 +667,25 @@ final class ChatAttach extends AttachSheetHost {
             ),
           if (library == null || (replacing?.offersFiles ?? true))
             FilesPage.create(
+              source: source,
               intake: intake,
               library: library,
               items: _$items,
+              // The device's own first, where it has a source for them; what
+              // the user sent stands in where that has none.
+              recents: [
+                ?PlatformRecentFiles.create(folders: [?saves]),
+                sent,
+              ],
+              search: sent,
+              // A sent one as it was sent, any other image from its file.
+              thumbnailOf: (file) => sent.pictureOf(file) ?? pictures.of(file),
+              noticePicture: surfaces.filesNoticePicture,
+              galleryPicture: surfaces.galleryPicture,
+              onOpenSettings: switch (library) {
+                final library? => () => unawaited(library.openSettings()),
+                null => null,
+              },
               label: l10n().attachFilesTab,
               icon: const Icon(Icons.insert_drive_file_outlined),
             ),
@@ -1048,10 +1080,13 @@ final class ChatAttach extends AttachSheetHost {
         },
       AttachInteraction$Refused(reason: AttachRefusal.emptyFile) =>
         l10n.attachEmptyFile,
+      AttachInteraction$Refused(reason: AttachRefusal.unreadable) =>
+        l10n.attachFileUnreadable,
       AttachInteraction$VideoRefused(reason: AttachVideoRefusal.notAllowed) =>
         l10n.attachCaptureVideoNotAllowed,
       AttachInteraction$VideoRefused(reason: AttachVideoRefusal.microphone) =>
         l10n.attachCaptureMicrophoneDenied,
+      AttachInteraction$FilesUnavailable() => l10n.attachFilesUnavailable,
       AttachInteraction$OneSendRefused() => l10n.attachSlowModeAlbum,
       AttachInteraction$EditNotOpened() => l10n.attachEditNotOpened,
       AttachInteraction$EditNotFinished() => l10n.attachEditNotFinished,
@@ -1099,7 +1134,22 @@ final class ChatAttach extends AttachSheetHost {
   }
 
   /// Releases what the host made.
-  void dispose() => boxOpen.dispose();
+  void dispose() {
+    boxOpen.dispose();
+    if (_$source case final source?) unawaited(_release(source));
+  }
+
+  static Future<void> _release(FileSource source) async {
+    try {
+      await source.dispose();
+    } on Object catch (error, stackTrace) {
+      // A platform error's text can hold a path: its type is enough.
+      l.w(
+        'Attach: the file source was not released: ${error.runtimeType}',
+        stackTrace,
+      );
+    }
+  }
 }
 
 /// One open of the picker: what it picks into, and what keeps and edits it.

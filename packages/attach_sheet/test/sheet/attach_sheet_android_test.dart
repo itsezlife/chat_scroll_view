@@ -19,7 +19,7 @@ void main() {
   const pinned = 24.0;
   // Docked, the sheet's top stands the bleed under the edge drawn at the
   // status bar: its first row 7 under the pinned bar.
-  final docked = pinned + policy.topBleed;
+  final docked = pinned + policy.topBleed(const Size(400, 800));
 
   group('open', () {
     testWidgets('springs up from the bottom edge to its rest', (tester) async {
@@ -91,10 +91,8 @@ void main() {
       expect(rig.scrolled, closeTo(150, 1));
     });
 
-    testWidgets('the pinned bar fades in over 180 ms once pinned, on the '
-        "platform's ease in and out, and out over the share left", (
-      tester,
-    ) async {
+    testWidgets('the pinned bar fades in over 380 ms once pinned, '
+        'easing out on a quintic', (tester) async {
       final rig = await SheetRig.open(
         tester,
         policy: policy,
@@ -110,12 +108,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 90));
       expect(
         header().opacity,
-        closeTo(
-          AttachSelectionHeaderStyle.accelerateDecelerate.transform(0.5),
-          0.02,
-        ),
+        closeTo(const Cubic(0.23, 1, 0.32, 1).transform(90 / 380), 0.02),
       );
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 300));
       expect(header().opacity, 1);
       final sheet = AttachSheetController.of(
         tester.element(find.byKey(const ValueKey('attach-sheet-header'))),
@@ -124,7 +119,7 @@ void main() {
     });
 
     testWidgets('crossing 44 under the status bar mid-drag, the edge runs up '
-        'to it and the pinned bar comes, on their own 180 ms, while the rows '
+        'to it and the pinned bar comes, on their own time, while the rows '
         'stay on the finger; crossing back, both go back the same way', (
       tester,
     ) async {
@@ -149,13 +144,13 @@ void main() {
       await gesture.moveBy(const Offset(0, -10));
       await tester.pump();
       final rowAt = row();
-      await tester.pump(const Duration(milliseconds: 90));
+      await tester.pump(const Duration(milliseconds: 40));
       expect(row(), rowAt, reason: 'the rows stay with the finger');
-      expect(sheet.pinned.value, inExclusiveRange(0.3, 0.7));
+      expect(sheet.pinned.value, inExclusiveRange(0.1, 0.9));
       final half = sheet.pinned.value;
       final content = sheet.top.value;
       expect(rig.top, closeTo(content - (docked - pinned) * half, 1));
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 350));
       expect(sheet.pinned.value, 1);
       // The edge the bleed above the content: at the status bar once docked.
       expect(rig.top, closeTo(sheet.top.value - (docked - pinned), 0.5));
@@ -163,9 +158,9 @@ void main() {
       // Back down across it: the edge runs back on its own time.
       await gesture.moveBy(const Offset(0, 20));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 90));
-      expect(sheet.pinned.value, inExclusiveRange(0.3, 0.7));
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(sheet.pinned.value, inExclusiveRange(0.1, 0.9));
+      await tester.pump(const Duration(milliseconds: 350));
       expect(sheet.pinned.value, 0);
       expect(rig.top, closeTo(sheet.top.value, 0.5));
       await gesture.up();
@@ -195,7 +190,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(sheet.top.value, closeTo(docked, 0.5));
       expect(rig.top, pinned, reason: 'its edge at the status bar');
-      expect(policy.pinSnapZone, 56);
+      expect(policy.pinSnapZone(const Size(400, 800)), 56);
     });
 
     testWidgets('pulled down from the top a little (its edge still within '
@@ -557,6 +552,41 @@ void main() {
           .first,
     );
     expect(clip.borderRadius, BorderRadius.zero);
+  });
+
+  testWidgets('while the band grows it and the sheet are one round shape: no '
+      'corner of the sheet shows under the band', (tester) async {
+    final rig = await SheetRig.open(tester, policy: policy);
+    final band = find.byKey(const ValueKey('attach-sheet-band'));
+    final sheet = find.byKey(const ValueKey('attach-sheet'));
+    RRect clipOf(Finder of) {
+      final clip = find.descendant(of: of, matching: find.byType(ClipRRect));
+      return tester
+          .widget<ClipRRect>(clip.first)
+          .clipper!
+          .getClip(tester.getSize(clip.first))
+          .shift(tester.getTopLeft(clip.first));
+    }
+
+    unawaited(rig.controller.expand());
+    var between = 0;
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(milliseconds: 8));
+      final height = tester.getSize(band).height;
+      if (height <= 0.5 || height >= 23.5) continue;
+      between++;
+      final over = clipOf(band);
+      final under = clipOf(sheet);
+      // One outline: the same top and the same corners.
+      expect(under.top, closeTo(over.top, 0.01));
+      expect(under.tlRadius, over.tlRadius);
+      expect(under.trRadius, over.trRadius);
+      expect(over.tlRadiusY, greaterThan(0));
+      expect(over.top, closeTo(tester.getRect(band).top, 0.01));
+      // The band's part of it reaches past the corners.
+      expect(over.bottom, greaterThanOrEqualTo(over.top + over.tlRadiusY));
+    }
+    expect(between, greaterThan(0));
   });
 
   testWidgets('one fling down on a scrolled list at the top carries through '

@@ -4,6 +4,7 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
+import 'package:mpx_ui/mpx_ui.dart' show FileRowStyle;
 
 /// The title of a confirm box and the button at its end that opens the options.
 @immutable
@@ -198,69 +199,6 @@ final class ConfirmBoxSingleStyle {
   );
 }
 
-/// Where the parts of a file row are.
-@immutable
-final class ConfirmBoxRowLayout {
-  /// Every value given.
-  const ConfirmBoxRowLayout({
-    required this.height,
-    required this.leading,
-    required this.radius,
-    required this.gap,
-    required this.nameTop,
-    required this.statusTop,
-  });
-
-  /// The height of the row, without a caption.
-  final double height;
-
-  /// The side of the picture or the disc at the start.
-  final double leading;
-
-  /// Its corners; half of [leading] for a disc.
-  final double radius;
-
-  /// The space between it and the words.
-  final double gap;
-
-  /// The top of the name; null to centre it, with the size, in the row.
-  final double? nameTop;
-
-  /// The top of the size.
-  final double statusTop;
-
-  /// This with some values changed.
-  ConfirmBoxRowLayout copyWith({
-    double? height,
-    double? leading,
-    double? radius,
-    double? gap,
-    ValueGetter<double?>? nameTop,
-    double? statusTop,
-  }) => ConfirmBoxRowLayout(
-    height: height ?? this.height,
-    leading: leading ?? this.leading,
-    radius: radius ?? this.radius,
-    gap: gap ?? this.gap,
-    nameTop: nameTop == null ? this.nameTop : nameTop(),
-    statusTop: statusTop ?? this.statusTop,
-  );
-
-  @override
-  bool operator ==(Object other) =>
-      other is ConfirmBoxRowLayout &&
-      other.height == height &&
-      other.leading == leading &&
-      other.radius == radius &&
-      other.gap == gap &&
-      other.nameTop == nameTop &&
-      other.statusTop == statusTop;
-
-  @override
-  int get hashCode =>
-      Object.hash(height, leading, radius, gap, nameTop, statusTop);
-}
-
 /// The two buttons at the end of a file row: its menu and delete.
 @immutable
 final class ConfirmBoxRowButtonsStyle {
@@ -272,10 +210,10 @@ final class ConfirmBoxRowButtonsStyle {
     required this.gap,
   });
 
-  /// Two of 32, 2 from the top.
+  /// Two of 32, in the middle of the row.
   static const ConfirmBoxRowButtonsStyle $Desktop = ConfirmBoxRowButtonsStyle(
     extent: 32,
-    top: 2,
+    top: 16,
     iconSize: 18,
     gap: 8,
   );
@@ -317,92 +255,65 @@ final class ConfirmBoxRowButtonsStyle {
   int get hashCode => Object.hash(extent, top, iconSize, gap);
 }
 
-/// A row of a file or an audio.
+/// A row of a file or an audio: the media set's file row ([file]) and, under
+/// it, the file's own caption.
 @immutable
 final class ConfirmBoxRowStyle {
   /// Every value given.
   const ConfirmBoxRowStyle({
-    required this.picture,
-    required this.icon,
-    required this.iconOnAccent,
+    required this.height,
+    required this.badge,
     required this.iconSize,
-    required this.name,
-    required this.status,
     required this.caption,
     required this.captionGap,
     required this.captionLine,
     required this.buttons,
   });
 
-  /// A picture of 64 or a disc of 44, 13 semibold over 13.
+  /// A badge of 44 in a row of 64, its buttons at the end.
   static const ConfirmBoxRowStyle $Desktop = ConfirmBoxRowStyle(
-    picture: ConfirmBoxRowLayout(
-      height: 64,
-      leading: 64,
-      radius: 3,
-      gap: 10,
-      nameTop: 7,
-      statusTop: 37,
-    ),
-    icon: ConfirmBoxRowLayout(
-      height: 44,
-      leading: 44,
-      radius: 22,
-      gap: 11,
-      nameTop: 6,
-      statusTop: 27,
-    ),
-    iconOnAccent: true,
+    height: 64,
+    badge: 44,
     iconSize: 22,
-    name: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-    status: TextStyle(fontSize: 13),
     caption: TextStyle(fontSize: 13),
     captionGap: 6,
     captionLine: 1.25,
     buttons: ConfirmBoxRowButtonsStyle.$Desktop,
   );
 
-  /// A square of 48 and a name of 15.
+  /// A badge of 48 in a row of 56, the pill of the pictures over its end.
   static const ConfirmBoxRowStyle $Web = ConfirmBoxRowStyle(
-    picture: _web,
-    icon: _web,
-    iconOnAccent: false,
+    height: 56,
+    badge: 48,
     iconSize: 24,
-    name: TextStyle(fontSize: 15),
-    status: null,
     caption: TextStyle(fontSize: 13),
     captionGap: 6,
     captionLine: 1.25,
     buttons: null,
   );
 
-  static const ConfirmBoxRowLayout _web = ConfirmBoxRowLayout(
-    height: 56,
-    leading: 48,
-    radius: 6,
-    gap: 12,
-    nameTop: null,
-    statusTop: 0,
+  static const double _nameLine = 20;
+  static const double _sizeLine = 17;
+  static const double _gap = 2;
+  static const TextStyle _name = TextStyle(
+    fontSize: 15,
+    fontWeight: FontWeight.w600,
+    height: _nameLine / 15,
+  );
+  static const TextStyle _size = TextStyle(
+    fontSize: 13,
+    height: _sizeLine / 13,
   );
 
-  /// The row of a file with a picture.
-  final ConfirmBoxRowLayout picture;
+  /// The height of the row, without a caption; more under a larger text scale
+  /// ([heightAt]).
+  final double height;
 
-  /// The row of any other.
-  final ConfirmBoxRowLayout icon;
+  /// The side of the badge at its start, and of the picture over it.
+  final double badge;
 
-  /// Whether the glyph of a file without a picture is on a disc in the accent,
-  /// else on the dim surface.
-  final bool iconOnAccent;
-
-  /// The size of that glyph.
+  /// The size of the glyph of an item without a picture, a photo's too.
   final double iconSize;
-
-  /// The name, cut in its middle where it is too long.
-  final TextStyle name;
-
-  /// The size of the file; null to leave it out.
-  final TextStyle? status;
 
   /// The first line of its own caption, under the row.
   final TextStyle caption;
@@ -416,25 +327,47 @@ final class ConfirmBoxRowStyle {
   /// Its buttons; null for the pill of the pictures.
   final ConfirmBoxRowButtonsStyle? buttons;
 
+  /// The row at [height] and [badge]: the badge at its start, and the name over
+  /// the size, both centred in the height.
+  FileRowStyle get file => FileRowStyle.$Android.copyWith(
+    height: height,
+    badgeExtent: badge,
+    badgeStart: 0,
+    badgeTop: (height - badge) / 2,
+    badgeRadius: 6,
+    textStart: badge + 12,
+    textTop: (height - _nameLine - _gap - _sizeLine) / 2,
+    textGap: _gap,
+    nameStyle: _name,
+    subtitleStyle: _size,
+  );
+
+  /// The height of [file] with its texts under [scaler].
+  double heightAt(TextScaler scaler) {
+    final FileRowStyle(:textTop, :textGap) = file;
+    final lines = nameHeightAt(scaler) + _lineAt(scaler, _size);
+    return math.max(height, textTop + lines + 2 * textGap);
+  }
+
+  /// The height of the name's line under [scaler].
+  double nameHeightAt(TextScaler scaler) => _lineAt(scaler, _name);
+
+  static double _lineAt(TextScaler scaler, TextStyle style) =>
+      scaler.scale(style.fontSize!) * style.height!;
+
   /// This with some values changed.
   ConfirmBoxRowStyle copyWith({
-    ConfirmBoxRowLayout? picture,
-    ConfirmBoxRowLayout? icon,
-    bool? iconOnAccent,
+    double? height,
+    double? badge,
     double? iconSize,
-    TextStyle? name,
-    ValueGetter<TextStyle?>? status,
     TextStyle? caption,
     double? captionGap,
     double? captionLine,
     ValueGetter<ConfirmBoxRowButtonsStyle?>? buttons,
   }) => ConfirmBoxRowStyle(
-    picture: picture ?? this.picture,
-    icon: icon ?? this.icon,
-    iconOnAccent: iconOnAccent ?? this.iconOnAccent,
+    height: height ?? this.height,
+    badge: badge ?? this.badge,
     iconSize: iconSize ?? this.iconSize,
-    name: name ?? this.name,
-    status: status == null ? this.status : status(),
     caption: caption ?? this.caption,
     captionGap: captionGap ?? this.captionGap,
     captionLine: captionLine ?? this.captionLine,
@@ -444,12 +377,9 @@ final class ConfirmBoxRowStyle {
   @override
   bool operator ==(Object other) =>
       other is ConfirmBoxRowStyle &&
-      other.picture == picture &&
-      other.icon == icon &&
-      other.iconOnAccent == iconOnAccent &&
+      other.height == height &&
+      other.badge == badge &&
       other.iconSize == iconSize &&
-      other.name == name &&
-      other.status == status &&
       other.caption == caption &&
       other.captionGap == captionGap &&
       other.captionLine == captionLine &&
@@ -457,12 +387,9 @@ final class ConfirmBoxRowStyle {
 
   @override
   int get hashCode => Object.hash(
-    picture,
-    icon,
-    iconOnAccent,
+    height,
+    badge,
     iconSize,
-    name,
-    status,
     caption,
     captionGap,
     captionLine,

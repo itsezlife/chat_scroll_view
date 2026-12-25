@@ -6,6 +6,215 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (the floating Gallery header on iOS)
+
+- `AttachFloatingHeader` over the iOS Gallery: close (back from the
+  preview), the album's name in the middle, the count of the selection and
+  the menu, the grid fading out under them. Its values and its state table
+  are `AttachFloatingHeaderStyle`; `AttachSelectionHeaderStyle.ios` carries
+  it in the new `floating`. The preview opens from the count and cross-fades.
+- The overflow menu starts with "Show preview" from two picks, has an icon on
+  every row and a gap between groups; the send menu has icons too.
+- `AttachGalleryStyle` (`AttachSheetPolicy.galleryStyle`): the banners, the
+  states, the cell placeholder and the camera icon of the Gallery per platform.
+  iOS shows a camera button under the access one and a settings button when
+  the access is restricted; Android shows a denied camera as one row over the
+  grid; the live camera cell has its icon.
+- `AttachSheetFloat` (`AttachSheetPolicy.floatFor`): the iOS sheet at rest
+  stands off the sides with round bottom corners.
+
+### Changed (metrics and motion)
+
+- Send is a capsule inside the caption field: 52 x 38 with the count at its
+  corner on Android, 40 x 34 without a count on iOS. The iOS caption is a 40
+  high field that fades in where it stands; the Android one grows to 4 lines.
+- Android: corners 24; the header fades over 380 ms (ease out quint); the
+  pinned bar is 48 in a phone's landscape and 58 on a tablet.
+- iOS: the sheet rests and expands 10 under the status bar; the card is 620
+  high; the tab bar is 20 from the sides, full width with two tabs, with
+  larger icons and smaller labels, and leaves shrinking toward the start.
+- The album list: the count 6 after the name and a little lower; the picture
+  icon for an album without a cover.
+- **Breaking:** `AttachPanelStyle.sendButtonSize` is `send`
+  (`AttachSendButtonStyle`), `overflow` and `AttachSendController.overflow`
+  are lists of groups, `AttachCaptionBar.fieldStartInset` is
+  `AttachPanelStyle.captionStartInset`.
+- **Breaking:** `AttachSheetPolicy.pinnedBarHeight` takes the size (it left
+  `AttachSelectionHeaderStyle`), `expandedTop` the size and the padding, and
+  `topBleed`, `pinnedWithin` and `pinSnapZone` the size.
+- A header that is always there (`headerFade` null) floats with no fill of
+  its own: a page's `headerItems` draw theirs.
+
+### Fixed (every state of the gallery)
+
+- Every state without a grid, on the Gallery page and on the Files page's
+  gallery level, scrolls with the sheet and stands in what the sheet shows,
+  clear of the pinned header and the bar: the access being asked for and the
+  albums being read (a spinner), a failed read (its own words and a retry; it
+  used to spin for ever), media not allowed, no access, an empty album.
+  `AttachDeniedPage` does the same.
+- The banners over the grid (some items allowed, the camera denied) are drawn
+  with the chrome's type, colours and ink, scroll with the grid, and the
+  "Manage" menu is the sheet's own.
+- A burst of taps is one request on every button of a state or banner, on the
+  camera cell and on a picture of the selected-items preview. The camera
+  opens once, whichever way it is asked for.
+- A swipe over the grid past the cap reports the refusal once, not for every
+  cell; on iOS a double tap on a check is one tap.
+- On Android "Allow access" asks again after a first refusal, and leads to the
+  settings only once the system would not ask.
+- The camera cell shows the camera icon while there is no picture, or with the
+  camera denied. It was blank.
+- The album switcher leaves the pinned bar with the access, and comes back
+  with it.
+- The overflow button is not there while its menu would be empty (iOS with
+  nothing selected).
+- The library grid takes all its colours and type from the chrome theme: its
+  dark defaults no longer show in a light sheet.
+- The album title and the count text press with the chrome's ink; the count
+  text only where a tap opens the preview.
+
+### Added (state pictures)
+
+- `GalleryStatePicture`: `GalleryPage.create(statePicture:)` and
+  `FilesPage.create(galleryPicture:)` put the host's picture over a state's
+  words; null keeps the package's glyph.
+
+### Changed
+
+- **Breaking:** `AttachFileSkin.gridTokensOf` is gone; both pages take the
+  grid's tokens from one internal skin. `AttachFileSkin.press` takes mpx's
+  renamed `MpxPress`.
+
+### Fixed (the Gallery page's states)
+
+- The Files page's gallery level shows the same states as the Gallery page
+  (denied, restricted, an empty album): they scroll with the sheet, stand
+  where it shows them and press with the chrome's ink. Before, the library
+  picker's own stood in the middle of the level's full height, under the bar.
+- Media the host does not allow says so in the same way.
+- A burst of taps on a state's button, the access button or the camera's, is
+  one tap, also where the request is answered before the settings or the
+  camera come up. The Gallery page opens one camera at a time.
+- An empty album is the Gallery page's own state too, drawn through the
+  library picker's `statusBuilder` like the no-access state: its text
+  stands centred in what the sheet at rest shows above the tab bar (not in
+  the middle of the page's full height), under a camera tile at the
+  top-start corner where the grid's camera cell stands, which opens the
+  camera. It scrolls on the sheet's controller, so a drag on it raises,
+  lowers or closes the sheet, and text taller than the room scrolls up
+  clear of the bar.
+- Every icon is a chrome icon: the confirm box's more button, check rows,
+  item pills (spoiler, delete) and item kinds, the send button, the
+  overflow button, the selection header's chevrons and the pinned bar's
+  back arrow. The no-access state's camera button and tile show the camera
+  icon.
+- The Gallery page draws its own state while the device library cannot be
+  read (denied: title, text, the access button and the camera button;
+  restricted: the text), in place of the library picker's centred one. The
+  content stands at the page's top, where the sheet at rest shows it, not
+  in the middle of the page's full height (under the tab bar); it scrolls
+  on the page's controller with the bar's height as bottom room, so a drag
+  on it raises, lowers or closes the sheet and content taller than the
+  sheet shows (a short screen, large text) scrolls up clear of the bar. The
+  buttons are 44 high pills of one width (the widest label's, 40 at either
+  side), the access button filled; on iOS the access button opens the
+  settings and the camera is a tile at the top-start corner. A burst of
+  taps on the access button asks once while the request is open.
+- Every tappable of the sheet's own presses with the chrome's ink: the send
+  button and its count, the overflow button, the pinned bar's close, and
+  the confirm box's buttons, check rows and item pills.
+
+### Fixed (the confirm box)
+
+- `ConfirmBox.show` opens nothing when every file was refused. Before, an
+  empty box came up with a send button.
+
+### Fixed (the wide-screen card)
+
+- The card shows the page's header and, at its bottom edge, the tab bar, the
+  page's bottom slot and the attach panel. Before, it drew the page alone: no
+  way to another page, and nothing to send a selection with. What stands at the
+  bottom rises over a keyboard by the part of it that covers the card.
+
+### Changed (the Files page's refusals and look)
+
+- `AttachFileSelection` says each refusal as `FileRefusal.host` of its
+  `AttachRefusal`, and `attachRefusalOf` reads it back unchanged. `picks` names
+  the files and the library items picked through it; `orderOf` answers for
+  every pick.
+- A picked file that does not open is refused first, as
+  `AttachRefusal.unreadable`. `FilesPage.create(opens:)` and
+  `AttachFileSelection(opens:)` replace the check (a test over files that are
+  nowhere on the disk).
+- `AttachFileSkin.of`, `tokensOf` and `labelsOf` take the browser's `style`
+  in place of its `policy`; `AttachSheetPolicy.fileBrowserStyle` is new.
+- Files picked from elsewhere are listed at the root, and a search that did
+  not run says so.
+
+### Added (the Files page's refusals and look)
+
+- `FilesPage.create(noticePicture:)`: the host's picture over the page's own
+  words in an empty state.
+
+### Changed (the Files page is a file browser)
+
+- `FilesPage.create` hosts `mpx_ui`'s file browser and requires a `source`
+  (`FileSource`); `recent` is now `recents`, a list of `RecentFiles` asked in
+  order. New and optional: `search`, `actions`, `thumbnailOf`, `notice`,
+  `onOpenSettings`. `RecentFilesSource` is removed.
+- A photo or video of the gallery root joins as a file and no longer turns the
+  whole send into files. Where the platform sends a tapped file at once, and
+  in an open for one item, the page selects it and sends.
+- `AttachInteraction.filesUnavailable` (a folder or the system file picker
+  did not open): a host's exhaustive `switch` gains a case.
+
+### Added (the Files page is a file browser)
+
+- `AttachFileSelection`, `AttachFileSkin`, `AttachSheetPolicy.fileBrowser`.
+- `AttachPageScope.headerLeads`: the page's header items bring their own back
+  button, so the pinned bar draws no close button. Code that implements
+  `AttachPageScope` gains a setter.
+- `AttachMenu.show(byHold:)`: the long-press feedback for a menu a held press
+  opened.
+
+### Changed (the confirm box's file rows)
+
+- A file in the confirm box is drawn on mpx's `FileRow`: a badge in the
+  colour of its extension (or the host's picture, for media sent as a
+  document), the name cut in the middle and clear of the remove control, and
+  the size under it. Before, it was a grey tile with an icon and the name
+  alone, cut at its end. `ConfirmBoxSlots.thumbnail` is no longer asked
+  for a document's or an audio file's picture.
+- Its colours are the attach tokens' (`AttachTokens.files`), the Files page's
+  own.
+- `ConfirmBoxRowStyle` has `height`, `badge` and the row's measures from them
+  (`file`), in place of the two layouts, the disc and the name and size styles
+  (`ConfirmBoxRowLayout` is gone). A larger text scale grows the row; its
+  buttons stand in the middle of it.
+
+### Added (what a page places at the sheet's bottom)
+
+- `AttachPageScope.bottomSlot`: the page's widget over the soft keyboard (or
+  the safe area) and above the attach panel, which it rises with as the
+  first item is selected. `AttachPageScope.tabBarHidden`: the tab bar away
+  while the page is shown, on its hide motion. Both are the page's own, so a
+  page can put a search field at the bottom without touching the others.
+  Code that implements `AttachPageScope` gains two setters.
+- `AttachPanelReveal.slot`: what stands above the panel's place.
+
+### Added (a library item of kind file)
+
+- A library photo or video picked to go as a file (`AttachItem.asFile`) is
+  prepared from its original as it is, whatever the send options say, beside
+  media prepared as media.
+- The download of such an original from the cloud is its progress:
+  the handle of `AttachPreparation.startSource` tells it, `prepareInput` takes
+  an `onProgress`,
+  `prepareAll` counts it into the share done, and `AttachMediaPreparation`
+  tells it on the publish job's handle. Before, the item stood at nothing
+  until it was whole.
+
 ### Fixed
 
 - `AttachEditor` without a `textLook` starts a text as the platform's policy
@@ -127,7 +336,7 @@ package is pre-1.0.
   `ConfirmBoxFieldStyle` and others), each with `copyWith` and a `$Desktop`
   preset.
 - Breaking: its `singleMediaMaxHeight` is `single.maxHeight`; `fileRowHeight`
-  and `fileThumb` are in `row`.
+  and `fileThumb` are `row.height` and `row.badge`.
 - Breaking: `ConfirmBox.show` takes `slots: ConfirmBoxSlots(...)` in place of
   `groupPreview` and `thumbnail`. `groupLayout` gives the places of a group's
   pictures; the box draws them.

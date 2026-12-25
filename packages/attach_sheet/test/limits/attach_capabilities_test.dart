@@ -56,6 +56,7 @@ const _slow = SlowMode$Active(interval: Duration(seconds: 30));
 void main() {
   late FakeMediaLibrary library;
   late FakeFileIntake intake;
+  late FakeFileSource files;
   late PlaybackClock clock;
   late AssetCacheScope scope;
   late FakeChatCapabilitiesSource source;
@@ -66,6 +67,14 @@ void main() {
   setUp(() {
     library = FakeMediaLibrary(assets: 40);
     intake = FakeFileIntake();
+    files = FakeFileSource()
+      ..addRoot(
+        const FileRoot(
+          id: FileRootId('system'),
+          kind: FileRootKind.systemFiles,
+          reach: FileReach.systemPicker(),
+        ),
+      );
     clock = PlaybackClock(ticks: ManualPlaybackTickSource());
     scope = AssetCacheScope(producer: FakeAssetProducer(), clock: clock);
     source = FakeChatCapabilitiesSource();
@@ -81,6 +90,7 @@ void main() {
   tearDown(() async {
     scope.dispose();
     clock.dispose();
+    await files.dispose();
     await library.dispose();
   });
 
@@ -122,7 +132,10 @@ void main() {
           icon: const SizedBox(width: 24, height: 24),
         ),
         FilesPage.create(
+          source: files,
           intake: intake,
+          // The rig's files are nowhere on the disk.
+          opens: (_) => true,
           label: 'File',
           icon: const SizedBox(width: 24, height: 24),
         ),
@@ -200,8 +213,9 @@ void main() {
       expect(tester.widget<LibraryGridCell>(cell(0)).dimmed, isTrue);
       expect(tester.widget<LibraryGridCell>(cell(3)).dimmed, isTrue);
 
-      for (var i = 0; i < 5; i++) {
-        await tapCheck(tester, 0);
+      // Photos of their own: a second tap on one check is no tap here.
+      for (final photo in [0, 1, 2, 4, 5]) {
+        await tapCheck(tester, photo);
       }
       expect(rig.selection.isEmpty, isTrue);
       expect(feedback.denials, [
@@ -400,7 +414,7 @@ void main() {
       await open(tester, initial: AttachPageId.files);
 
       expect(find.byKey(const ValueKey('attach-files-denied')), findsOne);
-      expect(find.byKey(const ValueKey('attach-files-dialog')), findsNothing);
+      expect(find.text('Choose from Files'), findsNothing);
       final text = tester.widget<Text>(find.byKey(deniedText));
       expect(text.data, 'No files here');
       expect(text.textAlign, TextAlign.start);
@@ -452,7 +466,7 @@ void main() {
         _file('report.pdf', mime: 'application/pdf'),
       ]);
 
-      await tester.tap(find.byKey(const ValueKey('attach-files-dialog')));
+      await tester.tap(find.text('Choose from Files'));
       await tester.pumpAndSettle();
 
       expect(rig.selection.items.map((i) => i.kind), [AttachKind.file]);
@@ -470,7 +484,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('attach-files-denied')), findsNothing);
-      expect(find.byKey(const ValueKey('attach-files-dialog')), findsOne);
+      expect(find.text('Choose from Files'), findsOne);
     });
   });
 
@@ -597,7 +611,7 @@ void main() {
       expect(rig.outcome, isNull);
       expect(host.interactions, [const AttachInteraction.oneSendRefused()]);
       expect(
-        controller.overflow,
+        controller.overflow.expand((group) => group),
         isNot(contains(AttachOverflowItem.withoutGrouping)),
       );
     });

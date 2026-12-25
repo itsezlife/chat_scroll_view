@@ -70,6 +70,13 @@ abstract final class LucideIcons {
     fontPackage: 'chrome_foundation',
   );
 
+  /// Lucide `camera`.
+  static const IconData camera = IconData(
+    0xe064,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
   /// Lucide `check`.
   static const IconData check = IconData(
     0xe06c,
@@ -80,6 +87,20 @@ abstract final class LucideIcons {
   /// Lucide `check-check`.
   static const IconData checkCheck = IconData(
     0xe38e,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `chevron-left`.
+  static const IconData chevronLeft = IconData(
+    0xe06e,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `chevron-right`.
+  static const IconData chevronRight = IconData(
+    0xe06f,
     fontFamily: 'Lucide',
     fontPackage: 'chrome_foundation',
   );
@@ -147,6 +168,20 @@ abstract final class LucideIcons {
     fontPackage: 'chrome_foundation',
   );
 
+  /// Lucide `external-link`.
+  static const IconData externalLink = IconData(
+    0xe0b9,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `eye`.
+  static const IconData eye = IconData(
+    0xe0ba,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
   /// Lucide `eye-off`.
   static const IconData eyeOff = IconData(
     0xe0bb,
@@ -206,6 +241,13 @@ abstract final class LucideIcons {
   /// Lucide `image-plus`.
   static const IconData imagePlus = IconData(
     0xe1f7,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `image-up`.
+  static const IconData imageUp = IconData(
+    0xe5cb,
     fontFamily: 'Lucide',
     fontPackage: 'chrome_foundation',
   );
@@ -385,6 +427,13 @@ abstract final class LucideIcons {
     fontPackage: 'chrome_foundation',
   );
 
+  /// Lucide `sparkles`.
+  static const IconData sparkles = IconData(
+    0xe412,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
   /// Lucide `star`.
   static const IconData star = IconData(
     0xe176,
@@ -423,6 +472,13 @@ abstract final class LucideIcons {
   /// Lucide `trash-2`.
   static const IconData trash2 = IconData(
     0xe18e,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `ungroup`.
+  static const IconData ungroup = IconData(
+    0xe467,
     fontFamily: 'Lucide',
     fontPackage: 'chrome_foundation',
   );

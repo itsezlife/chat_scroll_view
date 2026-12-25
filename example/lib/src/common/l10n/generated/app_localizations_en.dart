@@ -3656,4 +3656,123 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsWallpaperReset => 'Reset to default';
+
+  @override
+  String get attachShowPreview => 'Show preview';
+
+  @override
+  String get attachLibraryFailed => 'Photos and videos couldn\'t be loaded';
+
+  @override
+  String get attachLibraryRetry => 'Try again';
+
+  @override
+  String get attachFileUnreadable => 'The file couldn\'t be opened';
+
+  @override
+  String get attachFilesUnavailable => 'The files couldn\'t be opened';
+
+  @override
+  String get attachFilesTitle => 'Select file';
+
+  @override
+  String get attachFilesBack => 'Back';
+
+  @override
+  String get attachFilesSearch => 'Search';
+
+  @override
+  String get attachFilesClearSearch => 'Clear';
+
+  @override
+  String get attachFilesCloseSearch => 'Close search';
+
+  @override
+  String get attachFilesSortByDate => 'Sort by date';
+
+  @override
+  String get attachFilesSortByName => 'Sort by name';
+
+  @override
+  String get attachFilesStorageTitle => 'Internal storage';
+
+  @override
+  String get attachFilesStorageText => 'Browse your file system';
+
+  @override
+  String get attachFilesRemovableTitle => 'SD card';
+
+  @override
+  String get attachFilesRemovableText => 'Browse the external storage';
+
+  @override
+  String get attachFilesAppFolderTitle => 'App folder';
+
+  @override
+  String get attachFilesAppFolderText => 'Browse the app\'s files';
+
+  @override
+  String get attachFilesGalleryTitle => 'Gallery';
+
+  @override
+  String get attachFilesGalleryText => 'Send images without compression';
+
+  @override
+  String get attachFilesFolder => 'Folder';
+
+  @override
+  String get attachFilesPickedElsewhere => 'Selected files';
+
+  @override
+  String get attachFilesSent => 'Recently sent files';
+
+  @override
+  String get attachFilesByName => 'Files A–Z';
+
+  @override
+  String get attachFilesLoading => 'Loading files';
+
+  @override
+  String get attachFilesNoneTitle => 'No recent files';
+
+  @override
+  String get attachFilesNoneText => 'Files you send will appear here.';
+
+  @override
+  String get attachFilesEmptyFolderTitle => 'Empty folder';
+
+  @override
+  String get attachFilesEmptyFolderText => 'There are no files here.';
+
+  @override
+  String get attachFilesNoResultsTitle => 'No results';
+
+  @override
+  String attachFilesNoResultsText(String query) {
+    return 'There were no results for “$query”.';
+  }
+
+  @override
+  String get attachFilesSearchFailedTitle => 'Search failed';
+
+  @override
+  String get attachFilesSearchFailedText => 'Try again later.';
+
+  @override
+  String get attachFilesNoAccessTitle => 'No access';
+
+  @override
+  String get attachFilesAccessNeeded => 'Allow access to browse these files.';
+
+  @override
+  String get attachFilesAccessDenied =>
+      'Access was denied. Allow it in the system settings.';
+
+  @override
+  String get attachFilesAccessGone => 'This storage is no longer available.';
+
+  @override
+  String attachFilesDate(String day, String month, String year) {
+    return '$month/$day/$year';
+  }
 }

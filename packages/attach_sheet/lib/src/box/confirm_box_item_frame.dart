@@ -223,7 +223,7 @@ class _ConfirmBoxItemFrameState extends State<ConfirmBoxItemFrame> {
           ),
           ConfirmBoxItemButton.spoiler => _ItemButton(
             key: ValueKey('confirm-box-spoiler-${item.id}'),
-            icon: ChromeIconId.spoiler,
+            icon: ChromeIconId.hide,
             label: item.spoiler
                 ? strings.disableSpoiler
                 : strings.enableSpoiler,

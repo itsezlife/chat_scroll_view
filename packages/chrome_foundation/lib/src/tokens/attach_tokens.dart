@@ -1,6 +1,7 @@
 import 'dart:ui' show Brightness, Color;
 
 import 'package:chrome_foundation/src/palette/chrome_palette.dart';
+import 'package:chrome_foundation/src/tokens/attach_files_tokens.dart';
 import 'package:meta/meta.dart';
 
 /// Colours of the **attach sheet**: the mobile container a user picks media
@@ -21,6 +22,7 @@ final class AttachTokens {
     required this.tabUnselected,
     required this.tabIndicator,
     required this.tabPressed,
+    required this.files,
     required this.dropCard,
     required this.dropText,
     required this.dropTextTarget,
@@ -46,6 +48,7 @@ final class AttachTokens {
     tabUnselected: palette.onSurface,
     tabIndicator: palette.accent.withValues(alpha: 0.09),
     tabPressed: palette.onSurface.withAlpha(0x0F),
+    files: AttachFilesTokens.fromPalette(palette),
     dropCard: palette.surface,
     dropText: palette.onSurfaceMuted,
     dropTextTarget: palette.accent,
@@ -80,6 +83,9 @@ final class AttachTokens {
   /// The wash over a tab held down.
   final Color tabPressed;
 
+  /// The file browser and its file rows.
+  final AttachFilesTokens files;
+
   /// The fill of a card files are dropped on.
   final Color dropCard;
 
@@ -103,6 +109,7 @@ final class AttachTokens {
     Color? tabUnselected,
     Color? tabIndicator,
     Color? tabPressed,
+    AttachFilesTokens? files,
     Color? dropCard,
     Color? dropText,
     Color? dropTextTarget,
@@ -117,6 +124,7 @@ final class AttachTokens {
     tabUnselected: tabUnselected ?? this.tabUnselected,
     tabIndicator: tabIndicator ?? this.tabIndicator,
     tabPressed: tabPressed ?? this.tabPressed,
+    files: files ?? this.files,
     dropCard: dropCard ?? this.dropCard,
     dropText: dropText ?? this.dropText,
     dropTextTarget: dropTextTarget ?? this.dropTextTarget,
@@ -141,6 +149,7 @@ final class AttachTokens {
         tabUnselected: Color.lerp(a.tabUnselected, b.tabUnselected, t)!,
         tabIndicator: Color.lerp(a.tabIndicator, b.tabIndicator, t)!,
         tabPressed: Color.lerp(a.tabPressed, b.tabPressed, t)!,
+        files: AttachFilesTokens.lerp(a.files, b.files, t),
         dropCard: Color.lerp(a.dropCard, b.dropCard, t)!,
         dropText: Color.lerp(a.dropText, b.dropText, t)!,
         dropTextTarget: Color.lerp(a.dropTextTarget, b.dropTextTarget, t)!,
@@ -160,6 +169,7 @@ final class AttachTokens {
           tabUnselected == other.tabUnselected &&
           tabIndicator == other.tabIndicator &&
           tabPressed == other.tabPressed &&
+          files == other.files &&
           dropCard == other.dropCard &&
           dropText == other.dropText &&
           dropTextTarget == other.dropTextTarget &&
@@ -176,6 +186,7 @@ final class AttachTokens {
     tabUnselected,
     tabIndicator,
     tabPressed,
+    files,
     dropCard,
     dropText,
     dropTextTarget,

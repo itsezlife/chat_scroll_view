@@ -19,6 +19,7 @@ void main() {
       ...ChromeStringsSnapshot.of(ChromeStringsPresets.russian),
       // The app says these its own way.
       'formatting.clearFormattingAction': 'Очистить форматирование',
+      'attach.files[date,2026-01-09]': '09.01.2026',
       'media.size[2048]': '2,0 КБ',
       'media.size[3145728]': '3,0 МБ',
       'media.size[5368709120]': '5,00 ГБ',

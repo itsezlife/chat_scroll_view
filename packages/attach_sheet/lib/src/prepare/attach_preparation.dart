@@ -67,6 +67,11 @@ typedef CapturedFileOf = Future<CapturedFile?> Function(MediaKey$Local key);
 /// [IntakeItems]. An item whose source cannot be read is left out of the
 /// result (the host sends what was prepared and tells the user).
 ///
+/// An item of kind file goes as its original, a library photo or video
+/// picked that way too (`AttachItem.asFile`): nothing is scaled or encoded,
+/// whatever the send options say, and reading it is all there is to do, so
+/// the download of an original the cloud holds is its progress.
+///
 /// A leased file is given back once its item is prepared, and the lender
 /// may delete it then (a library's copy of an original). An output that is
 /// the input itself (a video sent as it is) is therefore copied into
@@ -277,13 +282,24 @@ final class AttachPreparation {
         if (!leavesEditedVideos || !AttachEditResults.isMadeAsVideo(item)) item,
     ];
     final done = <AttachItemId, PreparedMedia>{};
-    var finished = 0;
+    final shares = List<double>.filled(items.length, 0);
+    void report(int index, double share) {
+      if (share <= shares[index]) return;
+      shares[index] = share;
+      onProgress?.call(shares.fold<double>(0, (a, b) => a + b) / items.length);
+    }
+
     var next = 0;
     Future<void> worker() async {
       while (next < items.length) {
-        final item = items[next++];
+        final index = next++;
+        final item = items[index];
         try {
-          final prepared = await _prepareOne(item, request.options);
+          final prepared = await _prepareOne(
+            item,
+            request.options,
+            (share) => report(index, share),
+          );
           if (prepared != null) done[item.id] = prepared;
         } on Object catch (error, stack) {
           FlutterError.reportError(
@@ -295,8 +311,7 @@ final class AttachPreparation {
             ),
           );
         }
-        finished++;
-        onProgress?.call(finished / items.length);
+        report(index, 1);
       }
     }
 
@@ -309,8 +324,13 @@ final class AttachPreparation {
   Future<PreparedMedia?> _prepareOne(
     AttachItem item,
     SendOptions options,
+    ValueChanged<double> onProgress,
   ) async => switch (inputOf(item)) {
-    final input? => prepareInput(input, intentOf(item, options)),
+    final input? => prepareInput(
+      input,
+      intentOf(item, options),
+      onProgress: onProgress,
+    ),
     null => null,
   };
 
@@ -391,16 +411,22 @@ final class AttachPreparation {
   /// holds through a lease of its file, anything else (a file, a pasted
   /// item, a blob) handed to [start] as it is. Null when the source
   /// cannot be read: no [library] for a library asset, or the library no
-  /// longer lends it.
+  /// longer lends it. [onProgress] hears [startSource]'s progress.
   Future<PreparedMedia?> prepareInput(
     PreparationInput input,
-    PreparationIntent intent,
-  ) async {
+    PreparationIntent intent, {
+    ValueChanged<double>? onProgress,
+  }) async {
+    final handle = startSource(input, intent);
+    void tell() => onProgress?.call(handle.progress.value);
+    handle.progress.addListener(tell);
     try {
-      return await prepareSource(input, intent);
+      return await handle.result;
     } on PreparationFailed catch (error) {
       if (error.cause case _SourceUnread()) return null;
       rethrow;
+    } finally {
+      handle.progress.removeListener(tell);
     }
   }
 
@@ -418,6 +444,10 @@ final class AttachPreparation {
 
   /// As [prepareSource], with its progress and a cancel: that stops the work,
   /// deletes what was written and gives the source's lease back.
+  ///
+  /// The progress of a library original sent as a file is how much of it has
+  /// come from the cloud: it is 1 only with the result, and one on the device
+  /// tells nothing before. Media tells its encoding, not the download before it.
   PreparationHandle startSource(
     PreparationInput input,
     PreparationIntent intent,
@@ -541,7 +571,18 @@ final class AttachPreparation {
     }
     final LibraryFileLease lease;
     try {
-      lease = await library.original(asset, cancellation: run.cancellation);
+      lease = await library.original(
+        asset,
+        cancellation: run.cancellation,
+        // Media is encoded after its download, which tells the progress.
+        onProgress: intent == const PreparationIntent.file()
+            ? (received, total) {
+                if (total != null && received > 0 && received < total) {
+                  run.report(received / total);
+                }
+              }
+            : null,
+      );
     } on LibraryException catch (error) {
       // The codes the outbox reads as a lost source and as the network.
       final (result, code) = switch (error) {

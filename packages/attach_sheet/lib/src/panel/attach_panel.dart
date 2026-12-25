@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
 
 import 'package:attach_sheet/src/host/attach_caption_dock.dart';
 import 'package:attach_sheet/src/panel/attach_send_controller.dart';
@@ -8,6 +9,7 @@ import 'package:attach_sheet/src/policy/attach_selection_header_style.dart';
 import 'package:attach_sheet/src/sheet/attach_sheet.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:mpx_ui/mpx_ui.dart'
     show LibraryAlbumCover, LibraryAlbumMenu, PresentedMenu;
@@ -52,12 +54,6 @@ class AttachCaptionBar extends StatefulWidget {
 
   /// The panel's state.
   final AttachSendController controller;
-
-  /// The caption text's inset from the pill's start while no button leads
-  /// it: the pill's corner radius less the field's own end pad, so the hint
-  /// starts as far in as it ends.
-  static const double fieldStartInset =
-      ComposerMetrics.islandRadius - ComposerMetrics.fieldEndPad;
 
   /// How long add-photo and the panel button take to fade in as they swap.
   static const Duration addMoreFade = Duration(milliseconds: 150);
@@ -164,7 +160,9 @@ class _AttachCaptionBarState extends State<AttachCaptionBar>
       hintText: strings.captionPlaceholder,
       // With no button leading it, the hint keeps off the pill's round
       // start.
-      fieldStartInset: AttachCaptionBar.fieldStartInset,
+      fieldStartInset: _send.policy.panel.captionStartInset,
+      island: _send.policy.panel.caption,
+      trailing: _inField ? _sendButton() : null,
       spec: ComposerSpec(
         messageLengthLimit: _send.captionLimit,
         messageLengthCounterFrom: switch (from) {
@@ -225,69 +223,88 @@ class _AttachCaptionBarState extends State<AttachCaptionBar>
     null => _bar(context, dock: null, bottomPad: 0),
   };
 
+  bool get _inField => _send.policy.panel.send.inset != null;
+
+  // Send, growing in with the panel; in the field it keeps clear of the
+  // island's edge.
+  Widget _sendButton() {
+    final style = _send.policy.panel.send;
+    final button = AttachSendButton(
+      controller: _send,
+      beforeSend: widget.beforeSend,
+      showsCount: widget.showsCount,
+    );
+    final grown = switch (widget.reveal) {
+      final reveal? => AnimatedBuilder(
+        animation: reveal,
+        child: button,
+        builder: (context, button) {
+          final from = _send.policy.panel.sendButtonFromScale;
+          return Transform.scale(
+            key: const ValueKey('attach-send-reveal'),
+            scale: from + (1 - from) * reveal.value,
+            child: button,
+          );
+        },
+      ),
+      null => button,
+    };
+    return switch (style.inset) {
+      final inset? => Padding(
+        padding: EdgeInsetsDirectional.only(
+          start: inset,
+          // The row is 2 in from the island already.
+          end: math.max(0, inset - 2),
+          bottom: inset,
+        ),
+        child: grown,
+      ),
+      null => grown,
+    };
+  }
+
   Widget _bar(
     BuildContext context, {
     required AttachCaptionDock? dock,
     required double bottomPad,
-  }) => Material(
-    type: MaterialType.transparency,
-    // The chat's own composer island: the field in its floating pill, with
-    // the island's margins and glass, and Send beside it.
-    child: Padding(
-      padding: const EdgeInsetsDirectional.only(end: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: AnimatedBuilder(
-              animation: _$shake,
-              builder: (context, field) => Transform.translate(
-                key: const ValueKey('attach-caption-shake'),
-                offset: Offset(
-                  6 *
-                      math.sin(_$shake.value * 6 * math.pi) *
-                      (1 - _$shake.value),
-                  0,
-                ),
-                child: field,
-              ),
-              child: _composer(context, dock: dock, bottomPad: bottomPad),
-            ),
-          ),
-          // On the island's baseline: the composer's bottom margin and the
-          // dock's pad under it.
-          Padding(
-            padding: EdgeInsets.only(
-              bottom: ComposerMetrics.islandBottomGap + bottomPad,
-            ),
-            child: switch (widget.reveal) {
-              final reveal? => AnimatedBuilder(
-                animation: reveal,
-                child: AttachSendButton(
-                  controller: _send,
-                  beforeSend: widget.beforeSend,
-                  showsCount: widget.showsCount,
-                ),
-                builder: (context, button) {
-                  final from = _send.policy.panel.sendButtonFromScale;
-                  return Transform.scale(
-                    key: const ValueKey('attach-send-reveal'),
-                    scale: from + (1 - from) * reveal.value,
-                    child: button,
-                  );
-                },
-              ),
-              null => AttachSendButton(
-                controller: _send,
-                beforeSend: widget.beforeSend,
-                showsCount: widget.showsCount,
-              ),
-            },
-          ),
-        ],
+  }) {
+    final field = AnimatedBuilder(
+      animation: _$shake,
+      builder: (context, field) => Transform.translate(
+        key: const ValueKey('attach-caption-shake'),
+        offset: Offset(
+          6 * math.sin(_$shake.value * 6 * math.pi) * (1 - _$shake.value),
+          0,
+        ),
+        child: field,
       ),
-    ),
-  );
+      child: _composer(context, dock: dock, bottomPad: bottomPad),
+    );
+    return Material(
+      type: MaterialType.transparency,
+      // The chat's own composer island: the field in its floating pill, with
+      // the island's margins and glass, Send in it or beside it.
+      child: _inField
+          ? field
+          : Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(child: field),
+                  // On the island's baseline: the composer's bottom margin
+                  // and the dock's pad under it.
+                  Padding(
+                    padding: EdgeInsets.only(
+                      bottom: ComposerMetrics.islandBottomGap + bottomPad,
+                    ),
+                    child: _sendButton(),
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
 }
 
 /// The send button with the selection's count, bouncing when it changes. A
@@ -402,100 +419,172 @@ class _AttachSendButtonState extends State<AttachSendButton>
   Widget build(BuildContext context) {
     final palette = ChromeThemeScope.paletteOf(context);
     final strings = ChromeStringsScope.attachOf(context);
-    final size = widget.controller.policy.panel.sendButtonSize;
+    final style = widget.controller.policy.panel.send;
+    final size = style.size;
     return Semantics(
       button: true,
       label: strings.sendAction,
+      // The long press and the secondary click open the send menu; the
+      // press itself shows the chrome's ink and sends on a tap.
       child: GestureDetector(
-        key: const ValueKey('attach-send'),
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          widget.beforeSend?.call();
-          widget.controller.send();
-        },
         onLongPress: _openMenu,
         onSecondaryTap: _openMenu,
-        child: SizedBox(
-          width: size,
-          height: size,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: palette.accent,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Icons.arrow_upward_rounded,
-                    color: palette.onAccent,
-                    size: size * 0.5,
-                  ),
-                ),
+        child: ChromeInk(
+          key: const ValueKey('attach-send'),
+          color: ChromeButtonInks.pressOnAccentOf(palette),
+          hoverColor: ChromeButtonInks.hoverOnAccentOf(palette),
+          borderRadius: BorderRadius.circular(size.height / 2),
+          scale: style.press,
+          onTap: () {
+            widget.beforeSend?.call();
+            widget.controller.send();
+          },
+          child: SizedBox.fromSize(
+            size: size,
+            child: AnimatedBuilder(
+              animation: Listenable.merge([_$bounce, _$roll]),
+              builder: _face,
+              child: ChromeIcon(
+                ChromeIconId.send,
+                color: palette.onAccent,
+                size: style.iconSize,
               ),
-              // The count sits on the button's top-start corner, its top on
-              // the button's top, its centre on the button's start edge. It
-              // stays while it rolls away to nothing.
-              PositionedDirectional(
-                start: 0,
-                top: 0,
-                child: FractionalTranslation(
-                  translation: Offset(
-                    Directionality.of(context) == TextDirection.rtl
-                        ? 0.5
-                        : -0.5,
-                    0,
-                  ),
-                  child: AnimatedBuilder(
-                    animation: Listenable.merge([_$bounce, _$roll]),
-                    builder: (context, _) {
-                      // Eased by its own animation (ease out quint).
-                      final t = _$roll.value;
-                      final old = _from == 0 ? '' : '$_from';
-                      final text = _count == 0 ? '' : '$_count';
-                      // Shown while either end has text, scaled by it.
-                      final shown =
-                          (old.isEmpty ? 0.0 : 1 - t) +
-                          (text.isEmpty ? 0.0 : t);
-                      if (shown <= 0 || !widget.showsCount) {
-                        return const SizedBox.shrink();
-                      }
-                      final badge = AttachCountBadge(from: old, to: text, t: t);
-                      return Transform.scale(
-                        key: const ValueKey('attach-send-bounce'),
-                        scale: _$bounce.value * shown,
-                        // Where the policy opens the preview from the
-                        // count, a tap on it opens the selected-items
-                        // preview (and closes it), not a send.
-                        child:
-                            widget.controller.policy.selectionHeader.opensFrom(
-                                  AttachPreviewEntry.sendCount,
-                                ) &&
-                                widget.controller.header.previewHosted
-                            ? GestureDetector(
-                                key: const ValueKey('attach-send-count-tap'),
-                                behavior: HitTestBehavior.opaque,
-                                onTap: widget.controller.header.togglePreview,
-                                child: badge,
-                              )
-                            : badge,
-                      );
-                    },
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
+
+  // The capsule, cut out round the count, and the count.
+  Widget _face(BuildContext context, Widget? icon) {
+    final palette = ChromeThemeScope.paletteOf(context);
+    final style = widget.controller.policy.panel.send;
+    // Eased by its own animation (ease out quint).
+    final t = _$roll.value;
+    final old = _from == 0 ? '' : '$_from';
+    final text = _count == 0 ? '' : '$_count';
+    // Shown while either end has text, scaled by it. It stays while it rolls
+    // away to nothing.
+    final shown = (old.isEmpty ? 0.0 : 1 - t) + (text.isEmpty ? 0.0 : t);
+    final at = switch (style.countAt) {
+      final at? when shown > 0 && widget.showsCount => at,
+      _ => null,
+    };
+    final scale = _$bounce.value * shown;
+    final cut = switch (at) {
+      final at? => Rect.fromCenter(
+        center: switch (Directionality.of(context)) {
+          TextDirection.ltr => at,
+          TextDirection.rtl => Offset(style.size.width - at.dx, at.dy),
+        },
+        width:
+            AttachCountBadge.widthOf(context, from: old, to: text, t: t) *
+            scale,
+        height: AttachCountBadge.extent * scale,
+      ),
+      null => null,
+    };
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(
+          child: CustomPaint(
+            key: const ValueKey('attach-send-capsule'),
+            painter: _SendCapsule(color: palette.accent, cut: cut),
+            child: icon,
+          ),
+        ),
+        if (at != null)
+          PositionedDirectional(
+            start: at.dx,
+            top: at.dy,
+            child: FractionalTranslation(
+              translation: switch (Directionality.of(context)) {
+                TextDirection.ltr => const Offset(-0.5, -0.5),
+                TextDirection.rtl => const Offset(0.5, -0.5),
+              },
+              child: Transform.scale(
+                key: const ValueKey('attach-send-bounce'),
+                scale: scale,
+                // Where the policy opens the preview from the count, a tap on
+                // it opens the selected-items preview (and closes it), not a
+                // send.
+                child: _countOf(context, from: old, to: text, t: t),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _countOf(
+    BuildContext context, {
+    required String from,
+    required String to,
+    required double t,
+  }) {
+    final badge = AttachCountBadge(from: from, to: to, t: t);
+    final header = widget.controller.header;
+    final opens =
+        header.previewHosted &&
+        widget.controller.policy.selectionHeader.opensFrom(
+          AttachPreviewEntry.sendCount,
+        );
+    if (!opens) return badge;
+    return ChromeInk(
+      key: const ValueKey('attach-send-count-tap'),
+      color: ChromeButtonInks.pressOnAccentOf(
+        ChromeThemeScope.paletteOf(context),
+      ),
+      borderRadius: BorderRadius.circular(AttachCountBadge.diameter),
+      onTap: header.togglePreview,
+      child: badge,
+    );
+  }
 }
 
-/// The send button's count: the button's fill with a ring of the sheet's
-/// background around it, so it reads as cut out of what it overlaps, and
-/// the count in white bold 12.
+/// The send button's fill: a capsule in [color] with the count's place,
+/// [cut], left out of it, so what lies under the button shows round the
+/// count.
+class _SendCapsule extends CustomPainter {
+  const _SendCapsule({required this.color, required this.cut});
+
+  final Color color;
+  final Rect? cut;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    final capsule = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(size.height / 2),
+    );
+    switch (cut) {
+      case final cut?:
+        canvas.drawPath(
+          Path.combine(
+            PathOperation.difference,
+            Path()..addRRect(capsule),
+            Path()..addRRect(
+              RRect.fromRectAndRadius(cut, Radius.circular(cut.height / 2)),
+            ),
+          ),
+          paint,
+        );
+      case null:
+        canvas.drawRRect(capsule, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SendCapsule oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.cut != cut;
+}
+
+/// The send button's count: a pill in the button's fill with [ring] of room
+/// around it, which the button leaves out of its own fill, and the count in
+/// medium 12.
 ///
 /// The count rolls from [from] to [to] at [t] (0 to 1) as the reference's
 /// animated text does: aligned from the end, a digit that stays slides to
@@ -526,7 +615,7 @@ class AttachCountBadge extends StatelessWidget {
   /// What the count's width is padded by.
   static const double padding = 9;
 
-  /// The ring in the sheet's background around the fill.
+  /// The room around the pill.
   static const double ring = 2;
 
   /// The text size of the count.
@@ -538,27 +627,45 @@ class AttachCountBadge extends StatelessWidget {
   /// How long the count takes to roll to a new value (ease out quint).
   static const Duration roll = Duration(milliseconds: 320);
 
+  /// The badge's height, its [ring] counted.
+  static const double extent = diameter + 2 * ring;
+
+  static TextStyle _styleOf(BuildContext context) =>
+      ChromeTypography.of(context).copyWith(
+        color: ChromeThemeScope.paletteOf(context).onAccent,
+        fontSize: fontSize,
+        fontWeight: FontWeight.w500,
+        height: 1,
+      );
+
+  static double _measure(BuildContext context, String text) => text.isEmpty
+      ? 0
+      : (TextPainter(
+          text: TextSpan(text: text, style: _styleOf(context)),
+          textDirection: Directionality.of(context),
+        )..layout()).width;
+
+  /// The badge's width rolling from [from] to [to] at [t], its [ring]
+  /// counted.
+  static double widthOf(
+    BuildContext context, {
+    required String from,
+    required String to,
+    required double t,
+  }) =>
+      math.max(
+        padding +
+            lerpDouble(_measure(context, from), _measure(context, to), t)!,
+        diameter,
+      ) +
+      2 * ring;
+
   @override
   Widget build(BuildContext context) {
     final palette = ChromeThemeScope.paletteOf(context);
-    final tokens = ChromeThemeScope.attachOf(context);
-    final style = ChromeTypography.of(context).copyWith(
-      color: palette.onAccent,
-      fontSize: fontSize,
-      fontWeight: FontWeight.w700,
-      height: 1,
-    );
-    final direction = Directionality.of(context);
-    double widthOf(String text) => text.isEmpty
-        ? 0
-        : (TextPainter(
-            text: TextSpan(text: text, style: style),
-            textDirection: direction,
-          )..layout()).width;
-    final oldWidth = widthOf(from);
-    final newWidth = widthOf(to);
-    final width = oldWidth + (newWidth - oldWidth) * t;
-    final inner = math.max(padding + width, diameter);
+    final style = _styleOf(context);
+    double widthOf(String text) => _measure(context, text);
+    final width = lerpDouble(widthOf(from), widthOf(to), t)!;
     const move = fontSize * moveAmplitude;
 
     // Digits from the end: the i-th from the end of each.
@@ -598,19 +705,22 @@ class AttachCountBadge extends StatelessWidget {
     }
     return Container(
       key: const ValueKey('attach-send-count'),
-      width: inner + 2 * ring,
-      height: diameter + 2 * ring,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: palette.accent,
-        borderRadius: BorderRadius.circular(diameter / 2 + ring),
-        border: Border.all(color: tokens.background, width: ring),
-      ),
-      child: ClipRect(
-        child: SizedBox(
-          width: width,
-          height: fontSize,
-          child: Stack(clipBehavior: Clip.none, children: children),
+      width: AttachCountBadge.widthOf(context, from: from, to: to, t: t),
+      height: extent,
+      padding: const EdgeInsets.all(ring),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: palette.accent,
+          borderRadius: BorderRadius.circular(diameter / 2),
+        ),
+        child: Center(
+          child: ClipRect(
+            child: SizedBox(
+              width: width,
+              height: fontSize,
+              child: Stack(clipBehavior: Clip.none, children: children),
+            ),
+          ),
         ),
       ),
     );
@@ -626,16 +736,32 @@ class AttachOverflowButton extends StatelessWidget {
   /// The panel's state.
   final AttachSendController controller;
 
+  // Without an entry there is no button: its menu would open with nothing in
+  // it.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([
+      ListenableBridge(controller.selection.changes),
+      controller.options,
+      controller.caption.text,
+      controller.header,
+    ]),
+    builder: (context, _) => controller.overflow.isEmpty
+        ? const SizedBox.shrink()
+        : _button(context),
+  );
+
+  Widget _button(BuildContext context) {
     final strings = ChromeStringsScope.attachOf(context);
     final palette = ChromeThemeScope.paletteOf(context);
     return Semantics(
       button: true,
       label: strings.moreOptions,
-      child: GestureDetector(
+      child: ChromeInk(
         key: const ValueKey('attach-overflow'),
-        behavior: HitTestBehavior.opaque,
+        color: ChromeButtonInks.pressOf(palette),
+        hoverColor: ChromeButtonInks.hoverOf(palette),
+        circleRadius: 20,
         onTap: () {
           final box = context.findRenderObject()! as RenderBox;
           final anchor = box.localToGlobal(Offset.zero) & box.size;
@@ -647,29 +773,48 @@ class AttachOverflowButton extends StatelessWidget {
               context,
               anchor: anchor,
               entries: [
-                for (final item in send.overflow)
-                  AttachMenuEntry(
-                    id: 'overflow-${item.name}',
-                    label: switch (item) {
-                      AttachOverflowItem.openExternal => strings.openExternal,
-                      AttachOverflowItem.sendAsFiles =>
-                        many ? strings.sendAsFiles : strings.sendAsFile,
-                      AttachOverflowItem.withoutGrouping =>
-                        strings.sendWithoutGrouping,
-                      AttachOverflowItem.spoiler =>
-                        send.allSpoilered
-                            ? strings.disableSpoiler
-                            : strings.enableSpoiler,
-                      AttachOverflowItem.quality =>
-                        high ? strings.standardQuality : strings.highQuality,
-                      AttachOverflowItem.highQuality => strings.sendInHd,
-                      AttachOverflowItem.captionAbove =>
-                        send.options.value.captionAbove
-                            ? strings.captionBelow
-                            : strings.captionAbove,
-                    },
-                    onSelected: (_) async => send.runOverflow(item),
-                  ),
+                for (final group in send.overflow)
+                  for (final (index, item) in group.indexed)
+                    AttachMenuEntry(
+                      id: 'overflow-${item.name}',
+                      startsGroup: index == 0,
+                      icon: switch (item) {
+                        AttachOverflowItem.preview => ChromeIconId.preview,
+                        AttachOverflowItem.openExternal =>
+                          ChromeIconId.openExternal,
+                        AttachOverflowItem.sendAsFiles => ChromeIconId.file,
+                        AttachOverflowItem.withoutGrouping =>
+                          ChromeIconId.ungroup,
+                        AttachOverflowItem.spoiler => ChromeIconId.spoiler,
+                        AttachOverflowItem.quality ||
+                        AttachOverflowItem.highQuality =>
+                          ChromeIconId.highQuality,
+                        AttachOverflowItem.captionAbove =>
+                          send.options.value.captionAbove
+                              ? ChromeIconId.moveDown
+                              : ChromeIconId.moveUp,
+                      },
+                      label: switch (item) {
+                        AttachOverflowItem.preview => strings.showPreview,
+                        AttachOverflowItem.openExternal => strings.openExternal,
+                        AttachOverflowItem.sendAsFiles =>
+                          many ? strings.sendAsFiles : strings.sendAsFile,
+                        AttachOverflowItem.withoutGrouping =>
+                          strings.sendWithoutGrouping,
+                        AttachOverflowItem.spoiler =>
+                          send.allSpoilered
+                              ? strings.disableSpoiler
+                              : strings.enableSpoiler,
+                        AttachOverflowItem.quality =>
+                          high ? strings.standardQuality : strings.highQuality,
+                        AttachOverflowItem.highQuality => strings.sendInHd,
+                        AttachOverflowItem.captionAbove =>
+                          send.options.value.captionAbove
+                              ? strings.captionBelow
+                              : strings.captionAbove,
+                      },
+                      onSelected: (_) async => send.runOverflow(item),
+                    ),
               ],
             ),
           );
@@ -677,7 +822,7 @@ class AttachOverflowButton extends StatelessWidget {
         child: SizedBox(
           width: 44,
           height: 44,
-          child: Icon(Icons.more_vert, color: palette.iconIdle),
+          child: ChromeIcon(ChromeIconId.more, color: palette.iconIdle),
         ),
       ),
     );
@@ -692,6 +837,8 @@ final class AttachMenuEntry {
     required this.id,
     required this.label,
     required this.onSelected,
+    this.icon,
+    this.startsGroup = false,
     this.checked,
   });
 
@@ -700,6 +847,12 @@ final class AttachMenuEntry {
 
   /// Its label.
   final String label;
+
+  /// The icon before the label; null for none.
+  final ChromeIconId? icon;
+
+  /// Whether a gap stands between it and the entry before it.
+  final bool startsGroup;
 
   /// Whether it is on, for an entry that turns something on and off; null for
   /// one that acts.
@@ -739,6 +892,20 @@ abstract final class AttachMenu {
         if (only?.contains(item) ?? true)
           AttachMenuEntry(
             id: 'send-${item.name}',
+            // One among the entries of an item, which have none.
+            icon: only != null
+                ? null
+                : switch (item) {
+                    AttachSendMenuItem.silent => ChromeIconId.mute,
+                    AttachSendMenuItem.schedule ||
+                    AttachSendMenuItem.whenOnline => ChromeIconId.sending,
+                    AttachSendMenuItem.captionAbove =>
+                      send.options.value.captionAbove
+                          ? ChromeIconId.moveDown
+                          : ChromeIconId.moveUp,
+                    AttachSendMenuItem.highQuality => ChromeIconId.highQuality,
+                    AttachSendMenuItem.spoiler => ChromeIconId.spoiler,
+                  },
             label: switch (item) {
               AttachSendMenuItem.silent => strings.sendSilently,
               AttachSendMenuItem.schedule => strings.schedule,
@@ -767,29 +934,41 @@ abstract final class AttachMenu {
   ///
   /// A raised keyboard (the caption's) goes down as it opens and stays down
   /// when it closes ([SurfaceKeyboard.closeForOpen]).
+  ///
+  /// [byHold] when a held press opened it: it plays the platform's
+  /// long-press feedback, and the press takes no further part.
   static Future<void> show(
     BuildContext context, {
     required Rect anchor,
     required List<AttachMenuEntry> entries,
     ChromeMenuLook look = overflowLook,
+    bool byHold = false,
   }) {
     SurfaceKeyboard.closeForOpen();
     final handle = ChromeMenu.show(
       context,
       anchor: anchor,
       look: look,
+      byHold: byHold,
       entries: [
-        for (final entry in entries)
+        for (final (index, entry) in entries.indexed) ...[
+          if (entry.startsGroup && index > 0) const ChromeMenuEntry.gap(),
           ChromeMenuEntry.action(
             id: 'attach-menu-${entry.id}',
             label: entry.label,
+            icon: switch (entry.icon) {
+              final icon? => ChromeIcon(icon),
+              null => null,
+            },
             checked: entry.checked,
             onSelected: () {
               if (context.mounted) unawaited(entry.onSelected(context));
             },
           ),
+        ],
       ],
     );
+    if (byHold) handle.cancel();
     return handle.closed;
   }
 
@@ -798,8 +977,15 @@ abstract final class AttachMenu {
   static const ChromeMenuLook albumLook = ChromeMenuLook.classic(
     placement: ChromeMenuPlacement(covers: true, align: ChromeMenuAlign.start),
     // A row of the album list: the 30 square cover 16 in from the start,
-    // the name 12 after it, then the count.
-    style: ChromeMenuStyle(rowInset: 16, iconSize: 30, labelInset: 42),
+    // the name 12 after it, then the count 6 after the name, a little
+    // lower.
+    style: ChromeMenuStyle(
+      rowInset: 16,
+      iconSize: 30,
+      labelInset: 42,
+      detailGap: 6,
+      detailDrop: 1.6,
+    ),
   );
 
   /// Shows the albums of [menu] at the switcher (the library picker's
@@ -824,17 +1010,46 @@ abstract final class AttachMenu {
               id: 'attach-album-${album.id.value}',
               label: menu.labels.titleOf(album),
               detail: '${album.count}',
-              icon: LibraryAlbumCover(
-                album: album,
-                extent: 30,
-                placeholder: placeholder,
-              ),
+              icon: switch (album.cover) {
+                null => _NoCover(color: placeholder),
+                _ => LibraryAlbumCover(
+                  album: album,
+                  extent: 30,
+                  placeholder: placeholder,
+                ),
+              },
               onSelected: () => menu.onSelected(album),
             ),
         ],
       ),
     );
   }
+}
+
+// In the cover's place for an album without one: the picture icon on a
+// rounder tile.
+class _NoCover extends StatelessWidget {
+  const _NoCover({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: 30,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Center(
+        child: ChromeIcon(
+          ChromeIconId.image,
+          size: 18,
+          color: ChromeThemeScope.paletteOf(context).iconIdle,
+        ),
+      ),
+    ),
+  );
 }
 
 // A chrome menu as the library picker's seam sees it.
@@ -861,14 +1076,20 @@ final class _AlbumMenu implements PresentedMenu {
 
 /// The panel taking the tab bar's place while something is selected: it
 /// comes in by the policy's reveal (Android: a fade and the send button
-/// growing from 0.2; iOS: a rise of 44 and a fade) and leaves the same way
+/// growing from 0.2; iOS: a fade and the send button growing from nothing)
+/// and leaves the same way
 /// when the selection empties.
 class AttachPanelReveal extends StatefulWidget {
   /// The reveal of [controller]'s panel.
-  const AttachPanelReveal({required this.controller, super.key});
+  const AttachPanelReveal({required this.controller, this.slot, super.key});
 
   /// The panel's state.
   final AttachSendController controller;
+
+  /// What stands above the panel's place (a page's bottom slot), its value
+  /// null for nothing: on the keyboard or the safe area while the panel is
+  /// away, rising with the panel as it comes in under it.
+  final ValueListenable<Widget?>? slot;
 
   @override
   State<AttachPanelReveal> createState() => _AttachPanelRevealState();
@@ -908,8 +1129,9 @@ class _AttachPanelRevealState extends State<AttachPanelReveal>
   Widget build(BuildContext context) {
     final rise = widget.controller.policy.panel.revealRise;
     final curved = CurvedAnimation(parent: _$shown, curve: _curve);
+    final slot = widget.slot;
     return AnimatedBuilder(
-      animation: _$shown,
+      animation: Listenable.merge([_$shown, slot]),
       // The composer's island floats over the page as it does over the
       // chat; the sheet's bottom fade is under it, not a band.
       child: Column(
@@ -935,21 +1157,49 @@ class _AttachPanelRevealState extends State<AttachPanelReveal>
       ),
       builder: (context, panel) {
         final t = _curve.transform(_$shown.value);
-        return Offstage(
-          offstage: _$shown.value == 0,
-          child: IgnorePointer(
-            ignoring: _$shown.value < 1,
-            child: Opacity(
-              key: const ValueKey('attach-panel'),
-              opacity: t.clamp(0.0, 1.0),
-              child: Transform.translate(
-                offset: Offset(0, rise * (1 - t)),
-                child: panel,
+        final share = t.clamp(0.0, 1.0);
+        final above = slot?.value;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (above != null) ...[
+              KeyedSubtree(key: const ValueKey('attach-slot'), child: above),
+              SizedBox(height: _slotRest(context) * (1 - share)),
+            ],
+            // Under a slot the panel's place grows with its reveal, so the
+            // slot rises from where it stood instead of jumping over it.
+            Align(
+              key: const ValueKey('attach-panel-place'),
+              alignment: Alignment.bottomCenter,
+              heightFactor: above == null ? 1 : share,
+              child: Offstage(
+                offstage: _$shown.value == 0,
+                child: IgnorePointer(
+                  ignoring: _$shown.value < 1,
+                  child: Opacity(
+                    key: const ValueKey('attach-panel'),
+                    opacity: share,
+                    child: Transform.translate(
+                      offset: Offset(0, rise * (1 - t)),
+                      child: panel,
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
+          ],
         );
       },
     );
   }
+
+  // How far the slot stands above the bar's bottom while the panel is away:
+  // the safe area a keyboard does not cover, and the keyboard itself where
+  // the bar stands under it (over a dock) instead of on it.
+  double _slotRest(BuildContext context) =>
+      MediaQuery.paddingOf(context).bottom +
+      switch (widget.controller.captionDock) {
+        null => 0,
+        _ => MediaQuery.viewInsetsOf(context).bottom,
+      };
 }

@@ -196,6 +196,29 @@ void main() {
     expect(calls.last.method, 'updateBadge');
   });
 
+  // The plugin's macOS side reads a text action's placeholder without asking
+  // whether there is one, and takes the app down where it is missing.
+  test('macOS: every text action has a placeholder', () async {
+    await on(TargetPlatform.macOS).start();
+
+    final settings =
+        calls.firstWhere((call) => call.method == 'initialize').arguments
+            as Map<Object?, Object?>;
+    final typed = [
+      for (final category
+          in (settings['notificationCategories']! as List<Object?>)
+              .cast<Map<Object?, Object?>>())
+        for (final action
+            in (category['actions']! as List<Object?>)
+                .cast<Map<Object?, Object?>>())
+          if (action['type'] == 'text') action,
+    ];
+    expect(typed, isNotEmpty);
+    expect([
+      for (final action in typed) action['placeholder'],
+    ], isNot(contains(null)));
+  });
+
   test('an answer before anyone listens waits; the next arrives at once '
       'as given', () async {
     final notifications = on(TargetPlatform.android);

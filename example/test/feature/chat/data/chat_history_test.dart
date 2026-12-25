@@ -281,6 +281,9 @@ final class _CountedRemote implements ChatHistoryRemote {
   );
 
   @override
+  IChatMessage rowOf(CachedMessage row) => _remote.rowOf(row);
+
+  @override
   Future<ChatHistoryEnds> ends(CachedChatId chat) =>
       _count('ends', () => _remote.ends(chat));
 
