@@ -5,7 +5,7 @@
 /// item dropped by its cross leaves the bubble.
 ///
 /// **Seam:** `DemoMessageBubble` rows of a mounted `ChatScrollView` over a
-/// chat bound to a `DemoOutbox` (fake transfers, the fake server), with a
+/// chat bound to a `AppOutbox` (fake transfers, the fake server), with a
 /// body host carrying a `ChatMediaHost`; observed through the widget tree
 /// and the selection facade's hit resolution.
 library;
@@ -28,6 +28,8 @@ import 'package:chat_scroll_view_example/src/feature/message/widget/failed_badge
 import 'package:chat_scroll_view_example/src/feature/message/widget/media_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/message_delivery_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/widget/delivery_mark_motion.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -54,9 +56,9 @@ void main() {
   late MessageMediaState state;
   late FakeOutboxTransfers transfers;
   late DemoChatServer server;
-  late DemoOutbox demo;
+  late AppOutbox demo;
   late GeneratedChatDataSource source;
-  late DemoOutboxChat bound;
+  late OutboxChat bound;
   late ChatSelectionController selection;
   late FakeTrackedTransfers tracked;
   late FakeAssetProducer producer;
@@ -97,7 +99,7 @@ void main() {
     MessageMediaPolicy policy = const MessageMediaPolicy.android(),
   }) async {
     bound = demo.chat(chat);
-    await tester.runAsync(() => bound.attach(source));
+    await tester.runAsync(() => bound.bind(source).restore());
     final media = ChatMediaHost(
       chatId: chat,
       resolver: FakeLinkPreviewResolver(),
@@ -138,7 +140,7 @@ void main() {
                         message: message,
                         selection: selection,
                         host: host,
-                        outbox: bound,
+                        delivery: MessageDelivery$Outbox(bound.binding),
                       ),
                       null => const SizedBox(height: 40),
                     },
@@ -200,14 +202,14 @@ void main() {
     );
     expect(
       tester
-          .widget<DemoDeliveryMeta>(
+          .widget<DeliveryMeta>(
             find.descendant(
               of: find.byType(MessageMediaBubbleLayout),
-              matching: find.byType(DemoDeliveryMeta),
+              matching: find.byType(DeliveryMeta),
             ),
           )
           .delivery,
-      DemoDelivery.sending,
+      DeliveryGlyph.sending,
     );
   });
 
@@ -223,7 +225,7 @@ void main() {
     );
     await settle(tester);
 
-    expect(bound.isFailedAt(sent.id), isTrue);
+    expect(bound.binding.isFailedAt(sent.id), isTrue);
     expect(
       tester
           .widget<MessageMediaBubbleLayout>(
@@ -244,7 +246,7 @@ void main() {
     expect(
       onBadge,
       isA<ChatInlineHit$BodyPart>()
-          .having((h) => h.partId, 'part', isA<DemoErrorBadgePart>())
+          .having((h) => h.partId, 'part', isA<FailedBadgePart>())
           .having((h) => h.role, 'role', ChatBodyPartRole.menu),
     );
     final onCell = selection.resolveInlineHit(
@@ -275,7 +277,7 @@ void main() {
       );
       await settle(tester);
 
-      expect(bound.isFailedAt(sent.id), isTrue);
+      expect(bound.binding.isFailedAt(sent.id), isTrue);
       final badge = find.byType(DemoErrorBadge);
       expect(badge, findsOneWidget);
       // The bubble's row: the bubble and the badge beside it.
@@ -293,7 +295,7 @@ void main() {
       expect(
         selection.resolveInlineHit(sent.id, drawn.center),
         isA<ChatInlineHit$BodyPart>()
-            .having((h) => h.partId, 'part', isA<DemoErrorBadgePart>())
+            .having((h) => h.partId, 'part', isA<FailedBadgePart>())
             .having((h) => h.role, 'role', ChatBodyPartRole.menu),
       );
     },

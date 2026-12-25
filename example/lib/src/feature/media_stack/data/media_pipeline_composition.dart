@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/capture_media.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/platform/library_players.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/sent_documents.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_pack_source.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
@@ -38,7 +38,7 @@ abstract final class MediaPipelineComposition {
   static ({
     AssetPipeline pipeline,
     SentDocuments sentDocuments,
-    DemoOutgoingMedia outgoingMedia,
+    OutgoingMedia outgoingMedia,
   })
   compose({
     required TeardownStack teardowns,
@@ -72,7 +72,7 @@ abstract final class MediaPipelineComposition {
     // The user's outgoing media, before the server has it: its keys are the
     // outbox's items', and its pictures come from where each was picked (the
     // library, a capture, a file), through the routes below.
-    final outgoingMedia = DemoOutgoingMedia(
+    final outgoingMedia = OutgoingMedia(
       know: (descriptor) => pipeline.know(descriptor),
       warmPreview: (descriptor) => pipeline.warmPreview(descriptor),
     );
@@ -188,7 +188,7 @@ final class DeviceLibrary {
 
   /// The user's outgoing media: an item's video plays from where it was
   /// picked until the server has it.
-  DemoOutgoingMedia? outgoing;
+  OutgoingMedia? outgoing;
 
   /// Frees the players and the library, if they were made.
   void dispose() {

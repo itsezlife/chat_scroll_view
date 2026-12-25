@@ -6,7 +6,7 @@
 /// outbox is asked once per row, and the row is entering while it moves.
 ///
 /// **Seam:** `DemoMessageBubble` rows of a mounted `ChatScrollView` under a
-/// `DemoRowAppearanceScope`, over a chat bound to a `DemoOutbox` (fake
+/// `DemoRowAppearanceScope`, over a chat bound to a `AppOutbox` (fake
 /// transfers, the fake server); observed through rows' rects (their paint
 /// transform), the bubble's opacity, `DemoRowEntering` and
 /// `RecordingDiagnostics`.
@@ -29,6 +29,8 @@ import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_row_frame.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/row_entrance.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/message_delivery_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/testing.dart';
@@ -44,9 +46,9 @@ void main() {
   const history = 30;
   const me = 'Hixie';
 
-  late DemoOutbox demo;
+  late AppOutbox demo;
   late GeneratedChatDataSource source;
-  late DemoOutboxChat bound;
+  late OutboxChat bound;
   late ChatScrollController controller;
 
   Future<void> pump(
@@ -68,9 +70,7 @@ void main() {
     );
     bound = demo.chat(chat);
     controller = ChatScrollController()..jumpTo(history - 1);
-    await tester.runAsync(
-      () => bound.attach(source, atBottom: () => controller.isAtTail.value),
-    );
+    await tester.runAsync(() => bound.bind(source).restore());
     final selection = ChatSelectionController(chatId: chat);
     addTearDown(selection.dispose);
     addTearDown(controller.dispose);
@@ -106,7 +106,7 @@ void main() {
                         isOutgoing: message.isFrom(AccountSession$Fake.me.id),
                         message: message,
                         selection: selection,
-                        outbox: bound,
+                        delivery: MessageDelivery$Outbox(bound.binding),
                       ),
                       null => const SizedBox(height: 40),
                     },
@@ -315,7 +315,7 @@ void main() {
         matching: find.byType(DemoMessageMeta),
       ),
     );
-    expect(meta.delivery, DemoDelivery.sent);
+    expect(meta.delivery, DeliveryGlyph.sent);
     expect(meta.motion?.transition, isNull);
     await drain(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));

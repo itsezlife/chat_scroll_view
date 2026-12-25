@@ -45,7 +45,7 @@ abstract final class NotificationsComposition {
     required KeyValueStore storage,
     required NotifySettingsServer server,
     required AccountSync? sync,
-    required DemoOutbox outbox,
+    required AppOutbox outbox,
     required ChatOpenRequests opens,
   }) async {
     final prompt = switch (platform.access) {

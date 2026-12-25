@@ -16,8 +16,9 @@ import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_view.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/local_id_store.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -35,18 +36,18 @@ void main() {
 
   late FakeOutboxTransfers transfers;
   late DemoChatServer server;
-  late DemoOutbox demo;
+  late AppOutbox demo;
   late GeneratedChatDataSource source;
 
-  DemoOutbox outboxOver(FakeOutboxTransfers transfers) => TestOutbox.over(
+  AppOutbox outboxOver(FakeOutboxTransfers transfers) => TestOutbox.over(
     transfers,
     server: server,
     latency: AccountMessages$Fake.defaultLatency,
   );
 
-  Future<DemoOutboxChat> openChat({DemoOutbox? over}) async {
+  Future<OutboxChat> openChat({AppOutbox? over}) async {
     final bound = (over ?? demo).chat(chat);
-    await bound.attach(source);
+    await bound.bind(source).restore();
     return bound;
   }
 
@@ -61,7 +62,7 @@ void main() {
     await demo.dispose();
   });
 
-  OutgoingStatus statusOf(DemoOutboxChat bound, String clientMessageId) => demo
+  OutgoingStatus statusOf(OutboxChat bound, String clientMessageId) => demo
       .outbox
       .byClientMessageId(chat, ClientMessageId(clientMessageId))!
       .status;
@@ -203,8 +204,8 @@ void main() {
     expect(source.getMessage(history + 1)!.sender, DemoChatServer.peerName);
     expect(source.newestKnownId, history + 1);
     // The server numbered the peer first: the map says so.
-    expect(bound.serverIdOf(history), history + 1);
-    expect(bound.serverIdOf(history + 1), history);
+    expect(bound.binding.serverIdOf(history), history + 1);
+    expect(bound.binding.serverIdOf(history + 1), history);
   });
 
   test('a rejection leaves the message failed in the tail', () async {
@@ -223,7 +224,7 @@ void main() {
   });
 
   group('a failed message stays in place', () {
-    Future<OutgoingMessage> failedPhoto(DemoOutboxChat bound) async {
+    Future<OutgoingMessage> failedPhoto(OutboxChat bound) async {
       final message = bound
           .sendPlanned(
             [PlannedSend.single(AttachItems.photo('p1'), form: SendForm.media)],
@@ -267,8 +268,8 @@ void main() {
         const OutgoingStatus.failed(OutgoingFailure.network()),
       );
       // The server never numbered the failed one.
-      expect(bound.serverIdOf(history + 1), history);
-      expect(bound.serverIdOf(history + 3), history + 2);
+      expect(bound.binding.serverIdOf(history + 1), history);
+      expect(bound.binding.serverIdOf(history + 3), history + 2);
     });
 
     test('a retry brings it back at the end, its old id left a hole', () async {
@@ -284,7 +285,7 @@ void main() {
       expect(bodyAt(history + 1), contains('uploading photo'));
 
       expect(
-        await bound.retry(failed.clientMessageId),
+        await bound.binding.retry(failed.clientMessageId),
         OutgoingRetryOutcome.retried,
       );
 
@@ -300,7 +301,10 @@ void main() {
       bound.sendText('next');
       await pumpEventQueue();
 
-      expect(bound.deleteAt(history), OutgoingCancelOutcome.cancelled);
+      expect(
+        bound.binding.deleteOutgoingAt(history),
+        OutgoingCancelOutcome.cancelled,
+      );
 
       expect(source.pendingRemovalIds, {history});
       expect(bodyAt(history + 1), contains('next'));
@@ -317,7 +321,7 @@ void main() {
         transfers,
         server: server,
         positions: OutgoingPositionStore(storage),
-        localIds: DemoLocalIdStore(storage),
+        localIds: LocalIdStore(storage),
         latency: AccountMessages$Fake.defaultLatency,
       );
       final bound = await openChat();
@@ -333,11 +337,11 @@ void main() {
         transfers,
         server: server,
         positions: OutgoingPositionStore(storage),
-        localIds: DemoLocalIdStore(storage),
+        localIds: LocalIdStore(storage),
         latency: AccountMessages$Fake.defaultLatency,
       );
       addTearDown(restarted.dispose);
-      await restarted.chat(chat).attach(history2);
+      await restarted.chat(chat).bind(history2).restore();
 
       expect(
         restarted.outbox
@@ -354,7 +358,9 @@ void main() {
   test('a denial fails the message and tells the chat', () async {
     final denied = <CapabilityAction>[];
     final bound = demo.chat(chat);
-    await bound.attach(source, onDenied: (action, _) => denied.add(action));
+    final binding = bound.bind(source)
+      ..addDeniedListener((action, _) => denied.add(action));
+    await binding.restore();
     server.script(chat, DemoServerScript.deny);
 
     final message = bound.sendText('nope')!;
@@ -375,18 +381,14 @@ void main() {
       final deniedHere = <CapabilityAction>[];
       final deniedThere = <CapabilityAction>[];
       final here = demo.chat(chat);
-      await here.attach(
+      await (here.bind(
         source,
-        onDenied: (action, _) => deniedHere.add(action),
-      );
+      )..addDeniedListener((action, _) => deniedHere.add(action))).restore();
       final otherSource = GeneratedChatDataSource(messageCount: history);
       addTearDown(otherSource.dispose);
-      await demo
-          .chat(const ChatId('other'))
-          .attach(
-            otherSource,
-            onDenied: (action, _) => deniedThere.add(action),
-          );
+      await (demo.chat(const ChatId('other')).bind(otherSource)
+            ..addDeniedListener((action, _) => deniedThere.add(action)))
+          .restore();
       server.script(chat, DemoServerScript.deny);
 
       here.sendText('nope');
@@ -487,7 +489,7 @@ void main() {
       await pumpEventQueue();
       final asked = <MediaItemId>[];
 
-      final outcome = await bound.retry(
+      final outcome = await bound.binding.retry(
         message.clientMessageId,
         askForSource: (item) async {
           asked.add(item);
@@ -513,11 +515,13 @@ void main() {
     );
     addTearDown(capabilities.dispose);
     final bound = demo.chat(chat);
-    await bound.attach(source, capabilities: capabilities);
+    final binding = bound.bind(source);
+    final stopFollowing = binding.followCapabilities(capabilities);
+    await binding.restore();
 
     expect(bound.sendText('held'), isNull);
 
-    bound.detach();
+    stopFollowing();
     expect(bound.sendText('free'), isNotNull);
   });
 
@@ -556,7 +560,7 @@ void main() {
         if (filter.matchesBesidesLevel(record)) record.op,
     ];
     expect(ops, containsAll(['accepted', 'fakeServer', 'published']));
-    expect(bound.clientMessageIdAt(history), message.clientMessageId);
+    expect(bound.binding.clientMessageIdAt(history), message.clientMessageId);
     expect(
       [for (final record in journal.records) record.fields.values].join(),
       isNot(contains('logged')),
@@ -570,7 +574,7 @@ void main() {
       _ => const [],
     };
 
-    OutgoingMessage sendAlbum(DemoOutboxChat bound) => bound
+    OutgoingMessage sendAlbum(OutboxChat bound) => bound
         .sendPlanned(
           [
             PlannedSend.group([
@@ -620,7 +624,7 @@ void main() {
         );
         expect([
           for (final item in request.items) item.key,
-        ], everyElement(predicate<MediaKey>(DemoOutgoingMedia.isOutgoing)));
+        ], everyElement(predicate<MediaKey>(OutgoingMedia.isOutgoing)));
       },
     );
 
@@ -692,7 +696,7 @@ void main() {
       await demo.dispose();
 
       final known = <MediaDescriptor>[];
-      final media = DemoOutgoingMedia(know: known.add);
+      final media = OutgoingMedia(know: known.add);
       demo = TestOutbox.over(
         FakeOutboxTransfers(),
         server: server,

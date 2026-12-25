@@ -1,5 +1,5 @@
 import 'package:chat_outbox/chat_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/widget/delivery_mark_motion.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
@@ -14,8 +14,8 @@ import 'package:flutter/widgets.dart';
 //   it hands the list as its row slide (the list draws, hit-tests and keeps
 //   built every row the slide shows), where the list ends, and whether it
 //   shows its newest message.
-// - `DemoOutgoingRowAppearance`, around the user's own row: asks the outbox
-//   once how it appears, and runs it.
+// - `DemoOutgoingRowAppearance`, around the user's own row: asks its
+//   delivery once how it appears, and runs it.
 
 // --- Scope ------------------------------------------------------------------
 
@@ -154,26 +154,26 @@ final class DemoListShift extends ChangeNotifier
 
 // --- A fresh outgoing row ------------------------------------------------------
 
-/// The user's own row [messageId] of an [outbox] chat, appearing as its
-/// platform does when the outbox says it is fresh.
+/// The user's own row [messageId], appearing as its platform does when its
+/// [delivery] says it is fresh.
 ///
-/// It asks once, as it is first built (`DemoOutboxChat.appearanceAt`):
+/// It asks once, as it is first built ([MessageDelivery.entranceOf]):
 /// a slide starts from the row's first layout, so no frame shows the rows
 /// jump; a fade and scale of the bubble waits its delay by where the row
 /// ends; a flight (the media cells fly) or none leaves the row as it is.
 /// While it moves the row is [DemoRowEntering], which holds back the status
 /// motion the platform holds back meanwhile.
 class DemoOutgoingRowAppearance extends StatefulWidget {
-  /// The appearance of row [messageId] of [outbox]'s chat.
+  /// The appearance of row [messageId] of [delivery]'s chat.
   const DemoOutgoingRowAppearance({
-    required this.outbox,
+    required this.delivery,
     required this.messageId,
     required this.child,
     super.key,
   });
 
-  /// The chat's outbox binding.
-  final DemoOutboxChat outbox;
+  /// How the chat's own messages are on their way.
+  final MessageDelivery delivery;
 
   /// The row.
   final int messageId;
@@ -213,11 +213,11 @@ class _DemoOutgoingRowAppearanceState extends State<DemoOutgoingRowAppearance>
     _asked = true;
     final scope = _AppearanceScope.of(context);
     if (scope == null) return;
-    final appearance = widget.outbox.appearanceAt(
+    final appearance = widget.delivery.entranceOf(
       widget.messageId,
       atBottom: scope.widget.atBottom(),
       reduceMotion: MediaQuery.maybeDisableAnimationsOf(context) ?? false,
-      policy: DemoOutgoingMotion.appearanceOf(context),
+      policy: OutgoingMotion.appearanceOf(context),
     );
     _appearance = appearance;
     switch (appearance) {

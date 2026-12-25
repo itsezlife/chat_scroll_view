@@ -15,6 +15,8 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart'
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/message_delivery_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
 import 'package:content_model/content_model.dart' show MediaItemId;
 import 'package:flutter_test/flutter_test.dart';
@@ -29,9 +31,10 @@ void main() {
 
   late FakeOutboxTransfers transfers;
   late DemoChatServer server;
-  late DemoOutbox demo;
+  late AppOutbox demo;
   late GeneratedChatDataSource source;
-  late List<DemoDelivery> announced;
+  late List<OutboxSendPhase> announced;
+  late MessageDelivery delivery;
 
   setUp(() {
     transfers = FakeOutboxTransfers();
@@ -49,15 +52,14 @@ void main() {
     await demo.dispose();
   });
 
-  Future<DemoOutboxChat> openChat({
+  Future<OutboxChat> openChat({
     Future<SourceBytes?> Function(MediaItemId item)? askForSource,
   }) async {
     final bound = demo.chat(chat);
-    await bound.attach(
-      source,
-      announce: announced.add,
-      askForSource: askForSource,
-    );
+    final binding = bound.bind(source)
+      ..addSendPhaseListener((_, phase) => announced.add(phase));
+    delivery = MessageDelivery$Outbox(binding, askForSource: askForSource);
+    await binding.restore();
     return bound;
   }
 
@@ -71,7 +73,7 @@ void main() {
     byteSize: 100,
   );
 
-  OutgoingMessage sendPhoto(DemoOutboxChat bound) => bound
+  OutgoingMessage sendPhoto(OutboxChat bound) => bound
       .sendPlanned(
         [photo('p1')],
         bodies: ['photo'],
@@ -113,14 +115,14 @@ void main() {
       final message = sendPhoto(bound);
       await pumpEventQueue();
 
-      expect(bound.deliveryOf(message.position), DemoDelivery.sending);
+      expect(delivery.glyphOf(message.position), DeliveryGlyph.sending);
     });
 
     test('reads one check once sent, and the second check only when the '
         'server says the message was read', () async {
       final bound = await openChat();
       var changes = 0;
-      bound.deliveryChanges.addListener(() => changes++);
+      delivery.changes.addListener(() => changes++);
 
       bound.sendText('hello');
       await pumpEventQueue();
@@ -134,12 +136,12 @@ void main() {
             ?.status,
         const OutgoingStatus.sent(),
       );
-      expect(bound.deliveryOf(history), DemoDelivery.sent);
+      expect(delivery.glyphOf(history), DeliveryGlyph.sent);
 
       changes = 0;
       server.markRead(chat, history);
 
-      expect(bound.deliveryOf(history), DemoDelivery.read);
+      expect(delivery.glyphOf(history), DeliveryGlyph.read);
       expect(changes, 1);
     });
 
@@ -155,11 +157,11 @@ void main() {
       final message = sendPhoto(bound);
       await pumpEventQueue();
       var changes = 0;
-      bound.deliveryChanges.addListener(() => changes++);
+      delivery.changes.addListener(() => changes++);
 
       await failUpload(message);
 
-      expect(bound.deliveryOf(message.position), DemoDelivery.notSent);
+      expect(delivery.glyphOf(message.position), DeliveryGlyph.notSent);
       expect(changes, greaterThan(0));
     });
   });
@@ -175,7 +177,7 @@ void main() {
       transfers.setState(jobOf(message), const PublishJobState.publishing());
       await pumpEventQueue();
 
-      expect(announced, [DemoDelivery.sending, DemoDelivery.sent]);
+      expect(announced, [OutboxSendPhase.started, OutboxSendPhase.sent]);
     });
 
     test('a failed send ends as not sent', () async {
@@ -185,7 +187,7 @@ void main() {
       await pumpEventQueue();
       await failUpload(message);
 
-      expect(announced, [DemoDelivery.sending, DemoDelivery.notSent]);
+      expect(announced, [OutboxSendPhase.started, OutboxSendPhase.failed]);
     });
   });
 
@@ -198,7 +200,7 @@ void main() {
       final at = demo.outbox.byClientMessageId(chat, message.clientMessageId)!;
 
       final outcomes = await Future.wait([
-        for (var i = 0; i < 10; i++) bound.retryAt(at.position),
+        for (var i = 0; i < 10; i++) bound.binding.retryAt(at.position),
       ]);
 
       expect(transfers.retried, [jobOf(message)]);
@@ -209,7 +211,7 @@ void main() {
       // The retried message is a new row at the end.
       final now = demo.outbox.byClientMessageId(chat, message.clientMessageId)!;
       expect(now.position, greaterThan(at.position));
-      expect(bound.deliveryOf(now.position), DemoDelivery.sending);
+      expect(delivery.glyphOf(now.position), DeliveryGlyph.sending);
     });
 
     test(
@@ -232,7 +234,7 @@ void main() {
         )!;
 
         final retries = [
-          for (var i = 0; i < 10; i++) bound.retryAt(at.position),
+          for (var i = 0; i < 10; i++) delivery.retry(at.position),
         ];
         await pumpEventQueue();
         answer.complete(SourceBytes.file('/again.jpg', size: 100));
@@ -252,7 +254,7 @@ void main() {
       final job = jobOf(message);
 
       for (var i = 0; i < 10; i++) {
-        bound.deleteAt(at.position);
+        bound.binding.deleteOutgoingAt(at.position);
       }
       await pumpEventQueue();
 
@@ -269,9 +271,9 @@ void main() {
       () async {
         final bound = await openChat();
 
-        expect(await bound.retryAt(history - 1), isNull);
-        expect(bound.deleteAt(history - 1), isNull);
-        expect(bound.isFailedAt(history - 1), isFalse);
+        expect(await bound.binding.retryAt(history - 1), isNull);
+        expect(bound.binding.deleteOutgoingAt(history - 1), isNull);
+        expect(delivery.isFailed(history - 1), isFalse);
       },
     );
   });

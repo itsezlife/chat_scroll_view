@@ -13,7 +13,7 @@
 /// | corners | 8 | 9 | half the height |
 ///
 /// **Seam:** `DemoMediaBubble` over a `ContentAssetScope` with a
-/// `FakeAssetProducer`, its time pill found around its `DemoDeliveryMeta`.
+/// `FakeAssetProducer`, its time pill found around its `DeliveryMeta`.
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
@@ -77,10 +77,10 @@ void main() {
   ]) {
     group(name, () {
       for (final (state, delivery, edited) in [
-        ('sent', DemoDelivery.sent, false),
-        ('sending', DemoDelivery.sending, false),
-        ('failed', DemoDelivery.notSent, false),
-        ('edited', DemoDelivery.read, true),
+        ('sent', DeliveryGlyph.sent, false),
+        ('sending', DeliveryGlyph.sending, false),
+        ('failed', DeliveryGlyph.notSent, false),
+        ('edited', DeliveryGlyph.read, true),
       ]) {
         testWidgets('a $state message: the pill is its meta plus the '
             'padding a side', (tester) async {
@@ -143,17 +143,17 @@ void main() {
           );
           await tester.pump(const Duration(seconds: 1));
 
-          final meta = find.byType(DemoDeliveryMeta);
+          final meta = find.byType(DeliveryMeta);
           final pill = find
               .ancestor(of: meta, matching: find.byType(DecoratedBox))
               .first;
           final drawnMeta = tester.getSize(meta);
           final inPill =
-              delivery == DemoDelivery.notSent &&
+              delivery == DeliveryGlyph.notSent &&
               badge.placement == DemoErrorBadgePlacement.time;
           // What the meta shows: its time (and "edited") and, but for a
           // failed message, its status glyph after a gap.
-          final glyph = delivery == DemoDelivery.notSent
+          final glyph = delivery == DeliveryGlyph.notSent
               ? 0.0
               : DemoMessageMeta.statusWidth;
           final content = switch (statusSlot) {

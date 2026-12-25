@@ -16,7 +16,7 @@ import 'package:chat_scroll_view_example/src/feature/composer/data/chat_draft_st
     show ChatDraftStore, ComposerDraft;
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_transfers.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/app_transfers.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' as foundation;
 import 'package:mpx/mpx.dart' show NetworkClass;
@@ -25,7 +25,7 @@ import 'package:mpx/mpx.dart' show NetworkClass;
 /// debug panel cuts it with.
 typedef AccountConnection = ({
   DemoConnection connection,
-  DemoNetworkCut networkCut,
+  NetworkCut networkCut,
   foundation.ValueNotifier<bool> serverSilent,
 });
 
@@ -44,7 +44,7 @@ abstract final class AccountComposition {
     required foundation.ValueListenable<NetworkClass> network,
     required bool synced,
   }) {
-    final networkCut = teardowns.own(DemoNetworkCut(), (cut) => cut.dispose());
+    final networkCut = teardowns.own(NetworkCut(), (cut) => cut.dispose());
     final serverSilent = teardowns.own(
       foundation.ValueNotifier<bool>(false),
       (silent) => silent.dispose(),
@@ -95,7 +95,7 @@ abstract final class AccountComposition {
     required ChatDraftStore drafts,
     required foundation.ValueListenable<LastSeenPrivacy> lastSeen,
     required DemoConnection connection,
-    required DemoOutbox outbox,
+    required AppOutbox outbox,
     required foundation.ValueListenable<NetworkClass> network,
     required bool withPresence,
   }) async {
@@ -177,7 +177,7 @@ abstract final class AccountComposition {
     required TeardownStack teardowns,
     required AccountBackend backend,
     required AccountSync sync,
-    required DemoOutbox outbox,
+    required AppOutbox outbox,
     required UserId self,
   }) {
     final platform = AppPlatformPolicy.current();
@@ -198,6 +198,6 @@ abstract final class AccountComposition {
         senderOf: backend.presence.userOf,
       ),
       (presence) => presence.dispose(),
-    )..followUploads(outbox.unsentChanges, () => outbox.uploadingKinds);
+    )..followUploads(outbox.unsent.changes, () => outbox.unsent.uploadingKinds);
   }
 }

@@ -278,7 +278,8 @@ argument of the call that needs it:
 | sync could not list what changed | `addHistoryStaleListener` |
 | a mark may have changed | `deliveryChanges`, read with `deliveryOf` |
 | the chat's capabilities while it is open | `followCapabilities(source)`, which answers its own end |
-| the list was at its bottom at the send | `send(atBottom:)`, `sendInTurn(atBottom:)` |
+| the list was at its bottom at the send | `send(atBottom:)`, `sendInTurn(atBottom:)`, which may answer null once no list is open |
+| the kind of chat the marks follow, when this open knows it | `delivery`, which can be set |
 | the file of a lost source | `retry(askForSource:)` |
 
 The binding disposes nothing it was given: end the bindings first, then the

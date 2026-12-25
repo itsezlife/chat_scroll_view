@@ -8,7 +8,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart'
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx/mpx.dart';
@@ -31,7 +31,7 @@ void main() {
   late FakeUploadTransport transport;
   late Transfers transfers;
   late DemoChatServer server;
-  late DemoOutbox demo;
+  late AppOutbox demo;
 
   setUp(() async {
     directory = Directory.systemTemp.createTempSync('send_order_');
@@ -71,7 +71,7 @@ void main() {
     fail('$what did not happen');
   }
 
-  OutgoingMessage sendPhoto(DemoOutboxChat bound) {
+  OutgoingMessage sendPhoto(OutboxChat bound) {
     final file = File('${directory.path}/photo.jpg')
       ..writeAsStringSync('0123456789ab');
     return bound
@@ -95,7 +95,9 @@ void main() {
         'follows when its upload ends, numbered after it, and its row stays '
         'above', () async {
       final bound = demo.chat(chat);
-      await bound.attach(GeneratedChatDataSource(messageCount: history));
+      await bound
+          .bind(GeneratedChatDataSource(messageCount: history))
+          .restore();
 
       final photo = sendPhoto(bound);
       await until(() => transport.heldFinishes > 0, 'the photo upload');
@@ -106,8 +108,8 @@ void main() {
         'the later send',
       );
       expect(statusOf(photo), const OutgoingStatus.uploading());
-      expect(bound.deliveryOf(photo.position), DemoDelivery.sending);
-      expect(bound.deliveryOf(later.position), DemoDelivery.sent);
+      expect(bound.binding.deliveryOf(photo.position), DeliveryMark.clock);
+      expect(bound.binding.deliveryOf(later.position), DeliveryMark.sent);
       expect(
         [for (final m in server.history(chat)) m.clientMessageId],
         ['${later.clientMessageId}'],
@@ -124,13 +126,13 @@ void main() {
         [for (final m in server.history(chat)) m.clientMessageId],
         ['${later.clientMessageId}', '${photo.clientMessageId}'],
       );
-      expect(bound.serverIdOf(history), history + 1);
-      expect(bound.serverIdOf(history + 1), history);
+      expect(bound.binding.serverIdOf(history), history + 1);
+      expect(bound.binding.serverIdOf(history + 1), history);
       // Its row stays where the user sent it: above the later message.
       expect(photo.position, history);
       expect(later.position, history + 1);
-      expect(bound.deliveryOf(history), DemoDelivery.sent);
-      expect(bound.deliveryOf(history + 1), DemoDelivery.sent);
+      expect(bound.binding.deliveryOf(history), DeliveryMark.sent);
+      expect(bound.binding.deliveryOf(history + 1), DeliveryMark.sent);
     });
   }
 }

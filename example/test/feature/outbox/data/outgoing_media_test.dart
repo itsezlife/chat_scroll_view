@@ -3,13 +3,13 @@
 /// reads its upload by it), and its picture is fetched from where the item
 /// came from (a library asset, a capture, a file).
 ///
-/// **Seam:** `DemoOutgoingMedia`'s keys and its fetch route over a
+/// **Seam:** `OutgoingMedia`'s keys and its fetch route over a
 /// recording fetcher.
 library;
 
 import 'dart:typed_data';
 
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/outgoing_payload.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
@@ -47,12 +47,12 @@ FetchRequest _request(MediaKey key, {FetchPart part = FetchPart.content}) =>
     );
 
 void main() {
-  late DemoOutgoingMedia media;
+  late OutgoingMedia media;
   late _Recording otherwise;
   late ContentFetcher route;
 
   setUp(() {
-    media = DemoOutgoingMedia();
+    media = OutgoingMedia();
     otherwise = _Recording();
     route = media.route(otherwise);
   });
@@ -62,7 +62,7 @@ void main() {
     final b = media.mint();
 
     expect(a, isNot(b));
-    expect(DemoOutgoingMedia.isOutgoing(a), isTrue);
+    expect(OutgoingMedia.isOutgoing(a), isTrue);
     expect(a.contentKey, isNotNull);
     expect(a.contentKey!.mediaKey, a);
   });
@@ -70,7 +70,7 @@ void main() {
   test('an item from a key is fetched as that key', () async {
     final key = media.mint();
     final capture = MediaKey.local('00000000-0000-4000-8000-000000000001');
-    media.know(key, DemoOutgoingSource.key(capture));
+    media.know(key, OutgoingSource.key(capture));
 
     await route.fetch(_request(key));
 
@@ -83,7 +83,7 @@ void main() {
 
   test('an item from a file is read from it, its thumbnail asked on', () async {
     final key = media.mint();
-    media.know(key, const DemoOutgoingSource.file('/picked/photo.jpg'));
+    media.know(key, const OutgoingSource.file('/picked/photo.jpg'));
 
     final content = await route.fetch(_request(key));
     expect(content, isA<FetchedContent>());
@@ -108,26 +108,26 @@ void main() {
   });
 
   test('a source reads back from its stored form', () {
-    const file = DemoOutgoingSource.file('/a b/c.jpg');
-    final key = DemoOutgoingSource.key(
+    const file = OutgoingSource.file('/a b/c.jpg');
+    final key = OutgoingSource.key(
       MediaKey.local('00000000-0000-4000-8000-000000000002'),
     );
 
-    expect(DemoOutgoingSource.parse(file.encoded), file);
-    expect(DemoOutgoingSource.parse(key.encoded), key);
-    expect(() => DemoOutgoingSource.parse('nope'), throwsFormatException);
+    expect(OutgoingSource.parse(file.encoded), file);
+    expect(OutgoingSource.parse(key.encoded), key);
+    expect(() => OutgoingSource.parse('nope'), throwsFormatException);
   });
 
   group('the picture shows while the item sends', () {
     test("an outgoing item's cell asks its thumbnail: its descriptor names "
         'one', () {
       final key = media.mint();
-      final item = DemoOutgoingItem(
+      final item = OutgoingMediaItem(
         mediaKey: key,
         kind: MediaItemKind.video,
         width: 1920,
         height: 1080,
-        source: DemoOutgoingSource.key(LibraryKeysForTest.asset),
+        source: OutgoingSource.key(LibraryKeysForTest.asset),
       );
 
       final descriptor = item
@@ -145,7 +145,7 @@ void main() {
         final poster = Uint8List.fromList([0xFF, 0xD8, 1, 2]);
         media.know(
           key,
-          DemoOutgoingSource.key(LibraryKeysForTest.asset),
+          OutgoingSource.key(LibraryKeysForTest.asset),
           thumbnail: poster,
         );
 
@@ -160,7 +160,7 @@ void main() {
 
     test("without one, a key item's thumbnail is its source's", () async {
       final key = media.mint();
-      media.know(key, DemoOutgoingSource.key(LibraryKeysForTest.asset));
+      media.know(key, OutgoingSource.key(LibraryKeysForTest.asset));
 
       await route.fetch(_request(key, part: FetchPart.thumbnail));
 
@@ -180,7 +180,7 @@ void main() {
 
     test("a key item plays as its source's key", () async {
       final key = media.mint();
-      media.know(key, DemoOutgoingSource.key(LibraryKeysForTest.asset));
+      media.know(key, OutgoingSource.key(LibraryKeysForTest.asset));
 
       final sources = await media.players(others)(key);
 
@@ -189,7 +189,7 @@ void main() {
 
     test('a file item plays its file in place', () async {
       final key = media.mint();
-      media.know(key, const DemoOutgoingSource.file('/picked/clip.mp4'));
+      media.know(key, const OutgoingSource.file('/picked/clip.mp4'));
 
       final sources = await media.players(others)(key);
 

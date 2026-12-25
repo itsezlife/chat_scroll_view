@@ -1,7 +1,7 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/outgoing_payload.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:content_model/content_model.dart';
@@ -39,11 +39,11 @@ abstract final class ChatMessagePreview {
     final items = <MediaItem>[];
     for (final MapEntry(:key, :value) in media.entries) {
       try {
-        final item = const DemoOutgoingItemCodec().decode(value);
+        final item = const OutgoingMediaItemCodec().decode(value);
         items.add(
           item.toMediaItem(
             id: MediaItemId(key),
-            localKey: DemoOutgoingMedia.localKeyOf(item.mediaKey),
+            localKey: OutgoingMedia.localKeyOf(item.mediaKey),
           ),
         );
       } on FormatException {
@@ -61,7 +61,7 @@ abstract final class ChatMessagePreview {
   /// The preview of a message on its way, from its outgoing [payload]: its
   /// body and the media its items say it holds.
   static MessagePreview ofOutgoing(
-    DemoOutgoingPayload payload, {
+    OutgoingPayload payload, {
     DescribeContent describe = BundledPacks.describe,
   }) => MessagePreview.of(
     ChatBodyMarkdown.decode(payload.body),
@@ -69,7 +69,7 @@ abstract final class ChatMessagePreview {
       for (final (index, item) in payload.items.indexed)
         item.toMediaItem(
           id: MediaItemId('outgoing-$index'),
-          localKey: DemoOutgoingMedia.localKeyOf(item.mediaKey),
+          localKey: OutgoingMedia.localKeyOf(item.mediaKey),
         ),
     ],
     describe: describe,

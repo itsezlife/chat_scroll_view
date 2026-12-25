@@ -27,7 +27,7 @@ import 'package:chat_scroll_view_example/src/backend/supabase/sync_source_supaba
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_message_cache_codec.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_edit.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/outgoing_payload.dart';
 import 'package:content_model/content_model.dart';
@@ -120,7 +120,7 @@ Future<_Rig> _fake() async {
   return (
     messages: AccountMessages$Fake(
       server,
-      rows: ChatServerRows(DemoOutgoingMedia()),
+      rows: ChatServerRows(OutgoingMedia()),
       cut: cut,
       latency: Duration.zero,
       commands: AccountCommands$Fake(
@@ -157,16 +157,16 @@ void main() {
   group(r'AccountMessages$Supabase:', _supabaseOnly);
 }
 
-OutgoingSendRequest<DemoOutgoingPayload> _send(
+OutgoingSendRequest<OutgoingPayload> _send(
   ChatId chat,
   String id,
   String body, {
-  List<DemoOutgoingItem> items = const [],
+  List<OutgoingMediaItem> items = const [],
   String user = 'user1',
 }) => OutgoingSendRequest(
   chatId: chat,
   clientMessageId: ClientMessageId(id),
-  payload: DemoOutgoingPayload(sender: user, body: body, items: items),
+  payload: OutgoingPayload(sender: user, body: body, items: items),
   items: {
     for (final (index, item) in items.indexed)
       MediaItemId('item-$index'): PublishItemRefs(key: item.mediaKey),
@@ -174,7 +174,7 @@ OutgoingSendRequest<DemoOutgoingPayload> _send(
   attempt: 1,
 );
 
-OutgoingEditRequest<DemoMessageEdit> _edit(
+OutgoingEditRequest<MessageEdit> _edit(
   ChatId chat,
   EditTarget target,
   String body,
@@ -182,7 +182,7 @@ OutgoingEditRequest<DemoMessageEdit> _edit(
   chatId: chat,
   target: target,
   id: EditId('edit-$body'),
-  edit: DemoMessageEdit(body: body),
+  edit: MessageEdit(body: body),
 );
 
 ChatActionRequest _act(ChatId chat, ChatAction action) => ChatActionRequest(
@@ -209,12 +209,12 @@ void _contract(Future<_Rig> Function() make) {
   Future<List<SyncUpdate$NewMessage>> stored() async => [
     ...(await told()).whereType<SyncUpdate$NewMessage>(),
   ];
-  Future<OutgoingSendResult<DemoOutgoingPayload>> sent(
+  Future<OutgoingSendResult<OutgoingPayload>> sent(
     String id,
     String body,
   ) async =>
       await rig.messages.sender.send(_send(rig.chat, id, body, user: rig.user))
-          as OutgoingSendResult<DemoOutgoingPayload>;
+          as OutgoingSendResult<OutgoingPayload>;
 
   test('a send is answered with the message as stored, and comes back with '
       'its client message id', () async {
@@ -248,7 +248,7 @@ void _contract(Future<_Rig> Function() make) {
       await rig.messages.sender.send(
         _send(rig.chat, 'cm1', 'Hello', user: rig.user),
       ),
-      isA<OutgoingSendAnswer$Rejected<DemoOutgoingPayload>>().having(
+      isA<OutgoingSendAnswer$Rejected<OutgoingPayload>>().having(
         (answer) => answer.retryable,
         'retryable',
         isTrue,
@@ -383,7 +383,7 @@ void _contract(Future<_Rig> Function() make) {
       await rig.messages.sender.send(
         _send(rig.chat, 'cm2', 'Again', user: rig.user),
       ),
-      isA<OutgoingSendAnswer$Unreachable<DemoOutgoingPayload>>(),
+      isA<OutgoingSendAnswer$Unreachable<OutgoingPayload>>(),
     );
     expect(
       await rig.messages.edits.send(
@@ -470,7 +470,7 @@ void _supabaseOnly() {
 
     final result =
         await messages.sender.send(_send(chat, 'cm1', body))
-            as OutgoingSendResult<DemoOutgoingPayload>;
+            as OutgoingSendResult<OutgoingPayload>;
 
     final (function, sent) = transport.calls.single;
     expect(function, 'send_message');
@@ -492,7 +492,7 @@ void _supabaseOnly() {
     answer = (_, _) async => stored('see https://example.com');
     final result =
         await messages.sender.send(_send(chat, 'cm1', 'x'))
-            as OutgoingSendResult<DemoOutgoingPayload>;
+            as OutgoingSendResult<OutgoingPayload>;
     expect(
       result.payloadAsStored?.body,
       'see [https://example.com](https://example.com)',
@@ -514,7 +514,7 @@ void _supabaseOnly() {
           'cm1',
           'A caption',
           items: [
-            DemoOutgoingItem(
+            OutgoingMediaItem(
               mediaKey: const MediaKey.remote('local:1'),
               kind: kind,
             ),
@@ -523,7 +523,7 @@ void _supabaseOnly() {
       );
       expect(
         result,
-        isA<OutgoingSendAnswer$Denied<DemoOutgoingPayload>>()
+        isA<OutgoingSendAnswer$Denied<OutgoingPayload>>()
             .having((denied) => denied.action, 'action', action)
             .having(
               (denied) => denied.reason,
@@ -539,7 +539,7 @@ void _supabaseOnly() {
     const other = ChatId('ada');
     expect(
       await messages.sender.send(_send(other, 'cm1', 'x')),
-      isA<OutgoingSendAnswer$Rejected<DemoOutgoingPayload>>().having(
+      isA<OutgoingSendAnswer$Rejected<OutgoingPayload>>().having(
         (answer) => answer.reason,
         'reason',
         AccountCommandOutcome.unknownChat,

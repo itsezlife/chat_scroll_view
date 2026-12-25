@@ -395,7 +395,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
 
-      expect(chat.isFailedAt(message!.position), isTrue);
+      expect(chat.binding.isFailedAt(message!.position), isTrue);
       expect(sentBodies, isEmpty);
       final said = ChatDenialStrings.of(TestL10n.en).text(
         CapabilityAction.sendPhoto,

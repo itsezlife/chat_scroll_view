@@ -19,7 +19,7 @@ import 'package:chat_scroll_view_example/src/feature/lab/widget/notifications_de
 import 'package:chat_scroll_view_example/src/feature/lab/widget/outbox_debug_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/presence_debug_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/save_debug_panel.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_transfers.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/app_transfers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:mpx_library/mpx_library.dart';
@@ -61,7 +61,7 @@ final class DebugTools$Lab implements DebugTools {
   DebugTools$Lab({
     required Dependencies dependencies,
     required TeardownStack teardowns,
-    required DemoNetworkCut Function() networkCut,
+    required NetworkCut Function() networkCut,
     required ValueNotifier<bool> Function() serverSilent,
   }) : _dependencies = dependencies,
        _teardowns = teardowns,
@@ -73,7 +73,7 @@ final class DebugTools$Lab implements DebugTools {
 
   final Dependencies _dependencies;
   final TeardownStack _teardowns;
-  final DemoNetworkCut Function() _networkCut;
+  final NetworkCut Function() _networkCut;
   final ValueNotifier<bool> Function() _serverSilent;
 
   /// The in-process server behind the app, where it runs over one.

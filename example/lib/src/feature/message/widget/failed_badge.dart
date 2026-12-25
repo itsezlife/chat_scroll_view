@@ -381,7 +381,7 @@ class _BadgeAfterTimeParentData extends ContainerBoxParentData<RenderBox> {}
 /// the badge registers with the selection facade as a part of the message's
 /// body with the `menu` role, so the viewport arbitrates the tap as for any
 /// part and hands it to the host's own menu entry, with a
-/// [DemoErrorBadgePart] on the request. It takes no tap of its own,
+/// [FailedBadgePart] on the request. It takes no tap of its own,
 /// so in message selection a tap on it toggles the row as anywhere else on
 /// the message.
 ///
@@ -508,7 +508,7 @@ class _DemoErrorBadgeState extends State<DemoErrorBadge>
     if (rect == null || !mounted || !rect.contains(globalOffset)) return null;
     return ChatInlineHit.bodyPart(
       messageId: widget.messageId,
-      partId: DemoErrorBadgePart(widget.messageId, pointerKind: _pointerKind),
+      partId: FailedBadgePart(widget.messageId, pointerKind: _pointerKind),
       role: ChatBodyPartRole.menu,
       rect: rect,
     );

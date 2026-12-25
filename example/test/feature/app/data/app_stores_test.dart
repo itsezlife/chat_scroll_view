@@ -160,9 +160,7 @@ void main() {
         '6164612031',
         '{"ids":[{"server":20,"local":21}]}',
       );
-      expect(await DemoLocalIdStore(storage).read(const ChatId('ada 1')), {
-        20: 21,
-      });
+      expect(await LocalIdStore(storage).read(const ChatId('ada 1')), {20: 21});
     });
 
     test('a sent file, under the hex of its media key', () async {
@@ -173,11 +171,11 @@ void main() {
       const hex = '72656d6f74652d61';
       await stored('demo_outbox.sent_files', hex, file.path);
       expect(
-        await DemoSentFiles(storage).localContentOf(const MediaKey.remote('a')),
+        await SentFiles(storage).localContentOf(const MediaKey.remote('a')),
         isNotNull,
       );
       expect(
-        await DemoSentFiles(storage).localContentOf(const MediaKey.remote('b')),
+        await SentFiles(storage).localContentOf(const MediaKey.remote('b')),
         isNull,
       );
     });

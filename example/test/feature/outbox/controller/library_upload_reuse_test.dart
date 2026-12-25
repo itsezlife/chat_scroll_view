@@ -35,7 +35,7 @@ void main() {
   late RecordingDiagnostics diagnostics;
   late _CountingTransport transport;
   Transfers? transfers;
-  DemoOutbox? demo;
+  AppOutbox? demo;
 
   // What the platform preparer answers: a photo encoded into the output
   // folder, a new file each time.
@@ -56,7 +56,7 @@ void main() {
 
   late AttachPreparation preparation;
 
-  Future<DemoOutbox> open() async {
+  Future<AppOutbox> open() async {
     final opened = transfers = await Transfers.open(
       cache: const TransferBytesCache(keyOf: MpxStack.cacheKeyOf),
       directory: '${directory.path}/transfers',
@@ -72,7 +72,10 @@ void main() {
       server: DemoChatServer(peerDelay: Duration.zero),
       latency: AccountMessages$Fake.defaultLatency,
     );
-    await made.chat(chat).attach(GeneratedChatDataSource(messageCount: 3));
+    await made
+        .chat(chat)
+        .bind(GeneratedChatDataSource(messageCount: 3))
+        .restore();
     return made;
   }
 
@@ -103,7 +106,7 @@ void main() {
     directory.deleteSync(recursive: true);
   });
 
-  Future<OutgoingStatus> settled(DemoOutbox demo, ClientMessageId id) async {
+  Future<OutgoingStatus> settled(AppOutbox demo, ClientMessageId id) async {
     for (var i = 0; i < 300; i++) {
       final status = demo.outbox.byClientMessageId(chat, id)!.status;
       if (status case OutgoingStatus$Sent() || OutgoingStatus$Failed()) {
@@ -116,7 +119,7 @@ void main() {
 
   // [asset] picked in the sheet and sent at once, as the chat sends a
   // pick: the item named by its library key, prepared in its job.
-  Future<void> send(DemoOutbox demo, LibraryAsset asset) async {
+  Future<void> send(AppOutbox demo, LibraryAsset asset) async {
     final item = AttachPickerSelection.itemOf(asset);
     final message = demo
         .chat(chat)
