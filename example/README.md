@@ -58,7 +58,7 @@ start-up work composes itself in `data/<feature>_composition.dart`.
 | `media_stack/` | the bytes store, decoders, asset cache and pipeline | `MediaStackComposition`, `MediaPipelineComposition` | `PlaybackTuning`, `MediaTrace` |
 | `packs/` | what the panel lists: emoji, stickers, GIFs, installed packs, and the commands on them | `PacksComposition`, `PanelContent`, `LibraryActions` | `CollectionSource`, `SearchSource`, `PackSource` |
 | `capabilities/` | the open chat's rights and content protection | `ChatCapabilitiesBinding` | the `ChatCapabilities` that `AccountChats` answers |
-| `wallpaper/` | the chats' wallpaper | the folder's `data/` | `WallpaperChoice` |
+| `wallpaper/` | the chats' wallpaper | `AppWallpaper`, `AppWallpaperScope` | `WallpaperChoice` |
 | `notifications/` | message notifications, the permission, their settings | `NotificationsComposition` | `PlatformNotifications`, `NotifySettingsServer` |
 | `settings/` | the settings page and its row widgets | `SettingsPage` | `SettingsGroups`; a group left out hides its section |
 | `contacts/` | the contacts page | `ContactsController` | `AccountCommands` |

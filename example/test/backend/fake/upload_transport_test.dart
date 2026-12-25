@@ -6,7 +6,7 @@ import 'package:mpx_transfer/testing.dart';
 
 void main() {
   UploadTransportContract.run(
-    'UploadTransport$Fake',
+    r'UploadTransport$Fake',
     transport: () => UploadTransport$Fake(latency: Duration.zero),
   );
 
