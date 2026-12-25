@@ -6,6 +6,45 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (the floating Gallery header on iOS)
+
+- `AttachFloatingHeader` over the iOS Gallery: close (back from the
+  preview), the album's name in the middle, the count of the selection and
+  the menu, the grid fading out under them. Its values and its state table
+  are `AttachFloatingHeaderStyle`; `AttachSelectionHeaderStyle.ios` carries
+  it in the new `floating`. The preview opens from the count and cross-fades.
+- The overflow menu starts with "Show preview" from two picks, has an icon on
+  every row and a gap between groups; the send menu has icons too.
+- `AttachGalleryStyle` (`AttachSheetPolicy.galleryStyle`): the banners, the
+  states, the cell placeholder and the camera icon of the Gallery per platform.
+  iOS shows a camera button under the access one and a settings button when
+  the access is restricted; Android shows a denied camera as one row over the
+  grid; the live camera cell has its icon.
+- `AttachSheetFloat` (`AttachSheetPolicy.floatFor`): the iOS sheet at rest
+  stands off the sides with round bottom corners.
+
+### Changed (metrics and motion)
+
+- Send is a capsule inside the caption field: 52 x 38 with the count at its
+  corner on Android, 40 x 34 without a count on iOS. The iOS caption is a 40
+  high field that fades in where it stands; the Android one grows to 4 lines.
+- Android: corners 24; the header fades over 380 ms (ease out quint); the
+  pinned bar is 48 in a phone's landscape and 58 on a tablet.
+- iOS: the sheet rests and expands 10 under the status bar; the card is 620
+  high; the tab bar is 20 from the sides, full width with two tabs, with
+  larger icons and smaller labels, and leaves shrinking toward the start.
+- The album list: the count 6 after the name and a little lower; the picture
+  icon for an album without a cover.
+- **Breaking:** `AttachPanelStyle.sendButtonSize` is `send`
+  (`AttachSendButtonStyle`), `overflow` and `AttachSendController.overflow`
+  are lists of groups, `AttachCaptionBar.fieldStartInset` is
+  `AttachPanelStyle.captionStartInset`.
+- **Breaking:** `AttachSheetPolicy.pinnedBarHeight` takes the size (it left
+  `AttachSelectionHeaderStyle`), `expandedTop` the size and the padding, and
+  `topBleed`, `pinnedWithin` and `pinSnapZone` the size.
+- A header that is always there (`headerFade` null) floats with no fill of
+  its own: a page's `headerItems` draw theirs.
+
 ### Fixed (every state of the gallery)
 
 - Every state without a grid, on the Gallery page and on the Files page's

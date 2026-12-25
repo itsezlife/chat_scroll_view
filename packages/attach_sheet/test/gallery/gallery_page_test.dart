@@ -1914,13 +1914,10 @@ void main() {
       of: slot,
       matching: find.byKey(const ValueKey('attach-send')),
     );
-    // The chat's own composer, its island and margins, with Send beside it.
+    // The chat's own composer, its island and margins, with Send in it.
     expect(pill, findsOneWidget);
     expect(tester.widget(pill), isA<ComposerView>());
-    expect(
-      tester.getRect(send).left,
-      greaterThanOrEqualTo(tester.getRect(pill).right),
-    );
+    expect(tester.getRect(send).right, lessThan(tester.getRect(pill).right));
     expectChromeText(tester, within: slot);
 
     final chrome = tester.widget<PickerViewerChrome>(
@@ -2130,7 +2127,7 @@ void main() {
           closeTo(screen - place - pad - bottomGap, 0.5),
           reason: 'place $place',
         );
-        expect(tester.getRect(send).bottom, closeTo(bottom, 0.5));
+        expect(tester.getRect(send).bottom, closeTo(bottom - 3, 0.5));
       }
       await tester.tap(
         inViewer(

@@ -15,6 +15,7 @@ import 'package:attach_sheet/src/gallery/gallery_captures.dart';
 import 'package:attach_sheet/src/gallery/gallery_fast_scroll.dart';
 import 'package:attach_sheet/src/gallery/gallery_shot_save.dart';
 import 'package:attach_sheet/src/gallery/gallery_strip_album.dart';
+import 'package:attach_sheet/src/header/attach_floating_header.dart';
 import 'package:attach_sheet/src/header/attach_selection_header_view.dart';
 import 'package:attach_sheet/src/host/attach_caption_dock.dart';
 import 'package:attach_sheet/src/limits/attach_denied_page.dart';
@@ -24,7 +25,9 @@ import 'package:attach_sheet/src/panel/attach_interaction.dart';
 import 'package:attach_sheet/src/panel/attach_panel.dart';
 import 'package:attach_sheet/src/panel/attach_send_controller.dart';
 import 'package:attach_sheet/src/panel/attach_send_origins.dart';
+import 'package:attach_sheet/src/policy/attach_floating_header_style.dart';
 import 'package:attach_sheet/src/policy/attach_gallery_style.dart';
+import 'package:attach_sheet/src/policy/attach_selection_header_style.dart';
 import 'package:attach_sheet/src/sheet/attach_sheet.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -257,7 +260,8 @@ class GalleryView extends StatefulWidget {
   State<GalleryView> createState() => _GalleryViewState();
 }
 
-class _GalleryViewState extends State<GalleryView> {
+class _GalleryViewState extends State<GalleryView>
+    with SingleTickerProviderStateMixin {
   late final AttachPickerSelection _$picker = AttachPickerSelection(
     selection: widget.panel.selection,
     source: widget.library,
@@ -370,6 +374,8 @@ class _GalleryViewState extends State<GalleryView> {
     super.initState();
     widget.panel.hostSelectionPreview(present: true);
     if (_ownsHeader) _publishPinned();
+    if (_floating != null) _followPage();
+    widget.panel.header.addListener(_previewSwitched);
     if (widget.camera case final camera? when _kinds != null) {
       unawaited(_openCamera(camera));
     }
@@ -401,6 +407,12 @@ class _GalleryViewState extends State<GalleryView> {
 
   @override
   void dispose() {
+    widget.panel.header.removeListener(_previewSwitched);
+    _$previewFade.dispose();
+    _hold?.cancel();
+    _scrolled?.removeListener(_followScroll);
+    _$albums?.removeListener(_followAlbum);
+    _$headerPage.dispose();
     _$previewController?.dispose();
     _$albums?.dispose();
     _camera.dispose();
@@ -841,11 +853,13 @@ class _GalleryViewState extends State<GalleryView> {
     }
   }
 
-  LibraryGridTokens _tokens(BuildContext context) => AttachLibrarySkin.tokensOf(
-    context,
-    background: ChromeThemeScope.attachOf(context).background,
-    style: _look,
-  );
+  LibraryGridTokens _tokens(BuildContext context, {TextStyle? title}) =>
+      AttachLibrarySkin.tokensOf(
+        context,
+        title: title,
+        background: ChromeThemeScope.attachOf(context).background,
+        style: _look,
+      );
 
   // The preview's own scroll controller, sharing the sheet's drag: the
   // grid keeps the page's while it stays mounted under the preview.
@@ -867,6 +881,7 @@ class _GalleryViewState extends State<GalleryView> {
       // grid keeps.
       padding:
           EdgeInsets.all(widget.panel.policy.libraryGrid.padding) +
+          EdgeInsets.only(top: _floating?.height ?? 0) +
           EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
       controller: _previewController,
       onOpen: (key, index) =>
@@ -881,33 +896,47 @@ class _GalleryViewState extends State<GalleryView> {
   @override
   Widget build(BuildContext context) {
     final body = ListenableBuilder(
-      listenable: Listenable.merge([widget.panel.header, widget.panel.options]),
+      listenable: Listenable.merge([
+        widget.panel.header,
+        widget.panel.options,
+        _$previewFade,
+      ]),
       builder: (context, _) {
+        // The preview fades over the grid where the header floats; elsewhere
+        // it takes the grid's place at once.
         final previewing = widget.panel.header.value.previewing;
+        final fades = widget.panel.policy.selectionHeader.floating != null;
+        final share = fades ? _$previewFade.value : (previewing ? 1.0 : 0.0);
         // The grid stays mounted under the preview, still and hidden: back
         // from the preview it is as it was (its pages, its scroll).
         return Stack(
           fit: StackFit.expand,
           children: [
             Offstage(
-              offstage: previewing,
+              offstage: share == 1,
               child: TickerMode(
                 enabled: !previewing,
                 child: _grid(context, previewing: previewing),
               ),
             ),
-            if (previewing)
-              switch (widget.previewBuilder) {
-                final wrap? => wrap(context, _preview(context)),
-                null => _preview(context),
-              },
+            if (previewing || share > 0)
+              IgnorePointer(
+                ignoring: !previewing,
+                child: Opacity(
+                  opacity: share,
+                  child: switch (widget.previewBuilder) {
+                    final wrap? => wrap(context, _preview(context)),
+                    null => _preview(context),
+                  },
+                ),
+              ),
           ],
         );
       },
     );
     final page = Focus(
       focusNode: _restFocus,
-      child: _ownsHeader
+      child: _ownsHeader && _floating == null
           // The header stands over the grid and the preview alike, so it
           // swaps between them as one.
           ? ColoredBox(
@@ -958,6 +987,7 @@ class _GalleryViewState extends State<GalleryView> {
   // bar's height less where the grid starts there (the sheet's bleed and
   // the band over the grid, whose growth goes upward).
   double _pinnedOverGrid(BuildContext context) {
+    if (_floating case final floating?) return floating.height;
     if (widget.pinnedItems == null) return 0;
     final size = MediaQuery.sizeOf(context);
     final policy = widget.panel.policy;
@@ -973,7 +1003,83 @@ class _GalleryViewState extends State<GalleryView> {
   // (the album switcher in the pinned bar), rather than the picker's.
   bool get _ownsHeader =>
       widget.pinnedItems != null &&
-      widget.panel.policy.selectionHeader.switcherPinned;
+      switch (widget.panel.policy.selectionHeader) {
+        AttachSelectionHeaderStyle(floating: _?) =>
+          widget.headerBuilder == null,
+        final style => style.switcherPinned,
+      };
+
+  // The header floating over the grid and the preview, in the sheet's own
+  // header; null for a header in the page.
+  AttachFloatingHeaderStyle? get _floating =>
+      _ownsHeader ? widget.panel.policy.selectionHeader.floating : null;
+
+  // What the floating header follows of the page.
+  final ValueNotifier<GalleryHeaderPage> _$headerPage = ValueNotifier(
+    const GalleryHeaderPage(),
+  );
+  ScrollController? _scrolled;
+  Timer? _hold;
+  LibraryAlbumId? _albumShown;
+
+  void _followPage() {
+    _scrolled = widget.controller?..addListener(_followScroll);
+    _albums.addListener(_followAlbum);
+    _albumShown = _albums.selected?.id;
+  }
+
+  void _followScroll() {
+    final style = _floating;
+    final controller = _scrolled;
+    if (style == null || controller == null || !controller.hasClients) return;
+    _headerPage(scroll: style.scrollOf(controller.positions.first.pixels));
+  }
+
+  // Another album: the header stays as at the top while it takes the grid.
+  void _followAlbum() {
+    final album = _albums.selected?.id;
+    final switched = _albumShown != null && album != null;
+    if (album == _albumShown) return;
+    _albumShown = album;
+    final style = _floating;
+    if (!switched || style == null) return;
+    _hold?.cancel();
+    _hold = Timer(style.albumHold, () => _headerPage(switchingAlbum: false));
+    _headerPage(switchingAlbum: true);
+  }
+
+  void _headerPage({AttachHeaderScroll? scroll, bool? switchingAlbum}) {
+    final page = _$headerPage.value;
+    _$headerPage.value = GalleryHeaderPage(
+      scroll: scroll ?? page.scroll,
+      switchingAlbum: switchingAlbum ?? page.switchingAlbum,
+    );
+  }
+
+  late final AnimationController _$previewFade = AnimationController(
+    vsync: this,
+    value: widget.panel.header.value.previewing ? 1 : 0,
+  );
+
+  late bool _previewShown = widget.panel.header.value.previewing;
+
+  void _previewSwitched() {
+    final fade = widget.panel.policy.selectionHeader.floating?.previewFade;
+    if (fade == null) return;
+    final previewing = widget.panel.header.value.previewing;
+    if (previewing == _previewShown) return;
+    _previewShown = previewing;
+    final spec = fade.withSpeed(ChromeMotionScope.of(context).speed);
+    _$previewFade
+        .animateTo(
+          previewing ? 1 : 0,
+          duration: spec.duration,
+          curve: spec.curve,
+        )
+        .whenCompleteOrCancel(() {
+          if (mounted) widget.panel.header.switchSettled();
+        });
+  }
 
   // Whether the chat's rights leave the denial in the page's place.
   bool get _deniedPage {
@@ -992,9 +1098,11 @@ class _GalleryViewState extends State<GalleryView> {
   // The album switcher, over [_albums] as they are: the page's plain name,
   // with nothing to press, while there is no album to choose (the access is
   // gone, the chat allows no media).
-  Widget _title(BuildContext context) {
+  //
+  // [text] is the header's own style for the name; null for the switcher's.
+  Widget _title(BuildContext context, [TextStyle? text]) {
     final strings = ChromeStringsScope.attachOf(context);
-    final tokens = _tokens(context);
+    final tokens = _tokens(context, title: text);
     final name = Padding(
       key: const ValueKey('attach-gallery-title'),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
@@ -1031,6 +1139,8 @@ class _GalleryViewState extends State<GalleryView> {
           ? style
           : style.copyWith(showsSelection: false, switcherPinned: false),
       albumSwitcher: switcher,
+      hasOverflow: widget.showsOverflow,
+      titleBuilder: _title,
       overflow: widget.showsOverflow
           ? AttachOverflowButton(controller: widget.panel)
           : const SizedBox.shrink(),
@@ -1051,14 +1161,46 @@ class _GalleryViewState extends State<GalleryView> {
     if (!mounted) return;
     widget.pinnedItems?.call(
       Builder(
-        builder: (context) =>
-            (widget.pinnedItemsBuilder ?? AttachPinnedItems.builder)(
+        builder: (context) {
+          final parts = _parts(_title(context));
+          return switch ((widget.pinnedItemsBuilder, _floating)) {
+            (final items?, _) => items(context, parts),
+            (null, final floating?) => _floatingHeader(
               context,
-              _parts(_title(context)),
+              parts,
+              floating,
             ),
+            (null, null) => AttachPinnedItems(parts: parts),
+          };
+        },
       ),
     );
   });
+
+  Widget _floatingHeader(
+    BuildContext context,
+    GalleryHeaderParts parts,
+    AttachFloatingHeaderStyle style,
+  ) {
+    final labels = AttachLibraryLabels.statesOf(
+      ChromeStringsScope.attachOf(context),
+    );
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        _albums,
+        widget.panel.capabilities?.sending,
+      ]),
+      builder: (context, _) => AttachFloatingHeader(
+        parts: parts,
+        style: style,
+        page: _$headerPage,
+        albumName: switch (_albums.selected) {
+          final album? when !_deniedPage => labels.titleOf(album),
+          _ => null,
+        },
+      ),
+    );
+  }
 
   Widget _grid(BuildContext context, {bool previewing = false}) {
     final strings = ChromeStringsScope.attachOf(context);
@@ -1139,10 +1281,12 @@ class _GalleryViewState extends State<GalleryView> {
             ? null
             : () => unawaited(_camera.run(_openCaptureSurface)),
         picture: widget.statePicture,
+        topInset: _floating?.height ?? 0,
       ),
       // The bar pinned over the grid's top covers the viewer's flight as it
       // covers the cells (the bars over its bottom come as its padding).
       chromeOverGrid: EdgeInsets.only(top: _pinnedOverGrid(context)),
+      topInset: _floating?.height ?? 0,
       active: active,
     );
     return switch (widget.active) {

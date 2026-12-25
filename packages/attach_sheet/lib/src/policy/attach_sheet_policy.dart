@@ -5,6 +5,7 @@ import 'package:attach_sheet/src/policy/attach_panel_style.dart';
 import 'package:attach_sheet/src/policy/attach_selection_header_style.dart';
 import 'package:attach_sheet/src/policy/attach_tab_bar_style.dart';
 import 'package:attach_sheet/src/policy/confirm_box_style.dart';
+import 'package:chat_composer/chat_composer.dart' show ComposerIslandStyle;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
@@ -853,14 +854,26 @@ base class AttachSheetPolicy$Android extends AttachSheetPolicy {
       AttachSendMenuItem.captionAbove,
     ],
     overflow: [
-      AttachOverflowItem.openExternal,
-      AttachOverflowItem.sendAsFiles,
-      AttachOverflowItem.withoutGrouping,
-      AttachOverflowItem.spoiler,
-      AttachOverflowItem.quality,
-      AttachOverflowItem.captionAbove,
+      [AttachOverflowItem.preview],
+      [
+        AttachOverflowItem.openExternal,
+        AttachOverflowItem.sendAsFiles,
+        AttachOverflowItem.withoutGrouping,
+      ],
+      [
+        AttachOverflowItem.spoiler,
+        AttachOverflowItem.quality,
+        AttachOverflowItem.captionAbove,
+      ],
     ],
-    sendButtonSize: 56,
+    send: AttachSendButtonStyle(
+      size: Size(52, 38),
+      iconSize: 24,
+      // On its top-start corner.
+      countAt: Offset(2, 8.34),
+      inset: 3,
+    ),
+    caption: ComposerIslandStyle(maxLines: 4),
   );
 }
 
@@ -989,6 +1002,10 @@ base class AttachSheetPolicy$IOS extends AttachSheetPolicy {
 
   @override
   MotionSpec? get headerFade => null;
+
+  @override
+  AttachSelectionHeaderStyle get selectionHeader =>
+      AttachSelectionHeaderStyle.ios;
 
   /// A spring of 0.5 s.
   @override
@@ -1152,8 +1169,8 @@ base class AttachSheetPolicy$IOS extends AttachSheetPolicy {
   int get libraryFastScrollMinCount => 0;
 
   /// The counter under 5 left, the error haptic on a refused send; the
-  /// panel rises 44 and fades in over 0.25 s; the count bumps to 1.2 (up) or
-  /// 0.8 (down) over 0.1 s and back over 0.1 s. The send menu: without
+  /// caption fades in over 0.25 s in the tab bar's place as the send button
+  /// grows from nothing. The send menu: without
   /// sound, schedule, when online, caption above; the header menu: send as
   /// files, in HD, without grouping, caption up or down, spoiler.
   @override
@@ -1161,8 +1178,8 @@ base class AttachSheetPolicy$IOS extends AttachSheetPolicy {
     counterRemaining: 4,
     overLimitHaptic: AttachHaptic.error,
     reveal: MotionSpec(Duration(milliseconds: 250), Curves.easeInOut),
-    revealRise: 44,
-    sendButtonFromScale: 1,
+    revealRise: 0,
+    sendButtonFromScale: 0.01,
     countBounce: AttachCountBounce(
       up: 1.2,
       down: 0.8,
@@ -1176,13 +1193,37 @@ base class AttachSheetPolicy$IOS extends AttachSheetPolicy {
       AttachSendMenuItem.captionAbove,
     ],
     overflow: [
-      AttachOverflowItem.sendAsFiles,
-      AttachOverflowItem.highQuality,
-      AttachOverflowItem.withoutGrouping,
-      AttachOverflowItem.captionAbove,
-      AttachOverflowItem.spoiler,
+      [
+        AttachOverflowItem.sendAsFiles,
+        AttachOverflowItem.highQuality,
+        AttachOverflowItem.withoutGrouping,
+      ],
+      [AttachOverflowItem.captionAbove, AttachOverflowItem.spoiler],
     ],
-    sendButtonSize: 34,
+    // The header counts the selection.
+    send: AttachSendButtonStyle(
+      size: Size(40, 34),
+      iconSize: 20,
+      countAt: null,
+      inset: 3,
+      press: ChromeInkBounce(
+        factor: 0.75,
+        pressDuration: Duration(milliseconds: 400),
+        pressCurve: Curves.easeOut,
+        releaseDuration: Duration(milliseconds: 250),
+        releaseCurve: Curves.easeInOut,
+      ),
+    ),
+    caption: ComposerIslandStyle(
+      height: 40,
+      radius: 20,
+      sideGap: 16,
+      fontSize: 17,
+      topPad: 9,
+      bottomPad: 9.75,
+      maxLines: 12,
+    ),
+    captionStartInset: 13,
   );
 }
 
@@ -1216,7 +1257,11 @@ base class AttachSheetPolicy$Desktop extends AttachSheetPolicy$Android {
       AttachSendMenuItem.captionAbove,
     ],
     overflow: [],
-    sendButtonSize: 40,
+    send: AttachSendButtonStyle(
+      size: Size.square(40),
+      iconSize: 20,
+      countAt: Offset(0, 11),
+    ),
   );
 
   /// 364 wide, previews 308, blocks 10 apart, at most 1280 tall, a click
@@ -1285,7 +1330,11 @@ base class AttachSheetPolicy$Web extends AttachSheetPolicy$Android {
       AttachSendMenuItem.whenOnline,
     ],
     overflow: [],
-    sendButtonSize: 40,
+    send: AttachSendButtonStyle(
+      size: Size.square(40),
+      iconSize: 20,
+      countAt: Offset(0, 11),
+    ),
   );
 
   /// 420 wide, radius 40, previews 384, groups 8 apart, a 30 % overlay that

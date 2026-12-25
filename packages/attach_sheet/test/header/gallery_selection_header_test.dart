@@ -11,7 +11,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:attach_sheet/attach_sheet.dart';
-import 'package:chrome_foundation/chrome_foundation.dart' show GlassSource;
+import 'package:chrome_foundation/chrome_foundation.dart'
+    show ChromeIcon, ChromeMenuRow, GlassSource;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
@@ -515,6 +516,47 @@ void main() {
     });
   });
 
+  testWidgets('from two picks the overflow menu starts with the preview, an '
+      'icon on every row and a gap between the groups; a burst on it opens '
+      'the preview once', (tester) async {
+    await open(tester);
+    final overflow = find.descendant(
+      of: header,
+      matching: find.byKey(const ValueKey('attach-overflow')),
+    );
+    Finder row(String id) =>
+        find.byKey(ChromeMenuRow.keyOf('attach-menu-overflow-$id'));
+    await tapCheck(tester, 0);
+    await tester.tap(overflow);
+    await tester.pumpAndSettle();
+    expect(row('preview'), findsNothing, reason: 'one pick has none');
+    await tester.tap(row('quality'));
+    await tester.pumpAndSettle();
+
+    await tapCheck(tester, 1);
+    await tester.tap(overflow);
+    await tester.pumpAndSettle();
+    final entries = [
+      for (final id in ['preview', 'sendAsFiles', 'withoutGrouping', 'spoiler'])
+        tester.getRect(row(id)),
+    ];
+    expect(entries[1].top - entries[0].bottom, 8);
+    expect(entries[2].top - entries[1].bottom, 0);
+    expect(entries[3].top - entries[2].bottom, 8);
+    for (final id in ['preview', 'sendAsFiles', 'withoutGrouping', 'spoiler']) {
+      expect(
+        find.descendant(of: row(id), matching: find.byType(ChromeIcon)),
+        findsOneWidget,
+        reason: id,
+      );
+    }
+    await tester.tap(row('preview'));
+    await tester.tap(row('preview'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(preview, findsOneWidget);
+    expect(controller(tester).value.previewing, isTrue);
+  });
+
   group("the host's choices", () {
     testWidgets('no preview at all: no arrow, and the header takes no '
         'tap to it', (tester) async {
@@ -583,9 +625,12 @@ void main() {
       expect(preview, findsOneWidget);
     });
 
-    testWidgets('a switcher header (the other platforms): the switcher in '
-        'the header, the preview from the count', (tester) async {
-      await open(tester, policy: const AttachSheetPolicy.ios());
+    testWidgets("a switcher header: the switcher in the page's own "
+        'header, the preview from the count', (tester) async {
+      await open(
+        tester,
+        policy: const _HostPolicy(AttachSelectionHeaderStyle.switcherHeader),
+      );
       expect(
         find.descendant(
           of: find.byType(LibraryPicker),

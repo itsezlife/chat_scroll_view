@@ -58,11 +58,13 @@ class _GalleryBannerState extends State<GalleryBanner> {
       entries: [
         AttachMenuEntry(
           id: 'library-select-more',
+          icon: ChromeIconId.image,
           label: strings.librarySelectMore,
           onSelected: (_) => banner.selectMore(),
         ),
         AttachMenuEntry(
           id: 'library-change-settings',
+          icon: ChromeIconId.settings,
           label: strings.libraryChangeSettings,
           onSelected: (_) => banner.openSettings(),
         ),

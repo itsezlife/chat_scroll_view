@@ -283,6 +283,7 @@ class _FilesViewState extends State<_FilesView> {
       entries: [
         AttachMenuEntry(
           id: 'files-select',
+          icon: ChromeIconId.select,
           label: ChromeStringsScope.attachOf(context).librarySelect,
           onSelected: (_) async => _browser.select(file),
         ),

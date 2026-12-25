@@ -30,6 +30,7 @@ class GalleryStatusView extends StatelessWidget {
     required this.controller,
     this.onCapture,
     this.picture,
+    this.topInset = 0,
     super.key,
   });
 
@@ -49,6 +50,10 @@ class GalleryStatusView extends StatelessWidget {
   /// Opens the place's own camera, from the tile of an empty album; null
   /// where the grid has no camera cell.
   final VoidCallback? onCapture;
+
+  /// What a header floating over the state covers at its top: a banner
+  /// starts under it.
+  final double topInset;
 
   /// The host's pictures; null for the stock glyphs.
   final GalleryStatePicture? picture;
@@ -118,7 +123,13 @@ class GalleryStatusView extends StatelessWidget {
         camera: onCapture,
         cameraTile: true,
         style: style.state,
-        leading: banners,
+        leading: switch (banners) {
+          final banners? => Padding(
+            padding: EdgeInsets.only(top: topInset),
+            child: banners,
+          ),
+          null => null,
+        },
         picture: _picture(context),
         controller: controller,
       ),

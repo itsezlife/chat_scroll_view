@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:attach_sheet/src/policy/attach_floating_header_style.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
@@ -18,8 +19,9 @@ enum AttachPreviewEntry {
 /// switcher stands, and the header's motion.
 ///
 /// A host takes a preset ([AttachSelectionHeaderStyle.android],
-/// [AttachSelectionHeaderStyle.switcherHeader]) and adjusts it with [copyWith], from
-/// its own `AttachSheetPolicy.selectionHeader`.
+/// [AttachSelectionHeaderStyle.ios],
+/// [AttachSelectionHeaderStyle.switcherHeader]) and adjusts it with [copyWith],
+/// from its own `AttachSheetPolicy.selectionHeader`.
 @immutable
 final class AttachSelectionHeaderStyle {
   /// A style; every field is a host choice.
@@ -36,6 +38,7 @@ final class AttachSelectionHeaderStyle {
     required this.previewSwitch,
     required this.previewSlide,
     required this.switcherFade,
+    this.floating,
   });
 
   /// The header of the reference's Android sheet:
@@ -66,6 +69,26 @@ final class AttachSelectionHeaderStyle {
       Duration(milliseconds: 150),
       Cubic(0.42, 0, 0.58, 1),
     ),
+  );
+
+  /// The header floating over the Gallery ([AttachFloatingHeaderStyle]): the
+  /// close button, the count of the selection, the album's name in the middle
+  /// and the menu, all always there or by its state table. A tap on the count
+  /// opens the preview, from one pick.
+  static const AttachSelectionHeaderStyle ios = AttachSelectionHeaderStyle(
+    previewEnabled: true,
+    previewFrom: 1,
+    previewEntries: {AttachPreviewEntry.header},
+    showsSelection: false,
+    switcherPinned: true,
+    closeInPinnedBar: false,
+    shown: MotionSpec(Duration(milliseconds: 250), Curves.easeInOut),
+    band: 0,
+    rise: 0,
+    previewSwitch: null,
+    previewSlide: 0,
+    switcherFade: MotionSpec(Duration(milliseconds: 200), Curves.linear),
+    floating: AttachFloatingHeaderStyle.compact,
   );
 
   /// A header that always carries the album switcher, with the send
@@ -138,6 +161,14 @@ final class AttachSelectionHeaderStyle {
   /// The pinned album switcher's fade while the preview shows.
   final MotionSpec switcherFade;
 
+  /// The header floating over the page in place of the band and the pinned
+  /// bar; null for a sheet without one.
+  final AttachFloatingHeaderStyle? floating;
+
+  /// Whether the change between the grid and the preview moves, so a toggle
+  /// waits for it to rest.
+  bool get previewMoves => previewSwitch != null || floating != null;
+
   /// Whether a tap on [entry] opens the preview.
   bool opensFrom(AttachPreviewEntry entry) =>
       previewEnabled && previewEntries.contains(entry);
@@ -157,6 +188,8 @@ final class AttachSelectionHeaderStyle {
     bool clearPreviewSwitch = false,
     double? previewSlide,
     MotionSpec? switcherFade,
+    AttachFloatingHeaderStyle? floating,
+    bool clearFloating = false,
   }) => AttachSelectionHeaderStyle(
     previewEnabled: previewEnabled ?? this.previewEnabled,
     previewFrom: previewFrom ?? this.previewFrom,
@@ -172,6 +205,7 @@ final class AttachSelectionHeaderStyle {
         : previewSwitch ?? this.previewSwitch,
     previewSlide: previewSlide ?? this.previewSlide,
     switcherFade: switcherFade ?? this.switcherFade,
+    floating: clearFloating ? null : floating ?? this.floating,
   );
 }
 

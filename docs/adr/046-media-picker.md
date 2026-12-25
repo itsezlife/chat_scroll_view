@@ -144,7 +144,7 @@ selection order.
 
 | Area | Decision |
 | ---- | -------- |
-| Mobile | An **attach sheet** with pages and a bottom panel. The panel is the container's: the tab bar, and once anything is selected, the caption field and a counter send button in its place. The page owns its content and tells the container its offsets, header items and whether it may be dismissed. |
+| Mobile | An **attach sheet** with pages and a bottom panel. The iOS Gallery has a header floating over its grid (one state table in the policy). The panel is the container's: the tab bar, and once anything is selected, the caption field and a counter send button in its place. The page owns its content and tells the container its offsets, header items and whether it may be dismissed. |
 | Desktop and web | No grid. The attach button opens the file dialog (a menu when the host registers more pages); Ctrl/Cmd+O, drop and paste lead to the same **confirm box**; every route adds to the box when one is open. Drop and paste come from `mpx_library`'s intake (over `super_drag_and_drop` on desktop, DOM events on the web); a paste in the composer arrives through `ComposerController.onPastedMedia` ([ADR 032](032-rich-clipboard.md)) and is mapped to intake files. |
 | Confirm box previews | A run of photos and videos is drawn by a host-supplied group preview builder; without one the box draws a plain thumbnail strip. The mosaic is the chat's message album layout (out of scope here). |
 | Policy | `AttachSheetPolicy.$Android` / `$IOS` / `$Desktop` / `$Web`: pure values for geometry, motion, gestures, thresholds, discard rule, caption counter threshold and over-limit feedback, menu visibility. `forPlatform` maps the OS; a browser is `$Web` on every device. A host may pick any. |
@@ -225,6 +225,20 @@ of focus) are its policy's, the stacking of claims is the host's.
 | iOS: grey cells while the first page is read | The sheet's spinner while the access is asked for and the albums are read, on both platforms | One waiting state, which scrolls and stands like the other states |
 | A failed library read has no form of its own | The empty state's form with its own words and a retry | An empty gallery would be untrue, a bare spinner endless |
 | The album title and the count text press without feedback | The chrome's ink; none on the photo cells and the camera cell | Every control that leads somewhere shows its press |
+| The number in the check is set in a rounded face (iOS) | The host's own face | The chrome has one typeface |
+| iOS: the states without a grid are centred in the sheet's full content | Centred in what the sheet at rest shows | One layout for every state, clear of the bars |
+| iOS: an album without items makes the title inert | The title still opens the list | Otherwise there is no way out of an empty album |
+| iOS: a state without a grid never fades under the header | It does, as the grid | A state scrolls with the sheet here |
+| iOS: a variable blur under the header's fade, and a blur as the tab bar leaves | The fade alone | A blur of the grid read again every frame, over glass |
+| iOS: menus in the system's glass look | The classic chrome menu on both platforms | One menu look (ADR 054) |
+| iOS: the sheet's bottom corners follow the screen's radius | 45 with a home indicator, 22 without | The platform gives no public radius |
+| iOS: the bottom bar shrinks with the sheet at rest | The bar keeps its size | It is a layer over the sheet, shared with the other platforms |
+| iOS: a live photo toggle in the header | None | Live photos are sent as photos |
+| iOS: the camera link of the no access state dims under a press | The chrome's ink | As every control |
+| Android: the last cell of a row takes the pixels left over | Cells are equal | No visible difference |
+| Android: the preview numbers its items by a drawn bitmap | The grid's own check | One check component |
+| Android: the album tile without a cover is dark on any theme | The theme's placeholder | A light menu |
+| Android: a restricted library is the no access page | The same page without a button | Nothing the button could open would lift it |
 
 ## Why
 

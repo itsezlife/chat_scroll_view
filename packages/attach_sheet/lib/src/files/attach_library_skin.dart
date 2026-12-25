@@ -16,6 +16,7 @@ abstract final class AttachLibrarySkin {
     BuildContext context, {
     required Color background,
     required AttachGalleryStyle style,
+    TextStyle? title,
   }) {
     final palette = ChromeThemeScope.paletteOf(context);
     final base = ChromeTypography.of(context);
@@ -37,11 +38,13 @@ abstract final class AttachLibrarySkin {
       cameraSlotBackground: palette.surfaceDim,
       text: base.copyWith(color: palette.onSurface, fontSize: 15),
       buttonText: base.copyWith(color: palette.onAccent, fontSize: 15),
-      title: base.copyWith(
-        color: palette.onSurface,
-        fontSize: 17,
-        fontWeight: FontWeight.w600,
-      ),
+      title:
+          title ??
+          base.copyWith(
+            color: palette.onSurface,
+            fontSize: 17,
+            fontWeight: FontWeight.w600,
+          ),
       secondaryText: base.copyWith(color: palette.onSurfaceMuted, fontSize: 13),
       accent: palette.accent,
       bannerFill: palette.surfaceDim,

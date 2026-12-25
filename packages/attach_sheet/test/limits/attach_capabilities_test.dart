@@ -578,7 +578,7 @@ void main() {
       expect(rig.outcome, isNull);
       expect(host.interactions, [const AttachInteraction.oneSendRefused()]);
       expect(
-        controller.overflow,
+        controller.overflow.expand((group) => group),
         isNot(contains(AttachOverflowItem.withoutGrouping)),
       );
     });

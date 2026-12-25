@@ -238,7 +238,7 @@ void main() {
     const access = LibraryAccess.full;
     for (final (status, sticker) in [
       (LibraryPickerStatus.denied(ask: () async {}), true),
-      (const LibraryPickerStatus.restricted(), true),
+      (LibraryPickerStatus.restricted(ask: () async {}), true),
       (const LibraryPickerStatus.empty(access: access), true),
       (
         LibraryPickerStatus.failed(

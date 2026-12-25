@@ -106,6 +106,13 @@ void main() {
   Opacity panel(WidgetTester tester) =>
       tester.widget<Opacity>(find.byKey(const ValueKey('attach-panel')));
 
+  final captionGlass = find
+      .descendant(
+        of: find.byType(ComposerView),
+        matching: find.byType(GlassSurface),
+      )
+      .first;
+
   double sendScale(WidgetTester tester) => tester
       .widget<Transform>(find.byKey(const ValueKey('attach-send-reveal')))
       .transform
@@ -138,9 +145,8 @@ void main() {
       );
     });
 
-    testWidgets('iOS: the panel rises 44 and fades in over 0.25 s', (
-      tester,
-    ) async {
+    testWidgets('iOS: the panel fades in where it stands over 0.25 s, Send '
+        'growing from nothing', (tester) async {
       final (rig, _) = await open(
         tester,
         policy: ios,
@@ -161,9 +167,11 @@ void main() {
           .transform
           .getTranslation()
           .y;
-      expect(rise(), closeTo(44, 1));
+      expect(rise(), 0);
+      expect(sendScale(tester), lessThan(0.05));
       await tester.pump(const Duration(milliseconds: 125));
-      expect(rise(), inExclusiveRange(0, 44));
+      expect(panel(tester).opacity, closeTo(0.5, 0.05));
+      expect(sendScale(tester), closeTo(0.5, 0.05));
       await tester.pumpAndSettle();
       expect(rise(), 0);
       expect(sendScale(tester), 1);
@@ -513,30 +521,31 @@ void main() {
     testWidgets('Android entries follow the selection', (tester) async {
       final (rig, scope) = await open(tester);
       final send = scope.panel;
-      expect(send.overflow, [AttachOverflowItem.openExternal]);
+      expect(send.overflow, [
+        [AttachOverflowItem.openExternal],
+      ]);
 
       rig.selection.toggle(AttachItems.photo('p'));
       expect(send.overflow, [
-        AttachOverflowItem.sendAsFiles,
-        AttachOverflowItem.spoiler,
-        AttachOverflowItem.quality,
+        [AttachOverflowItem.sendAsFiles],
+        [AttachOverflowItem.spoiler, AttachOverflowItem.quality],
       ]);
 
       rig.selection.toggle(AttachItems.photo('q'));
       send.caption.restore(const content.RichText.plain('x'));
       expect(send.overflow, [
-        AttachOverflowItem.sendAsFiles,
-        AttachOverflowItem.withoutGrouping,
-        AttachOverflowItem.spoiler,
-        AttachOverflowItem.quality,
-        AttachOverflowItem.captionAbove,
+        [AttachOverflowItem.sendAsFiles, AttachOverflowItem.withoutGrouping],
+        [
+          AttachOverflowItem.spoiler,
+          AttachOverflowItem.quality,
+          AttachOverflowItem.captionAbove,
+        ],
       ]);
 
       rig.selection.toggle(AttachItems.file('f'));
       expect(send.overflow, [
-        AttachOverflowItem.sendAsFiles,
-        AttachOverflowItem.withoutGrouping,
-        AttachOverflowItem.spoiler,
+        [AttachOverflowItem.sendAsFiles, AttachOverflowItem.withoutGrouping],
+        [AttachOverflowItem.spoiler],
       ]);
     });
 
@@ -552,15 +561,14 @@ void main() {
       expect(send.overflow, isEmpty);
       rig.selection.toggle(AttachItems.photo('p'));
       expect(send.overflow, [
-        AttachOverflowItem.sendAsFiles,
-        AttachOverflowItem.highQuality,
-        AttachOverflowItem.spoiler,
+        [AttachOverflowItem.sendAsFiles, AttachOverflowItem.highQuality],
+        [AttachOverflowItem.spoiler],
       ]);
       send.runOverflow(AttachOverflowItem.spoiler);
       expect(rig.selection.items.single.spoiler, isTrue);
       expect(send.overflow, [
-        AttachOverflowItem.highQuality,
-        AttachOverflowItem.spoiler,
+        [AttachOverflowItem.highQuality],
+        [AttachOverflowItem.spoiler],
       ]);
     });
 
@@ -641,7 +649,10 @@ void main() {
     expect(rig.top, 34);
   });
 
-  testWidgets('iOS: the count bumps to 1.2 when it grows', (tester) async {
+  testWidgets('iOS: Send is a 40 x 34 capsule in the field, 3 in from its end '
+      'and its bottom, without a count; it shrinks to 0.75 under a press', (
+    tester,
+  ) async {
     final (rig, _) = await open(
       tester,
       policy: ios,
@@ -649,19 +660,36 @@ void main() {
     );
     rig.selection.toggle(AttachItems.photo('p'));
     await tester.pumpAndSettle();
-    rig.selection.toggle(AttachItems.photo('q'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    final badge = tester.widget<Transform>(
-      find.byKey(const ValueKey('attach-send-bounce')),
-    );
-    expect(badge.transform.storage[0], closeTo(1.2, 0.02));
-    await tester.pumpAndSettle();
-    expect(find.text('2'), findsOneWidget);
+    final button = find.byKey(const ValueKey('attach-send'));
+    final send = tester.getRect(button);
+    final glass = tester.getRect(captionGlass);
+    expect(send.size, const Size(40, 34));
+    expect(glass.height, 40);
+    expect(glass.right - send.right, 3);
+    expect(glass.bottom - send.bottom, 3);
+    expect(find.byKey(const ValueKey('attach-send-count')), findsNothing);
+    final press = tester.widget<ChromeInk>(button).scale;
+    expect(press, isA<ChromeInkBounce>().having((b) => b.factor, 'to', 0.75));
   });
 
-  testWidgets('the count: the fill with a ring of the sheet background, '
-      'white bold 12, on the button top-start corner, rolling to a new '
+  testWidgets('Android: Send is a 52 x 38 capsule in the field, 3 in from its '
+      'end and its bottom, the text ending before it', (tester) async {
+    final (rig, scope) = await open(tester);
+    rig.selection.toggle(AttachItems.photo('p'));
+    await tester.pumpAndSettle();
+    scope.panel.caption.text.text = 'a\nb\nc\nd\ne\nf';
+    await tester.pumpAndSettle();
+    final send = tester.getRect(find.byKey(const ValueKey('attach-send')));
+    final glass = tester.getRect(captionGlass);
+    expect(send.size, const Size(52, 38));
+    expect(glass.right - send.right, 3);
+    expect(glass.bottom - send.bottom, 3);
+    // Four lines at the most, 18 x 1.25 each, and the pads.
+    expect(glass.height, closeTo(4 * 22.5 + 19, 3));
+  });
+
+  testWidgets('the count: the fill, a ring of 2 left out of the button '
+      'round it, white medium 12, on the button top-start corner, rolling to a new '
       'value', (tester) async {
     final (rig, _) = await open(tester);
     rig.selection.toggle(AttachItems.photo('p'));
@@ -673,22 +701,25 @@ void main() {
     // face draws a digit 12 wide.
     expect(rect.height, 18 + 4);
     expect(rect.width, 9 + 12 + 4);
-    expect(rect.top, button.top);
-    expect(rect.center.dx, closeTo(button.left, 0.5));
+    expect(rect.center.dy, closeTo(button.top + 8.34, 0.01));
+    expect(rect.center.dx, closeTo(button.left + 2, 0.01));
 
     final context = tester.element(badge);
     final palette = ChromeThemeScope.paletteOf(context);
-    final tokens = ChromeThemeScope.attachOf(context);
-    final decoration =
-        tester.widget<Container>(badge).decoration! as BoxDecoration;
-    expect(decoration.color, palette.accent);
-    expect((decoration.border! as Border).top.color, tokens.background);
-    expect((decoration.border! as Border).top.width, 2);
+    final fill = find.descendant(
+      of: badge,
+      matching: find.byType(DecoratedBox),
+    );
+    expect(
+      (tester.widget<DecoratedBox>(fill).decoration as BoxDecoration).color,
+      palette.accent,
+    );
+    expect(tester.getSize(fill), Size(rect.width - 4, 18));
     final text = tester.widget<Text>(
       find.descendant(of: badge, matching: find.text('1')),
     );
     expect(text.style!.fontSize, 12);
-    expect(text.style!.fontWeight, FontWeight.w700);
+    expect(text.style!.fontWeight, FontWeight.w500);
     expect(text.style!.color, palette.onAccent);
 
     rig.selection.toggle(AttachItems.photo('q'));
@@ -755,7 +786,7 @@ void main() {
   });
 
   testWidgets("the caption is the chat's composer island floating over the "
-      "page in the sheet's bottom fade, Send beside it", (tester) async {
+      "page in the sheet's bottom fade, Send in it", (tester) async {
     final (rig, _) = await open(tester);
     rig.selection.toggle(AttachItems.photo('p'));
     await tester.pumpAndSettle();
@@ -770,13 +801,10 @@ void main() {
       find.descendant(of: panel, matching: find.byType(ComposerView)),
     );
     final send = tester.getRect(find.byKey(const ValueKey('attach-send')));
-    expect(send.left, greaterThanOrEqualTo(island.right));
+    expect(send.right, lessThan(island.right));
     // With no button leading it the hint keeps off the pill's round start.
     final hint = tester.getRect(find.text('Add a caption…'));
-    expect(
-      hint.left - island.left,
-      greaterThanOrEqualTo(AttachCaptionBar.fieldStartInset),
-    );
+    expect(hint.left - island.left, greaterThanOrEqualTo(18));
     expectChromeText(tester, within: panel);
   });
 
@@ -1038,7 +1066,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.getRect(send).bottom,
-        closeTo(tester.getRect(glass.first).bottom, 0.5),
+        closeTo(tester.getRect(glass.first).bottom - 3, 0.5),
         reason: name,
       );
     }

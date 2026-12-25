@@ -96,10 +96,21 @@ void main() {
     expect(find.text('120'), findsOneWidget);
     expect(find.text('Screenshots'), findsOneWidget);
     expect(find.text('7'), findsOneWidget);
-    expect(find.byType(LibraryAlbumCover), findsNWidgets(2));
-    final cover = tester.getRect(
-      find.descendant(of: row(_all), matching: find.byType(LibraryAlbumCover)),
+    // An album without a cover: the picture icon, 18, on a tile of the same
+    // size.
+    final icon = find.descendant(
+      of: row(_all),
+      matching: find.byType(ChromeIcon),
     );
+    expect(tester.widget<ChromeIcon>(icon).size, 18);
+    final cover = tester.getRect(
+      find.ancestor(of: icon, matching: find.byType(DecoratedBox)).first,
+    );
+    // The count 6 after the name, 1.6 below its middle.
+    final name = tester.getRect(find.text('Screenshots'));
+    final count = tester.getRect(find.text('7'));
+    expect(count.left - name.right, closeTo(6, 0.01));
+    expect(count.center.dy - name.center.dy, closeTo(1.6, 0.6));
     expect(cover.size, const Size.square(30));
     expect(cover.left - tester.getRect(row(_all)).left, 16);
     // Over the switcher, lined up with its start.

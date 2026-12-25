@@ -19,6 +19,7 @@ import 'gallery/gallery_banner_test.dart' as gallery_banner_test;
 import 'gallery/gallery_captures_test.dart' as gallery_captures_test;
 import 'gallery/gallery_page_test.dart' as gallery_page_test;
 import 'gallery/gallery_waiting_test.dart' as gallery_waiting_test;
+import 'header/attach_floating_header_test.dart' as attach_floating_header_test;
 import 'header/attach_selection_header_controller_test.dart'
     as attach_selection_header_controller_test;
 import 'header/gallery_selection_header_test.dart'
@@ -31,6 +32,8 @@ import 'page/attach_page_test.dart' as attach_page_test;
 import 'page/attach_tab_bar_test.dart' as attach_tab_bar_test;
 import 'panel/attach_album_menu_test.dart' as attach_album_menu_test;
 import 'panel/attach_panel_test.dart' as attach_panel_test;
+import 'policy/attach_floating_header_style_test.dart'
+    as attach_floating_header_style_test;
 import 'policy/attach_sheet_policy_test.dart' as attach_sheet_policy_test;
 import 'prepare/attach_media_preparation_test.dart'
     as attach_media_preparation_test;
@@ -87,6 +90,14 @@ void main() {
   group('page/attach_tab_bar_test.dart', attach_tab_bar_test.main);
   group('panel/attach_album_menu_test.dart', attach_album_menu_test.main);
   group('panel/attach_panel_test.dart', attach_panel_test.main);
+  group(
+    'header/attach_floating_header_test.dart',
+    attach_floating_header_test.main,
+  );
+  group(
+    'policy/attach_floating_header_style_test.dart',
+    attach_floating_header_style_test.main,
+  );
   group('policy/attach_sheet_policy_test.dart', attach_sheet_policy_test.main);
   group(
     'prepare/attach_media_preparation_test.dart',

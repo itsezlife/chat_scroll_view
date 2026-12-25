@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/src/policy/attach_selection_header_style.dart';
+import 'package:chrome_foundation/chrome_foundation.dart' show AttachStrings;
 import 'package:flutter/foundation.dart';
 
 /// What the selection header shows, apart from the pinned bar.
@@ -72,6 +75,17 @@ final class AttachSelectionHeaderValue {
   /// a toggle meanwhile does nothing.
   final bool switching;
 
+  /// The selection in words: "3 photos selected" (videos, media).
+  String wordsIn(AttachStrings strings) {
+    final n = math.max(1, count);
+    return switch (kinds) {
+      AttachSelectionKinds.videos => strings.selectedVideos(n),
+      AttachSelectionKinds.media => strings.selectedMedia(n),
+      AttachSelectionKinds.photos ||
+      AttachSelectionKinds.none => strings.selectedPhotos(n),
+    };
+  }
+
   /// The header's phase.
   AttachSelectionHeaderPhase get phase => previewing
       ? AttachSelectionHeaderPhase.previewing
@@ -105,8 +119,8 @@ final class AttachSelectionHeaderValue {
 ///
 /// The sheet's own header is one skin over it; a host draws its own by
 /// listening to [value] and calling [togglePreview] and [closePreview]. A
-/// skin that animates the grid and preview swap ([AttachSelectionHeaderStyle.
-/// previewSwitch]) calls [switchSettled] when the swap rests; until then a
+/// skin that animates the grid and preview swap
+/// ([AttachSelectionHeaderStyle.previewMoves]) calls [switchSettled] when the swap rests; until then a
 /// toggle is ignored, so a burst of taps is one switch.
 final class AttachSelectionHeaderController extends ChangeNotifier
     implements ValueListenable<AttachSelectionHeaderValue> {
@@ -157,7 +171,7 @@ final class AttachSelectionHeaderController extends ChangeNotifier
     if (_switching) return false;
     if (!_previewing && !_value.canOpenPreview) return false;
     _previewing = !_previewing;
-    _switching = style.previewSwitch != null;
+    _switching = style.previewMoves;
     _update();
     return true;
   }
@@ -167,7 +181,7 @@ final class AttachSelectionHeaderController extends ChangeNotifier
   bool closePreview() {
     if (!_previewing) return false;
     _previewing = false;
-    _switching = style.previewSwitch != null;
+    _switching = style.previewMoves;
     _update();
     return true;
   }

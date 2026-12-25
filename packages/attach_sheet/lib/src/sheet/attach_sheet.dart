@@ -1370,7 +1370,8 @@ class _AttachSheetState extends State<AttachSheet>
   );
 
   /// The page's header over the content's top, on the sheet and the card
-  /// alike: always there, or faded in with the pinned bar.
+  /// alike: always there, floating with no fill of its own, or faded in with
+  /// the pinned bar.
   Widget _headerLayer(Widget header, AttachTokens tokens) {
     final pinned = _$header.value;
     return Positioned(
@@ -1382,7 +1383,9 @@ class _AttachSheetState extends State<AttachSheet>
         child: Opacity(
           key: const ValueKey('attach-sheet-header'),
           opacity: _policy.headerFade == null ? 1 : pinned,
-          child: ColoredBox(color: tokens.header, child: header),
+          child: _policy.headerFade == null
+              ? header
+              : ColoredBox(color: tokens.header, child: header),
         ),
       ),
     );

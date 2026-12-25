@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:attach_sheet/src/header/attach_selection_header.dart';
 import 'package:attach_sheet/src/policy/attach_selection_header_style.dart';
@@ -22,6 +21,8 @@ final class GalleryHeaderParts {
     required this.style,
     required this.albumSwitcher,
     required this.overflow,
+    this.hasOverflow = true,
+    this.titleBuilder,
   });
 
   /// The header's state and the preview toggle.
@@ -35,6 +36,17 @@ final class GalleryHeaderParts {
 
   /// The overflow (⋮) button.
   final Widget overflow;
+
+  /// Whether [overflow] has a menu to open.
+  final bool hasOverflow;
+
+  /// The album switcher in a text style of the header's own; null where there
+  /// is only [albumSwitcher].
+  final Widget Function(BuildContext context, TextStyle style)? titleBuilder;
+
+  /// The album switcher in [style], where it can be drawn so.
+  Widget titleIn(BuildContext context, TextStyle style) =>
+      titleBuilder?.call(context, style) ?? albumSwitcher;
 }
 
 /// Builds a Gallery header (the resting one, or the pinned bar's items)
@@ -194,16 +206,6 @@ class _AttachSelectionHeaderState extends State<AttachSelectionHeader>
     super.dispose();
   }
 
-  String _label(AttachStrings strings) {
-    final n = math.max(1, _words.count);
-    return switch (_words.kinds) {
-      AttachSelectionKinds.videos => strings.selectedVideos(n),
-      AttachSelectionKinds.media => strings.selectedMedia(n),
-      AttachSelectionKinds.photos ||
-      AttachSelectionKinds.none => strings.selectedPhotos(n),
-    };
-  }
-
   @override
   Widget build(BuildContext context) {
     final parts = widget.parts;
@@ -286,7 +288,7 @@ class _AttachSelectionHeaderState extends State<AttachSelectionHeader>
                                     children: [
                                       Flexible(
                                         child: Text(
-                                          _label(strings),
+                                          _words.wordsIn(strings),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: text,
