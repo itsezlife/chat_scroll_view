@@ -94,7 +94,7 @@ import 'package:flutter/material.dart';
 import 'package:swipe_pager/swipe_pager.dart' show SwipePagerController;
 
 /// The page a chat is opened from: a list of chats, each pushing [chat] with
-/// a [AppPageRoute].
+/// an [AppPageRoute].
 ///
 /// With account sync ([chatList]) the rows are the chat list's own skin
 /// (`ChatListView` over a `SyncChatListDataSource` and a
