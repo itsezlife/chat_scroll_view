@@ -12,6 +12,8 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatSwipeForm,
         ChatSwipeOffer,
         MessageRunLayout;
+import 'package:chat_scroll_view_example/src/common/l10n/app_language_setting.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/router/chat_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/widget/glass_header.dart';
@@ -59,6 +61,7 @@ class SettingsPage extends StatefulWidget {
     this.clearMessageCache,
     this.lastSeen,
     this.swipeAction,
+    this.language,
     this.folders = false,
     this.foldersPage,
     this.contactsPage,
@@ -118,6 +121,13 @@ class SettingsPage extends StatefulWidget {
   /// Key of the "Last seen & online" choice of [privacy].
   static ValueKey<String> lastSeenKey(LastSeenPrivacy privacy) =>
       SettingsChoiceRow.chipKey(privacy);
+
+  /// The app's language; no section when null.
+  final AppLanguageSetting? language;
+
+  /// Key of the language choice of [language].
+  static ValueKey<String> languageKey(AppLanguage language) =>
+      SettingsChoiceRow.chipKey(language);
 
   /// Who sees the user's last seen time and online status; no row when
   /// null.
@@ -179,6 +189,7 @@ class SettingsPage extends StatefulWidget {
     Future<void> Function()? clearMessageCache,
     LastSeenPrivacySetting? lastSeen,
     SwipeActionSetting? swipeAction,
+    AppLanguageSetting? language,
     bool folders = false,
     Route<void> Function()? foldersPage,
     Route<void> Function()? contactsPage,
@@ -194,6 +205,7 @@ class SettingsPage extends StatefulWidget {
       clearMessageCache: clearMessageCache,
       lastSeen: lastSeen,
       swipeAction: swipeAction,
+      language: language,
       folders: folders,
       foldersPage: foldersPage,
       contactsPage: contactsPage,
@@ -260,6 +272,8 @@ class _SettingsPageState extends State<SettingsPage> {
                             AppPlatformPolicy.current().notificationPolicy,
                         access: widget.notificationAccess,
                       ),
+                    if (widget.language case final language?)
+                      _languageSection(language),
                     _demosSection(),
                     if (widget.journal != null ||
                         widget.clearMessageCache != null)
@@ -565,6 +579,21 @@ class _SettingsPageState extends State<SettingsPage> {
               onSelected: (choice) => unawaited(setting.set(choice)),
             ),
           ],
+        ),
+      ),
+    ],
+  );
+
+  Widget _languageSection(AppLanguageSetting setting) => SettingsSection(
+    title: context.l10n.settingsLanguageSection,
+    rows: [
+      ValueListenableBuilder<AppLanguage>(
+        valueListenable: setting.language,
+        builder: (context, language, _) => SettingsChoiceRow<AppLanguage>(
+          choices: AppLanguage.values,
+          selected: language,
+          labelOf: (choice) => choice.label(context.l10n),
+          onSelected: (choice) => unawaited(setting.set(choice)),
         ),
       ),
     ],

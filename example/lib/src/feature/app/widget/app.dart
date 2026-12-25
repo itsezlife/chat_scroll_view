@@ -10,6 +10,9 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_cha
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/showcase_bodies.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/app_language_setting.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/common/router/chat_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
@@ -143,8 +146,17 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'Chat Scroll View',
+  Widget build(BuildContext context) => ValueListenableBuilder<AppLanguage>(
+    valueListenable: _dependencies.language.language,
+    builder: (context, language, _) => _app(context, language),
+  );
+
+  Widget _app(BuildContext context, AppLanguage language) => MaterialApp(
+    onGenerateTitle: (context) => context.l10n.appTitle,
+    // The device's language unless the user picked one.
+    locale: language.locale,
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
     theme: ThemeData(
       colorScheme: ColorScheme.fromSeed(
         seedColor: Colors.blue,
@@ -233,6 +245,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
             largeEmoji: _dependencies.largeEmoji,
             messageCorners: _dependencies.messageCorners,
             swipeAction: _dependencies.swipeAction,
+            language: _dependencies.language,
             clipboard: _dependencies.clipboard,
             journal: _dependencies.journal,
             // The whole account cache goes together: messages, chat list

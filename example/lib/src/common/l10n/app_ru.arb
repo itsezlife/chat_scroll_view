@@ -1,0 +1,17 @@
+{
+  "@@locale": "ru",
+  "appTitle": "Chat Scroll View",
+  "@appTitle": {
+    "description": "The name of the app, as the system lists it."
+  },
+  "settingsLanguageSection": "Язык",
+  "settingsLanguage": "{language, select, system{Как в системе} russian{Русский} english{English} other{{language}}}",
+  "@settingsLanguage": {
+    "description": "A choice of the language setting; a language is named in itself.",
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  }
+}

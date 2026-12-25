@@ -55,6 +55,9 @@ import 'chat_perf/selection_scenarios_test.dart'
 import 'chat_perf/semantics_test.dart' as chat_perf_semantics_test;
 import 'chat_perf/table_test.dart' as chat_perf_table_test;
 import 'chat_perf/trace_counts_test.dart' as chat_perf_trace_counts_test;
+import 'common/l10n/app_language_setting_test.dart'
+    as app_language_setting_test;
+import 'common/l10n/arb_keys_test.dart' as arb_keys_test;
 import 'common/model/chat_message_markdown_test.dart'
     as chat_message_markdown_test;
 import 'common/platform/cache_directory_test.dart' as cache_directory_test;
@@ -81,6 +84,7 @@ import 'feature/app/controller/pre_ime_back_native_test.dart'
 import 'feature/app/model/app_platform_policy_test.dart'
     as app_platform_policy_test;
 import 'feature/app/widget/app_chrome_text_test.dart' as app_chrome_text_test;
+import 'feature/app/widget/app_language_test.dart' as app_language_test;
 import 'feature/app/widget/demo_chat_theme_test.dart' as demo_chat_theme_test;
 import 'feature/app/widget/demo_media_loading_style_test.dart'
     as demo_media_loading_style_test;
@@ -1485,4 +1489,10 @@ void main() {
     'feature/composer/controller/chat_attach_ownership_test.dart',
     chat_attach_ownership_test.main,
   );
+  group(
+    'common/l10n/app_language_setting_test.dart',
+    app_language_setting_test.main,
+  );
+  group('common/l10n/arb_keys_test.dart', arb_keys_test.main);
+  group('feature/app/widget/app_language_test.dart', app_language_test.main);
 }

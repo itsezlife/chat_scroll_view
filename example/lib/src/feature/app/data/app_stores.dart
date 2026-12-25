@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/app_language_setting.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_center_band_store.dart';
@@ -25,6 +26,7 @@ typedef LoadedStores = ({
   ArchiveHiddenSetting archiveHidden,
   ArchiveHintSetting archiveHint,
   SwipeActionSetting swipeAction,
+  AppLanguageSetting language,
   ChatCenterBandStore centerBands,
   ChatDraftStore drafts,
   ShippedPacksSeed packSeed,
@@ -78,6 +80,9 @@ abstract final class AppStores {
     final swipeActionLoad = SwipeActionSetting.load(
       storage,
     ).then((setting) => teardowns.own(setting, (setting) => setting.dispose()));
+    final languageLoad = AppLanguageSetting.load(
+      storage,
+    ).then((setting) => teardowns.own(setting, (setting) => setting.dispose()));
     final (
       recents,
       library,
@@ -124,6 +129,7 @@ abstract final class AppStores {
     final archiveHidden = await archiveHiddenLoad;
     final archiveHint = await archiveHintLoad;
     final swipeAction = await swipeActionLoad;
+    final language = await languageLoad;
     return (
       recents: recents,
       library: library,
@@ -136,6 +142,7 @@ abstract final class AppStores {
       archiveHidden: archiveHidden,
       archiveHint: archiveHint,
       swipeAction: swipeAction,
+      language: language,
       centerBands: ChatCenterBandStore(storage),
       drafts: ChatDraftStore(storage),
       packSeed: packSeed,

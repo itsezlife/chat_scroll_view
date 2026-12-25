@@ -1,0 +1,6 @@
+{
+  "@@locale": "en",
+  "appTitle": "Chat Scroll View",
+  "settingsLanguageSection": "Language",
+  "settingsLanguage": "{language, select, system{System} russian{Русский} english{English} other{{language}}}"
+}

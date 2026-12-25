@@ -1,6 +1,7 @@
 import 'package:chat_scroll_view_example/src/backend/fake/presence_source_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/sync_source_supabase.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/app_language_setting.dart';
 import 'package:chat_scroll_view_example/src/common/storage/database.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_presence.dart';
@@ -184,6 +185,10 @@ class Dependencies {
 
   /// The user's one swipe action for the chat list.
   late final SwipeActionSetting swipeAction;
+
+  /// The language the user reads the app in, and its texts for what has no
+  /// widget context.
+  late final AppLanguageSetting language;
 
   /// How round the message bubbles' corners are.
   late final MessageCornerSetting messageCorners;

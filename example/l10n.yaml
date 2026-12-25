@@ -1,0 +1,13 @@
+# The app's localization (`flutter gen-l10n`, also run by every build). A
+# third language is one more app_<code>.arb.
+arb-dir: lib/src/common/l10n
+# Russian is the template: a key exists once it has its Russian text.
+template-arb-file: app_ru.arb
+output-dir: lib/src/common/l10n/generated
+output-localization-file: app_localizations.dart
+output-class: AppLocalizations
+nullable-getter: false
+# A device in neither language reads English.
+preferred-supported-locales: [en]
+format: true
+untranslated-messages-file: build/untranslated_messages.json

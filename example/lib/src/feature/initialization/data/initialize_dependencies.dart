@@ -401,6 +401,7 @@ _dependencySteps = <String, _InitializationStep>{
       ..archiveHidden = stores.archiveHidden
       ..archiveHint = stores.archiveHint
       ..swipeAction = stores.swipeAction
+      ..language = stores.language
       ..centerBands = stores.centerBands
       ..drafts = stores.drafts
       ..clipboard = context.environment.clipboard;
