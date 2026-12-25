@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/widget/app_text_button.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/document_embed.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
@@ -855,13 +856,11 @@ class ChunkErrorTile extends StatelessWidget {
                         style: TextStyle(color: tokens.errorText, fontSize: 13),
                       ),
                     ),
-                    TextButton(
+                    AppTextButton(
                       onPressed: onRetry,
-                      style: TextButton.styleFrom(
-                        foregroundColor: tokens.errorAccent,
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      child: Text(context.l10n.actionRetry),
+                      color: tokens.errorAccent,
+                      density: VisualDensity.compact,
+                      label: context.l10n.actionRetry,
                     ),
                   ],
                 ),

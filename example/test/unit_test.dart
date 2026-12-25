@@ -115,6 +115,7 @@ import 'common/theme/app_theme_test.dart' as app_theme_test;
 import 'common/theme/colour_literals_test.dart' as colour_literals_test;
 import 'common/util/mapped_value_listenable_test.dart'
     as mapped_value_listenable_test;
+import 'common/widget/app_text_button_test.dart' as app_text_button_test;
 import 'drift/app/migration_test.dart' as migration_test;
 import 'feature/account/controller/account_connection_test.dart'
     as connection_status_test;
@@ -1719,4 +1720,5 @@ void main() {
   group('feature/packs/data/known_content_test.dart', known_content_test.main);
   group('backend/supabase/legacy_senders_test.dart', legacy_senders_test.main);
   group('feature/feature_layers_test.dart', feature_layers_test.main);
+  group('common/widget/app_text_button_test.dart', app_text_button_test.main);
 }

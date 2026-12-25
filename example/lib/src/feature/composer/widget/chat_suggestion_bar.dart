@@ -62,8 +62,10 @@ class _ChipRow extends StatelessWidget {
         final chip = chips[index];
         // A tap that is not a focus change: the field keeps its caret, and
         // the keyboard stays up under the pick.
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        return ChromeInk(
+          color: tokens.replyName.withAlpha(0x24),
+          hoverColor: tokens.replyName.withAlpha(0x12),
+          borderRadius: BorderRadius.circular(6),
           onTap: chip.onTap,
           child: Center(
             child: Text(

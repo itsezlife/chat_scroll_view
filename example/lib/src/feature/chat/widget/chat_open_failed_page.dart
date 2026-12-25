@@ -1,6 +1,7 @@
 import 'package:chat_scroll_view_example/src/backend/backend.dart'
     show ChatHistoryUnreachable;
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
+import 'package:chat_scroll_view_example/src/common/widget/app_text_button.dart';
 import 'package:flutter/material.dart';
 
 /// Shown in a chat's place when it could not be read.
@@ -55,10 +56,10 @@ class ChatOpenFailedPage extends StatelessWidget {
                   hints,
                 ],
                 const SizedBox(height: 24),
-                FilledButton.icon(
+                AppTextButton.filled(
                   onPressed: onRetry,
-                  icon: const Icon(Icons.refresh),
-                  label: Text(l10n.actionRetry),
+                  icon: Icons.refresh,
+                  label: l10n.actionRetry,
                 ),
               ],
             ),
