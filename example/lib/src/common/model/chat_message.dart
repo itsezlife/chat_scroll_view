@@ -1,6 +1,12 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:content_model/content_model.dart'
-    show EmojiOnly, EmojiOnlyText, LinkPreviewWire, MediaItem, UserId;
+    show
+        EmojiOnly,
+        EmojiOnlyText,
+        LinkPreviewWire,
+        MediaItem,
+        MessageReactions,
+        UserId;
 import 'package:content_model/markdown.dart' show RichTextMarkdown;
 import 'package:meta/meta.dart';
 
@@ -97,6 +103,7 @@ class ChatMessage$User extends ChatMessage {
     this.isProtected = false,
     List<MediaItem> media = const [],
     Map<String, Object?> payload = const {},
+    this.reactions,
   }) : body = Markdown.fromString(content),
        emojiOnly = _emojiOnlyOf(content),
        media = List.unmodifiable(media),
@@ -116,6 +123,7 @@ class ChatMessage$User extends ChatMessage {
     this.isProtected = false,
     List<MediaItem> media = const [],
     Map<String, Object?> payload = const {},
+    this.reactions,
   }) : emojiOnly = _emojiOnlyOf(body.markdown),
        media = List.unmodifiable(media),
        payload = Map.unmodifiable(payload),
@@ -151,6 +159,11 @@ class ChatMessage$User extends ChatMessage {
   /// form. Read with `ChatReceivedLinkPreview.read` and [invertMedia].
   final Map<String, Object?> payload;
 
+  /// The message's reactions as the server last answered them, the user's
+  /// own among them; null for none. A choice the server has not confirmed is
+  /// not in it: the chat shows `OutboxChat.reactionsAt`.
+  final MessageReactions? reactions;
+
   /// Whether the message puts its media above its text (and its link
   /// preview card above the text): the payload's `invertMedia`.
   bool get invertMedia =>
@@ -163,6 +176,50 @@ class ChatMessage$User extends ChatMessage {
 
   /// Original markdown source (same as [Markdown.markdown]).
   String get content => body.markdown;
+
+  /// A copy with the given parts replaced; [content] is parsed again only
+  /// when it is another text.
+  ChatMessage$User copyWith({
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    String? content,
+    List<MediaItem>? media,
+  }) => _copy(
+    createdAt: createdAt,
+    updatedAt: updatedAt,
+    content: content,
+    media: media,
+    reactions: reactions,
+  );
+
+  /// A copy whose server's reactions are [reactions], none when null.
+  ChatMessage$User withReactions(MessageReactions? reactions) =>
+      _copy(reactions: reactions);
+
+  ChatMessage$User _copy({
+    required MessageReactions? reactions,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    String? content,
+    List<MediaItem>? media,
+  }) => ChatMessage$User.preParsed(
+    id: id,
+    sender: sender,
+    senderId: senderId,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    body: switch (content) {
+      final content? when content != this.content => Markdown.fromString(
+        content,
+      ),
+      _ => body,
+    },
+    hasMedia: media == null && hasMedia,
+    isProtected: isProtected,
+    media: media ?? this.media,
+    payload: payload,
+    reactions: reactions,
+  );
 
   static bool _carriesMedia(
     List<MediaItem> media,

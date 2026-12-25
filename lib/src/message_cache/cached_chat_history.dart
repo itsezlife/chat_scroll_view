@@ -257,6 +257,7 @@ mixin CachedChatHistory on ChatDataSource {
   /// | --- | --- |
   /// | [SyncChatChanges.newestId] past the newest known, the chat's end known | the newest known id moves to it: the viewport follows at the tail and keeps its anchor otherwise, so a reader scrolled up does not jump |
   /// | [SyncChatChanges.upserted], [SyncChatChanges.deleted] | each loaded row among them is refetched, from the cache and with no refresh; a deleted one goes absent |
+  /// | [SyncChatChanges.reacted] | each loaded row among them is refetched the same way: its message brings its reactions |
   /// | [SyncChatChanges.tooLong] | every loaded chunk is refetched ([ChatDataSource.invalidate]): served from the cache, rows kept, refreshed from the server as it is shown |
   /// | read marks only, [SyncChatChanges.removed] | untouched: the read marks are the unread boundary's and the outbox's, and a chat the user left is the host's to close |
   ///
@@ -273,7 +274,7 @@ mixin CachedChatHistory on ChatDataSource {
       return;
     }
     _applyChanged(
-      upserted: changes.upserted,
+      upserted: changes.upserted.union(changes.reacted),
       deleted: changes.deleted,
       newest: changes.newestId,
     );

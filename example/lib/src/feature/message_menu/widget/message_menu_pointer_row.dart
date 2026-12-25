@@ -37,6 +37,30 @@ class MessageMenuPointerRow extends StatefulWidget {
   /// icons.
   static const double menuPadding = 5;
 
+  /// The measures of this row for a row the chrome menu family draws.
+  static final ChromeMenuStyle menuStyle = ChromeMenuStyle.standard.copyWith(
+    rowHeight: PointerMenuMetrics.rowHeight,
+    rowInset: iconOffset.dx,
+    labelInset: labelPadding.start - iconOffset.dx,
+    iconSize: iconSize,
+    fontSize: PointerMenuMetrics.fontSize,
+  );
+
+  /// The colours of this row for a row the chrome menu family draws.
+  static ChromeMenuColors colorsOf(BuildContext context) {
+    final tokens = ChromeThemeScope.pointerMenuOf(context);
+    final palette = ChromeThemeScope.paletteOf(context);
+    return ChromeMenuColors(
+      text: tokens.text,
+      icon: tokens.arrow,
+      destructive: palette.destructive,
+      muted: tokens.textDisabled,
+      press: tokens.ripple,
+      gap: tokens.separator,
+      accent: palette.accent,
+    );
+  }
+
   /// The action.
   final ChatMessageMenuAction item;
 

@@ -4,7 +4,7 @@ import 'dart:ui' show Rect;
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/attach_sheet.dart' show AttachSentEdits;
 import 'package:chat_capabilities/chat_capabilities.dart'
-    show CapabilityFeedback;
+    show CapabilityFeedback, ChatCapabilities;
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
@@ -12,11 +12,14 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/message_edit.dart';
 import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/chat_reactions_host_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/lost_sources.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_attachments.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/lost_source.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/outbox_notice.dart';
+import 'package:chat_ui/chat_ui.dart'
+    show ChatReactions, UnreadReactionsController;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show VoidCallback;
 import 'package:mpx_core/mpx_core.dart' show PreparedMedia;
@@ -50,6 +53,7 @@ final class OutboxChat {
     )
     makeBinding,
     required AccountMessages messages,
+    required ReactorsSource reactors,
     required AccountSession session,
     required ChatActions actions,
     required OutgoingAttachments attachments,
@@ -60,6 +64,7 @@ final class OutboxChat {
     required this.holdFiles,
   }) : _makeBinding = makeBinding,
        _messages = messages,
+       _reactors = reactors,
        _session = session,
        _actions = actions,
        _attachments = attachments,
@@ -78,6 +83,7 @@ final class OutboxChat {
   final OutboxBinding Function(ChatDataSource source, DeliveryChat delivery)
   _makeBinding;
   final AccountMessages _messages;
+  final ReactorsSource _reactors;
   final AccountSession _session;
   final ChatActions _actions;
   final OutgoingAttachments _attachments;
@@ -94,6 +100,7 @@ final class OutboxChat {
   OpenChatRemote? _$remote;
   StreamSubscription<OutboxStoredMessage>? _$deliveries;
   void Function()? _$stopReadPoint;
+  bool _$disposed = false;
 
   /// The chat's message source, once bound.
   ChatDataSource? get source => _$source;
@@ -205,7 +212,9 @@ final class OutboxChat {
       )
       ..addEditSettledListener(
         (settlement) => _tell(OutboxNotice.editSettled(settlement)),
-      );
+      )
+      ..addReactedListener(_showServerReactions)
+      ..addHistoryStaleListener(_showServerReactions);
     _$source = source;
     // Before the restore puts any row in: the server counts on from the
     // history the source holds.
@@ -224,6 +233,124 @@ final class OutboxChat {
       moved();
     }
     return binding;
+  }
+
+  /// Restores the chat ([OutboxChatBinding.restore]), its reactions with it;
+  /// awaited on every open, after [bind].
+  Future<void> restore() async {
+    await binding.restore();
+    if (_$disposed) return;
+    if (!_$followsData) {
+      _$followsData = true;
+      _$source?.addDataListener(_onData);
+    }
+    _showServerReactions();
+    reactions.refresh();
+    unreadReactions?.restored();
+  }
+
+  // --- Reactions -------------------------------------------------------------
+
+  bool _$followsData = false;
+  bool _$reactionsScheduled = false;
+
+  // A data change may bring a shipped row, which is read without the
+  // reactions the server keeps of it: they show once the change is through.
+  void _onData() {
+    if (_$reactionsScheduled || (_$remote?.reacted.isEmpty ?? true)) return;
+    _$reactionsScheduled = true;
+    scheduleMicrotask(() {
+      _$reactionsScheduled = false;
+      if (!_$disposed) _showServerReactions();
+    });
+  }
+
+  /// The chat's reactions: what each message shows and what a choice does.
+  late final ChatReactions reactions = ChatReactions(
+    chat: chatId,
+    host: ChatReactionsHost$Outbox(
+      chatId: chatId,
+      actions: _actions,
+      me: () => _session.user?.id ?? const UserId(0),
+      reactors: _reactors,
+      serverIdAt: (id) => switch (_$binding) {
+        final binding?
+            when _$source?.getMessage(id) is ChatMessage$User &&
+                !binding.isSendingAt(id) &&
+                !binding.isFailedAt(id) =>
+          binding.serverIdOf(id),
+        _ => null,
+      },
+      serverReactionsAt: (id) => switch (_$source?.getMessage(id)) {
+        ChatMessage$User(:final reactions) => reactions,
+        _ => null,
+      },
+      keep: _keepReactions,
+      capabilities: () =>
+          (_$binding?.capabilities?.value ?? const ChatCapabilities())
+              .reactions,
+      feedback: () => feedback,
+      onRulesRefused: () => onReactionRefused?.call(),
+    ),
+  );
+
+  /// Told when the server refused a reaction by the chat's rules: those the
+  /// open chat holds are out of date. The open chat's, which takes it back as
+  /// it closes.
+  VoidCallback? onReactionRefused;
+
+  /// The open chat's unread reactions, which hear when their reads end; the
+  /// open chat's, which takes it back as it closes.
+  UnreadReactionsController? unreadReactions;
+
+  /// The outbox's `onSettled` for this chat's actions, bound or not.
+  void onActionSettled(ActionSettlement settlement) {
+    ChatReactionsHost$Outbox.settle(reactions, settlement);
+    if (settlement.pending.action
+        case ChatAction$ReadReactions() || ChatAction$ReadAllReactions()) {
+      unreadReactions?.settled();
+    }
+    _$binding?.onActionSettled(settlement);
+  }
+
+  // The server took the user's set on the message [serverId]: the row shows
+  // it ([taken]) as the server's from here on, before the server's own
+  // picture comes through account sync.
+  void _keepReactions(
+    int serverId,
+    MessageReactions Function(MessageReactions? server) taken,
+  ) {
+    if (_$remote case final remote?) {
+      _showReactions(serverId, (_) => remote.reactionsOf(serverId));
+    } else {
+      _showReactions(serverId, taken);
+    }
+  }
+
+  // The rows of the server's [messages] show the reactions it has of them now;
+  // of every message it has any on, unless given. A chat whose server says
+  // nothing more reads its messages again itself.
+  void _showServerReactions([Set<int>? messages]) {
+    if (_$remote case final remote?) {
+      for (final serverId in [...messages ?? remote.reacted]) {
+        _showReactions(serverId, (_) => remote.reactionsOf(serverId));
+      }
+    }
+  }
+
+  void _showReactions(
+    int serverId,
+    MessageReactions? Function(MessageReactions? shown) of,
+  ) {
+    final binding = _$binding;
+    final id = binding?.rowOfServer(serverId);
+    if (binding == null || id == null) return;
+    if (_$source?.getMessage(id) case final ChatMessage$User row) {
+      final picture = of(row.reactions);
+      final shown = (picture?.isEmpty ?? true) ? null : picture;
+      if (row.reactions == shown) return;
+      binding.replaceRow(row.withReactions(shown), reason: 'reactions');
+    }
   }
 
   // --- Sending ---------------------------------------------------------------
@@ -571,17 +698,7 @@ final class OutboxChat {
         _$remote?.removeItem(binding.serverIdOf(id), item);
       }
       _$source?.updateMessage(
-        ChatMessage$User.preParsed(
-          id: message.id,
-          sender: message.sender,
-          senderId: message.senderId,
-          createdAt: message.createdAt,
-          updatedAt: DateTime.now(),
-          body: message.body,
-          isProtected: message.isProtected,
-          media: rest,
-          payload: message.payload,
-        ),
+        message.copyWith(updatedAt: DateTime.now(), media: rest),
         reason: 'delete-item',
       );
     }
@@ -620,7 +737,10 @@ final class OutboxChat {
     _$deliveries = null;
     _$stopReadPoint?.call();
     _$stopReadPoint = null;
+    _$disposed = true;
+    if (_$followsData) _$source?.removeDataListener(_onData);
     _$binding?.dispose();
+    reactions.dispose();
     _$noticeListeners.clear();
   }
 

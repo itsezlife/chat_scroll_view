@@ -11,6 +11,7 @@ import 'package:chrome_foundation/src/tokens/glass_material_tokens.dart';
 import 'package:chrome_foundation/src/tokens/panel_tokens.dart';
 import 'package:chrome_foundation/src/tokens/placeholder_tokens.dart';
 import 'package:chrome_foundation/src/tokens/pointer_menu_tokens.dart';
+import 'package:chrome_foundation/src/tokens/reaction_chip_tokens.dart';
 import 'package:chrome_foundation/src/tokens/selection_menu_tokens.dart';
 import 'package:chrome_foundation/src/tokens/spoiler_tokens.dart';
 import 'package:flutter/widgets.dart';
@@ -55,6 +56,9 @@ enum ChromeThemeAspect {
 
   /// [ChatListTokens].
   chatList,
+
+  /// [ReactionChipTokens].
+  reactionChip,
 }
 
 /// The **chrome theme scope**: provides the palette and token groups to the
@@ -91,6 +95,7 @@ class ChromeThemeScope extends InheritedModel<ChromeThemeAspect> {
     BulletinTokens? bulletin,
     AttachTokens? attach,
     ChatListTokens? chatList,
+    ReactionChipTokens? reactionChip,
     super.key,
   }) : _palette = palette,
        _composer =
@@ -158,6 +163,12 @@ class ChromeThemeScope extends InheritedModel<ChromeThemeAspect> {
            switch (palette) {
              final palette? => ChatListTokens.fromPalette(palette),
              null => null,
+           },
+       _reactionChip =
+           reactionChip ??
+           switch (palette) {
+             final palette? => ReactionChipTokens.fromPalette(palette),
+             null => null,
            };
 
   /// A scope supplying every part of [data] verbatim.
@@ -178,6 +189,7 @@ class ChromeThemeScope extends InheritedModel<ChromeThemeAspect> {
          bulletin: data.bulletin,
          attach: data.attach,
          chatList: data.chatList,
+         reactionChip: data.reactionChip,
          key: key,
          child: child,
        );
@@ -194,6 +206,7 @@ class ChromeThemeScope extends InheritedModel<ChromeThemeAspect> {
   final BulletinTokens? _bulletin;
   final AttachTokens? _attach;
   final ChatListTokens? _chatList;
+  final ReactionChipTokens? _reactionChip;
 
   Object? _part(ChromeThemeAspect aspect) => switch (aspect) {
     ChromeThemeAspect.palette => _palette,
@@ -208,6 +221,7 @@ class ChromeThemeScope extends InheritedModel<ChromeThemeAspect> {
     ChromeThemeAspect.bulletin => _bulletin,
     ChromeThemeAspect.attach => _attach,
     ChromeThemeAspect.chatList => _chatList,
+    ChromeThemeAspect.reactionChip => _reactionChip,
   };
 
   /// The whole theme at [context]; depends on every part.
@@ -226,6 +240,7 @@ class ChromeThemeScope extends InheritedModel<ChromeThemeAspect> {
     bulletin: bulletinOf(context),
     attach: attachOf(context),
     chatList: chatListOf(context),
+    reactionChip: reactionChipOf(context),
   );
 
   /// The semantic palette at [context].
@@ -278,6 +293,10 @@ class ChromeThemeScope extends InheritedModel<ChromeThemeAspect> {
   /// The chat list tokens at [context].
   static ChatListTokens chatListOf(BuildContext context) =>
       _lookup(context, ChromeThemeAspect.chatList)._chatList!;
+
+  /// The reaction chip tokens at [context].
+  static ReactionChipTokens reactionChipOf(BuildContext context) =>
+      _lookup(context, ChromeThemeAspect.reactionChip)._reactionChip!;
 
   static ChromeThemeScope _lookup(
     BuildContext context,
@@ -355,6 +374,7 @@ class AnimatedChromeThemeScope extends StatelessWidget {
     this.bulletin,
     this.attach,
     this.chatList,
+    this.reactionChip,
     this.duration,
     this.curve,
     this.onEnd,
@@ -397,6 +417,9 @@ class AnimatedChromeThemeScope extends StatelessWidget {
   /// The target chat list tokens.
   final ChatListTokens? chatList;
 
+  /// The target reaction chip tokens.
+  final ReactionChipTokens? reactionChip;
+
   /// How long a change takes at normal speed; null uses the `themeSwitch`
   /// role.
   final Duration? duration;
@@ -427,6 +450,7 @@ class AnimatedChromeThemeScope extends StatelessWidget {
       bulletin: bulletin,
       attach: attach,
       chatList: chatList,
+      reactionChip: reactionChip,
       duration: motion.speed.scale(duration ?? role.duration),
       curve: curve ?? role.curve,
       onEnd: onEnd,
@@ -450,6 +474,7 @@ class _AnimatedChromeThemeScope extends ImplicitlyAnimatedWidget {
     required this.bulletin,
     required this.attach,
     required this.chatList,
+    required this.reactionChip,
     required super.duration,
     required super.curve,
     required super.onEnd,
@@ -467,6 +492,7 @@ class _AnimatedChromeThemeScope extends ImplicitlyAnimatedWidget {
   final BulletinTokens? bulletin;
   final AttachTokens? attach;
   final ChatListTokens? chatList;
+  final ReactionChipTokens? reactionChip;
   final Widget child;
 
   @override
@@ -488,6 +514,7 @@ class _AnimatedChromeThemeScopeState
   _PartTween<BulletinTokens>? _bulletin;
   _PartTween<AttachTokens>? _attach;
   _PartTween<ChatListTokens>? _chatList;
+  _PartTween<ReactionChipTokens>? _reactionChip;
 
   @override
   void forEachTween(TweenVisitor<dynamic> visitor) {
@@ -609,6 +636,16 @@ class _AnimatedChromeThemeScopeState
               ),
             )
             as _PartTween<ChatListTokens>?;
+    _reactionChip =
+        visitor(
+              _reactionChip,
+              widget.reactionChip,
+              (v) => _PartTween<ReactionChipTokens>(
+                ReactionChipTokens.lerp,
+                v as ReactionChipTokens,
+              ),
+            )
+            as _PartTween<ReactionChipTokens>?;
   }
 
   @override
@@ -625,6 +662,7 @@ class _AnimatedChromeThemeScopeState
     bulletin: _bulletin?.evaluate(animation),
     attach: _attach?.evaluate(animation),
     chatList: _chatList?.evaluate(animation),
+    reactionChip: _reactionChip?.evaluate(animation),
     child: widget.child,
   );
 }

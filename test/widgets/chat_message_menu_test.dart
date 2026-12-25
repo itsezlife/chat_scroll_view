@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:content_model/content_model.dart' show ContentKey, Reaction;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -15,10 +16,12 @@ const _items = <ChatMessageMenuItem>[
   ),
 ];
 
+const _reactions = <Reaction>[Reaction.emoji('👍'), Reaction.emoji('❤️')];
+
 Future<void> _openMenu(
   WidgetTester tester, {
   required void Function(ChatMessageMenuResult? result) onDone,
-  List<String> reactions = const <String>['👍', '❤️'],
+  List<Reaction> reactions = _reactions,
   Listenable? presence,
   bool Function()? isPresent,
   bool keepKeyboardVisible = true,
@@ -157,23 +160,114 @@ void main() {
     expect(find.text('Edit'), findsOneWidget);
   });
 
-  testWidgets('choosing a reaction completes with that reaction', (
+  testWidgets('choosing a reaction completes with it and where its slot was', (
     tester,
   ) async {
     ChatMessageMenuResult? result;
     await _openMenu(tester, onDone: (value) => result = value);
 
     expect(find.text('👍'), findsOneWidget);
+    final centre = tester.getCenter(find.text('👍'));
     await tester.tap(find.text('👍'));
+    await tester.pump();
+    expect(result, isNotNull, reason: 'chosen at the press');
+    // It stays whole for a moment, for the picture to leave it.
+    await tester.pump(const Duration(milliseconds: 49));
+    expect(tester.getCenter(find.text('👍')), centre);
+    await tester.pump(const Duration(milliseconds: 1));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
 
-    expect(result, const ChatMessageMenuResult.reaction('👍'));
+    expect(
+      result,
+      ChatMessageMenuResult.reaction(
+        const Reaction.emoji('👍'),
+        slot: Rect.fromCenter(center: centre, width: 36, height: 48),
+      ),
+    );
     expect(find.text('Edit'), findsNothing);
   });
 
+  group('the reaction strip alone', () {
+    const custom = Reaction.custom(ContentKey.document('7'));
+
+    Future<List<(Reaction, Rect)>> pumpStrip(
+      WidgetTester tester, {
+      List<Reaction> reactions = _reactions,
+      ChatMessageMenuReactionBuilder? reactionBuilder,
+      ChatMessageMenuStripLayout layout = ChatMessageMenuStripLayout.sheet,
+    }) async {
+      final chosen = <(Reaction, Rect)>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Center(
+            child: ChatMessageMenuReactions(
+              reactions: reactions,
+              layout: layout,
+              reactionBuilder: reactionBuilder,
+              onReaction: (reaction, slot) => chosen.add((reaction, slot)),
+            ),
+          ),
+        ),
+      );
+      return chosen;
+    }
+
+    for (final (name, layout) in const [
+      ('sheet', ChatMessageMenuStripLayout.sheet),
+      ('popup', ChatMessageMenuStripLayout.popup),
+    ])
+      testWidgets("a burst of taps on a $name's slots chooses once", (
+        tester,
+      ) async {
+        final chosen = await pumpStrip(tester, layout: layout);
+
+        await tester.tap(find.text('👍'));
+        await tester.tap(find.text('❤️'));
+        await tester.pump(const Duration(milliseconds: 299));
+        await tester.tap(find.text('❤️'));
+        expect(chosen.map((c) => c.$1), const [Reaction.emoji('👍')]);
+
+        await tester.pump(const Duration(milliseconds: 1));
+        await tester.tap(find.text('❤️'));
+        expect(chosen.map((c) => c.$1), _reactions);
+        await tester.pump(const Duration(milliseconds: 300));
+      });
+
+    testWidgets("a slot of the host's reports its own rect", (tester) async {
+      final chosen = await pumpStrip(
+        tester,
+        reactions: const [custom],
+        reactionBuilder: (context, reaction, onSelect) => GestureDetector(
+          key: ValueKey(reaction),
+          onTap: onSelect,
+          child: const SizedBox.square(
+            dimension: 30,
+            child: ColoredBox(color: Color(0xFF00FF00)),
+          ),
+        ),
+      );
+      // Once it has come in.
+      await tester.pumpAndSettle();
+      final slot = tester.getRect(find.byKey(const ValueKey(custom)));
+
+      await tester.tap(find.byKey(const ValueKey(custom)));
+
+      expect(chosen, [(custom, slot)]);
+      await tester.pump(const Duration(milliseconds: 300));
+    });
+
+    testWidgets('leaves a custom emoji out when the host draws none', (
+      tester,
+    ) async {
+      await pumpStrip(tester, reactions: const [custom, Reaction.emoji('👍')]);
+
+      expect(tester.getSize(find.byType(ChatMessageMenuReactions)).width, 52);
+    });
+  });
+
   testWidgets('empty reactions omit the reaction strip', (tester) async {
-    await _openMenu(tester, onDone: (_) {}, reactions: const <String>[]);
+    await _openMenu(tester, onDone: (_) {}, reactions: const <Reaction>[]);
 
     expect(find.text('Edit'), findsOneWidget);
     expect(find.text('👍'), findsNothing);
@@ -183,17 +277,13 @@ void main() {
   testWidgets(
     'few reactions wrap to content, hang past the action card, and stay short',
     (tester) async {
-      await _openMenu(
-        tester,
-        onDone: (_) {},
-        reactions: const <String>['👍', '❤️'],
-      );
+      await _openMenu(tester, onDone: (_) {}, reactions: _reactions);
 
       final reactions = tester.getRect(find.byType(ChatMessageMenuReactions));
       final actions = tester.getRect(find.byType(ChatMessageMenuActionList));
       expect(reactions.width, lessThan(actions.width));
-      expect(reactions.right - actions.right, 48);
-      expect(reactions.height, 44);
+      expect(reactions.right - actions.right, 40);
+      expect(reactions.height, 48);
       expect(
         tester.getCenter(find.text('❤️')).dx,
         greaterThan(tester.getCenter(find.text('👍')).dx),
@@ -207,13 +297,18 @@ void main() {
     await _openMenu(
       tester,
       onDone: (_) {},
-      reactions: const <String>['👍', '❤️', '🔥', '🥰', '👏', '😁', '🤔', '🎉'],
+      reactions: [
+        for (final emoji in ['👍', '❤️', '🔥', '🥰', '👏', '😁', '🤔', '🎉'])
+          Reaction.emoji(emoji),
+      ],
     );
 
     final reactions = tester.getRect(find.byType(ChatMessageMenuReactions));
     final actions = tester.getRect(find.byType(ChatMessageMenuActionList));
     expect(actions.left - reactions.left, 24);
-    expect(reactions.right - actions.right, 48);
+    // The strip makes the menu wide: the card keeps its own 200.
+    expect(reactions.width, 280);
+    expect(actions.width, 200);
   });
 
   testWidgets('hole tap dismisses with null', (tester) async {
@@ -505,10 +600,10 @@ void main() {
         },
       );
 
-      expect(radii, containsAll(<double>[12, 22]));
+      expect(radii, containsAll(<double>[12, 24]));
       expect(
         find.descendant(
-          of: find.byKey(const ValueKey('surface-22.0')),
+          of: find.byKey(const ValueKey('surface-24.0')),
           matching: find.text('👍'),
         ),
         findsOneWidget,
@@ -841,7 +936,7 @@ void main() {
         tester,
         onDone: (_) {},
         presentation: ChatMessageMenuPresentation.popup,
-        reactions: const <String>[],
+        reactions: const <Reaction>[],
         items: const <ChatMessageMenuItem>[
           ChatMessageMenuItem(id: 'a', label: 'Copy', icon: Icons.copy),
         ],
@@ -855,7 +950,7 @@ void main() {
         tester,
         onDone: (_) {},
         presentation: ChatMessageMenuPresentation.popup,
-        reactions: const <String>[],
+        reactions: const <Reaction>[],
         items: const <ChatMessageMenuItem>[
           ChatMessageMenuItem(id: 'a', label: long, icon: Icons.copy),
         ],
@@ -1041,7 +1136,7 @@ void main() {
         tester,
         onDone: (_) {},
         presentation: ChatMessageMenuPresentation.popup,
-        reactions: const <String>[],
+        reactions: const <Reaction>[],
       );
 
       expect(find.byType(ChatMessageMenuScrim), findsNothing);
@@ -1061,9 +1156,64 @@ void main() {
       );
 
       expect(
-        tester.getTopLeft(find.byType(ChatMessageMenuColumn)),
+        tester.getTopLeft(find.byType(ChatMessageMenuActionList)),
         tap + const Offset(5, 0),
       );
+    });
+
+    testWidgets("a popup's strip is 40 high, 49 above the card, 21 before "
+        'it and 39 past it', (tester) async {
+      await _openMenu(
+        tester,
+        onDone: (_) {},
+        presentation: ChatMessageMenuPresentation.popup,
+        tapGlobal: const Offset(220, 140),
+      );
+
+      final strip = tester.getRect(find.byType(ChatMessageMenuReactions));
+      final card = tester.getRect(find.byType(ChatMessageMenuActionList));
+      expect(strip.height, 40);
+      expect(card.top - strip.top, 49);
+      expect(card.left - strip.left, 21);
+      expect(strip.right - card.right, 39);
+      expect(tester.getCenter(find.text('👍')).dx, strip.left + 7 + 16);
+    });
+
+    testWidgets("a popup's card makes room for seven slots, and the rest "
+        'are scrolled to', (tester) async {
+      await _openMenu(
+        tester,
+        onDone: (_) {},
+        presentation: ChatMessageMenuPresentation.popup,
+        tapGlobal: const Offset(120, 140),
+        reactions: [for (var i = 0; i < 30; i++) Reaction.emoji('$i')],
+      );
+
+      final strip = tester.getRect(find.byType(ChatMessageMenuReactions));
+      expect(strip.width, greaterThanOrEqualTo(7 * 32 + 14));
+      expect(strip.width, lessThanOrEqualTo(360));
+      expect(find.text('29'), findsNothing);
+    });
+
+    testWidgets("a popup's slot grows under the pointer", (tester) async {
+      await _openMenu(
+        tester,
+        onDone: (_) {},
+        presentation: ChatMessageMenuPresentation.popup,
+        tapGlobal: const Offset(220, 140),
+      );
+      final slot = find.text('👍');
+      final width = tester.getRect(slot).width;
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+
+      await mouse.addPointer(location: tester.getCenter(slot));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(slot).width, moreOrLessEquals(width * 1.24));
+
+      await mouse.moveTo(Offset.zero);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(slot).width, moreOrLessEquals(width));
     });
   });
 }

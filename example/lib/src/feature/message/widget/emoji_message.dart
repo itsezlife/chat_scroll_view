@@ -5,12 +5,13 @@ import 'package:chat_scroll_view_example/src/feature/message/model/message_token
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_header_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_meta_pill.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_reactions_row.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_service_colors.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_surface_parts.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/gif_badge.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_reactions.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
-import 'package:content_model/content_model.dart' show EmojiOnly;
+import 'package:chat_ui/chat_ui.dart' show ReactionChips, ReactionChipsGeometry;
+import 'package:content_model/content_model.dart' show EmojiOnly, Reaction;
 import 'package:flutter/material.dart';
 
 /// How strongly a desktop tints a selected emoji-only message at full
@@ -50,7 +51,7 @@ class EmojiMessage extends StatefulWidget {
     required this.isOutgoing,
     this.edited = false,
     this.header,
-    this.reactions = const <EmojiReaction>[],
+    this.reactions,
     this.views,
     this.sendState,
     this.isLastOwn = false,
@@ -85,8 +86,8 @@ class EmojiMessage extends StatefulWidget {
   /// A reply or forward header, or null.
   final EmojiHeaderData? header;
 
-  /// The reactions under the message, in order.
-  final List<EmojiReaction> reactions;
+  /// The reactions under the message; null for one that cannot have any.
+  final MessageRowReactions? reactions;
 
   /// The views of a channel post, or null.
   final int? views;
@@ -116,6 +117,24 @@ class EmojiMessage extends StatefulWidget {
 }
 
 class _EmojiMessageState extends State<EmojiMessage> {
+  /// The reactions in the order drawn, as the chips row orders them: the
+  /// chrome is placed before the row is built.
+  List<Reaction> _drawn = const [];
+
+  /// Where the row of chips last was, for its last chip to leave from.
+  Rect? _reactionsAt;
+
+  /// Whether the last build came with other reactions: only then does the
+  /// message go to its new size along the change.
+  bool _reactionsChanged = false;
+
+  @override
+  void didUpdateWidget(EmojiMessage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _reactionsChanged =
+        oldWidget.reactions?.reactions != widget.reactions?.reactions;
+  }
+
   /// A primary mouse click on the pill, which the pill's tap barrier keeps from
   /// the viewport: on desktop, a click on the date: select the
   /// message when nothing is selected, toggle it in message selection. The
@@ -226,9 +245,18 @@ class _EmojiMessageState extends State<EmojiMessage> {
                     : besideLimit.clamp(40, double.infinity),
                 direction: direction,
               );
-        final reactionsSize = widget.reactions.isEmpty
-            ? null
-            : EmojiReactionsRow.measure(widget.reactions, direction);
+        final chips = switch (widget.reactions?.reactions) {
+          final reactions? when !reactions.isEmpty => ReactionChipsGeometry.of(
+            context,
+            reactions,
+            kind: widget.host.reactions.kind,
+            message: ReactionMessageKind.emojiOnly,
+            maxWidth: rowWidth,
+            lastDrawn: _drawn,
+          ),
+          _ => null,
+        };
+        _drawn = chips?.drawn ?? const [];
 
         var layout = chrome.layout(
           EmojiChromeInput(
@@ -238,7 +266,7 @@ class _EmojiMessageState extends State<EmojiMessage> {
             pill: pill,
             headerShape: headerMeasure?.data.shape,
             header: headerMeasure?.size,
-            reactions: reactionsSize,
+            reactions: chips?.size,
             headerAbove: headerAbove,
           ),
         );
@@ -307,7 +335,22 @@ class _EmojiMessageState extends State<EmojiMessage> {
             ? null
             : inBox(layout.reactions!);
 
-        return ChatMessageSurfaceBounds(
+        // The row's edge the message keeps in place: its end for the user's
+        // own (its box is at the row's end), its start otherwise.
+        final fromRight =
+            outgoing != (chrome.mirrorsInRtl && direction == TextDirection.rtl);
+        final hadReactions = _reactionsAt != null;
+        // Mounted with no chips too: the first one appears in it.
+        final placedAt =
+            reactionsRect ??
+            _reactionsAt ??
+            Offset(0, bounds.height) & Size(bounds.width, 0);
+        if (reactionsRect != null) _reactionsAt = reactionsRect;
+        final changeTime = _reactionsChanged
+            ? ReactionChips.changeTimeIn(context)
+            : Duration.zero;
+
+        final message = ChatMessageSurfaceBounds(
           controller: widget.selection,
           messageId: widget.messageId,
           // The menu's scrim lights what the message paints, part by part,
@@ -318,12 +361,8 @@ class _EmojiMessageState extends State<EmojiMessage> {
             pill: showsMeta ? pillRect : null,
             header: headerRect,
             reactions: [
-              if (reactionsRect != null)
-                for (final chip in EmojiReactionsRow.chipRects(
-                  widget.reactions,
-                  direction,
-                ))
-                  chip.shift(reactionsRect.topLeft),
+              if ((reactionsRect, chips) case (final rect?, final chips?))
+                for (final chip in chips.chips) chip.shift(rect.topLeft),
             ],
           ),
           child: SizedBox.fromSize(
@@ -372,19 +411,78 @@ class _EmojiMessageState extends State<EmojiMessage> {
                       onClick: selectsOnStatusClick ? _selectFromStatus : null,
                     ),
                   ),
-                if (reactionsRect != null)
-                  Positioned.fromRect(
-                    rect: reactionsRect,
-                    child: EmojiReactionsRow(
-                      colors: colors,
-                      reactions: widget.reactions,
+                if (widget.reactions case final reactions?)
+                  _ReactionsPlace(
+                    rect: placedAt,
+                    boxWidth: fromRight ? bounds.width : 0,
+                    duration: hadReactions ? changeTime : Duration.zero,
+                    child: MessageReactionChips(
+                      of: reactions,
+                      kind: ReactionMessageKind.emojiOnly,
                     ),
                   ),
               ],
             ),
           ),
         );
+        // The list's room follows the row of chips; the message itself has
+        // its new size at once, held at the edge that stays.
+        return TweenAnimationBuilder<Size?>(
+          tween: SizeTween(end: bounds.size),
+          duration: changeTime,
+          curve: ChatMessageChangeParams.curve,
+          builder: (context, size, child) =>
+              SizedBox.fromSize(size: size, child: child),
+          child: OverflowBox(
+            alignment: fromRight ? Alignment.topRight : Alignment.topLeft,
+            minWidth: bounds.width,
+            maxWidth: bounds.width,
+            minHeight: bounds.height,
+            maxHeight: bounds.height,
+            child: widget.host.reactions.quickReaction(
+              id: widget.messageId,
+              own: widget.isOutgoing,
+              bubble: message,
+            ),
+          ),
+        );
       },
     );
   }
+}
+
+/// The row of chips at [rect] of the message's box, moving there from where
+/// it was over [duration]. The row has its new size at once: its chips move
+/// in it by themselves.
+class _ReactionsPlace extends StatelessWidget {
+  const _ReactionsPlace({
+    required this.rect,
+    required this.boxWidth,
+    required this.duration,
+    required this.child,
+  });
+
+  final Rect rect;
+
+  /// The box's width for a message at its row's right, whose left edge moves
+  /// with it: places count from the right then. 0 otherwise.
+  final double boxWidth;
+
+  final Duration duration;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<Offset>(
+    tween: Tween(end: rect.topLeft - Offset(boxWidth, 0)),
+    duration: duration,
+    curve: ChatMessageChangeParams.curve,
+    child: child,
+    builder: (context, at, child) => Positioned(
+      left: at.dx + boxWidth,
+      top: at.dy,
+      width: rect.width,
+      height: rect.height,
+      child: child!,
+    ),
+  );
 }

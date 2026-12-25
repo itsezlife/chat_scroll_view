@@ -1787,6 +1787,86 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notificationBannerHint => 'Opens the chat';
 
   @override
+  String get reactionPicker => 'Reactions';
+
+  @override
+  String get reactionExpand => 'More reactions';
+
+  @override
+  String get reactionRecentlyUsed => 'Recently used';
+
+  @override
+  String get reactionPopular => 'Popular';
+
+  @override
+  String get reactionNothingFound => 'No reactions found';
+
+  @override
+  String reactionCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reactions',
+      one: '1 reaction',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get reactionEveryone => 'Everyone';
+
+  @override
+  String get reactionBack => 'Back';
+
+  @override
+  String get reactionLoadFailed => 'Couldn\'t load. Tap to retry';
+
+  @override
+  String reactionTodayAt(String time) {
+    return 'today at $time';
+  }
+
+  @override
+  String reactionYesterdayAt(String time) {
+    return 'yesterday at $time';
+  }
+
+  @override
+  String reactionDateAt(String date, String time) {
+    return '$date at $time';
+  }
+
+  @override
+  String reactionUnread(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count unread reactions',
+      one: '1 unread reaction',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get reactionReadAll => 'Read all reactions';
+
+  @override
+  String reactorMember(int id) {
+    return 'Member $id';
+  }
+
+  @override
+  String reactorProfile(String name) {
+    return 'Profile: $name';
+  }
+
+  @override
+  String get reactorOwnName => 'Me';
+
+  @override
+  String get reactorPeerName => 'The other person';
+
+  @override
   String get semanticsPanelOpened => 'Panel opened';
 
   @override
@@ -1823,6 +1903,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get semanticsStickerPackStripLabel => 'Sticker packs';
+
+  @override
+  String semanticsReactionChip(String reaction, int count, String mine) {
+    String _temp0 = intl.Intl.selectLogic(mine, {
+      'true': 'reaction $reaction, $count, chosen by you',
+      'other': 'reaction $reaction, $count',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String semanticsReactionChipCustom(int count, String mine) {
+    String _temp0 = intl.Intl.selectLogic(mine, {
+      'true': 'custom reaction, $count, chosen by you',
+      'other': 'custom reaction, $count',
+    });
+    return '$_temp0';
+  }
 
   @override
   String get bulletinFavouriteAdded => 'Sticker was added to Favorites';
@@ -1904,6 +2002,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'save': 'saving',
       'editText': 'editing messages',
       'editMedia': 'changing a message\'\'s media',
+      'react': 'reacting',
       'other': '$action',
     });
     return '$_temp0';
@@ -1936,6 +2035,20 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String denialUnavailable(String subject) {
     return 'This chat doesn\'t allow $subject.';
+  }
+
+  @override
+  String denialReaction(String denial) {
+    String _temp0 = intl.Intl.selectLogic(denial, {
+      'off': 'Reactions are turned off in this chat.',
+      'notInChatList': 'This chat does not allow this reaction.',
+      'customUnavailable':
+          'Reactions from emoji packs are not available to you.',
+      'distinctLimit':
+          'This message has as many different reactions as it can hold.',
+      'other': 'You cannot react in this chat.',
+    });
+    return '$_temp0';
   }
 
   @override
@@ -2320,7 +2433,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'reply': 'replying',
       'pin': 'pinning',
       'delete': 'deleting from here',
-      'react': 'reactions',
       'share': 'sharing',
       'copyImage': 'copying an image',
       'voice': 'voice messages',
@@ -2875,6 +2987,30 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsEnlargeUpToDetail =>
       'Regular emoji in a message that still shows large';
+
+  @override
+  String get settingsDoublePressSection => 'Double tap on a message';
+
+  @override
+  String get settingsDoublePressHint =>
+      'A single tap waits a moment for the second one before the menu opens.';
+
+  @override
+  String settingsDoublePress(String action) {
+    String _temp0 = intl.Intl.selectLogic(action, {
+      'react': 'React',
+      'reply': 'Reply',
+      'nothing': 'Nothing',
+      'other': '$action',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsQuickReaction => 'Quick reaction';
+
+  @override
+  String get settingsReactionButton => 'Reaction button on messages';
 
   @override
   String get settingsChatListSection => 'Chat list';

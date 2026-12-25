@@ -58,6 +58,9 @@ typedef OutboxEditSettledListener<E> =
 /// message id.
 typedef OutboxReadElsewhereListener = void Function(int upTo);
 
+/// Told of the messages, by server id, whose reactions account sync changed.
+typedef OutboxReactedListener = void Function(Set<int> messages);
+
 /// Binds one chat's [ChatDataSource] to the account's outbox: the outgoing
 /// rows and what they become, the user's edits and deletes over the rows
 /// they name until the server confirms them, and the server's own messages
@@ -191,6 +194,7 @@ final class OutboxChatBinding<M, E extends Object> {
   final _Listeners<OutboxDeniedListener> _$denied = _Listeners();
   final _Listeners<OutboxEditSettledListener<E>> _$editSettled = _Listeners();
   final _Listeners<OutboxReadElsewhereListener> _$readElsewhere = _Listeners();
+  final _Listeners<OutboxReactedListener> _$reacted = _Listeners();
   final _Listeners<VoidCallback> _$historyStale = _Listeners();
 
   final ValueNotifier<int> _$revision = ValueNotifier(0);
@@ -247,6 +251,15 @@ final class OutboxChatBinding<M, E extends Object> {
   /// Stops [listener].
   void removeReadElsewhereListener(OutboxReadElsewhereListener listener) =>
       _$readElsewhere.remove(listener);
+
+  /// Adds [listener] to hear of messages whose reactions changed on the
+  /// server, once the change's own messages are placed.
+  void addReactedListener(OutboxReactedListener listener) =>
+      _listen(_$reacted, listener);
+
+  /// Stops [listener].
+  void removeReactedListener(OutboxReactedListener listener) =>
+      _$reacted.remove(listener);
 
   /// Adds [listener] to hear that account sync could not list what changed
   /// in the chat. Under local numbering the stored messages are placed by
@@ -512,6 +525,10 @@ final class OutboxChatBinding<M, E extends Object> {
   /// The server id of the message at row [id].
   int serverIdOf(int id) => _$serverIds[id] ?? id;
 
+  /// The row of the server's message [serverId], loaded or not: its own id for
+  /// one the binding did not place; null when that row is another message's.
+  int? rowOfServer(int serverId) => _rowIdOf(EditTarget.sent(serverId));
+
   /// The row a read mark at the server's [serverId] names: that message's,
   /// else the newest row of a placed message before it, else [serverId]
   /// itself.
@@ -572,6 +589,11 @@ final class OutboxChatBinding<M, E extends Object> {
       _remove([
         for (final id in changes.deleted) ?_$localIds[id],
       ], 'sync-delete');
+    }
+    if (changes.reacted.isNotEmpty) {
+      for (final listener in _$reacted.snapshot) {
+        listener(changes.reacted);
+      }
     }
     if (changes.tooLong) {
       for (final listener in _$historyStale.snapshot) {
@@ -991,6 +1013,18 @@ final class OutboxChatBinding<M, E extends Object> {
     }
   }
 
+  /// Shows [row] in place of the one at its id, as the same message: the
+  /// host changed what the outbox does not know of (its reactions).
+  void replaceRow(IChatMessage row, {required String reason}) {
+    if (_gone) return;
+    if (_source.getMessage(row.id) case final shown?) {
+      _source.updateMessage(
+        _identified(row, _$identities[shown]),
+        reason: reason,
+      );
+    }
+  }
+
   void _showPendingEdits() {
     for (final PendingEdit(:target, :edit, :base) in _edits.pendingIn(chatId)) {
       if (_rowIdOf(target) case final id?) _show(id, edit, base: base);
@@ -1304,6 +1338,7 @@ final class OutboxChatBinding<M, E extends Object> {
     _$editSettled.clear();
     _$readElsewhere.clear();
     _$historyStale.clear();
+    _$reacted.clear();
     _$revision.dispose();
   }
 }

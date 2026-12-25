@@ -96,6 +96,36 @@ void main() {
       );
     });
 
+    test("a span read from the server keeps its messages' reactions, in the "
+        'chat and in the cache', () async {
+      const heart = Reaction.emoji('❤️');
+      server.react(70, {
+        'counts': [
+          {'reaction': heart.key.encoded, 'count': 2, 'chosen_order': 0},
+        ],
+        'recent': <Object?>[],
+        'can_see_list': true,
+      });
+      final online = await open();
+      Map<Reaction, int> countsOf(MessageReactions? reactions) => {
+        for (final ReactionCount(:reaction, :count)
+            in reactions?.counts ?? const [])
+          reaction: count,
+      };
+
+      final read = await online.fetchRange(fromId: 64, toId: 127);
+      expect(countsOf((read.last as ChatMessage$User).reactions), {heart: 2});
+      expect((read.first as ChatMessage$User).reactions, isNull);
+      await settle();
+      online.dispose();
+
+      server.offline = true;
+      final offline = await open();
+      addTearDown(offline.dispose);
+      final cached = await offline.fetchRange(fromId: 64, toId: 127);
+      expect(countsOf((cached.last as ChatMessage$User).reactions), {heart: 2});
+    });
+
     test('a server that answers within the open\'s deadline opens the chat '
         'as before, with nothing cached too', () async {
       final fresh = await open();
@@ -327,6 +357,32 @@ void main() {
       },
     );
 
+    test('the catch-up brings each message with its reactions', () async {
+      await catchUp.run([chat]);
+      server
+        ..react(65, {
+          'counts': [
+            {'reaction': 'unicode:1F44D', 'count': 2, 'chosen_order': null},
+          ],
+          'recent': <Object?>[],
+          'can_see_list': true,
+        })
+        ..edit(66, 'edited');
+
+      await catchUp.run([chat]);
+
+      final rows = (await cache.read(chat, 65, 66)).messages;
+      expect(
+        [for (final row in rows) row.reactions],
+        [
+          MessageReactions(const [
+            ReactionCount(Reaction.emoji('\u{1F44D}'), count: 2),
+          ], canSeeList: true),
+          null,
+        ],
+      );
+    });
+
     test('a message the server keeps as a tombstone reads as deleted, '
         'from a chunk and from the catch-up', () async {
       await catchUp.run([chat]);
@@ -350,6 +406,32 @@ void main() {
   group('ChatMessageCacheCodec', () {
     const codec = ChatMessageCacheCodec();
     final time = DateTime.utc(2026, 3, 4, 5, 6, 7, 8, 9);
+
+    test("keeps the message's reactions, the user's among them", () {
+      const heart = Reaction.emoji('❤️');
+      final reactions = MessageReactions(const [
+        ReactionCount(heart, count: 2, chosenOrder: 0),
+        ReactionCount(Reaction.emoji('👍'), count: 1),
+      ]);
+      final message = ChatMessage$User(
+        id: 4,
+        sender: 'ada',
+        createdAt: time,
+        updatedAt: time,
+        content: 'hi',
+        reactions: reactions,
+      );
+
+      final row = codec.encode(message);
+      expect(row.reactions, reactions);
+      expect((codec.decode(row) as ChatMessage$User).reactions, reactions);
+      expect(
+        (codec.decode(codec.encode(message.withReactions(null)))
+                as ChatMessage$User)
+            .reactions,
+        isNull,
+      );
+    });
 
     test('round-trips a user message with its payload and protection', () {
       final message = ChatMessage$User(
@@ -585,6 +667,7 @@ final class _Server {
   final messages = <int, String>{};
   final _edits = <int, int>{};
   final _tombstones = <int>{};
+  final _reactions = <int, Map<String, Object?>>{};
   final _log = <({int id, bool deleted})>[];
   int _forgotten = 0;
   bool offline = false;
@@ -619,6 +702,12 @@ final class _Server {
     _log.add((id: id, deleted: false));
   }
 
+  /// A change of [id]'s reactions, logged as a change of its row.
+  void react(int id, Map<String, Object?> reactions) {
+    _reactions[id] = reactions;
+    _log.add((id: id, deleted: false));
+  }
+
   void forgetChanges() => _forgotten = _log.length;
 
   Map<String, Object?> _json(int id) => {
@@ -629,6 +718,7 @@ final class _Server {
     'updated_at': 1583108356 + id + (_edits[id] ?? 0),
     'flags': _tombstones.contains(id) ? 2 : 0,
     'content': _tombstones.contains(id) ? '' : messages[id],
+    'reactions': _reactions[id],
   };
 
   late final BackendClient client = BackendTransport$Fake(

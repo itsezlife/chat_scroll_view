@@ -1,11 +1,14 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_change.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_log.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_message.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_reactions.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_send.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
+import 'package:chat_scroll_view_example/src/backend/reaction_refusal.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
@@ -272,6 +275,10 @@ final class ChatServer$Fake {
         for (final id in ids) {
           _$journal.add((chat: change.chatId, id: id));
         }
+      // A message's reactions are its own part: the row did not change, but
+      // a device behind reads it again to have them.
+      case ChatServerChange$Reacted(:final id):
+        _$journal.add((chat: change.chatId, id: id));
       case ChatServerChange$PeerRead() || ChatServerChange$UserRead():
         break;
     }
@@ -372,6 +379,7 @@ final class ChatServer$Fake {
     final chat = _chat(chatId);
     final deleted = ids.toList();
     for (final id in deleted) {
+      chat.reactions.forget(id);
       if (chat.remove(id)) continue;
       chat.changes.record(id, const HistoryChange.deleted());
     }
@@ -458,6 +466,96 @@ final class ChatServer$Fake {
     }
     deleteMessages(chatId, [id]);
     return true;
+  }
+
+  /// The reactions of the message [id] of [chatId], stored or shipped with
+  /// the client, as the user is told them; null for none.
+  MessageReactions? reactionsOf(ChatId chatId, int id) => _$chats[chatId]
+      ?.reactions
+      .pictureOf(id, named: !anonymousReactions.contains(chatId));
+
+  /// Who reacted to the message [id] of [chatId], the newest first; nobody
+  /// in a chat that does not tell.
+  List<Reactor> reactorsOf(ChatId chatId, int id) =>
+      anonymousReactions.contains(chatId)
+      ? const []
+      : _$chats[chatId]?.reactions.reactorsOf(id) ?? const [];
+
+  /// The messages of [chatId] with a reaction.
+  Iterable<int> reactedIn(ChatId chatId) =>
+      _$chats[chatId]?.reactions.messages ?? const [];
+
+  /// How many messages of [chatId] have a reaction the user has not seen.
+  int unreadReactionsIn(ChatId chatId) =>
+      _$chats[chatId]?.reactions.unreadMessages ?? 0;
+
+  /// The chats that do not tell who reacted (channels).
+  final Set<ChatId> anonymousReactions = {};
+
+  /// The code an armed [ChatServerScript.rejectReaction] refuses with, as the
+  /// backend names it.
+  String reactionRefusal = ReactionRefusal.notAllowed;
+
+  /// Answers the user's choice of [reactions] on the message [id] of
+  /// [chatId], the whole set: null once applied (the same set again changes
+  /// nothing, so a resent choice is applied once in effect), else the code
+  /// it is refused with (the backend's own slug), which a
+  /// [ChatServerScript.rejectReaction] armed for the chat makes the next
+  /// choice.
+  ///
+  /// Reports `fakeServer` (`rejectReaction`) for a refusal.
+  String? applyReactions(ChatId chatId, int id, List<Reaction> reactions) {
+    final chat = _chat(chatId);
+    if (chat.armed == ChatServerScript.rejectReaction) {
+      chat.armed = null;
+      _report(chatId, ChatServerScript.rejectReaction, null);
+      return reactionRefusal;
+    }
+    if (chat.reactions.choose(
+      id,
+      AccountSession$Fake.me.id,
+      reactions,
+      at: _serverNow(),
+      mine: true,
+    )) {
+      _reacted(chatId, id);
+    }
+    return null;
+  }
+
+  /// [user]'s reactions on the message [id] of [chatId] are now [reactions];
+  /// a new one is [unread] when the message is the user's own.
+  void react(
+    ChatId chatId,
+    int id, {
+    required UserId user,
+    required List<Reaction> reactions,
+    bool unread = false,
+  }) {
+    final changed = _chat(
+      chatId,
+    ).reactions.choose(id, user, reactions, at: _serverNow(), unread: unread);
+    if (changed) _reacted(chatId, id);
+  }
+
+  /// The oldest message of [chatId] with a reaction the user has not seen;
+  /// null for none.
+  int? oldestUnreadReactionIn(ChatId chatId) =>
+      _$chats[chatId]?.reactions.oldestUnread;
+
+  /// The user saw the reactions of [messages] in [chatId], or every one;
+  /// whether one was unread.
+  bool seeReactions(ChatId chatId, [Set<int>? messages]) {
+    final seen = _$chats[chatId]?.reactions.see(messages) ?? const [];
+    for (final id in seen) {
+      _reacted(chatId, id);
+    }
+    return seen.isNotEmpty;
+  }
+
+  void _reacted(ChatId chatId, int id) {
+    _persist();
+    _changed(ChatServerChange.reacted(chatId, id, reactionsOf(chatId, id)));
   }
 
   /// The id [chatId] stores the message sent under [clientMessageId] at,
@@ -559,6 +657,7 @@ final class ChatServer$Fake {
           ChatServerScript.reupload ||
           ChatServerScript.rejectEdit ||
           ChatServerScript.rejectDelete ||
+          ChatServerScript.rejectReaction ||
           null:
         break;
     }
@@ -664,9 +763,15 @@ final class ChatServer$Fake {
 
 /// One chat on the fake server: its rows by id, in their stored form.
 final class _ChatLog {
-  _ChatLog(this.id, this.nextId, {int? readUpTo, HistoryChanges? changes})
-    : readUpTo = ValueNotifier(readUpTo),
-      changes = changes ?? HistoryChanges();
+  _ChatLog(
+    this.id,
+    this.nextId, {
+    int? readUpTo,
+    HistoryChanges? changes,
+    ChatServerReactions? reactions,
+  }) : readUpTo = ValueNotifier(readUpTo),
+       changes = changes ?? HistoryChanges(),
+       reactions = reactions ?? ChatServerReactions();
 
   /// The chat as [log] kept it.
   factory _ChatLog.of(ChatId id, ChatServerLog log) {
@@ -675,6 +780,7 @@ final class _ChatLog {
       log.nextId,
       readUpTo: log.readUpTo,
       changes: HistoryChanges(log.changes),
+      reactions: ChatServerReactions.fromJson(log.reactions),
     );
     log.messages.forEach(chat.add);
     return chat;
@@ -692,6 +798,9 @@ final class _ChatLog {
 
   /// The deletes and edits of messages the chat does not store.
   final HistoryChanges changes;
+
+  /// The reactions of every message, stored or not.
+  final ChatServerReactions reactions;
   ChatServerScript? armed;
 
   /// Stores [message] at its id, the counter after it.
@@ -720,6 +829,7 @@ final class _ChatLog {
     readUpTo: readUpTo.value,
     messages: messages,
     changes: changes.all,
+    reactions: reactions.toJson(),
   );
 
   void close() {

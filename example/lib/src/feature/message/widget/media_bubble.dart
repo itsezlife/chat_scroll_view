@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/chat_received_link_preview.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
@@ -6,7 +8,9 @@ import 'package:chat_scroll_view_example/src/feature/message/model/message_token
 import 'package:chat_scroll_view_example/src/feature/message/widget/delivery_mark_motion.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/failed_badge.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_reactions.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
+import 'package:chat_ui/chat_ui.dart' show ReactionChips, ReactionChipsGeometry;
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeWidthClass;
 import 'package:content_model/content_model.dart';
 import 'package:content_model/markdown.dart' show RichTextMarkdown;
@@ -55,6 +59,8 @@ class MediaBubble extends StatefulWidget {
     this.delivery,
     this.onRetry,
     this.errorBadge = const FailedBadgeStyle.android(),
+    this.reactions,
+    this.quickReaction,
     super.key,
   });
 
@@ -119,6 +125,20 @@ class MediaBubble extends StatefulWidget {
   /// The chat's selection facade: the media registers as the message's
   /// non-text body with it.
   final ChatSelectionController? selection;
+
+  /// Puts the quick reaction control at the bubble; none without it.
+  final Widget Function(Widget bubble)? quickReaction;
+
+  /// The message's reactions; null for a message that cannot have any.
+  ///
+  /// They are under everything else in the bubble, or, for media without a
+  /// caption where the platform says so, under the bubble.
+  final MessageRowReactions? reactions;
+
+  bool get _hasReactions => !(reactions?.isEmpty ?? true);
+
+  /// The narrowest the line of the chips and the time is laid out.
+  static const double _minReactionsWidth = 160;
 
   @override
   State<MediaBubble> createState() => _MediaBubbleState();
@@ -264,10 +284,20 @@ class _MediaBubbleState extends State<MediaBubble> {
           ? constraints.maxWidth
           : screen.width;
       final invertMedia = LinkPreviewWire.readInvertMedia(widget.payload);
+      final chipPolicy = ReactionChipsGeometry.policyOf(context);
+      // A link preview's card is under a text; media without words is alone.
+      final kind = switch ((widget.items.isEmpty, widget.caption)) {
+        (true, _) => ReactionMessageKind.text,
+        (false, _?) => ReactionMessageKind.caption,
+        (false, null) => ReactionMessageKind.media,
+      };
+      final inBubble = chipPolicy.inBubble(kind);
+      final reactionsInside = inBubble && widget._hasReactions;
       final composition = MediaBubbleComposition(
         invertMedia: invertMedia,
         hasCaption: widget.caption != null,
         hasHeader: widget.header != null,
+        reactionsBelow: reactionsInside,
       );
       final correlation = ChatCorrelation(
         chatId: widget.host.chatId,
@@ -367,7 +397,23 @@ class _MediaBubbleState extends State<MediaBubble> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             caption,
-            Align(alignment: AlignmentDirectional.centerEnd, child: meta),
+            // The row of chips has the time while there is one: this line
+            // closes as that one opens.
+            TweenAnimationBuilder<double>(
+              tween: Tween(end: reactionsInside ? 0 : 1),
+              duration: ReactionChips.changeTimeIn(context),
+              curve: ChatMessageChangeParams.curve,
+              builder: (context, shown, meta) => shown == 0
+                  ? const SizedBox.shrink()
+                  : ClipRect(
+                      child: Align(
+                        alignment: AlignmentDirectional.topEnd,
+                        heightFactor: shown,
+                        child: Opacity(opacity: shown, child: meta),
+                      ),
+                    ),
+              child: meta,
+            ),
           ],
         ),
         (final caption, _) => caption,
@@ -459,18 +505,53 @@ class _MediaBubbleState extends State<MediaBubble> {
           borderRadius: widget.borderRadius,
           boxShadow: tokens.bubbleShadow,
         ),
-        child: switch (placement) {
-          // The last file row keeps room for the time at its end.
-          MediaBubbleTime.inLastFileRow => Stack(
-            children: [
-              content,
-              PositionedDirectional(end: 10, bottom: 8, child: meta),
-            ],
-          ),
-          _ => content,
-        },
+        // One shape with or without the row, so the media stays mounted as
+        // reactions come and go.
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Stack(
+              children: [
+                content,
+                // The last file row keeps room for the time at its end.
+                if (placement == MediaBubbleTime.inLastFileRow)
+                  PositionedDirectional(end: 10, bottom: 8, child: meta),
+              ],
+            ),
+            if (widget.reactions case final reactions? when inBubble)
+              SizedBox(
+                width: widget._hasReactions
+                    ? math.max(
+                        layout.size.width,
+                        MediaBubble._minReactionsWidth,
+                      )
+                    : layout.size.width,
+                child: MessageReactionChips(
+                  of: reactions,
+                  kind: kind,
+                  time: meta,
+                  resizes: true,
+                  padding: EdgeInsetsDirectional.fromSTEB(
+                    widget.textPadding.left,
+                    // The gap counts from the caption, whose own padding is
+                    // above the row already.
+                    math.max(
+                      0,
+                      chipPolicy.gapAbove(kind) -
+                          (kind == ReactionMessageKind.media
+                              ? 0
+                              : widget.textPadding.bottom),
+                    ),
+                    widget.textPadding.right,
+                    widget.textPadding.bottom,
+                  ),
+                ),
+              ),
+          ],
+        ),
       );
-      final surface = switch (widget.selection) {
+      final marked = switch (widget.selection) {
         final controller? => ChatMessageSurfaceBounds(
           controller: controller,
           messageId: widget.messageId,
@@ -479,14 +560,29 @@ class _MediaBubbleState extends State<MediaBubble> {
         ),
         null => bubble,
       };
+      final surface = widget.quickReaction?.call(marked) ?? marked;
+      final below = switch (widget.reactions) {
+        final reactions? when !inBubble && widget._hasReactions => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: widget.isOutgoing
+              ? CrossAxisAlignment.end
+              : CrossAxisAlignment.start,
+          children: [
+            surface,
+            SizedBox(height: chipPolicy.gapAbove(kind)),
+            MessageReactionChips(of: reactions, kind: kind),
+          ],
+        ),
+        _ => surface,
+      };
       // Beside the bubble the badge still answers through the media's hit
       // order: the message's row is where a press is looked up.
       return switch ((failedBadge, errorBadge.placement)) {
         (final badge?, FailedBadgePlacement.besideBubble) => FailedBadgeBeside(
-          bubble: surface,
+          bubble: below,
           badge: badge,
         ),
-        _ => surface,
+        _ => below,
       };
     },
   );

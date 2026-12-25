@@ -106,6 +106,10 @@ final class ChatSession$Reading {
       pageDown.map((state) => state.isShown),
       (shown) => shown.dispose(),
     );
+    _$pageDownCounted = teardowns.own(
+      pageDown.map((state) => state.count > 0),
+      (counted) => counted.dispose(),
+    );
   }
 
   final ChatScrollController _scroll;
@@ -121,6 +125,10 @@ final class ChatSession$Reading {
   /// with the count.
   ValueListenable<bool> get pageDownShown => _$pageDownShown;
   late final MappedValueListenable<PageDownState, bool> _$pageDownShown;
+
+  /// Whether [pageDown] has a number on its badge.
+  ValueListenable<bool> get pageDownCounted => _$pageDownCounted;
+  late final MappedValueListenable<PageDownState, bool> _$pageDownCounted;
 
   // Keeps this chat's reading position; null for a chat whose history does
   // not outlive a relaunch.

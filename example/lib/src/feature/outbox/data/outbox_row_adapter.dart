@@ -175,16 +175,10 @@ final class OutboxRowAdapter$ChatMessage
           listEquals(row.media, media)) {
         return null;
       }
-      return ChatMessage$User(
-        id: row.id,
-        sender: row.sender,
-        senderId: row.senderId,
-        createdAt: row.createdAt,
+      return row.copyWith(
         updatedAt: updatedAt,
         content: content.body,
-        isProtected: row.isProtected,
         media: media,
-        payload: row.payload,
       );
     }
     return null;
@@ -215,5 +209,6 @@ final class OutboxRowAdapter$ChatMessage
     isProtected: row.isProtected,
     media: media ?? row.media,
     payload: row.payload,
+    reactions: row.reactions,
   );
 }

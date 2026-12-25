@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:chrome_foundation/src/backdrop/chrome_scrim.dart';
 import 'package:chrome_foundation/src/backdrop/chrome_scrim_preset.dart';
 import 'package:chrome_foundation/src/keyboard/surface_keyboard.dart';
+import 'package:chrome_foundation/src/menu/chrome_back_claim.dart';
 import 'package:chrome_foundation/src/menu/overlay_back_button_listener.dart';
 import 'package:chrome_foundation/src/motion/chrome_haptics.dart';
 import 'package:chrome_foundation/src/motion/chrome_motion_scope.dart';
@@ -297,13 +298,10 @@ final class PeekSession<S extends Object> {
       .._backDispatcher = Router.maybeOf(context)?.backButtonDispatcher;
     final ownsBack = !(scrim?.closesOnBack ?? false);
     if (ownsBack) {
-      final page = ModalRoute.of(context);
-      final pop = _PeekPopEntry(session);
-      page?.registerPopEntry(pop);
-      session._unregisterPop = () {
-        page?.unregisterPopEntry(pop);
-        pop.dispose();
-      };
+      session._claim = ChromeBackClaim.hold(
+        ModalRoute.of(context),
+        onBack: session.back,
+      );
     }
     session._entry = OverlayEntry(
       // In the text fields' tap group: a press that closes the peek is not
@@ -372,7 +370,7 @@ final class PeekSession<S extends Object> {
   bool _stillWithMenu = false;
   BackButtonDispatcher? _backDispatcher;
   OverlayEntry? _entry;
-  VoidCallback? _unregisterPop;
+  ChromeBackClaim? _claim;
   bool Function()? _$frameBack;
   Timer? _$menuTimer;
   Timer? _$readyTimer;
@@ -559,6 +557,8 @@ final class PeekSession<S extends Object> {
 
   void _startClose() {
     _stopTimers();
+    // On its way out it takes no input: the next back is the page's.
+    _claim?.release();
     if (!frame.menuOutlastsClose) _$menuGone = true;
     _tellClosing();
     _scrim?.close();
@@ -595,8 +595,7 @@ final class PeekSession<S extends Object> {
   void _remove() {
     _stopTimers();
     if (_$open.value) _$open.value = false;
-    _unregisterPop?.call();
-    _unregisterPop = null;
+    _claim?.release();
     _entry?.remove();
     _entry?.dispose();
     // Removing the entry removes the scrim, which lets go of its still if
@@ -607,25 +606,6 @@ final class PeekSession<S extends Object> {
 
 final class _PeekChanges extends ChangeNotifier {
   void notify() => notifyListeners();
-}
-
-/// The peek's claim on its opener's back: while the peek is up the page
-/// may not pop, and a back steps the peek back.
-final class _PeekPopEntry extends PopEntry<Object?> {
-  _PeekPopEntry(this.session);
-
-  final PeekSession<Object> session;
-  final ValueNotifier<bool> _$canPop = ValueNotifier<bool>(false);
-
-  @override
-  ValueListenable<bool> get canPopNotifier => _$canPop;
-
-  @override
-  void onPopInvokedWithResult(bool didPop, Object? result) {
-    if (!didPop) session.back();
-  }
-
-  void dispose() => _$canPop.dispose();
 }
 
 class _PeekOverlay<S extends Object> extends StatefulWidget {

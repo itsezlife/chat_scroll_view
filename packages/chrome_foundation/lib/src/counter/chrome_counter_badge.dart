@@ -44,6 +44,7 @@ class ChromeCounterBadge extends StatefulWidget {
     required this.fill,
     required this.textStyle,
     this.dot = false,
+    this.format,
     this.height = 20.666,
     this.padding = 6.333,
     this.minTextWidth = 8,
@@ -59,6 +60,9 @@ class ChromeCounterBadge extends StatefulWidget {
 
   /// Whether a pill with no number shows while [count] is 0.
   final bool dot;
+
+  /// How a count above 0 is written (`1.2K`); its digits when null.
+  final String Function(int count)? format;
 
   /// The pill's colour.
   final Color fill;
@@ -115,8 +119,12 @@ class _ChromeCounterBadgeState extends State<ChromeCounterBadge>
   static Duration get _frameStamp =>
       SchedulerBinding.instance.currentSystemFrameTimeStamp;
 
-  static String? _textOf(ChromeCounterBadge widget) =>
-      ChromeCounterRoll.textOf(widget.count, dot: widget.dot);
+  static String? _textOf(ChromeCounterBadge widget) => switch (widget) {
+    ChromeCounterBadge(:final format?, :final count) when count > 0 => format(
+      count,
+    ),
+    _ => ChromeCounterRoll.textOf(widget.count, dot: widget.dot),
+  };
 
   @override
   void didChangeDependencies() {
@@ -148,7 +156,14 @@ class _ChromeCounterBadgeState extends State<ChromeCounterBadge>
       _settle(text);
       return;
     }
-    _roll(ChromeCounterRoll(_$roll.to, text, motion: widget.motion));
+    _roll(
+      ChromeCounterRoll(
+        _$roll.to,
+        text,
+        motion: widget.motion,
+        change: widget.count - oldWidget.count,
+      ),
+    );
   }
 
   void _roll(ChromeCounterRoll roll) {

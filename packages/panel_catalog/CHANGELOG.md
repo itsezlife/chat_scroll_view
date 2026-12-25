@@ -6,6 +6,26 @@ is pre-1.0.
 
 ## [Unreleased]
 
+- A playing cell plays when a still cell of the same content and size is on
+  the page too; it took the still one's attach and never moved.
+- `PanelCatalogThemeData.sectionHeaderCentered`: section titles without an
+  action sit in the middle of their bands.
+- A `chosen` cell's content is 0.84 of its own size (was 0.95).
+
+### Added (cells that come in, folds)
+
+- `PanelCatalogViewport.leafScale` (`CatalogLeafScale`): how large the host
+  has each cell drawn now, by where it is.
+- `CatalogLeaf.more`: the cell that stands for the rest of a folded section, a
+  pill with how many there are.
+
+### Added (a mark on a cell)
+
+- `CatalogLeaf.mark` (`CatalogLeafMark`): what the host says of a cell beyond
+  its content. A `chosen` one has a box behind it and is told to be selected, a
+  `locked` one a lock in its corner (it is pressed as any other), an `away` one
+  draws nothing while its content is elsewhere.
+
 ### Changed (raster previews by kind of leaf)
 
 - A cell shows its content's raster preview (the blurred picture a

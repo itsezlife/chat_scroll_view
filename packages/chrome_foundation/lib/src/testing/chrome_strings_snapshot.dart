@@ -22,6 +22,7 @@ abstract final class ChromeStringsSnapshot {
     final files = attach.files;
     final media = strings.media;
     final presence = strings.presence;
+    final reaction = strings.reaction;
     return {
       for (final id in _knownPageIds) 'panel.tabLabel[$id]': panel.tabLabel(id),
       for (final id in _knownCategoryIds)
@@ -438,6 +439,17 @@ abstract final class ChromeStringsSnapshot {
       'presence.lastSeenMyContacts': presence.lastSeenMyContacts,
       'presence.lastSeenNobody': presence.lastSeenNobody,
       'presence.lastSeenPrivacyInfo': presence.lastSeenPrivacyInfo,
+      for (final n in _pluralSamples)
+        if (n > 0) 'reaction.reactions[$n]': reaction.reactions(n),
+      for (final n in _pluralSamples)
+        if (n > 0) 'reaction.unread[$n]': reaction.unread(n),
+      'reaction.readAll': reaction.readAll,
+      'reaction.everyone': reaction.everyone,
+      'reaction.back': reaction.back,
+      'reaction.loadFailed': reaction.loadFailed,
+      'reaction.todayAt[14:05]': reaction.todayAt('14:05'),
+      'reaction.yesterdayAt[14:05]': reaction.yesterdayAt('14:05'),
+      'reaction.dateAt[Jan 05,14:05]': reaction.dateAt('Jan 05', '14:05'),
       'semantics.panelOpened': semantics.panelOpened,
       'semantics.panelClosed': semantics.panelClosed,
       'semantics.pageSelected[label]': semantics.pageSelected('label'),
@@ -450,6 +462,10 @@ abstract final class ChromeStringsSnapshot {
       'semantics.variantsAction': semantics.variantsAction,
       'semantics.categoryStripLabel': semantics.categoryStripLabel,
       'semantics.stickerPackStripLabel': semantics.stickerPackStripLabel,
+      for (final (reaction, name) in [('👍', 'emoji'), (null, 'custom')])
+        for (final mine in [false, true])
+          'semantics.reactionChip[$name, 2${mine ? ', mine' : ''}]': semantics
+              .reactionChip(reaction, 2, mine: mine),
     };
   }
 }

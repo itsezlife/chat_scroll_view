@@ -28,6 +28,10 @@ enum CapabilityConsumer {
 
   /// The full screen media viewer.
   viewer,
+
+  /// The reaction controls: a chip, the menu's strip, the reaction picker,
+  /// the quick reaction.
+  reactions,
 }
 
 /// Where a package draws a denial text in place (a restriction bar, a

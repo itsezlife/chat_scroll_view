@@ -5,9 +5,8 @@ import 'package:content_model/content_model.dart' show ChatSummary, RichText;
 import 'package:meta/meta.dart';
 
 /// The user's changes to their account, sent to its server: the state of a
-/// chat in the list, the chat filters, the contacts, the drafts and the
-/// reactions seen. What
-/// each one changed comes back through the account's update log.
+/// chat in the list, the chat filters, the contacts and the drafts. What each
+/// one changed comes back through the account's update log.
 ///
 /// Every command answers one [AccountCommandOutcome] and never throws for a
 /// server that said no or could not be reached.
@@ -35,11 +34,6 @@ abstract interface class AccountCommands {
   /// Keeps [text] as the user's draft of the chat [chatId]; null or blank
   /// text clears it.
   Future<AccountCommandOutcome> draft(ChatId chatId, RichText? text);
-
-  /// The user saw the reactions to their messages in the chat [chatId] (they
-  /// opened it): none of it counts as unread any more. Done where the server
-  /// counts none.
-  Future<AccountCommandOutcome> reactionsSeen(ChatId chatId);
 }
 
 /// How a command ended.

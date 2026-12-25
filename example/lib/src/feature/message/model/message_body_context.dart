@@ -12,6 +12,7 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_tra
 import 'package:chat_scroll_view_example/src/feature/message/model/document_embed.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_reactions_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/reference_media_sizes.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/sticker_play_memory.dart';
 import 'package:content_assets/content_assets.dart';
@@ -65,6 +66,8 @@ final class MessageBodyContext {
   /// [media] is how a message with media or a link preview is drawn; without
   /// it such a message shows its text alone.
   ///
+  /// [reactions] is what the messages' reactions are drawn and pressed with.
+  ///
   /// [trace] is told what the chat embeds. [plainText], where given, shows
   /// the bodies as the plain text of their markdown while it is on.
   MessageBodyContext({
@@ -83,6 +86,7 @@ final class MessageBodyContext {
     ValueListenable<DocumentRowStyle>? documentStyle,
     this.media,
     this.plainText,
+    this.reactions = const MessageReactionsBinding(),
     MediaTrace trace = MediaTrace.none,
   }) : embedResolver = trace.chatResolver(
          DocumentEmbedResolver(
@@ -162,6 +166,9 @@ final class MessageBodyContext {
   /// The chat's media seams: the message media policy, the link preview
   /// lookups and where a tap on media goes; null draws no media.
   final MessageMediaBinding? media;
+
+  /// The chat's reaction seams.
+  final MessageReactionsBinding reactions;
 
   /// Whether the bodies show as plain text, live; null never does.
   final ValueListenable<bool>? plainText;

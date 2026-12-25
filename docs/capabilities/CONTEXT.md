@@ -11,7 +11,7 @@ Decisions: [ADR 049](../adr/049-chat-capabilities.md).
 ## Language
 
 **Chat capabilities**:
-One immutable value per chat that says, group by group (sending, write access, slow mode, protection, limits, editing, and later groups), what the user may do there. Carries outcomes and reasons, never a backend's protocol flags. No value means everything is allowed, and for **editing** the user's own messages for a time.
+One immutable value per chat that says, group by group (sending, write access, slow mode, protection, limits, editing, reactions, and later groups), what the user may do there. Carries outcomes and reasons, never a backend's protocol flags. No value means everything is allowed, and for **editing** the user's own messages for a time.
 _Avoid_: Permissions, rights (for the resolved value), chat flags, banned rights
 
 **Capability**:
@@ -19,7 +19,7 @@ One action's outcome in the **chat capabilities**: allowed, or denied with a **d
 _Avoid_: Permission, flag, enabled bool
 
 **Denial reason**:
-Why a **capability** is denied: for everyone in the chat, for this user (until a time or for good), lifted by something the user can do (an opaque host kind), or another host reason; a package adds three of its own, no write access (a replacing input row), a send held behind a message still sending, and an **edit obstacle**. The host picks the feedback text from it.
+Why a **capability** is denied: for everyone in the chat, for this user (until a time or for good), lifted by something the user can do (an opaque host kind), or another host reason; a package adds four of its own, no write access (a replacing input row), a send held behind a message still sending, an **edit obstacle**, and a **reaction** the chat's rules refused. The host picks the feedback text from it.
 _Avoid_: Error, ban type, restriction message
 
 **Protection**:
@@ -47,7 +47,7 @@ What about a message itself keeps it from being edited: not sent, nothing in it 
 _Avoid_: Edit error, block reason
 
 **Capability action**:
-What the user attempts, named for feedback: sending text, each media kind, stickers, link previews, polls, inline results, sending now (slow mode), copy, forward, save, editing a message's text, changing its media. Stable names. Screen capture is a flag of **Protection**, not an action.
+What the user attempts, named for feedback: sending text, each media kind, stickers, link previews, polls, inline results, sending now (slow mode), copy, forward, save, editing a message's text, changing its media, reacting. Stable names. Screen capture is a flag of **Protection**, not an action.
 _Avoid_: Chat action (reads as a typing status), permission name
 
 **Capability feedback**:

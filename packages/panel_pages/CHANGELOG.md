@@ -6,6 +6,22 @@ is pre-1.0.
 
 ## [Unreleased]
 
+### Added (a page of another surface)
+
+- `CatalogPagePolicy.foldOf`: a section shows so many cells, the last for the
+  rest; a press on it opens the section, and chooses nothing for 300 ms.
+- `CatalogPage.leafScale`; `EmojiCategoryStrip.tabScale`, `coverSize`.
+- `CatalogPagePolicy.searchTakeover` (`CatalogSearchTakeover`): `atOnce`, as
+  before, or `atResults`: the page keeps its strip and its sections until a
+  search's first results, then rises over the strip and brings them in.
+  `buildNothingFound` stands in the middle of a page that found nothing.
+- `CatalogPagePolicy.headersCentered`, `headerFontSize`, `stripKeepsHairline`.
+- `EmojiCategoryStrip.tabs`, `inset`, `pillRadius`: a host's own tabs before
+  the packs', with or without categories. Its tabs show the chrome's press.
+
+- `CatalogPage` reports a pick with where its cell is
+  (`PanelPageHost.pick`'s `bounds`); `FakePanelPageHost.pickBounds`.
+
 ### Changed (content preview on the peek core)
 
 - `ContentPreviewSession` runs on `chrome_foundation`'s peek

@@ -141,8 +141,13 @@ base class ChatActions$Fake extends Fake implements ChatActions {
   );
 
   @override
-  ChatActionOutcome react(int messageId, String reaction) =>
-      _hear('react $messageId $reaction');
+  ChatActionOutcome react(
+    int messageId,
+    Reaction reaction, {
+    ReactionTrigger trigger = ReactionTrigger.pick,
+    Rect? origin,
+    PickSource source = PickSource.collection,
+  }) => _hear('react $messageId ${reaction.key.encoded}');
 
   @override
   ChatActionOutcome saveSelected(ChatSaveEntry entry) => _hear('save selected');

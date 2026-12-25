@@ -6,6 +6,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dar
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_media.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_reactions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_rights.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/document_embed.dart';
@@ -21,7 +22,8 @@ import 'package:mpx_core/mpx_core.dart' show MediaStageStyle;
 /// What the open chat's message bodies are drawn with: the embeds over the
 /// app's asset cache, the large emoji and the stickers already played.
 final class ChatSession$Bodies {
-  /// The bodies of a chat of [kind]: its media are [media]'s, its embeds rest
+  /// The bodies of a chat of [kind]: its media are [media]'s, its reactions
+  /// [reactions]', its embeds rest
   /// while [held] is true (a popup panel over the chat), and start in [stages]
   /// and [documentStyle].
   ChatSession$Bodies(
@@ -31,6 +33,7 @@ final class ChatSession$Bodies {
     required ChatSession$Feedback feedback,
     required ChatSession$Rights rights,
     required ChatSession$Media media,
+    required ChatSession$Reactions reactions,
     required ValueListenable<bool> held,
     required MediaStageStyle stages,
     required DocumentRowStyle documentStyle,
@@ -74,6 +77,7 @@ final class ChatSession$Bodies {
       documentStyle: _$documentStyle,
       stickerFor: AnimatedEmojiPack.stickerFor,
       media: media.host,
+      reactions: reactions.binding,
       plainText: dependencies.lab.tuning.plainText,
       trace: dependencies.lab.trace,
     );

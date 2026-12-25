@@ -91,6 +91,13 @@ abstract final class LucideIcons {
     fontPackage: 'chrome_foundation',
   );
 
+  /// Lucide `chevron-down`.
+  static const IconData chevronDown = IconData(
+    0xe06d,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
   /// Lucide `chevron-left`.
   static const IconData chevronLeft = IconData(
     0xe06e,

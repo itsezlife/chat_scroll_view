@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:chat_scroll_view/src/chat_scroll/chat_double_press_policy.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_selection_controller.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_selection_diagnostics.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_selection_gesture_exclusion.dart';
@@ -45,6 +48,11 @@ import 'package:flutter/services.dart';
 /// tap opens the menu, the secondary message tap elsewhere). A long press on a
 /// part is the message's.
 ///
+/// Two presses on a message are a **double press** ([onDoublePress]) where
+/// [ChatDoublePressPolicy] takes both. On touch the idle message tap of a
+/// message where the host has one ([hasDoublePress]) then waits for the
+/// second press; everywhere else it comes at once.
+///
 /// One press at a time: the first pointer down owns the press until it lifts
 /// or is cancelled. Another finger that lands meanwhile changes nothing the
 /// press went down on and starts no tap, long-press or span of its own.
@@ -85,6 +93,13 @@ class ChatSelectionPointer {
   /// text-selection dismiss, a barred press, a spoiler reveal, a message
   /// selection toggle or a fling-cancel tap. Null is a no-op.
   VoidCallback? onBackgroundTap;
+
+  /// Whether a double press on message [id] would do anything now. Null
+  /// answers no.
+  bool Function(int id)? hasDoublePress;
+
+  /// The second of two presses on message [id].
+  void Function(int id, Offset localPosition)? onDoublePress;
 
   /// Secondary message tap (right-click) in viewport-local coordinates. Fired
   /// when secondary tap won the arena and fling-cancel does not suppress.
@@ -172,6 +187,13 @@ class ChatSelectionPointer {
   /// own boxes) and reveals on pointer up, before the tap fires; asking the
   /// state rather than the geometry keeps the viewport from re-deciding it.
   bool _pointerDownSpoilersHidden = false;
+
+  /// The press that may be followed by another; null once its window is
+  /// over.
+  _FirstPress? _firstPress;
+
+  /// Whether the press that is down is the second of two.
+  bool _pressIsSecond = false;
   int? _spanOriginId;
   int? _panOriginId;
   Offset? _panStartLocal;
@@ -222,6 +244,7 @@ class ChatSelectionPointer {
       final id? => !(selection?.spoilers.isRevealed(id) ?? true),
       null => false,
     };
+    _trackDoublePress(event);
     _spanPointerLocal = event.localPosition;
     if (_pointerDownId == null) {
       if (onBackgroundTap != null ||
@@ -279,6 +302,81 @@ class ChatSelectionPointer {
     _route(_tap, event);
   }
 
+  ChatDoublePressPolicy get _doublePress => ChatDoublePressPolicy.of(
+    selection?.selectionPolicy ?? const ChatSelectionPolicy.mobile(),
+  );
+
+  // Says of the press that went down whether it is the second of two, or
+  // opens a window for one.
+  void _trackDoublePress(PointerDownEvent event) {
+    _pressIsSecond = false;
+    final first = _firstPress;
+    final id = _pointerDownId;
+    final policy = _doublePress;
+    final takes =
+        id != null &&
+        onDoublePress != null &&
+        (event.buttons & kSecondaryButton) == 0 &&
+        policy.takes(
+          possible: hasDoublePress?.call(id) ?? false,
+          selecting:
+              (selection?.isSelectionMode ?? false) ||
+              (selection?.isTextSelectionActive ?? false),
+          consumed:
+              _pointerDownBarred ||
+              switch (_pointerDownInlineHit) {
+                null => false,
+                // A part whose tap is the message's own.
+                ChatInlineHit$BodyPart(:final role) =>
+                  !policy.delaysSinglePress || role != ChatBodyPartRole.menu,
+                _ => true,
+              },
+          onText: selection?.containsGlobal(id, event.position) ?? false,
+        );
+    if (first != null) {
+      first.window.cancel();
+      _firstPress = null;
+      if (takes &&
+          first.tapped &&
+          first.id == id &&
+          (first.local - event.localPosition).distance <= policy.slop) {
+        _pressIsSecond = true;
+        return;
+      }
+      // Another press is no answer to the first: it was a single one.
+      if (first.waits) _idleTap(first.id, first.local);
+    }
+    if (!takes) return;
+    final press = _FirstPress(id, event.localPosition);
+    _firstPress = press
+      ..window = Timer(policy.window, () {
+        _firstPress = null;
+        if (press.waits) _idleTap(press.id, press.local);
+      });
+  }
+
+  // The end of a tap that is the message's: the second of two, one that
+  // waits for a second, or [single].
+  void _press(VoidCallback single) {
+    if (_pressIsSecond) {
+      _pressIsSecond = false;
+      final (id, local) = (_pointerDownId, _pointerDownLocal);
+      if (id != null && local != null) onDoublePress?.call(id, local);
+      return;
+    }
+    if (_firstPress case final first?) {
+      first.tapped = true;
+      if (_doublePress.delaysSinglePress) {
+        first.waits = true;
+        return;
+      }
+    }
+    single();
+  }
+
+  void _idleTap(int id, Offset local) =>
+      onIdleMessageTap?.call(id, local, ChatMessageMenuGesture.primaryTap);
+
   void _route(GestureRecognizer? recognizer, PointerDownEvent event) {
     if (recognizer == null) return;
     recognizer.addPointer(event);
@@ -310,6 +408,11 @@ class ChatSelectionPointer {
     onIdleMessageTap = null;
     onBackgroundTap = null;
     onMessageLongPress = null;
+    hasDoublePress = null;
+    onDoublePress = null;
+    _firstPress?.window.cancel();
+    _firstPress = null;
+    _pressIsSecond = false;
     _onSecondaryMessageTap = null;
     _tap?.onSecondaryTapUp = null;
     _longPress?.dispose();
@@ -746,10 +849,10 @@ class ChatSelectionPointer {
         selection?.selectionPolicy ?? const ChatSelectionPolicy.mobile();
     final idleTap = onIdleMessageTap;
     if (!policy.routesPrimaryTapToIdleMessage || idleTap == null) {
-      onBackgroundTap?.call();
+      _press(() => onBackgroundTap?.call());
       return;
     }
-    idleTap(id, local, ChatMessageMenuGesture.primaryTap);
+    _press(() => _idleTap(id, local));
   }
 
   // The rest of [_onTap] for a body part, in its order: the facade's
@@ -788,7 +891,8 @@ class ChatSelectionPointer {
         ? idle ?? secondary
         : secondary ?? idle;
     if (openMenu == null) return ChatBodyPartOutcome.none;
-    openMenu(id, local, ChatMessageMenuGesture.primaryTap);
+    void open() => openMenu(id, local, ChatMessageMenuGesture.primaryTap);
+    identical(openMenu, idle) ? _press(open) : open();
     return ChatBodyPartOutcome.menu;
   }
 
@@ -824,6 +928,23 @@ class ChatSelectionPointer {
       },
     );
   }
+}
+
+/// A press while another may follow it.
+class _FirstPress {
+  _FirstPress(this.id, this.local);
+
+  final int id;
+  final Offset local;
+
+  /// Ends the time for a second press.
+  late final Timer window;
+
+  /// Whether it was a tap of the message.
+  bool tapped = false;
+
+  /// Whether that tap waits for the window's end.
+  bool waits = false;
 }
 
 enum _SpanPolarity { select, unselect }

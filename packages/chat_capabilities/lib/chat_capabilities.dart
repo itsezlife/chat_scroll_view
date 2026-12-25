@@ -20,6 +20,7 @@ export 'src/flags/protection_flags.dart';
 export 'src/group/chat_limits.dart';
 export 'src/group/chat_protection.dart';
 export 'src/group/editing_capabilities.dart';
+export 'src/group/reaction_capabilities.dart';
 export 'src/group/sendable_media.dart';
 export 'src/group/sending_capabilities.dart';
 export 'src/group/slow_mode.dart';

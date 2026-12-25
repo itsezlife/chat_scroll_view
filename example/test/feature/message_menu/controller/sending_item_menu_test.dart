@@ -19,7 +19,6 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_cha
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_catalog.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -155,7 +154,7 @@ void main() {
     for (final other in ['Reply', 'Copy', 'Forward', 'Pin', 'Edit', 'Delete']) {
       expect(find.text(other), findsNothing, reason: other);
     }
-    expect(find.text(MessageMenuCatalog.mobileReactions.first), findsNothing);
+    expect(find.byType(ChatMessageMenuReactions), findsNothing);
     await tester.runAsync(demo.dispose);
   }, variant: _android);
 
@@ -197,7 +196,7 @@ void main() {
     for (final other in ['Reply', 'Forward', 'Pin', 'Edit', 'Delete']) {
       expect(find.text(other), findsNothing, reason: other);
     }
-    expect(find.text(MessageMenuCatalog.mobileReactions.first), findsNothing);
+    expect(find.byType(ChatMessageMenuReactions), findsNothing);
     await tester.runAsync(demo.dispose);
   }, variant: _android);
 

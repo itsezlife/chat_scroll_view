@@ -12,6 +12,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatSwipeForm,
         ChatSwipeOffer,
         MessageRunLayout;
+import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/app_language.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
@@ -23,6 +24,7 @@ import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart'
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/widget/diagnostics_page.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/message_settings.dart';
+import 'package:chat_scroll_view_example/src/feature/message/data/quick_reaction_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/widget/notification_settings_section.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/controller/cache_clear_controller.dart';
@@ -34,6 +36,8 @@ import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_ro
 import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/app_wallpaper_scope.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatListSwipePreview;
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:content_model/content_model.dart'
+    show Reaction, Reaction$Custom, Reaction$Emoji;
 import 'package:control/control.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart' show Icons;
@@ -105,6 +109,11 @@ class SettingsPage extends StatelessWidget {
     'settings-large-emoji',
   );
 
+  /// Key of the switch of the pointer's quick reaction control.
+  static const ValueKey<String> quickReactionControlKey = ValueKey<String>(
+    'settings-quick-reaction-control',
+  );
+
   /// Key of the notes row.
   static const ValueKey<String> notesKey = ValueKey<String>('settings-notes');
 
@@ -143,6 +152,7 @@ class SettingsPage extends StatelessWidget {
           name: pictures.name,
         ),
       _messagesSection(context, groups.messages),
+      _doublePressSection(context, groups.messages.quickReaction),
       if (groups.chatList case final chatList?) ...[
         ?_chatListSection(context, chatList),
         ?_foldersSection(context, chatList),
@@ -219,6 +229,55 @@ class SettingsPage extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+
+  // How many of the set's reactions the quick one is chosen from.
+  static const int _quickChoices = 10;
+
+  Widget _doublePressSection(
+    BuildContext context,
+    QuickReactionSetting setting,
+  ) {
+    final l10n = context.l10n;
+    final choices = const AppReactionSet().order.take(_quickChoices).toList();
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        setting.action.value,
+        setting.reaction.value,
+        setting.control.value,
+      ]),
+      builder: (context, _) => SettingsSection(
+        title: l10n.settingsDoublePressSection,
+        footer: setting.action.value.value == DoublePressAction.react
+            ? l10n.settingsDoublePressHint
+            : null,
+        rows: [
+          SettingsChoiceRow<DoublePressAction>(
+            choices: DoublePressAction.values,
+            selected: setting.action.value.value,
+            labelOf: (action) => l10n.settingsDoublePress(action.name),
+            onSelected: (action) => unawaited(setting.action.set(action)),
+          ),
+          SettingsRow(title: l10n.settingsQuickReaction),
+          SettingsChoiceRow<Reaction>(
+            choices: choices,
+            selected: setting.reaction.value.value ?? choices.first,
+            labelOf: (reaction) => switch (reaction) {
+              Reaction$Emoji(:final emoji) => emoji,
+              Reaction$Custom() => '',
+            },
+            onSelected: (reaction) => unawaited(setting.reaction.set(reaction)),
+          ),
+          if (!ChromeInputClass.of(context).isTouch)
+            SettingsSwitchRow(
+              key: quickReactionControlKey,
+              title: l10n.settingsReactionButton,
+              value: setting.control.value.value,
+              onChanged: (shown) => unawaited(setting.control.set(shown)),
+            ),
+        ],
+      ),
     );
   }
 

@@ -289,6 +289,10 @@ class _ChatListPageState extends State<_ChatListPage>
     },
   );
 
+  /// Each page's list keeps its state (its scroll, a peek held over it) as
+  /// the folders come or go and the pages with them.
+  final Map<ChatListScope, GlobalKey> _listKeys = {};
+
   @override
   void initState() {
     super.initState();
@@ -623,7 +627,7 @@ class _ChatListPageState extends State<_ChatListPage>
     ChatListController controller, {
     bool tabs = false,
   }) => ChatListView(
-    key: ValueKey<ChatListScope>(scope),
+    key: _listKeys[scope] ??= GlobalKey(),
     dataSource: _session.data,
     controller: controller,
     presence: widget.dependencies.presence,
@@ -657,7 +661,11 @@ class _ChatListPageState extends State<_ChatListPage>
     return PopScope<Object?>(
       canPop: _session.canLeave,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _session.back();
+        // A menu or a peek over the list closes itself.
+        if (didPop || ChromeBackClaim.isHeldOn(ModalRoute.of(this.context))) {
+          return;
+        }
+        _session.back();
       },
       child: ChromeTextRoot(
         child: ListenableBuilder(

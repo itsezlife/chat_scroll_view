@@ -85,8 +85,60 @@ import 'presence/presence_strings_wording_test.dart'
     as presence_presence_strings_wording_test;
 import 'presence/send_action_indicator_test.dart'
     as presence_send_action_indicator_test;
+import 'reactions/chat_reactions_test.dart' as reactions_chat_reactions_test;
+import 'reactions/quick_reaction_controller_test.dart'
+    as reactions_quick_reaction_controller_test;
+import 'reactions/quick_reaction_layer_test.dart'
+    as reactions_quick_reaction_layer_test;
+import 'reactions/reaction_activated_picture_test.dart'
+    as reactions_reaction_activated_picture_test;
+import 'reactions/reaction_chip_frame_test.dart'
+    as reactions_reaction_chip_frame_test;
+import 'reactions/reaction_chips_golden_test.dart'
+    as reactions_reaction_chips_golden_test;
+import 'reactions/reaction_chips_test.dart' as reactions_reaction_chips_test;
+import 'reactions/reaction_chips_transition_test.dart'
+    as reactions_reaction_chips_transition_test;
+import 'reactions/reaction_flight_frame_test.dart'
+    as reactions_reaction_flight_frame_test;
+import 'reactions/reaction_flight_overlay_test.dart'
+    as reactions_reaction_flight_overlay_test;
+import 'reactions/reaction_flight_session_test.dart'
+    as reactions_reaction_flight_session_test;
+import 'reactions/reaction_landing_test.dart'
+    as reactions_reaction_landing_test;
+import 'reactions/reaction_menu_look_test.dart'
+    as reactions_reaction_menu_look_test;
+import 'reactions/reaction_people_throw_test.dart'
+    as reactions_reaction_people_throw_test;
+import 'reactions/reaction_picker_frame_test.dart'
+    as reactions_reaction_picker_frame_test;
+import 'reactions/reaction_picker_golden_test.dart'
+    as reactions_reaction_picker_golden_test;
+import 'reactions/reaction_picker_test.dart' as reactions_reaction_picker_test;
+import 'reactions/reaction_strip_picture_test.dart'
+    as reactions_reaction_strip_picture_test;
+import 'reactions/reactors_controller_test.dart'
+    as reactions_reactors_controller_test;
+import 'reactions/reactors_golden_test.dart' as reactions_reactors_golden_test;
+import 'reactions/reactors_menu_test.dart' as reactions_reactors_menu_test;
+import 'reactions/reactors_popup_test.dart' as reactions_reactors_popup_test;
+import 'reactions/unread_reactions_control_test.dart'
+    as reactions_unread_reactions_control_test;
+import 'reactions/unread_reactions_controller_test.dart'
+    as reactions_unread_reactions_controller_test;
+import 'reactions/unread_reactions_sight_test.dart'
+    as reactions_unread_reactions_sight_test;
 
 void main() {
+  group(
+    'reactions/quick_reaction_controller_test.dart',
+    reactions_quick_reaction_controller_test.main,
+  );
+  group(
+    'reactions/quick_reaction_layer_test.dart',
+    reactions_quick_reaction_layer_test.main,
+  );
   group('chat_list_chat_avatar_test', chat_list_chat_avatar_test.main);
   group(
     'chat_list_chat_list_archive_help_test',
@@ -230,5 +282,79 @@ void main() {
   group(
     'message_menu/message_menu_policy_test.dart',
     message_menu_policy_test.main,
+  );
+  group(
+    'reactions_reaction_chips_golden_test',
+    reactions_reaction_chips_golden_test.main,
+  );
+  group(
+    'reactions_reaction_flight_frame_test',
+    reactions_reaction_flight_frame_test.main,
+  );
+  group(
+    'reactions_reaction_flight_overlay_test',
+    reactions_reaction_flight_overlay_test.main,
+  );
+  group(
+    'reactions_reaction_flight_session_test',
+    reactions_reaction_flight_session_test.main,
+  );
+  group(
+    'reactions_reaction_landing_test',
+    reactions_reaction_landing_test.main,
+  );
+  group('reactions_chat_reactions_test', reactions_chat_reactions_test.main);
+  group(
+    'reactions_reaction_activated_picture_test',
+    reactions_reaction_activated_picture_test.main,
+  );
+  group(
+    'reactions_reaction_chip_frame_test',
+    reactions_reaction_chip_frame_test.main,
+  );
+  group('reactions_reaction_chips_test', reactions_reaction_chips_test.main);
+  group(
+    'reactions_reaction_chips_transition_test',
+    reactions_reaction_chips_transition_test.main,
+  );
+  group(
+    'reactions_reaction_picker_frame_test',
+    reactions_reaction_picker_frame_test.main,
+  );
+  group(
+    'reactions_reaction_picker_golden_test',
+    reactions_reaction_picker_golden_test.main,
+  );
+  group('reactions_reaction_picker_test', reactions_reaction_picker_test.main);
+  group(
+    'reactions_reaction_strip_picture_test',
+    reactions_reaction_strip_picture_test.main,
+  );
+  group(
+    'reactions_reactors_controller_test',
+    reactions_reactors_controller_test.main,
+  );
+  group('reactions_reactors_golden_test', reactions_reactors_golden_test.main);
+  group('reactions_reactors_menu_test', reactions_reactors_menu_test.main);
+  group('reactions_reactors_popup_test', reactions_reactors_popup_test.main);
+  group(
+    'reactions_reaction_menu_look_test',
+    reactions_reaction_menu_look_test.main,
+  );
+  group(
+    'reactions_reaction_people_throw_test',
+    reactions_reaction_people_throw_test.main,
+  );
+  group(
+    'reactions_unread_reactions_control_test',
+    reactions_unread_reactions_control_test.main,
+  );
+  group(
+    'reactions_unread_reactions_controller_test',
+    reactions_unread_reactions_controller_test.main,
+  );
+  group(
+    'reactions_unread_reactions_sight_test',
+    reactions_unread_reactions_sight_test.main,
   );
 }

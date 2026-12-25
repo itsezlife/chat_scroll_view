@@ -553,6 +553,22 @@ abstract final class ChromeStringsL10n {
       other: l10n.notificationOther,
       bannerHint: l10n.notificationBannerHint,
     ),
+    reaction: ReactionStrings(
+      picker: l10n.reactionPicker,
+      expand: l10n.reactionExpand,
+      recentlyUsed: l10n.reactionRecentlyUsed,
+      popular: l10n.reactionPopular,
+      nothingFound: l10n.reactionNothingFound,
+      reactions: l10n.reactionCount,
+      everyone: l10n.reactionEveryone,
+      back: l10n.reactionBack,
+      loadFailed: l10n.reactionLoadFailed,
+      todayAt: l10n.reactionTodayAt,
+      yesterdayAt: l10n.reactionYesterdayAt,
+      dateAt: l10n.reactionDateAt,
+      unread: l10n.reactionUnread,
+      readAll: l10n.reactionReadAll,
+    ),
     semantics: SemanticsStrings(
       panelOpened: l10n.semanticsPanelOpened,
       panelClosed: l10n.semanticsPanelClosed,
@@ -563,6 +579,10 @@ abstract final class ChromeStringsL10n {
       variantsAction: l10n.semanticsVariantsAction,
       categoryStripLabel: l10n.semanticsCategoryStripLabel,
       stickerPackStripLabel: l10n.semanticsStickerPackStripLabel,
+      reactionChip: (reaction, count, {required mine}) => switch (reaction) {
+        final emoji? => l10n.semanticsReactionChip(emoji, count, '$mine'),
+        null => l10n.semanticsReactionChipCustom(count, '$mine'),
+      },
     ),
   );
 

@@ -20,18 +20,6 @@ import 'package:flutter/widgets.dart';
 /// platform labels it. Which entries a menu has, and in which order, is
 /// [MessageMenuPolicy]'s.
 abstract final class MessageMenuCatalog {
-  /// Default reaction glyphs for the reaction row.
-  static const List<String> mobileReactions = <String>[
-    '👍',
-    '❤️',
-    '🔥',
-    '🥰',
-    '👏',
-    '😁',
-    '🤔',
-    '🎉',
-  ];
-
   /// The id of [entry]; null for [MessageMenuEntry.media], which the
   /// per-item rows fill ([MessageMenuMediaRows]).
   static String? idOf(MessageMenuEntry entry) => switch (entry) {

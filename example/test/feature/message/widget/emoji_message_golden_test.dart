@@ -6,14 +6,17 @@ import 'package:chat_scroll_view_example/src/feature/message/model/message_body_
 import 'package:chat_scroll_view_example/src/feature/message/model/message_tokens.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_header_panel.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_reactions_row.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_reactions.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:golden_baseline/golden_baseline.dart';
 import 'package:mpx_core/testing.dart';
+
+import '../../../support/test_l10n.dart';
 
 // Baselines are the CI runner's (golden_baseline): compared there and
 // regenerated there, with `scripts/goldens --update`.
@@ -51,10 +54,10 @@ const _platforms = <String, ChatEmojiPolicy>{
 };
 
 const _reply = EmojiHeaderData.reply(sender: 'Ann', text: 'see you soon');
-const _reactions = [
-  EmojiReaction('\u{1F44D}', 3, chosen: true),
-  EmojiReaction('\u{2764}', 1),
-];
+final _reactions = MessageReactions(const [
+  ReactionCount(Reaction.emoji('\u{1F44D}'), count: 3, chosenOrder: 0),
+  ReactionCount(Reaction.emoji('\u{2764}'), count: 1),
+]);
 
 void main() {
   useGoldenBaselines(
@@ -104,42 +107,56 @@ void main() {
             textDirection: direction,
             child: MessageTokensScope(
               tokens: MessageTokens.dark,
-              child: DefaultTextStyle(
-                style: const TextStyle(color: Color(0xFFE0E0E0)),
-                child: Align(
-                  alignment: Alignment.topLeft,
-                  child: RepaintBoundary(
-                    key: const ValueKey('shot'),
-                    child: ColoredBox(
-                      color: const Color(0xFF121215),
-                      child: Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: SizedBox(
-                          width: 300,
-                          child: Align(
-                            alignment: mirrors
-                                ? (outgoing
-                                      ? AlignmentDirectional.topEnd
-                                      : AlignmentDirectional.topStart)
-                                : (outgoing
-                                      ? Alignment.topRight
-                                      : Alignment.topLeft),
-                            heightFactor: 1,
-                            child: EmojiMessage(
-                              messageId: 1,
-                              emojiOnly: emojiOnly,
-                              selection: selection,
-                              host: host,
-                              createdAt: DateTime(2026, 1, 1, 9, 5),
-                              isOutgoing: outgoing,
-                              policy: platform,
-                              // Desktop shows an incoming time while the pointer
-                              // is on the row.
-                              hovered:
-                                  platform is ChatEmojiPolicy$Desktop &&
-                                  !outgoing,
-                              header: decorated ? _reply : null,
-                              reactions: decorated ? _reactions : const [],
+              child: ChromeThemeScope(
+                palette: const ChromePalette.dark(),
+                child: ChromeStringsScope(
+                  strings: TestL10n.chrome,
+                  child: DefaultTextStyle(
+                    style: const TextStyle(color: Color(0xFFE0E0E0)),
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: RepaintBoundary(
+                        key: const ValueKey('shot'),
+                        child: ColoredBox(
+                          color: const Color(0xFF121215),
+                          child: Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: SizedBox(
+                              width: 300,
+                              child: Align(
+                                alignment: mirrors
+                                    ? (outgoing
+                                          ? AlignmentDirectional.topEnd
+                                          : AlignmentDirectional.topStart)
+                                    : (outgoing
+                                          ? Alignment.topRight
+                                          : Alignment.topLeft),
+                                heightFactor: 1,
+                                child: EmojiMessage(
+                                  messageId: 1,
+                                  emojiOnly: emojiOnly,
+                                  selection: selection,
+                                  host: host,
+                                  createdAt: DateTime(2026, 1, 1, 9, 5),
+                                  isOutgoing: outgoing,
+                                  policy: platform,
+                                  // Desktop shows an incoming time while the pointer
+                                  // is on the row.
+                                  hovered:
+                                      platform is ChatEmojiPolicy$Desktop &&
+                                      !outgoing,
+                                  header: decorated ? _reply : null,
+                                  reactions: decorated
+                                      ? MessageRowReactions(
+                                          messageId: 1,
+                                          reactions: _reactions,
+                                          own: outgoing,
+                                          chat: host.reactions,
+                                          selection: selection,
+                                        )
+                                      : null,
+                                ),
+                              ),
                             ),
                           ),
                         ),

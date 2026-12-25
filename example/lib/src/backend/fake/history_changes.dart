@@ -342,30 +342,7 @@ final class HistoryChanges {
       for (final MapEntry(:key, :value) in edited.entries)
         if (!shipped.contains(key)) value,
     ];
-    return switch (body) {
-      final body? => ChatMessage$User(
-        id: message.id,
-        sender: message.sender,
-        senderId: message.senderId,
-        createdAt: message.createdAt,
-        updatedAt: editedAt,
-        content: body,
-        isProtected: message.isProtected,
-        media: media,
-        payload: message.payload,
-      ),
-      null => ChatMessage$User.preParsed(
-        id: message.id,
-        sender: message.sender,
-        senderId: message.senderId,
-        createdAt: message.createdAt,
-        updatedAt: editedAt,
-        body: message.body,
-        isProtected: message.isProtected,
-        media: media,
-        payload: message.payload,
-      ),
-    };
+    return message.copyWith(updatedAt: editedAt, content: body, media: media);
   }
 }
 

@@ -117,7 +117,8 @@ of a server. The start-up step "Connect the backend" builds one from
 | `presence` | `PresenceRemote`, a `PresenceSource` (`content_model`) | who types, who is online; takes the last-seen privacy |
 | `history` | `ChatHistoryRemote` | spans of a chat's messages, where it ends, read marks, changes since a point |
 | `messages` | `AccountMessages` | `chat_outbox`'s message, action and edit senders, and who numbers the rows (`OutboxNumbering`) |
-| `commands` | `AccountCommands` | mute, pin, archive, delete, folders, contacts, drafts, reactions seen |
+| `commands` | `AccountCommands` | mute, pin, archive, delete, folders, contacts, drafts |
+| `reactions` | `AccountReactions` | who reacted to a message, the oldest reaction not seen, what the user may react with |
 | `notifySettings` | `NotifySettingsServer` | notification settings per kind of chat |
 | `push` | `AccountPush`: a `PushRegistry` (`content_model`) and a `PushTokenSource` | the device's push registration; nothing calls it yet |
 | `uploads` | `UploadTransport` (`mpx_transfer`) | where media uploads go, unless `CHAT_UPLOAD_SERVER` names a server |
@@ -131,9 +132,10 @@ To add one, write the class, give `AppBackend` a value for it and add its case
 to "Connect the backend" in
 `lib/src/feature/initialization/data/initialize_dependencies.dart`. Three
 members have a contract test that both servers here run; add your class to it: `test/backend/account_messages_test.dart`,
-`account_commands_test.dart` and `chat_history_remote_test.dart`. For `sync`
-and `presence`, `content_model/testing.dart` has `SyncSourceContract` and
-`PresenceSourceContract`.
+`account_commands_test.dart` and `chat_history_remote_test.dart`. For `sync`,
+`presence` and `reactions`, `content_model/testing.dart` has
+`SyncSourceContract`, `PresenceSourceContract`, `ReactorsSourceContract` and
+`UnreadReactionsSourceContract`.
 
 ## What the Supabase backend lacks
 
@@ -143,9 +145,8 @@ and `presence`, `content_model/testing.dart` has `SyncSourceContract` and
 | Uploads | kept in the process | the same in-process stand-in |
 | Recently sent files on the attach sheet's Files page | the chat's sent documents | none: its messages carry no media; the device's own files are listed |
 | A chat's draft in the list | written by the composer | read from other devices; the composer keeps its own on the device |
-| Reactions in the list | shown | none |
 | `@` and `#` suggestions | a fixed list | none, and a pasted mention stays plain text |
-| The user's rights in a chat | set per chat | not told: a channel is read-only, everything else is allowed |
+| The user's rights in a chat | set per chat | told for reactions alone (`get_reaction_rules`): a channel is read-only, everything else is allowed |
 | The saved chat | one | none |
 | A group's or channel's member count | made up per chat | not told: the header says none |
 | Who wrote an imported message | the bundled discussion's authors | rows of the seeded discussion carry a `legacy_sender`; which of those names are the importing user is a list in `lib/src/backend/supabase/legacy_senders.dart` |
@@ -162,7 +163,7 @@ Push is wired on neither ([Notifications](#notifications)).
 ## What is not built
 
 These controls exist and answer with a "Not built yet" notice (`NotBuilt`,
-`lib/src/common/l10n/not_built.dart`): forward, reply, pin a message, react,
+`lib/src/common/l10n/not_built.dart`): forward, reply, pin a message,
 delete from the media viewer, share a picture or a video, copy an image, voice
 messages, opening the Downloads folder, opening a linked page over the chat,
 sending pasted media, and an emoji's effect on the other side.
@@ -444,7 +445,7 @@ placeholder. On the web the browser decodes the clips; see "On the web" in
 ## Debug tools
 
 The lab adds an open chat's debug tools under "Debug tools" in the chat
-header's menu: Fake server, Outbox, Presence, React to my last message, Chat
+header's menu: Fake server, Outbox, Presence, Reactions, Chat
 rights, Notifications and Saves. Those that drive the in-process server show
 only on it. A debug build has the lab; `LAB=true` puts it in any build and
 `LAB=false` leaves its code out.

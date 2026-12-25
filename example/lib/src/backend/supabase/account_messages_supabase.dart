@@ -9,6 +9,7 @@ import 'package:chat_scroll_view_example/src/backend/command_answer.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_adapter.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_client.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_reactions_adapter.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/message_edit.dart';
 import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
@@ -24,6 +25,8 @@ import 'package:content_model/content_model.dart' show MediaItemKind;
 /// | an edit | `edit_message` | applied once, by the edit's id |
 /// | a delete | `delete_message` | a message gone, or never stored, is deleted |
 /// | a read mark | `read_history`, tagged with this client's write tag | the mark never moves back |
+/// | the user's reactions on a message | `set_message_reactions`, the whole set | the same set changes nothing |
+/// | reactions read | `read_reactions`, or `read_all_reactions` | read once |
 /// | a chat list command | the account's ([AccountCommands.chatState]) | |
 ///
 /// Every sender reads a failure the same way:
@@ -209,7 +212,7 @@ final class OutgoingEditSender$Supabase
         );
 }
 
-/// Sends a delete, a read mark or a chat list command; see
+/// Sends a delete, a read mark, reactions or a chat list command; see
 /// [AccountMessages$Supabase].
 final class ChatActionSender$Supabase implements ChatActionSender {
   const ChatActionSender$Supabase._(
@@ -240,6 +243,26 @@ final class ChatActionSender$Supabase implements ChatActionSender {
       ChatAction$ReadMark(:final upTo) => _applied(
         chatId,
         (chat) => _client.readHistory(chat, maxId: upTo, writeTag: _writeTag),
+      ),
+      ChatAction$Reactions(:final message, :final reactions) => _applied(
+        chatId,
+        (chat) => _client.setMessageReactions(
+          chat,
+          reactions: [
+            for (final reaction in reactions)
+              BackendReactionsAdapter.textOf(reaction),
+          ],
+          messageId: message.sentId,
+          clientMessageId: message.outgoingId,
+        ),
+      ),
+      ChatAction$ReadReactions(:final messages) => _applied(
+        chatId,
+        (chat) => _client.readReactions(chat, messages.toList()..sort()),
+      ),
+      ChatAction$ReadAllReactions() => _applied(
+        chatId,
+        _client.readAllReactions,
       ),
       final action => CommandAnswer.of(_commands.chatState(chatId, action)),
     };

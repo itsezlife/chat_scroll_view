@@ -62,7 +62,8 @@ final class SendingCapabilities {
     CapabilityAction.forward ||
     CapabilityAction.save ||
     CapabilityAction.editText ||
-    CapabilityAction.editMedia => null,
+    CapabilityAction.editMedia ||
+    CapabilityAction.react => null,
   };
 
   /// A copy with [change] applied to each plain right: [text], [stickers],

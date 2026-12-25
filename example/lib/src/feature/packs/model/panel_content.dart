@@ -21,6 +21,7 @@ final class PanelContent {
     required this.emoji,
     required this.media,
     required this.packs,
+    required this.reactions,
     required this.recents,
     required this.recentsShown,
     required this.describe,
@@ -36,6 +37,9 @@ final class PanelContent {
 
   /// The packs and the user's library of them.
   final PackContent packs;
+
+  /// What the reaction picker lists beside the reactions.
+  final ReactionPickerContent reactions;
 
   /// Where a picked emoji is recorded.
   final RecentsStore recents;
@@ -150,6 +154,21 @@ final class MediaPanelContent {
 
   /// Told which catalogue the stickers page shows.
   final MediaTrace trace;
+}
+
+/// What the reaction picker of a message lists beside the reactions
+/// themselves.
+@immutable
+final class ReactionPickerContent {
+  /// The picker over [packs].
+  const ReactionPickerContent({required this.packs, required this.search});
+
+  /// The installed packs of custom emoji alone, listed after the reactions.
+  final CollectionSource packs;
+
+  /// The picker's own emoji search: a source answers one surface at a time,
+  /// and the emoji page has [EmojiPanelContent.search].
+  final EmojiSearchSource search;
 }
 
 /// The packs and the user's library, as the panel and the pack sheets read

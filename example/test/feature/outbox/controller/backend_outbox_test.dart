@@ -7,13 +7,21 @@ import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_messages_supabase.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/account_reactions_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
-import 'package:content_model/content_model.dart' show SyncEngine, SyncUpdate;
+import 'package:content_model/content_model.dart'
+    show
+        MessageReactions,
+        Reaction,
+        ReactionDenial,
+        ReactionTrigger,
+        SyncEngine,
+        SyncUpdate;
 import 'package:content_model/testing.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
@@ -57,6 +65,7 @@ void main() {
         session: const AccountSession$Fake(),
         commands: AccountCommands$Supabase(server.transport.client),
       ),
+      reactions: AccountReactions$Supabase(server.transport.client),
       describe: BundledPacks.describe,
     );
   }
@@ -288,7 +297,68 @@ void main() {
       expect(heard, isEmpty);
     });
   });
+
+  group('reactions', () {
+    const heart = Reaction.emoji('❤️');
+    const thumb = Reaction.emoji('👍');
+
+    test('a burst reaches the backend as the last set, under the message id, '
+        'and stays on the message', () async {
+      await open(online: false);
+      final bound = await bind();
+      bound.source!.upsertMessages([_row(3)]);
+      server.reachable = false;
+
+      bound.reactions
+        ..react(3, heart, ReactionTrigger.pick)
+        ..react(3, thumb, ReactionTrigger.pick);
+      bound.binding.flushActions();
+      await until(() => server.calls > 0, 'the first attempt');
+      expect(bound.reactions.effectiveAt(3).own, [thumb]);
+
+      server.reachable = true;
+      transfers.connectivityChanged(online: true);
+      await until(() => server.reactionSets.isNotEmpty, 'the reactions');
+      expect(server.reactionSets.single, {
+        'p_chat_id': 1,
+        'p_reactions': [thumb.key.encoded],
+        'p_message_id': 3,
+      });
+      await until(
+        () =>
+            (bound.source!.getMessage(3)! as ChatMessage$User).reactions !=
+            null,
+        'the answer',
+      );
+      expect(bound.reactions.effectiveAt(3).own, [thumb]);
+    });
+
+    test("the backend's refusal takes the reaction off and says why", () async {
+      await open(online: true);
+      final denied = <DenialReason>[];
+      final bound = await bind(onDenied: (_, reason) => denied.add(reason));
+      bound.source!.upsertMessages([_row(3)]);
+      server.refuseNext = 'reaction_not_in_list';
+
+      bound.reactions.react(3, heart, ReactionTrigger.pick);
+      expect(bound.reactions.effectiveAt(3).own, [heart]);
+      bound.binding.flushActions();
+      await until(() => denied.isNotEmpty, 'the refusal');
+      expect(denied, [
+        const DenialReason.reaction(ReactionDenial.notInChatList),
+      ]);
+      expect(bound.reactions.effectiveAt(3), MessageReactions.none);
+    });
+  });
 }
+
+ChatMessage$User _row(int id) => ChatMessage$User(
+  id: id,
+  sender: 'ada',
+  createdAt: DateTime.utc(2026),
+  updatedAt: DateTime.utc(2026),
+  content: 'message $id',
+);
 
 /// The `send_message` function: it stores each message once per client
 /// message id and is out of reach while [reachable] is false. The read
@@ -307,6 +377,9 @@ final class _Backend {
 
   /// Each read mark read_history stored, in order.
   final List<int> readMarks = [];
+
+  /// Each set of reactions taken, in order.
+  final List<Map<String, Object?>> reactionSets = [];
 
   /// The stored bodies, by client message id, in the order stored.
   final Map<String, String> stored = {};
@@ -368,6 +441,14 @@ final class _Backend {
   Future<Object?> _rpc(String function, Map<String, Object?> params) async {
     calls++;
     if (!reachable) throw const BackendFailure$Unreachable('no route');
+    if (function == 'set_message_reactions') {
+      if (refuseNext case final slug?) {
+        refuseNext = null;
+        throw BackendFailure$Refused(slug, slug);
+      }
+      reactionSets.add(params);
+      return const <String, Object?>{'reactions': null};
+    }
     expect(function, 'read_history');
     readMarks.add(params['p_max_id']! as int);
     return const <String, Object?>{};

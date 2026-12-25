@@ -7,8 +7,24 @@ import 'package:chat_composer/chat_composer.dart' show ComposerPanelAction;
 import 'package:chat_scroll_view_example/src/common/model/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
+import 'package:content_model/content_model.dart'
+    show
+        ChatCorrelation,
+        ChatDiagnostics,
+        ChatEventCategory,
+        ChatEventLevel,
+        DiagnosticOp,
+        ReactionsUnreachable;
 import 'package:flutter/foundation.dart';
 import 'package:listen/listen.dart' as listen;
+
+/// The operations of the `capabilities` diagnostics events the demo host
+/// emits for the chat's reaction rights.
+enum ChatReactionRightsOp implements DiagnosticOp {
+  /// The rights could not be read, with the error: the server not reached
+  /// (info) or refusing (warning). The ones held stay.
+  readFailed,
+}
 
 /// The host side of one chat's **chat capabilities**: the one signal the
 /// chat's consumers read, and the denial feedback they report through.
@@ -29,6 +45,7 @@ import 'package:listen/listen.dart' as listen;
 ///   through the outbox marks the interval with [startInterval] instead and
 ///   follows the outbox's send in flight as `pending`
 ///   ([followSendInFlight]).
+/// - [followReactionRights] takes the reaction rights from the server.
 /// - [set] and [update] replace the value live (the debug switcher).
 ///
 /// Created and disposed with the open chat.
@@ -168,6 +185,56 @@ final class ChatCapabilitiesBinding {
       update((c) => c.copyWith(slowMode: slow.copyWith(pending: pending)));
     }
   }
+
+  // --- Reactions -------------------------------------------------------------
+
+  Future<ReactionCapabilities>? Function()? _readReactions;
+  bool _readingReactions = false;
+
+  /// Takes the reaction rights from the server: [read] now, and on every
+  /// [refreshReactionRights] until [dispose]. A null answer keeps the ones
+  /// held: the server said them with the chat's others.
+  void followReactionRights(Future<ReactionCapabilities>? Function() read) {
+    _readReactions = read;
+    refreshReactionRights();
+  }
+
+  /// Reads the reaction rights again, once at a time. A read that fails
+  /// keeps the ones held, and one that comes back after they were changed
+  /// here is dropped.
+  Future<void> refreshReactionRights() async {
+    final read = _readReactions;
+    if (read == null || _readingReactions || _disposed) return;
+    _readingReactions = true;
+    final held = value.reactions;
+    try {
+      final reactions = await read();
+      if (reactions == null) return;
+      if (_disposed || value.reactions != held) return;
+      update((c) => c.copyWith(reactions: reactions));
+    } on ReactionsUnreachable catch (error, stackTrace) {
+      // Offline: the server has the last word on each choice anyway.
+      _rightsNotRead(ChatEventLevel.info, error, stackTrace);
+    } on Exception catch (error, stackTrace) {
+      // Not a member any more: the chat says so by itself.
+      _rightsNotRead(ChatEventLevel.warning, error, stackTrace);
+    } finally {
+      _readingReactions = false;
+    }
+  }
+
+  void _rightsNotRead(
+    ChatEventLevel level,
+    Object error,
+    StackTrace stackTrace,
+  ) => ChatDiagnostics.current.emit(
+    level,
+    ChatEventCategory.capabilities,
+    ChatReactionRightsOp.readFailed,
+    correlation: ChatCorrelation(chatId: chatId),
+    error: error,
+    stackTrace: stackTrace,
+  );
 
   // --- Lifting a restriction --------------------------------------------------
 

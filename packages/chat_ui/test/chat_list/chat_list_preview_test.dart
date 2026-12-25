@@ -303,6 +303,26 @@ void main() {
       }
     }
 
+    testWidgets('over a list that selects, a back closes the card alone; the '
+        'next ends the selection', (tester) async {
+      final rig = await pump(tester);
+      final gesture = await hold(tester, avatarOf(tester, 1));
+      await gesture.up();
+      await settle(tester);
+      rig.controller.hold(chat(2));
+      await tester.pump();
+      expect(rig.controller.selecting, isTrue);
+
+      await tester.binding.handlePopRoute();
+      expect(site.peeks.isOpen.value, isFalse);
+      expect(rig.controller.selecting, isTrue);
+      // In a row: the card is still on its way out.
+      await tester.binding.handlePopRoute();
+      expect(rig.controller.selecting, isFalse);
+      await settle(tester);
+      expect(find.text('Screen of Chat 1: 0'), findsNothing);
+    });
+
     testWidgets('a long press on the avatar shows the chat in a card with '
         'its menu; the lift keeps it; nothing is selected', (tester) async {
       final rig = await pump(tester);
@@ -370,6 +390,24 @@ void main() {
       await tester.pump();
       expect(find.text('Screen of Chat 1: 0'), findsOneWidget);
       expect(rig.controller.selecting, isFalse);
+    });
+
+    testWidgets('a row that goes with the finger still down lifts the card: '
+        'it stays, and a tap outside closes it', (tester) async {
+      await pump(tester);
+      final gesture = await hold(tester, avatarOf(tester, 1));
+      site.shown.value = false;
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(site.peeks.isOpen.value, isTrue);
+      expect(find.text('Screen of Chat 1: 0'), findsOneWidget);
+
+      await gesture.up();
+      await tester.pump();
+      await tester.tapAt(const Offset(2, 798));
+      await settle(tester);
+      expect(site.peeks.isOpen.value, isFalse);
     });
 
     testWidgets('a row closes the card, then acts; a burst acts once', (

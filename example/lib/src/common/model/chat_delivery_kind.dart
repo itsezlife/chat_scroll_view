@@ -1,4 +1,5 @@
 import 'package:chat_outbox/chat_outbox.dart' show DeliveryChat;
+import 'package:content_model/content_model.dart' show ChatKind;
 import 'package:mpx_core/mpx_core.dart';
 
 /// The class of a conversation, as the auto-download policy and the marks
@@ -33,6 +34,13 @@ enum ChatDeliveryKind {
   /// The kind the delivery marks of the user's messages follow
   /// (`DeliveryMark.of`).
   final DeliveryChat delivery;
+
+  /// The chat's kind as the domain names it.
+  ChatKind get chatKind => switch (this) {
+    privateChat || savedMessages => ChatKind.direct,
+    group => ChatKind.group,
+    channel => ChatKind.channel,
+  };
 
   /// Whether a video sent here may have a cover of the sender's choice.
   bool get takesCovers => switch (this) {

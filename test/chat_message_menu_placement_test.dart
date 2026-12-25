@@ -16,6 +16,20 @@ void main() {
     expect(placement.menuOrigin.dy, 210);
   });
 
+  test('a tall menu is up by 240 less its height, 48 and the 8 under its card, '
+      'its end 64 over the screen at the lowest', () {
+    double top(double tap) => ChatMessageMenuPlacement.compute(
+      screenSize: const Size(400, 800),
+      keyboardHeight: 0,
+      messageRect: const Rect.fromLTWH(100, 200, 180, 40),
+      menuSize: const Size(200, 300),
+      tapGlobal: Offset(250, tap),
+    ).menuOrigin.dy;
+
+    expect(top(400), 400 + 240 - 300 - 48 - 8);
+    expect(top(790), 800 - 64 - 300);
+  });
+
   test('placement keeps the menu above the keyboard inset', () {
     final placement = ChatMessageMenuPlacement.compute(
       screenSize: const Size(400, 800),
@@ -44,7 +58,7 @@ void main() {
 
   group('a sheet hangs left of the press', () {
     // The default column: a card 200 wide, with the strip's overhangs (24
-    // before, 48 after) beside it when there is a strip.
+    // before, 40 after) beside it when there is a strip.
     const card = 200.0;
 
     double cardLeftFor(
@@ -57,7 +71,7 @@ void main() {
           screenSize: Size(screenWidth, 800),
           keyboardHeight: 0,
           messageRect: const Rect.fromLTWH(0, 200, 400, 60),
-          menuSize: Size(hasReactions ? card + 72 : card, 160),
+          menuSize: Size(hasReactions ? card + 64 : card, 160),
           tapGlobal: Offset(tapX, 230),
           safePadding: safePadding,
           hasReactions: hasReactions,
@@ -146,6 +160,25 @@ void main() {
     test('inside the screen when it fits neither way', () {
       final placement = at(const Offset(120, 100), keyboard: 650);
       expect(placement.menuOrigin.dy, 0);
+    });
+
+    test('its card, not the strip over it, is at the pointer', () {
+      ChatMessageMenuPlacement at(Offset pointer) =>
+          ChatMessageMenuPlacement.compute(
+            screenSize: const Size(400, 800),
+            keyboardHeight: 0,
+            messageRect: const Rect.fromLTWH(0, 200, 400, 40),
+            menuSize: const Size(240, 200),
+            tapGlobal: pointer,
+            presentation: ChatMessageMenuPresentation.popup,
+            hasReactions: true,
+          );
+      expect(at(const Offset(120, 210)).menuOrigin, const Offset(104, 161));
+      // Left of the pointer, the strip's end is past it.
+      expect(at(const Offset(390, 210)).menuOrigin.dx, 160);
+      expect(at(const Offset(330, 210)).menuOrigin.dx, 330 - 5 - 240 + 39);
+      expect(at(const Offset(120, 790)).menuOrigin.dy, 590);
+      expect(at(const Offset(120, 20)).menuOrigin.dy, 0);
     });
   });
 }

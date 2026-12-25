@@ -19,6 +19,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// | an Edge Function's HTTP 5xx / 408 / 429, or a transient slug (`internal_error`, `service_unavailable`, `database_error`, `rate_limited`) | [BackendFailure$Unreachable.answered] |
 /// | an Edge Function's other error slug | [BackendFailure$Refused] with it |
 /// | an RPC refused for a reason the caller caused (SQLSTATE 28000 or PGRST301–303 `unauthorized`, 22023 `malformed_frame`, 42501 `forbidden`, 23505 `user_taken`, P0002 `not_found`) | [BackendFailure$Refused] |
+/// | a reaction refused by the chat's rules (SQLSTATE RX001, the reason as its message) | [BackendFailure$Refused] with that reason (`ReactionRefusal.denialOf`) |
 /// | any other RPC failure | [BackendFailure$Unreachable.answered] |
 /// | an Auth failure the server may get over: a fetch that can be retried, a 5xx | [BackendFailure$Unreachable], [BackendFailure$Unreachable.answered]; any other is [BackendFailure$Refused] `unauthorized` |
 ///
@@ -243,6 +244,8 @@ final class BackendTransport$Supabase implements BackendTransport {
       '22023' => BackendFailure.refused('malformed_frame', message),
       '42501' => BackendFailure.refused('forbidden', message),
       '23505' => BackendFailure.refused('user_taken', message),
+      // The reactions' own code: the message is the slug.
+      'RX001' => BackendFailure.refused(message),
       'P0002' => BackendFailure.refused('not_found', message),
       _ => BackendFailure.busy(error),
     },

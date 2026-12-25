@@ -10,6 +10,97 @@
   whole, else null, and `rememberSpan` keeps the server's answer for one: a
   search or a media list reads through the same copy the chat does.
 
+### Message reactions
+- **ADDED**: `ChatMessageMenuReturn`: a full picker says as it is `hidden` which
+  pictures it gives back to the strip and how their content is decoded; a
+  slot's picture reads it from its context in the frame the picker goes.
+- **CHANGED (breaking)**: `ChatMessageMenuStripControl` says how far the strip
+  was pulled (`pull`) and its `picture` is built for one. A strip pulled open
+  gets its control back as the disc it is at rest; it came back stretched and
+  jumped.
+- **CHANGED**: a phone's strip draws what `ChatMessageMenuStripFrame` says for
+  the pull: 8 in at either end, pictures painted 29, an even pitch that
+  shrinks evenly, the next picture growing from a dot, the control's disc
+  growing with the surface. `ChatMessageMenuStripPull` has `slotRoom`,
+  `nextInset` and `nextRoom` in place of `endInset`.
+- **CHANGED (breaking)**: a menu with a `surfaceBuilder` has it fade its own
+  surfaces: `ChatMessageMenuSurface.shown` is how opaque one is, on every
+  frame (a phone's card goes as the full picker comes). The menu puts no
+  opacity over a host's glass any more. `ChatMessageMenuFade` says it to a
+  menu builder's own cards.
+- **FIXED**: a tall sheet menu stood 8 too low.
+- **CHANGED (breaking)**: the message menu's strip takes `Reaction`s
+  (`content_model`) in place of strings: `ChatMessageMenu.show`,
+  `ChatMessageMenuPresentConfig`, `ChatMessageMenuSlots` and
+  `ChatMessageMenuReactions`. A choice also reports where its slot was on
+  the screen: `ChatMessageMenuResult.reaction(reaction, slot:)`,
+  `ChatMessageMenuReactionSelect`. A custom emoji shows only through the
+  host's `reactionBuilder`.
+- **ADDED**: `ChatMessageMenuReactions.guardWindow`: a press within 300 ms
+  of a choice is dropped, whichever slot it lands on.
+- **CHANGED**: a phone's message menu stays for 50 ms after a reaction is
+  chosen (`ChatMessageMenuReactions.stay`), for the picture to leave its slot;
+  the choice is still reported at the press.
+- **ADDED**: `ChatScrollView.onDoublePress`, `hasDoublePress`: a double
+  press on a message by the platform's `ChatDoublePressPolicy`. Where the
+  host says one does something, a phone's single press waits 220 ms for the
+  second; everywhere else it is reported at once, as before. A press that
+  the row takes itself, a selection, and on a desktop a click over text are
+  none.
+- **CHANGED (breaking)**: the menu's strip is measured by
+  `ChatMessageMenuStripLayout` (`$Sheet`, `$Popup`), in place of the
+  constants of `ChatMessageMenuReactions`. A phone's slot is 36 × 48 with a
+  picture of 34; a popup's strip is 40 high over its card, 21 before it and
+  39 past it, its slots grow under the pointer, and the popup's card, not
+  the strip, opens at the pointer.
+- **ADDED**: the full reaction picker's side of the message menu.
+  `ChatMessageMenu.show(pickerBuilder:)` ends the strip in a control
+  the host draws (`expandBuilder`, a `ChatMessageMenuExpandSlot`; a menu
+  with a picker needs one) that opens it: by a press,
+  and on a phone by pulling the strip. The picker gets a
+  `ChatMessageMenuPicker`: the strip's slots it grows out of, its place in
+  the menu's session (one `ChatMessageMenuPickerPhase`), its own answer to
+  Back (`answerBack`), and `choose`, which ends the menu with where the
+  picture was and how it was found (`ChatMessageMenuResult.reaction`'s
+  `picture` and `source`).
+- **CHANGED**: pulling a phone's strip brings the next reaction in by the
+  control and grows the strip by the pull (`ChatMessageMenuStripPull`); a lift
+  near its end opens the picker, an earlier one lets it back.
+- **ADDED**: `ChatMessageMenu.show(stripLayout:)`: a host's own measures of
+  the strip, every one a field of `ChatMessageMenuStripLayout`.
+  `ChatMessageMenuPicker.origin` is a `ChatMessageMenuStripSlots`: the
+  strip, its slots and its control, and the same at rest. The host's piece
+  under the action card is `ChatMessageMenuColumn.below`.
+- **ADDED**: `chosenReactions` marks the user's own in a phone's strip.
+- **ADDED**: `rootBuilder`, the host's layer around the menu and its picker:
+  where feedback raised over either shows.
+- **CHANGED**: the strip shows the slots its width holds, a phone's at most
+  seven beside the control; a phone's slots come in one after another.
+- **FIXED**: `ChatListLocalChange.read` and `readUpTo` leave a chat's unread
+  reactions: they are read apart from the messages.
+- **ADDED**: `ChatMessageLastLine`: a render box in a message's content that
+  says where its last line ends, for the meta to pack after; one with no
+  line (null) is passed over.
+- **CHANGED**: while only a bubble's bounds change (its reactions came or
+  went) the body is cut at the painted bottom alone, not 4 inside every
+  edge, and at rest not at all (`ChatMessageChangeParams.bodyClipRect`).
+- **ADDED**: the rules of a message's reaction chips, without widgets:
+  `ReactionChipForm` (a count, or the pictures of who reacted, by the chat's
+  kind), `ReactionChipLayout` (each chip's place, the lines, the time) and
+  `ReactionChipPolicy` (`$Mobile`, `$Desktop`; the web by width and input
+  class). A host gives a family other measures
+  (`ReactionChipPolicy.mobile(metrics:)`, `ReactionChipMetrics.copyWith`);
+  a phone's row starts 2 before the text and 5 under it.
+- **ADDED**: `ChatMessageChangeTransition.boundsIdentity`: a message that
+  changes size with its text the same (its reactions) moves its bubble and
+  its time to their new place, with no crossfade.
+- **ADDED**: `ChatMessageMenuItem.page`: a row whose page takes the menu's
+  place inside the same card. The page slides in over the leaving rows while
+  the card goes to its size; back, Escape or a swipe returns to the rows. The
+  page gets a `ChatMessageMenuPageHandle` (`back`, `close`).
+- **ADDED**: `CachedChatHistory.applyUpdates` refetches the loaded rows of
+  `SyncChatChanges.reacted` from the cache.
+
 ### Chat list: the archive pull's clock
 - **CHANGED**: `ChatListArchivePull` times a pull with one clock from the
   moment the row is `holdFrom` into view; it stops only once the row is

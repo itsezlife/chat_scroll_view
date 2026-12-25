@@ -199,16 +199,7 @@ class CommentsDataSource extends ChatDataSource
   /// media and payload.
   void editMessage(ChatMessage$User message, String newContent) {
     updateMessage(
-      ChatMessage$User(
-        id: message.id,
-        sender: message.sender,
-        senderId: message.senderId,
-        createdAt: message.createdAt,
-        updatedAt: DateTime.now(),
-        content: newContent,
-        media: message.media,
-        payload: message.payload,
-      ),
+      message.copyWith(updatedAt: DateTime.now(), content: newContent),
       reason: 'demo-edit',
     );
   }

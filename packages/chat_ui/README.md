@@ -104,6 +104,99 @@ ConnectionStatusLine(
 );
 ```
 
+## Reactions under a message
+
+`ReactionChips` draws a message's effective reactions (`content_model`): the
+server's picture with the user's pending choice over it. It changes nothing
+itself.
+
+| The host | The row |
+| --- | --- |
+| Gives the effective reactions, the `ReactionSet`, the chat's kind, what the message is (`ReactionMessageKind`) and whether it is the user's | Orders the chips, chooses a count or people's pictures, wraps, colours by the theme's `ReactionChipTokens` |
+| Draws a person (`personBuilder`) | Asks for one per picture, at the size the platform draws |
+| Runs `ReactionTap` on a press and puts the set in its action log | Reports every press, unguarded, and a long press with the chip's rectangle |
+| Passes no `onPressed` while messages are being selected | Leaves the press to the message |
+| Wraps the text and the row in `ReactionsBelow` | Keeps the platform's distance; the text stays mounted |
+| Keeps the row mounted with no reactions | Lets the first chip appear and the last one leave |
+| Gives its bubble the reactions as `ChatMessageChangeTransition.boundsIdentity` (null unless `ReactionChips.animatesIn`), or sets `resizes` | Takes its final size at once, or goes to it along the change |
+| Puts the row last in the message's content (`ChatMessageBody`), or gives it the `time` | Says where its last line ends, or places the time itself |
+| Places a row outside a bubble with `ReactionChipsGeometry` | Has the same size and chip rectangles |
+| Draws a reaction elsewhere (the menu's strip) with `ReactionPicture` | |
+
+`ChatReactions` holds what a message shows and what a choice does:
+
+| The host | The package |
+| --- | --- |
+| Implements `ChatReactionsHost`: the server's reactions, the chat's `ReactionRules`, the log a choice waits in | Lays the pending set over the server's (`effectiveAt`); runs `ReactionTap` and sends the whole set, or tells the denial (`react`) |
+| Says how a choice ended: `taken`, or `refused` with the `ReactionDenial` its server's answer stands for | Keeps a taken set on the message until the server's own picture; shows the server's again after a refusal |
+
+A chosen reaction flies to its chip through the chat's `ReactionFlight`:
+
+| The host | The package |
+| --- | --- |
+| Owns one `ReactionFlight` a chat, and wraps the chat in a `ReactionFlightOverlay` | Follows the platform and the motion speed; draws over menus and bubbles |
+| Gives each row the flight and its message's id (`ReactionChips.flight`, `messageId`) | Lands at the chip wherever the chat has scrolled it; leaves out of the chip what is on its way |
+| Calls `start` when a reaction was added, with the picture's rectangle, or without one to play in place | Runs one in a chat on a phone, one on a chip on a desktop; shows the set's `around` content or a `ReactionSwarm`; the chip's picture plays the set's `activate` content once. A `quick` one waits for the message to change first |
+| Wraps the picture chosen from in a `ReactionFlightOrigin` | Leaves it out while it is on its way |
+| Calls `cancelAll` when a message is sent | Fades what runs; nothing stays hidden |
+
+Under a pointer a message has a quick reaction control at its corner:
+
+| The host | The package |
+| --- | --- |
+| Owns one `QuickReactionController` a chat, and wraps the chat in a `QuickReactionLayer` | Shows, grows, scrolls and hides the control; none on a phone or while `enabled` is false |
+| Wraps each bubble in a `QuickReactionArea`, with what it offers now (nothing for a message not sent, or during a selection) | Follows the bubble as the chat scrolls |
+| Sets the reaction in `onChosen`, and starts a flight from the picture | Goes at the press, so a second one finds nothing |
+
+The menu's strip expands into the full picker:
+
+| The host | The package |
+| --- | --- |
+| Returns a `ReactionPicker` from the menu's `pickerBuilder`, with the strip's order, its content and its packs | Lays out the sections, grows from the strip, its cells coming in as it reaches them, and goes back into it, keeps over the keyboard |
+| May pass `keyboard`, how far the soft keyboard reaches up on every frame, and a `layout` where the `ReactionStyleScope` is not above the menu | Moves with it and keeps its size; without it takes the view's insets |
+| Gives a search of emoji no other surface asks | Narrows it to the set and custom emoji (`ReactionSearch`) |
+| Passes `flat` for a chat with a list of its own | Shows one grid, without a search or packs |
+| Says what a choice would do (`resultOf`, its `ReactionTap`), and shows a denial in `onDenied` | Locks what it denies, and stays open at the press |
+| Reads the menu's result: the reaction, its picture's rectangle, how it was found | Fades with the menu and leaves the cell empty while the picture flies |
+
+### Who reacted
+
+| The host | The package |
+| --- | --- |
+| Gives `MessageReactors`: the `ReactorsSource`, the server's message id, the effective reactions, the chat's kind | Answers `hasMenuRow`, `opensFrom` and `hasTabs`; asks for nothing when the recent reactors are all there are |
+| Says who people are with `ReactorPeople` (names, pictures) | Draws `ReactorsList`: pages, a retry line, a placeholder while it waits |
+| Puts `ReactorsMenuRow` and `ReactorsMenuPage` in a `ChatMessageMenuItem.page`, over a `ReactorsLists` it disposes with the menu | Tabs past ten reactions of more than one kind; the page takes the height of the tab shown |
+| Calls `ReactorsPopup.show` from `ReactionChips.onLongPress` | One reaction's list by the chip, without tabs; on a phone over the blurred chat, with the reaction large (needs a `BackdropSnapshotSource` above the app; without one the chat is dimmed) |
+| Opens the person told to `onOpenUser` | Tells one press, opens nothing |
+
+A chat's unread reactions are read by sight:
+
+| The host | The package |
+| --- | --- |
+| Owns one `UnreadReactionsController` a chat, over the server's count, an `UnreadReactionsSource`, its `ChatReadGate` and flight | Counts, less what was read here and the server does not know of yet; ends as the server's count |
+| Implements `UnreadReactionsHost`: what shows of the chat, whether it moves, the reads on their way, what the server tells of each message's reactions, the read calls, the way to a message | Sends one read a frame with every message seen; asks for the next one once at a time |
+| Wraps each chips row in an `UnreadReactionsSight` with the message's server id | Reads it once in view and plays its effect once; in a group a phone throws the reactors' pictures (`ReactionFlightOverlay.personBuilder`) |
+| Calls `settled` when its log settled a read, `restored` when it read back an earlier run's | Lets go of a read the count never answered |
+| Puts `UnreadReactionsControl` in its side controls while the count is above 0 | Goes to the next one at a press; its menu reads them all |
+
+The rules themselves (`ReactionChipForm`, `ReactionChipLayout`,
+`ReactionChipPolicy`) have no widgets and are in `chat_scroll_view`.
+`ReactionChipsGeometry.policyOf` picks the platform's: a phone's or a
+desktop's; on the web, by the window's width and input classes.
+`ReactionChipPolicy.inBubble` says whether a kind of message has its chips in
+the bubble.
+
+A host changes measures and times by a `ReactionStyleScope` above the chat:
+`ReactionStyle` holds both families' chips, flights and pickers (with the
+menu's strip: `stripOf` is the menu's `stripLayout`), how a chosen picture
+plays in its chip (`mobileActivation`, `desktopActivation`) and the reactors
+popup. The colours are the theme's. Two choices have presets:
+
+| Choice | Presets |
+| --- | --- |
+| `mobileActivation`, `desktopActivation` | `ReactionActivationMotion.swell()`, the default: the picture grows 1.45 times and settles. `.framed()`: content with a margin of its own in a box twice the picture; `.framed(artwork: 0.5)` for content without one |
+| `mobileFlight`'s `thrown` | `ReactionThrow.burst`, the default: twelve small copies of a set emoji. `ReactionThrow.spread`: seven large ones of any reaction |
+
 ## Opening a page with its content
 
 A chat should slide in with its messages already laid out, never as an

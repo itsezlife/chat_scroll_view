@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show UniqueKey;
 import 'package:flutter/semantics.dart';
+import 'package:panel_catalog/src/model/catalog_leaf.dart';
 import 'package:panel_catalog/src/model/catalog_leaf_hit.dart';
 import 'package:panel_catalog/src/viewport/catalog_slot_projection.dart';
 
@@ -203,6 +204,7 @@ final class CatalogSemanticNodes {
               ..label = leaf.leaf.semanticLabel ?? ''
               ..textDirection = textDirection
               ..sortKey = OrdinalSortKey(order)
+              .._maybeSelected(leaf.leaf.mark)
               ..onFocus = target.semanticFocusOf(hit)
               .._maybeTap(target.semanticTapOf(hit))
               .._maybeLongPress(target.semanticLongPressOf(hit)),
@@ -241,6 +243,10 @@ final class CatalogSemanticNodes {
 extension on SemanticsConfiguration {
   void _maybeTap(VoidCallback? callback) {
     if (callback != null) onTap = callback;
+  }
+
+  void _maybeSelected(CatalogLeafMark mark) {
+    if (mark == CatalogLeafMark.chosen) isSelected = true;
   }
 
   void _maybeLongPress(VoidCallback? callback) {

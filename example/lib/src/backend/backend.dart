@@ -1,4 +1,5 @@
-import 'package:chat_capabilities/chat_capabilities.dart' show ChatCapabilities;
+import 'package:chat_capabilities/chat_capabilities.dart'
+    show ChatCapabilities, ReactionCapabilities;
 import 'package:chat_outbox/chat_outbox.dart'
     show
         ChatActionSender,
@@ -57,6 +58,10 @@ abstract interface class AccountBackend {
 
   /// The user's changes to the account.
   AccountCommands get commands;
+
+  /// Who reacted to the account's messages, and what the user may do with
+  /// reactions.
+  AccountReactions get reactions;
 
   /// The account's notification settings per kind of chat.
   NotifySettingsServer get notifySettings;
@@ -270,6 +275,31 @@ abstract interface class OpenChatRemote {
 
   /// Takes [item] out of the stored message [serverId].
   void removeItem(int serverId, MediaItemId item);
+
+  /// The messages with reactions, by server id.
+  Iterable<int> get reacted;
+
+  /// The reactions of the message [serverId] now; null for none.
+  MessageReactions? reactionsOf(int serverId);
+}
+
+/// The server's side of reactions beside a message's own: its counts and the
+/// user's choice come with the message and the update log, and a choice or a
+/// read goes out with [AccountMessages.actions].
+///
+/// A call throws [ReactionsUnreachable] when the server cannot be reached;
+/// anything else thrown is the server's refusal.
+abstract interface class AccountReactions {
+  /// Who reacted to a message.
+  ReactorsSource get reactors;
+
+  /// Where a chat's unread reactions are.
+  UnreadReactionsSource get unread;
+
+  /// What the user may do with reactions in [chat] now; null for a server
+  /// whose rights of a chat ([AccountChats.capabilitiesOf]) say it already,
+  /// and for a chat of another source.
+  Future<ReactionCapabilities>? rightsIn(ChatId chat);
 }
 
 /// The device's push registration with the server. Declared, not wired: no

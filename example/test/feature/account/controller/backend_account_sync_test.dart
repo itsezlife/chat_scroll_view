@@ -15,6 +15,7 @@ import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_messages_supabase.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/account_reactions_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/sync_source_supabase.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -59,6 +60,7 @@ void main() {
         session: const AccountSession$Fake(),
         commands: AccountCommands$Supabase(server.client),
       ),
+      reactions: AccountReactions$Supabase(server.client),
       describe: BundledPacks.describe,
     );
     // A phone's policy that pauses at once in the background.

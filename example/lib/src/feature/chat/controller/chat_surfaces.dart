@@ -15,6 +15,7 @@ import 'package:chat_scroll_view_example/src/feature/message/model/message_body_
 import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart'
     show DeliveryGlyph;
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_offer.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_reactions.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/lost_source.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatMediaViewerContext;
 import 'package:chrome_foundation/chrome_foundation.dart' show PackSheetStrings;
@@ -54,13 +55,15 @@ abstract interface class ChatSurfaces {
   /// Shows the menu [offer] offers of a message over [context]; completes
   /// with what the user chose, null when it closed without a choice. [row]
   /// closes it when the message leaves or moves; a lone pack of the offer is
-  /// titled from [packs].
+  /// titled from [packs], and [reactions] draws the reaction strip and who
+  /// reacted.
   Future<ChatMessageMenuResult?> openMessageMenu(
     BuildContext context,
     MessageMenuOffer offer, {
     required ChatSelectionPolicy selectionPolicy,
     required ChatRowPresence row,
     PackSource? packs,
+    MessageMenuReactions? reactions,
   });
 
   /// Asks for the address of a link in the field at [field], starting with

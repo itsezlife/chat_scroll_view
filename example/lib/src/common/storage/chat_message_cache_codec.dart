@@ -8,8 +8,9 @@ import 'package:content_model/content_model.dart'
 /// A chat message ([ChatMessage$User], [ChatMessage$System]) to the row the
 /// device's message cache keeps, and back.
 ///
-/// The row's own fields carry the id, the sender and the two times; the
-/// rest of the message is the row's body.
+/// The row's own fields carry the id, the sender, the two times and the
+/// server's reactions (which change without the message changing); the rest
+/// of the message is the row's body.
 ///
 /// ## Body format
 ///
@@ -90,6 +91,10 @@ final class _Encoder extends Converter<IChatMessage, CachedMessage> {
     sender: input.sender,
     createdAt: input.createdAt,
     updatedAt: input.updatedAt,
+    reactions: switch (input) {
+      ChatMessage$User(:final reactions) => reactions,
+      _ => null,
+    },
     body: jsonEncode(switch (input) {
       ChatMessage$User(
         :final content,
@@ -203,6 +208,7 @@ final class _Decoder extends Converter<CachedMessage, IChatMessage> {
         media: version == ChatMessageCacheCodec._v1
             ? const []
             : _media(body[_Key.media]),
+        reactions: input.reactions,
       ),
       _Kind.system => ChatMessage$System(
         id: input.id,

@@ -1,3 +1,5 @@
+import 'dart:ui' show Rect;
+
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:panel_shell/src/controller/panel_search_state.dart';
@@ -66,12 +68,14 @@ abstract interface class PanelPageHost {
 
   /// Reports that the user picked [key], content of [kind], to be filed under
   /// the recents of [recentsKind] ([kind] when omitted); the shell publishes
-  /// [ContentPicked] with [source].
+  /// [ContentPicked] with [source]. [bounds] is where the picked cell is on the
+  /// screen.
   void pick(
     ContentKey key, {
     required SemanticKind kind,
     SemanticKind? recentsKind,
     PickSource source = PickSource.collection,
+    Rect? bounds,
   });
 
   /// Reports that the user asked to clear the recents of [kind]; the shell

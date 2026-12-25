@@ -28,7 +28,7 @@ import 'package:mpx_core/mpx_core.dart' show MediaKey, RecipeAssetId;
 /// say ([AccountMessages.numbering]).
 final class AppOutbox {
   /// An outbox making its jobs through [transfers], sending as [session]'s
-  /// user through [messages]; the outgoing items' pictures are [media]'s (a
+  /// user through [messages], who reacted being [reactions]' word; the outgoing items' pictures are [media]'s (a
   /// registry of its own unless given: the app passes the one its media
   /// fetcher routes through). A fresh row appears as [appearance] says, the
   /// running platform's preset unless given.
@@ -46,6 +46,7 @@ final class AppOutbox {
     required OutboxTransfers transfers,
     required AccountSession session,
     required AccountMessages messages,
+    required AccountReactions reactions,
     required DescribeContent describe,
     OutgoingMedia? media,
     OutgoingAppearancePolicy? appearance,
@@ -54,6 +55,7 @@ final class AppOutbox {
     void Function(Set<MediaKey> keys)? onMediaLetGo,
   }) : _session = session,
        _messages = messages,
+       _reactions = reactions,
        _transfers = transfers,
        _onMediaLetGo = onMediaLetGo,
        unsent = UnsentMessages(describe: describe),
@@ -100,7 +102,9 @@ final class AppOutbox {
     )..registerSender(_KeptPreviewsEditSender(messages.edits, _attachments));
     actions = outbox.actions(
       onSettled: (settlement) {
-        _bindingOf(settlement.pending.chatId)?.onActionSettled(settlement);
+        _$chats[ChatId.ofOutbox(settlement.pending.chatId)]?.onActionSettled(
+          settlement,
+        );
         for (final listener in [..._$settledListeners]) {
           listener(settlement);
         }
@@ -169,7 +173,8 @@ final class AppOutbox {
   /// be reached; a refusal takes the message back.
   late final ChatEdits<MessageEdit> edits;
 
-  /// The user's deletes and read marks until the server confirms them:
+  /// The user's deletes, read marks and reactions until the server confirms
+  /// them:
   /// each applies at once, outlives the app and goes again when the server
   /// can be reached; a refusal is dropped silently.
   late final ChatActions actions;
@@ -186,6 +191,7 @@ final class AppOutbox {
 
   /// The account's server, as the outbox sends to it.
   final AccountMessages _messages;
+  final AccountReactions _reactions;
   final AccountSession _session;
 
   /// The clock the outgoing rows are dated by; see [AppOutbox.new].
@@ -221,6 +227,7 @@ final class AppOutbox {
       chatId: chatId,
       makeBinding: (source, delivery) => _bind(chatId, source, delivery),
       messages: _messages,
+      reactors: _reactions.reactors,
       session: _session,
       actions: actions,
       attachments: _attachments,

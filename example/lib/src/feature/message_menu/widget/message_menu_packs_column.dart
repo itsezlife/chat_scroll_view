@@ -5,8 +5,8 @@ import 'package:flutter/widgets.dart';
 /// The default menu column with the contains-emoji entry under the action
 /// card, 8 px apart.
 ///
-/// As wide as the column: the entry wraps its text to the card's width and
-/// does not widen the menu.
+/// As wide as the card: the entry wraps its text to it and does not widen the
+/// menu.
 class MessageMenuPacksColumn extends StatelessWidget {
   /// The column of [slots] with [button] under it.
   const MessageMenuPacksColumn({
@@ -22,24 +22,9 @@ class MessageMenuPacksColumn extends StatelessWidget {
   final Widget button;
 
   @override
-  Widget build(BuildContext context) => IntrinsicWidth(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ChatMessageMenuColumn(slots: slots),
-        const SizedBox(height: 8),
-        MessageMenuNoIntrinsicWidth(
-          child: Padding(
-            padding: const EdgeInsets.only(
-              left: ChatMessageMenuReactions.startOverhang,
-              right: ChatMessageMenuReactions.endOverhang,
-            ),
-            child: button,
-          ),
-        ),
-      ],
-    ),
+  Widget build(BuildContext context) => ChatMessageMenuColumn(
+    slots: slots,
+    below: MessageMenuNoIntrinsicWidth(child: button),
   );
 }
 

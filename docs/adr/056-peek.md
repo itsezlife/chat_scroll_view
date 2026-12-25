@@ -91,7 +91,7 @@ scrim's phases). It owns: the root-overlay entry under the opener's chrome
 scopes (`ChromeOverlayScopes`, moved here from `panel_pages`) and a
 `ChromeTextRoot`; the keyboard closed on open and never restored (think
 §10.2) unless the policy says the peek stands over a keyboard-replacing
-panel; back (a `PopEntry` on the opener's page and the root back
+panel; back (a `ChromeBackClaim` on the opener's page and the root back
 dispatcher, a page of the menu first) unless the scrim preset takes it; one
 `AnimationController` for the open and close, one for the expand, one for a
 pull's settle. It mounts no feedback host: a chosen row closes the peek

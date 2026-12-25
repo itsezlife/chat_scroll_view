@@ -44,6 +44,10 @@ enum ChatServerScript {
   /// reads the message again).
   rejectDelete,
 
+  /// The next choice of reactions is refused: the message goes back to the
+  /// server's reactions, and the chat says why.
+  rejectReaction,
+
   /// The next send waits [ChatServer$Fake.answerHold] before the server
   /// handles it and answers: a publish after a long upload stays out that
   /// long, so the app can be sent to the background (or the network cut)

@@ -7,6 +7,16 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- `cached_messages.reactions` (nullable bytes, the table's last column):
+  `CachedMessage.reactions` stored through `MessageReactionsCodec` and read
+  back; bytes that do not decode read as none, with an
+  `AccountCacheOp.reactionsUnreadable` event. `DriftSyncStore.apply` writes
+  the reactions an application carries in the same transaction, through
+  `DriftMessageCache.putReactions`: only messages held change, and neither
+  their change time nor the complete spans move. A host whose database
+  already has the table adds the column in its next version's step, inside
+  `AccountCacheMigration.step`; a failed step drops the group.
+
 - `chat_summaries.contact` and `.bot` (each `NOT NULL DEFAULT FALSE`, at
   the table's end) and the `chat_filters` table (one row per filter, its
   chat sets as JSON arrays; the generated table class is

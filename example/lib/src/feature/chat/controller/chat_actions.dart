@@ -16,6 +16,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/model/chat_messages_co
 import 'package:chat_scroll_view_example/src/feature/composer/model/chat_outgoing_message.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_media_saves.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
+import 'package:chat_scroll_view_example/src/feature/message/controller/message_reaction_choice.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_editability.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_delivery.dart';
@@ -30,6 +31,9 @@ import 'package:content_model/content_model.dart'
         MediaItem,
         MediaItemId,
         PastedMedia,
+        PickSource,
+        Reaction,
+        ReactionTrigger,
         RichClipboard,
         RichText;
 import 'package:flutter/foundation.dart' show VoidCallback;
@@ -51,7 +55,8 @@ import 'package:mpx_transfer/mpx_transfer.dart' show PublishSource;
 /// | begin an edit | the message goes into the composer; quiet when it may not be edited |
 /// | copy | done, with what was copied; denied while protection refuses it |
 /// | save, share, show in folder | quiet (the save and the share sheet tell their own), or denied |
-/// | forward, reply, pin, react | not built; a protected message's forward is denied |
+/// | react | the reaction set or taken off, by the chat's rules |
+/// | forward, reply, pin | not built; a protected message's forward is denied |
 /// | open a link preview | its page opens; its button's action is not built |
 ///
 /// The rights are read as a command runs, not as its row was shown: a menu or
@@ -66,6 +71,7 @@ interface class ChatActions {
   ///
   /// [rights] and [protection] say what the user may do; [saves] and [files]
   /// take its media to the device; [selection] and [scroll] are its list's.
+  /// [reactions] is how a reaction is chosen.
   /// [library] are the commands on the user's packs and lists as this chat
   /// runs them; [describe] tells a sticker from text. [isSelf] says which
   /// messages are the user's own, and [editPolicy] which may be edited.
@@ -80,6 +86,7 @@ interface class ChatActions {
     required ChatSelectionController selection,
     required ChatScrollController scroll,
     required RichClipboard clipboard,
+    required MessageReactionChoice reactions,
     required this.library,
     required DescribeContent describe,
     required bool Function(IChatMessage message) isSelf,
@@ -93,6 +100,7 @@ interface class ChatActions {
        _selection = selection,
        _scroll = scroll,
        _clipboard = clipboard,
+       _reactions = reactions,
        _describe = describe,
        _isSelf = isSelf,
        _editPolicy = editPolicy;
@@ -106,6 +114,7 @@ interface class ChatActions {
   final ChatSelectionController _selection;
   final ChatScrollController _scroll;
   final RichClipboard _clipboard;
+  final MessageReactionChoice _reactions;
   final DescribeContent _describe;
   final bool Function(IChatMessage message) _isSelf;
   final MessageEditPolicy _editPolicy;
@@ -500,6 +509,30 @@ interface class ChatActions {
     _ => null,
   };
 
+  // --- React -----------------------------------------------------------------
+
+  /// The user chose [reaction] for the message [messageId] through [trigger]:
+  /// it is set or taken off, as the chat's rules say. [origin] is where its
+  /// picture was on the screen, [source] how it was found.
+  ChatActionOutcome react(
+    int messageId,
+    Reaction reaction, {
+    ReactionTrigger trigger = ReactionTrigger.pick,
+    Rect? origin,
+    PickSource source = PickSource.collection,
+  }) {
+    if (_closed) return _quiet;
+    // A denial is told by the reactions themselves.
+    _reactions.choose(
+      messageId,
+      reaction,
+      trigger,
+      origin: origin,
+      source: source,
+    );
+    return _quiet;
+  }
+
   // --- Not built -------------------------------------------------------------
 
   /// Forwards the messages [ids].
@@ -518,10 +551,6 @@ interface class ChatActions {
 
   /// Pins the message [messageId].
   ChatActionOutcome pin(int messageId) => _notBuilt(NotBuilt.pin);
-
-  /// Reacts to the message [messageId] with [reaction].
-  ChatActionOutcome react(int messageId, String reaction) =>
-      _notBuilt(NotBuilt.react);
 
   /// Deletes [item], shown by the media viewer, of the message [messageId].
   ChatActionOutcome deleteViewed(int messageId, MediaItem item) =>

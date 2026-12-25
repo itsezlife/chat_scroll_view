@@ -34,7 +34,7 @@ import 'package:content_model/content_model.dart'
 /// | contact | `add_contact(p_user_id)`, `remove_contact(p_user_id)`, by the direct chat's other user |
 /// | draft | `save_draft(p_chat_id, { text })` (null clears it), without its formatting: the backend's drafts are plain text |
 ///
-/// A refusal carries the backend's slug. A message's delete and a read mark go
+/// A refusal carries the backend's slug. A message's delete, a read mark and reactions go
 /// with the chat's messages (`AccountMessages$Supabase`), not here.
 final class AccountCommands$Supabase implements AccountCommands {
   /// The commands [_client] sends.
@@ -132,11 +132,6 @@ final class AccountCommands$Supabase implements AccountCommands {
         ),
         null => _unknownChat,
       };
-
-  // The backend counts no reactions.
-  @override
-  Future<AccountCommandOutcome> reactionsSeen(ChatId chatId) async =>
-      const AccountCommandOutcome.done();
 
   static const AccountCommandOutcome _unknownChat =
       AccountCommandOutcome.refused(AccountCommandOutcome.unknownChat);

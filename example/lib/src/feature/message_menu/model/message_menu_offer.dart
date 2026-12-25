@@ -1,8 +1,13 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
 import 'package:chat_ui/chat_ui.dart'
-    show MessageMenuContent, MessageMenuEntry, MessageMenuPolicy;
-import 'package:content_model/content_model.dart' show MediaItem, PackId;
+    show
+        MessageMenuContent,
+        MessageMenuEntry,
+        MessageMenuPolicy,
+        MessageReactors;
+import 'package:content_model/content_model.dart'
+    show MediaItem, PackId, Reaction, ReactionStrip;
 import 'package:flutter/foundation.dart';
 import 'package:message_media/message_media.dart' show MediaItemAction;
 
@@ -16,7 +21,9 @@ final class MessageMenuOffer {
     required this.request,
     required this.policy,
     required this.entries,
-    required this.reactions,
+    required this.strip,
+    this.chosen = const {},
+    this.reactors,
     this.targets = const [],
     this.content,
     this.emojiPacks = const [],
@@ -35,8 +42,15 @@ final class MessageMenuOffer {
   /// The entries, in order.
   final List<MessageMenuEntry> entries;
 
-  /// The glyphs of the reaction row; none for no row.
-  final List<String> reactions;
+  /// What the reaction strip offers; no reactions for no strip.
+  final ReactionStrip strip;
+
+  /// The user's own reactions of the message, marked in the strip and the
+  /// picker.
+  final Set<Reaction> chosen;
+
+  /// Who reacted, a row and its page in the menu; null for no row.
+  final MessageReactors? reactors;
 
   /// The messages Copy, Forward and Delete act on: the selected ones over a
   /// selection, else the pressed one.

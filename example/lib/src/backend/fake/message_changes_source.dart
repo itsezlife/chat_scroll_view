@@ -34,14 +34,20 @@ final class MessageChangesSource$Fake implements MessageChangesSource {
   // The message as it is now, or its delete.
   Future<MessageChange> _changeOf(ChatId chatId, int id) async {
     if (_server.messageAt(chatId, id) case final sent?) {
-      return MessageChange.upsert(_codec.encode(_rows.rowOf(sent)));
+      return MessageChange.upsert(
+        _codec.encode(
+          _rows.rowOf(sent, reactions: _server.reactionsOf(chatId, id)),
+        ),
+      );
     }
     final seed = await _seeds.of(chatId);
     return switch (await seed.read(id, id)) {
       [final shipped] => switch (_server
           .historyChanges(chatId)
           .apply(shipped)) {
-        final kept? => MessageChange.upsert(_codec.encode(kept)),
+        final kept? => MessageChange.upsert(
+          _codec.encode(kept).withReactions(_server.reactionsOf(chatId, id)),
+        ),
         null => MessageChange.delete(id),
       },
       _ => MessageChange.delete(id),

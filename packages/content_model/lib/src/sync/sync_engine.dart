@@ -5,6 +5,7 @@ import 'package:content_model/src/data/message_cache.dart';
 import 'package:content_model/src/data/message_catch_up.dart';
 import 'package:content_model/src/diagnostics/chat_diagnostics.dart';
 import 'package:content_model/src/diagnostics/chat_event.dart';
+import 'package:content_model/src/reactions/message_reactions.dart';
 import 'package:content_model/src/sync/chat_filter.dart';
 import 'package:content_model/src/sync/chat_list_patch.dart';
 import 'package:content_model/src/sync/chat_summary.dart';
@@ -572,6 +573,7 @@ final class SyncEngine
     final patch = ChatListPatch(_$chats);
     final puts = <CachedChatId, Map<int, CachedMessage>>{};
     final deletes = <CachedChatId, Set<int>>{};
+    final reactions = <CachedChatId, Map<int, MessageReactions?>>{};
     final removed = <CachedChatId>{};
     final tooLong = <CachedChatId>{};
     ChatFilters? filters;
@@ -582,14 +584,30 @@ final class SyncEngine
             SyncUpdate$EditMessage(:final chat, :final message):
           removed.remove(chat);
           deletes[chat]?.remove(message.id);
+          reactions[chat]?.remove(message.id);
           puts.putIfAbsent(chat, () => {})[message.id] = message;
         case SyncUpdate$DeleteMessages(:final chat, :final ids):
           removed.remove(chat);
           if (puts[chat] case final rows?) ids.forEach(rows.remove);
+          if (reactions[chat] case final rows?) ids.forEach(rows.remove);
           deletes.putIfAbsent(chat, () => {}).addAll(ids);
+        case SyncUpdate$MessageReactions(
+          :final chat,
+          :final message,
+          reactions: final next,
+        ):
+          // A row of this write takes them; one gone in this write does not
+          // come back for them; any other is the store's to change.
+          if (puts[chat]?[message] case final row?) {
+            puts[chat]![message] = row.withReactions(next);
+          } else if (!removed.contains(chat) &&
+              !(deletes[chat]?.contains(message) ?? false)) {
+            reactions.putIfAbsent(chat, () => {})[message] = next;
+          }
         case SyncUpdate$ChatRemoved(:final chat):
           puts.remove(chat);
           deletes.remove(chat);
+          reactions.remove(chat);
           removed.add(chat);
         case SyncUpdate$ChatSummary(:final summary):
           removed.remove(summary.chat);
@@ -615,6 +633,7 @@ final class SyncEngine
             key: value.values.toList(),
         },
         deletes: deletes,
+        reactions: reactions,
         chats: upserted,
         removedChats: removed,
         filters: filters,
@@ -748,6 +767,8 @@ final class SyncEngine
           of(chat).upsert(message.id);
         case SyncUpdate$DeleteMessages(:final chat, :final ids):
           ids.forEach(of(chat).delete);
+        case SyncUpdate$MessageReactions(:final chat, :final message):
+          of(chat).react(message);
         case SyncUpdate$ReadInbox(
           :final chat,
           :final maxId,
@@ -949,6 +970,7 @@ final class SyncEngine
 final class _ChatChanges {
   final Set<int> _upserted = {};
   final Set<int> _deleted = {};
+  final Set<int> _reacted = {};
   int? _newestId;
   int? readInboxMaxId;
   int? stillUnread;
@@ -958,12 +980,19 @@ final class _ChatChanges {
 
   void upsert(int id) {
     _deleted.remove(id);
+    _reacted.remove(id);
     _upserted.add(id);
   }
 
   void delete(int id) {
     _upserted.remove(id);
+    _reacted.remove(id);
     _deleted.add(id);
+  }
+
+  void react(int id) {
+    if (_upserted.contains(id) || _deleted.contains(id)) return;
+    _reacted.add(id);
   }
 
   void arrived(int id) {
@@ -975,6 +1004,7 @@ final class _ChatChanges {
     chat,
     upserted: _upserted,
     deleted: _deleted,
+    reacted: _reacted,
     newestId: _newestId,
     readInboxMaxId: readInboxMaxId,
     stillUnread: stillUnread,

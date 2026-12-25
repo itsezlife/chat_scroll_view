@@ -6,6 +6,22 @@ is pre-1.0.
 
 ## [Unreleased]
 
+### Added (the search field's measures)
+
+- `PanelSearchFieldMetrics`: the field's row, pill, icons and text, given
+  through `PanelSearchFieldScope.metrics` or
+  `StandalonePanelPage.fieldScope`. **Breaking:** the constants of
+  `PanelSearchField` it replaces are gone. Its controls show the chrome's
+  press, and its text starts from the chrome typography.
+
+### Added (where a pick was)
+
+- **Breaking for hosts of their own:** `PanelPageHost.pick` takes `bounds`, and
+  `ContentPicked.bounds` tells where the picked cell was on the screen, for a
+  host that moves the content from there.
+- `StandalonePanelPage`: the host, events and search of one page shown on a
+  surface of its own, with no shell around it.
+
 ### Changed (morph glyphs)
 
 - **Breaking:** `PanelSearchStateIcon` and `PanelSearchIconState` are gone.

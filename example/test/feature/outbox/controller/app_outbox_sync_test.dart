@@ -10,21 +10,25 @@ library;
 
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_reactions.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/away_posts.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
+import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/controller/chat_unread_reactions_host.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
+import 'package:chat_ui/chat_ui.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mpx_transfer/mpx_transfer.dart';
 
 import '../../../support/test_outbox.dart';
 
@@ -36,6 +40,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late ChatServer$Fake server;
+  late FakeOutboxTransfers transfers;
   late AppOutbox demo;
   late SyncSource$Fake log;
   late AccountSync sync;
@@ -43,11 +48,7 @@ void main() {
 
   setUp(() async {
     server = ChatServer$Fake(peerDelay: Duration.zero);
-    demo = TestOutbox.over(
-      FakeOutboxTransfers(),
-      server: server,
-      latency: AccountMessages$Fake.defaultLatency,
-    );
+    demo = TestOutbox.over(transfers = FakeOutboxTransfers(), server: server);
     log = await SyncSource$Fake.load(
       server: server,
       chats: [
@@ -179,6 +180,93 @@ void main() {
     expect(source.newestKnownId, _history + 1);
     expect(summaryOf(_chat).unreadCount, 2);
     expect(summaryOf(_other).unreadCount, 1);
+  });
+
+  test('unread reactions over a catch-up: what the feed missed is counted, and '
+      'a read of this device is taken off once', () async {
+    const heart = [Reaction.emoji('❤️')];
+    void react(int message, [List<Reaction> reactions = heart]) =>
+        log.peerReacts(
+          _chat,
+          message,
+          peer: const UserId(900001),
+          reactions: reactions,
+          toUser: true,
+        );
+    // The action log's calls that wait go out, and are answered.
+    Future<void> send() async {
+      for (final job in transfers.jobs.toList()) {
+        transfers.setState(job.id, const PublishJobState.publishing());
+      }
+      await _settle();
+    }
+
+    final bound = await openChat();
+    [5, 6, 7].forEach(react);
+    await _settle();
+
+    final counted = sync.unreadReactionsOf(_chat);
+    final reading = ValueNotifier(true);
+    final flight = ReactionFlight(set: const AppReactionSet());
+    final host = ChatUnreadReactionsHost(
+      chatId: _chat,
+      actions: demo.actions,
+      follow: (told) => sync.followReactionsOf(_chat, told),
+      clipOf: () => null,
+      moving: () => false,
+      scrollTo: (_) async {},
+      scrollBy: (_) async {},
+    );
+    final controller = UnreadReactionsController(
+      chat: _chat,
+      kind: ChatKind.direct,
+      server: counted,
+      reading: reading,
+      source: UnreadReactionsSource$Fake(server),
+      host: host,
+      flight: flight,
+    );
+    bound.unreadReactions = controller;
+    int count() => controller.state.data.count;
+    expect(count(), 3);
+
+    // Read here; the call is held.
+    host.read({6});
+    controller.restored();
+    expect(count(), 2);
+
+    // Away: a new one, one taken back, one read on another device, and the
+    // server took this device's read.
+    log.feedLost();
+    react(8);
+    react(9);
+    react(5, const []);
+    server.seeReactions(_chat, {7});
+    await send();
+    expect(count(), 2, reason: 'the feed was lost');
+
+    log.feedBack();
+    await _settle();
+    expect(counted.value, 2);
+    expect(count(), 2, reason: 'messages 8 and 9');
+
+    // Another message's reaction goes while a read is out.
+    host.read({8});
+    controller.restored();
+    expect(count(), 1);
+    react(9, const []);
+    await _settle();
+    expect(count(), 0);
+    await send();
+    expect(counted.value, 0);
+    react(9);
+    await _settle();
+    expect(count(), 1);
+
+    controller.dispose();
+    flight.dispose();
+    reading.dispose();
+    counted.dispose();
   });
 }
 

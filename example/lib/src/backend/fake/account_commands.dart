@@ -14,7 +14,7 @@ import 'package:content_model/content_model.dart'
     show ChatKind, ChatSummary, RichText;
 
 /// The account's commands on the in-process server: its update log takes
-/// each one, and nothing but a draft and the reactions seen gets through while [cut] says the server
+/// each one, and nothing but a draft gets through while [cut] says the server
 /// cannot be reached.
 ///
 /// Read marks are the server's own ([chatState] does not take them): the
@@ -110,13 +110,6 @@ final class AccountCommands$Fake implements AccountCommands {
   @override
   Future<AccountCommandOutcome> draft(ChatId chatId, RichText? text) async {
     log.putDraft(chatId, text);
-    return const AccountCommandOutcome.done();
-  }
-
-  /// At once and while [cut] too, as a [draft].
-  @override
-  Future<AccountCommandOutcome> reactionsSeen(ChatId chatId) async {
-    log.readReactions(chatId);
     return const AccountCommandOutcome.done();
   }
 

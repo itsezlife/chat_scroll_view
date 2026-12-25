@@ -3,6 +3,7 @@ import 'package:chat_capabilities/src/chat_capabilities.dart';
 import 'package:chat_capabilities/src/group/chat_limits.dart';
 import 'package:chat_capabilities/src/group/chat_protection.dart';
 import 'package:chat_capabilities/src/group/editing_capabilities.dart';
+import 'package:chat_capabilities/src/group/reaction_capabilities.dart';
 import 'package:chat_capabilities/src/group/sending_capabilities.dart';
 import 'package:chat_capabilities/src/group/slow_mode.dart';
 import 'package:chat_capabilities/src/group/write_access.dart';
@@ -45,6 +46,7 @@ final class FakeChatCapabilitiesSource extends ChangeNotifier
     ChatProtection? protection,
     ChatLimits? limits,
     EditingCapabilities? editing,
+    ReactionCapabilities? reactions,
     Map<String, Capability>? custom,
   }) => set(
     _value.copyWith(
@@ -54,6 +56,7 @@ final class FakeChatCapabilitiesSource extends ChangeNotifier
       protection: protection,
       limits: limits,
       editing: editing,
+      reactions: reactions,
       custom: custom,
     ),
   );

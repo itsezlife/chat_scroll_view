@@ -91,7 +91,7 @@ final class SyncChatSeed {
 /// | the user marked a chat unread or took the mark off ([setMarkedUnread]) | `chatSummary` |
 /// | the user archived a chat or brought it back ([setArchived]) | `chatSummary` |
 /// | the user deleted a chat or left it ([deleteChat]) | `chatRemoved` |
-/// | a peer reacted to the user's message ([addUnreadReaction]), the user saw the reactions ([readReactions]) | `chatSummary` |
+/// | a message's reactions changed: the user's own, a peer's ([peerReacts]), or seen by the user ([readReactions]) | `messageReactions`, the whole picture; then `chatSummary` when the count of messages with an unread one changed |
 /// | the user added or removed a contact ([setContact]) | `chatSummary` |
 /// | the user's chat filters changed ([saveFilter], [deleteFilter], [reorderFilters], [pinInFilter], [reorderFilterPinned]) | `filters`, the whole list |
 ///
@@ -168,8 +168,13 @@ final class SyncSource$Fake implements SyncSource {
     _$subscription = server.changes.listen(_onChange);
     _$feedUp = _feedUpNow();
     reachable?.addListener(_followFeed);
+    server.anonymousReactions.addAll([
+      for (final chat in chats)
+        if (chat.kind == ChatKind.channel) chat.id,
+    ]);
     for (final chat in _chats.keys) {
       _$tops[chat] = _summaryOf(chat).topMessage?.id;
+      _$reactions[chat] = unreadReactionsOf(chat);
     }
   }
 
@@ -381,6 +386,8 @@ final class SyncSource$Fake implements SyncSource {
   /// themselves): the chat is out of the list until one newer comes.
   final Map<ChatId, int> _$cleared;
   final Map<ChatId, ChatDraft> _$drafts;
+
+  /// The unread reactions of each chat as the last summary told them.
   final Map<ChatId, int> _$reactions = {};
   ChatFilters _$filters;
   final Set<ChatId> _$contacts;
@@ -640,25 +647,48 @@ final class SyncSource$Fake implements SyncSource {
     }
   }
 
-  /// How many reactions to the user's messages in [chatId] the user has not
-  /// seen.
-  int unreadReactionsOf(ChatId chatId) => _$reactions[chatId] ?? 0;
+  /// How many of the user's messages in [chatId] have a reaction the user has
+  /// not seen.
+  int unreadReactionsOf(ChatId chatId) => _server.unreadReactionsIn(chatId);
 
-  /// A peer reacted to the user's message in [chatId]: one more unread
-  /// reaction, the chat's summary again. The demo's stand-in for a backend
-  /// that counts reactions; kept for the run only.
-  void addUnreadReaction(ChatId chatId) {
+  /// [peer]'s reactions on the message [id] of [chatId] are now
+  /// [reactions], the whole set (empty takes them off); a new one on the
+  /// user's own message ([toUser]) is unread. The message's reactions, and
+  /// the chat's summary when its count of unread ones changed.
+  void peerReacts(
+    ChatId chatId,
+    int id, {
+    required UserId peer,
+    required List<Reaction> reactions,
+    bool toUser = false,
+  }) {
     if (_$disposed || !_chats.containsKey(chatId) || isGone(chatId)) return;
-    _$reactions[chatId] = unreadReactionsOf(chatId) + 1;
-    _append(SyncUpdate.chatSummary(_summaryOf(chatId)));
+    if (!_server.isOpen(chatId)) {
+      _server.open(chatId, nextId: _shippedOf(chatId));
+    }
+    _server.react(chatId, id, user: peer, reactions: reactions, unread: toUser);
   }
 
-  /// The user saw [chatId]'s reactions (they opened it): none unread, the
-  /// chat's summary again; nothing when none were.
+  /// The reactions on the message [id] of [chatId] now; null for none.
+  MessageReactions? reactionsOn(ChatId chatId, int id) =>
+      _server.reactionsOf(chatId, id);
+
+  /// The user saw every reaction in [chatId]; nothing when none was unread.
   void readReactions(ChatId chatId) {
-    if (_$disposed || _$reactions.remove(chatId) == null) return;
-    if (!_chats.containsKey(chatId) || isGone(chatId)) return;
-    _append(SyncUpdate.chatSummary(_summaryOf(chatId)));
+    if (_$disposed) return;
+    _server.seeReactions(chatId);
+  }
+
+  // The message's reactions as the server tells them now, and the chat's
+  // summary when its count of unread reactions changed with them.
+  void _reacted(ChatId chatId, int id, MessageReactions? reactions) {
+    _append(SyncUpdate.messageReactions(chatId, id, reactions));
+    final unread = unreadReactionsOf(chatId);
+    if ((_$reactions[chatId] ?? 0) == unread) return;
+    _$reactions[chatId] = unread;
+    if (_chats.containsKey(chatId)) {
+      _append(SyncUpdate.chatSummary(_summaryOf(chatId)));
+    }
   }
 
   int? _newestIdOf(ChatId chatId) => switch (_server.history(chatId)) {
@@ -680,6 +710,10 @@ final class SyncSource$Fake implements SyncSource {
     }) {
       return;
     }
+    if (change case ChatServerChange$Reacted(:final id, :final reactions)) {
+      _reacted(change.chatId, id, reactions);
+      return;
+    }
     final chat = change.chatId;
     final update = switch (change) {
       ChatServerChange$Stored(:final chatId, :final message) => _newMessage(
@@ -688,7 +722,7 @@ final class SyncSource$Fake implements SyncSource {
       ),
       ChatServerChange$Edited(:final message) => SyncUpdate.editMessage(
         chat,
-        _rowOf(message),
+        _rowOf(change.chatId, message),
         preview: _previewOf(message),
       ),
       ChatServerChange$Deleted(:final chatId, :final ids) => _deleted(
@@ -703,6 +737,8 @@ final class SyncSource$Fake implements SyncSource {
         chatId,
         upTo,
       ),
+      // Told by [_reacted] above.
+      ChatServerChange$Reacted() => null,
     };
     if (update != null) _append(update);
   }
@@ -715,7 +751,7 @@ final class SyncSource$Fake implements SyncSource {
     if (outgoing) _$drafts.remove(chatId);
     return SyncUpdate.newMessage(
       chatId,
-      _rowOf(message),
+      _rowOf(chatId, message),
       preview: _previewOf(message),
       outgoing: outgoing,
       clientMessageId: outgoing ? message.clientMessageId : null,
@@ -950,13 +986,15 @@ final class SyncSource$Fake implements SyncSource {
     );
   }
 
-  static CachedMessage _rowOf(ChatServerMessage message) => CachedMessage(
-    id: message.id,
-    sender: message.sender,
-    createdAt: message.sentAt,
-    updatedAt: message.editedAt ?? message.sentAt,
-    body: jsonEncode(const ChatServerMessageCodec().encode(message)),
-  );
+  CachedMessage _rowOf(ChatId chatId, ChatServerMessage message) =>
+      CachedMessage(
+        id: message.id,
+        sender: message.sender,
+        createdAt: message.sentAt,
+        updatedAt: message.editedAt ?? message.sentAt,
+        body: jsonEncode(const ChatServerMessageCodec().encode(message)),
+        reactions: _server.reactionsOf(chatId, message.id),
+      );
 
   MessagePreview _previewOf(ChatServerMessage message) =>
       ChatMessagePreview.ofStored(

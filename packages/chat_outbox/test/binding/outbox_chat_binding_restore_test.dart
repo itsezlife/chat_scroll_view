@@ -302,6 +302,34 @@ void main() {
       ]);
     });
 
+    test('reactions the server changed are told by server id, their rows '
+        'there; a row the host changes keeps its message', () async {
+      await host.open();
+      host
+        ..store(95, 'x')
+        ..append(95, 'x');
+      await pumpEventQueue();
+      final heard = <(int, int?)>[];
+      host.binding.addReactedListener((messages) {
+        for (final id in messages) {
+          heard.add((id, host.binding.rowOfServer(id)));
+        }
+      });
+      host.server.append([
+        for (final id in [95, 3])
+          SyncUpdate.messageReactions(const CachedChatId('c1'), id, null),
+      ]);
+      await pumpEventQueue();
+      expect(heard, unorderedEquals([(95, 3), (3, null)]));
+
+      host.binding.replaceRow(NoteRow(3, 'reacted'), reason: 'reactions');
+      expect(host.rows, {3: 'reacted'});
+      expect(host.binding.rowOfServer(95), 3);
+
+      host.binding.replaceRow(NoteRow(50, 'nowhere'), reason: 'reactions');
+      expect(host.rows, {3: 'reacted'});
+    });
+
     test('a read further elsewhere is told; this device\'s own mark is not, '
         'after a restart too', () async {
       host.server.putChat(

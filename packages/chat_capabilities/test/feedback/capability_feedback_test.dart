@@ -232,6 +232,7 @@ void main() {
         'selection',
         'outbox',
         'viewer',
+        'reactions',
       ]);
     });
 

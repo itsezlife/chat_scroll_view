@@ -60,6 +60,7 @@ ChromeStrings stringsWith({
     chatList: ChromeStringsPresets.english.chatList,
     presence: ChromeStringsPresets.english.presence,
     notification: ChromeStringsPresets.english.notification,
+    reaction: ChromeStringsPresets.english.reaction,
     semantics: SemanticsStrings(
       panelOpened: base.semantics.panelOpened,
       panelClosed: base.semantics.panelClosed,
@@ -70,6 +71,7 @@ ChromeStrings stringsWith({
       variantsAction: base.semantics.variantsAction,
       categoryStripLabel: base.semantics.categoryStripLabel,
       stickerPackStripLabel: base.semantics.stickerPackStripLabel,
+      reactionChip: base.semantics.reactionChip,
     ),
   );
 }

@@ -82,6 +82,37 @@ package is pre-1.0.
 - `AttachStrings.libraryEdited` (required): what a screen reader adds to an
   edited photo.
 
+### Fixed (a box over a raised keyboard)
+
+- `ChromeBoxLayer` makes room for the keyboard once: its boxes read no keyboard inset. A box with a `ChromeSheetRoot` (the pack box) rose twice as high.
+
+### Fixed (back over a page that steps back by itself)
+
+- `ChromeBackClaim`: the back a chrome menu or a peek takes from the page under it. A page whose own `PopScope` acts asks `ChromeBackClaim.isHeldOn` first; it acted on the same press, and left with the menu still open. A menu or a peek gives the back up as it starts to close.
+
+### Added (reaction chips)
+
+- `ReactionChipTokens`: the colours of the chips under a message, a group of
+  the theme (`ChromeThemeScope.reactionChipOf`). A family for phones and one
+  for desktops, each by whose message it is and whether the chips are outside
+  its bubble; plain and chosen. On a dark palette a chosen chip in the
+  user's own bubble is white, its text in the accent.
+- `SemanticsStrings.reactionChip` (required): a chip's label, from the emoji
+  (null for a custom one), the count and whether it is the user's own.
+
+- `ChromeIconId.expand`: a chevron down, for what opens the rest of a row.
+- `ChromeIconId.nextReaction`: an outlined heart, the unread reactions
+  control's.
+- `ReactionStrings.unread` and `readAll` (required): the control of a chat's
+  unread reactions, and its menu's entry.
+- `ReactionStrings`, the group `ChromeStrings.reaction` (required): the
+  words of who reacted (the count, everyone, the way back, when) and of the
+  full picker (its name, the control that opens it, its titles, no results).
+- `ChromeCounterMotion.reactionChip`: the count of a reaction chip.
+- `ChromeCounterBadge.format`: how a count is written (`1.2K`), and
+  `ChromeCounterRoll`'s `change`, the number's change when its texts are not
+  plain digits.
+
 ### Changed (archive pull)
 
 - `ChatListTokens.fromPalette`: `archivePull` is opaque, the idle icon

@@ -9,6 +9,13 @@ import 'package:chat_scroll_view_example/src/feature/app/widget/app_media_loadin
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_surface_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_tokens.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
+import 'package:chat_ui/chat_ui.dart'
+    show
+        ReactionActivationMotion,
+        ReactionFlightPolicy$Mobile,
+        ReactionStyle,
+        ReactionStyleScope,
+        ReactionThrow;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:flutter/material.dart' show Theme;
@@ -53,6 +60,26 @@ class _AppChromeState extends State<AppChrome> {
     AppTheme.palette,
   );
 
+  static final ReactionChipTokens _reactionChip = () {
+    final base = ReactionChipTokens.fromPalette(AppTheme.palette);
+    final bubble = _messageTokens.outgoing.fill;
+    ReactionChipFamilyColors own(ReactionChipFamilyColors family) =>
+        family.copyWith(
+          outgoing: family.outgoing.copyWith(chosenText: bubble),
+          outsideOutgoing: family.outsideOutgoing.copyWith(chosenFill: bubble),
+        );
+    return base.copyWith(phone: own(base.phone), desktop: own(base.desktop));
+  }();
+
+  // The animated pack is drawn to its edges: half the box a chip plays a
+  // reaction in, so it ends on the still picture it fades to.
+  static const ReactionStyle _reactions = ReactionStyle(
+    // Or `.framed(artwork: 0.5)`: the set's content has no margin.
+    mobileActivation: ReactionActivationMotion.swell(),
+    // Or `ReactionThrow.spread`.
+    mobileFlight: ReactionFlightPolicy$Mobile(thrown: ReactionThrow.burst),
+  );
+
   // The packages' texts, built once per language: they are read by every
   // chrome widget, and a new table rebuilds them all.
   late ChromeStrings _strings;
@@ -77,6 +104,8 @@ class _AppChromeState extends State<AppChrome> {
     selectionMenu: SelectionMenuTokens.fromPalette(
       ChromePalette.fromColorScheme(Theme.of(context).colorScheme),
     ),
+    // The text on a white chip is cut to the user's own bubble's colour.
+    reactionChip: _reactionChip,
     // The desktop pointer menu of the composer's field is drawn in the
     // night colours of its own preset.
     pointerMenu: PointerMenuTokens.night,
@@ -130,7 +159,10 @@ class _AppChromeState extends State<AppChrome> {
                       // them all, a scope of its own restyles one chat.
                       child: MessageTokensScope(
                         tokens: _messageTokens,
-                        child: ChromeTextRoot(child: widget.child),
+                        child: ReactionStyleScope(
+                          style: _reactions,
+                          child: ChromeTextRoot(child: widget.child),
+                        ),
                       ),
                     ),
                   ),

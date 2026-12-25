@@ -1,6 +1,7 @@
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ComposerStrings;
+import 'package:content_model/content_model.dart' show ReactionDenial;
 import 'package:meta/meta.dart';
 
 /// The demo's texts for a denied action: what a package draws in place
@@ -23,6 +24,7 @@ final class ChatDenialStrings {
     required this.restrictedUntil,
     required this.unlockable,
     required this.unavailable,
+    required this.reaction,
     required this.readOnly,
     required this.join,
     required this.requestToJoin,
@@ -40,6 +42,7 @@ final class ChatDenialStrings {
     restrictedUntil: l10n.denialRestrictedUntil,
     unlockable: (subject, kind) => l10n.denialUnlockable(kind, subject),
     unavailable: l10n.denialUnavailable,
+    reaction: (denial) => l10n.denialReaction(denial.name),
     readOnly: l10n.denialReadOnly,
     join: l10n.denialJoin,
     requestToJoin: l10n.denialRequestToJoin,
@@ -67,6 +70,10 @@ final class ChatDenialStrings {
 
   /// Any other reason: the action is not available.
   final String Function(String subject) unavailable;
+
+  /// [DenialReason.reaction]: what the chat's rules, or the message, leave no
+  /// room for.
+  final String Function(ReactionDenial denial) reaction;
 
   /// The read-only bar (`DenialReason.noWriteAccess(WriteAccess.readOnly())`).
   final String readOnly;
@@ -107,6 +114,7 @@ final class ChatDenialStrings {
     DenialReason$NoWriteAccess(access: WriteAccess$Join()) => join,
     DenialReason$NoWriteAccess(access: WriteAccess$RequestToJoin()) =>
       requestToJoin,
+    DenialReason$Reaction(:final denial) => reaction(denial),
     DenialReason$NoWriteAccess() ||
     DenialReason$Other() => unavailable(subject(action)),
     DenialReason$Everyone() => everyone(subject(action)),

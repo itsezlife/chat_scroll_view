@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:chat_scroll_view_example/src/backend/supabase/account_session_supabase.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_reactions_adapter.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_message_dto.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_presence_dto.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_settings_dto.dart';
@@ -30,7 +31,7 @@ import 'package:content_model/content_model.dart';
 /// | outgoing | the sender is [userId] (a new message: the server's `outgoing`) |
 /// | muted | `muted_until` after [now] |
 /// | avatar version | a hash of the picture's address: a new picture is a new address |
-/// | unread reactions | 0: the backend counts none |
+/// | a message's reactions | the update's picture ([BackendReactionsAdapter]); a new message has none |
 /// | the counters of an update | its `counters`, as the server counted them |
 /// | a chat filter's kinds | `include_kinds`, a kind this build does not know passed over |
 final class BackendAdapter {
@@ -101,11 +102,23 @@ final class BackendAdapter {
           mentionsMe: mentionsMe,
           unreadCount: counters?.unreadCount,
         ),
-      BackendPayloadDto$EditMessage(:final message) => SyncUpdate.editMessage(
-        chat(),
-        messageOf(message),
-        preview: previewOf(message.content),
-      ),
+      BackendPayloadDto$EditMessage(:final message, :final reactions) =>
+        SyncUpdate.editMessage(
+          chat(),
+          messageOf(
+            message,
+          ).withReactions(BackendReactionsAdapter.pictureOf(reactions)),
+          preview: previewOf(message.content),
+        ),
+      BackendPayloadDto$MessageReactions(:final reactions) =>
+        SyncUpdate.messageReactions(
+          chat(),
+          dto.messageId ??
+              (throw const FormatException(
+                'A message_reactions update without a message',
+              )),
+          BackendReactionsAdapter.pictureOf(reactions),
+        ),
       BackendPayloadDto$DeleteMessages(
         :final ids,
         :final topChanged,
@@ -180,6 +193,7 @@ final class BackendAdapter {
     },
     unreadCount: dto.unreadCount,
     unreadMentions: dto.unreadMentions,
+    unreadReactions: dto.unreadReactions,
     readInboxMaxId: dto.readInboxMaxId,
     readOutboxMaxId: dto.readOutboxMaxId,
     markedUnread: dto.markedUnread,
@@ -262,6 +276,7 @@ final class BackendAdapter {
     // Receive fallback: a stored body with no link-class entity is detected
     // here, once, when the message model is made.
     content: ChatBodyMarkdown.received(dto.content),
+    reactions: BackendReactionsAdapter.pictureOf(dto.reactions),
   );
 
   // Who a row is from. A row of the imported discussion names its author and

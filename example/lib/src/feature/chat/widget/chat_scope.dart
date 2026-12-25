@@ -153,10 +153,6 @@ class _ChatScopeState extends State<ChatScope> {
   void initState() {
     super.initState();
     final dependencies = widget.dependencies;
-    // Opening the chat shows its reactions: the list's heart goes.
-    unawaited(
-      dependencies.account.backend.commands.reactionsSeen(widget.chatId),
-    );
     _open = ChatOpenController(
       chatId: widget.chatId,
       chats: widget.chats,

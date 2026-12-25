@@ -194,11 +194,11 @@ deletes the files only the first one names.
 
 `outbox.actions(onSettled:)` makes `ChatActions`, the log of the user's
 small changes until the server confirms them: a delete, a read mark,
-reactions, mute, archive, a pinned chat, a draft, a cleared history
-(`PendingActionKind`). The host applies each one locally at once and calls
+reactions, reactions read, mute, archive, a pinned chat, a draft, a
+cleared history (`PendingActionKind`). The host applies each one locally at once and calls
 `put(chatId, action, base:)`; `registerSender` takes its
 `ChatActionSender` at start. Each action is a publish job of its own
-(publisher `chat.action`, record version 2), so it outlives the app and
+(publisher `chat.action`, its record at the version that added the kind), so it outlives the app and
 goes again with the same `ActionId` after a lost connection.
 `ChatActionPolicy` holds each kind's rule:
 
@@ -209,8 +209,17 @@ goes again with the same `ActionId` after a lost connection.
 | read mark | chat | highest | 3 s | dropped silently |
 | clear history, mute, archive, pin chat | chat | latest wins | none | dropped silently |
 | draft | chat | latest wins | 1 s | dropped silently |
+| read reactions | chat | union of the messages | none | dropped silently |
+| read all reactions | chat | latest wins | none | dropped silently |
 
-A new action beside a queued one of its kind and target takes its place;
+Reactions are `ChatAction.reactions(message, reactions)`: the user's whole
+set, empty for none, put with the server's set as its base. The reactions
+seen are `ChatAction.readReactions(messages)`, a set of ids rather than a
+mark, so an older message not seen yet stays unread; `readAllReactions()`
+drops the queued ones of its chat.
+
+A new action beside a queued one of its kind and target takes its place
+(with the queued one's messages added, for the reactions read);
 beside one whose call is out it waits behind it. The actions on one
 message share its edits' line, so a delete waits for an edit in flight; an
 action on the user's own message waits for its send and is dropped when
@@ -218,7 +227,8 @@ the send is cancelled. A delete drops the queued actions on its message.
 A held action (read mark, draft) is journaled at the end of its delay, on
 `flush`, or on `dispose`. After a restart `pendingFor(chatId)` reads the
 actions back for the host to apply again; `readMarkOf` answers the highest
-read mark not confirmed yet. A delete of a message still on its way is no
+read mark not confirmed yet, `reactionReadsOf` every message whose
+reactions were read, of the calls out and queued. A delete of a message still on its way is no
 action: `delete` cancels its send.
 
 ## System envelope
@@ -299,6 +309,7 @@ argument of the call that needs it:
 | a send was refused or denied | `addDeniedListener` |
 | a pending edit ended | `addEditSettledListener` |
 | the chat was read further on another device | `addReadElsewhereListener` |
+| the reactions of messages changed on the server | `addReactedListener`, shown with `rowOfServer` and `replaceRow` |
 | sync could not list what changed | `addHistoryStaleListener` |
 | a mark may have changed | `deliveryChanges`, read with `deliveryOf` |
 | the chat's capabilities while it is open | `followCapabilities(source)`, which answers its own end |

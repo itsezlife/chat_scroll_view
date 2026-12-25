@@ -149,7 +149,7 @@ void main() {
       MessageMenuEntry.deleteUnsent,
       MessageMenuEntry.logs,
     ]);
-    expect(offer?.reactions, isEmpty);
+    expect(offer?.strip.reactions, isEmpty);
     expect(
       menu.offerOf(_press(2), _iOS)?.entries,
       isNot(contains(MessageMenuEntry.retry)),

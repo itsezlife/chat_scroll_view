@@ -65,6 +65,17 @@
 /// (`PageDownController`), the back (`ChatBackLadder`), the header's modes
 /// (`ChatHeaderController`) and the taps on a large emoji
 /// (`EmojiInteractionBatcher`).
+///
+/// A message's reactions are chips under it (`ReactionChips`), drawn from its
+/// effective reactions; what a press does is the host's.
+///
+/// Who chose them (`MessageReactors`, `ReactorsLists`) is a page inside the
+/// message menu (`ReactorsMenuRow`, `ReactorsMenuPage`) and a popup from a
+/// chip (`ReactorsPopup`).
+///
+/// The reactions the user has not seen (`UnreadReactionsController`) are read
+/// as their messages come into view; a side control
+/// (`UnreadReactionsControl`) counts them and goes to the next.
 library;
 
 export 'src/back/chat_back_ladder.dart';
@@ -133,3 +144,35 @@ export 'src/presence/chat_status_subtitle.dart';
 export 'src/presence/presence_strings_wording.dart';
 export 'src/presence/send_action_indicator.dart';
 export 'src/presence/status_line_switcher.dart';
+export 'src/reactions/chat_reactions.dart';
+export 'src/reactions/quick_reaction_controller.dart';
+export 'src/reactions/quick_reaction_layer.dart';
+export 'src/reactions/reaction_activated_picture.dart';
+export 'src/reactions/reaction_activation_motion.dart';
+export 'src/reactions/reaction_chips.dart';
+export 'src/reactions/reaction_chips_geometry.dart';
+export 'src/reactions/reaction_flight.dart';
+export 'src/reactions/reaction_flight_overlay.dart';
+export 'src/reactions/reaction_flight_policy.dart';
+export 'src/reactions/reaction_people_throw.dart';
+export 'src/reactions/reaction_picker.dart';
+export 'src/reactions/reaction_picker_layout.dart';
+export 'src/reactions/reaction_picker_policy.dart';
+export 'src/reactions/reaction_picture.dart';
+export 'src/reactions/reaction_strip_picture.dart';
+export 'src/reactions/reaction_style.dart';
+export 'src/reactions/reaction_swarm.dart';
+export 'src/reactions/reactions_below.dart';
+export 'src/reactions/reactors_controller.dart';
+export 'src/reactions/reactors_list.dart';
+export 'src/reactions/reactors_menu_page.dart';
+export 'src/reactions/reactors_menu_row.dart';
+export 'src/reactions/reactors_people.dart';
+export 'src/reactions/reactors_popup.dart';
+export 'src/reactions/reactors_popup_style.dart';
+export 'src/reactions/reactors_state.dart';
+export 'src/reactions/unread_reactions_control.dart';
+export 'src/reactions/unread_reactions_controller.dart';
+export 'src/reactions/unread_reactions_policy.dart';
+export 'src/reactions/unread_reactions_sight.dart';
+export 'src/reactions/unread_reactions_state.dart';

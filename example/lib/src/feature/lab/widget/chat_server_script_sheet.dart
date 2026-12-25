@@ -63,6 +63,7 @@ class ChatServerScriptSheet extends StatelessWidget {
     ChatServerScript.replay => 'The next send lands at another id',
     ChatServerScript.rejectEdit => 'The next edit is refused',
     ChatServerScript.rejectDelete => 'The next delete is refused',
+    ChatServerScript.rejectReaction => 'The next reaction is refused',
     ChatServerScript.holdAnswer =>
       "Hold the next send's answer ${server.answerHold.inSeconds} s",
   };

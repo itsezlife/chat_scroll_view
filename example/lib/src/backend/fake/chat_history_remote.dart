@@ -12,6 +12,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart'
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/message_changes_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/storage/chat_message_cache_codec.dart';
 import 'package:content_model/content_model.dart'
     show CachedChatId, CachedMessage, MessageChangesSource;
@@ -76,9 +77,14 @@ final class ChatHistoryRemote$Fake implements ChatHistoryRemote {
     final ends = _endsOf(chatId, seed);
     return ChatHistorySpan(
       [
-        for (final message in shipped) ?changes.apply(message),
+        for (final message in shipped)
+          ?_reacted(chatId, changes.apply(message)),
         for (final message in _sentTo(chatId))
-          if (message.id >= fromId && message.id <= toId) _rows.rowOf(message),
+          if (message.id >= fromId && message.id <= toId)
+            _rows.rowOf(
+              message,
+              reactions: _server.reactionsOf(chatId, message.id),
+            ),
       ],
       oldestId: ends?.oldest,
       newestId: ends?.newest,
@@ -92,7 +98,10 @@ final class ChatHistoryRemote$Fake implements ChatHistoryRemote {
   @override
   IChatMessage rowOf(CachedMessage row) => switch (jsonDecode(row.body)) {
     final Map<String, Object?> stored when stored.containsKey('id') =>
-      _rows.rowOf(const ChatServerMessageCodec().decode(stored)),
+      _rows.rowOf(
+        const ChatServerMessageCodec().decode(stored),
+        reactions: row.reactions,
+      ),
     _ => const ChatMessageCacheCodec().decode(row),
   };
 
@@ -115,6 +124,15 @@ final class ChatHistoryRemote$Fake implements ChatHistoryRemote {
   @override
   MessageChangesSource get changes =>
       MessageChangesSource$Fake(_server, _rows, _seeds);
+
+  // A shipped message with the reactions the server holds of it.
+  IChatMessage? _reacted(ChatId chatId, IChatMessage? message) =>
+      switch (message) {
+        final ChatMessage$User message => message.withReactions(
+          _server.reactionsOf(chatId, message.id),
+        ),
+        _ => message,
+      };
 
   HistoryChanges _changesOf(ChatId chatId) => _server.isOpen(chatId)
       ? _server.historyChanges(chatId)
@@ -149,7 +167,7 @@ final class OutboxHistory$Fake implements OutboxHistory {
   @override
   Future<List<OutboxStoredMessage>> messagesOf(outbox.ChatId chatId) async => [
     for (final message in _server.history(ChatId.ofOutbox(chatId)))
-      _rows.storedOf(message),
+      _storedOf(ChatId.ofOutbox(chatId), message),
   ];
 
   @override
@@ -158,6 +176,13 @@ final class OutboxHistory$Fake implements OutboxHistory {
     Set<int> serverIds,
   ) async => [
     for (final message in _server.history(ChatId.ofOutbox(chatId)))
-      if (serverIds.contains(message.id)) _rows.storedOf(message),
+      if (serverIds.contains(message.id))
+        _storedOf(ChatId.ofOutbox(chatId), message),
   ];
+
+  OutboxStoredMessage _storedOf(ChatId chatId, ChatServerMessage message) =>
+      _rows.storedOf(
+        message,
+        reactions: _server.reactionsOf(chatId, message.id),
+      );
 }

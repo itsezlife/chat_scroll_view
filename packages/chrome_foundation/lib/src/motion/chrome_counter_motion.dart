@@ -23,6 +23,8 @@ import 'package:meta/meta.dart';
 /// | [skipBeyond] | none | none | 99 |
 /// | [rebindQuiet] | 100 ms | none | none |
 /// | [appearOnMount] | no | no | yes |
+///
+/// [reactionChip] is [sideControl] that shows its first count at once.
 @immutable
 final class ChromeCounterMotion {
   /// A motion of the given timing and rules.
@@ -74,6 +76,19 @@ final class ChromeCounterMotion {
     clip: true,
     skipBeyond: 99,
     appearOnMount: true,
+  );
+
+  /// The count of a reaction chip under a message: the chip scales in with
+  /// it, so the count itself is there from the start.
+  static const ChromeCounterMotion reactionChip = ChromeCounterMotion(
+    appear: MotionSpec(Duration(milliseconds: 220), OvershootCurve()),
+    disappear: MotionSpec(Duration(milliseconds: 150), _standard),
+    replace: MotionSpec(Duration(milliseconds: 430), _standard),
+    travel: 13,
+    bump: 0.1,
+    bumpOnRiseOnly: true,
+    clip: true,
+    skipBeyond: 99,
   );
 
   static const Curve _standard = Cubic(0.25, 0.1, 0.25, 1);

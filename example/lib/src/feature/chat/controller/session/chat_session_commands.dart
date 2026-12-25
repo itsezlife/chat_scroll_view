@@ -10,17 +10,23 @@ import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfac
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_bodies.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_composer.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_feedback.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_reactions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_rights.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_view.dart'
     show JournalFilter;
+import 'package:chat_scroll_view_example/src/feature/message/controller/message_quick_reaction.dart';
+import 'package:chat_scroll_view_example/src/feature/message/data/quick_reaction_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/data/message_menu_lookup.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_emoji_packs.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_reactions.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/chat_pack_targets.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
+import 'package:chat_ui/chat_ui.dart' show QuickReactionController;
+import 'package:content_assets/content_assets.dart' show ContentAssetScope;
 import 'package:content_model/content_model.dart'
     show
         ChatCorrelation,
@@ -28,7 +34,8 @@ import 'package:content_model/content_model.dart'
         ChatEventCategory,
         ChatEventLevel,
         ContentKey,
-        PackId;
+        PackId,
+        Reaction;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/widgets.dart' show BuildContext, Rect;
 import 'package:message_media/message_media.dart';
@@ -49,6 +56,9 @@ final class ChatSession$Commands {
     required ChatSession$Rights rights,
     required ChatSession$Composer composer,
     required ChatSession$Bodies bodies,
+    required ChatSession$Reactions reactions,
+    required ContentAssetScope assets,
+    required QuickReactionSetting quickReactionSetting,
     required ChatSelectionController selection,
     required ChatSurfaces surfaces,
     required bool offersLogs,
@@ -77,8 +87,40 @@ final class ChatSession$Commands {
         of: lookup.emojiPacksOf,
         source: panel.packs.source,
       ),
+      reactions: MessageMenuReactions(
+        binding: reactions.binding,
+        recents: () => reactions.choice.recent,
+        picker: MessageMenuPickerContent(
+          assets: assets,
+          packs: panel.reactions.packs,
+          search: panel.reactions.search,
+          keyboard: reactions.keyboard,
+        ),
+      ),
       onLogs: offersLogs ? _openLogs : null,
     );
+    quickReaction = MessageQuickReaction(
+      setting: quickReactionSetting,
+      choice: reactions.choice,
+      setOrder: reactions.binding.set.order,
+      isBusy: (id) =>
+          composer.input.editing.value != null ||
+          chat.outbox.binding.isEditPendingAt(id),
+      onReply: (id) => unawaited(carryOut(actions.reply(id))),
+    );
+    quickReactionControl = teardowns.own(
+      QuickReactionController(
+        onChosen: (message, reaction, picture) {
+          if (message case final int id) {
+            quickReaction.pressControl(id, reaction, picture);
+          }
+        },
+      ),
+      (control) => control.dispose(),
+    );
+    // A send moves the rows: what still flies has no chip to land on.
+    actions.addSentListener(reactions.flight.cancelAll);
+    teardowns.add(() => actions.removeSentListener(reactions.flight.cancelAll));
     selectionActions = teardowns.own(
       ChatSelectionActions(
         l10n: () => feedback.l10n,
@@ -102,6 +144,13 @@ final class ChatSession$Commands {
 
   /// The menu of a message.
   late final MessageMenuSession menu;
+
+  /// What a double press on a message does, and what the control beside one
+  /// offers.
+  late final MessageQuickReaction quickReaction;
+
+  /// The quick reaction's control at a message under the pointer.
+  late final QuickReactionController quickReactionControl;
 
   /// The actions on the selected messages, for the header.
   late final ChatSelectionActions selectionActions;
@@ -192,6 +241,19 @@ final class ChatSession$Commands {
     }
     await menu.present(context, request);
   }
+
+  /// Whether a double press on the message [messageId] does anything now.
+  bool hasDoublePress(int messageId) => quickReaction.isPossibleAt(messageId);
+
+  /// The user pressed a message twice.
+  void pressTwice(ChatMessageDoublePress press) =>
+      quickReaction.pressTwice(press.messageId);
+
+  /// What the control beside the message [messageId] offers; nothing while
+  /// messages are selected.
+  List<Reaction> offeredAt(int messageId) => _selection.isSelectionMode
+      ? const []
+      : quickReaction.offeredAt(messageId);
 
   /// Whether a long press on [request]'s message is the menu's, where the
   /// platform says so (a failed message); false when it is the viewport's

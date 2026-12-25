@@ -4,6 +4,7 @@ import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
@@ -14,6 +15,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_file_a
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_media_saves.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
+import 'package:chat_scroll_view_example/src/feature/message/controller/message_reaction_choice.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/message_delivery_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
@@ -21,6 +23,7 @@ import 'package:chat_scroll_view_example/src/feature/outbox/model/outbox_notice.
 import 'package:chat_scroll_view_example/src/feature/packs/controller/library_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/deferred_library_view.dart';
+import 'package:chat_ui/chat_ui.dart' show ReactionFlight;
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -133,6 +136,10 @@ final class ChatActionsRig {
       selection: this.selection,
       scroll: scroll,
       clipboard: this.clipboard,
+      reactions: MessageReactionChoice(
+        reactions: bound.reactions,
+        flight: flight,
+      ),
       library: libraryActions,
       describe: BundledPacks.describe,
       isSelf: (message) => message.isFrom(const AccountSession$Fake().user.id),
@@ -140,6 +147,7 @@ final class ChatActionsRig {
     );
     addTearDown(() async {
       actions.dispose();
+      flight.dispose();
       libraryActions.dispose();
       bound.removeNoticeListener(tell);
       this.selection.removeInteractionListener(refused);
@@ -196,6 +204,9 @@ final class ChatActionsRig {
 
   /// The list's scroll; no list is attached unless the test shows one.
   final ChatScrollController scroll = ChatScrollController();
+
+  /// The reactions' way to their chips.
+  final ReactionFlight flight = ReactionFlight(set: const AppReactionSet());
 
   /// Where a denial shows.
   final BulletinController bulletins = BulletinController();

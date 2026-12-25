@@ -367,6 +367,32 @@ void main() {
       expect((again as ChatServerAnswer$Accepted).message.id, 10);
     });
 
+    test('the reactions outlive the server, and whether the user saw '
+        'them', () async {
+      const heart = Reaction.emoji('❤️');
+      final storage = FakeKeyValueStore();
+      final first = await ChatServer$Fake.load(storage)
+        ..open(chat, nextId: 10)
+        ..react(
+          chat,
+          3,
+          user: const UserId(7),
+          reactions: const [heart],
+          unread: true,
+        )
+        ..applyReactions(chat, 3, const [heart]);
+      final shown = first.reactionsOf(chat, 3);
+      expect(shown!.countOf(heart)!.count, 2);
+      first.dispose();
+      await pumpEventQueue();
+
+      final second = await ChatServer$Fake.load(storage);
+      addTearDown(second.dispose);
+      second.open(chat, nextId: 0);
+      expect(second.reactionsOf(chat, 3), shown);
+      expect(second.unreadReactionsIn(chat), 1);
+    });
+
     test('deletes and edits outlive the server: a stored message changes '
         'in place, one it does not store is kept as a change', () async {
       final storage = FakeKeyValueStore();

@@ -87,10 +87,15 @@ final class MessageMenuChrome {
     ChatMessageMenuSurface surface,
     Widget child,
   ) {
-    final glass = GlassSurface(
-      material: GlassMaterial.menu,
-      cornerRadius: surface.cornerRadius,
+    final glass = ValueListenableBuilder(
+      valueListenable: surface.shown,
       child: child,
+      builder: (context, shown, child) => GlassSurface(
+        material: GlassMaterial.menu,
+        cornerRadius: surface.cornerRadius,
+        opacity: shown,
+        child: child!,
+      ),
     );
     return switch (surface) {
       ChatMessageMenuSurface$Card() => glass,

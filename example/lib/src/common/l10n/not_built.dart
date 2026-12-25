@@ -14,9 +14,6 @@ enum NotBuilt {
   /// Deleting a message from the media viewer.
   delete,
 
-  /// Reacting to a message.
-  react,
-
   /// Sharing a picture or a video.
   share,
 

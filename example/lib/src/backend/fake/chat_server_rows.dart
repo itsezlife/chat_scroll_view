@@ -19,8 +19,12 @@ final class ChatServerRows {
 
   final OutgoingMediaRegistry _media;
 
-  /// [message]'s row. An item the codec cannot read is left out.
-  ChatMessage$User rowOf(ChatServerMessage message) {
+  /// [message]'s row, with the [reactions] the server tells of it. An item
+  /// the codec cannot read is left out.
+  ChatMessage$User rowOf(
+    ChatServerMessage message, {
+    MessageReactions? reactions,
+  }) {
     final at = message.sentAt.toLocal();
     return ChatMessage$User(
       id: message.id,
@@ -31,18 +35,22 @@ final class ChatServerRows {
       content: message.body,
       payload: message.extras,
       media: mediaOf(message),
+      reactions: reactions,
     );
   }
 
-  /// [message] as the outbox's rows are matched with it.
-  OutboxStoredMessage storedOf(ChatServerMessage message) =>
-      OutboxStoredMessage(
-        rowOf(message),
-        clientMessageId: switch (message.clientMessageId) {
-          final id? => ClientMessageId(id),
-          null => null,
-        },
-      );
+  /// [message], its [reactions] with it, as the outbox's rows are matched
+  /// with it.
+  OutboxStoredMessage storedOf(
+    ChatServerMessage message, {
+    MessageReactions? reactions,
+  }) => OutboxStoredMessage(
+    rowOf(message, reactions: reactions),
+    clientMessageId: switch (message.clientMessageId) {
+      final id? => ClientMessageId(id),
+      null => null,
+    },
+  );
 
   /// The media [message] carries, each item's source known to the app from
   /// here on.

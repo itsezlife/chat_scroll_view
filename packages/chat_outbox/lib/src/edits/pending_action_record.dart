@@ -1,13 +1,13 @@
 /// One pending action of a chat as its publish job's payload carries it:
 /// the journal record of a user's change the server has not confirmed.
 ///
-/// ## Format (versions 1 to 5)
+/// ## Format (versions 1 to 6)
 ///
 /// UTF-8 JSON, one object:
 ///
 /// | Key | Type | Meaning |
 /// | --- | --- | --- |
-/// | `v` | int | the format version: the kind's [PendingActionKind.since] (`1` for an edit, `3` for `markUnread` and `deleteChat`, `4` for `pinnedOrder`, `2` for every other kind), or `5` for a record with an `after` |
+/// | `v` | int | the format version: the kind's [PendingActionKind.since] (`1` for an edit, `3` for `markUnread` and `deleteChat`, `4` for `pinnedOrder`, `6` for `readReactions` and `readAllReactions`, `2` for every other kind), or `5` for a record with an `after` |
 /// | `kind` | string | the action's kind ([PendingActionKind.name]); a version holds the kinds of its own and earlier versions (version 1 holds `edit` alone) |
 /// | `chat` | string | the chat's id |
 /// | `target` | string | what the action changes, in the kind's form (a message: `EditTarget.key`; the chat itself: `chat`) |
@@ -22,9 +22,11 @@
 /// version 2 added every kind but `edit` (an edit is still written as
 /// version 1, so a build that knew edits alone reads it); version 3 added
 /// `markUnread` and `deleteChat`, so a build of version 2 refuses them by
-/// their version; version 5 added `after`, so an older build never sends an
-/// edit apart from the one it builds on. Any other record is written at its
-/// kind's version, so a build that knew the kind reads it. This decoder refuses any other `v`, a kind
+/// their version; version 4 added `pinnedOrder` the same way; version 5 added
+/// `after`, so an older build never sends an edit apart from the one it builds
+/// on; version 6 added `readReactions` and `readAllReactions`. Any other record
+/// is written at its kind's version, so a build that knew the kind reads it.
+/// This decoder refuses any other `v`, a kind
 /// its version does not hold, a missing or mistyped key, an unknown kind
 /// and bad base64, each with a [FormatException] naming the field.
 library;
@@ -46,6 +48,7 @@ import 'package:meta/meta.dart';
 /// | [readMark], [clearHistory], [mute], [archive], [pinChat], [draft] | the chat | version 2 (`ChatActions`) |
 /// | [markUnread], [deleteChat] | the chat | version 3 (`ChatActions`) |
 /// | [pinnedOrder] | the chat list's folder (the host's id for it) | version 4 (`ChatActions`) |
+/// | [readReactions], [readAllReactions] | the chat | version 6 (`ChatActions`) |
 enum PendingActionKind {
   /// An edit of a message (`ChatEdits`).
   edit,
@@ -82,7 +85,13 @@ enum PendingActionKind {
   deleteChat,
 
   /// A folder's pinned chats put in a new order by hand.
-  pinnedOrder;
+  pinnedOrder,
+
+  /// The reactions on some of the user's messages seen: which messages.
+  readReactions,
+
+  /// Every reaction in the chat marked as seen.
+  readAllReactions;
 
   /// The record version that added this kind, and that a record of it is
   /// written at.
@@ -90,6 +99,8 @@ enum PendingActionKind {
     edit => PendingActionRecordCodec.version,
     markUnread || deleteChat => PendingActionRecordCodec.chatListVersion,
     pinnedOrder => PendingActionRecordCodec.pinnedOrderVersion,
+    readReactions ||
+    readAllReactions => PendingActionRecordCodec.reactionsReadVersion,
     _ => PendingActionRecordCodec.actionsVersion,
   };
 }
@@ -190,8 +201,12 @@ final class PendingActionRecordCodec
   static const int pinnedOrderVersion = 4;
 
   /// The format version this codec writes for an edit that builds on
-  /// another ([PendingActionRecord.after]), the newest it reads.
+  /// another ([PendingActionRecord.after]).
   static const int dependentEditVersion = 5;
+
+  /// The format version this codec writes for the kinds version 6 added
+  /// (`readReactions`, `readAllReactions`), the newest it reads.
+  static const int reactionsReadVersion = 6;
 
   @override
   Converter<PendingActionRecord, Uint8List> get encoder => const _Encoder();
@@ -249,7 +264,7 @@ final class _Decoder extends Converter<Uint8List, PendingActionRecord> {
     };
     final version = _int(json, _Key.version);
     if (version < PendingActionRecordCodec.version ||
-        version > PendingActionRecordCodec.dependentEditVersion) {
+        version > PendingActionRecordCodec.reactionsReadVersion) {
       throw FormatException('Unknown pending action version', version);
     }
     final kindName = _string(json, _Key.kind);

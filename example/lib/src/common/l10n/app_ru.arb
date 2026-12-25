@@ -1064,6 +1064,83 @@
   "notificationInApp": "Уведомления в приложении",
   "notificationOther": "Другое",
   "notificationBannerHint": "Открывает чат",
+  "reactionPicker": "Реакции",
+  "reactionExpand": "Больше реакций",
+  "reactionRecentlyUsed": "Недавние",
+  "reactionPopular": "Популярные",
+  "reactionNothingFound": "Реакции не найдены",
+  "reactionCount": "{count, plural, one{{count} реакция} few{{count} реакции} many{{count} реакций} other{{count} реакций}}",
+  "@reactionCount": {
+    "description": "How many reactions a message has.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reactionEveryone": "Все",
+  "reactionBack": "Назад",
+  "reactionLoadFailed": "Не загрузилось. Нажмите, чтобы повторить",
+  "reactionTodayAt": "сегодня в {time}",
+  "@reactionTodayAt": {
+    "description": "When a member reacted.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "reactionYesterdayAt": "вчера в {time}",
+  "@reactionYesterdayAt": {
+    "description": "When a member reacted.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "reactionDateAt": "{date} в {time}",
+  "@reactionDateAt": {
+    "description": "When a member reacted.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "reactionUnread": "{count, plural, one{{count} непрочитанная реакция} few{{count} непрочитанные реакции} many{{count} непрочитанных реакций} other{{count} непрочитанных реакций}}",
+  "@reactionUnread": {
+    "description": "The unread reactions button of a chat, as a screen reader says it.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reactionReadAll": "Прочитать все реакции",
+  "reactorMember": "Участник {id}",
+  "@reactorMember": {
+    "description": "Who reacted, where the chat does not know the name.",
+    "placeholders": {
+      "id": {
+        "type": "int"
+      }
+    }
+  },
+  "reactorProfile": "Профиль: {name}",
+  "@reactorProfile": {
+    "description": "The notice of a member pressed in a list of who reacted.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "reactorOwnName": "Я",
+  "reactorPeerName": "Собеседник",
   "semanticsPanelOpened": "Панель открыта",
   "semanticsPanelClosed": "Панель закрыта",
   "semanticsPageSelected": "Выбрано: {label}",
@@ -1087,6 +1164,33 @@
   "semanticsVariantsAction": "Показать варианты",
   "semanticsCategoryStripLabel": "Категории",
   "semanticsStickerPackStripLabel": "Наборы стикеров",
+  "semanticsReactionChip": "{mine, select, true{реакция {reaction}, {count}, выбрана вами} other{реакция {reaction}, {count}}}",
+  "@semanticsReactionChip": {
+    "description": "A reaction under a message, as a screen reader says it.",
+    "placeholders": {
+      "reaction": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "mine": {
+        "type": "String"
+      }
+    }
+  },
+  "semanticsReactionChipCustom": "{mine, select, true{реакция своим эмодзи, {count}, выбрана вами} other{реакция своим эмодзи, {count}}}",
+  "@semanticsReactionChipCustom": {
+    "description": "A custom emoji reaction under a message, as a screen reader says it.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "mine": {
+        "type": "String"
+      }
+    }
+  },
   "bulletinFavouriteAdded": "Стикер добавлен в Избранное",
   "bulletinFavouriteRemoved": "Стикер удалён из Избранного",
   "bulletinRecentRemoved": "Стикер удалён из Недавних",
@@ -1129,7 +1233,7 @@
     }
   },
   "bulletinEditFailed": "К сожалению, это сообщение нельзя изменить.",
-  "denialSubject": "{action, select, sendText{отправку сообщений} sendPhoto{отправку фото} sendVideo{отправку видео} sendAnimation{отправку GIF} sendFile{отправку файлов} sendAudio{отправку музыки} sendVoice{отправку голосовых сообщений} sendRoundVideo{отправку видеосообщений} sendSticker{отправку стикеров} sendLinkPreview{отправку превью ссылок} sendPoll{отправку опросов} sendInline{отправку инлайн-результатов} sendNow{отправку сейчас} copy{копирование} forward{пересылку} save{сохранение} editText{изменение сообщений} editMedia{замену медиа в сообщениях} other{{action}}}",
+  "denialSubject": "{action, select, sendText{отправку сообщений} sendPhoto{отправку фото} sendVideo{отправку видео} sendAnimation{отправку GIF} sendFile{отправку файлов} sendAudio{отправку музыки} sendVoice{отправку голосовых сообщений} sendRoundVideo{отправку видеосообщений} sendSticker{отправку стикеров} sendLinkPreview{отправку превью ссылок} sendPoll{отправку опросов} sendInline{отправку инлайн-результатов} sendNow{отправку сейчас} copy{копирование} forward{пересылку} save{сохранение} editText{изменение сообщений} editMedia{замену медиа в сообщениях} react{реакции} other{{action}}}",
   "@denialSubject": {
     "description": "A denied action as the object of the sentences below.",
     "placeholders": {
@@ -1180,6 +1284,15 @@
   "@denialUnavailable": {
     "placeholders": {
       "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "denialReaction": "{denial, select, off{Реакции в этом чате отключены.} notInChatList{В этом чате нельзя поставить эту реакцию.} customUnavailable{Реакции из наборов эмодзи вам недоступны.} distinctLimit{На сообщении уже максимум разных реакций.} other{Вы не можете ставить реакции в этом чате.}}",
+  "@denialReaction": {
+    "description": "Why a reaction was refused, by the reason.",
+    "placeholders": {
+      "denial": {
         "type": "String"
       }
     }
@@ -1428,7 +1541,7 @@
       }
     }
   },
-  "notBuilt": "Пока не сделано: {feature, select, forward{пересылка} reply{ответ} pin{закрепление} delete{удаление отсюда} react{реакции} share{отправка в другое приложение} copyImage{копирование изображения} voice{голосовые сообщения} downloads{открытие Загрузок} pageInPlace{открытие страницы на месте} pastedMedia{отправка вставленных медиа} emojiEffect{отправка эффекта эмодзи собеседнику} other{это}}",
+  "notBuilt": "Пока не сделано: {feature, select, forward{пересылка} reply{ответ} pin{закрепление} delete{удаление отсюда} share{отправка в другое приложение} copyImage{копирование изображения} voice{голосовые сообщения} downloads{открытие Загрузок} pageInPlace{открытие страницы на месте} pastedMedia{отправка вставленных медиа} emojiEffect{отправка эффекта эмодзи собеседнику} other{это}}",
   "@notBuilt": {
     "description": "Tapping something the app has a place for but no implementation of; `feature` is a NotBuilt name.",
     "placeholders": {
@@ -1790,6 +1903,19 @@
   "settingsLargeEmoji": "Крупные эмодзи",
   "settingsEnlargeUpTo": "Увеличивать до",
   "settingsEnlargeUpToDetail": "Сколько обычных эмодзи в сообщении ещё показываются крупно",
+  "settingsDoublePressSection": "Двойное нажатие на сообщение",
+  "settingsDoublePressHint": "Одиночное нажатие ждёт мгновение, не будет ли второго, и только потом открывает меню.",
+  "settingsDoublePress": "{action, select, react{Реакция} reply{Ответ} nothing{Ничего} other{{action}}}",
+  "@settingsDoublePress": {
+    "description": "What a double press on a message does.",
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsQuickReaction": "Быстрая реакция",
+  "settingsReactionButton": "Кнопка реакции на сообщениях",
   "settingsChatListSection": "Список чатов",
   "settingsQuickActionHint": "Смахните чат в сторону пальцем или двумя пальцами на трекпаде, чтобы выполнить быстрое действие.",
   "settingsQuickAction": "Быстрое действие",

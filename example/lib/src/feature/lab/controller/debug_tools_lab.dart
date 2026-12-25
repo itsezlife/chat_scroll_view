@@ -1,6 +1,9 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatScrollController;
 import 'package:chat_scroll_view_example/src/backend/fake/away_posts.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/reaction_peers.dart';
+import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
@@ -21,6 +24,7 @@ import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_server_scri
 import 'package:chat_scroll_view_example/src/feature/lab/widget/notifications_debug_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/outbox_debug_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/presence_debug_sheet.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/widget/reaction_debug_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/save_debug_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
 import 'package:flutter/material.dart';
@@ -44,7 +48,8 @@ abstract final class ChatDebugToolId {
   /// The demo presence's drives.
   static const String presence = 'presence';
 
-  /// A peer's reaction to the user's message (the demo's unread reactions).
+  /// The reactions' drives: the peers', the server's refusal, the chat's
+  /// mode and limits.
   static const String reaction = 'reaction';
 
   /// The demo notifications' drives.
@@ -148,6 +153,21 @@ final class ChatDebugTools$Lab implements ChatDebugTools {
     subject.rights,
   );
 
+  ReactionPeers? _$peers;
+
+  // The peers' reactions in this chat, made on first use; null without the
+  // in-process update log. Kept while the chat is open: they play on under
+  // the closed sheet.
+  ReactionPeers? get _peers => switch (lab.backend.log) {
+    final log? => _$peers ??= ReactionPeers(
+      log: log,
+      chatId: subject.chatId,
+      recent: subject.recent,
+      reactions: const AppReactionSet().order,
+    ),
+    null => null,
+  };
+
   PanelTrace? _$trace;
 
   @override
@@ -212,16 +232,27 @@ final class ChatDebugTools$Lab implements ChatDebugTools {
             chatId: chatId,
           ),
         ),
-      if (log != null)
-        DebugTool(
-          id: ChatDebugToolId.reaction,
-          icon: Icons.favorite_border,
-          title: 'React to my last message',
-          description:
-              "A peer reacts to your message: the chat's row in the list "
-              'shows the reaction heart until the chat is opened again.',
-          open: (_) async => log.addUnreadReaction(chatId),
+      DebugTool(
+        id: ChatDebugToolId.reaction,
+        icon: Icons.favorite_border,
+        title: 'Reactions',
+        description:
+            'Peers react to the last messages, by hand or on their own; '
+            'the server refuses your next reaction; what the chat allows.',
+        open: (context) => ReactionDebugSheet.show(
+          context,
+          rights: subject.rights,
+          order: const AppReactionSet().order,
+          peers: _peers,
+          onRefuseNext: switch (backend.server) {
+            final server? => () => server.script(
+              chatId,
+              ChatServerScript.rejectReaction,
+            ),
+            null => null,
+          },
         ),
+      ),
       DebugTool(
         id: ChatDebugToolId.chatRights,
         icon: Icons.admin_panel_settings_outlined,
@@ -284,6 +315,8 @@ final class ChatDebugTools$Lab implements ChatDebugTools {
 
   @override
   void dispose() {
+    _$peers?.dispose();
+    _$peers = null;
     _$trace?.dispose();
     _$trace = null;
   }

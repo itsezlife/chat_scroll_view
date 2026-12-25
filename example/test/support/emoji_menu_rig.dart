@@ -7,10 +7,12 @@ import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizat
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_reactions_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_header_panel.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_reactions_row.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_reactions.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_reactions.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
@@ -20,6 +22,7 @@ import 'package:mpx_core/testing.dart';
 
 import 'chat_actions_fake.dart';
 import 'menu_surfaces.dart';
+import 'test_l10n.dart';
 
 /// The reply a decorated message carries.
 const EmojiHeaderData emojiMenuReply = EmojiHeaderData.reply(
@@ -28,10 +31,10 @@ const EmojiHeaderData emojiMenuReply = EmojiHeaderData.reply(
 );
 
 /// The reactions a decorated message carries.
-const List<EmojiReaction> emojiMenuReactions = <EmojiReaction>[
-  EmojiReaction('\u{1F44D}', 3, chosen: true),
-  EmojiReaction('\u{2764}', 1),
-];
+final MessageReactions emojiMenuReactions = MessageReactions(const [
+  ReactionCount(Reaction.emoji('\u{1F44D}'), count: 3, chosenOrder: 0),
+  ReactionCount(Reaction.emoji('\u{2764}'), count: 1),
+]);
 
 class _OneMessageSource extends ChatDataSource {
   _OneMessageSource() {
@@ -62,7 +65,7 @@ class _OneMessageSource extends ChatDataSource {
 /// copies into the request. Dispose it with the test.
 final class EmojiMenuRig {
   /// Creates the rig and its dependencies.
-  EmojiMenuRig({this.stickerFor, this.reactions, this.excludeActionIds})
+  EmojiMenuRig({this.stickerFor, this.strip = true, this.excludeActionIds})
     : _assets = ContentAssetScope.withMedia(producer: FakeAssetProducer()),
       _policy = ValueNotifier(const LargeEmojiPolicy(enabled: true)),
       selection = ChatSelectionController(
@@ -87,8 +90,12 @@ final class EmojiMenuRig {
       selection: selection,
       actions: ChatActions$Fake(),
       onOutcome: (_) {},
-
-      reactions: reactions,
+      reactions: strip
+          ? null
+          : MessageMenuReactions(
+              binding: const MessageReactionsBinding(),
+              recents: () => const [],
+            ),
       excludeActionIds: excludeActionIds,
       surfaces: MenuSurfaces(),
     );
@@ -98,8 +105,8 @@ final class EmojiMenuRig {
   /// null.
   final ContentKey? Function(ContentKey key)? stickerFor;
 
-  /// The reaction strip of the menu; the catalog's when null.
-  final List<String>? reactions;
+  /// Whether the menu has its reaction strip, the whole set's.
+  final bool strip;
 
   /// Rows the menu leaves out; none when null.
   final List<String>? excludeActionIds;
@@ -147,7 +154,15 @@ final class EmojiMenuRig {
       createdAt: DateTime(2026, 1, 1, 9, 5),
       isOutgoing: outgoing,
       header: decorated ? emojiMenuReply : null,
-      reactions: decorated ? emojiMenuReactions : const <EmojiReaction>[],
+      reactions: decorated
+          ? MessageRowReactions(
+              messageId: 1,
+              reactions: emojiMenuReactions,
+              own: outgoing,
+              chat: host.reactions,
+              selection: selection,
+            )
+          : null,
       policy: platform,
     );
     await tester.pumpWidget(
@@ -155,29 +170,32 @@ final class EmojiMenuRig {
       // message menu's glass reads it from its route.
       ChromeThemeScope(
         palette: const ChromePalette.dark(),
-        child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          debugShowCheckedModeBanner: false,
-          theme: ThemeData.dark(),
-          home: Directionality(
-            textDirection: direction,
-            child: Scaffold(
-              backgroundColor: background,
-              body: Align(
-                alignment: Alignment.topLeft,
-                // Room above the message for its reply, as in a list.
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 120),
-                  child: SizedBox(
-                    key: rowKey,
-                    width: rowWidth,
-                    child: Align(
-                      heightFactor: 1,
-                      alignment: outgoing
-                          ? Alignment.centerRight
-                          : Alignment.centerLeft,
-                      child: message,
+        child: ChromeStringsScope(
+          strings: TestL10n.chrome,
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            debugShowCheckedModeBanner: false,
+            theme: ThemeData.dark(),
+            home: Directionality(
+              textDirection: direction,
+              child: Scaffold(
+                backgroundColor: background,
+                body: Align(
+                  alignment: Alignment.topLeft,
+                  // Room above the message for its reply, as in a list.
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 120),
+                    child: SizedBox(
+                      key: rowKey,
+                      width: rowWidth,
+                      child: Align(
+                        heightFactor: 1,
+                        alignment: outgoing
+                            ? Alignment.centerRight
+                            : Alignment.centerLeft,
+                        child: message,
+                      ),
                     ),
                   ),
                 ),

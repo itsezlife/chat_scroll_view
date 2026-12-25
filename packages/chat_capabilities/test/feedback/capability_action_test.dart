@@ -22,6 +22,7 @@ void main() {
       'save',
       'editText',
       'editMedia',
+      'react',
     ]);
   });
 

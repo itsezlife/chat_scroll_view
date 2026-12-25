@@ -23,13 +23,23 @@ abstract interface class DebugTools {
 @immutable
 final class ChatDebugSubject {
   /// The chat [chatId] with [rights].
-  const ChatDebugSubject({required this.chatId, required this.rights});
+  const ChatDebugSubject({
+    required this.chatId,
+    required this.rights,
+    this.recent = _none,
+  });
+
+  static List<({int id, bool own})> _none() => const [];
 
   /// The open chat.
   final ChatId chatId;
 
   /// What the user may do in it.
   final ChatCapabilitiesBinding rights;
+
+  /// Its newest loaded messages the server stores, the newest first: each by
+  /// its server id, and whether it is the user's own.
+  final List<({int id, bool own})> Function() recent;
 }
 
 /// The debug tools of one open chat.

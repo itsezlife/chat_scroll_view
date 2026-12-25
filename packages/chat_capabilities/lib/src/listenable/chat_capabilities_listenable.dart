@@ -251,6 +251,7 @@ final class _ReportedCapabilities extends _LazySelection<ChatCapabilities> {
         if (previous.protection != next.protection) 'protection',
         if (previous.limits != next.limits) 'limits',
         if (previous.editing != next.editing) 'editing',
+        if (previous.reactions != next.reactions) 'reactions',
         if (!ChatCapabilities.sameCustom(previous.custom, next.custom))
           'custom',
       ].join(','),

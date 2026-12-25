@@ -1166,7 +1166,11 @@ class _AttachSheetState extends State<AttachSheet>
     return PopScope<Object?>(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) unawaited(requestDismiss());
+        // A menu or a peek over the sheet closes itself.
+        if (didPop || ChromeBackClaim.isHeldOn(ModalRoute.of(this.context))) {
+          return;
+        }
+        unawaited(requestDismiss());
       },
       child: _AttachSheetScope(
         controller: this,

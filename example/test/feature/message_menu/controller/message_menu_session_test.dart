@@ -5,10 +5,12 @@ import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizat
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_editability.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_reactions_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_action_id.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_catalog.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_media.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_reactions.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_pointer_row.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_row.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_strip_enter.dart';
@@ -519,9 +521,8 @@ void main() {
     });
 
     testWidgets('it pops from its bottom right corner, its rows never '
-        'scaling apart from the card, and its card ends 64 left of the press', (
-      tester,
-    ) async {
+        'scaling apart from the card, and its card starts 24 in from its strip, '
+        'which ends 24 left of the press', (tester) async {
       await open(tester);
 
       final appear = tester.widget<ChromeAppear>(find.byType(ChromeAppear));
@@ -529,7 +530,9 @@ void main() {
       expect(appear.origin, Alignment.bottomRight);
       expect(find.byType(AppearContent), findsNothing);
       final card = tester.getRect(find.byType(ChatMessageMenuCard).first);
-      expect(card.right, closeTo(_tap.dx - 64, 0.01));
+      final strip = tester.getRect(find.byType(ChatMessageMenuReactions));
+      expect(strip.right, closeTo(_tap.dx - 24, 0.01));
+      expect(card.left, closeTo(strip.left + 24, 0.01));
     });
 
     for (final (name, at) in <(String, Offset Function(Rect card))>[
@@ -564,7 +567,10 @@ void main() {
 
       policy: (_) => const MessageMenuPolicy.desktop(),
       // The card alone at the pointer: no reaction row above it.
-      reactions: const [],
+      reactions: MessageMenuReactions(
+        binding: const MessageReactionsBinding(),
+        recents: () => const [],
+      ),
       surfaces: MenuSurfaces(),
     );
     const click = Offset(300, 200);
@@ -660,17 +666,14 @@ void main() {
 
       await openAt(ChatMessageMenuPointState.inside);
       expect(find.text('Reply'), findsOneWidget);
-      expect(
-        find.text(MessageMenuCatalog.mobileReactions.first),
-        findsOneWidget,
-      );
+      expect(find.byType(ChatMessageMenuReactions), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
 
       await openAt(ChatMessageMenuPointState.outside);
       expect(find.text('Select'), findsOneWidget);
       expect(find.text('Reply'), findsNothing);
-      expect(find.text(MessageMenuCatalog.mobileReactions.first), findsNothing);
+      expect(find.byType(ChatMessageMenuReactions), findsNothing);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );
@@ -692,7 +695,10 @@ void main() {
         onOutcome: (_) {},
 
         // The card alone at the pointer: no reaction row above it.
-        reactions: const [],
+        reactions: MessageMenuReactions(
+          binding: const MessageReactionsBinding(),
+          recents: () => const [],
+        ),
         surfaces: MenuSurfaces(),
       );
       const click = Offset(300, 200);

@@ -65,6 +65,44 @@ abstract final class MessageCacheContract {
         expect(read.sender, awkward.sender);
       });
 
+      test('keeps the reactions of a message, and their absence', () async {
+        final reactions = MessageReactions(
+          const [
+            ReactionCount(
+              Reaction.emoji('\u{1F44D}'),
+              count: 3,
+              chosenOrder: 0,
+            ),
+            ReactionCount(Reaction.custom(ContentKey.document('d1')), count: 1),
+          ],
+          recent: [
+            Reactor(
+              user: const UserId(7),
+              reaction: const Reaction.emoji('\u{1F44D}'),
+              date: DateTime.fromMicrosecondsSinceEpoch(1234567, isUtc: true),
+              unread: true,
+            ),
+          ],
+          canSeeList: true,
+        );
+        await cache.write(chat, 0, 63, [
+          message(1).withReactions(reactions),
+          message(2),
+        ]);
+        await cache.put(chat, [message(3).withReactions(reactions)]);
+
+        expect((await cache.read(chat, 0, 63)).messages, [
+          message(1).withReactions(reactions),
+          message(2),
+          message(3).withReactions(reactions),
+        ]);
+
+        await cache.put(chat, [message(3)]);
+
+        final [read] = (await cache.read(chat, 3, 3)).messages;
+        expect(read.reactions, isNull, reason: 'a put replaces the whole row');
+      });
+
       test('a sub-span of a written span is complete', () async {
         await cache.write(chat, 0, 127, [message(3), message(70)]);
 

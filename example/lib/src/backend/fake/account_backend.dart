@@ -3,6 +3,7 @@ import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_chats.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_commands.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_reactions.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_history_remote.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_seeds.dart';
@@ -173,6 +174,9 @@ final class AccountBackend$Fake implements AccountBackend {
 
   @override
   final AccountCommands$Fake commands;
+
+  @override
+  AccountReactions get reactions => AccountReactions$Fake(server);
 
   @override
   NotifySettingsServer$Fake get notifySettings =>

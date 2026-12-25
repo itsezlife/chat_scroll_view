@@ -91,15 +91,45 @@ final class AccountSync {
   /// The server's unread count of [chatId] (null while the list has no
   /// summary of it): the page-down counter's. The caller disposes it.
   MappedValueListenable<List<ChatSummary>, int?> unreadOf(ChatId chatId) =>
-      summaries.map(
-        (chats) => switch ([
-          for (final summary in chats)
-            if (summary.chat == chatId) summary,
-        ]) {
-          [final summary, ...] => summary.unreadCount,
-          _ => null,
-        },
-      );
+      _countOf(chatId, (summary) => summary.unreadCount);
+
+  /// How many of the user's messages in [chatId] have a reaction the user
+  /// has not seen, by the server (null while the list has no summary of it).
+  /// The caller disposes it.
+  MappedValueListenable<List<ChatSummary>, int?> unreadReactionsOf(
+    ChatId chatId,
+  ) => _countOf(chatId, (summary) => summary.unreadReactions);
+
+  /// Calls [told] with each message of [chatId] whose reactions the server
+  /// tells anew, in the commit that has them; null for none left. Answers
+  /// what stops it.
+  void Function() followReactionsOf(
+    ChatId chatId,
+    void Function(int message, MessageReactions? reactions) told,
+  ) => engine.followCommits((commit) {
+    for (final update in commit.updates) {
+      if (update case SyncUpdate$MessageReactions(
+        :final chat,
+        :final message,
+        :final reactions,
+      ) when chat == chatId) {
+        told(message, reactions);
+      }
+    }
+  });
+
+  MappedValueListenable<List<ChatSummary>, int?> _countOf(
+    ChatId chatId,
+    int Function(ChatSummary summary) count,
+  ) => summaries.map(
+    (chats) => switch ([
+      for (final summary in chats)
+        if (summary.chat == chatId) summary,
+    ]) {
+      [final summary, ...] => count(summary),
+      _ => null,
+    },
+  );
 
   /// The read mark of [chatId] as far as this device knows (a server
   /// message id): the server's, or a read made here it has not confirmed

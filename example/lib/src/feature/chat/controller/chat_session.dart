@@ -19,6 +19,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/controller/session/cha
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_media.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_messages.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_reactions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_reading.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_rights.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_search.dart';
@@ -57,6 +58,9 @@ enum ChatSessionGroup {
 
   /// The saves and the file actions, for what the rights allow.
   files,
+
+  /// The reactions: how one is chosen, their rights, the unread ones.
+  reactions,
 
   /// The user's commands on the chat's messages, over all of the above; what
   /// comes after runs them.
@@ -212,6 +216,23 @@ final class ChatSession {
           surfaces: surfaces,
         ),
       );
+      final reactions = group(
+        ChatSessionGroup.reactions,
+        (teardowns) => ChatSession$Reactions(
+          teardowns,
+          chat: chat,
+          kind: kind,
+          title: title,
+          account: account,
+          recents: panel.recents,
+          scroll: viewport.scroll,
+          reader: reader,
+          feedback: feedback,
+          rights: rights,
+          softKeyboard: softKeyboard,
+          offeredAt: (id) => commands.offeredAt(id),
+        ),
+      );
       final actions = group(ChatSessionGroup.actions, (teardowns) {
         final library = teardowns.own(
           LibraryActions(
@@ -234,6 +255,7 @@ final class ChatSession {
             selection: viewport.selection,
             scroll: viewport.scroll,
             clipboard: clipboard,
+            reactions: reactions.choice,
             library: library,
             describe: panel.describe,
             isSelf: messages.isSelf,
@@ -303,6 +325,7 @@ final class ChatSession {
           feedback: feedback,
           rights: rights,
           media: media,
+          reactions: reactions,
           held: composer.input.chatPlaybackHeld,
           stages: environment.stages,
           documentStyle: environment.documentStyle,
@@ -310,7 +333,11 @@ final class ChatSession {
       );
       final debugTools = group(ChatSessionGroup.debugTools, (teardowns) {
         final tools = dependencies.lab.debugTools?.ofChat(
-          ChatDebugSubject(chatId: chat.chatId, rights: rights.host),
+          ChatDebugSubject(
+            chatId: chat.chatId,
+            rights: rights.host,
+            recent: messages.recent,
+          ),
         );
         if (tools == null) return null;
         return teardowns.own(tools, (tools) => tools.dispose())
@@ -328,6 +355,9 @@ final class ChatSession {
           rights: rights,
           composer: composer,
           bodies: bodies,
+          reactions: reactions,
+          assets: assets,
+          quickReactionSetting: stores.messages.quickReaction,
           selection: viewport.selection,
           surfaces: surfaces,
           offersLogs: debugTools?.tools.isNotEmpty ?? false,
@@ -368,6 +398,7 @@ final class ChatSession {
         rights: rights,
         messages: messages,
         files: files,
+        reactions: reactions,
         actions: actions,
         media: media,
         composer: composer,
@@ -394,6 +425,7 @@ final class ChatSession {
     required this.rights,
     required this.messages,
     required this.files,
+    required this.reactions,
     required this.actions,
     required this.media,
     required this.composer,
@@ -424,6 +456,9 @@ final class ChatSession {
 
   /// See [ChatSessionGroup.files].
   final ChatSession$Files files;
+
+  /// See [ChatSessionGroup.reactions].
+  final ChatSession$Reactions reactions;
 
   /// See [ChatSessionGroup.actions].
   final ChatActions actions;
@@ -464,6 +499,7 @@ final class ChatSession {
     bodies.restyle(stages: next.stages, documentStyle: next.documentStyle);
     // The particle colour follows the hidden text; the engine takes no other.
     viewport.spoilers.animate = next.spoilersMove;
+    reactions.safeBottom = next.safeBottom;
     // A preview is a card below the status bar with nothing to type into:
     // its header is not under the status bar and the viewport keeps no
     // room for a composer.

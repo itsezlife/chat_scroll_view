@@ -11,6 +11,7 @@ import 'package:chrome_foundation/src/strings/notification_strings.dart';
 import 'package:chrome_foundation/src/strings/pack_sheet_strings.dart';
 import 'package:chrome_foundation/src/strings/panel_strings.dart';
 import 'package:chrome_foundation/src/strings/presence_strings.dart';
+import 'package:chrome_foundation/src/strings/reaction_strings.dart';
 import 'package:chrome_foundation/src/strings/semantics_strings.dart';
 import 'package:flutter/widgets.dart';
 
@@ -102,6 +103,10 @@ class ChromeStringsScope extends InheritedWidget {
   /// The notification strings at [context]; see [of].
   static NotificationStrings notificationOf(BuildContext context) =>
       of(context).notification;
+
+  /// The strings of who reacted at [context]; see [of].
+  static ReactionStrings reactionOf(BuildContext context) =>
+      of(context).reaction;
 
   /// The semantics strings at [context]; see [of].
   static SemanticsStrings semanticsOf(BuildContext context) =>

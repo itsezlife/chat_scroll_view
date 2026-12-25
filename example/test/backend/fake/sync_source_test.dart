@@ -486,16 +486,25 @@ void main() {
       ]);
     });
 
-    test('a reaction is one more unread reaction in the summary; seeing '
-        'them clears it, once', () async {
+    test('each of the user\'s messages a peer reacted to is one more unread '
+        'reaction in the summary; seeing them clears it, once', () async {
       final (_, log) = await _logOver();
+      void reacts(ChatId chatId, int id, int peer) => log.peerReacts(
+        chatId,
+        id,
+        peer: UserId(SyncChatSeed.firstPeer + peer),
+        reactions: const [Reaction.emoji('👍')],
+        toUser: true,
+      );
       final updates = await updatesOf(log, () {
+        reacts(const ChatId('ada'), 1, 0);
+        // The same message: not one more.
+        reacts(const ChatId('ada'), 1, 1);
+        reacts(const ChatId('ada'), 2, 0);
         log
-          ..addUnreadReaction(const ChatId('ada'))
-          ..addUnreadReaction(const ChatId('ada'))
           ..readReactions(const ChatId('ada'))
-          ..readReactions(const ChatId('ada'))
-          ..addUnreadReaction(const ChatId('nobody'));
+          ..readReactions(const ChatId('ada'));
+        reacts(const ChatId('nobody'), 1, 0);
       });
       expect(
         [

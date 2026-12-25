@@ -68,7 +68,7 @@ final class ChatOpening {
       rethrow;
     }
     // Messages an earlier run left sending come back first.
-    await binding.restore();
+    await chat.restore();
 
     // What a source can do beside its messages is a contract it declares.
     final marks = switch (source) {

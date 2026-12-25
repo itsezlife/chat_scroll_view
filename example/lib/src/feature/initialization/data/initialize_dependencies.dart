@@ -571,6 +571,7 @@ _dependencySteps = <String, _InitializationStep>{
       storage: dependencies.keyValueStore,
       session: context.backend.session,
       messages: context.backend.messages,
+      reactions: context.backend.reactions,
       uploads: context.backend.uploads,
       bytes: context.bytes,
       deviceLibrary: context.deviceLibrary,

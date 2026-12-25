@@ -20,6 +20,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/test_l10n.dart';
+import '../../../support/test_quick_reaction.dart';
 
 void main() {
   Future<void> pumpPage(
@@ -30,6 +31,7 @@ void main() {
     final largeEmoji = await MessageSettings.largeEmoji.load(storage);
     final limit = await MessageSettings.largeEmojiDesktopLimit.load(storage);
     final corners = await MessageSettings.corners.load(storage);
+    final quickReaction = await TestQuickReaction.load(storage);
     addTearDown(largeEmoji.dispose);
     addTearDown(limit.dispose);
     addTearDown(corners.dispose);
@@ -60,6 +62,7 @@ void main() {
               largeEmoji: largeEmoji,
               largeEmojiDesktopLimit: limit,
               corners: corners,
+              quickReaction: quickReaction,
             ),
             data: DataSettingsGroup(clearMessageCache: clearMessageCache),
             clipboard: FakeRichClipboard(),

@@ -12,7 +12,8 @@ library;
 import 'dart:math' as math;
 
 import 'package:chat_composer/chat_composer.dart' show ComposerView;
-import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatScrollView;
+import 'package:chat_scroll_view/chat_scroll_view.dart'
+    show ChatFilterWrite, ChatScrollView;
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
@@ -26,7 +27,8 @@ import 'package:chat_scroll_view_example/src/feature/chat/widget/scroll_to_botto
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_row_frame.dart';
-import 'package:chat_ui/chat_ui.dart' show ChatAvatar;
+import 'package:chat_ui/chat_ui.dart'
+    show ChatAvatar, ChatListFilterPager, ChatListView;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart' show expectChromeText;
 import 'package:content_model/content_model.dart';
@@ -148,6 +150,43 @@ void main() {
     }
     expect(dependencies.serverLog.isMuted(const ChatId('ada')), isTrue);
     await _settle(tester);
+  });
+
+  testWidgets('the folders go while a row is held: the list and the card '
+      'stay, and a menu row still does its command', (tester) async {
+    await pumpList(tester);
+    expect(find.byType(ChatListFilterPager), findsOneWidget);
+    final list = tester.state(find.byType(ChatListView));
+    final rect = tester.getRect(row('ada'));
+    final gesture = await tester.startGesture(
+      Offset(rect.left + 30, rect.center.dy),
+    );
+    await tester.pump(PeekTiming.rowHold);
+    await tester.pump(const Duration(milliseconds: 1));
+    for (final id in const [ChatFilterId(2), ChatFilterId(3)]) {
+      await tester.runAsync(
+        () => dependencies.account.backend.commands.filter(
+          ChatFilterWrite.delete(id),
+        ),
+      );
+    }
+    for (var i = 0; i < 6; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 200)),
+      );
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    expect(find.byType(ChatListFilterPager), findsNothing);
+    expect(tester.state(find.byType(ChatListView)), same(list));
+    await gesture.up();
+    await _settle(tester);
+
+    final strings = stringsOf(tester);
+    await tester.tap(find.text(strings.mute));
+    await _settle(tester);
+    expect(find.byType(ChatScreen), findsNothing);
+    expect(find.text(strings.notificationsMuted), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('delete asks the question of its kind of chat on the list', (

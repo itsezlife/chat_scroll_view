@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
@@ -12,10 +13,10 @@ import 'package:chat_scroll_view_example/src/feature/message/model/message_deliv
 import 'package:chat_scroll_view_example/src/feature/message_menu/data/message_menu_lookup.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_emoji_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_action_id.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_catalog.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_media.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_offer.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_reactions.dart';
 import 'package:chat_ui/chat_ui.dart'
     show
         MessageMenuContent$Gif,
@@ -58,9 +59,7 @@ final class MessageMenuSession {
   /// The menu of the messages of [dataSource], running [actions].
   ///
   /// [policy] picks the entries' platform for a present; null picks the
-  /// running one ([policyOf]). [reactions] `null` shows
-  /// [MessageMenuCatalog.mobileReactions] where the policy shows the row; an
-  /// empty list omits it; a non-empty list replaces the glyphs.
+  /// running one ([policyOf]).
   ///
   /// [excludeActionIds] drops rows by id after the policy answered (e.g.
   /// omit Reply / Forward where the chat cannot support them).
@@ -71,13 +70,12 @@ final class MessageMenuSession {
     required this.surfaces,
     this.selection,
     this.policy,
-    List<String>? reactions,
+    this.reactions,
     this.excludeActionIds,
     this.emojiPacks,
     MessageMenuLookup? lookup,
     this.onLogs,
-  }) : lookup = lookup ?? MessageMenuLookup(dataSource),
-       _reactionsOverride = reactions;
+  }) : lookup = lookup ?? MessageMenuLookup(dataSource);
 
   /// The messages the menu opens on.
   final ChatDataSource dataSource;
@@ -109,12 +107,14 @@ final class MessageMenuSession {
   /// sent message that is not part of a selection; null offers none.
   final MessageEmojiPacks? emojiPacks;
 
+  /// The chat's reactions: the strip and its picker, and who reacted. Null
+  /// offers the app's whole set, with no picker.
+  final MessageMenuReactions? reactions;
+
   /// Opens the Logs screen on the events of the message with the given id
   /// ([MessageMenuEntry.logs]). The entry is in the menu of one message
   /// while this is set; the host sets it in debug builds only.
   final ValueChanged<int>? onLogs;
-
-  final List<String>? _reactionsOverride;
 
   var _sessionOpen = false;
 
@@ -165,6 +165,7 @@ final class MessageMenuSession {
         // outgoing row the tail move shifts).
         row: dataSource.rowPresence(request.messageId),
         packs: emojiPacks?.source,
+        reactions: reactions,
       );
       if (!context.mounted || result == null) return;
       await run(offer, result);
@@ -319,9 +320,19 @@ final class MessageMenuSession {
       request: request,
       policy: policy,
       entries: answer.entries,
-      reactions: answer.reactions
-          ? (_reactionsOverride ?? MessageMenuCatalog.mobileReactions)
-          : const [],
+      strip: switch ((answer.reactions, reactions)) {
+        (true, final reactions?) => reactions.stripAt(id),
+        (true, null) => (
+          reactions: const AppReactionSet().order,
+          expands: false,
+          flatGrid: false,
+        ),
+        (false, _) => MessageMenuReactions.none,
+      },
+      chosen: reactions?.chosenAt(id) ?? const {},
+      reactors: request.membership == ChatMessageMenuMembership.idle
+          ? reactions?.reactorsAt(id)
+          : null,
       targets: _targetsOf(request),
       content: query.subject.content,
       emojiPacks: answer.entries.contains(MessageMenuEntry.emojiPacks)
@@ -367,8 +378,20 @@ final class MessageMenuSession {
     ) = offer;
     final messageId = request.messageId;
     switch (result) {
-      case ChatMessageMenuReactionResult(:final reaction):
-        onOutcome(actions.react(messageId, reaction));
+      case ChatMessageMenuReactionResult(
+        :final reaction,
+        :final slot,
+        :final picture,
+        :final source,
+      ):
+        onOutcome(
+          actions.react(
+            messageId,
+            reaction,
+            origin: picture ?? slot,
+            source: source,
+          ),
+        );
       case ChatMessageMenuItemResult(:final itemId):
         final outcome = switch (itemId) {
           MessageMenuActionId.retry => actions.retry(messageId),

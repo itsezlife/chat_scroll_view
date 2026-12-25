@@ -1749,6 +1749,90 @@ class AppLocalizationsRu extends AppLocalizations {
   String get notificationBannerHint => 'Открывает чат';
 
   @override
+  String get reactionPicker => 'Реакции';
+
+  @override
+  String get reactionExpand => 'Больше реакций';
+
+  @override
+  String get reactionRecentlyUsed => 'Недавние';
+
+  @override
+  String get reactionPopular => 'Популярные';
+
+  @override
+  String get reactionNothingFound => 'Реакции не найдены';
+
+  @override
+  String reactionCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count реакций',
+      many: '$count реакций',
+      few: '$count реакции',
+      one: '$count реакция',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get reactionEveryone => 'Все';
+
+  @override
+  String get reactionBack => 'Назад';
+
+  @override
+  String get reactionLoadFailed => 'Не загрузилось. Нажмите, чтобы повторить';
+
+  @override
+  String reactionTodayAt(String time) {
+    return 'сегодня в $time';
+  }
+
+  @override
+  String reactionYesterdayAt(String time) {
+    return 'вчера в $time';
+  }
+
+  @override
+  String reactionDateAt(String date, String time) {
+    return '$date в $time';
+  }
+
+  @override
+  String reactionUnread(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count непрочитанных реакций',
+      many: '$count непрочитанных реакций',
+      few: '$count непрочитанные реакции',
+      one: '$count непрочитанная реакция',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get reactionReadAll => 'Прочитать все реакции';
+
+  @override
+  String reactorMember(int id) {
+    return 'Участник $id';
+  }
+
+  @override
+  String reactorProfile(String name) {
+    return 'Профиль: $name';
+  }
+
+  @override
+  String get reactorOwnName => 'Я';
+
+  @override
+  String get reactorPeerName => 'Собеседник';
+
+  @override
   String get semanticsPanelOpened => 'Панель открыта';
 
   @override
@@ -1786,6 +1870,24 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get semanticsStickerPackStripLabel => 'Наборы стикеров';
+
+  @override
+  String semanticsReactionChip(String reaction, int count, String mine) {
+    String _temp0 = intl.Intl.selectLogic(mine, {
+      'true': 'реакция $reaction, $count, выбрана вами',
+      'other': 'реакция $reaction, $count',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String semanticsReactionChipCustom(int count, String mine) {
+    String _temp0 = intl.Intl.selectLogic(mine, {
+      'true': 'реакция своим эмодзи, $count, выбрана вами',
+      'other': 'реакция своим эмодзи, $count',
+    });
+    return '$_temp0';
+  }
 
   @override
   String get bulletinFavouriteAdded => 'Стикер добавлен в Избранное';
@@ -1876,6 +1978,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'save': 'сохранение',
       'editText': 'изменение сообщений',
       'editMedia': 'замену медиа в сообщениях',
+      'react': 'реакции',
       'other': '$action',
     });
     return '$_temp0';
@@ -1908,6 +2011,18 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String denialUnavailable(String subject) {
     return 'В этом чате не разрешили $subject.';
+  }
+
+  @override
+  String denialReaction(String denial) {
+    String _temp0 = intl.Intl.selectLogic(denial, {
+      'off': 'Реакции в этом чате отключены.',
+      'notInChatList': 'В этом чате нельзя поставить эту реакцию.',
+      'customUnavailable': 'Реакции из наборов эмодзи вам недоступны.',
+      'distinctLimit': 'На сообщении уже максимум разных реакций.',
+      'other': 'Вы не можете ставить реакции в этом чате.',
+    });
+    return '$_temp0';
   }
 
   @override
@@ -2278,7 +2393,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'reply': 'ответ',
       'pin': 'закрепление',
       'delete': 'удаление отсюда',
-      'react': 'реакции',
       'share': 'отправка в другое приложение',
       'copyImage': 'копирование изображения',
       'voice': 'голосовые сообщения',
@@ -2838,6 +2952,30 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get settingsEnlargeUpToDetail =>
       'Сколько обычных эмодзи в сообщении ещё показываются крупно';
+
+  @override
+  String get settingsDoublePressSection => 'Двойное нажатие на сообщение';
+
+  @override
+  String get settingsDoublePressHint =>
+      'Одиночное нажатие ждёт мгновение, не будет ли второго, и только потом открывает меню.';
+
+  @override
+  String settingsDoublePress(String action) {
+    String _temp0 = intl.Intl.selectLogic(action, {
+      'react': 'Реакция',
+      'reply': 'Ответ',
+      'nothing': 'Ничего',
+      'other': '$action',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsQuickReaction => 'Быстрая реакция';
+
+  @override
+  String get settingsReactionButton => 'Кнопка реакции на сообщениях';
 
   @override
   String get settingsChatListSection => 'Список чатов';

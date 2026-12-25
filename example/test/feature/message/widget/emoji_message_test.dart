@@ -20,13 +20,17 @@ import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_messag
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_glyphs.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_header_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_meta_pill.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_reactions_row.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_reactions.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
+import 'package:chat_ui/chat_ui.dart' show ReactionChips;
+import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/testing.dart';
+
+import '../../../support/test_l10n.dart';
 
 final _sticker = EmojiOnly(const [
   EmojiOnlyItem(ContentKey.unicode('\u{1F44D}')),
@@ -76,7 +80,7 @@ void main() {
     TextDirection direction = TextDirection.ltr,
     bool outgoing = false,
     EmojiHeaderData? header,
-    List<EmojiReaction> reactions = const [],
+    MessageReactions? reactions,
     bool edited = false,
     int? views,
     EmojiSendState? sendState,
@@ -95,9 +99,16 @@ void main() {
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        builder: (context, child) =>
-            MessageTokensScope(tokens: MessageTokens.dark, child: child!),
-
+        builder: (context, child) => ChromeThemeScope(
+          palette: const ChromePalette.light(),
+          child: ChromeStringsScope(
+            strings: TestL10n.chrome,
+            child: MessageTokensScope(
+              tokens: MessageTokens.dark,
+              child: child!,
+            ),
+          ),
+        ),
         home: Directionality(
           textDirection: direction,
           child: Scaffold(
@@ -136,7 +147,13 @@ void main() {
                       edited: edited,
                       views: views,
                       header: header,
-                      reactions: reactions,
+                      reactions: MessageRowReactions(
+                        messageId: 1,
+                        reactions: reactions ?? MessageReactions.none,
+                        own: outgoing,
+                        chat: host.reactions,
+                        selection: selection,
+                      ),
                       sendState: sendState,
                       policy: platform,
                       wallpaper: wallpaper,
@@ -450,17 +467,17 @@ void main() {
     });
 
     group('reactions', () {
-      const reactions = [
-        EmojiReaction('\u{1F44D}', 3),
-        EmojiReaction('\u{2764}', 1),
-      ];
+      final reactions = MessageReactions(const [
+        ReactionCount(Reaction.emoji('\u{1F44D}'), count: 3),
+        ReactionCount(Reaction.emoji('\u{2764}'), count: 1),
+      ]);
 
       testWidgets('are 26 dp chips, 29 dp under the text, below the pill', (
         tester,
       ) async {
         await pump(tester, _three, platform: _android, reactions: reactions);
 
-        final row = tester.getRect(find.byType(EmojiReactionsRow));
+        final row = tester.getRect(find.byType(ReactionChips));
         expect(row.height, near(26));
         expect(row.top - body(tester).top, near(59.2 + 29));
         expect(row.left, near(body(tester).left));
@@ -477,7 +494,7 @@ void main() {
         );
 
         expect(
-          tester.getRect(find.byType(EmojiReactionsRow)).right,
+          tester.getRect(find.byType(ReactionChips)).right,
           near(body(tester).right),
         );
       });

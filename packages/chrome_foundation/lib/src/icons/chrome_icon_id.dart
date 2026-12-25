@@ -62,6 +62,9 @@ extension type const ChromeIconId._(String value) {
   /// Move down: what a choice of position moves below the text.
   static const ChromeIconId moveDown = ChromeIconId('moveDown');
 
+  /// Open the rest of what a short row shows, such as every reaction.
+  static const ChromeIconId expand = ChromeIconId('expand');
+
   /// Enlarge, such as a preview's media.
   static const ChromeIconId enlarge = ChromeIconId('enlarge');
 
@@ -239,6 +242,10 @@ extension type const ChromeIconId._(String value) {
   /// crossed out. The entry of a menu that covers media is [spoiler].
   static const ChromeIconId hide = ChromeIconId('hide');
 
+  /// Go to the next unread reaction, a control of its own: an outlined
+  /// heart. The mark beside text is [reaction].
+  static const ChromeIconId nextReaction = ChromeIconId('nextReaction');
+
   /// Every id the stock registry paints.
   static const List<ChromeIconId> stockIds = [
     emoji,
@@ -258,6 +265,7 @@ extension type const ChromeIconId._(String value) {
     lock,
     moveUp,
     moveDown,
+    expand,
     enlarge,
     shrink,
     delete,
@@ -314,9 +322,14 @@ extension type const ChromeIconId._(String value) {
     highQuality,
     timer,
     hide,
+    nextReaction,
   ];
 
   /// The stock ids painted as filled outlines rather than font glyphs:
   /// they cross-fade into another icon, never morph.
   static const List<ChromeIconId> markIds = [pinned, reorder, reaction];
+
+  /// The stock ids painted as one stroke of their own: a control's form of a
+  /// mark. They cross-fade into a font glyph.
+  static const List<ChromeIconId> strokeIds = [nextReaction];
 }

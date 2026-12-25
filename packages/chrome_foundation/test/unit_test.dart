@@ -41,6 +41,7 @@ import 'icons/chrome_stroke_glyph_test.dart' as chrome_stroke_glyph_test;
 import 'icons/lucide_font_test.dart' as lucide_font_test;
 import 'keyboard/surface_keyboard_test.dart' as surface_keyboard_test;
 import 'listenable/listenable_bridge_test.dart' as listenable_bridge_test;
+import 'menu/chrome_back_claim_test.dart' as chrome_back_claim_test;
 import 'menu/chrome_menu_body_test.dart' as chrome_menu_body_test;
 import 'menu/chrome_menu_fit_test.dart' as chrome_menu_fit_test;
 import 'menu/chrome_menu_gesture_test.dart' as chrome_menu_gesture_test;
@@ -111,6 +112,7 @@ import 'tokens/glass_material_tokens_test.dart' as glass_material_tokens_test;
 import 'tokens/panel_tokens_test.dart' as panel_tokens_test;
 import 'tokens/placeholder_tokens_test.dart' as placeholder_tokens_test;
 import 'tokens/pointer_menu_tokens_test.dart' as pointer_menu_tokens_test;
+import 'tokens/reaction_chip_tokens_test.dart' as reaction_chip_tokens_test;
 import 'tokens/selection_menu_tokens_test.dart' as selection_menu_tokens_test;
 import 'tokens/spoiler_tokens_test.dart' as spoiler_tokens_test;
 
@@ -164,6 +166,7 @@ void main() {
   group('menu/chrome_menu_body_test.dart', chrome_menu_body_test.main);
   group('menu/chrome_menu_fit_test.dart', chrome_menu_fit_test.main);
   group('menu/chrome_menu_gesture_test.dart', chrome_menu_gesture_test.main);
+  group('menu/chrome_back_claim_test.dart', chrome_back_claim_test.main);
   group('menu/chrome_menu_replace_test.dart', chrome_menu_replace_test.main);
   group('menu/chrome_menu_rows_test.dart', chrome_menu_rows_test.main);
   group(
@@ -269,6 +272,10 @@ void main() {
   group(
     'tokens/selection_menu_tokens_test.dart',
     selection_menu_tokens_test.main,
+  );
+  group(
+    'tokens/reaction_chip_tokens_test.dart',
+    reaction_chip_tokens_test.main,
   );
   group('tokens/spoiler_tokens_test.dart', spoiler_tokens_test.main);
 }

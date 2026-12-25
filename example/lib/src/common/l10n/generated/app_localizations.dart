@@ -2702,6 +2702,114 @@ abstract class AppLocalizations {
   /// **'Открывает чат'**
   String get notificationBannerHint;
 
+  /// No description provided for @reactionPicker.
+  ///
+  /// In ru, this message translates to:
+  /// **'Реакции'**
+  String get reactionPicker;
+
+  /// No description provided for @reactionExpand.
+  ///
+  /// In ru, this message translates to:
+  /// **'Больше реакций'**
+  String get reactionExpand;
+
+  /// No description provided for @reactionRecentlyUsed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Недавние'**
+  String get reactionRecentlyUsed;
+
+  /// No description provided for @reactionPopular.
+  ///
+  /// In ru, this message translates to:
+  /// **'Популярные'**
+  String get reactionPopular;
+
+  /// No description provided for @reactionNothingFound.
+  ///
+  /// In ru, this message translates to:
+  /// **'Реакции не найдены'**
+  String get reactionNothingFound;
+
+  /// How many reactions a message has.
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, one{{count} реакция} few{{count} реакции} many{{count} реакций} other{{count} реакций}}'**
+  String reactionCount(int count);
+
+  /// No description provided for @reactionEveryone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Все'**
+  String get reactionEveryone;
+
+  /// No description provided for @reactionBack.
+  ///
+  /// In ru, this message translates to:
+  /// **'Назад'**
+  String get reactionBack;
+
+  /// No description provided for @reactionLoadFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не загрузилось. Нажмите, чтобы повторить'**
+  String get reactionLoadFailed;
+
+  /// When a member reacted.
+  ///
+  /// In ru, this message translates to:
+  /// **'сегодня в {time}'**
+  String reactionTodayAt(String time);
+
+  /// When a member reacted.
+  ///
+  /// In ru, this message translates to:
+  /// **'вчера в {time}'**
+  String reactionYesterdayAt(String time);
+
+  /// When a member reacted.
+  ///
+  /// In ru, this message translates to:
+  /// **'{date} в {time}'**
+  String reactionDateAt(String date, String time);
+
+  /// The unread reactions button of a chat, as a screen reader says it.
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, one{{count} непрочитанная реакция} few{{count} непрочитанные реакции} many{{count} непрочитанных реакций} other{{count} непрочитанных реакций}}'**
+  String reactionUnread(int count);
+
+  /// No description provided for @reactionReadAll.
+  ///
+  /// In ru, this message translates to:
+  /// **'Прочитать все реакции'**
+  String get reactionReadAll;
+
+  /// Who reacted, where the chat does not know the name.
+  ///
+  /// In ru, this message translates to:
+  /// **'Участник {id}'**
+  String reactorMember(int id);
+
+  /// The notice of a member pressed in a list of who reacted.
+  ///
+  /// In ru, this message translates to:
+  /// **'Профиль: {name}'**
+  String reactorProfile(String name);
+
+  /// No description provided for @reactorOwnName.
+  ///
+  /// In ru, this message translates to:
+  /// **'Я'**
+  String get reactorOwnName;
+
+  /// No description provided for @reactorPeerName.
+  ///
+  /// In ru, this message translates to:
+  /// **'Собеседник'**
+  String get reactorPeerName;
+
   /// No description provided for @semanticsPanelOpened.
   ///
   /// In ru, this message translates to:
@@ -2755,6 +2863,18 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Наборы стикеров'**
   String get semanticsStickerPackStripLabel;
+
+  /// A reaction under a message, as a screen reader says it.
+  ///
+  /// In ru, this message translates to:
+  /// **'{mine, select, true{реакция {reaction}, {count}, выбрана вами} other{реакция {reaction}, {count}}}'**
+  String semanticsReactionChip(String reaction, int count, String mine);
+
+  /// A custom emoji reaction under a message, as a screen reader says it.
+  ///
+  /// In ru, this message translates to:
+  /// **'{mine, select, true{реакция своим эмодзи, {count}, выбрана вами} other{реакция своим эмодзи, {count}}}'**
+  String semanticsReactionChipCustom(int count, String mine);
 
   /// No description provided for @bulletinFavouriteAdded.
   ///
@@ -2831,7 +2951,7 @@ abstract class AppLocalizations {
   /// A denied action as the object of the sentences below.
   ///
   /// In ru, this message translates to:
-  /// **'{action, select, sendText{отправку сообщений} sendPhoto{отправку фото} sendVideo{отправку видео} sendAnimation{отправку GIF} sendFile{отправку файлов} sendAudio{отправку музыки} sendVoice{отправку голосовых сообщений} sendRoundVideo{отправку видеосообщений} sendSticker{отправку стикеров} sendLinkPreview{отправку превью ссылок} sendPoll{отправку опросов} sendInline{отправку инлайн-результатов} sendNow{отправку сейчас} copy{копирование} forward{пересылку} save{сохранение} editText{изменение сообщений} editMedia{замену медиа в сообщениях} other{{action}}}'**
+  /// **'{action, select, sendText{отправку сообщений} sendPhoto{отправку фото} sendVideo{отправку видео} sendAnimation{отправку GIF} sendFile{отправку файлов} sendAudio{отправку музыки} sendVoice{отправку голосовых сообщений} sendRoundVideo{отправку видеосообщений} sendSticker{отправку стикеров} sendLinkPreview{отправку превью ссылок} sendPoll{отправку опросов} sendInline{отправку инлайн-результатов} sendNow{отправку сейчас} copy{копирование} forward{пересылку} save{сохранение} editText{изменение сообщений} editMedia{замену медиа в сообщениях} react{реакции} other{{action}}}'**
   String denialSubject(String action);
 
   /// No description provided for @denialEveryone.
@@ -2863,6 +2983,12 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'В этом чате не разрешили {subject}.'**
   String denialUnavailable(String subject);
+
+  /// Why a reaction was refused, by the reason.
+  ///
+  /// In ru, this message translates to:
+  /// **'{denial, select, off{Реакции в этом чате отключены.} notInChatList{В этом чате нельзя поставить эту реакцию.} customUnavailable{Реакции из наборов эмодзи вам недоступны.} distinctLimit{На сообщении уже максимум разных реакций.} other{Вы не можете ставить реакции в этом чате.}}'**
+  String denialReaction(String denial);
 
   /// No description provided for @denialReadOnly.
   ///
@@ -3203,7 +3329,7 @@ abstract class AppLocalizations {
   /// Tapping something the app has a place for but no implementation of; `feature` is a NotBuilt name.
   ///
   /// In ru, this message translates to:
-  /// **'Пока не сделано: {feature, select, forward{пересылка} reply{ответ} pin{закрепление} delete{удаление отсюда} react{реакции} share{отправка в другое приложение} copyImage{копирование изображения} voice{голосовые сообщения} downloads{открытие Загрузок} pageInPlace{открытие страницы на месте} pastedMedia{отправка вставленных медиа} emojiEffect{отправка эффекта эмодзи собеседнику} other{это}}'**
+  /// **'Пока не сделано: {feature, select, forward{пересылка} reply{ответ} pin{закрепление} delete{удаление отсюда} share{отправка в другое приложение} copyImage{копирование изображения} voice{голосовые сообщения} downloads{открытие Загрузок} pageInPlace{открытие страницы на месте} pastedMedia{отправка вставленных медиа} emojiEffect{отправка эффекта эмодзи собеседнику} other{это}}'**
   String notBuilt(String feature);
 
   /// No description provided for @actionBack.
@@ -3973,6 +4099,36 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Сколько обычных эмодзи в сообщении ещё показываются крупно'**
   String get settingsEnlargeUpToDetail;
+
+  /// No description provided for @settingsDoublePressSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Двойное нажатие на сообщение'**
+  String get settingsDoublePressSection;
+
+  /// No description provided for @settingsDoublePressHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Одиночное нажатие ждёт мгновение, не будет ли второго, и только потом открывает меню.'**
+  String get settingsDoublePressHint;
+
+  /// What a double press on a message does.
+  ///
+  /// In ru, this message translates to:
+  /// **'{action, select, react{Реакция} reply{Ответ} nothing{Ничего} other{{action}}}'**
+  String settingsDoublePress(String action);
+
+  /// No description provided for @settingsQuickReaction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Быстрая реакция'**
+  String get settingsQuickReaction;
+
+  /// No description provided for @settingsReactionButton.
+  ///
+  /// In ru, this message translates to:
+  /// **'Кнопка реакции на сообщениях'**
+  String get settingsReactionButton;
 
   /// No description provided for @settingsChatListSection.
   ///

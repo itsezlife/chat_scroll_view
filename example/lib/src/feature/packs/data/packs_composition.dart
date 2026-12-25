@@ -121,6 +121,19 @@ abstract final class PacksComposition {
       DeferredRecentsStore(recents),
       (view) => view.dispose(),
     );
+    // One for each surface that searches: a source answers one at a time.
+    EmojiSearchSource search() => teardowns.own(
+      EmojiSearchSource(
+        catalog: catalog,
+        keywords: keywords,
+        languages: languages,
+        recents: shown,
+        preferences: preferences,
+        glyphSupport: glyphSupport,
+        shortcodes: loader.shortcodes,
+      ),
+      (source) => source.dispose(),
+    );
     return (
       shown: shown,
       source: teardowns.own(
@@ -137,18 +150,8 @@ abstract final class PacksComposition {
         ),
         (source) => source.dispose(),
       ),
-      search: teardowns.own(
-        EmojiSearchSource(
-          catalog: catalog,
-          keywords: keywords,
-          languages: languages,
-          recents: shown,
-          preferences: preferences,
-          glyphSupport: glyphSupport,
-          shortcodes: loader.shortcodes,
-        ),
-        (source) => source.dispose(),
-      ),
+      search: search(),
+      reactionSearch: search(),
     );
   }
 
@@ -279,6 +282,7 @@ abstract final class PacksComposition {
       packs: packs,
       describe: known.describe,
       emojiPageSource: emojiPageSource,
+      emojiPacks: installedEmoji,
       libraryShown: libraryShown,
       stickerPageSource: stickerPageSource,
       gifPageSource: gifPageSource,
@@ -336,6 +340,10 @@ abstract final class PacksComposition {
       assets: assets,
       previews: previews,
     ),
+    reactions: ReactionPickerContent(
+      packs: sources.emojiPacks,
+      search: emoji.reactionSearch,
+    ),
     recents: recents,
     recentsShown: emoji.shown,
     describe: sources.describe,
@@ -350,6 +358,7 @@ typedef EmojiParts = ({
   DeferredRecentsStore shown,
   EmojiCollectionSource source,
   EmojiSearchSource search,
+  EmojiSearchSource reactionSearch,
 });
 
 /// What [PacksComposition.panel] makes for the panel's pages.
@@ -357,6 +366,7 @@ typedef PanelSources = ({
   PackSource packs,
   DescribeContent describe,
   CollectionSource emojiPageSource,
+  CollectionSource emojiPacks,
   DeferredLibraryView libraryShown,
   CollectionSource stickerPageSource,
   CollectionSource gifPageSource,

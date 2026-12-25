@@ -189,6 +189,7 @@ final class BackendDialogDto {
     this.pinnedRank,
     this.mutedUntil,
     this.draft,
+    this.unreadReactions = 0,
     this.contact = false,
     this.bot = false,
   });
@@ -220,6 +221,11 @@ final class BackendDialogDto {
 
   /// The unread ones that mention the user.
   final int unreadMentions;
+
+  /// The user's messages with a reaction they have not seen; absent from a
+  /// server before message reactions, read as 0.
+  @JsonKey(defaultValue: 0)
+  final int unreadReactions;
 
   /// The user's read mark.
   final int readInboxMaxId;
@@ -397,6 +403,7 @@ final class BackendMessageDto {
     required this.content,
     this.extra,
     this.clientMessageId,
+    this.reactions,
   });
 
   /// Decodes a message.
@@ -427,6 +434,11 @@ final class BackendMessageDto {
 
   /// The sending device's id of it.
   final String? clientMessageId;
+
+  /// Its reactions as the user sees them, in the answers of `load_messages`
+  /// and `changes_since`; null for none, and in the log, whose payloads carry
+  /// them beside the message.
+  final BackendReactionsDto? reactions;
 }
 
 /// The part of a message's `extra` the app reads.
@@ -442,6 +454,155 @@ final class BackendMessageExtraDto {
 
   /// The author's name in the shipped history.
   final String? legacySender;
+}
+
+// --- Reactions -----------------------------------------------------------------
+
+/// A message's reactions as the user sees them (`message_reactions_json`).
+/// Each reaction is its content key's encoded text.
+@immutable
+@_$dto
+final class BackendReactionsDto {
+  /// See the fields.
+  const BackendReactionsDto({
+    required this.counts,
+    required this.recent,
+    required this.canSeeList,
+  });
+
+  /// Decodes a picture.
+  factory BackendReactionsDto.fromJson(Map<String, dynamic> json) =>
+      _$BackendReactionsDtoFromJson(json);
+
+  /// Each reaction on the message, in the server's order.
+  final List<BackendReactionCountDto> counts;
+
+  /// The last few reactors, the newest last.
+  final List<BackendReactorDto> recent;
+
+  /// Whether the user may read the list of reactors.
+  final bool canSeeList;
+}
+
+/// One reaction of a picture.
+@immutable
+@_$dto
+final class BackendReactionCountDto {
+  /// See the fields.
+  const BackendReactionCountDto({
+    required this.reaction,
+    required this.count,
+    this.chosenOrder,
+  });
+
+  /// Decodes a count.
+  factory BackendReactionCountDto.fromJson(Map<String, dynamic> json) =>
+      _$BackendReactionCountDtoFromJson(json);
+
+  /// The reaction.
+  final String reaction;
+
+  /// How many chose it.
+  final int count;
+
+  /// Its place among the user's own; null when it is not theirs.
+  final int? chosenOrder;
+}
+
+/// One user's reaction.
+@immutable
+@_$dto
+final class BackendReactorDto {
+  /// See the fields.
+  const BackendReactorDto({
+    required this.userId,
+    required this.reaction,
+    required this.date,
+    required this.unread,
+    required this.mine,
+  });
+
+  /// Decodes a reactor.
+  factory BackendReactorDto.fromJson(Map<String, dynamic> json) =>
+      _$BackendReactorDtoFromJson(json);
+
+  /// Who reacted.
+  final int userId;
+
+  /// With what.
+  final String reaction;
+
+  /// When, in Unix seconds.
+  final int date;
+
+  /// Whether it is on the user's message and they have not seen it.
+  final bool unread;
+
+  /// Whether it is the user's.
+  final bool mine;
+}
+
+/// `get_message_reactors`'s answer.
+@immutable
+@_$dto
+final class BackendReactorsPageDto {
+  /// See the fields.
+  const BackendReactorsPageDto({
+    required this.reactors,
+    required this.total,
+    this.nextCursor,
+  });
+
+  /// Decodes a page.
+  factory BackendReactorsPageDto.fromJson(Map<String, dynamic> json) =>
+      _$BackendReactorsPageDtoFromJson(json);
+
+  /// The page's, the newest first.
+  final List<BackendReactorDto> reactors;
+
+  /// How many the list holds under the filter asked with.
+  final int total;
+
+  /// What asks for the next page; null on the last.
+  final String? nextCursor;
+}
+
+/// `get_reaction_rules`'s answer: what the user may do with reactions in a
+/// chat.
+@immutable
+@_$dto
+final class BackendReactionRulesDto {
+  /// See the fields.
+  const BackendReactionRulesDto({
+    required this.mode,
+    required this.list,
+    required this.ownLimit,
+    required this.distinctLimit,
+    required this.custom,
+    required this.canReact,
+  });
+
+  /// Decodes the rules.
+  factory BackendReactionRulesDto.fromJson(Map<String, dynamic> json) =>
+      _$BackendReactionRulesDtoFromJson(json);
+
+  /// `all`, `list` or `none`.
+  final String mode;
+
+  /// The reactions a `list` allows, in its order.
+  final List<String> list;
+
+  /// How many reactions one user may have on a message.
+  final int ownLimit;
+
+  /// How many different ones a message may have.
+  final int distinctLimit;
+
+  /// Whether the user may choose a custom emoji.
+  final bool custom;
+
+  /// Whether the user may react.
+  final bool canReact;
 }
 
 /// The user's counters in a chat after an update.
@@ -509,6 +670,9 @@ sealed class BackendPayloadDto {
         'new_message' => BackendPayloadDto$NewMessage.fromJson(json),
         'edit_message' => BackendPayloadDto$EditMessage.fromJson(json),
         'delete_messages' => BackendPayloadDto$DeleteMessages.fromJson(json),
+        'message_reactions' => BackendPayloadDto$MessageReactions.fromJson(
+          json,
+        ),
         'read_inbox' => BackendPayloadDto$ReadInbox.fromJson(json),
         'read_outbox' => BackendPayloadDto$ReadOutbox.fromJson(json),
         'chat_summary' => BackendPayloadDto$ChatSummary.fromJson(json),
@@ -554,7 +718,7 @@ final class BackendPayloadDto$NewMessage extends BackendPayloadDto {
 @_$dto
 final class BackendPayloadDto$EditMessage extends BackendPayloadDto {
   /// See the fields.
-  const BackendPayloadDto$EditMessage({required this.message});
+  const BackendPayloadDto$EditMessage({required this.message, this.reactions});
 
   /// Decodes the payload.
   factory BackendPayloadDto$EditMessage.fromJson(Map<String, dynamic> json) =>
@@ -562,6 +726,25 @@ final class BackendPayloadDto$EditMessage extends BackendPayloadDto {
 
   /// The message as it is now.
   final BackendMessageDto message;
+
+  /// Its reactions now; null for none, and from a server before message
+  /// reactions.
+  final BackendReactionsDto? reactions;
+}
+
+/// `message_reactions`.
+@_$dto
+final class BackendPayloadDto$MessageReactions extends BackendPayloadDto {
+  /// See the fields.
+  const BackendPayloadDto$MessageReactions({this.reactions});
+
+  /// Decodes the payload.
+  factory BackendPayloadDto$MessageReactions.fromJson(
+    Map<String, dynamic> json,
+  ) => _$BackendPayloadDto$MessageReactionsFromJson(json);
+
+  /// The reactions of the row's message now, or null for none.
+  final BackendReactionsDto? reactions;
 }
 
 /// `delete_messages`.

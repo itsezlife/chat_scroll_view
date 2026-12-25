@@ -1,6 +1,7 @@
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_reactions.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
@@ -29,16 +30,18 @@ abstract final class TestOutbox {
     void Function(Set<MediaKey> keys)? onMediaLetGo,
   }) {
     final known = media ?? OutgoingMedia();
+    final to = server ?? ChatServer$Fake();
     return AppOutbox(
       transfers: transfers,
       session: const AccountSession$Fake(),
       messages: messagesOn(
-        server ?? ChatServer$Fake(),
+        to,
         known,
         networkCut: networkCut,
         latency: latency,
         localIds: localIds,
       ),
+      reactions: AccountReactions$Fake(to),
       media: known,
       appearance: appearance,
       positions: positions,

@@ -50,6 +50,54 @@ Map<String, dynamic> _message({String content = 'Hello\nthere'}) => {
   'client_message_id': 'c-41',
 };
 
+Map<String, dynamic> _reactionsJson() => {
+  'counts': [
+    {'reaction': 'unicode:1F44D', 'count': 2, 'chosen_order': 0},
+    {'reaction': 'document:77', 'count': 1, 'chosen_order': null},
+    {'reaction': 'star:1', 'count': 9, 'chosen_order': null},
+  ],
+  'recent': [
+    {
+      'user_id': 2,
+      'reaction': 'document:77',
+      'date': _seconds,
+      'unread': true,
+      'mine': false,
+    },
+    {
+      'user_id': _me,
+      'reaction': 'unicode:1F44D',
+      'date': _seconds,
+      'unread': false,
+      'mine': true,
+    },
+  ],
+  'can_see_list': true,
+};
+
+// [_reactionsJson], without the reaction of a form this build does not know.
+final _reactions = MessageReactions(
+  const [
+    ReactionCount(Reaction.emoji('\u{1F44D}'), count: 2, chosenOrder: 0),
+    ReactionCount(Reaction.custom(ContentKey.document('77')), count: 1),
+  ],
+  recent: [
+    Reactor(
+      user: const UserId(2),
+      reaction: const Reaction.custom(ContentKey.document('77')),
+      date: _at,
+      unread: true,
+    ),
+    Reactor(
+      user: const UserId(_me),
+      reaction: const Reaction.emoji('\u{1F44D}'),
+      date: _at,
+      mine: true,
+    ),
+  ],
+  canSeeList: true,
+);
+
 const Map<String, dynamic> _counters = {
   'unread_count': 4,
   'unread_mentions': 1,
@@ -124,6 +172,28 @@ void main() {
           preview: MessagePreview.text('Hello there'),
         ),
       ),
+      'edit_message, with reactions': (
+        _row('edit_message', {
+          'message': _message(),
+          'reactions': _reactionsJson(),
+        }),
+        SyncUpdate.editMessage(
+          _chat,
+          message.withReactions(_reactions),
+          preview: MessagePreview.text('Hello there'),
+        ),
+      ),
+      'message_reactions': (
+        _row('message_reactions', {
+          'reactions': _reactionsJson(),
+          'counters': _counters,
+        }),
+        SyncUpdate.messageReactions(_chat, 41, _reactions),
+      ),
+      'message_reactions, the last one gone': (
+        _row('message_reactions', {'reactions': null}),
+        const SyncUpdate.messageReactions(_chat, 41, null),
+      ),
       'delete_messages': (
         _row('delete_messages', {
           'ids': [41],
@@ -196,8 +266,8 @@ void main() {
         ]),
       ),
       'a kind this build does not know': (
-        _row('reaction', {'emoji': 'x'}),
-        const SyncUpdate.unknown('reaction'),
+        _row('future_kind', {'emoji': 'x'}),
+        const SyncUpdate.unknown('future_kind'),
       ),
       'notify_settings': (
         {
@@ -264,6 +334,15 @@ void main() {
     expect(
       adapter.summaryOf(BackendDialogDto.fromJson(_dialog())).avatarVersion,
       summary.avatarVersion,
+    );
+  });
+
+  test('a dialog says how many messages have an unread reaction', () {
+    final dialog = {..._dialog(), 'unread_reactions': 3};
+
+    expect(
+      adapter.summaryOf(BackendDialogDto.fromJson(dialog)).unreadReactions,
+      3,
     );
   });
 

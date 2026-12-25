@@ -28,7 +28,8 @@ final class ChatSession$Messages {
     required ChatSession$Feedback feedback,
     required ChatSession$Rights rights,
     required ChatSurfaces surfaces,
-  }) : _self = self,
+  }) : _chat = chat,
+       _self = self,
        _feedback = feedback,
        _rights = rights,
        _surfaces = surfaces {
@@ -43,6 +44,7 @@ final class ChatSession$Messages {
     teardowns.add(() => chat.outbox.removeNoticeListener(_onNotice));
   }
 
+  final OpenedChat _chat;
   final SelfUser? Function() _self;
   final ChatSession$Feedback _feedback;
   final ChatSession$Rights _rights;
@@ -55,6 +57,24 @@ final class ChatSession$Messages {
   /// Whether [message] is the user's own: what the row's side, the follow of
   /// the tail and the unread count all ask.
   bool isSelf(IChatMessage message) => message.isFrom(_self()?.id);
+
+  /// The newest loaded messages the server stores, the newest first, by the
+  /// server's id.
+  List<({int id, bool own})> recent() {
+    final OpenedChat(:source, :outbox) = _chat;
+    final newest = source.newestKnownId;
+    if (newest == null) return const [];
+    return [
+      for (var id = newest; id > newest - _recentReach && id >= 0; id--)
+        if ((outbox.reactions.serverIdAt(id), source.getMessage(id)) case (
+          final serverId?,
+          final message?,
+        ))
+          (id: serverId, own: isSelf(message)),
+    ];
+  }
+
+  static const int _recentReach = 64;
 
   /// Tells [notices], which nobody showed the chat to hear, once its first
   /// frame is built and its bulletins are a surface.

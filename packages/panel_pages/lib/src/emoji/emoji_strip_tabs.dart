@@ -4,6 +4,7 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
 import 'package:panel_pages/src/emoji/emoji_category_strip.dart';
 import 'package:panel_pages/src/emoji/emoji_strip_footer.dart';
@@ -14,7 +15,7 @@ import 'package:panel_pages/src/strip/panel_strip.dart';
 ///
 /// ## Layout
 ///
-/// One row, [EmojiCategoryStrip.padH] in from both ends, its tabs
+/// One row, [inset] in from both ends, its tabs
 /// [EmojiCategoryStrip.cell] square and [EmojiCategoryStrip.gap] apart: the
 /// recents, the **group** of the categories, then a tab per pack drawn by its
 /// cover. The row scrolls sideways when it does not fit.
@@ -33,6 +34,8 @@ import 'package:panel_pages/src/strip/panel_strip.dart';
 /// scrolls to keep a pack in view and back to its start for the recents and
 /// the group; an open group scrolls to keep its active category in view.
 ///
+/// Without categories there is no group: the recents, then the packs.
+///
 /// The first build, disabled animations and instant motion place everything
 /// at once.
 ///
@@ -48,6 +51,10 @@ class EmojiStripTabs extends StatefulWidget {
     required this.onChoose,
     this.recents,
     this.assets,
+    this.inset = EmojiCategoryStrip.padH,
+    this.pillRadius,
+    this.coverSize = EmojiCategoryStrip.iconSize,
+    this.scale,
     super.key,
   });
 
@@ -65,6 +72,19 @@ class EmojiStripTabs extends StatefulWidget {
 
   /// Where pack covers are drawn from; null draws none.
   final ContentAssetScope? assets;
+
+  /// How far in from either end the row starts.
+  final double inset;
+
+  /// The corners of the pill, or null for round ends.
+  final double? pillRadius;
+
+  /// The side of a pack's cover.
+  final double coverSize;
+
+  /// How large what the tabs show is drawn, as a part of its own size; null for
+  /// its own size. The pill keeps its own.
+  final ValueListenable<double>? scale;
 
   /// The id of a tab the user chose.
   final ValueChanged<String> onChoose;
@@ -86,16 +106,17 @@ class EmojiStripTabs extends StatefulWidget {
 // stickers strip: 30 px tabs 3 px apart from 11 px in, pictures 24 px, the
 // pill swelling as the strip draws it, and a pack's cover
 // a still of its first frame.
-const PanelStripMetrics _metrics = PanelStripMetrics(
-  tabWidth: EmojiCategoryStrip.cell,
-  tabHeight: EmojiCategoryStrip.cell,
-  gap: EmojiCategoryStrip.gap,
-  padH: EmojiCategoryStrip.padH,
-  iconSize: EmojiCategoryStrip.iconSize,
-  coverSize: EmojiCategoryStrip.iconSize,
-  swell: PanelStripSwell.emoji,
-  coverPlays: false,
-);
+PanelStripMetrics _metricsOf(double inset, double coverSize) =>
+    PanelStripMetrics(
+      tabWidth: EmojiCategoryStrip.cell,
+      tabHeight: EmojiCategoryStrip.cell,
+      gap: EmojiCategoryStrip.gap,
+      padH: inset,
+      iconSize: EmojiCategoryStrip.iconSize,
+      coverSize: coverSize,
+      swell: PanelStripSwell.emoji,
+      coverPlays: false,
+    );
 
 class _EmojiStripTabsState extends State<EmojiStripTabs>
     with TickerProviderStateMixin {
@@ -132,9 +153,21 @@ class _EmojiStripTabsState extends State<EmojiStripTabs>
 
   bool get _hasRecents => widget.recents != null;
 
-  int get _groupIndex => _hasRecents ? 1 : 0;
+  bool get _hasGroup => widget.categories.isNotEmpty;
 
-  int get _tabCount => _groupIndex + 1 + widget.packs.length;
+  // Where the group is: before every tab when there is none.
+  int get _groupIndex => switch ((_hasGroup, _hasRecents)) {
+    (false, _) => -1,
+    (true, true) => 1,
+    (true, false) => 0,
+  };
+
+  // Where the packs start.
+  int get _packsIndex => (_hasRecents ? 1 : 0) + (_hasGroup ? 1 : 0);
+
+  int get _tabCount => _packsIndex + widget.packs.length;
+
+  late PanelStripMetrics _metrics = _metricsOf(widget.inset, widget.coverSize);
 
   double get _groupOpenWidth =>
       EmojiStripTabs.groupPitch *
@@ -155,7 +188,7 @@ class _EmojiStripTabsState extends State<EmojiStripTabs>
     if (widget.recents?.id == id) return 0;
     if (widget.categories.any((icon) => icon.id == id)) return _groupIndex;
     final pack = widget.packs.indexWhere((icon) => icon.id == id);
-    return pack < 0 ? null : _groupIndex + 1 + pack;
+    return pack < 0 ? null : _packsIndex + pack;
   }
 
   // --- Following the active tab ---------------------------------------------
@@ -169,10 +202,15 @@ class _EmojiStripTabsState extends State<EmojiStripTabs>
   @override
   void didUpdateWidget(EmojiStripTabs oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.inset != widget.inset ||
+        oldWidget.coverSize != widget.coverSize) {
+      _metrics = _metricsOf(widget.inset, widget.coverSize);
+    }
     final moved =
         oldWidget.active != widget.active ||
         oldWidget.recents?.id != widget.recents?.id ||
-        oldWidget.packs.length != widget.packs.length;
+        oldWidget.packs.length != widget.packs.length ||
+        oldWidget.categories.isEmpty != widget.categories.isEmpty;
     if (moved) _aim(animate: _slide.placed);
   }
 
@@ -220,7 +258,7 @@ class _EmojiStripTabsState extends State<EmojiStripTabs>
     if (!_row.hasClients) return;
     final position = _row.position;
     double? to;
-    if (index <= _groupIndex) {
+    if (index < _packsIndex) {
       to = 0;
     } else {
       final bounds = _rowAt(open ? 1 : 0).boundsOf(index);
@@ -289,13 +327,29 @@ class _EmojiStripTabsState extends State<EmojiStripTabs>
     final colorDuration = _still
         ? Duration.zero
         : PanelStripMetrics.slideDuration;
-    Widget tab(EmojiFooterIcon icon) => _Tab(
-      icon: icon,
-      selected: icon.id == widget.active,
-      tokens: tokens,
-      assets: widget.assets,
-      duration: colorDuration,
-      onTap: () => widget.onChoose(icon.id),
+    Widget scaled(Widget child) => switch (widget.scale) {
+      final scale? => ValueListenableBuilder(
+        valueListenable: scale,
+        child: child,
+        builder: (context, scale, child) => Transform.scale(
+          scale: scale,
+          transformHitTests: false,
+          child: child,
+        ),
+      ),
+      null => child,
+    };
+    Widget tab(EmojiFooterIcon icon) => scaled(
+      _Tab(
+        icon: icon,
+        selected: icon.id == widget.active,
+        tokens: tokens,
+        assets: widget.assets,
+        metrics: _metrics,
+        pressRadius: widget.pillRadius,
+        duration: colorDuration,
+        onTap: () => widget.onChoose(icon.id),
+      ),
     );
 
     return SingleChildScrollView(
@@ -307,7 +361,7 @@ class _EmojiStripTabsState extends State<EmojiStripTabs>
           final open = _openNow;
           final row = _rowAt(open);
           final pill = row.pillAt(_slide);
-          final group = row.boundsOf(_groupIndex);
+          final group = _hasGroup ? row.boundsOf(_groupIndex) : Rect.zero;
           return SizedBox(
             width: row.width,
             height: EmojiCategoryStrip.height,
@@ -315,46 +369,54 @@ class _EmojiStripTabsState extends State<EmojiStripTabs>
               children: [
                 Positioned.fromRect(
                   rect: pill,
-                  child: PanelStripPill(tokens: tokens, height: pill.height),
+                  child: PanelStripPill(
+                    tokens: tokens,
+                    height: pill.height,
+                    radius: widget.pillRadius,
+                  ),
                 ),
                 if (widget.recents case final recents?)
                   Positioned.fromRect(
                     rect: row.boundsOf(0),
                     child: tab(recents),
                   ),
-                Positioned.fromRect(
-                  rect: group,
-                  child: ClipPath(
-                    key: EmojiStripTabs.groupKey,
-                    clipper: _GroupClip(pill: pill.shift(-group.topLeft)),
-                    child: SingleChildScrollView(
-                      controller: _inside,
-                      scrollDirection: Axis.horizontal,
-                      physics: open >= 1
-                          ? null
-                          : const NeverScrollableScrollPhysics(),
-                      child: Row(
-                        children: [
-                          for (final (i, icon)
-                              in widget.categories.indexed) ...[
-                            if (i > 0)
-                              const SizedBox(
-                                width: EmojiStripTabs.groupPitch - _cell,
+                if (_hasGroup)
+                  Positioned.fromRect(
+                    rect: group,
+                    child: ClipPath(
+                      key: EmojiStripTabs.groupKey,
+                      clipper: _GroupClip(pill: pill.shift(-group.topLeft)),
+                      child: SingleChildScrollView(
+                        controller: _inside,
+                        scrollDirection: Axis.horizontal,
+                        physics: open >= 1
+                            ? null
+                            : const NeverScrollableScrollPhysics(),
+                        child: Row(
+                          children: [
+                            for (final (i, icon)
+                                in widget.categories.indexed) ...[
+                              if (i > 0)
+                                const SizedBox(
+                                  width: EmojiStripTabs.groupPitch - _cell,
+                                ),
+                              SizedBox.square(
+                                dimension: _cell,
+                                child: tab(icon),
                               ),
-                            SizedBox.square(dimension: _cell, child: tab(icon)),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
                   ),
-                ),
                 // Keyed by pack, so a pack added or moved in front moves
                 // the others' covers with them instead of handing each its
                 // neighbour's content to load again.
                 for (final (i, pack) in widget.packs.indexed)
                   Positioned.fromRect(
                     key: ValueKey<String>(pack.id),
-                    rect: row.boundsOf(_groupIndex + 1 + i),
+                    rect: row.boundsOf(_packsIndex + i),
                     child: tab(pack),
                   ),
               ],
@@ -394,6 +456,8 @@ class _Tab extends StatelessWidget {
     required this.selected,
     required this.tokens,
     required this.assets,
+    required this.metrics,
+    required this.pressRadius,
     required this.duration,
     required this.onTap,
   });
@@ -402,6 +466,10 @@ class _Tab extends StatelessWidget {
   final bool selected;
   final PanelTokens tokens;
   final ContentAssetScope? assets;
+  final PanelStripMetrics metrics;
+
+  // The corners of the press: the pill's.
+  final double? pressRadius;
   final Duration duration;
   final VoidCallback onTap;
 
@@ -412,14 +480,19 @@ class _Tab extends StatelessWidget {
     label: icon.label,
     onTap: onTap,
     child: ExcludeSemantics(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: ChromeInk(
+        color: tokens.categoryIcon.withValues(
+          alpha: tokens.categoryIcon.a * 0.18,
+        ),
+        borderRadius: BorderRadius.circular(
+          pressRadius ?? metrics.tabHeight / 2,
+        ),
         onTap: onTap,
         child: Center(
           child: switch ((icon.icon, icon.cover, assets)) {
             (final chrome?, _, _) => PanelStripIcon(
               icon: chrome,
-              size: _metrics.iconSize,
+              size: metrics.iconSize,
               selected: selected,
               tokens: tokens,
               duration: duration,
@@ -429,8 +502,8 @@ class _Tab extends StatelessWidget {
             (null, final cover?, final scope?) => PanelStripCover(
               content: cover,
               scope: scope,
-              size: _metrics.coverSize,
-              plays: _metrics.coverPlays,
+              size: metrics.coverSize,
+              plays: metrics.coverPlays,
               tokens: tokens,
             ),
             _ => const SizedBox.shrink(),

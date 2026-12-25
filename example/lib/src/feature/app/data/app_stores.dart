@@ -8,6 +8,7 @@ import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_s
 import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store_stored.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/data/kept_edits.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/message_settings.dart';
+import 'package:chat_scroll_view_example/src/feature/message/data/quick_reaction_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/shipped_packs_seed.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/model/settings_groups.dart';
 import 'package:content_model/content_model.dart';
@@ -83,6 +84,11 @@ abstract final class AppStores {
       setting(ChatListSettings.swipeAction),
       setting(AppLanguage.setting),
     ).wait;
+    final quickReactionLoad = (
+      setting(QuickReactionSetting.actionSetting),
+      setting(QuickReactionSetting.reactionSetting),
+      setting(QuickReactionSetting.controlSetting),
+    ).wait;
     final keptEditsLoad = KeptEdits.load(
       storage,
     ).then((kept) => teardowns.own(kept, (kept) => kept.dispose()));
@@ -124,6 +130,7 @@ abstract final class AppStores {
       swipeAction,
       language,
     ) = await settings;
+    final (quickAction, quickReaction, quickControl) = await quickReactionLoad;
     final keptEdits = await keptEditsLoad;
     return (
       recents: recents,
@@ -135,6 +142,11 @@ abstract final class AppStores {
         largeEmoji: largeEmoji,
         largeEmojiDesktopLimit: largeEmojiDesktopLimit,
         corners: messageCorners,
+        quickReaction: QuickReactionSetting(
+          action: quickAction,
+          reaction: quickReaction,
+          control: quickControl,
+        ),
       ),
       chatList: ChatListStores(
         archiveHidden: archiveHidden,

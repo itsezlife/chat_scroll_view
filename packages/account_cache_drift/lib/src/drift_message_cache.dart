@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:account_cache_drift/account_cache.drift.dart';
+import 'package:account_cache_drift/src/account_cache_op.dart';
 import 'package:account_cache_drift/src/account_cache_tables.dart';
 import 'package:content_model/content_model.dart';
 import 'package:drift/drift.dart';
@@ -231,6 +232,28 @@ final class DriftMessageCache implements MessageCache {
     }
   }
 
+  /// Replaces the reactions of the messages of [chat] that [pictures] names,
+  /// null for none. Only messages held change, and only in their reactions:
+  /// a message that is not held, or is a tombstone, is left out, and no
+  /// change time or complete span moves.
+  Future<void> putReactions(
+    CachedChatId chat,
+    Map<int, MessageReactions?> pictures,
+  ) async {
+    _checkChat(chat);
+    if (pictures.isEmpty) return;
+    await _db.batch((batch) {
+      for (final MapEntry(key: id, value: reactions) in pictures.entries) {
+        batch.update(
+          _t.cachedMessages,
+          CachedMessagesCompanion(reactions: Value(_reactionBytes(reactions))),
+          where: (m) =>
+              m.chatId.equals(chat) & m.id.equals(id) & m.deleted.equals(false),
+        );
+      }
+    });
+  }
+
   Future<void> _upsert(CachedChatId chat, List<CachedMessage> messages) =>
       _db.batch(
         (batch) => batch.insertAllOnConflictUpdate(_t.cachedMessages, [
@@ -243,6 +266,8 @@ final class DriftMessageCache implements MessageCache {
               updatedAt: message.updatedAt.microsecondsSinceEpoch,
               deleted: const Value(false),
               body: message.body,
+              // Set even when null: a put replaces the row whole.
+              reactions: Value(_reactionBytes(message.reactions)),
             ),
         ]),
       );
@@ -283,7 +308,36 @@ final class DriftMessageCache implements MessageCache {
     createdAt: DateTime.fromMicrosecondsSinceEpoch(row.createdAt, isUtc: true),
     updatedAt: DateTime.fromMicrosecondsSinceEpoch(row.updatedAt, isUtc: true),
     body: row.body,
+    reactions: _reactions(row),
   );
+
+  static const MessageReactionsCodec _reactionsCodec = MessageReactionsCodec();
+
+  static Uint8List? _reactionBytes(MessageReactions? reactions) =>
+      switch (reactions) {
+        final reactions? => _reactionsCodec.encode(reactions),
+        null => null,
+      };
+
+  // Bytes this build does not read are a message without reactions: the
+  // next update or fetch of the message brings them again.
+  static MessageReactions? _reactions(MessageRow row) {
+    final bytes = row.reactions;
+    if (bytes == null) return null;
+    try {
+      return _reactionsCodec.decode(bytes);
+    } on FormatException catch (error, stackTrace) {
+      ChatDiagnostics.current.emit(
+        ChatEventLevel.warning,
+        ChatEventCategory.navigation,
+        AccountCacheOp.reactionsUnreadable,
+        correlation: ChatCorrelation(chatId: row.chatId, scrollId: '${row.id}'),
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return null;
+    }
+  }
 
   static void _checkChat(CachedChatId chat) {
     if (chat.isEmpty) throw ArgumentError.value(chat, 'chat', 'is empty');

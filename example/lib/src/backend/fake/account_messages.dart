@@ -14,7 +14,8 @@ import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/message_edit.dart';
 import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
-import 'package:content_model/content_model.dart' show MediaItemId;
+import 'package:content_model/content_model.dart'
+    show MediaItemId, MessageReactions;
 import 'package:flutter/foundation.dart' show ValueListenable;
 
 /// The user's messages, edits, deletes and read marks on the in-process
@@ -126,11 +127,24 @@ final class OpenChatRemote$Fake implements OpenChatRemote {
   final ChatId _chatId;
 
   @override
-  Stream<OutboxStoredMessage> get deliveries =>
-      _server.deliveries(_chatId).map(_rows.storedOf);
+  Stream<OutboxStoredMessage> get deliveries => _server
+      .deliveries(_chatId)
+      .map(
+        (message) => _rows.storedOf(
+          message,
+          reactions: _server.reactionsOf(_chatId, message.id),
+        ),
+      );
 
   @override
   ValueListenable<int?> get readPoint => _server.readUpTo(_chatId);
+
+  @override
+  Iterable<int> get reacted => _server.reactedIn(_chatId);
+
+  @override
+  MessageReactions? reactionsOf(int serverId) =>
+      _server.reactionsOf(_chatId, serverId);
 
   @override
   bool isDeleted(int serverId) =>
@@ -180,9 +194,10 @@ final class OutgoingMessageSender$Fake
   ) async {
     if (_away()) return const OutgoingSendAnswer.unreachable();
     final payload = request.payload;
+    final chatId = ChatId.ofOutbox(request.chatId);
     final answer = await _server.send(
       ChatServerSend(
-        chatId: ChatId.ofOutbox(request.chatId),
+        chatId: chatId,
         clientMessageId: request.clientMessageId,
         proposedId: request.proposedId,
         sender: payload.sender,
@@ -206,10 +221,13 @@ final class OutgoingMessageSender$Fake
             body: message.body,
             extras: message.extras,
           ),
-          missing: _missing(missing),
+          missing: _missing(chatId, missing),
         ),
       ChatServerAnswer$Conflict(:final nextId, :final missing) =>
-        OutgoingSendAnswer.conflict(nextId: nextId, missing: _missing(missing)),
+        OutgoingSendAnswer.conflict(
+          nextId: nextId,
+          missing: _missing(chatId, missing),
+        ),
       ChatServerAnswer$Rejected(:final code) => OutgoingSendAnswer.rejected(
         code,
         retryable: true,
@@ -227,8 +245,12 @@ final class OutgoingMessageSender$Fake
     };
   }
 
-  List<IChatMessage> _missing(List<ChatServerMessage> messages) => [
-    for (final message in messages) _rows.rowOf(message),
+  List<IChatMessage> _missing(
+    ChatId chatId,
+    List<ChatServerMessage> messages,
+  ) => [
+    for (final message in messages)
+      _rows.rowOf(message, reactions: _server.reactionsOf(chatId, message.id)),
   ];
 }
 
@@ -283,7 +305,7 @@ final class OutgoingEditSender$Fake implements OutgoingEditSender<MessageEdit> {
       };
 }
 
-/// Sends a delete, a read mark or a chat list command; see
+/// Sends a delete, a read mark, reactions or a chat list command; see
 /// [AccountMessages$Fake].
 ///
 /// | The server | Answer |
@@ -291,6 +313,9 @@ final class OutgoingEditSender$Fake implements OutgoingEditSender<MessageEdit> {
 /// | deletes the message, or no longer stores it | applied |
 /// | refuses the delete | rejected: dropped silently |
 /// | a read mark | applied |
+/// | takes the user's reactions, or no longer stores the message | applied |
+/// | refuses the user's reactions | rejected with its code (`ReactionRefusal`) |
+/// | reactions read, some or all | applied |
 /// | a chat list command | the account's ([AccountCommands.chatState]) |
 /// | any other kind | rejected: the account has no such action |
 final class ChatActionSender$Fake implements ChatActionSender {
@@ -322,6 +347,23 @@ final class ChatActionSender$Fake implements ChatActionSender {
       }),
       ChatAction$ReadMark(:final upTo) => _reached(() {
         _server.markReadByUser(chatId, upTo);
+        return const ChatActionAnswer.applied();
+      }),
+      ChatAction$Reactions(:final message, :final reactions) => _reached(() {
+        final id = message.idOn(_server, chatId);
+        // Gone: nothing is left to react to.
+        if (id == null) return const ChatActionAnswer.applied();
+        return switch (_server.applyReactions(chatId, id, reactions)) {
+          null => const ChatActionAnswer.applied(),
+          final code => ChatActionAnswer.rejected(code),
+        };
+      }),
+      ChatAction$ReadReactions(:final messages) => _reached(() {
+        _server.seeReactions(chatId, messages);
+        return const ChatActionAnswer.applied();
+      }),
+      ChatAction$ReadAllReactions() => _reached(() {
+        _server.seeReactions(chatId);
         return const ChatActionAnswer.applied();
       }),
       final action => CommandAnswer.of(_commands?.chatState(chatId, action)),

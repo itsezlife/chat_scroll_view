@@ -73,6 +73,40 @@ void main() {
             removedChats: const {a},
           ),
         ),
+        (
+          'reactions of a message put',
+          () => SyncApplication(
+            state: state,
+            puts: {
+              a: [message(1)],
+            },
+            reactions: const {
+              a: {1: null},
+            },
+          ),
+        ),
+        (
+          'reactions of a message deleted',
+          () => SyncApplication(
+            state: state,
+            deletes: const {
+              a: {1},
+            },
+            reactions: const {
+              a: {1: null},
+            },
+          ),
+        ),
+        (
+          'a chat removed with reactions',
+          () => SyncApplication(
+            state: state,
+            reactions: const {
+              a: {1: null},
+            },
+            removedChats: const {a},
+          ),
+        ),
       ];
 
       for (final (wrong, make) in table) {
@@ -137,6 +171,17 @@ void main() {
           preview: MessagePreview.text('p'),
           outgoing: true,
         ),
+      );
+      MessageReactions liked(int count) => MessageReactions([
+        ReactionCount(const Reaction.emoji('👍'), count: count),
+      ]);
+      expect(
+        SyncUpdate.messageReactions(a, 1, liked(1)),
+        SyncUpdate.messageReactions(a, 1, liked(1)),
+      );
+      expect(
+        SyncUpdate.messageReactions(a, 1, liked(1)),
+        isNot(const SyncUpdate.messageReactions(a, 1, null)),
       );
       expect(
         Difference.complete(const [SyncUpdate.unknown('x')], state),

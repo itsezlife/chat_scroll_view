@@ -10,6 +10,8 @@ import 'package:panel_catalog/panel_catalog_diagnostics.dart';
 import 'package:panel_catalog/src/model/catalog_glyph_box.dart'
     show CatalogContentBox;
 import 'package:panel_catalog/src/model/catalog_leaf.dart';
+import 'package:panel_catalog/src/model/catalog_leaf_lock.dart';
+import 'package:panel_catalog/src/model/catalog_leaf_more.dart';
 import 'package:panel_catalog/src/model/catalog_section_action.dart';
 import 'package:panel_catalog/src/viewport/catalog_glyph_sprite_batch.dart';
 import 'package:panel_catalog/src/viewport/catalog_leaf_binding_pool.dart';
@@ -203,6 +205,9 @@ final class CatalogLeafPainter {
   // The screen in the pass's canvas coordinates, or null.
   Rect? _screen;
   bool _needsFrame = false;
+
+  // The cells of the pass with a lock over them.
+  final List<Rect> _locked = [];
   ui.Shader? _washShader;
 
   /// Resolved paint tokens from [PanelCatalogThemeData] at the viewport.
@@ -213,7 +218,8 @@ final class CatalogLeafPainter {
     if (_theme == value) return;
     final headerPaintChanged =
         _theme.sectionHeaderStyle != value.sectionHeaderStyle ||
-        _theme.sectionHeaderStartInset != value.sectionHeaderStartInset;
+        _theme.sectionHeaderStartInset != value.sectionHeaderStartInset ||
+        _theme.sectionHeaderCentered != value.sectionHeaderCentered;
     _theme = value;
     _applyTheme(value);
     if (headerPaintChanged) {
@@ -255,6 +261,7 @@ final class CatalogLeafPainter {
     _animateWash = animateWash;
     _needsFrame = false;
     _textures.clear();
+    _locked.clear();
   }
 
   /// Closes the pass: draws the glyph sprites queued by [paintLeaf], one
@@ -286,6 +293,23 @@ final class CatalogLeafPainter {
     needsCompositing: needsCompositing,
   );
 
+  /// Draws the locks of the closed pass's cells, over everything the cells
+  /// drew, their textures included, inside [clipRect].
+  void paintLocks(
+    PaintingContext context,
+    Rect clipRect,
+    TextDirection direction,
+  ) {
+    if (_locked.isEmpty) return;
+    final canvas = context.canvas
+      ..save()
+      ..clipRect(clipRect);
+    for (final cell in _locked) {
+      CatalogLeafLock.paint(canvas, cell, direction);
+    }
+    canvas.restore();
+  }
+
   void _releaseWashShader() {
     _washShader?.dispose();
     _washShader = null;
@@ -300,7 +324,9 @@ final class CatalogLeafPainter {
   /// [CatalogLeafPaintTheme.sectionHeaderStartInset] in from the band's start
   /// edge (left in a left-to-right header, right in a right-to-left one) and
   /// ends where the action's hit area begins, or at the band's end edge when
-  /// there is no action; the action sits at the end edge.
+  /// there is no action; the action sits at the end edge. Under
+  /// [CatalogLeafPaintTheme.sectionHeaderCentered] the title of a header with
+  /// no action sits in the middle of the band, as far in at both ends.
   ///
   /// Under a theme with a hover wash, a painted action icon has ink:
   /// [actionHovered] fills the circle it sits in with the hover wash, and
@@ -319,16 +345,20 @@ final class CatalogLeafPainter {
     final ltr = direction == TextDirection.ltr;
     final action = _actionLayout(header);
     final bandEnd = header.left + header.width;
+    final centered = theme.sectionHeaderCentered && action == null;
     // The title's box, from its end-side limit to its start-side limit.
-    final titleLeft = ltr
+    final titleLeft = ltr || centered
         ? header.left + inset
         : action?.hit.right ?? header.left;
-    final titleRight = ltr ? action?.hit.left ?? bandEnd : bandEnd - inset;
+    final titleRight = ltr && !centered
+        ? action?.hit.left ?? bandEnd
+        : bandEnd - inset;
     final paragraph = _paragraph(
       header.title,
       theme.sectionHeaderStyle,
       width: math.max<double>(0, titleRight - titleLeft),
       direction: direction,
+      align: centered ? TextAlign.center : null,
     );
     final textY = header.top + (header.height - paragraph.height) / 2;
     canvas.drawParagraph(
@@ -586,6 +616,16 @@ final class CatalogLeafPainter {
       height: glyphSize,
     );
 
+    final mark = slot.leaf.mark;
+    if (mark == CatalogLeafMark.chosen) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          cellRect.deflate(1),
+          const Radius.circular(CatalogLeafMark.chosenRadius),
+        ),
+        _highlightPaint..color = theme.leafPressHighlightColor,
+      );
+    }
     // Under the content like the press wash: a sprite is queued and drawn at
     // the end of the pass, over everything painted here.
     final hover = theme.leafHoverHighlightColor;
@@ -629,6 +669,28 @@ final class CatalogLeafPainter {
       );
     }
 
+    if (slot.leaf.more case final more?) {
+      CatalogLeafMore.paint(
+        canvas,
+        cellRect,
+        more,
+        title: theme.sectionHeaderStyle,
+        scale: pressScale,
+      );
+      return;
+    }
+    switch (mark) {
+      case CatalogLeafMark.away:
+        return;
+      case CatalogLeafMark.locked:
+        _locked.add(cellRect);
+      case CatalogLeafMark.chosen || CatalogLeafMark.none:
+        break;
+    }
+    final scale = mark == CatalogLeafMark.chosen
+        ? pressScale * CatalogLeafMark.chosenScale
+        : pressScale;
+
     // Read once: for a baked glyph this asks the atlas, which queues the reload
     // of a released page, so it is neither free nor to be repeated per leaf.
     final binding = bound?.binding;
@@ -668,8 +730,8 @@ final class CatalogLeafPainter {
           _needsFrame = true;
           final standIn = Rect.fromCenter(
             center: glyphRect.center,
-            width: glyphRect.width * pressScale,
-            height: glyphRect.height * pressScale,
+            width: glyphRect.width * scale,
+            height: glyphRect.height * scale,
           );
           _paintUnderContent(
             canvas,
@@ -689,7 +751,7 @@ final class CatalogLeafPainter {
           box: glyphRect,
           fit: slot.leaf.contentFit,
           anchor: cellRect.center,
-          pressScale: pressScale,
+          pressScale: scale,
           opacity: opacity,
         );
         return;
@@ -699,18 +761,18 @@ final class CatalogLeafPainter {
         box: glyphRect,
         fit: slot.leaf.contentFit,
         anchor: cellRect.center,
-        pressScale: pressScale,
+        pressScale: scale,
         opacity: opacity,
       );
       return;
     }
 
-    final scaled = pressScale != 1;
+    final scaled = scale != 1;
     if (scaled) {
       canvas
         ..save()
         ..translate(cellRect.center.dx, cellRect.center.dy)
-        ..scale(pressScale)
+        ..scale(scale)
         ..translate(-cellRect.center.dx, -cellRect.center.dy);
     }
 

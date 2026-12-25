@@ -30,6 +30,7 @@ import 'package:chat_scroll_view_example/src/feature/message/model/message_body_
 import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/link_actions_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_offer.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_reactions.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_presenter.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/lost_source.dart';
@@ -121,6 +122,7 @@ final class ChatSurfaces$Screen implements ChatSurfaces {
     required ChatSelectionPolicy selectionPolicy,
     required ChatRowPresence row,
     PackSource? packs,
+    MessageMenuReactions? reactions,
   }) => MessageMenuPresenter.show(
     context,
     offer,
@@ -128,6 +130,7 @@ final class ChatSurfaces$Screen implements ChatSurfaces {
     selectionPolicy: selectionPolicy,
     row: row,
     packs: packs,
+    reactions: reactions,
   );
 
   @override

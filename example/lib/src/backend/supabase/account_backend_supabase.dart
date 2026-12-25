@@ -4,6 +4,7 @@ import 'package:chat_scroll_view_example/src/backend/push_devices.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_chats_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_messages_supabase.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/account_reactions_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_session_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_client.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
@@ -69,6 +70,7 @@ final class AccountBackend$Supabase implements AccountBackend {
         commands: commands,
       ),
       commands: commands,
+      reactions: AccountReactions$Supabase(client),
       notifySettings: NotifySettingsServer$Supabase(client),
       push: (
         registry: PushRegistry$Supabase(client),
@@ -87,6 +89,7 @@ final class AccountBackend$Supabase implements AccountBackend {
     required this.history,
     required this.messages,
     required this.commands,
+    required this.reactions,
     required this.notifySettings,
     required this.push,
     required this.uploads,
@@ -114,6 +117,9 @@ final class AccountBackend$Supabase implements AccountBackend {
 
   @override
   final AccountCommands$Supabase commands;
+
+  @override
+  final AccountReactions reactions;
 
   @override
   final NotifySettingsServer$Supabase notifySettings;

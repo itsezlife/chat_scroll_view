@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:chat_scroll_view/src/chat_widgets/chat_scroll_theme.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_item.dart';
+import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_page.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_slots.dart';
 import 'package:flutter/material.dart';
 
@@ -60,6 +61,7 @@ class ChatMessageMenuCard extends StatelessWidget {
         context,
         ChatMessageMenuSurface.card(
           cornerRadius: ChatScrollTheme.menuOf(context).cardRadius ?? 12,
+          shown: ChatMessageMenuFade.of(context),
         ),
         // The rows' ink layer: a host surface is not a Material.
         Material(type: MaterialType.transparency, child: rows),
@@ -134,10 +136,18 @@ class ChatMessageMenuActionList extends StatelessWidget {
     required this.onSelect,
     this.itemBuilder,
     this.surfaceBuilder,
+    this.pages,
+    this.maxPageHeight = double.infinity,
     this.minWidth = ChatMessageMenuCard.defaultMinWidth,
     this.maxWidth = double.infinity,
     super.key,
   });
+
+  /// Shows the pages of [items]' page rows; without it they open none.
+  final ChatMessageMenuPages? pages;
+
+  /// The tallest a page may be.
+  final double maxPageHeight;
 
   /// The narrowest the card is.
   final double minWidth;
@@ -168,43 +178,57 @@ class ChatMessageMenuActionList extends StatelessWidget {
     final onSurface = colorScheme.onSurface;
     final error = menuTheme.destructiveColor ?? colorScheme.error;
 
+    final rows = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        for (final item in items)
+          switch (item) {
+            ChatMessageMenuDivider() => Divider(
+              height: 1,
+              thickness: 1,
+              color:
+                  menuTheme.dividerColor ??
+                  colorScheme.outlineVariant.withValues(alpha: 0.45),
+            ),
+            ChatMessageMenuCustom(:final builder) => builder(context),
+            final ChatMessageMenuPageItem item => item.row(
+              context,
+              () => pages?.open(item),
+            ),
+            ChatMessageMenuEntry(:final id, :final builder) => builder(
+              context,
+              () => onSelect(id),
+            ),
+            ChatMessageMenuAction() =>
+              itemBuilder?.call(
+                    context,
+                    item,
+                    item.enabled ? () => onSelect(item.id) : null,
+                  ) ??
+                  _ActionRow(
+                    item: item,
+                    onSurface: onSurface,
+                    error: error,
+                    onTap: item.enabled ? () => onSelect(item.id) : null,
+                  ),
+          },
+      ],
+    );
     return ChatMessageMenuCard(
       surfaceBuilder: surfaceBuilder,
       minWidth: minWidth,
       maxWidth: maxWidth,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          for (final item in items)
-            switch (item) {
-              ChatMessageMenuDivider() => Divider(
-                height: 1,
-                thickness: 1,
-                color:
-                    menuTheme.dividerColor ??
-                    colorScheme.outlineVariant.withValues(alpha: 0.45),
-              ),
-              ChatMessageMenuCustom(:final builder) => builder(context),
-              ChatMessageMenuEntry(:final id, :final builder) => builder(
-                context,
-                () => onSelect(id),
-              ),
-              ChatMessageMenuAction() =>
-                itemBuilder?.call(
-                      context,
-                      item,
-                      item.enabled ? () => onSelect(item.id) : null,
-                    ) ??
-                    _ActionRow(
-                      item: item,
-                      onSurface: onSurface,
-                      error: error,
-                      onTap: item.enabled ? () => onSelect(item.id) : null,
-                    ),
-            },
-        ],
-      ),
+      child: switch (pages) {
+        final pages?
+            when items.any((item) => item is ChatMessageMenuPageItem) =>
+          ChatMessageMenuPageTurn(
+            pages: pages,
+            maxHeight: maxPageHeight,
+            rows: rows,
+          ),
+        _ => rows,
+      },
     );
   }
 }

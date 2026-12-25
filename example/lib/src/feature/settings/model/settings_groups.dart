@@ -4,6 +4,7 @@ import 'package:chat_scroll_view_example/src/common/model/last_seen_privacy.dart
 import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/controller/app_pictures.dart';
+import 'package:chat_scroll_view_example/src/feature/message/data/quick_reaction_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_port.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notification_settings_store.dart';
 import 'package:content_model/content_model.dart' show RichClipboard;
@@ -63,7 +64,7 @@ final class PicturesSettingsGroup {
   final String name;
 }
 
-/// The settings of how messages look.
+/// The settings of how messages look, and of a press on one.
 @immutable
 final class MessageSettingsGroup {
   /// The settings.
@@ -71,6 +72,7 @@ final class MessageSettingsGroup {
     required this.largeEmoji,
     required this.largeEmojiDesktopLimit,
     required this.corners,
+    required this.quickReaction,
   });
 
   /// Whether an emoji-only message is enlarged.
@@ -82,6 +84,9 @@ final class MessageSettingsGroup {
 
   /// How round the bubbles' corners are.
   final StoredSetting<int> corners;
+
+  /// The quick reaction, and what a double press on a message does.
+  final QuickReactionSetting quickReaction;
 }
 
 /// The settings of the chat list, and the pages it links to.

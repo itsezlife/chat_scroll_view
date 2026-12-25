@@ -40,6 +40,7 @@ const List<String> icons = [
   'camera',
   'check',
   'check-check',
+  'chevron-down',
   'chevron-left',
   'chevron-right',
   'circle',

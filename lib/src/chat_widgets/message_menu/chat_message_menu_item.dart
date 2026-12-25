@@ -1,3 +1,4 @@
+import 'package:content_model/content_model.dart' show PickSource, Reaction;
 import 'package:flutter/widgets.dart';
 
 /// One host-defined row in a message menu.
@@ -27,6 +28,37 @@ sealed class ChatMessageMenuItem {
     required String id,
     required ChatMessageMenuEntryBuilder builder,
   }) = ChatMessageMenuEntry;
+
+  /// A host-built [row] that opens a [page] in the card in place of the
+  /// rows, over [duration]. The reaction strip goes while the page is
+  /// shown.
+  ///
+  /// A back, Escape or a swipe toward the page's end returns to the rows
+  /// before anything closes the menu; the page draws a way back of its own.
+  const factory ChatMessageMenuItem.page({
+    required ChatMessageMenuPageRowBuilder row,
+    required ChatMessageMenuPageBuilder page,
+    Duration duration,
+  }) = ChatMessageMenuPageItem;
+}
+
+/// Builds the row of a [ChatMessageMenuPageItem]; [open] opens its page.
+typedef ChatMessageMenuPageRowBuilder =
+    Widget Function(BuildContext context, VoidCallback open);
+
+/// Builds the page of a [ChatMessageMenuPageItem]. It reports its intrinsic
+/// width and its height (a `SizedBox` around a list), and takes less height
+/// where the screen has less.
+typedef ChatMessageMenuPageBuilder =
+    Widget Function(BuildContext context, ChatMessageMenuPageHandle page);
+
+/// What a page may ask of the menu it is in.
+abstract interface class ChatMessageMenuPageHandle {
+  /// Returns to the menu's rows.
+  void back();
+
+  /// Closes the menu, nothing chosen.
+  void close();
 }
 
 /// Builds a [ChatMessageMenuEntry]; [onSelect] chooses it.
@@ -92,6 +124,26 @@ final class ChatMessageMenuEntry extends ChatMessageMenuItem {
   final ChatMessageMenuEntryBuilder builder;
 }
 
+/// Host-built row that opens a page.
+@immutable
+final class ChatMessageMenuPageItem extends ChatMessageMenuItem {
+  /// Creates a page row.
+  const ChatMessageMenuPageItem({
+    required this.row,
+    required this.page,
+    this.duration = const Duration(milliseconds: 300),
+  }) : super._();
+
+  /// Builds the row in the action card.
+  final ChatMessageMenuPageRowBuilder row;
+
+  /// Builds the page.
+  final ChatMessageMenuPageBuilder page;
+
+  /// How long the page turns; zero turns it at once.
+  final Duration duration;
+}
+
 /// Outcome of [ChatMessageMenu.show].
 ///
 /// Dismiss and presence abort complete with `null` instead of a result.
@@ -103,9 +155,14 @@ sealed class ChatMessageMenuResult {
   const factory ChatMessageMenuResult.item(String itemId) =
       ChatMessageMenuItemResult;
 
-  /// A reaction emoji was chosen.
-  const factory ChatMessageMenuResult.reaction(String reaction) =
-      ChatMessageMenuReactionResult;
+  /// A reaction was chosen, its slot at [slot] on the screen; from the full
+  /// picker, its picture at [picture] and found by [source].
+  const factory ChatMessageMenuResult.reaction(
+    Reaction reaction, {
+    required Rect slot,
+    Rect? picture,
+    PickSource source,
+  }) = ChatMessageMenuReactionResult;
 }
 
 /// An action row was chosen.
@@ -125,19 +182,39 @@ final class ChatMessageMenuItemResult extends ChatMessageMenuResult {
   int get hashCode => itemId.hashCode;
 }
 
-/// A reaction emoji was chosen.
+/// A reaction was chosen.
 @immutable
 final class ChatMessageMenuReactionResult extends ChatMessageMenuResult {
   /// Creates a reaction result.
-  const ChatMessageMenuReactionResult(this.reaction);
+  const ChatMessageMenuReactionResult(
+    this.reaction, {
+    required this.slot,
+    this.picture,
+    this.source = PickSource.collection,
+  });
 
-  /// Selected reaction emoji.
-  final String reaction;
+  /// The chosen reaction.
+  final Reaction reaction;
+
+  /// Where the chosen slot was, in global coordinates, as it was pressed:
+  /// what the reaction can fly from once the menu has gone.
+  final Rect slot;
+
+  /// Where the reaction's picture was, when it was chosen in the full picker;
+  /// null for a slot of the strip, whose layout says where its picture is.
+  final Rect? picture;
+
+  /// How the reaction was found: what a store of recents asks.
+  final PickSource source;
 
   @override
   bool operator ==(Object other) =>
-      other is ChatMessageMenuReactionResult && other.reaction == reaction;
+      other is ChatMessageMenuReactionResult &&
+      other.reaction == reaction &&
+      other.slot == slot &&
+      other.picture == picture &&
+      other.source == source;
 
   @override
-  int get hashCode => reaction.hashCode;
+  int get hashCode => Object.hash(reaction, slot, picture, source);
 }

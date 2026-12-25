@@ -73,8 +73,10 @@ glass is built for it.
      strategies, keyboard-aware bounds) and kept pure.
    - **Session** (`ChromeMenu.show` → `ChromeMenuHandle`; `ChromeMenuAnchor`,
      `ChromeMenuTrigger`): an overlay entry, not a route (a route would cancel
-     the held press), with a pop entry on its page, the root back
-     dispatcher, Escape, an outside layer that swallows the press, the
+     the held press), with a claim on its page's back (`ChromeBackClaim`, held
+     until it starts to close; a refused pop is told to every entry of the
+     route, so a page whose own pop scope acts asks `isHeldOn` first), the
+     root back dispatcher, Escape, an outside layer that swallows the press, the
      keyboard closed on open and never given back, the double-tap window
      (300 ms) on the anchor, a 400 ms hold that keeps the gesture, and the
      long-press haptic. The core measures the page (widest label, at least

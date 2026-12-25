@@ -559,13 +559,19 @@ void main() {
     });
   });
 
-  group('forward, reply, pin and react', () {
+  test('a reaction is set by the chat, and nothing is told of it', () {
+    final rig = start();
+    const thumb = Reaction.emoji('👍');
+    expect(rig.actions.react(_text, thumb), _isQuiet);
+    expect(rig.bound.reactions.effectiveAt(_text).own, [thumb]);
+  });
+
+  group('forward, reply and pin', () {
     test('are not built', () {
       final actions = start().actions;
       expect(actions.forward([_text, _album]), _isNotBuilt(NotBuilt.forward));
       expect(actions.reply(_text), _isNotBuilt(NotBuilt.reply));
       expect(actions.pin(_text), _isNotBuilt(NotBuilt.pin));
-      expect(actions.react(_text, '👍'), _isNotBuilt(NotBuilt.react));
     });
 
     test('a forward is denied for a protected message and in a chat that '

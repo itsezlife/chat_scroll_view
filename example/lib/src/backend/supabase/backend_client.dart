@@ -196,6 +196,77 @@ final class BackendClient {
     'p_write_tag': ?writeTag,
   });
 
+  // --- Reactions -----------------------------------------------------------
+
+  /// Makes [reactions] the user's whole set on a message
+  /// (`set_message_reactions`). Exactly one of [messageId] and
+  /// [clientMessageId] names it.
+  Future<void> setMessageReactions(
+    int chatId, {
+    required List<String> reactions,
+    int? messageId,
+    String? clientMessageId,
+  }) => _transport.rpc('set_message_reactions', {
+    'p_chat_id': chatId,
+    'p_reactions': reactions,
+    'p_message_id': ?messageId,
+    'p_client_message_id': ?clientMessageId,
+  });
+
+  /// The user saw the reactions on their messages [messageIds]
+  /// (`read_reactions`).
+  Future<void> readReactions(int chatId, List<int> messageIds) =>
+      _transport.rpc('read_reactions', {
+        'p_chat_id': chatId,
+        'p_message_ids': messageIds,
+      });
+
+  /// The user saw every reaction in [chatId] (`read_all_reactions`).
+  Future<void> readAllReactions(int chatId) =>
+      _transport.rpc('read_all_reactions', {'p_chat_id': chatId});
+
+  /// The most reactors one [messageReactors] answers.
+  static const int reactorsLimit = 100;
+
+  /// Who reacted to the message [messageId], [limit] of them at most and
+  /// never over [reactorsLimit], with [reaction] alone when given, from
+  /// [cursor] on (`get_message_reactors`).
+  Future<BackendReactorsPageDto> messageReactors(
+    int chatId,
+    int messageId, {
+    required int limit,
+    String? reaction,
+    String? cursor,
+  }) => _rpcObject('get_message_reactors', {
+    'p_chat_id': chatId,
+    'p_message_id': messageId,
+    'p_limit': math.min(limit, reactorsLimit),
+    'p_reaction': ?reaction,
+    'p_cursor': ?cursor,
+  }, BackendReactorsPageDto.fromJson);
+
+  /// The user's oldest message in [chatId] with a reaction they have not
+  /// seen; null for none (`get_oldest_unread_reaction`).
+  Future<int?> oldestUnreadReaction(int chatId) => _decoded(
+    'get_oldest_unread_reaction',
+    () async => switch (await _transport.rpc('get_oldest_unread_reaction', {
+      'p_chat_id': chatId,
+    })) {
+      null => null,
+      final int id => id,
+      final other => throw FormatException(
+        'get_oldest_unread_reaction answered $other',
+      ),
+    },
+  );
+
+  /// What the user may do with reactions in [chatId] (`get_reaction_rules`).
+  Future<BackendReactionRulesDto> reactionRules(int chatId) => _rpcObject(
+    'get_reaction_rules',
+    {'p_chat_id': chatId},
+    BackendReactionRulesDto.fromJson,
+  );
+
   // --- The user's chats ----------------------------------------------------
 
   /// Changes the user's settings of [chatId] (`update_chat_settings`).

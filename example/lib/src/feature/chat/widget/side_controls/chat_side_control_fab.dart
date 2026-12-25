@@ -48,6 +48,9 @@ class ChatSideControlFab extends StatefulWidget {
   /// Gap between consecutive slots when neither has a badge (10 dp).
   static const double stackGap = 10;
 
+  /// Gap when the slot below shows a counter (base gap + 10 dp).
+  static const double stackGapWithBadge = 20;
+
   @override
   State<ChatSideControlFab> createState() => _ChatSideControlFabState();
 }

@@ -1,6 +1,7 @@
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:content_model/content_model.dart' show MessageReactions;
 import 'package:flutter/foundation.dart';
 
 /// One change the fake server made to a chat, as its account's update log
@@ -30,6 +31,14 @@ sealed class ChatServerChange {
   /// The user read [chatId] up to [upTo].
   const factory ChatServerChange.userRead(ChatId chatId, int upTo) =
       ChatServerChange$UserRead;
+
+  /// The reactions of the message [id] of [chatId] are now [reactions], as
+  /// the user is told them; null for none.
+  const factory ChatServerChange.reacted(
+    ChatId chatId,
+    int id,
+    MessageReactions? reactions,
+  ) = ChatServerChange$Reacted;
 
   const ChatServerChange._(this.chatId);
 
@@ -80,4 +89,17 @@ final class ChatServerChange$UserRead extends ChatServerChange {
 
   /// The newest message read.
   final int upTo;
+}
+
+/// [ChatServerChange.reacted].
+final class ChatServerChange$Reacted extends ChatServerChange {
+  /// See [ChatServerChange.reacted].
+  const ChatServerChange$Reacted(super.chatId, this.id, this.reactions)
+    : super._();
+
+  /// The message, by its server id.
+  final int id;
+
+  /// Its reactions now; null for none.
+  final MessageReactions? reactions;
 }

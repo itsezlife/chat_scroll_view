@@ -22,6 +22,7 @@ import 'package:panel_pages/src/page/catalog_strip.dart';
 import 'package:panel_pages/src/page/listen_value_builder.dart';
 import 'package:panel_pages/src/policy/catalog_page_policy.dart';
 import 'package:panel_pages/src/policy/catalog_pointer_policy.dart';
+import 'package:panel_pages/src/policy/catalog_search_takeover.dart';
 import 'package:panel_pages/src/preview/catalog_preview_mark.dart';
 import 'package:panel_pages/src/scroll/page_scroll_reporter.dart';
 import 'package:panel_pages/src/theme/chrome_catalog_theme.dart';
@@ -86,7 +87,8 @@ import 'package:panel_shell/panel_shell.dart';
 ///   comes back as they read back, unless the policy pins it
 ///   ([CatalogPagePolicy.stripSlidesAway]); a tap on one of its entries lands the
 ///   section's header right under it ([PanelCatalogViewport.headerLandingInset]).
-///   It is not part of the page while search is open or results show.
+///   It is not part of the page while search is open or results show; when it
+///   goes, and how, is the policy's ([CatalogPagePolicy.searchTakeover]).
 /// - The **field** is the first thing in the content: it scrolls away with it,
 ///   and pins to the top while search is open, with a hairline under it while
 ///   content passes beneath.
@@ -120,6 +122,7 @@ class CatalogPage extends StatefulWidget {
     this.padding = EdgeInsets.zero,
     this.sectionNearExtent,
     this.searchDebounce = DebouncedSearch.defaultDebounce,
+    this.leafScale,
     super.key,
   });
 
@@ -165,12 +168,16 @@ class CatalogPage extends StatefulWidget {
   /// How long typing pauses before a search runs.
   final Duration searchDebounce;
 
+  /// How large each cell is drawn, for a page that comes in cell by cell; null
+  /// draws every cell at its own size.
+  final CatalogLeafScale? leafScale;
+
   @override
   State<CatalogPage> createState() => _CatalogPageState();
 }
 
 class _CatalogPageState extends State<CatalogPage>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final CatalogPageController _controller;
   late final CatalogPageModel _model;
   late final PageScrollReporter _reporter;
@@ -190,6 +197,18 @@ class _CatalogPageState extends State<CatalogPage>
   late final AnimationController _reveal;
   var _revealFrom = 0.0;
   Curve _revealCurve = Curves.linear;
+
+  // The page's way from the strip to the results and back, 1 once it is there
+  // ([CatalogSearchTakeover]).
+  late final AnimationController _rise = AnimationController(
+    vsync: this,
+    value: 1,
+  );
+  late final AnimationController _fade = AnimationController(
+    vsync: this,
+    value: 1,
+  );
+  double _fieldExtent = 0;
   CatalogLongPressSession? _longPress;
   CatalogLeafHit? _pinned;
   // The grid's cells under an open content preview: none pressed, the shown
@@ -231,7 +250,13 @@ class _CatalogPageState extends State<CatalogPage>
 
   // The sticky strip is part of the page only while browsing: search, open or
   // with results, takes its place at the top.
-  bool get _stripShown => _stripExtent > 0 && !_searchOpen && !_showsResults;
+  bool get _stripShown => _stripExtent > 0 && !_searchTakes;
+
+  CatalogSearchTakeover get _takeover => widget.policy.searchTakeover;
+
+  // Whether search has the page: its strip gone, its field pinned.
+  bool get _searchTakes =>
+      _showsResults || (_searchOpen && !_takeover.waitsForResults);
 
   @override
   void initState() {
@@ -311,6 +336,7 @@ class _CatalogPageState extends State<CatalogPage>
 
   @override
   void dispose() {
+    _$unfolding?.cancel();
     _releaseBottomExtent();
     _disposed = true;
     unawaited(_catalogEvents.cancel());
@@ -323,6 +349,8 @@ class _CatalogPageState extends State<CatalogPage>
     _reveal
       ..removeListener(_onRevealTick)
       ..dispose();
+    _rise.dispose();
+    _fade.dispose();
     _mark.dispose();
     _cancelLongPress(unpin: false);
     _tooltip.dispose();
@@ -355,9 +383,13 @@ class _CatalogPageState extends State<CatalogPage>
         capabilities.searchPlacement == SearchPlacement.inline &&
         widget.searchSource != null;
     _syncStripPlacement();
+    final fieldExtent = _inlineSearch
+        ? PanelSearchFieldScope.metricsOf(context).height
+        : 0.0;
     final stripExtent = _stripExtent;
     final pinned = !widget.policy.stripSlidesAway;
     if (_headerInline == _inlineSearch &&
+        _fieldExtent == fieldExtent &&
         _headerStripExtent == stripExtent &&
         _headerPinned == pinned) {
       return;
@@ -365,11 +397,12 @@ class _CatalogPageState extends State<CatalogPage>
     final first = _headerInline == null;
     final old = first ? null : _header;
     _headerInline = _inlineSearch;
+    _fieldExtent = fieldExtent;
     _headerStripExtent = stripExtent;
     _headerPinned = pinned;
     _header = CatalogStickyHeader(
       stripExtent: stripExtent,
-      searchExtent: _inlineSearch ? PanelSearchField.height : 0,
+      searchExtent: fieldExtent,
       pinned: pinned,
     );
     _configureHeader();
@@ -407,7 +440,7 @@ class _CatalogPageState extends State<CatalogPage>
   // A field that pins when search opens does so under the arrangement that
   // says so; under the other it stays among the content however search is.
   void _configureHeader() => _header.configure(
-    searchOpen: _searchOpen && _arrangement.pinsSearchWhenOpen,
+    searchOpen: _searchOpen && _searchTakes && _arrangement.pinsSearchWhenOpen,
     stripShown: _stripShown,
     metrics: _metrics,
   );
@@ -515,7 +548,25 @@ class _CatalogPageState extends State<CatalogPage>
     }
     _showsResults = shows;
     _configureHeader();
+    _takeOver();
     setState(() {});
+  }
+
+  // Moves the page from what it was to what it is now, as the policy says.
+  void _takeOver() {
+    final takeover = _takeover;
+    final still = MediaQuery.disableAnimationsOf(context);
+    void run(AnimationController motion, Duration duration) {
+      if (still || duration == Duration.zero) {
+        motion.value = 1;
+      } else {
+        motion.duration = duration;
+        unawaited(motion.forward(from: 0).orCancel.catchError((_) {}));
+      }
+    }
+
+    run(_rise, takeover.rise);
+    run(_fade, takeover.fade);
   }
 
   // --- The strip's reveal ---------------------------------------------------
@@ -556,7 +607,18 @@ class _CatalogPageState extends State<CatalogPage>
 
   // --- Interaction ----------------------------------------------------------
 
+  // A press right after one that opened a fold would choose what came under
+  // the pointer.
+  Timer? _$unfolding;
+  static const Duration _unfoldGuard = Duration(milliseconds: 300);
+
   void _onTap(CatalogLeafHit hit) {
+    if (_$unfolding?.isActive ?? false) return;
+    if (hit.leaf.more != null) {
+      _$unfolding = Timer(_unfoldGuard, () {});
+      _model.unfold(hit.sectionId);
+      return;
+    }
     final collection = _model.collectionOf(hit.sectionId);
     if (collection == null) return;
     final pick = widget.policy.pickOf(
@@ -570,10 +632,12 @@ class _CatalogPageState extends State<CatalogPage>
       kind: pick.kind,
       recentsKind: pick.recentsKind,
       source: pick.source,
+      bounds: _catalog.leafBoundsOf(hit),
     );
   }
 
   bool _longPressEligible(CatalogLeafHit hit) {
+    if (hit.leaf.more != null) return false;
     final collection = _model.collectionOf(hit.sectionId);
     return collection != null && widget.policy.hasLongPress(hit, collection);
   }
@@ -638,6 +702,7 @@ class _CatalogPageState extends State<CatalogPage>
 
   void _onSecondaryTap(CatalogLeafHit hit, Offset globalPosition) {
     _tooltip.hide();
+    if (hit.leaf.more != null) return;
     final collection = _model.collectionOf(hit.sectionId);
     if (collection == null) return;
     final entries = widget.policy.menuOf(
@@ -673,8 +738,11 @@ class _CatalogPageState extends State<CatalogPage>
 
   String? _tooltipTextOf(CatalogLeafHit hit) =>
       switch (_model.collectionOf(hit.sectionId)) {
-        final collection? => widget.policy.tooltipOf(hit, collection),
-        null => null,
+        final collection? when hit.leaf.more == null => widget.policy.tooltipOf(
+          hit,
+          collection,
+        ),
+        _ => null,
       };
 
   void _onSectionAction(String sectionId, String actionId) {
@@ -707,7 +775,11 @@ class _CatalogPageState extends State<CatalogPage>
     // column, above the catalogue or below it.
     final overlay = sticky ? strip : null;
     final inColumn = sticky ? null : strip;
-    final fieldBand = _inlineSearch ? PanelSearchField.height : 0.0;
+    // One the page rises over is still there under it, until it has.
+    final covered = sticky && _showsResults && _takeover.waitsForResults
+        ? widget.policy.buildStrip(context, _strip)
+        : null;
+    final fieldBand = _fieldExtent;
     final stripBand = overlay == null ? 0.0 : _stripExtent;
     final padding = widget.padding.copyWith(
       top: widget.padding.top + stripBand + fieldBand,
@@ -715,6 +787,8 @@ class _CatalogPageState extends State<CatalogPage>
     final fieldMounted = widget.searchFieldReady?.value ?? true;
     return ChromeCatalogTheme(
       headerStartInset: widget.policy.headerStartInset,
+      headersCentered: widget.policy.headersCentered,
+      headerFontSize: widget.policy.headerFontSize,
       cells: widget.policy.cellFeedback,
       child: CatalogContextMenuHost(
         host: _host,
@@ -723,8 +797,15 @@ class _CatalogPageState extends State<CatalogPage>
           children: [
             if (!atBottom) ?inColumn,
             Expanded(
-              child: Stack(
-                fit: StackFit.expand,
+              child: _Risen(
+                rise: _rise,
+                curve: _takeover.riseCurve,
+                // The strip's height is what the page has gained or lost.
+                from: switch (_showsResults) {
+                  _ when !_takeover.waitsForResults => 0,
+                  true => _stripExtent,
+                  false => -_stripExtent,
+                },
                 children: [
                   // Only the catalogue binds the arrows and Space: a strip
                   // around it keeps the keys of its own controls.
@@ -732,48 +813,61 @@ class _CatalogPageState extends State<CatalogPage>
                     header: _header,
                     stripExtent: overlay == null ? 0 : _stripExtent,
                     fieldExtent: _inlineSearch && fieldMounted
-                        ? PanelSearchField.height
+                        ? _fieldExtent
                         : 0,
-                    child: CatalogKeyboardFocus(
-                      controller: _catalog,
-                      // The viewport says which cell the mouse is over; that
-                      // it left the cells at all is said here.
-                      child: MouseRegion(
-                        opaque: false,
-                        onExit: (_) => _tooltip.leave(),
-                        child: Listener(
-                          behavior: HitTestBehavior.translucent,
-                          onPointerDown: (event) => _lastKind = event.kind,
-                          child: PanelCatalogViewport(
-                            snapshots: _model.snapshots,
-                            assets: widget.assets,
-                            controller: _catalog,
-                            padding: padding,
-                            // A header lands under the strip that overlays the
-                            // catalogue, never under the field's band, which
-                            // scrolls away (or, pinned, keeps a band of its own).
-                            headerLandingInset: widget.padding.top + stripBand,
-                            sectionNearExtent: widget.sectionNearExtent,
-                            onLeafTap: _onTap,
-                            onLeafSecondaryTap: _onSecondaryTap,
-                            onLeafHover: _onLeafHover,
-                            leafRemovable: pointer ? _leafRemovable : null,
-                            onLeafRemove: pointer ? _onLeafRemove : null,
-                            removeBadge:
-                                CatalogPointerPolicy.current.removeBadge,
-                            leafLongPressEligible: _longPressEligible,
-                            leafLongPressDelay: _longPressDelay,
-                            onLeafLongPressStart: _onLongPressStart,
-                            onLeafLongPressMove: _onLongPressMove,
-                            onLeafLongPressEnd: _onLongPressEnd,
-                            pinnedLeaf: _pinned,
-                            leafPreview: _mark.value,
-                            onSectionAction: _onSectionAction,
+                    child: _ComingIn(
+                      fade: _fade,
+                      takeover: _takeover,
+                      child: CatalogKeyboardFocus(
+                        controller: _catalog,
+                        // The viewport says which cell the mouse is over; that
+                        // it left the cells at all is said here.
+                        child: MouseRegion(
+                          opaque: false,
+                          onExit: (_) => _tooltip.leave(),
+                          child: Listener(
+                            behavior: HitTestBehavior.translucent,
+                            onPointerDown: (event) => _lastKind = event.kind,
+                            child: PanelCatalogViewport(
+                              snapshots: _model.snapshots,
+                              assets: widget.assets,
+                              controller: _catalog,
+                              padding: padding,
+                              // A header lands under the strip that overlays the
+                              // catalogue, never under the field's band, which
+                              // scrolls away (or, pinned, keeps a band of its own).
+                              headerLandingInset:
+                                  widget.padding.top + stripBand,
+                              sectionNearExtent: widget.sectionNearExtent,
+                              onLeafTap: _onTap,
+                              onLeafSecondaryTap: _onSecondaryTap,
+                              onLeafHover: _onLeafHover,
+                              leafRemovable: pointer ? _leafRemovable : null,
+                              onLeafRemove: pointer ? _onLeafRemove : null,
+                              removeBadge:
+                                  CatalogPointerPolicy.current.removeBadge,
+                              leafLongPressEligible: _longPressEligible,
+                              leafLongPressDelay: _longPressDelay,
+                              onLeafLongPressStart: _onLongPressStart,
+                              onLeafLongPressMove: _onLongPressMove,
+                              onLeafLongPressEnd: _onLongPressEnd,
+                              pinnedLeaf: _pinned,
+                              leafPreview: _mark.value,
+                              leafScale: widget.leafScale,
+                              onSectionAction: _onSectionAction,
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
+                  if (widget.policy.buildNothingFound(context)
+                      case final nothing?)
+                    _NothingFound(
+                      snapshots: _model.snapshots,
+                      results: _showsResults,
+                      child: nothing,
+                    ),
                   if (_inlineSearch && fieldMounted)
                     _SearchLayer(
                       header: _header,
@@ -786,8 +880,25 @@ class _CatalogPageState extends State<CatalogPage>
                       header: _header,
                       background: background,
                       hairline: panel.hairline,
+                      keepsHairline: widget.policy.stripKeepsHairline,
                       extent: _stripExtent,
                       child: overlay,
+                    ),
+                  if (covered != null)
+                    AnimatedBuilder(
+                      animation: _rise,
+                      child: IgnorePointer(
+                        child: ExcludeSemantics(child: covered),
+                      ),
+                      builder: (context, strip) => Positioned(
+                        top: -_stripExtent,
+                        left: 0,
+                        right: 0,
+                        height: _stripExtent,
+                        child: _rise.isCompleted
+                            ? const SizedBox.shrink()
+                            : strip!,
+                      ),
                     ),
                 ],
               ),
@@ -820,6 +931,104 @@ final class _CatalogMetrics implements CatalogScrollMetrics {
 
   @override
   bool get isSectionJumpActive => _catalog.isSectionJumpActive;
+}
+
+/// The page's layers, laid out as they are now and moved [from] where they
+/// were to there: the page rises over the strip, or comes down off it.
+class _Risen extends StatelessWidget {
+  const _Risen({
+    required this.rise,
+    required this.curve,
+    required this.from,
+    required this.children,
+  });
+
+  final Animation<double> rise;
+  final Curve curve;
+  final double from;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => ClipRect(
+    child: AnimatedBuilder(
+      animation: rise,
+      child: Stack(
+        fit: StackFit.expand,
+        clipBehavior: Clip.none,
+        children: children,
+      ),
+      builder: (context, page) => Transform.translate(
+        offset: Offset(0, from * (1 - curve.transform(rise.value))),
+        child: page,
+      ),
+    ),
+  );
+}
+
+/// The catalogue as what it shows now comes in, after search took it or left.
+class _ComingIn extends StatelessWidget {
+  const _ComingIn({
+    required this.fade,
+    required this.takeover,
+    required this.child,
+  });
+
+  final Animation<double> fade;
+  final CatalogSearchTakeover takeover;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: fade,
+    child: child,
+    builder: (context, child) {
+      final t = takeover.fadeCurve.transform(fade.value);
+      return Transform.translate(
+        offset: Offset(0, takeover.fadeRise * (1 - t)),
+        child: Opacity(opacity: t.clamp(0.0, 1.0), child: child),
+      );
+    },
+  );
+}
+
+/// What the policy shows in the middle of the page while a search found
+/// nothing.
+class _NothingFound extends StatelessWidget {
+  const _NothingFound({
+    required this.snapshots,
+    required this.results,
+    required this.child,
+  });
+
+  final ValueListenable<CatalogSnapshot> snapshots;
+  final bool results;
+  final Widget child;
+
+  static const Duration _fade = Duration(milliseconds: 100);
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: snapshots,
+    builder: (context, snapshot, _) {
+      final shown =
+          results &&
+          snapshot.sections.every(
+            (section) =>
+                section.leaves.isEmpty &&
+                section.state == CatalogSectionState.loaded,
+          );
+      return IgnorePointer(
+        child: AnimatedSwitcher(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : _fade,
+          switchInCurve: Curves.easeOutQuint,
+          switchOutCurve: Curves.easeOutQuint.flipped,
+          child: shown ? Center(child: child) : const SizedBox.shrink(),
+        ),
+      );
+    },
+  );
 }
 
 /// The catalogue, painted from the lower edge of the bands over it (the strip,
@@ -914,6 +1123,7 @@ class _StripLayer extends StatelessWidget {
     required this.header,
     required this.background,
     required this.hairline,
+    required this.keepsHairline,
     required this.extent,
     required this.child,
   });
@@ -921,6 +1131,7 @@ class _StripLayer extends StatelessWidget {
   final CatalogStickyHeader header;
   final Color background;
   final Color hairline;
+  final bool keepsHairline;
   final double extent;
   final Widget child;
 
@@ -941,7 +1152,12 @@ class _StripLayer extends StatelessWidget {
             left: 0,
             right: 0,
             top: extent,
-            child: _Hairline(visible: header.stripShadow, color: hairline),
+            child: _Hairline(
+              visible: keepsHairline
+                  ? const AlwaysStoppedAnimation(true)
+                  : header.stripShadow,
+              color: hairline,
+            ),
           ),
         ],
       ),

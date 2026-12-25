@@ -17,6 +17,7 @@ import 'feedback/capability_action_test.dart' as capability_action_test;
 import 'feedback/capability_feedback_test.dart' as capability_feedback_test;
 import 'flags/media_kind_set_test.dart' as media_kind_set_test;
 import 'flags/protection_flags_test.dart' as protection_flags_test;
+import 'group/reaction_capabilities_test.dart' as reaction_capabilities_test;
 import 'group/sendable_media_test.dart' as sendable_media_test;
 import 'group/slow_mode_test.dart' as slow_mode_test;
 import 'listenable/select_test.dart' as select_test;
@@ -38,6 +39,10 @@ void main() {
   );
   group('flags/media_kind_set_test.dart', media_kind_set_test.main);
   group('flags/protection_flags_test.dart', protection_flags_test.main);
+  group(
+    'group/reaction_capabilities_test.dart',
+    reaction_capabilities_test.main,
+  );
   group('group/sendable_media_test.dart', sendable_media_test.main);
   group('group/slow_mode_test.dart', slow_mode_test.main);
   group('listenable/select_test.dart', select_test.main);

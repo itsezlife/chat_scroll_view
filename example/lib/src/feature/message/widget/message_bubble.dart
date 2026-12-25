@@ -19,12 +19,15 @@ import 'package:chat_scroll_view_example/src/feature/message/widget/failed_badge
 import 'package:chat_scroll_view_example/src/feature/message/widget/media_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_markdown_theme.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_reactions.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_row_frame.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/row_entrance.dart';
+import 'package:chat_ui/chat_ui.dart' show ReactionChips, ReactionsBelow;
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeTypography;
 import 'package:content_assets/content_assets.dart';
-import 'package:content_model/content_model.dart' show EmojiOnly;
+import 'package:content_model/content_model.dart'
+    show EmojiOnly, MessageReactions;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_md/flutter_md.dart';
@@ -126,7 +129,13 @@ class MessageBubble extends StatelessWidget {
   final bool registersMedia;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => MessageReactionsBuilder(
+    message: message,
+    chat: host?.reactions.chat,
+    builder: _content,
+  );
+
+  Widget _content(BuildContext context, MessageReactions reactions) {
     // The pill of the user's own message follows its status, which may
     // change while the row stays as it is; a fresh one appears as its
     // platform does.
@@ -137,14 +146,18 @@ class MessageBubble extends StatelessWidget {
         child: ListenableBuilder(
           listenable: delivery.changes,
           builder: (context, _) =>
-              _build(context, delivery.glyphOf(message.id)),
+              _build(context, reactions, delivery.glyphOf(message.id)),
         ),
       );
     }
-    return _build(context, isOutgoing ? DeliveryGlyph.read : null);
+    return _build(context, reactions, isOutgoing ? DeliveryGlyph.read : null);
   }
 
-  Widget _build(BuildContext context, DeliveryGlyph? glyph) {
+  Widget _build(
+    BuildContext context,
+    MessageReactions reactions,
+    DeliveryGlyph? glyph,
+  ) {
     final host = this.host;
     // Only a message whose text is emoji-only follows the setting, live.
     if (host != null && selection != null && message.emojiOnly != null) {
@@ -154,7 +167,9 @@ class MessageBubble extends StatelessWidget {
           // The family carries the user's cap on enlarged emoji (desktop's).
           final platform = policy.family();
           final emojiOnly = policy.emojiOnlyOf(message, platform: platform);
-          if (emojiOnly == null) return _row(context, glyph: glyph);
+          if (emojiOnly == null) {
+            return _row(context, reactions, glyph: glyph);
+          }
           // A platform whose emoji-only layout does not mirror keeps its
           // sides in a right-to-left chat: the row stays left to right.
           return Directionality(
@@ -166,6 +181,7 @@ class MessageBubble extends StatelessWidget {
             child: EmojiRowHover(
               builder: (context, {required hovered}) => _row(
                 context,
+                reactions,
                 emojiOnly: emojiOnly,
                 hovered: hovered,
                 glyph: glyph,
@@ -175,11 +191,12 @@ class MessageBubble extends StatelessWidget {
         },
       );
     }
-    return _row(context, glyph: glyph);
+    return _row(context, reactions, glyph: glyph);
   }
 
   Widget _row(
-    BuildContext context, {
+    BuildContext context,
+    MessageReactions reactions, {
     EmojiOnly? emojiOnly,
     bool hovered = false,
     DeliveryGlyph? glyph,
@@ -199,6 +216,16 @@ class MessageBubble extends StatelessWidget {
       final delivery? => () => unawaited(delivery.retry(message.id)),
       null => null,
     };
+    final reacted = switch (host) {
+      final host? => MessageRowReactions(
+        messageId: message.id,
+        reactions: reactions,
+        own: outgoing,
+        chat: host.reactions,
+        selection: selection,
+      ),
+      null => null,
+    };
     final bubble = switch ((emojiOnly, selection, host)) {
       (null, final controller?, MessageBodyContext(media: final media?))
           when message.hasMedia =>
@@ -214,6 +241,7 @@ class MessageBubble extends StatelessWidget {
           tokens: tokens,
           glyph: glyph,
           errorBadge: errorBadge,
+          reactions: reacted,
         ),
       (final emoji?, final controller?, final host?) => EmojiMessage(
         messageId: message.id,
@@ -224,6 +252,7 @@ class MessageBubble extends StatelessWidget {
         isOutgoing: outgoing,
         edited: edited,
         hovered: hovered,
+        reactions: reacted,
         // The same mark as a bubble's, drawn on the pill.
         sendState: switch (glyph) {
           DeliveryGlyph.sending => EmojiSendState.sending,
@@ -251,6 +280,15 @@ class MessageBubble extends StatelessWidget {
         delivery: glyph,
         onRetry: onRetry,
         errorBadge: errorBadge,
+        // Mounted with none too: the first chip appears, the last one leaves.
+        reactions: switch (reacted) {
+          final reacted? => MessageReactionChips(
+            of: reacted,
+            kind: ReactionMessageKind.text,
+          ),
+          null => null,
+        },
+        reactionsShown: reactions,
       ),
     };
     // A media bubble places its own badge (the media answers its hits);
@@ -278,6 +316,13 @@ class MessageBubble extends StatelessWidget {
             style: errorBadge,
           ),
         ),
+      (_Bubble(), _, _, _, _) =>
+        host?.reactions.quickReaction(
+              id: message.id,
+              own: outgoing,
+              bubble: bubble,
+            ) ??
+            bubble,
       _ => bubble,
     };
     return MessageRowFrame(
@@ -315,6 +360,7 @@ extension on MessageBubble {
     required MessageTokens tokens,
     required DeliveryGlyph? glyph,
     required FailedBadgeStyle errorBadge,
+    required MessageRowReactions? reactions,
   }) {
     final colors = tokens.bubble(outgoing: outgoing);
     final textStyle = colors.bodyStyle;
@@ -345,6 +391,15 @@ extension on MessageBubble {
       selection: registersMedia ? selection : null,
       delivery: glyph,
       errorBadge: errorBadge,
+      quickReaction: switch (this.host?.reactions) {
+        final chat? => (bubble) => chat.quickReaction(
+          id: message.id,
+          own: outgoing,
+          bubble: bubble,
+        ),
+        null => null,
+      },
+      reactions: reactions,
       onRetry: switch (delivery) {
         final delivery? => () => unawaited(delivery.retry(message.id)),
         null => null,
@@ -404,7 +459,16 @@ class _Bubble extends StatelessWidget {
     this.delivery,
     this.onRetry,
     this.errorBadge = const FailedBadgeStyle.android(),
+    this.reactions,
+    this.reactionsShown,
   });
+
+  /// The row of the message's reaction chips, under its text; null for a
+  /// message that cannot have any.
+  final Widget? reactions;
+
+  /// What the row shows: the bubble changes with it.
+  final MessageReactions? reactionsShown;
 
   /// Stable id for body registration and selection.
   final int messageId;
@@ -508,6 +572,7 @@ class _Bubble extends StatelessWidget {
         messageId: messageId,
         shape: RoundedRectangleBorder(borderRadius: radius),
         child: _bubbleChrome(
+          context,
           colors: colors,
           radius: radius,
           padding: padding,
@@ -517,6 +582,7 @@ class _Bubble extends StatelessWidget {
         ),
       ),
       null => _bubbleChrome(
+        context,
         colors: colors,
         radius: radius,
         padding: padding,
@@ -527,7 +593,8 @@ class _Bubble extends StatelessWidget {
     };
   }
 
-  Widget _bubbleChrome({
+  Widget _bubbleChrome(
+    BuildContext context, {
     required MessageBubbleTokens colors,
     required BorderRadiusGeometry radius,
     required EdgeInsetsGeometry padding,
@@ -536,6 +603,7 @@ class _Bubble extends StatelessWidget {
     required TextScaler bodyScaler,
   }) => ChatMessageChangeTransition(
     contentIdentity: content,
+    boundsIdentity: ReactionChips.animatesIn(context) ? reactionsShown : null,
     outgoing: isOutgoing,
     edited: edited,
     color: colors.fill,
@@ -566,7 +634,13 @@ class _Bubble extends StatelessWidget {
       ),
       _ => null,
     },
-    content: body,
+    // The text body stays mounted (and its selection with it) as chips come
+    // and go.
+    content: ReactionsBelow(
+      message: ReactionMessageKind.text,
+      body: body,
+      chips: reactions,
+    ),
     // The time is status chrome, not the message: a mouse click on it is
     // neither a toggle of the row nor a message tap.
     metaBuilder: (context, editedOpacity) {

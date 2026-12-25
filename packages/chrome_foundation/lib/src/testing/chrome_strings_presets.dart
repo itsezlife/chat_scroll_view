@@ -15,6 +15,7 @@ import 'package:chrome_foundation/src/strings/notification_strings.dart';
 import 'package:chrome_foundation/src/strings/pack_sheet_strings.dart';
 import 'package:chrome_foundation/src/strings/panel_strings.dart';
 import 'package:chrome_foundation/src/strings/presence_strings.dart';
+import 'package:chrome_foundation/src/strings/reaction_strings.dart';
 import 'package:chrome_foundation/src/strings/semantics_strings.dart';
 
 /// English and Russian [ChromeStrings] for tests and demos.
@@ -640,6 +641,23 @@ abstract final class ChromeStringsPresets {
       other: 'Other',
       bannerHint: 'Opens the chat',
     ),
+    reaction: ReactionStrings(
+      picker: 'Reactions',
+      expand: 'More reactions',
+      recentlyUsed: 'Recently used',
+      popular: 'Popular',
+      nothingFound: 'No reactions found',
+      reactions: (count) => count == 1 ? '1 reaction' : '$count reactions',
+      everyone: 'Everyone',
+      back: 'Back',
+      loadFailed: "Couldn't load. Tap to retry",
+      todayAt: (time) => 'today at $time',
+      yesterdayAt: (time) => 'yesterday at $time',
+      dateAt: (date, time) => '$date at $time',
+      unread: (count) =>
+          count == 1 ? '1 unread reaction' : '$count unread reactions',
+      readAll: 'Read all reactions',
+    ),
     semantics: SemanticsStrings(
       panelOpened: 'Panel opened',
       panelClosed: 'Panel closed',
@@ -654,6 +672,11 @@ abstract final class ChromeStringsPresets {
       variantsAction: 'Show variants',
       categoryStripLabel: 'Categories',
       stickerPackStripLabel: 'Sticker packs',
+      reactionChip: (reaction, count, {required mine}) =>
+          '${switch (reaction) {
+            final emoji? => 'reaction $emoji',
+            null => 'custom reaction',
+          }}, $count${mine ? ', chosen by you' : ''}',
     ),
   );
 
@@ -1267,6 +1290,28 @@ abstract final class ChromeStringsPresets {
       other: 'Другое',
       bannerHint: 'Открывает чат',
     ),
+    reaction: ReactionStrings(
+      picker: 'Реакции',
+      expand: 'Больше реакций',
+      recentlyUsed: 'Недавние',
+      popular: 'Популярные',
+      nothingFound: 'Реакции не найдены',
+      reactions: (count) =>
+          _ru(count, '$count реакция', '$count реакции', '$count реакций'),
+      everyone: 'Все',
+      back: 'Назад',
+      loadFailed: 'Не загрузилось. Нажмите, чтобы повторить',
+      todayAt: (time) => 'сегодня в $time',
+      yesterdayAt: (time) => 'вчера в $time',
+      dateAt: (date, time) => '$date в $time',
+      unread: (count) => _ru(
+        count,
+        '$count непрочитанная реакция',
+        '$count непрочитанные реакции',
+        '$count непрочитанных реакций',
+      ),
+      readAll: 'Прочитать все реакции',
+    ),
     semantics: SemanticsStrings(
       panelOpened: 'Панель открыта',
       panelClosed: 'Панель закрыта',
@@ -1281,6 +1326,11 @@ abstract final class ChromeStringsPresets {
       variantsAction: 'Показать варианты',
       categoryStripLabel: 'Категории',
       stickerPackStripLabel: 'Наборы стикеров',
+      reactionChip: (reaction, count, {required mine}) =>
+          '${switch (reaction) {
+            final emoji? => 'реакция $emoji',
+            null => 'реакция своим эмодзи',
+          }}, $count${mine ? ', выбрана вами' : ''}',
     ),
   );
 }
