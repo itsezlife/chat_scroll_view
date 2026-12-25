@@ -185,13 +185,6 @@ class _ChatLayoutState extends State<_ChatLayout> {
   /// card snaps to the window.
   ChatPreviewController? _preview;
 
-  /// Page-down chrome show-intent — drives [ChatSideControlsBar] stack slot.
-  ///
-  /// A notifier, not screen state: it flips whenever the viewport leaves or
-  /// reaches the tail, and a `setState` there rebuilt the whole screen (every
-  /// mounted row with it) in the frame of that scroll.
-  final _pageDownChromeVisible = ValueNotifier<bool>(false);
-
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -214,7 +207,6 @@ class _ChatLayoutState extends State<_ChatLayout> {
     _preview?.removeListener(_onPreviewChanged);
     _flightLink.dispose();
     _previewing.dispose();
-    _pageDownChromeVisible.dispose();
     super.dispose();
   }
 
@@ -608,20 +600,12 @@ class _ChatLayoutState extends State<_ChatLayout> {
           ),
           // Side controls — page-down + search up/down share one stack.
           _ChatSideControlsHost(
-            pageDownChromeVisible: _pageDownChromeVisible,
+            pageDownShown: _session.reading.pageDownShown,
             bottomInset: insets.bottomPadding,
             onSearchStep: _session.search.step,
             pageDown: ChatScrollToBottomButton(
               embedded: true,
-              controller: _session.viewport.scroll,
-              dataSource: _session.chat.source,
-              isSelfMessage: _session.messages.isSelf,
-              lastSeenNewestId: _session.reading.lastSeen,
-              reading: _session.reading.gate,
-              serverUnread: _session.reading.serverUnread,
-              interceptTap: _session.reading.pageDownToUnseenBoundary,
-              onChromeVisibleChanged: (visible) =>
-                  _pageDownChromeVisible.value = visible,
+              controller: _session.reading.pageDown,
             ),
           ),
           // Soft fade over chat in the chrome zone. Under the composer so the
@@ -890,13 +874,15 @@ class _ChatLayoutState extends State<_ChatLayout> {
 /// Search up/down + page-down chrome driven by [ChatSearchController].
 class _ChatSideControlsHost extends StatelessWidget {
   const _ChatSideControlsHost({
-    required this.pageDownChromeVisible,
+    required this.pageDownShown,
     required this.bottomInset,
     required this.pageDown,
     required this.onSearchStep,
   });
 
-  final ValueListenable<bool> pageDownChromeVisible;
+  /// Whether the page-down is on screen: heard here and not by the layout,
+  /// which would rebuild every mounted row in the frame of a scroll.
+  final ValueListenable<bool> pageDownShown;
   final ValueListenable<double> bottomInset;
   final Widget pageDown;
   final void Function({required bool towardOlder}) onSearchStep;
@@ -917,7 +903,7 @@ class _ChatSideControlsHost extends StatelessWidget {
         (prev, next) => prev != next,
       ),
       builder: (context, slice, _) => ValueListenableBuilder<bool>(
-        valueListenable: pageDownChromeVisible,
+        valueListenable: pageDownShown,
         builder: (context, pageDownVisible, _) => ChatSideControlsBar(
           searching: slice.searching,
           pageDownVisible: pageDownVisible,

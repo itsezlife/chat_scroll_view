@@ -8,6 +8,7 @@ import 'package:chat_scroll_view_example/src/common/widget/glass_header.dart'
     show GlassHeaderMetrics;
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_open_state.dart'
     show ChatOpenMissed;
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_reader.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_bodies.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_commands.dart';
@@ -74,7 +75,7 @@ enum ChatSessionGroup {
   /// The search.
   search,
 
-  /// The unread boundary, the read mark and the reading position: freed
+  /// The unread boundary, the page-down and the reading position: freed
   /// first, while the list and the outbox they write from still live.
   reading,
 }
@@ -101,8 +102,9 @@ final class ChatSession {
   ///
   /// It starts in [environment], on [view] with [softKeyboard]; the panel
   /// appears where [presentationPolicy] says (the platform's when null), and
-  /// [attachPicker] stands in for the attach sheet. Read marks move while
-  /// [reading] is true. Feedback goes to [bulletinSurfaces], questions and
+  /// [attachPicker] stands in for the attach sheet. What is read of the chat
+  /// goes to [reader], older than the session and still there after it.
+  /// Feedback goes to [bulletinSurfaces], questions and
   /// sheets to [surfaces]. [watch] hears each group made and freed.
   factory ChatSession({
     required Dependencies dependencies,
@@ -112,7 +114,7 @@ final class ChatSession {
     required String title,
     required ChatSurfaces surfaces,
     required BulletinSurfaces bulletinSurfaces,
-    required ValueListenable<bool> reading,
+    required ChatReader reader,
     required ChatSessionEnvironment environment,
     required FlutterView view,
     SoftKeyboardPort softKeyboard = const PlatformSoftKeyboard(),
@@ -296,10 +298,9 @@ final class ChatSession {
           chat: chat,
           scroll: viewport.scroll,
           messages: messages,
-          gate: reading,
+          reader: reader,
           store: dependencies.centerBands,
           accountSync: dependencies.accountSync,
-          notifications: dependencies.notifications,
           missed: missed,
         ),
       );
@@ -421,12 +422,11 @@ final class ChatSession {
     if (viewport.selection.isSelectionMode) commands.selectionActions.reword();
   }
 
-  /// Writes what the chat still holds (the reading position, the unsent text,
-  /// a read mark on its way): the app hides, and may not come back.
+  /// Writes what the chat still holds (the reading position, the unsent
+  /// text): the app hides, and may not come back.
   void flush() {
     reading.flushPosition();
     composer.input.flushDraft();
-    reading.flushReadMark();
   }
 
   /// The chat closed: frees every group, in the reverse of

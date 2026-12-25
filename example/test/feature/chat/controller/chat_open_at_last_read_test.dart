@@ -11,13 +11,14 @@ import 'package:chat_scroll_view_example/src/feature/chat/data/chat_center_band_
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_open_position_resolver.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_open_position.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/unread_boundary_sender_run_layout.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/scroll_to_bottom_button.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../../support/page_down_rig.dart';
 
 // ---------------------------------------------------------------------------
 // Test data
@@ -148,7 +149,7 @@ Widget _harness({
               unreadSeparatorBuilder: (context) =>
                   const SizedBox(height: 32, child: Text('unread')),
             ),
-            ChatScrollToBottomButton(
+            PageDownRig(
               controller: controller,
               dataSource: dataSource,
               bottomInset: bottomPadding,
