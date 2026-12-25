@@ -21,14 +21,14 @@ import 'package:flutter/foundation.dart';
 /// A write that fails is logged and retried on the next change or flush; the
 /// composer never waits on storage.
 final class ChatDraftSync {
-  /// Starts keeping [chatKey]'s record equal to [composer], [editing] and
+  /// Starts keeping [chatId]'s record equal to [composer], [editing] and
   /// [linkPreview].
   ///
   /// [saved] is what the store holds now, so a draft just restored is not
   /// written back unchanged.
   ChatDraftSync({
     required this.store,
-    required this.chatKey,
+    required this.chatId,
     required this.composer,
     required this.editing,
     required this.editingId,
@@ -50,7 +50,7 @@ final class ChatDraftSync {
   final ChatDraftStore store;
 
   /// The chat the record belongs to.
-  final String chatKey;
+  final String chatId;
 
   /// The composer whose text is the draft.
   final ComposerController composer;
@@ -129,7 +129,7 @@ final class ChatDraftSync {
     _saved = draft;
     _failed = false;
     unawaited(
-      store.write(chatKey, draft).catchError((Object error, StackTrace stack) {
+      store.write(chatId, draft).catchError((Object error, StackTrace stack) {
         _failed = true;
         dev.log(
           'Saving the draft failed',

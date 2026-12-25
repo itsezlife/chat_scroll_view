@@ -94,7 +94,7 @@ void main() {
   });
 
   group('keeper', () {
-    const chatKey = 'backend.1';
+    const chatId = 'backend.1';
     const other = ChatCenterBand(messageId: 120, offsetFromMessageTop: 4);
 
     late FakeKeyValueStore storage;
@@ -120,7 +120,7 @@ void main() {
     ChatReadingPositionKeeper keep({ChatCenterBand? saved}) =>
         ChatReadingPositionKeeper(
           store: store,
-          chatKey: chatKey,
+          chatId: chatId,
           saved: saved,
           centerBand: centerBand,
           isAtTail: atTail,
@@ -153,7 +153,7 @@ void main() {
       atTail.value = false;
       keeper.dispose();
 
-      expect(await ChatCenterBandStore(storage).read(chatKey), band);
+      expect(await ChatCenterBandStore(storage).read(chatId), band);
     });
 
     test('an app hide writes at once', () async {
@@ -163,35 +163,35 @@ void main() {
 
       keeper.flush();
 
-      expect(await ChatCenterBandStore(storage).read(chatKey), band);
+      expect(await ChatCenterBandStore(storage).read(chatId), band);
     });
 
     test('reaching the tail drops the saved band', () async {
-      await store.write(chatKey, band);
+      await store.write(chatId, band);
       final keeper = keep(saved: band);
       centerBand.value = band;
       atTail.value = true;
       keeper.dispose();
 
-      expect(await ChatCenterBandStore(storage).read(chatKey), isNull);
+      expect(await ChatCenterBandStore(storage).read(chatId), isNull);
     });
 
     test('stopping in the unread zone drops the saved band; reading it '
         'saves the band again', () async {
-      await store.write(chatKey, other);
+      await store.write(chatId, other);
       readMark.value = 99;
       final keeper = keep(saved: other);
       centerBand.value = band;
       keeper.flush();
-      expect(await ChatCenterBandStore(storage).read(chatKey), isNull);
+      expect(await ChatCenterBandStore(storage).read(chatId), isNull);
 
       readMark.value = 140;
       keeper.dispose();
-      expect(await ChatCenterBandStore(storage).read(chatKey), band);
+      expect(await ChatCenterBandStore(storage).read(chatId), band);
     });
 
     test('the restored band is not written again', () async {
-      await store.write(chatKey, band);
+      await store.write(chatId, band);
       final writes = storage.writeCount;
       final keeper = keep(saved: band);
       centerBand.value = band;
