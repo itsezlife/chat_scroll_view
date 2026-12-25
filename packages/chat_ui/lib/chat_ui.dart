@@ -105,6 +105,7 @@ export 'src/notice/in_app_notice_host.dart';
 export 'src/notice/notification_strings_words.dart';
 export 'src/open/chat_preview.dart';
 export 'src/open/chat_read_gate.dart';
+export 'src/open/chat_read_tracker.dart';
 export 'src/open/held_open.dart';
 export 'src/open/held_open_policy.dart';
 export 'src/presence/chat_activity_text.dart';

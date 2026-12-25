@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_ui/src/open/unread_boundary_controller.dart';
 
 /// A message of a [TestChatSource]: only its id and whose it is matter.
 final class TestMessage implements IChatMessage {
@@ -46,4 +47,28 @@ final class TestChatSource extends ChatDataSource {
     required int fromId,
     required int toId,
   }) async => const [];
+}
+
+/// Unread boundaries over a scroll controller with no viewport.
+final class ChatScrollControllerRig {
+  final ChatScrollController controller = ChatScrollController();
+  final List<UnreadBoundaryController> _boundaries = [];
+
+  /// A boundary of [source], none placed.
+  UnreadBoundaryController boundaryOf(ChatDataSource source) {
+    final boundary = UnreadBoundaryController(
+      dataSource: source,
+      controller: controller,
+      isSelfMessage: TestMessage.isOwn,
+    );
+    _boundaries.add(boundary);
+    return boundary;
+  }
+
+  void dispose() {
+    for (final boundary in _boundaries) {
+      boundary.dispose();
+    }
+    controller.dispose();
+  }
 }

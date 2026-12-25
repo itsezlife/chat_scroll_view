@@ -59,6 +59,7 @@ import 'media_viewer/scanning_chat_media_history_test.dart'
     as media_viewer_scanning_chat_media_history_test;
 import 'notice/in_app_notice_test.dart' as notice_in_app_notice_test;
 import 'open/chat_preview_test.dart' as open_chat_preview_test;
+import 'open/chat_read_tracker_test.dart' as open_chat_read_tracker_test;
 import 'open/chat_reading_position_test.dart'
     as open_chat_reading_position_test;
 import 'open/held_open_policy_test.dart' as open_held_open_policy_test;
@@ -194,4 +195,5 @@ void main() {
     'open_chat_reading_position_test',
     open_chat_reading_position_test.main,
   );
+  group('open_chat_read_tracker_test', open_chat_read_tracker_test.main);
 }
