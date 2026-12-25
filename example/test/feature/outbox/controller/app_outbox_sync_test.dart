@@ -58,7 +58,6 @@ void main() {
     );
     sync = AccountSync(
       source: log,
-      log: log,
       store: FakeSyncStore(),
       outbox: demo.outbox,
     );

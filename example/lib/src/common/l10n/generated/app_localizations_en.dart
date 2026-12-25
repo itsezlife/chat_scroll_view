@@ -2652,11 +2652,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String chatListOwnPreview(String text) {
-    return 'You: $text';
-  }
-
-  @override
   String get contactsUnreachable => 'Couldn\'t reach the server. Try again.';
 
   @override

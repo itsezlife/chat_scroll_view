@@ -17,7 +17,7 @@ import 'package:chat_scroll_view_example/src/feature/initialization/data/initial
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_metrics.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/app_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/controller/scrolling_surfaces.dart';
-import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_setup.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/playback_tuning.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/account_notifications.dart';

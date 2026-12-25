@@ -32,6 +32,15 @@ enum DemoChatRights {
     ChatKind.privateChat || ChatKind.savedMessages || ChatKind.group => member,
   };
 
+  /// The rights of the bundled chat [chatId]; those of its [kind] for one
+  /// that names none, and for a chat of another server.
+  static DemoChatRights ofChat(String chatId, {required ChatKind kind}) =>
+      switch (chatId) {
+        'moderated' => banned,
+        'slow-lane' => slowMode,
+        _ => forKind(kind),
+      };
+
   /// The slow mode interval of a [slowMode] chat (and of the debug
   /// switcher's slow mode).
   static const Duration slowModeInterval = Duration(seconds: 30);
