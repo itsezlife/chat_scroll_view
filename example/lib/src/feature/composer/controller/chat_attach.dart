@@ -8,14 +8,14 @@ import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatPreImeBackClaim;
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/common/platform/cache_directory.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
-import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_actions.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_caption_dock.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/panel_playback_hold.dart'
     show ChatPlaybackClaim;
 import 'package:chat_scroll_view_example/src/feature/composer/model/attach_dependencies.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_caption_dock.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_wiring.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';

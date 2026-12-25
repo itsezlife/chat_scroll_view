@@ -16,7 +16,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_panel_availability.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/widget/media_panel_pages.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/media_panel_pages.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/capabilities_switcher.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';

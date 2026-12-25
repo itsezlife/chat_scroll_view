@@ -6,7 +6,7 @@ import 'package:chat_scroll_view_example/src/feature/message/model/sticker_messa
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_action_id.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_catalog.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_media.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_media.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_pointer_row.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_row.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_strip_enter.dart';

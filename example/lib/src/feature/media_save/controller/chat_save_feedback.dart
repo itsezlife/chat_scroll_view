@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:bulletins/bulletins.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
-import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_strings.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';

@@ -20,8 +20,8 @@ import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_surfaces_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart'
     show AttachPicker;
+import 'package:chat_scroll_view_example/src/feature/message/model/document_embed.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/reference_media_sizes.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/document_embed.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:control/control.dart';

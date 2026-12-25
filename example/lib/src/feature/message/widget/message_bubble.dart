@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/document_embed.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_tokens.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/delivery_mark_motion.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/document_embed.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_chrome.dart'
     show EmojiSendState;

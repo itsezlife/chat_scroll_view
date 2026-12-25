@@ -12,7 +12,7 @@ import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_poli
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_action_id.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_media.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_media.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';

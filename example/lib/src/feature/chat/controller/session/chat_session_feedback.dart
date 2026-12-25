@@ -5,9 +5,9 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatSelectionPolicy;
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/common/util/chat_copy_feedback.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
-import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/android_clipboard_toast.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/link_activation.dart';

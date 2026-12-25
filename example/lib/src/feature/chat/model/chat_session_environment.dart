@@ -1,4 +1,4 @@
-import 'package:chat_scroll_view_example/src/feature/message/widget/document_embed.dart'
+import 'package:chat_scroll_view_example/src/feature/message/model/document_embed.dart'
     show DocumentRowStyle;
 import 'package:chrome_foundation/chrome_foundation.dart' show ComposerTokens;
 import 'package:flutter/widgets.dart';

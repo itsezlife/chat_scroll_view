@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:chat_scroll_view_example/src/feature/composer/widget/media_panel_pages.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/media_panel_pages.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:panel_shell/panel_shell.dart';
 

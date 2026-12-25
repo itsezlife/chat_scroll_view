@@ -1,7 +1,7 @@
 import 'package:bulletins/bulletins.dart'
     show Bulletin, BulletinAction, BulletinLeading;
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
-import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_outcome.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatMuteChoices;
 import 'package:chrome_foundation/chrome_foundation.dart'

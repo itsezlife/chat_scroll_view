@@ -7,7 +7,7 @@ import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart
 import 'package:chat_scroll_view_example/src/common/widget/listen_value_builder.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_panel_field.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/ime_sample_feed.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/widget/emoji_panel_page.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/emoji_panel_page.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'

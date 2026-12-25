@@ -7,7 +7,7 @@ import 'dart:io';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/widget/emoji_panel_page.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/emoji_panel_page.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/app_migrator.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_context.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialize_dependencies.dart';

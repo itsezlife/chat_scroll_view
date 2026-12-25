@@ -27,15 +27,15 @@ import 'package:chat_scroll_view_example/src/feature/composer/controller/ime_sam
 import 'package:chat_scroll_view_example/src/feature/composer/controller/panel_playback_hold.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/panel_texture_warmer.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/emoji_panel_page.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/media_panel_pages.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/chat_outgoing_message.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_link_previews.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_panel_tokens.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/widget/emoji_panel_page.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/link_url_dialog.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/widget/media_panel_pages.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_editability.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';

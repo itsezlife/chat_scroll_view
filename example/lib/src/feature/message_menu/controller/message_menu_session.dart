@@ -12,10 +12,10 @@ import 'package:chat_scroll_view_example/src/feature/message_menu/data/message_m
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_action_id.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_catalog.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_delivery.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_media.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_offer.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_emoji_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_chrome.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_media.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_presenter.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeInputClass;
 import 'package:content_model/content_model.dart'

@@ -1,5 +1,5 @@
 import 'package:chat_scroll_view_example/src/feature/composer/controller/panel_texture_warmer.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/widget/media_panel_pages.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/media_panel_pages.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/widgets.dart';

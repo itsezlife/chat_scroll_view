@@ -242,7 +242,7 @@ chat, which shows every one of them, and one already among the recents, the
 favourites or the saved GIFs stays listed there. Tapping a sticker or GIF sends it as a message
 and leaves the panel open; a sent sticker or GIF cannot be edited. Wiring:
 `lib/src/feature/packs/data/packs_composition.dart` (the page sources) and
-`lib/src/feature/composer/widget/media_panel_pages.dart`.
+`lib/src/feature/composer/data/media_panel_pages.dart`.
 
 ## Giphy GIFs on the GIF page
 
