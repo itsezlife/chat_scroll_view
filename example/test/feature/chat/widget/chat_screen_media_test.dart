@@ -6,7 +6,7 @@ library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
@@ -45,12 +45,20 @@ _Source _chat() => _Source([
   for (final (id, template) in [
     SeedMediaMessage(
       parts: [
-        (descriptor: DemoPhotos.lagoon.descriptor, kind: null, spoiler: true),
+        (
+          descriptor: BundledPhotos.lagoon.descriptor,
+          kind: null,
+          spoiler: true,
+        ),
       ],
     ),
     SeedMediaMessage(
       parts: [
-        (descriptor: DemoPhotos.harbour.descriptor, kind: null, spoiler: false),
+        (
+          descriptor: BundledPhotos.harbour.descriptor,
+          kind: null,
+          spoiler: false,
+        ),
       ],
     ),
   ].indexed)

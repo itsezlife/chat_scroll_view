@@ -8,7 +8,7 @@ library;
 
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_media_saves.dart';
@@ -30,11 +30,11 @@ import '../../../support/test_l10n.dart';
 
 final _photo = MediaItem(
   id: const MediaItemId('1.0'),
-  descriptor: DemoPhotos.harbour.descriptor,
+  descriptor: BundledPhotos.harbour.descriptor,
 );
 final _second = MediaItem(
   id: const MediaItemId('1.1'),
-  descriptor: DemoPhotos.meadow.descriptor,
+  descriptor: BundledPhotos.meadow.descriptor,
 );
 
 class _Source extends ChatDataSource {
@@ -140,7 +140,7 @@ void main() {
       expect(saver.contentBatches.single.requests.single.key, isNotNull);
       expect(
         saver.contentBatches.single.requests.single.name,
-        DemoPhotos.meadow.fileName,
+        BundledPhotos.meadow.fileName,
       );
       // The input guard's window runs out.
       await tester.pump(ChatMediaSaves.guardWindow);

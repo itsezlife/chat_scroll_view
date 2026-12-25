@@ -14,7 +14,7 @@ import 'dart:async';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_capabilities/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_protection.dart';
@@ -219,7 +219,7 @@ void main() {
   group('viewer', () {
     final shown = MediaItem(
       id: const MediaItemId('1.0'),
-      descriptor: DemoPhotos.harbour.descriptor,
+      descriptor: BundledPhotos.harbour.descriptor,
     );
     final more = find.byKey(const ValueKey('mpx-viewer-more'));
     final label = ChatSaveEntries.android.photo.label.text(TestL10n.en);

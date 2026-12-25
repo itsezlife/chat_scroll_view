@@ -4,11 +4,11 @@ import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 
-/// One picture of [DemoPhotos]: a JPEG in the app bundle, standing in for a
+/// One picture of [BundledPhotos]: a JPEG in the app bundle, standing in for a
 /// photo a backend serves.
 @immutable
-final class DemoPhoto implements BundledItem {
-  const DemoPhoto._(
+final class BundledPhoto implements BundledItem {
+  const BundledPhoto._(
     this.name, {
     required int width,
     required int height,
@@ -65,9 +65,9 @@ final class DemoPhoto implements BundledItem {
 /// The pictures the demo chat's media messages send, generated for it from
 /// synthetic sources (`assets/media_photos/README.md`), of eight
 /// proportions so single boxes and albums lay out every shape.
-abstract final class DemoPhotos {
+abstract final class BundledPhotos {
   /// 3:2.
-  static const harbour = DemoPhoto._(
+  static const harbour = BundledPhoto._(
     'harbour',
     width: 1280,
     height: 853,
@@ -94,7 +94,7 @@ abstract final class DemoPhotos {
   );
 
   /// 2:3.
-  static const cliff = DemoPhoto._(
+  static const cliff = BundledPhoto._(
     'cliff',
     width: 720,
     height: 1080,
@@ -120,7 +120,7 @@ abstract final class DemoPhotos {
   );
 
   /// Square.
-  static const meadow = DemoPhoto._(
+  static const meadow = BundledPhoto._(
     'meadow',
     width: 900,
     height: 900,
@@ -147,7 +147,7 @@ abstract final class DemoPhotos {
   );
 
   /// A panorama, 8:3.
-  static const skyline = DemoPhoto._(
+  static const skyline = BundledPhoto._(
     'skyline',
     width: 1600,
     height: 600,
@@ -172,7 +172,7 @@ abstract final class DemoPhotos {
   );
 
   /// A tall strip, 5:14.
-  static const tower = DemoPhoto._(
+  static const tower = BundledPhoto._(
     'tower',
     width: 500,
     height: 1400,
@@ -198,7 +198,7 @@ abstract final class DemoPhotos {
   );
 
   /// A small picture, 240 x 180.
-  static const pebble = DemoPhoto._(
+  static const pebble = BundledPhoto._(
     'pebble',
     width: 240,
     height: 180,
@@ -226,7 +226,7 @@ abstract final class DemoPhotos {
   );
 
   /// 4:3.
-  static const dunes = DemoPhoto._(
+  static const dunes = BundledPhoto._(
     'dunes',
     width: 1200,
     height: 900,
@@ -252,7 +252,7 @@ abstract final class DemoPhotos {
   );
 
   /// 4:5.
-  static const lagoon = DemoPhoto._(
+  static const lagoon = BundledPhoto._(
     'lagoon',
     width: 1080,
     height: 1350,
@@ -278,7 +278,7 @@ abstract final class DemoPhotos {
   );
 
   /// Every picture.
-  static const List<DemoPhoto> all = [
+  static const List<BundledPhoto> all = [
     harbour,
     cliff,
     meadow,
@@ -289,12 +289,12 @@ abstract final class DemoPhotos {
     lagoon,
   ];
 
-  static final Map<ContentKey, DemoPhoto> _byKey = {
+  static final Map<ContentKey, BundledPhoto> _byKey = {
     for (final photo in all) photo.key: photo,
   };
 
   /// The picture of [key], or null for content that is not one.
-  static DemoPhoto? of(ContentKey key) => _byKey[key];
+  static BundledPhoto? of(ContentKey key) => _byKey[key];
 
   /// The descriptor of every picture, for the host's asset pipeline.
   static Iterable<ContentDescriptor> get descriptors =>

@@ -11,7 +11,7 @@ import 'dart:math' as math;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
 import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
@@ -163,9 +163,9 @@ void main() {
         body: 'Three',
         parts: [
           for (final photo in [
-            DemoPhotos.harbour,
-            DemoPhotos.cliff,
-            DemoPhotos.meadow,
+            BundledPhotos.harbour,
+            BundledPhotos.cliff,
+            BundledPhotos.meadow,
           ])
             (descriptor: photo.descriptor, kind: null, spoiler: false),
         ],
@@ -201,7 +201,7 @@ void main() {
       SeedMediaMessage(
         parts: [
           (
-            descriptor: DemoPhotos.harbour.descriptor,
+            descriptor: BundledPhotos.harbour.descriptor,
             kind: null,
             spoiler: false,
           ),
@@ -284,7 +284,11 @@ void main() {
     await pump(tester, [
       SeedMediaMessage(
         parts: [
-          (descriptor: DemoPhotos.lagoon.descriptor, kind: null, spoiler: true),
+          (
+            descriptor: BundledPhotos.lagoon.descriptor,
+            kind: null,
+            spoiler: true,
+          ),
         ],
       ),
     ]);
@@ -322,12 +326,12 @@ void main() {
         SeedMediaMessage(
           parts: [
             (
-              descriptor: DemoPhotos.cliff.descriptor,
+              descriptor: BundledPhotos.cliff.descriptor,
               kind: null,
               spoiler: false,
             ),
             (
-              descriptor: DemoPhotos.meadow.descriptor,
+              descriptor: BundledPhotos.meadow.descriptor,
               kind: null,
               spoiler: false,
             ),
@@ -407,12 +411,12 @@ void main() {
             SeedMediaMessage(
               parts: [
                 for (final photo in [
-                  DemoPhotos.harbour,
-                  DemoPhotos.cliff,
-                  DemoPhotos.meadow,
-                  DemoPhotos.skyline,
-                  DemoPhotos.tower,
-                  DemoPhotos.dunes,
+                  BundledPhotos.harbour,
+                  BundledPhotos.cliff,
+                  BundledPhotos.meadow,
+                  BundledPhotos.skyline,
+                  BundledPhotos.tower,
+                  BundledPhotos.dunes,
                 ])
                   (descriptor: photo.descriptor, kind: null, spoiler: false),
               ],

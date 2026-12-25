@@ -11,7 +11,7 @@ import 'package:attach_model/testing.dart';
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
 import 'package:chat_scroll_view_example/src/common/content/video_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
@@ -42,7 +42,7 @@ const _protectedAlbum = 5;
 
 final _photo = MediaItem(
   id: const MediaItemId('p'),
-  descriptor: DemoPhotos.harbour.descriptor,
+  descriptor: BundledPhotos.harbour.descriptor,
 );
 final _file = MediaItem(
   id: const MediaItemId('f'),

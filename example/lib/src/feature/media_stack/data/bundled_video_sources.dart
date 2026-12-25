@@ -14,10 +14,10 @@ import 'package:mpx_player/mpx_player.dart';
 /// It stands in for the backend a real host streams its videos from: the
 /// bundle is no file a platform player can open, so the bytes land in one
 /// first. Native platforms only (it writes files).
-final class DemoVideoSources {
+final class BundledVideoSources {
   /// Sources copied into [folder] (the system's temporary folder by
   /// default), read from [bundle] (the root bundle by default).
-  DemoVideoSources({Directory? folder, AssetBundle? bundle})
+  BundledVideoSources({Directory? folder, AssetBundle? bundle})
     : _folder = folder,
       _bundle = bundle ?? rootBundle;
 

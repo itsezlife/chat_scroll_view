@@ -10,9 +10,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_assets.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_data_source.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_open_window.dart';
@@ -41,7 +41,7 @@ final class _Window implements ChatOpenWindowSource {
   }
 }
 
-ChatMessage$User _photoMessage(int id, List<DemoPhoto> photos) =>
+ChatMessage$User _photoMessage(int id, List<BundledPhoto> photos) =>
     ChatMessage$User(
       id: id,
       sender: 'a',
@@ -58,7 +58,7 @@ ChatMessage$User _photoMessage(int id, List<DemoPhoto> photos) =>
       ],
     );
 
-MediaKey _keyOf(DemoPhoto photo) => photo.descriptor.mediaDescriptor!.key;
+MediaKey _keyOf(BundledPhoto photo) => photo.descriptor.mediaDescriptor!.key;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -70,9 +70,9 @@ void main() {
         'previews, then journals the open', () async {
       final diagnostics = RecordingDiagnostics.install();
       final window = _Window([
-        _photoMessage(10, [DemoPhotos.harbour]),
-        _photoMessage(100, [DemoPhotos.cliff, DemoPhotos.meadow]),
-        _photoMessage(200, [DemoPhotos.tower]),
+        _photoMessage(10, [BundledPhotos.harbour]),
+        _photoMessage(100, [BundledPhotos.cliff, BundledPhotos.meadow]),
+        _photoMessage(200, [BundledPhotos.tower]),
       ]);
       final warmed = <MediaKey>[];
 
@@ -90,7 +90,10 @@ void main() {
       expect(window.reads, [
         (100 - ChatOpenWindow.rowsAround, 100 + ChatOpenWindow.rowsAround),
       ]);
-      expect(warmed, [_keyOf(DemoPhotos.cliff), _keyOf(DemoPhotos.meadow)]);
+      expect(warmed, [
+        _keyOf(BundledPhotos.cliff),
+        _keyOf(BundledPhotos.meadow),
+      ]);
       expect(diagnostics.whereOp(ChatOpenOp.firstWindow), [
         isChatEvent(
           category: ChatEventCategory.navigation,
@@ -112,7 +115,7 @@ void main() {
 
       await ChatOpenWindow.prepare(
         source: _Window([
-          _photoMessage(5, [DemoPhotos.dunes]),
+          _photoMessage(5, [BundledPhotos.dunes]),
         ]),
         anchor: 5,
         warmPreviews: (_) => never.future,
@@ -185,13 +188,13 @@ void main() {
 
     testWidgets('a photo whose message carries its preview', (tester) async {
       final (pipeline, scope) = coldStack(FakePreviewStore(), [
-        DemoPhotos.lagoon.descriptor.mediaDescriptor!,
+        BundledPhotos.lagoon.descriptor.mediaDescriptor!,
       ]);
 
       await tester.runAsync(
         () => ChatOpenWindow.prepare(
           source: _Window([
-            _photoMessage(7, [DemoPhotos.lagoon]),
+            _photoMessage(7, [BundledPhotos.lagoon]),
           ]),
           anchor: 7,
           warmPreviews: pipeline.warmPreviews,
@@ -200,7 +203,7 @@ void main() {
       );
       // Attached as the cell is, in the frame its row is first laid out.
       final binding = scope.media.attach(
-        _keyOf(DemoPhotos.lagoon),
+        _keyOf(BundledPhotos.lagoon),
         spec,
         profile,
       );
@@ -218,7 +221,7 @@ void main() {
           File('assets/media_photos/dunes.jpg').readAsBytesSync(),
         ),
       ))!;
-      final key = _keyOf(DemoPhotos.dunes);
+      final key = _keyOf(BundledPhotos.dunes);
       final store = FakePreviewStore()
         ..write(key, png)
         // A new process: only the disk kept it.
@@ -230,7 +233,7 @@ void main() {
       await tester.runAsync(
         () => ChatOpenWindow.prepare(
           source: _Window([
-            _photoMessage(3, [DemoPhotos.dunes]),
+            _photoMessage(3, [BundledPhotos.dunes]),
           ]),
           anchor: 3,
           warmPreviews: pipeline.warmPreviews,

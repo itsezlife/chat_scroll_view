@@ -359,9 +359,9 @@ import 'feature/media_stack/controller/scrolling_surfaces_test.dart'
     as scrolling_surfaces_test;
 import 'feature/media_stack/controller/system_reduced_motion_test.dart'
     as system_reduced_motion_test;
+import 'feature/media_stack/data/bundled_video_sources_test.dart'
+    as bundled_video_sources_test;
 import 'feature/media_stack/data/capture_media_test.dart' as capture_media_test;
-import 'feature/media_stack/data/demo_video_sources_test.dart'
-    as demo_video_sources_test;
 import 'feature/media_stack/data/glyph_probe_wiring_test.dart'
     as glyph_probe_wiring_test;
 import 'feature/media_stack/data/lottie_playback_cache_test.dart'
@@ -1366,8 +1366,8 @@ void main() {
     deferred_library_view_test.main,
   );
   group(
-    'feature/media_stack/data/demo_video_sources_test.dart',
-    demo_video_sources_test.main,
+    'feature/media_stack/data/bundled_video_sources_test.dart',
+    bundled_video_sources_test.main,
   );
   group(
     'feature/packs/data/library_content_source_test.dart',

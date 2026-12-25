@@ -6,7 +6,7 @@
 library;
 
 import 'package:bulletins/bulletins.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
 import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
@@ -189,7 +189,7 @@ void main() {
     final surfaces = await start(tester);
     final photo = MediaItem(
       id: const MediaItemId('1.0'),
-      descriptor: DemoPhotos.harbour.descriptor,
+      descriptor: BundledPhotos.harbour.descriptor,
     );
     void open() => surfaces.openViewer(
       tester.element(find.byType(SizedBox).last),

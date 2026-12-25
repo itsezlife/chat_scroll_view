@@ -9,7 +9,7 @@ library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
 import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
@@ -195,7 +195,7 @@ void main() {
                 description: RichText.plain(text.description),
                 photo: media == _Media.none
                     ? null
-                    : DemoPhotos.harbour.descriptor,
+                    : BundledPhotos.harbour.descriptor,
                 hasLargeMedia: switch (media) {
                   _Media.none => null,
                   _Media.small => false,

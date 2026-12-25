@@ -24,7 +24,7 @@ import 'package:chat_composer/testing.dart'
     show FakeDraftBubbleBuilder, ManualComposerClock, RecordingDraftOptionsHost;
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatDataSource, ChatMessageMenuRequest, IChatMessage;
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
@@ -203,8 +203,8 @@ void main() {
     // An album of two: the viewer's strip is its bottom bar.
     final shown = [
       for (final (index, photo) in [
-        DemoPhotos.harbour,
-        DemoPhotos.cliff,
+        BundledPhotos.harbour,
+        BundledPhotos.cliff,
       ].indexed)
         MediaItem(id: MediaItemId('1.$index'), descriptor: photo.descriptor),
     ];

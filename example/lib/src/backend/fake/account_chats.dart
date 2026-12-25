@@ -3,8 +3,8 @@ import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_seeds.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_counts.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/chat_member_counts.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart'
     show BundledMessages;
@@ -47,14 +47,14 @@ final class AccountChats$Fake implements AccountChats {
   @override
   List<BundledItem> get bundledFiles => const [
     ...BundledDocuments.all,
-    ...DemoPhotos.all,
+    ...BundledPhotos.all,
   ];
 
   @override
   int? memberCountOf(ChatId chatId, {required ChatDeliveryKind kind}) =>
       switch (kind) {
-        ChatDeliveryKind.group => DemoChatCounts.membersOf(chatId),
-        ChatDeliveryKind.channel => DemoChatCounts.subscribersOf(chatId),
+        ChatDeliveryKind.group => ChatMemberCounts.membersOf(chatId),
+        ChatDeliveryKind.channel => ChatMemberCounts.subscribersOf(chatId),
         ChatDeliveryKind.privateChat || ChatDeliveryKind.savedMessages => null,
       };
 

@@ -7,8 +7,8 @@
 /// `ChatMediaEntries.of`; `ChatMessageSearch.allIds` over the same sources.
 library;
 
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_data_source.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
@@ -91,7 +91,7 @@ void main() {
           media: [
             MediaItem(
               id: MediaItemId('$id.0'),
-              descriptor: DemoPhotos.harbour.descriptor,
+              descriptor: BundledPhotos.harbour.descriptor,
             ),
           ],
         ),

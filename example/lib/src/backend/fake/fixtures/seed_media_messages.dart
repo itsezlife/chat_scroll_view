@@ -1,6 +1,6 @@
 import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
 import 'package:chat_scroll_view_example/src/common/content/video_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
@@ -85,11 +85,11 @@ final class SeedMediaMessage {
 /// thumbnails, spoilers, captions above and below, and link previews small,
 /// large, above the text and looked up by the receiver.
 abstract final class SeedMediaMessages {
-  static SeedMediaPart _photo(DemoPhoto photo, {bool spoiler = false}) =>
+  static SeedMediaPart _photo(BundledPhoto photo, {bool spoiler = false}) =>
       (descriptor: photo.descriptor, kind: null, spoiler: spoiler);
 
   // A photo sent as a file: a row with its picture as the thumbnail.
-  static SeedMediaPart _photoFile(DemoPhoto photo) =>
+  static SeedMediaPart _photoFile(BundledPhoto photo) =>
       (descriptor: photo.descriptor, kind: MediaItemKind.file, spoiler: false);
 
   // A clip of the video pack sent as a video: it plays inline, muted.
@@ -159,7 +159,7 @@ abstract final class SeedMediaMessages {
     description: const RichText.plain(
       'A client-optimized language for fast apps on any platform.',
     ),
-    photo: DemoPhotos.pebble.descriptor,
+    photo: BundledPhotos.pebble.descriptor,
   );
 
   static final _flutterPage = LinkPreview(
@@ -171,47 +171,47 @@ abstract final class SeedMediaMessages {
     description: const RichText.plain(
       'Apps built with Flutter, on mobile, web and desktop.',
     ),
-    photo: DemoPhotos.harbour.descriptor,
+    photo: BundledPhotos.harbour.descriptor,
     hasLargeMedia: true,
   );
 
   /// The messages, in the order the chat shows them.
   static final List<SeedMediaMessage> all = List.unmodifiable([
-    SeedMediaMessage(parts: [_photo(DemoPhotos.harbour)]),
+    SeedMediaMessage(parts: [_photo(BundledPhotos.harbour)]),
     SeedMediaMessage(
       body: 'The tower at noon, caption below.',
-      parts: [_photo(DemoPhotos.tower)],
+      parts: [_photo(BundledPhotos.tower)],
     ),
     SeedMediaMessage(
       body: 'Caption above the picture.',
-      parts: [_photo(DemoPhotos.skyline)],
+      parts: [_photo(BundledPhotos.skyline)],
       invertMedia: true,
     ),
     SeedMediaMessage(parts: [_video(_gradient)]),
     SeedMediaMessage(parts: [_gif(_bars)]),
     SeedMediaMessage(
-      parts: [_photo(DemoPhotos.cliff), _photo(DemoPhotos.meadow)],
+      parts: [_photo(BundledPhotos.cliff), _photo(BundledPhotos.meadow)],
     ),
     SeedMediaMessage(
       body: 'Three of them, one a video.',
       parts: [
-        _photo(DemoPhotos.dunes),
+        _photo(BundledPhotos.dunes),
         _video(_wave),
-        _photo(DemoPhotos.lagoon),
+        _photo(BundledPhotos.lagoon),
       ],
     ),
     SeedMediaMessage(
       parts: [
-        _photo(DemoPhotos.harbour),
-        _photo(DemoPhotos.cliff),
-        _photo(DemoPhotos.meadow),
-        _photo(DemoPhotos.skyline),
+        _photo(BundledPhotos.harbour),
+        _photo(BundledPhotos.cliff),
+        _photo(BundledPhotos.meadow),
+        _photo(BundledPhotos.skyline),
       ],
     ),
     SeedMediaMessage(
       body: 'Ten at once.',
       parts: [
-        for (final photo in DemoPhotos.all) _photo(photo),
+        for (final photo in BundledPhotos.all) _photo(photo),
         _video(_tunnel),
         _video(_gradient),
       ],
@@ -219,8 +219,8 @@ abstract final class SeedMediaMessages {
     SeedMediaMessage(
       body: 'Two pictures and the notes that go with them.',
       parts: [
-        _photo(DemoPhotos.dunes),
-        _photo(DemoPhotos.lagoon),
+        _photo(BundledPhotos.dunes),
+        _photo(BundledPhotos.lagoon),
         _document('notes'),
       ],
     ),
@@ -228,7 +228,7 @@ abstract final class SeedMediaMessages {
       parts: [
         _document('notes'),
         _document('diagram'),
-        _photoFile(DemoPhotos.meadow),
+        _photoFile(BundledPhotos.meadow),
       ],
     ),
     SeedMediaMessage(
@@ -237,12 +237,12 @@ abstract final class SeedMediaMessages {
     ),
     SeedMediaMessage(
       body: 'Tap to reveal.',
-      parts: [_photo(DemoPhotos.lagoon, spoiler: true)],
+      parts: [_photo(BundledPhotos.lagoon, spoiler: true)],
     ),
     SeedMediaMessage(
       parts: [
-        _photo(DemoPhotos.meadow),
-        _photo(DemoPhotos.dunes, spoiler: true),
+        _photo(BundledPhotos.meadow),
+        _photo(BundledPhotos.dunes, spoiler: true),
         _video(_wave, spoiler: true),
       ],
     ),

@@ -6,7 +6,7 @@ library;
 
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
@@ -45,11 +45,11 @@ void main() {
 
   final photo = MediaItem(
     id: const MediaItemId('3.0'),
-    descriptor: DemoPhotos.harbour.descriptor,
+    descriptor: BundledPhotos.harbour.descriptor,
   );
   final file = MediaItem(
     id: const MediaItemId('3.1'),
-    descriptor: DemoPhotos.meadow.descriptor,
+    descriptor: BundledPhotos.meadow.descriptor,
     kind: MediaItemKind.file,
   );
 
@@ -89,7 +89,7 @@ void main() {
     );
     final second = MediaItem(
       id: const MediaItemId('3.2'),
-      descriptor: DemoPhotos.meadow.descriptor,
+      descriptor: BundledPhotos.meadow.descriptor,
     );
 
     test('on Android it reaches the whole album, with its save entry '
@@ -300,7 +300,7 @@ void main() {
         '3',
         slot: LinkPreviewMediaSlot.photo,
       ),
-      descriptor: DemoPhotos.meadow.descriptor,
+      descriptor: BundledPhotos.meadow.descriptor,
       kind: MediaItemKind.photo,
     );
     expect(

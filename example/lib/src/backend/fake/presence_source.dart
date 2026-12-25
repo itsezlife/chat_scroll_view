@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_counts.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/chat_member_counts.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/last_seen_privacy.dart';
@@ -197,7 +197,7 @@ final class PresenceSource$Fake implements PresenceRemote {
       UserStatus$Online(:final until) when until.isAfter(now) => 1,
       _ => 0,
     };
-    final members = DemoChatCounts.membersOf(ChatId.ofAccount(chat));
+    final members = ChatMemberCounts.membersOf(ChatId.ofAccount(chat));
     return ChatOnline(
       members: members,
       online: (online + own).clamp(0, members),

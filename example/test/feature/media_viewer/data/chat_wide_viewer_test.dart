@@ -15,7 +15,7 @@ import 'dart:async';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
 import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/content/video_sticker_pack.dart';
@@ -65,7 +65,7 @@ final class _Source extends ChatDataSource implements ChatMessageArchive {
   ];
 }
 
-SeedMediaPart _photo(DemoPhoto photo) =>
+SeedMediaPart _photo(BundledPhoto photo) =>
     (descriptor: photo.descriptor, kind: null, spoiler: false);
 
 ChatMessage$User _message(
@@ -135,18 +135,21 @@ void main() {
       _message(
         0,
         'Alice',
-        SeedMediaMessage(parts: [_photo(DemoPhotos.harbour)]),
+        SeedMediaMessage(parts: [_photo(BundledPhotos.harbour)]),
       ),
       _message(
         1,
         'Bob',
-        SeedMediaMessage(body: 'The tower', parts: [_photo(DemoPhotos.tower)]),
+        SeedMediaMessage(
+          body: 'The tower',
+          parts: [_photo(BundledPhotos.tower)],
+        ),
       ),
       _message(
         2,
         'Carol',
         SeedMediaMessage(
-          parts: [_photo(DemoPhotos.cliff), _photo(DemoPhotos.meadow)],
+          parts: [_photo(BundledPhotos.cliff), _photo(BundledPhotos.meadow)],
         ),
       ),
       _message(
@@ -165,11 +168,15 @@ void main() {
       _message(
         4,
         'Eve',
-        SeedMediaMessage(parts: [_photo(DemoPhotos.skyline)]),
+        SeedMediaMessage(parts: [_photo(BundledPhotos.skyline)]),
         protected: true,
       ),
       if (sending)
-        _message(5, 'Ada', SeedMediaMessage(parts: [_photo(DemoPhotos.dunes)])),
+        _message(
+          5,
+          'Ada',
+          SeedMediaMessage(parts: [_photo(BundledPhotos.dunes)]),
+        ),
     ]);
     if (sending) {
       source.identityOf = (message) => message.id == 5 ? 'client-5' : null;
@@ -400,7 +407,7 @@ void main() {
 
     final photo = MediaItem(
       id: const MediaItemId('9.0'),
-      descriptor: DemoPhotos.harbour.descriptor,
+      descriptor: BundledPhotos.harbour.descriptor,
     );
     var closed = false;
     final opening = ChatMediaViewer.open(

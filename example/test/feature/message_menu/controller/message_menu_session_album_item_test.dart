@@ -7,7 +7,7 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
@@ -23,11 +23,11 @@ import '../../../support/menu_surfaces.dart';
 
 final _photo = MediaItem(
   id: const MediaItemId('1.0'),
-  descriptor: DemoPhotos.harbour.descriptor,
+  descriptor: BundledPhotos.harbour.descriptor,
 );
 final _video = MediaItem(
   id: const MediaItemId('1.1'),
-  descriptor: DemoPhotos.meadow.descriptor,
+  descriptor: BundledPhotos.meadow.descriptor,
   kind: MediaItemKind.video,
 );
 

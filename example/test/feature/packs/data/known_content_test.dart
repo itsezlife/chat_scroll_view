@@ -4,7 +4,7 @@
 /// the asset pipeline.
 library;
 
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
 import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.dart';
 import 'package:content_model/content_model.dart';
@@ -15,7 +15,7 @@ void main() {
       'described and with its place in the bundle', () {
     final known = KnownContent();
     final emoji = AnimatedEmojiPack.emoji.first;
-    const photo = DemoPhotos.harbour;
+    const photo = BundledPhotos.harbour;
     expect(known.itemOf(emoji.key), same(emoji));
     expect(known.describe(photo.key), isNull);
     expect(
@@ -23,7 +23,7 @@ void main() {
       isNot(contains(photo.key)),
     );
 
-    known.add(DemoPhotos.all);
+    known.add(BundledPhotos.all);
     expect(known.itemOf(photo.key)?.assetPath, photo.assetPath);
     expect(known.describe(photo.key)?.byteSize, photo.byteSize);
     expect(

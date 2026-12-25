@@ -9,7 +9,7 @@ library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
 import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
@@ -47,7 +47,7 @@ final class _Source extends ChatDataSource {
   }) async => const <IChatMessage>[];
 }
 
-SeedMediaPart _photo(DemoPhoto photo, {MediaItemKind? kind}) =>
+SeedMediaPart _photo(BundledPhoto photo, {MediaItemKind? kind}) =>
     (descriptor: photo.descriptor, kind: kind, spoiler: false);
 
 void main() {
@@ -150,14 +150,15 @@ void main() {
   );
 
   final shapes = <String, List<SeedMediaPart>>{
-    for (final photo in DemoPhotos.all) 'photo ${photo.name}': [_photo(photo)],
-    'album of 2': [for (final p in DemoPhotos.all.take(2)) _photo(p)],
-    'album of 3': [for (final p in DemoPhotos.all.take(3)) _photo(p)],
-    'album of 5': [for (final p in DemoPhotos.all.take(5)) _photo(p)],
-    'album of 8': [for (final p in DemoPhotos.all) _photo(p)],
-    'file': [_photo(DemoPhotos.harbour, kind: MediaItemKind.file)],
+    for (final photo in BundledPhotos.all)
+      'photo ${photo.name}': [_photo(photo)],
+    'album of 2': [for (final p in BundledPhotos.all.take(2)) _photo(p)],
+    'album of 3': [for (final p in BundledPhotos.all.take(3)) _photo(p)],
+    'album of 5': [for (final p in BundledPhotos.all.take(5)) _photo(p)],
+    'album of 8': [for (final p in BundledPhotos.all) _photo(p)],
+    'file': [_photo(BundledPhotos.harbour, kind: MediaItemKind.file)],
     'file stack': [
-      for (final p in DemoPhotos.all.take(3))
+      for (final p in BundledPhotos.all.take(3))
         _photo(p, kind: MediaItemKind.file),
     ],
   };

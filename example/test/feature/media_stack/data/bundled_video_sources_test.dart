@@ -5,7 +5,7 @@ library;
 import 'dart:io';
 
 import 'package:chat_scroll_view_example/src/common/content/video_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/media_stack/data/demo_video_sources.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/data/bundled_video_sources.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/services.dart';
@@ -20,7 +20,7 @@ void main() {
     () async {
       final folder = await Directory.systemTemp.createTemp('demo-video-');
       addTearDown(() => folder.delete(recursive: true));
-      final sources = DemoVideoSources(folder: folder);
+      final sources = BundledVideoSources(folder: folder);
       final clip = VideoStickerPack.clips.first;
 
       final first = await sources.of(clip.key.mediaKey);
@@ -39,7 +39,7 @@ void main() {
   test('content that is not a bundled clip has no source', () async {
     final folder = await Directory.systemTemp.createTemp('demo-video-');
     addTearDown(() => folder.delete(recursive: true));
-    final sources = DemoVideoSources(folder: folder);
+    final sources = BundledVideoSources(folder: folder);
 
     expect(
       await sources.of(const ContentKey.document('elsewhere').mediaKey),

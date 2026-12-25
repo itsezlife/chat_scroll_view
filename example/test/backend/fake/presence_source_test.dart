@@ -11,7 +11,7 @@ library;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatListRow;
 import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_counts.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/chat_member_counts.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/presence_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -234,7 +234,7 @@ void main() {
         ),
       ),
     );
-    final members = DemoChatCounts.membersOf(_group);
+    final members = ChatMemberCounts.membersOf(_group);
     await _advance(tester, const Duration(seconds: 2));
     // Asked as the chat opened: Anna alone is online, which reads as the
     // members alone.
