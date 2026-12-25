@@ -1219,10 +1219,8 @@ class _AttachSheetState extends State<AttachSheet>
   }
 
   Widget _sheetLayer(AttachTokens tokens) {
-    final radius = _policy.cornerRadiusFor(_size);
     final grabber = _policy.grabber;
     final header = widget.header;
-    final squares = _policy.squaresCornersWhenPinned;
     final content = PrimaryScrollController(
       controller: _$scroll,
       child: Builder(builder: (context) => widget.builder(context, _$scroll)),
@@ -1237,10 +1235,8 @@ class _AttachSheetState extends State<AttachSheet>
               content,
               cover ?? _uncovered,
               extension ?? _uncovered,
-              radius: radius,
               grabber: grabber,
               header: header,
-              squares: squares,
             ),
           ),
     );
@@ -1251,10 +1247,8 @@ class _AttachSheetState extends State<AttachSheet>
     Widget content,
     ValueListenable<double> cover,
     ValueListenable<double> extension, {
-    required double radius,
     required AttachSheetGrabber? grabber,
     required Widget? header,
-    required bool squares,
   }) => AnimatedBuilder(
     animation: Listenable.merge([
       _$top,
@@ -1289,7 +1283,10 @@ class _AttachSheetState extends State<AttachSheet>
         0,
         _size.height - _expandedTop + (_shownTop - contentTop),
       );
-      final corner = _morphedRadius(squares ? radius * (1 - pinned) : radius);
+      final corner = _cornerAt(pinned);
+      // The band above is one shape with the sheet: the round corners are
+      // the band's top's, not the sheet's own under it.
+      final lift = top - _bandAt(top, pinned);
       // Growing out of the button the sheet is round at every corner;
       // at rest only its top corners are.
       final radii = _morphing
@@ -1305,6 +1302,7 @@ class _AttachSheetState extends State<AttachSheet>
           scale: float?.scale ?? 1,
           child: ClipRRect(
             borderRadius: radii,
+            clipper: _GrownClip(radii: radii, above: lift),
             child: ColoredBox(
               color: tokens.background,
               child: Stack(
@@ -1391,6 +1389,14 @@ class _AttachSheetState extends State<AttachSheet>
     );
   }
 
+  /// The radius of the top corners with the pinned bar's presence [pinned].
+  double _cornerAt(double pinned) {
+    final radius = _policy.cornerRadiusFor(_size);
+    return _morphedRadius(
+      _policy.squaresCornersWhenPinned ? radius * (1 - pinned) : radius,
+    );
+  }
+
   /// The top of the background over the status bar band at a sheet top of
   /// [top]: where the edge runs up with the pinned bar (a bleed), the band
   /// fills with it, on its time; elsewhere the sheet stands under the band.
@@ -1443,13 +1449,23 @@ class _AttachSheetState extends State<AttachSheet>
     builder: (context, _) {
       final top = _edge(extension.value, _$header.value).top;
       final band = _bandAt(top, _$header.value);
+      final corner = _cornerAt(_$header.value);
       return Positioned(
         key: const ValueKey('attach-sheet-band'),
         left: 0,
         right: 0,
         top: band,
         height: math.max(0, top - band),
-        child: IgnorePointer(child: ColoredBox(color: tokens.background)),
+        child: IgnorePointer(
+          // The sheet's round top is the band's while it is there.
+          child: ClipRRect(
+            clipper: _GrownClip(
+              radii: BorderRadius.vertical(top: Radius.circular(corner)),
+              below: corner,
+            ),
+            child: ColoredBox(color: tokens.background),
+          ),
+        ),
       );
     },
   );
@@ -1814,4 +1830,24 @@ final class _Zero implements ValueListenable<double> {
 
   @override
   void removeListener(VoidCallback listener) {}
+}
+
+/// Clips to a round rect that reaches [above] the box and [below] it: the
+/// shape a box shares with what is drawn next to it.
+class _GrownClip extends CustomClipper<RRect> {
+  const _GrownClip({required this.radii, this.above = 0, this.below = 0});
+
+  final BorderRadius radii;
+  final double above;
+  final double below;
+
+  @override
+  RRect getClip(Size size) =>
+      radii.toRRect(Rect.fromLTRB(0, -above, size.width, size.height + below));
+
+  @override
+  bool shouldReclip(_GrownClip oldClipper) =>
+      oldClipper.radii != radii ||
+      oldClipper.above != above ||
+      oldClipper.below != below;
 }

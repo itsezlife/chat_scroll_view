@@ -554,6 +554,41 @@ void main() {
     expect(clip.borderRadius, BorderRadius.zero);
   });
 
+  testWidgets('while the band grows it and the sheet are one round shape: no '
+      'corner of the sheet shows under the band', (tester) async {
+    final rig = await SheetRig.open(tester, policy: policy);
+    final band = find.byKey(const ValueKey('attach-sheet-band'));
+    final sheet = find.byKey(const ValueKey('attach-sheet'));
+    RRect clipOf(Finder of) {
+      final clip = find.descendant(of: of, matching: find.byType(ClipRRect));
+      return tester
+          .widget<ClipRRect>(clip.first)
+          .clipper!
+          .getClip(tester.getSize(clip.first))
+          .shift(tester.getTopLeft(clip.first));
+    }
+
+    unawaited(rig.controller.expand());
+    var between = 0;
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(milliseconds: 8));
+      final height = tester.getSize(band).height;
+      if (height <= 0.5 || height >= 23.5) continue;
+      between++;
+      final over = clipOf(band);
+      final under = clipOf(sheet);
+      // One outline: the same top and the same corners.
+      expect(under.top, closeTo(over.top, 0.01));
+      expect(under.tlRadius, over.tlRadius);
+      expect(under.trRadius, over.trRadius);
+      expect(over.tlRadiusY, greaterThan(0));
+      expect(over.top, closeTo(tester.getRect(band).top, 0.01));
+      // The band's part of it reaches past the corners.
+      expect(over.bottom, greaterThanOrEqualTo(over.top + over.tlRadiusY));
+    }
+    expect(between, greaterThan(0));
+  });
+
   testWidgets('one fling down on a scrolled list at the top carries through '
       'its start to the rest: the list and the sheet are one list', (
     tester,
