@@ -31,9 +31,6 @@ import '../edit/attach_edit_driver.dart';
 
 import 'confirm_box_driver.dart';
 
-Finder _icon(ChromeIconId id) =>
-    find.byWidgetPredicate((widget) => widget is ChromeIcon && widget.id == id);
-
 final PaintPattern _paintsPress = paints..circle();
 
 void main() {
