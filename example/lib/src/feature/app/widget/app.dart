@@ -12,6 +12,7 @@ import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/common/router/chat_page_route.dart';
+import 'package:chat_scroll_view_example/src/common/theme/app_theme.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/feature/app/controller/app_surface_keyboard.dart';
 import 'package:chat_scroll_view_example/src/feature/app/controller/overlay_pause_observer.dart';
@@ -20,7 +21,6 @@ import 'package:chat_scroll_view_example/src/feature/app/widget/demo_chat_theme.
 import 'package:chat_scroll_view_example/src/feature/app/widget/glyph_warmup.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/mouse_back_button.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/unread_separator.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_action_log.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart'
@@ -145,13 +145,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'Chat Scroll View',
-    theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: Colors.blue,
-        brightness: Brightness.dark,
-      ),
-      extensions: const <ThemeExtension<dynamic>>[UnreadSeparatorColors.dark],
-    ),
+    theme: AppTheme.material(AppTheme.palette),
     // Above the navigator, as a product mounts them: every chat shares the
     // wallpaper's motion, rasters and last composite.
     builder: (context, child) {

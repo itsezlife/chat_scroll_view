@@ -56,7 +56,7 @@ class EmojiReactionsRow extends StatelessWidget {
   /// The reactions, in order.
   final List<EmojiReaction> reactions;
 
-  static TextStyle _style(Color color, {bool bold = false}) => TextStyle(
+  static TextStyle _style({Color? color, bool bold = false}) => TextStyle(
     color: color,
     fontSize: 13,
     height: 1.17,
@@ -95,11 +95,7 @@ class EmojiReactionsRow extends StatelessWidget {
       unverifiedPadding * 2 +
       unverifiedEmojiSize +
       unverifiedInnerGap +
-      measureEmojiLine(
-        '${reaction.count}',
-        _style(const Color(0xFFFFFFFF)),
-        direction,
-      ).width;
+      measureEmojiLine('${reaction.count}', _style(), direction).width;
 
   @override
   Widget build(BuildContext context) {
@@ -143,8 +139,8 @@ class EmojiReactionsRow extends StatelessWidget {
                     Text(
                       '${reactions[i].count}',
                       style: _style(
-                        reactions[i].chosen
-                            ? const Color(0xFF3E6D8F)
+                        color: reactions[i].chosen
+                            ? colors.tokens.onChosen
                             : colors.text,
                         bold: reactions[i].chosen,
                       ),

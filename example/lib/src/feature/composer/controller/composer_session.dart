@@ -30,6 +30,7 @@ import 'package:chat_scroll_view_example/src/feature/composer/data/address_link_
 import 'package:chat_scroll_view_example/src/feature/composer/data/chat_directory.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/chat_draft_store.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/chat_outgoing_message.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/composer_panel_tokens.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/emoji_panel_page.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/link_url_dialog.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/media_panel_pages.dart';
@@ -245,13 +246,16 @@ final class ChatInputSet {
       );
       final popup = owned(
         AnchoredPopupStrategy(
-          style: _popupStyle,
+          style: ComposerPanelTokens.popup,
           composerFocus: composer.focusNode,
         ),
         (strategy) => strategy.dispose(),
       );
       final docked = owned(
-        DockedStrategy(style: _dockedStyle, composerFocus: composer.focusNode),
+        DockedStrategy(
+          style: ComposerPanelTokens.dock,
+          composerFocus: composer.focusNode,
+        ),
         (strategy) => strategy.dispose(),
       );
       final frames = owned(
@@ -513,24 +517,6 @@ final class ChatInputSet {
       () => !_disposed && panelReplacesKeyboard && composer.hasFocus,
     );
   }
-
-  // The desktop popup: 345 wide, nine columns of 37, a solid panel with
-  // corners of 8 over a shadow of 5 blur, 1 down, black at 0.25.
-  static const AnchoredPopupStyle _popupStyle = AnchoredPopupStyle(
-    width: 345,
-    cornerRadius: 8,
-    // The room between the popup and the composer corner it floats over.
-    edgeGap: 10,
-    surface: AnchoredPopupSurface.solid,
-    shadows: <BoxShadow>[
-      BoxShadow(color: Color(0x40000000), blurRadius: 5, offset: Offset(0, 1)),
-    ],
-  );
-
-  // No width of its own: a dock nobody has dragged is the policy's narrowest.
-  static const DockedStyle _dockedStyle = DockedStyle(
-    separator: Color(0x24FFFFFF),
-  );
 
   /// The app's dependencies this set is wired to.
   final Dependencies dependencies;

@@ -1,5 +1,6 @@
 import 'package:bulletins/bulletins.dart' show BulletinSurface;
 import 'package:chat_scroll_view_example/src/common/widget/glass_header.dart';
+import 'package:chat_scroll_view_example/src/feature/settings/model/settings_tokens.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart' show Material, MaterialType;
 import 'package:flutter/widgets.dart';
@@ -81,11 +82,7 @@ class _SettingsPageFrameState extends State<SettingsPageFrame> {
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       child: Text(
                         widget.title,
-                        style: ChromeTypography.of(context).copyWith(
-                          fontSize: 17.5,
-                          fontWeight: FontWeight.w600,
-                          color: palette.onSurface,
-                        ),
+                        style: SettingsTokens.titleOf(context),
                       ),
                     ),
                     actions: widget.actions,

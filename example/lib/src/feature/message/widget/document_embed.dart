@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:chat_scroll_view_example/src/feature/message/model/message_tokens.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
@@ -253,7 +254,7 @@ final class DocumentEmbed implements InlineEmbed {
   void paint(Canvas canvas, Rect rect, InlineEmbedPaintContext context) {
     if (_disposed) return;
     final style = _style.value;
-    final ink = context.tint ?? const Color(0xFFFFFFFF);
+    final ink = context.tint ?? MessageTokens.untintedInk;
     final faded = ink.withValues(alpha: ink.a * context.opacity);
     final double textLeft;
     final double titleTop;

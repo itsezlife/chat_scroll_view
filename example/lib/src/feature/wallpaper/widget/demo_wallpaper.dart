@@ -1,5 +1,6 @@
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/wallpaper/data/downloaded_pattern.dart';
+import 'package:chat_scroll_view_example/src/feature/wallpaper/model/wallpaper_tokens.dart';
 import 'package:chat_wallpaper/chat_wallpaper.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -47,10 +48,10 @@ abstract final class DemoWallpaper {
 
   /// The four colour points of [dark].
   static const ChatWallpaper$Freeform darkFill = ChatWallpaper$Freeform(
-    Color(0xFF5E9E8A),
-    Color(0xFF28493F),
-    Color(0xFF8AA66A),
-    Color(0xFF2A4A52),
+    WallpaperTokens.first,
+    WallpaperTokens.second,
+    WallpaperTokens.third,
+    WallpaperTokens.fourth,
   );
 
   /// The chats' wallpaper.
@@ -66,10 +67,10 @@ abstract final class DemoWallpaper {
   /// The wallpaper [DemoConfig.wallpaper] names; `null` for none.
   static ChatWallpaper? get configured => switch (DemoConfig.wallpaper) {
     'none' => null,
-    'solid' => const ChatWallpaper.solid(Color(0xFF28493F)),
+    'solid' => const ChatWallpaper.solid(WallpaperTokens.second),
     'linear' => const ChatWallpaper.linear(
-      Color(0xFF5E9E8A),
-      Color(0xFF2A4A52),
+      WallpaperTokens.first,
+      WallpaperTokens.fourth,
     ),
     'freeform' => darkFill,
     'softLight' => const ChatWallpaper.patterned(

@@ -6,6 +6,11 @@
 /// that changes global state restores it.
 library;
 
+import 'common/theme/app_theme_test.dart' as app_theme_test;
+import 'common/theme/colour_literals_test.dart' as colour_literals_test;
+import 'feature/message/model/message_tokens_test.dart' as message_tokens_test;
+import 'feature/message/widget/message_tokens_scope_test.dart'
+    as message_tokens_scope_test;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'backend/fake/chat_server_fake_test.dart' as chat_server_fake_test;
@@ -1484,5 +1489,15 @@ void main() {
   group(
     'feature/composer/controller/chat_attach_ownership_test.dart',
     chat_attach_ownership_test.main,
+  );
+  group('common/theme/app_theme_test.dart', app_theme_test.main);
+  group('common/theme/colour_literals_test.dart', colour_literals_test.main);
+  group(
+    'feature/message/model/message_tokens_test.dart',
+    message_tokens_test.main,
+  );
+  group(
+    'feature/message/widget/message_tokens_scope_test.dart',
+    message_tokens_scope_test.main,
   );
 }

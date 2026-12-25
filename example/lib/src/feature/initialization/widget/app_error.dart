@@ -1,3 +1,4 @@
+import 'package:chat_scroll_view_example/src/common/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
 /// What the app shows when it could not start: that it could not, and why,
@@ -15,12 +16,7 @@ class AppError extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: Colors.blue,
-        brightness: Brightness.dark,
-      ),
-    ),
+    theme: AppTheme.material(AppTheme.palette),
     home: Builder(
       builder: (context) {
         final textTheme = Theme.of(context).textTheme;
