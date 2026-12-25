@@ -242,6 +242,9 @@ import 'feature/composer/widget/panel_scroll_keys_test.dart'
     as panel_scroll_keys_test;
 import 'feature/composer/widget/sticker_gif_pages_test.dart'
     as sticker_gif_pages_test;
+import 'feature/contacts/controller/contacts_controller_test.dart'
+    as contacts_controller_test;
+import 'feature/contacts/widget/contacts_page_test.dart' as contacts_page_test;
 import 'feature/diagnostics/data/diagnostics_journal_test.dart'
     as diagnostics_journal_test;
 import 'feature/diagnostics/widget/diagnostics_page_test.dart'
@@ -1552,5 +1555,13 @@ void main() {
   group(
     'feature/message/widget/message_tokens_scope_test.dart',
     message_tokens_scope_test.main,
+  );
+  group(
+    'feature/contacts/controller/contacts_controller_test.dart',
+    contacts_controller_test.main,
+  );
+  group(
+    'feature/contacts/widget/contacts_page_test.dart',
+    contacts_page_test.main,
   );
 }
