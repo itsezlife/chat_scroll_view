@@ -25,6 +25,12 @@ import 'package:mpx_library/mpx_library.dart' show MediaLibrary, MediaSaver;
 import 'package:mpx_library/testing.dart';
 import 'package:mpx_transfer/mpx_transfer.dart' show TransferEnvelope;
 
+/// The configuration of a test that names none: the bundled comments, each
+/// chat of the list with its own history.
+const AppConfig testConfig = AppConfig(
+  bundledMessages: BundledMessages.comments,
+);
+
 /// The environment of a test: nothing on disk, no process policy touched,
 /// and every platform part a stand-in.
 ///
@@ -50,6 +56,9 @@ import 'package:mpx_transfer/mpx_transfer.dart' show TransferEnvelope;
 /// server's deliveries directly, and no sync engine runs behind a test that
 /// does not exercise it.
 ///
+/// The chats open with their own bundled comments ([testConfig]); a [config]
+/// of a test's own names its messages itself.
+///
 /// Over the Supabase backend the project is [supabase] (an in-memory server's,
 /// `FakeBackendServer.project`): a test opens no client of its own.
 ///
@@ -63,7 +72,7 @@ import 'package:mpx_transfer/mpx_transfer.dart' show TransferEnvelope;
 /// memory), [databaseDirectory] the app database's (none: in memory),
 /// [config]'s disk switch is theirs and [glyphCache] keeps the baked pages.
 InitializationEnvironment testEnvironment({
-  AppConfig config = const AppConfig(),
+  AppConfig config = testConfig,
   KeyValueStore? storage,
   EmojiAssetLoader? loader,
   RichClipboard? clipboard,
@@ -124,7 +133,7 @@ InitializationEnvironment testEnvironment({
 /// The app's dependencies over [testEnvironment], for host-integration
 /// tests; see there for what each part is.
 Future<Dependencies> createTestDependencies({
-  AppConfig config = const AppConfig(),
+  AppConfig config = testConfig,
   FakeKeyValueStore? storage,
   EmojiAssetLoader? loader,
   LottiePlaybackStarter startLottie = _noLottie,

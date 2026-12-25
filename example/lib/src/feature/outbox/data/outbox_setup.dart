@@ -30,8 +30,9 @@ typedef OutboxParts = ({
 });
 
 /// Every chat's outgoing messages: the transfer engine their publish jobs
-/// run in, uploading to the backend, and the outbox over it, its sender registered at once, so a job of an earlier run publishes
-/// once its chat is opened again.
+/// run in, uploading to the backend, and the outbox over it, its sender
+/// registered at once, so a job of an earlier run publishes once its chat is
+/// opened again.
 ///
 /// The demo server and the local ids it is shown at live in the key-value
 /// store, as a real server's history and a client's own ids outlive the
