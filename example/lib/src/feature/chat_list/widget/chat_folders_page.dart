@@ -15,6 +15,7 @@ import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
+import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_folder_preset.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page_frame.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_rows.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -29,57 +30,6 @@ import 'package:flutter/material.dart'
         TextField;
 import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import 'package:flutter/widgets.dart';
-
-/// A folder the user can make in one tap: its words and its rule.
-enum ChatFolderPreset {
-  /// Direct chats with people and bots, not archived.
-  personal,
-
-  /// Groups, not archived.
-  groups,
-
-  /// Channels, not archived.
-  channels,
-
-  /// Every unread chat, not archived.
-  unread;
-
-  /// The folder's title in [l10n]'s language.
-  String title(AppLocalizations l10n) => l10n.folderPreset(name);
-
-  /// The folder of this preset under [id], called [title].
-  ChatFilter filterOf(ChatFilterId id, {required String title}) =>
-      switch (this) {
-        personal => ChatFilter(
-          id: id,
-          title: title,
-          kinds:
-              ChatFilterKinds.contacts |
-              ChatFilterKinds.nonContacts |
-              ChatFilterKinds.bots,
-          excludeArchived: true,
-        ),
-        groups => ChatFilter(
-          id: id,
-          title: title,
-          kinds: ChatFilterKinds.groups,
-          excludeArchived: true,
-        ),
-        channels => ChatFilter(
-          id: id,
-          title: title,
-          kinds: ChatFilterKinds.channels,
-          excludeArchived: true,
-        ),
-        unread => ChatFilter(
-          id: id,
-          title: title,
-          kinds: ChatFilterKinds.all,
-          excludeRead: true,
-          excludeArchived: true,
-        ),
-      };
-}
 
 /// The user's folders in the settings, minimal: the list in its order
 /// (held by its handle to move), a new folder from a preset (Personal,
