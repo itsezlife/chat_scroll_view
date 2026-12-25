@@ -6,7 +6,7 @@
 /// test environment, its notifications drawn by a fake sink.
 library;
 
-import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/platform_notifications.dart';
 import 'package:content_model/content_model.dart';
@@ -21,7 +21,7 @@ void main() {
 
   late FakeNotificationSink sink;
   late Dependencies dependencies;
-  final ada = ChatListScreen.demoEntries[1].id;
+  final ada = BundledAccount.chats[1].id;
 
   PlatformNotifications fake({
     required NoticeStrings strings,

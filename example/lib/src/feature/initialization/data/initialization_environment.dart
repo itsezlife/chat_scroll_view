@@ -90,6 +90,14 @@ final class InitializationEnvironment {
   /// the diagnostics journal each have a folder.
   final Future<String?> Function(String name)? cacheDirectory;
 
+  /// The folder [name] of the app's cache when the disk tiers are on; null
+  /// keeps the tier in memory.
+  Future<String?> diskCacheFolder(String name) async =>
+      switch (cacheDirectory) {
+        final directory? when config.diskCache => await directory(name),
+        _ => null,
+      };
+
   /// The folder the app database's file is kept in, or null where there are
   /// no files (the web keeps it in the browser's storage); null itself keeps
   /// it in memory, as in a test. Not the cache folder: the database holds the

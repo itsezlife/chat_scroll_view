@@ -7,6 +7,7 @@
 /// list screen it opens on, and the demo server's update log behind it.
 library;
 
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
@@ -83,12 +84,10 @@ void main() {
     }
 
     final seeded = [
-      for (final entry in ChatListScreen.archivedDemoEntries) entry.id,
+      for (final entry in BundledAccount.chats.where((chat) => chat.archived))
+        entry.id,
     ];
-    final ids = [
-      ChatListScreen.demoEntries[0].id,
-      ChatListScreen.demoEntries[1].id,
-    ];
+    final ids = [BundledAccount.chats[0].id, BundledAccount.chats[1].id];
 
     testWidgets('archived chats make the row; it opens the archive, which '
         'closes once unarchived, the Undo on the list', (tester) async {

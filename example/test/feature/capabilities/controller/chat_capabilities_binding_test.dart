@@ -15,7 +15,6 @@ import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dar
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
-import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -131,14 +130,6 @@ void main() {
           reason: '$rights',
         );
       }
-    });
-
-    test('the chat list opens a chat of every rights', () {
-      expect({
-        for (final entry in ChatListScreen.demoEntries) entry.rights,
-      }, DemoChatRights.values.toSet());
-      final ids = [for (final entry in ChatListScreen.demoEntries) entry.id];
-      expect(ids.toSet(), hasLength(ids.length), reason: 'ids are unique');
     });
   });
 

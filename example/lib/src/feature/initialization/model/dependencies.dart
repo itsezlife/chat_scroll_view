@@ -17,7 +17,7 @@ import 'package:chat_scroll_view_example/src/feature/initialization/data/initial
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_metrics.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/app_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/controller/scrolling_surfaces.dart';
-import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_setup.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/playback_tuning.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/account_notifications.dart';
@@ -219,7 +219,8 @@ class Dependencies {
   /// What decides whether missing media downloads by itself: the platform's
   /// limits per conversation class over the device's network class, weighed
   /// per surface by the kind of chat it shows
-  /// (`ChatDeliveryKind.downloadContext`); the panel's catalogue previews always download
+  /// (`ChatDeliveryKind.downloadContext`); the panel's catalogue previews
+  /// always download
   /// (`PanelCatalogViewport.catalogDownloadContext`); an SVG document's
   /// preview never does (`SvgDocumentPreview.downloadContext`).
   late final AutoDownloadPolicy autoDownload;

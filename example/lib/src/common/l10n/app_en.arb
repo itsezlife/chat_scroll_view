@@ -593,7 +593,6 @@
   "foldersPeopleHint": "Who is a contact decides which direct chats the folders of contacts and non-contacts show.",
   "folderNameSection": "Name",
   "folderNameLimit": "{count, plural, one{Up to 1 character.} other{Up to {count} characters.}}",
-  "chatListOwnPreview": "You: {text}",
   "contactsUnreachable": "Couldn't reach the server. Try again.",
   "contactsAdded": "{name} added to contacts",
   "contactsRemoved": "{name} removed from contacts",

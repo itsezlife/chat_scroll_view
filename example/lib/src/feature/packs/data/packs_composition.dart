@@ -17,19 +17,20 @@ import 'package:chat_scroll_view_example/src/feature/packs/data/shipped_packs_se
 import 'package:chat_scroll_view_example/src/feature/packs/data/static_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/video_sticker_pack.dart';
 import 'package:content_model/content_model.dart';
+import 'package:emoji_data/emoji_data.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:http_bytes_cache/http_bytes_cache.dart';
 import 'package:l/l.dart';
 
-/// What the panel lists beyond the emoji catalogue: the local sticker
+/// What the panel lists: the emoji of the catalogue, the local sticker
 /// corpus, Giphy, the packs by id, and the stickers and GIF pages over the
 /// user's library.
 ///
 /// The panel lists only real content: the stickers page the local corpus,
 /// the GIF page Giphy. The bundled demo stickers and clips stay known to the
 /// pipeline, for the showcase chat and the recents, but no page lists them.
-abstract final class PacksSetup {
+abstract final class PacksComposition {
   /// The local corpus of Lottie stickers, found in the app bundle and in the
   /// pack folders of [directory], when the build names one;
   /// [CorpusStickerPack.none] when there is none.
@@ -91,6 +92,61 @@ abstract final class PacksSetup {
       ),
     );
     return (giphy: giphy, bytesClient: bytesClient);
+  }
+
+  /// The emoji collections and their search over [catalog], those
+  /// [glyphSupport] says the system draws. What the panel lists of the
+  /// [recents] is `shown`, a view that catches up with the store when the
+  /// panel opens and when search ends, not on every pick. [loader] reads the
+  /// shortcodes the pointer arrangement's tooltip shows.
+  static ({
+    DeferredRecentsStore shown,
+    EmojiCollectionSource source,
+    EmojiSearchSource search,
+  })
+  emoji({
+    required TeardownStack teardowns,
+    required EmojiCatalog catalog,
+    required KeywordSource keywords,
+    required EmojiCatalogLoader loader,
+    required RecentsStore recents,
+    required PreferenceStore preferences,
+    required GlyphSupport glyphSupport,
+    required List<String> languages,
+  }) {
+    final shown = teardowns.own(
+      DeferredRecentsStore(recents),
+      (view) => view.dispose(),
+    );
+    return (
+      shown: shown,
+      source: teardowns.own(
+        EmojiCollectionSource(
+          catalog: catalog,
+          recents: shown,
+          preferences: preferences,
+          glyphSupport: glyphSupport,
+          keywords: keywords,
+          shortcodes: loader.shortcodes,
+          // The recents hold the pack's emoji too, picked on the same page.
+          resolver: BundledPacks.resolver(),
+          languages: languages,
+        ),
+        (source) => source.dispose(),
+      ),
+      search: teardowns.own(
+        EmojiSearchSource(
+          catalog: catalog,
+          keywords: keywords,
+          languages: languages,
+          recents: shown,
+          preferences: preferences,
+          glyphSupport: glyphSupport,
+          shortcodes: loader.shortcodes,
+        ),
+        (source) => source.dispose(),
+      ),
+    );
   }
 
   /// The pack source and the panel's stickers and GIF pages over [library],
@@ -236,7 +292,7 @@ abstract final class PacksSetup {
   }
 }
 
-/// What [PacksSetup.panel] makes for the panel's pages.
+/// What [PacksComposition.panel] makes for the panel's pages.
 typedef PanelSources = ({
   PackSource packs,
   DescribeContent describe,

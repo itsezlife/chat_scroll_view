@@ -1661,14 +1661,6 @@
       }
     }
   },
-  "chatListOwnPreview": "Вы: {text}",
-  "@chatListOwnPreview": {
-    "placeholders": {
-      "text": {
-        "type": "String"
-      }
-    }
-  },
   "contactsUnreachable": "Не удалось связаться с сервером. Попробуйте ещё раз.",
   "contactsAdded": "{name}: добавлено в контакты",
   "@contactsAdded": {

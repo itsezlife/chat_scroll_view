@@ -4,6 +4,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/account_commands_fake.
 import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_history_remote_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/notify_settings_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/presence_source_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
@@ -14,15 +15,6 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/push_devices.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
-
-/// What the in-process server's account starts with. Its archive and unread
-/// marks go in once per store ([DemoUpdateLog.load]).
-typedef FakeAccountSeed = ({
-  List<DemoSyncChat> chats,
-  Map<ChatId, ChatDraft> drafts,
-  Set<ChatId> archived,
-  Set<ChatId> unread,
-});
 
 /// The account on the in-process server: its chats, update log, presence and
 /// uploads all in this process, reachable while the app's connection says so.
@@ -38,7 +30,11 @@ final class AccountBackend$Fake implements AccountBackend {
   }) : _reachable = reachable;
 
   /// The account over [server], its log loaded from [store] (kept for the
-  /// run without one) with [seed].
+  /// run without one).
+  ///
+  /// The log starts with the chats the app ships ([BundledAccount]), each
+  /// with the draft [draftOf] reads from the device. Null where nothing reads
+  /// the log, which then lists no chat.
   ///
   /// [link] is the server's on the connection status and [reachable] the
   /// same as a listenable; [cut] says at a command's own time that nothing
@@ -47,7 +43,7 @@ final class AccountBackend$Fake implements AccountBackend {
   /// [showcaseClips] among its bodies.
   static Future<AccountBackend$Fake> open({
     required DemoChatServer server,
-    required FakeAccountSeed seed,
+    required Future<RichText?> Function(ChatId chatId)? draftOf,
     required TransportLink link,
     required ValueListenable<bool> reachable,
     required bool Function() cut,
@@ -57,6 +53,13 @@ final class AccountBackend$Fake implements AccountBackend {
     List<String> showcaseClips = const [],
     KeyValueStore? store,
   }) async {
+    final seed = switch (draftOf) {
+      final draftOf? => await BundledAccount.seed(
+        user: AccountSession$Fake.me.name,
+        draftOf: draftOf,
+      ),
+      null => _emptySeed,
+    };
     final log = await DemoUpdateLog.load(
       server: server,
       chats: seed.chats,
@@ -85,6 +88,13 @@ final class AccountBackend$Fake implements AccountBackend {
       reachable: reachable,
     );
   }
+
+  static const FakeAccountSeed _emptySeed = (
+    chats: [],
+    drafts: {},
+    archived: {},
+    unread: {},
+  );
 
   /// The server itself.
   final DemoChatServer server;

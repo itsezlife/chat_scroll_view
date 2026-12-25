@@ -1,5 +1,6 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatDataSource;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_history.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
@@ -9,7 +10,7 @@ import 'package:chat_scroll_view_example/src/common/config/app_config.dart'
     show BundledMessages;
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart'
-    show MessageCatchUp, SyncEngine;
+    show CachedChatId, ChatSummary, MessageCatchUp, SyncEngine;
 
 /// The bundled chats: every chat opens with the messages the build names, or
 /// (over the bundled comments) with its own history.
@@ -41,6 +42,13 @@ final class AccountChats$Fake implements AccountChats {
     BundledMessages.showcase || BundledMessages.sizes => false,
     BundledMessages.comments || BundledMessages.commentsWithShowcase => true,
   };
+
+  @override
+  List<ChatSummary> get bundled => BundledAccount.summaries;
+
+  @override
+  bool isSaved(CachedChatId chat) =>
+      BundledAccount.isSaved(ChatId.ofAccount(chat));
 
   @override
   Future<ChatDataSource> Function()? loaderOf(
