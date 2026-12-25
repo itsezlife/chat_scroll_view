@@ -2,11 +2,15 @@
 /// configuration puts into the app's seams.
 library;
 
+import 'package:bulletins/bulletins.dart' show BulletinSurfaces;
+import 'package:chat_capabilities/chat_capabilities.dart' show ChatCapabilities;
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_messages.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
+import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/debug_tools.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/debug_tools_lab.dart';
@@ -18,6 +22,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/test_dependencies.dart';
+import '../../../support/test_l10n.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -31,14 +36,19 @@ void main() {
     return dependencies;
   }
 
-  ChatDebugTools toolsOf(Dependencies dependencies, {bool outbox = true}) =>
-      dependencies.lab!.debugTools!.ofChat(
-        ChatDebugSubject(
-          chatId: const ChatId('chat'),
-          rights: () => throw StateError('read before a tool needs it'),
-          hasOutbox: () => outbox,
-        ),
-      );
+  ChatDebugTools toolsOf(Dependencies dependencies) {
+    const chatId = ChatId('chat');
+    final rights = ChatCapabilitiesHost(
+      chatId: chatId,
+      initial: const ChatCapabilities(),
+      bulletins: BulletinSurfaces(),
+      strings: () => ChatDenialStrings.of(TestL10n.en),
+    );
+    addTearDown(rights.dispose);
+    return dependencies.lab!.debugTools!.ofChat(
+      ChatDebugSubject(chatId: chatId, rights: rights),
+    );
+  }
 
   List<String> idsOf(ChatDebugTools chat) => [
     for (final tool in chat.tools) tool.id,
@@ -76,18 +86,6 @@ void main() {
       ChatDebugToolId.saves,
     ]);
   });
-
-  test(
-    'a chat not bound to the outbox yet has no tool that acts on it',
-    () async {
-      final dependencies = await start(const LabConfig(debugTools: true));
-
-      expect(idsOf(toolsOf(dependencies, outbox: false)), [
-        ChatDebugToolId.chatRights,
-        ChatDebugToolId.saves,
-      ]);
-    },
-  );
 
   test('the scroll lab drives the tuning, and offers no debug tool of its '
       'own', () async {

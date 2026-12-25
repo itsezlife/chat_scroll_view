@@ -69,14 +69,14 @@ class ChatDemoApp extends StatefulWidget {
       ChatDemoApp(start: config.startAt);
 
   /// Stands in for the attach sheet and box; see
-  /// [WidgetChatScreen.attachPicker]. The app leaves this null.
+  /// [ChatScreen.attachPicker]. The app leaves this null.
   final AttachPicker? attachPicker;
 
   /// The page the app opens on.
   final StartDestination start;
 
   /// Opens the chats in place of the account's own, for a harness; see
-  /// [WidgetChatScreen.chats]. The app leaves this null.
+  /// [ChatScreen.chats]. The app leaves this null.
   final ChatRepository? chats;
 
   /// The soft keyboard's readings and commands; a test passes a fake.
@@ -351,7 +351,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
     String? title,
     ChatId? chatId,
   }) => ViewerBackdropZoom(
-    child: WidgetChatScreen(
+    child: ChatScreen(
       dependencies: _dependencies,
       chats: widget.chats ?? _accountChats,
       softKeyboard: widget.softKeyboard,

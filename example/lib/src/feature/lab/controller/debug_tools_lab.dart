@@ -122,6 +122,18 @@ final class DebugTools$Lab implements DebugTools {
   };
 
   @override
+  Widget openFailure(Object error) {
+    final config = _dependencies.config;
+    return ChatOpenFailureHints(
+      error: error,
+      supabaseUrl: switch (config.backend) {
+        AppBackend.supabase => config.supabaseUrl,
+        AppBackend.fake => null,
+      },
+    );
+  }
+
+  @override
   ChatDebugTools ofChat(ChatDebugSubject subject) =>
       ChatDebugTools$Lab(this, subject);
 }
@@ -140,7 +152,7 @@ final class ChatDebugTools$Lab implements ChatDebugTools {
   // Kept while the chat is open: its guard and the limits it restores
   // outlive the sheet.
   late final CapabilitiesSwitcher _switcher = CapabilitiesSwitcher(
-    subject.rights(),
+    subject.rights,
   );
 
   PanelTrace? _$trace;
@@ -153,45 +165,43 @@ final class ChatDebugTools$Lab implements ChatDebugTools {
     final backend = lab.backend;
     final log = backend.log;
     return [
-      if (subject.hasOutbox()) ...[
-        if (backend.server case final server?)
-          DebugTool(
-            id: ChatDebugToolId.fakeServer,
-            icon: Icons.dns_outlined,
-            title: 'Fake server',
-            description:
-                "Script the server's next answer in this chat: a peer's "
-                'message, a conflict, a reject or denial, a failed edit or '
-                'delete.',
-            open: (context) => DemoServerScriptSheet.show(
-              context,
-              server: server,
-              chatId: chatId,
-            ),
-          ),
+      if (backend.server case final server?)
         DebugTool(
-          id: ChatDebugToolId.outbox,
-          icon: Icons.outbox_outlined,
-          title: 'Outbox',
+          id: ChatDebugToolId.fakeServer,
+          icon: Icons.dns_outlined,
+          title: 'Fake server',
           description:
-              "The chat's outgoing messages, their jobs and logs; fail or "
-              'slow the upload transport.',
-          open: (context) => AppNavigator.push(
+              "Script the server's next answer in this chat: a peer's "
+              'message, a conflict, a reject or denial, a failed edit or '
+              'delete.',
+          open: (context) => DemoServerScriptSheet.show(
             context,
-            OutboxDebugPanel.route(
-              outbox: dependencies.outbox,
-              chatId: chatId,
-              actions: lab.outboxActions,
-              server: backend.server,
-              journal: dependencies.journal,
-              transport: backend.uploads,
-              uploadServer: dependencies.config.uploadServer,
-              accountSync: dependencies.accountSync,
-              away: lab.awayPosts,
-            ),
+            server: server,
+            chatId: chatId,
           ),
         ),
-      ],
+      DebugTool(
+        id: ChatDebugToolId.outbox,
+        icon: Icons.outbox_outlined,
+        title: 'Outbox',
+        description:
+            "The chat's outgoing messages, their jobs and logs; fail or "
+            'slow the upload transport.',
+        open: (context) => AppNavigator.push(
+          context,
+          OutboxDebugPanel.route(
+            outbox: dependencies.outbox,
+            chatId: chatId,
+            actions: lab.outboxActions,
+            server: backend.server,
+            journal: dependencies.journal,
+            transport: backend.uploads,
+            uploadServer: dependencies.config.uploadServer,
+            accountSync: dependencies.accountSync,
+            away: lab.awayPosts,
+          ),
+        ),
+      ),
       if (backend.presence case final presence?)
         DebugTool(
           id: ChatDebugToolId.presence,
@@ -264,18 +274,6 @@ final class ChatDebugTools$Lab implements ChatDebugTools {
   @override
   Future<void> show(BuildContext context) =>
       ChatDebugSheet.show(context, tools: tools);
-
-  @override
-  Widget openFailure(Object error) {
-    final config = lab._dependencies.config;
-    return ChatOpenFailureHints(
-      error: error,
-      supabaseUrl: switch (config.backend) {
-        AppBackend.supabase => config.supabaseUrl,
-        AppBackend.fake => null,
-      },
-    );
-  }
 
   @override
   void followScroll(ChatScrollController controller) =>

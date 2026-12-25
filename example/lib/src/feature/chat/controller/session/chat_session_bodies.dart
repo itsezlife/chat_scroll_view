@@ -1,0 +1,132 @@
+import 'package:chat_scroll_view/chat_scroll_view.dart'
+    show ChatStickerActivated;
+import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
+import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/emoji_interaction_batcher.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_feedback.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_media.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_rights.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/document_embed.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/demo_documents.dart';
+import 'package:flutter/foundation.dart';
+import 'package:mpx_core/mpx_core.dart' show MediaStageStyle;
+
+/// What the open chat's message bodies are drawn with: the embeds over the
+/// app's asset cache, the large emoji and the stickers already played.
+final class ChatSession$Bodies {
+  /// The bodies of a chat of [kind]: its media are [media]'s, its embeds rest
+  /// while [held] is true (a popup panel over the chat), and start in [stages]
+  /// and [documentStyle].
+  ChatSession$Bodies(
+    TeardownStack teardowns, {
+    required ChatDeliveryKind kind,
+    required Dependencies dependencies,
+    required ChatSession$Feedback feedback,
+    required ChatSession$Rights rights,
+    required ChatSession$Media media,
+    required ValueListenable<bool> held,
+    required MediaStageStyle stages,
+    required DocumentRowStyle documentStyle,
+  }) : _dependencies = dependencies,
+       _rights = rights {
+    // A `ValueNotifier` tells only when the policy (a value) really changed.
+    final emojiPolicy = teardowns.own(
+      ValueNotifier(_emojiPolicy()),
+      (policy) => policy.dispose(),
+    );
+    void refresh() => emojiPolicy.value = _emojiPolicy();
+    final stickers = rights.stickers..addListener(refresh);
+    teardowns.add(() => stickers.removeListener(refresh));
+    for (final setting in <Listenable>[
+      dependencies.largeEmoji.value,
+      dependencies.largeEmojiDesktopLimit.value,
+    ]) {
+      setting.addListener(refresh);
+      teardowns.add(() => setting.removeListener(refresh));
+    }
+    _$stages = teardowns.own(
+      ValueNotifier(stages),
+      (stages) => stages.dispose(),
+    );
+    _$documentStyle = teardowns.own(
+      ValueNotifier(documentStyle),
+      (style) => style.dispose(),
+    );
+    _$interactions = teardowns.own(
+      StickerInteractionStub(
+        onBroadcast: (_) => feedback.showNotBuilt(NotBuilt.emojiEffect),
+        // A real host counts the effects the animated-emoji set holds for the
+        // emoji; the demo gives every emoji of the pack the same number.
+        animationCount: (emoji) =>
+            AnimatedEmojiPack.stickerFor(emoji) == null ? 0 : _demoEffectCount,
+        // The demo chat stands for a private chat with another user.
+        canInteract: () => true,
+      ),
+      (interactions) => interactions.dispose(),
+    );
+    host = ChatBodyHost(
+      assets: dependencies.assets,
+      policy: emojiPolicy,
+      describe: dependencies.describe,
+      held: held,
+      downloadContext: kind.downloadContext,
+      stages: _$stages,
+      documents: (id) =>
+          DemoDocuments.document(id) ?? dependencies.sentDocuments.document(id),
+      documentStyle: _$documentStyle,
+      media: media.host,
+      plainText: dependencies.tuning.plainText,
+      trace: dependencies.mediaTrace,
+    );
+  }
+
+  // The demo chat's other fact that gates the large emoji: the user is no
+  // admin of it (its stickers right is the capabilities').
+  static const bool _isChatAdmin = false;
+  static const int _demoEffectCount = 3;
+
+  final Dependencies _dependencies;
+  final ChatSession$Rights _rights;
+
+  /// What the message bodies take from the chat.
+  late final ChatBodyHost host;
+
+  // How the chat's embeds draw an outline preview and its document rows are
+  // set: told, as the bodies paint on a canvas with no context to resolve
+  // them from.
+  late final ValueNotifier<MediaStageStyle> _$stages;
+  late final ValueNotifier<DocumentRowStyle> _$documentStyle;
+
+  // Where a tap on an emoji sticker goes: the stand-in for the peer
+  // broadcast. It sends nothing; the chat shows what it would send.
+  late final StickerInteractionStub _$interactions;
+
+  // The chat's emoji decision now: the setting's two choices and the chat's
+  // own facts.
+  LargeEmojiPolicy _emojiPolicy() => LargeEmojiPolicy(
+    enabled: _dependencies.largeEmoji.value.value,
+    stickers: _rights.stickers.value,
+    isAdmin: _isChatAdmin,
+    desktopRegularLimit: _dependencies.largeEmojiDesktopLimit.value.value,
+  );
+
+  /// Draws the bodies, those already in the chat too, in [stages] and
+  /// [documentStyle].
+  void restyle({
+    required MediaStageStyle stages,
+    required DocumentRowStyle documentStyle,
+  }) {
+    _$stages.value = stages;
+    _$documentStyle.value = documentStyle;
+  }
+
+  /// Takes a sticker gesture and says whether it was a direct interaction: a
+  /// tap on an emoji with an effect, which its body replays.
+  bool takesInteraction(ChatStickerActivated activation) =>
+      _$interactions.onActivated(activation);
+}

@@ -60,7 +60,7 @@ void main() {
           ),
           home: ChatPreviewScope(
             controller: preview,
-            child: WidgetChatScreen(
+            child: ChatScreen(
               dependencies: dependencies,
               chatId: const ChatId('chat'),
               chats: ChatRepository$Lab(

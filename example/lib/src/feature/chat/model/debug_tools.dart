@@ -10,31 +10,26 @@ import 'package:flutter/widgets.dart';
 ///
 /// A shipped build has none; the chat then shows no entry for them.
 abstract interface class DebugTools {
-  /// The tools of the chat [subject] describes, made with its screen, which
+  /// The tools of the open chat [subject] describes, made with it; it
   /// disposes them.
   ChatDebugTools ofChat(ChatDebugSubject subject);
+
+  /// What a developer reads of [error], which kept a chat from opening, on
+  /// the page that says it did not.
+  Widget openFailure(Object error);
 }
 
 /// What the debug tools read of the open chat.
 @immutable
 final class ChatDebugSubject {
   /// The chat [chatId] with [rights].
-  const ChatDebugSubject({
-    required this.chatId,
-    required this.rights,
-    required this.hasOutbox,
-  });
+  const ChatDebugSubject({required this.chatId, required this.rights});
 
   /// The open chat.
   final ChatId chatId;
 
-  /// What the user may do in it; read once a tool needs it, not as the
-  /// screen is made.
-  final ChatCapabilitiesHost Function() rights;
-
-  /// Whether the chat is bound to the outbox by now: its source loads after
-  /// the screen shows.
-  final bool Function() hasOutbox;
+  /// What the user may do in it.
+  final ChatCapabilitiesHost rights;
 }
 
 /// The debug tools of one open chat.
@@ -44,10 +39,6 @@ abstract interface class ChatDebugTools {
 
   /// Shows [tools] over the chat of [context]; the chosen one opens there.
   Future<void> show(BuildContext context);
-
-  /// What a developer reads of [error], which kept the chat from opening, on
-  /// the page that says it did not.
-  Widget openFailure(Object error);
 
   /// The chat's list, as it was made.
   void followScroll(ChatScrollController controller);

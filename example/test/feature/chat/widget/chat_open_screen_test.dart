@@ -14,10 +14,12 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_cha
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_repository.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_open_failed_page.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_viewer_stage.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/lab_backend.dart';
@@ -51,6 +53,33 @@ final class _GatedChats implements ChatRepository {
     if (failure case final failure?) throw failure;
     return opened;
   }
+}
+
+/// A keyboard that cannot be read while [isBroken].
+final class _FailingKeyboard implements SoftKeyboardPort {
+  final FakeSoftKeyboard _keyboard = FakeSoftKeyboard();
+  bool isBroken = true;
+
+  @override
+  Stream<double> get heights =>
+      isBroken ? throw StateError('no keyboard') : _keyboard.heights;
+
+  @override
+  bool get isAnimating => _keyboard.isAnimating;
+
+  @override
+  Stream<bool> get animatingChanges => _keyboard.animatingChanges;
+
+  @override
+  double get restingHeight => _keyboard.restingHeight;
+
+  @override
+  bool get heightsIncludeSafeArea => _keyboard.heightsIncludeSafeArea;
+
+  @override
+  Future<void> hide() => _keyboard.hide();
+
+  Future<void> dispose() => _keyboard.dispose();
 }
 
 void main() {
@@ -180,6 +209,21 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('a viewer opened from the chat finds where its list stands, '
+      'clear of the header and the composer', (tester) async {
+    await prepare(tester);
+    await show(tester);
+    await settle(tester);
+    final list = find.byType(ChatScrollView);
+    final stage = ChatViewerStageScope.maybeOf(tester.element(list));
+    final band = stage!.visibleBand()!;
+    final box = tester.getRect(list);
+    expect(band.top, greaterThan(box.top));
+    expect(band.bottom, lessThan(box.bottom));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
   testWidgets('a chat left while it loads opens the next time', (tester) async {
     await prepare(tester);
     final left = chats.gate = Completer<void>();
@@ -194,6 +238,28 @@ void main() {
     await show(tester);
     await settle(tester);
     expect(find.byType(ChatScrollView), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('a chat that was read but cannot be shown says so and is '
+      'reported; a retry shows it without reading it again', (tester) async {
+    await prepare(tester);
+    final failing = _FailingKeyboard();
+    addTearDown(failing.dispose);
+    await tester.pumpWidget(
+      dependencies.inject(ChatDemoApp(softKeyboard: failing, chats: chats)),
+    );
+    await settle(tester);
+    expect(tester.takeException(), isStateError);
+    expect(find.byType(ChatOpenFailedPage), findsOneWidget);
+    expect(chats.asked, 1);
+
+    failing.isBroken = false;
+    await tester.tap(find.text(TestL10n.en.actionRetry));
+    await settle(tester);
+    expect(find.byType(ChatScrollView), findsOneWidget);
+    expect(chats.asked, 1);
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
   });
