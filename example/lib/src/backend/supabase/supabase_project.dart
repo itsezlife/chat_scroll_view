@@ -1,6 +1,6 @@
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/supabase_backend_transport.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport_supabase.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// One Supabase project the app talks to: its [client], and the two ways

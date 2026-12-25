@@ -6,7 +6,7 @@
 /// the SQL functions send.
 library;
 
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_sync_adapter.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_adapter.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_sync_dto.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';

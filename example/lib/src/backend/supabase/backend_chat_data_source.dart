@@ -5,7 +5,7 @@ import 'dart:math' as math;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/supabase_backend_transport.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport_supabase.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_message_cache_codec.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_open_window.dart';

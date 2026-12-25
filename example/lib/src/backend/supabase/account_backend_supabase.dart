@@ -3,9 +3,9 @@ import 'package:chat_scroll_view_example/src/backend/supabase/account_chats_supa
 import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_session_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport_observed.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/chat_history_remote_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/notify_settings_server_supabase.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/observed_backend_transport.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/presence_source_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/push_registry_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';

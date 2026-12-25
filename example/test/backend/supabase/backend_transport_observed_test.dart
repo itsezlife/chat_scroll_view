@@ -8,7 +8,7 @@
 library;
 
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/observed_backend_transport.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport_observed.dart';
 import 'package:content_model/content_model.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';

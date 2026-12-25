@@ -1,7 +1,7 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_message_changes.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/message_changes_source_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
 import 'package:content_model/content_model.dart'
     show CachedChatId, MessageChangesSource;

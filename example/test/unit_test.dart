@@ -20,14 +20,13 @@ import 'backend/fake/presence_source_fake_test.dart'
 import 'backend/fake/sync_source_fake_test.dart' as sync_source_fake_test;
 import 'backend/fake/upload_transport_fake_test.dart'
     as upload_transport_fake_test;
+import 'backend/supabase/backend_adapter_test.dart' as backend_adapter_test;
 import 'backend/supabase/backend_chat_data_source_test.dart'
     as backend_chat_data_source_test;
 import 'backend/supabase/backend_message_cache_test.dart'
     as backend_message_cache_test;
-import 'backend/supabase/backend_sync_adapter_test.dart'
-    as backend_sync_adapter_test;
-import 'backend/supabase/observed_backend_transport_test.dart'
-    as observed_backend_transport_test;
+import 'backend/supabase/backend_transport_observed_test.dart'
+    as backend_transport_observed_test;
 import 'backend/supabase/presence_source_supabase_test.dart'
     as presence_source_supabase_test;
 import 'backend/supabase/supabase_chat_data_source_test.dart'
@@ -926,8 +925,8 @@ void main() {
     backend_account_sync_test.main,
   );
   group(
-    'backend/supabase/backend_sync_adapter_test.dart',
-    backend_sync_adapter_test.main,
+    'backend/supabase/backend_adapter_test.dart',
+    backend_adapter_test.main,
   );
   group(
     'backend/supabase/sync_source_supabase_test.dart',
@@ -951,8 +950,8 @@ void main() {
     app_outbox_sync_test.main,
   );
   group(
-    'backend/supabase/observed_backend_transport_test.dart',
-    observed_backend_transport_test.main,
+    'backend/supabase/backend_transport_observed_test.dart',
+    backend_transport_observed_test.main,
   );
   group(
     'feature/chat/controller/chat_file_actions_test.dart',
