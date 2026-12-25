@@ -56,6 +56,7 @@ final class ChatListRig {
       opens: rig.opens,
       transfers: rig.transfers,
       settled: rig._$settled,
+      server: rig.server,
       unsent: ChatListUnsent(
         statusOf: (_) => null,
         tops: () => rig.tops.value,
@@ -78,6 +79,7 @@ final class ChatListRig {
     ChatOpenRequests? opens,
     FakeOutboxTransfers? transfers,
     List<void Function(ActionSettlement settlement)>? settled,
+    AccountCommands? server,
   }) async {
     final listeners = settled ?? [];
     final outbox = ChatOutbox<Object>(
@@ -114,7 +116,7 @@ final class ChatListRig {
         addSettledListener: listeners.add,
         removeSettledListener: listeners.remove,
       ),
-      accountCommands: const AccountCommands$Accepting(),
+      accountCommands: server ?? AccountCommands$Answering(),
       unsent: unsent,
       isSaved: (chat) => chat == saved,
       archiveHidden: hidden,
@@ -177,6 +179,9 @@ final class ChatListRig {
 
   /// The journal of the action log.
   final FakeOutboxTransfers transfers = FakeOutboxTransfers();
+
+  /// The account's server, for the folders' changes.
+  final AccountCommands$Answering server = AccountCommands$Answering();
 
   /// The user's unconfirmed changes.
   final ChatListLocalChanges local = ChatListLocalChanges();
@@ -262,29 +267,34 @@ final class ChatListNavigation$Recording implements ChatListNavigation {
   );
 }
 
-/// A server that takes every command.
-final class AccountCommands$Accepting implements AccountCommands {
+/// A server that answers every command with [outcome].
+final class AccountCommands$Answering implements AccountCommands {
   /// The server.
-  const AccountCommands$Accepting();
+  AccountCommands$Answering([
+    this.outcome = const AccountCommandOutcome.done(),
+  ]);
+
+  /// What it answers from now on.
+  AccountCommandOutcome outcome;
 
   @override
-  Future<AccountCommandOutcome>? chatState(ChatId chatId, ChatAction action) =>
-      _done;
+  Future<AccountCommandOutcome>? chatState(
+    ChatId chatId,
+    ChatAction action,
+  ) async => outcome;
 
   @override
-  Future<AccountCommandOutcome> filter(ChatFilterWrite write) => _done;
+  Future<AccountCommandOutcome> filter(ChatFilterWrite write) async => outcome;
 
   @override
   Future<AccountCommandOutcome> contact(
     ChatSummary chat, {
     required bool contact,
-  }) => _done;
+  }) async => outcome;
 
   @override
-  Future<AccountCommandOutcome> draft(ChatId chatId, RichText? text) => _done;
-
-  static Future<AccountCommandOutcome> get _done async =>
-      const AccountCommandOutcome.done();
+  Future<AccountCommandOutcome> draft(ChatId chatId, RichText? text) async =>
+      outcome;
 }
 
 final class _NoPayloads extends OutgoingPayloadCodec<Object> {

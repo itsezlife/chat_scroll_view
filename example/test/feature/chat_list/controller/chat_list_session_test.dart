@@ -5,6 +5,7 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_outcome.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -227,6 +228,29 @@ void main() {
         ChatListArchiveRow.pinned,
       );
     });
+  });
+
+  test('a folder change the server did not take goes back and is told, '
+      'unless a page over the list tells it', () async {
+    final rig = await ChatListRig.create(chats: [chat(1)]);
+    final session = await rig.open();
+    rig.server.outcome = const AccountCommandOutcome.refused('forbidden');
+    final work = ChatFilter(id: const ChatFilterId(4), title: 'Work');
+
+    session.commands.saveFilter(work);
+    expect(session.hasFolders, isTrue);
+    await pumpEventQueue();
+    expect(session.hasFolders, isFalse);
+    expect(
+      (rig.outcomes.single as ChatListOutcome$Denied).denial,
+      ChatListDenial.foldersNotChanged,
+    );
+
+    var told = 0;
+    session.filterWrites.addNotTakenListener((_) => told++);
+    session.commands.saveFilter(work);
+    await pumpEventQueue();
+    expect((told, rig.outcomes.length), (1, 1));
   });
 
   test('a new swipe action reaches the pages', () async {

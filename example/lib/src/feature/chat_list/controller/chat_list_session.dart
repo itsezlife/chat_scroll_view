@@ -14,6 +14,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatListScope,
         OptimisticChatListCommands,
         SyncChatListDataSource;
+import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/controller/chat_list_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_filter_writes.dart';
@@ -79,7 +80,7 @@ abstract interface class ChatListNavigation {
 /// | Channel | When |
 /// | --- | --- |
 /// | [addChangeListener] | what the page draws from here changed (chats, folders, the page shown, selection, edit mode, archive row, swipe action) |
-/// | [addOutcomeListener] | a command no caller waits for ended: a row's swipe, the archive row moved, the archive page closed itself |
+/// | [addOutcomeListener] | a command no caller waits for ended: a row's swipe, the archive row moved, the archive page closed itself, a folder change the server did not take |
 final class ChatListSession {
   /// The page of [folder] over [dependencies], sending the user through
   /// [navigation].
@@ -106,12 +107,14 @@ final class ChatListSession {
           ..addCurrentListener(_onChange)
           ..addScopesListener(_onChange);
     editing.addEditListener(_onChange);
+    filterWrites = ChatListFilterWrites(accountCommands, localChanges)
+      ..addNotTakenListener(_onFolderWriteNotTaken);
     commands = OptimisticChatListCommands(
       data: data,
       local: localChanges,
       write: actionLog.write,
       writePinnedOrder: actionLog.writePinnedOrder,
-      writeFilter: ChatListFilterWrites(accountCommands, localChanges).write,
+      writeFilter: filterWrites.write,
       policy: policy,
     );
     if (!isArchive) _$stopSettling = actionLog.follow(localChanges);
@@ -134,6 +137,10 @@ final class ChatListSession {
 
   /// The folder tabs' edit mode.
   final ChatListFilterTabsEditing editing = ChatListFilterTabsEditing();
+
+  /// The folders' changes on their way to the server; a page over this one
+  /// that changes them too hears of those not taken in its place.
+  late final ChatListFilterWrites filterWrites;
 
   /// The commands on whole chats and folders.
   late final ChatListCommands commands;
@@ -178,6 +185,7 @@ final class ChatListSession {
     dependencies.unsent.changes.removeListener(_syncOutgoing);
     dependencies.swipeAction.value.removeListener(_onSwipeAction);
     _$stopSettling?.call();
+    filterWrites.removeNotTakenListener(_onFolderWriteNotTaken);
     editing.dispose();
     pages.dispose();
     data.dispose();
@@ -253,6 +261,9 @@ final class ChatListSession {
     pages.showFilters(data.filters);
     _changed();
   }
+
+  void _onFolderWriteNotTaken(AccountCommandOutcome _) =>
+      _ended(const ChatListOutcome.denied(ChatListDenial.foldersNotChanged));
 
   void _onChats(List<ChatSummary> _) {
     if (_closeIfEmptied()) return;

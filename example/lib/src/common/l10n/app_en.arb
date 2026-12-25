@@ -587,6 +587,7 @@
   "folderChatsAdded": "{count, plural, other{{count} added}}",
   "foldersSection": "My folders",
   "foldersHint": "Hold a folder by its handle to move it. The order is the tabs' order over the chat list.",
+  "foldersNotChanged": "Couldn't change the folders. Try again.",
   "folderCreate": "Create folder",
   "folderFromPreset": "From a preset",
   "foldersPeopleSection": "People",

@@ -4,7 +4,9 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatListCommandResult$Done,
         ChatListCommands,
         ChatListDataSource;
+import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/controller/chat_folders_state.dart';
+import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_filter_writes.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_folder_preset.dart';
 import 'package:content_model/content_model.dart'
     show ChatFilterId, ChatFilters;
@@ -16,26 +18,32 @@ import 'package:control/control.dart';
 /// and send it to the account's server; the answer is the command's own (a
 /// limit refuses it, nothing changed). A change the server did not take
 /// afterwards goes back in the chat list, and here with it, through the
-/// folders this follows. One command at a time: another while one runs is
+/// folders this follows; the state then fails with the server's
+/// [AccountCommandOutcome], for the page's notice. One command at a time: another while one runs is
 /// dropped, so a burst of taps on a preset makes one folder.
 final class ChatFoldersController extends StateController<ChatFoldersState>
     with DroppableControllerHandler {
-  /// The folders of [data], changed through [commands].
+  /// The folders of [data], changed through [commands], whose [writes]
+  /// answer for the server.
   ChatFoldersController({
     required ChatListDataSource data,
     required ChatListCommands commands,
+    required ChatListFilterWrites writes,
   }) : _source = data,
        _commands = commands,
+       _writes = writes,
        super(
          initialState: ChatFoldersState.initial(
            data: ChatFoldersStateEntity(filters: data.filters),
          ),
        ) {
     _source.addFiltersListener(_onFilters);
+    _writes.addNotTakenListener(_onNotTaken);
   }
 
   final ChatListDataSource _source;
   final ChatListCommands _commands;
+  final ChatListFilterWrites _writes;
 
   /// Makes the folder of [preset] called [title], after the others.
   Future<ChatListCommandResult?> create(
@@ -99,8 +107,17 @@ final class ChatFoldersController extends StateController<ChatFoldersState>
     );
   }
 
+  void _onNotTaken(AccountCommandOutcome outcome) => setState(
+    ChatFoldersState.failed(
+      data: state.data,
+      message: 'untaken',
+      error: outcome,
+    ),
+  );
+
   @override
   void dispose() {
+    _writes.removeNotTakenListener(_onNotTaken);
     _source.removeFiltersListener(_onFilters);
     super.dispose();
   }

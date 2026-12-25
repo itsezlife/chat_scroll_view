@@ -3620,6 +3620,12 @@ abstract class AppLocalizations {
   /// **'Чтобы переместить папку, удерживайте её за ручку. В том же порядке идут вкладки над списком чатов.'**
   String get foldersHint;
 
+  /// No description provided for @foldersNotChanged.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось изменить папки. Попробуйте ещё раз.'**
+  String get foldersNotChanged;
+
   /// No description provided for @folderCreate.
   ///
   /// In ru, this message translates to:

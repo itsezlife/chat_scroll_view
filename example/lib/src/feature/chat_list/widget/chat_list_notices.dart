@@ -1,5 +1,6 @@
 import 'package:bulletins/bulletins.dart'
     show Bulletin, BulletinAction, BulletinLeading;
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_outcome.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatMuteChoices;
@@ -62,13 +63,17 @@ abstract final class ChatListNotices {
     };
   }
 
-  /// The bulletin of a refusal for [denial].
-  static Bulletin denied(ChatListDenial denial, ChatListStrings strings) =>
-      ChatBulletins.notice(switch (denial) {
-        ChatListDenial.pinLimit => strings.actions.pinLimitReached,
-        ChatListDenial.folderLimit => strings.folders.folderLimit,
-        ChatListDenial.folderChatLimit => strings.folders.chatLimit,
-      });
+  /// The words of a refusal for [denial].
+  static String deniedWords(
+    ChatListDenial denial,
+    ChatListStrings strings,
+    AppLocalizations l10n,
+  ) => switch (denial) {
+    ChatListDenial.pinLimit => strings.actions.pinLimitReached,
+    ChatListDenial.folderLimit => strings.folders.folderLimit,
+    ChatListDenial.folderChatLimit => strings.folders.chatLimit,
+    ChatListDenial.foldersNotChanged => l10n.foldersNotChanged,
+  };
 
   static BulletinAction? _undoOf(ChatListOutcome$Done outcome) =>
       switch (outcome.undo) {

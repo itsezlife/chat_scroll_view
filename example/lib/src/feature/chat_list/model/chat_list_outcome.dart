@@ -87,6 +87,9 @@ enum ChatListDenial {
 
   /// The folder names no more chats.
   folderChatLimit,
+
+  /// The server did not take the change to the folders: it is undone.
+  foldersNotChanged,
 }
 
 /// The way back from a command.

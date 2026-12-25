@@ -13,9 +13,11 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatListScope$Folder,
         ChatListSwipePolicy,
         ChatSwipeActionOf;
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
+import 'package:chat_scroll_view_example/src/common/widget/command_notice.dart';
 import 'package:chat_scroll_view_example/src/common/widget/glass_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/controller/chat_list_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/controller/chat_list_session.dart';
@@ -405,7 +407,12 @@ class _ChatListPageState extends State<_ChatListPage>
           ),
         );
       case ChatListOutcome$Denied(:final denial):
-        BulletinScope.of(context).show(ChatListNotices.denied(denial, strings));
+        CommandNotice.show(
+          context,
+          denial,
+          (denial) =>
+              ChatListNotices.deniedWords(denial, strings, context.l10n),
+        );
       case ChatListOutcome$AsksMute(:final chats):
         unawaited(_askMute(chats));
       case ChatListOutcome$AsksDelete(:final chats):

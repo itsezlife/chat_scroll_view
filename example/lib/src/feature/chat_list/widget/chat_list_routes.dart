@@ -11,6 +11,7 @@ abstract final class ChatListRoutes {
   static Route<void> folders(ChatListSession session) => ChatFoldersPage.route(
     data: session.data,
     commands: session.commands,
+    writes: session.filterWrites,
     contactsPage: () => contacts(session),
   );
 
