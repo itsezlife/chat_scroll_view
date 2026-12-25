@@ -247,8 +247,7 @@ import 'feature/composer/controller/panel_playback_hold_test.dart'
     as panel_playback_hold_test;
 import 'feature/composer/controller/panel_texture_warmer_test.dart'
     as panel_texture_warmer_test;
-import 'feature/composer/data/chat_draft_store_test.dart'
-    as chat_draft_store_test;
+import 'feature/composer/data/draft_store_test.dart' as draft_store_test;
 import 'feature/composer/data/http_open_graph_resolver_test.dart'
     as http_open_graph_resolver_test;
 import 'feature/composer/widget/chat_caption_dock_test.dart'
@@ -1239,10 +1238,7 @@ void main() {
     'feature/composer/controller/chat_draft_options_test.dart',
     chat_draft_options_test.main,
   );
-  group(
-    'feature/composer/data/chat_draft_store_test.dart',
-    chat_draft_store_test.main,
-  );
+  group('feature/composer/data/draft_store_test.dart', draft_store_test.main);
   group(
     'feature/app/widget/feedback_surface_test.dart',
     feedback_surface_test.main,

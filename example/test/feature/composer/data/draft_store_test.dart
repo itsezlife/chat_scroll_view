@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/data/chat_draft_store.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';

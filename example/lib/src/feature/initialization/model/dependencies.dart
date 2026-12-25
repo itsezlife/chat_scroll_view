@@ -10,7 +10,7 @@ import 'package:chat_scroll_view_example/src/feature/account/controller/account_
 import 'package:chat_scroll_view_example/src/feature/account/controller/connection_status.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_center_band_store.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/data/chat_draft_store.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_context.dart'
     show InitializationContext;

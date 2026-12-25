@@ -1,5 +1,5 @@
 import 'package:chat_composer/chat_composer.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/data/chat_directory.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/mention_directory.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart' hide RichText;

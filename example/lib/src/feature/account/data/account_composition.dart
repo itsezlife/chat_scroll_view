@@ -12,7 +12,7 @@ import 'package:chat_scroll_view_example/src/feature/account/controller/connecti
 import 'package:chat_scroll_view_example/src/feature/account/data/account_cache_owner.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/data/chat_draft_store.dart'
+import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.dart'
     show ChatDraftStore, ComposerDraft;
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
