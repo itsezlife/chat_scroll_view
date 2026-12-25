@@ -6,6 +6,8 @@ is pre-1.0.
 
 ## [Unreleased]
 
+- A playing cell plays when a still cell of the same content and size is on
+  the page too; it took the still one's attach and never moved.
 - `PanelCatalogThemeData.sectionHeaderCentered`: section titles without an
   action sit in the middle of their bands.
 - A `chosen` cell's content is 0.84 of its own size (was 0.95).
