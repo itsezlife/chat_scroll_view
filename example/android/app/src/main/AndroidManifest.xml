@@ -24,7 +24,12 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- enableOnBackInvokedCallback: the system's back swipe reaches the
+         app as predictive back (the pages shrink as it pulls, Android 14
+         and later); MainActivity's pre-IME back registers its own
+         OnBackInvokedCallback for the same path. -->
     <application
+        android:enableOnBackInvokedCallback="true"
         android:largeHeap="true"
         android:label="chat_scroll_view_example"
         android:name="${applicationName}"

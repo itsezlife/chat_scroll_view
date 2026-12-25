@@ -1,25 +1,24 @@
+import 'package:chat_scroll_view_example/src/common/router/app_dismissible_page.dart';
 import 'package:chat_ui/chat_ui.dart' show HeldOpenRoute;
-import 'package:flutter/cupertino.dart';
+import 'package:chrome_foundation/chrome_foundation.dart' show ChromeThemeScope;
+import 'package:dismissible_page/dismissible_page.dart';
+import 'package:flutter/widgets.dart';
 
-/// The route every page of the app is pushed with, a chat first of all: the
-/// iOS slide with its parallax and edge-swipe back, over a page that keeps
-/// painting.
+/// The route every page of the app is pushed with, a chat first of all.
 ///
-/// Mirrors the route the product this demo measures against opens its chats
-/// with, because the cost of opening a chat is mostly what the transition
-/// makes the wallpaper, the glass and the first rows do:
-///
-/// - **Not opaque.** The chat list goes on painting under the sliding chat,
-///   as it does in the product, so a suite measures both layers.
-/// - **220 ms** both ways, shorter than the platform's 500 ms: long enough
-///   to read as a slide, short enough that a slow first frame shows as a
-///   visible hitch rather than hiding in the curve.
+/// - **Each platform's own transition** ([DismissibleRouteStyle.platform]),
+///   adapted to a slow device and a low battery.
+/// - **Closed by a drag** from any point of the page ([AppDismissiblePage]):
+///   the page below shows and grows back as the page goes.
+/// - **Pulled by the system's back swipe** (Android 14 and later), unless a
+///   pop entry refuses the pop: the back then closes what is open in the page
+///   and nothing moves.
 /// - **Held.** Opened through a `HeldOpen`, the chat is built at the tap
-///   and slides in once its first rows are laid out (or the hold's timeout
+///   and comes in once its first rows are laid out (or the hold's timeout
 ///   passes), never as an empty page.
 class AppPageRoute<T> extends PageRoute<T>
-    with CupertinoRouteTransitionMixin<T>, HeldOpenRoute<T> {
-  /// Slides [builder]'s page in.
+    with DismissibleRouteTransitionMixin<T>, HeldOpenRoute<T> {
+  /// Opens [builder]'s page.
   ///
   /// [overChat] for a page that opens over a chat and stops its animations.
   AppPageRoute({required this.builder, this.overChat = false, super.settings})
@@ -42,27 +41,24 @@ class AppPageRoute<T> extends PageRoute<T>
   /// Builds the page.
   final WidgetBuilder builder;
 
-  /// Length of the push and the pop.
-  static const Duration duration = Duration(milliseconds: 220);
+  /// The platform's, over the colour the app's pages stand on: what shows
+  /// around a page below that a drag scales down.
+  @override
+  DismissibleRouteStyle get style => switch (navigator) {
+    final navigator? => DismissibleRouteStyle.platform.withBelowBackground(
+      ChromeThemeScope.chatListOf(navigator.context).background,
+    ),
+    null => DismissibleRouteStyle.platform,
+  };
 
   @override
-  Widget buildContent(BuildContext context) => builder(context);
-
-  @override
-  String? get title => null;
-
-  @override
-  bool get opaque => false;
-
-  @override
-  Color? get barrierColor => null;
+  Widget buildContent(BuildContext context) =>
+      AppDismissiblePage(child: Builder(builder: builder));
 
   @override
   bool get maintainState => true;
 
   @override
-  Duration get transitionDuration => expanded ? Duration.zero : duration;
-
-  @override
-  Duration get reverseTransitionDuration => duration;
+  Duration get transitionDuration =>
+      expanded ? Duration.zero : super.transitionDuration;
 }

@@ -94,6 +94,12 @@ dependencies:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_capture
       ref: 488d21800223694403ce66f8004d37b910c475b0
+  # Every page closes by a drag from any point of it; the swipe region yields
+  # to a pager or a list under the finger that can still scroll the drag's way.
+  dismissible_page:
+    git:
+      url: https://github.com/itsezlife/Flutter_dismissible_page
+      ref: 2db4c37877f265dfd9bdb784e70d0c10513a3b5e
   # The photo editor over a pick; its shaders are the app's assets.
   mpx_editor:
     git:

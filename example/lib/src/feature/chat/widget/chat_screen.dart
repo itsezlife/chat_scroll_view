@@ -22,6 +22,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/model/chat_dependencie
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_viewer_stage.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/side_control_tokens.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/unread_boundary_sender_run_layout.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_back_scope.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_back_surfaces_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_open_failed_page.dart';
@@ -368,13 +369,10 @@ class _ChatLayoutState extends State<_ChatLayout> {
 
     // In a preview the back is the preview's own: the chat claims none
     // (it would see the list's route under the card).
-    return PopScope(
-      canPop: _previewing.value,
-      onPopInvokedWithResult: (didPop, result) {
-        if (didPop || _previewing.value) return;
-        // A popup, a menu or a peek over the chat closes itself.
-        if (ChromeBackClaim.isHeldOn(ModalRoute.of(this.context))) return;
-        _runBack(ChatBackTrigger.system);
+    return ChatBackScope(
+      leaves: () => _previewing.value || _backLeaves,
+      onBack: () {
+        if (!_previewing.value) _runBack(ChatBackTrigger.system);
       },
       // The user's message corners (the settings), as they move.
       child: ValueListenableBuilder<int>(
@@ -808,14 +806,22 @@ class _ChatLayoutState extends State<_ChatLayout> {
 
   /// One back from [trigger]: closes the chat's innermost layer, or leaves
   /// the chat; returns whether it left.
-  bool _runBack(ChatBackTrigger trigger) => ChatBackLadder(
-    ChatBackSurfaces$Screen(
-      context: context,
-      session: _session,
-      softKeyboard: widget.softKeyboard,
-      optionsMenuOpen: _session.header.isMenuOpen,
-    ),
-  ).run(trigger);
+  bool _runBack(ChatBackTrigger trigger) =>
+      ChatBackLadder(_backSurfaces).run(trigger);
+
+  /// Whether the system's back would leave the chat now: none of its layers
+  /// is open to close first, and there is a page under it.
+  bool get _backLeaves =>
+      !(ModalRoute.of(context)?.isFirst ?? true) &&
+      ChatBackPolicy.resolve(_backSurfaces.state, ChatBackTrigger.system) ==
+          ChatBackStep.leave;
+
+  ChatBackSurfaces$Screen get _backSurfaces => ChatBackSurfaces$Screen(
+    context: context,
+    session: _session,
+    softKeyboard: widget.softKeyboard,
+    optionsMenuOpen: _session.header.isMenuOpen,
+  );
 
   // What the header's buttons do here.
   late final ChatHeaderCommands _headerCommands = _HeaderCommands(this);
