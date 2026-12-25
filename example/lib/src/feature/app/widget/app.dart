@@ -17,7 +17,6 @@ import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart'
 import 'package:chat_scroll_view_example/src/feature/app/widget/demo_chat_theme.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/glyph_warmup.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/mouse_back_button.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/data/chat_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_repository.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/controller/chat_list_session.dart';
@@ -335,16 +334,6 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
   Widget _chatOf(BuildContext context, ChatListEntry entry) =>
       _chat(context, kind: entry.kind, title: entry.title, chatId: entry.id);
 
-  // The account's chats: each over its history on the account's server.
-  late final ChatRepository _accountChats = ChatComposition.repository(
-    backend: _dependencies.backend,
-    cache: _dependencies.messageCache,
-    outbox: _dependencies.outbox,
-    centerBands: _dependencies.centerBands,
-    drafts: _dependencies.drafts,
-    sync: _dependencies.accountSync,
-  );
-
   Widget _chat(
     BuildContext context, {
     ChatDeliveryKind kind = ChatDeliveryKind.standard,
@@ -353,7 +342,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
   }) => ViewerBackdropZoom(
     child: ChatScreen(
       dependencies: _dependencies,
-      chats: widget.chats ?? _accountChats,
+      chats: widget.chats ?? _dependencies.chats,
       softKeyboard: widget.softKeyboard,
       presentationPolicy: widget.presentationPolicy,
       kind: kind,
