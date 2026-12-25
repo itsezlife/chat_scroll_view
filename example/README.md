@@ -141,6 +141,7 @@ and `presence`, `content_model/testing.dart` has `SyncSourceContract` and
 | --- | --- | --- |
 | Media in a message | sent and stored | denied: it takes text alone, and the chat says so |
 | Uploads | kept in the process | the same in-process stand-in |
+| Recently sent files on the attach sheet's Files page | the chat's sent documents | none: its messages carry no media; the device's own files are listed |
 | A chat's draft in the list | written by the composer | read from other devices; the composer keeps its own on the device |
 | Reactions in the list | shown | none |
 | `@` and `#` suggestions | a fixed list | none, and a pasted mention stays plain text |
