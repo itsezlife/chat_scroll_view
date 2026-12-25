@@ -12,7 +12,6 @@ import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
 import 'package:content_model/content_model.dart' show MediaItemId;
@@ -28,7 +27,7 @@ void main() {
   late DemoChatServer server;
   late DemoOutbox demo;
   late GeneratedChatDataSource source;
-  late List<String> announced;
+  late List<DemoDelivery> announced;
 
   setUp(() {
     transfers = FakeOutboxTransfers();
@@ -168,10 +167,7 @@ void main() {
       transfers.setState(jobOf(message), const PublishJobState.publishing());
       await pumpEventQueue();
 
-      expect(announced, [
-        DemoOutgoingStrings.sending,
-        DemoOutgoingStrings.sent,
-      ]);
+      expect(announced, [DemoDelivery.sending, DemoDelivery.sent]);
     });
 
     test('a failed send ends as not sent', () async {
@@ -181,10 +177,7 @@ void main() {
       await pumpEventQueue();
       await failUpload(message);
 
-      expect(announced, [
-        DemoOutgoingStrings.sending,
-        DemoOutgoingStrings.notSent,
-      ]);
+      expect(announced, [DemoDelivery.sending, DemoDelivery.notSent]);
     });
   });
 

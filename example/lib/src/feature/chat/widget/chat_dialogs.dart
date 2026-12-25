@@ -1,4 +1,6 @@
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_sheet.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/link_activation_labels.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/link_activation.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart'
@@ -17,12 +19,6 @@ Future<void> showLinkActionsSheet(
   required ValueChanged<String> onCopied,
 }) {
   final activation = LinkActivation.fromUrl(url);
-  final openLabel = switch (activation) {
-    WebLinkActivation() => 'Open link',
-    MentionLinkActivation() || UsernameLinkActivation() => 'Open profile',
-    HashtagLinkActivation() => 'Search hashtag',
-    OtherLinkActivation() => 'Open',
-  };
   return AppSheet.show<void>(
     context,
     builder: (context) {
@@ -63,7 +59,7 @@ Future<void> showLinkActionsSheet(
               WebLinkActivation() ||
               OtherLinkActivation() => Icons.open_in_browser,
             }),
-            title: Text(openLabel, style: text),
+            title: Text(activation.openLabel(context.l10n), style: text),
             onTap: () {
               Navigator.pop(context);
               onOpen();
@@ -71,12 +67,7 @@ Future<void> showLinkActionsSheet(
           ),
           ListTile(
             leading: const Icon(Icons.copy),
-            title: Text(switch (activation) {
-              MentionLinkActivation() ||
-              UsernameLinkActivation() => 'Copy mention',
-              HashtagLinkActivation() => 'Copy hashtag',
-              WebLinkActivation() || OtherLinkActivation() => 'Copy link URL',
-            }, style: text),
+            title: Text(activation.copyLabel(context.l10n), style: text),
             onTap: () {
               Navigator.pop(context);
               Clipboard.setData(ClipboardData(text: url));
@@ -109,7 +100,7 @@ Future<bool> showPastedMediaSheet(
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Text(
-              media.length == 1 ? 'Send 1 item' : 'Send ${media.length} items',
+              context.l10n.pastedMediaTitle(media.length),
               style: text.copyWith(fontSize: 16, fontWeight: FontWeight.w600),
             ),
           ),
@@ -128,11 +119,11 @@ Future<bool> showPastedMediaSheet(
             children: <Widget>[
               TextButton(
                 onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('Cancel'),
+                child: Text(context.l10n.actionCancel),
               ),
               TextButton(
                 onPressed: () => Navigator.of(context).pop(true),
-                child: const Text('Send'),
+                child: Text(context.l10n.actionSend),
               ),
             ],
           ),
@@ -159,7 +150,8 @@ class _PastedMediaTile extends StatelessWidget {
           Image.memory(
             bytes,
             fit: BoxFit.cover,
-            errorBuilder: (context, _, _) => const _FileTile('image'),
+            errorBuilder: (context, _, _) =>
+                _FileTile(context.l10n.pastedMediaImage),
           ),
         PastedMedia$Bytes(:final name, :final mimeType) => _FileTile(
           name ?? mimeType,

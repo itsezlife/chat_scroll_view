@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
 
@@ -146,7 +147,7 @@ class GlassHeaderBar extends StatelessWidget {
 class GlassHeaderButton extends StatelessWidget {
   /// A button that calls [onPressed].
   const GlassHeaderButton({
-    required this.label,
+    required String this.label,
     required this.icon,
     required this.onPressed,
     this.lone = false,
@@ -154,15 +155,13 @@ class GlassHeaderButton extends StatelessWidget {
   });
 
   /// The back button: a lone button with the back arrow.
-  const GlassHeaderButton.back({
-    required this.onPressed,
-    this.label = 'Back',
-    super.key,
-  }) : icon = const HeaderBackArrow(),
-       lone = true;
+  const GlassHeaderButton.back({required this.onPressed, this.label, super.key})
+    : icon = const HeaderBackArrow(),
+      lone = true;
 
-  /// What the button is called to assistive technology.
-  final String label;
+  /// What the button is called to assistive technology; the back button's
+  /// own name when null.
+  final String? label;
 
   /// The glyph, [GlassHeaderMetrics.iconSize] square.
   final Widget icon;
@@ -181,7 +180,7 @@ class GlassHeaderButton extends StatelessWidget {
         : GlassHeaderMetrics.actionExtent;
     return Semantics(
       button: true,
-      label: label,
+      label: label ?? context.l10n.actionBack,
       excludeSemantics: true,
       child: ChromeInk(
         color: ChromeButtonInks.pressOf(palette),

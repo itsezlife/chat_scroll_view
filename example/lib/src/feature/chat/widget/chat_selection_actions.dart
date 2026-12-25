@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_icons.dart';
@@ -25,6 +26,7 @@ final class ChatSelectionActions extends ChangeNotifier
   /// The actions of [selection].
   ChatSelectionActions({
     required this.selection,
+    required this.l10n,
     this.onCopy,
     this.canCopy,
     this.onSelectText,
@@ -83,6 +85,9 @@ final class ChatSelectionActions extends ChangeNotifier
   /// Saves the selected messages' media with the entry [saveEntryOf] gave.
   final ValueChanged<ChatSaveEntry>? onSave;
 
+  /// The app's texts, read as the actions are built.
+  final AppLocalizations Function() l10n;
+
   ChatHeaderSelection _$value = (count: 0, actions: const []);
 
   @override
@@ -93,6 +98,9 @@ final class ChatSelectionActions extends ChangeNotifier
     selection.removeListener(_read);
     super.dispose();
   }
+
+  /// Words the actions again: the language changed while a selection is up.
+  void reword() => _read();
 
   void _read() {
     final count = selection.isSelectionMode ? selection.count : 0;
@@ -107,7 +115,7 @@ final class ChatSelectionActions extends ChangeNotifier
       (final entryOf?, final onSave?) => switch (entryOf(ids)) {
         final entry? => ChatHeaderAction(
           id: saveId,
-          label: entry.label,
+          label: entry.label.text(l10n()),
           icon: ChromeIcon(MessageMenuIcons.saveOf(entry.destination)),
           onPressed: () => onSave(entry),
         ),
@@ -129,28 +137,28 @@ final class ChatSelectionActions extends ChangeNotifier
       if ((onEdit, mayEdit) case (final onEdit?, true))
         ChatHeaderAction(
           id: editId,
-          label: 'Edit',
+          label: l10n().actionEdit,
           icon: const ChromeIcon(ChromeIconId.edit),
           onPressed: onEdit,
         ),
       if ((onSelectText, count) case (final onSelectText?, 1))
         ChatHeaderAction(
           id: selectTextId,
-          label: 'Select text',
+          label: l10n().actionSelectText,
           icon: const ChromeIcon(ChromeIconId.selectText),
           onPressed: onSelectText,
         ),
       if ((onCopy, mayCopy) case (final onCopy?, true))
         ChatHeaderAction(
           id: copyId,
-          label: 'Copy',
+          label: l10n().actionCopy,
           icon: const ChromeIcon(ChromeIconId.copy),
           onPressed: onCopy,
         ),
       if (onDelete case final onDelete?)
         ChatHeaderAction(
           id: deleteId,
-          label: 'Delete',
+          label: l10n().actionDelete,
           icon: const ChromeIcon(ChromeIconId.delete),
           onPressed: onDelete,
         ),

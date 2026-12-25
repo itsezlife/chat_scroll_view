@@ -12,6 +12,9 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatSwipeForm,
         ChatSwipeOffer,
         MessageRunLayout;
+import 'package:chat_scroll_view_example/src/common/l10n/app_language.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
@@ -60,6 +63,7 @@ class SettingsPage extends StatefulWidget {
     this.clearMessageCache,
     this.lastSeen,
     this.swipeAction,
+    this.language,
     this.folders = false,
     this.foldersPage,
     this.contactsPage,
@@ -120,12 +124,16 @@ class SettingsPage extends StatefulWidget {
   static ValueKey<String> lastSeenKey(LastSeenPrivacy privacy) =>
       SettingsChoiceRow.chipKey(privacy);
 
+  /// The app's language; no section when null.
+  final StoredSetting<AppLanguage>? language;
+
+  /// Key of the language choice of [language].
+  static ValueKey<String> languageKey(AppLanguage language) =>
+      SettingsChoiceRow.chipKey(language);
+
   /// Who sees the user's last seen time and online status; no row when
   /// null.
   final StoredSetting<LastSeenPrivacy>? lastSeen;
-
-  /// The page's title, in its header.
-  static const String title = 'Settings';
 
   /// Key of the back button.
   static const ValueKey<String> backKey = ValueKey<String>('settings-back');
@@ -185,6 +193,7 @@ class SettingsPage extends StatefulWidget {
     Future<void> Function()? clearMessageCache,
     StoredSetting<LastSeenPrivacy>? lastSeen,
     StoredSetting<ChatSwipeAction?>? swipeAction,
+    StoredSetting<AppLanguage>? language,
     bool folders = false,
     Route<void> Function()? foldersPage,
     Route<void> Function()? contactsPage,
@@ -201,6 +210,7 @@ class SettingsPage extends StatefulWidget {
       clearMessageCache: clearMessageCache,
       lastSeen: lastSeen,
       swipeAction: swipeAction,
+      language: language,
       folders: folders,
       foldersPage: foldersPage,
       contactsPage: contactsPage,
@@ -265,6 +275,8 @@ class _SettingsPageState extends State<SettingsPage> {
                             AppPlatformPolicy.current().notificationPolicy,
                         access: widget.notificationAccess,
                       ),
+                    if (widget.language case final language?)
+                      _languageSection(language),
                     _demosSection(),
                     if (widget.journal != null ||
                         widget.clearMessageCache != null)
@@ -284,7 +296,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   title: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Text(
-                      SettingsPage.title,
+                      context.l10n.pageSettings,
                       style: SettingsTokens.titleOf(context),
                     ),
                   ),
@@ -298,10 +310,8 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Widget _messagesSection() => SettingsSection(
-    title: 'Messages',
-    footer:
-        'A message of only emoji shows large and without a bubble while '
-        'large emoji is on.',
+    title: context.l10n.settingsMessagesSection,
+    footer: context.l10n.settingsMessagesHint,
     rows: [
       ValueListenableBuilder<int>(
         valueListenable: widget.messageCorners.value,
@@ -312,13 +322,13 @@ class _SettingsPageState extends State<SettingsPage> {
               key: SettingsPage.previewKey,
               radius: corners.toDouble(),
             ),
-            const SettingsRow(title: 'Message corners'),
+            SettingsRow(title: context.l10n.settingsCorners),
             SettingsSliderRow(
               key: SettingsPage.cornersKey,
               value: corners.toDouble(),
               min: MessageSettings.minCorners.toDouble(),
               max: MessageSettings.maxCorners.toDouble(),
-              semanticLabel: 'Message corners',
+              semanticLabel: context.l10n.settingsCorners,
               onChanged: (value) =>
                   unawaited(widget.messageCorners.set(value.round())),
             ),
@@ -329,7 +339,7 @@ class _SettingsPageState extends State<SettingsPage> {
         valueListenable: widget.largeEmoji.value,
         builder: (context, enabled, _) => SettingsSwitchRow(
           key: SettingsPage.largeEmojiKey,
-          title: 'Large emoji',
+          title: context.l10n.settingsLargeEmoji,
           value: enabled,
           onChanged: (value) => unawaited(widget.largeEmoji.set(value)),
         ),
@@ -342,9 +352,9 @@ class _SettingsPageState extends State<SettingsPage> {
           builder: (context, limit, _) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SettingsRow(
-                title: 'Enlarge up to',
-                detail: 'Regular emoji in a message that still shows large',
+              SettingsRow(
+                title: context.l10n.settingsEnlargeUpTo,
+                detail: context.l10n.settingsEnlargeUpToDetail,
               ),
               SettingsChoiceRow<int>(
                 choices: MessageSettings.largeEmojiDesktopLimitChoices,
@@ -378,10 +388,9 @@ class _SettingsPageState extends State<SettingsPage> {
         final action = chosen ?? policy.defaultAction(filters: widget.folders);
         final on = action != ChatSwipeAction.none;
         return SettingsSection(
-          title: 'Chat list',
+          title: context.l10n.settingsChatListSection,
           footer: policy.offByDefault
-              ? 'Swiping a chat to the side runs the quick action, by touch '
-                    'or with two fingers on a trackpad.'
+              ? context.l10n.settingsQuickActionHint
               : null,
           rows: [
             Padding(
@@ -401,7 +410,7 @@ class _SettingsPageState extends State<SettingsPage> {
             if (policy.offByDefault)
               SettingsSwitchRow(
                 key: SettingsPage.quickActionKey,
-                title: 'Quick action',
+                title: context.l10n.settingsQuickAction,
                 value: on,
                 onChanged: (value) => unawaited(
                   setting.set(
@@ -450,8 +459,8 @@ class _SettingsPageState extends State<SettingsPage> {
           builder: (context) => SettingsRow(
             key: SettingsPage.swipeActionKey,
             title: policy.offByDefault
-                ? 'Quick action on swipe'
-                : 'Swipe left in chat list',
+                ? context.l10n.settingsQuickActionOnSwipe
+                : context.l10n.settingsSwipeLeft,
             trailing: Text(
               _labelOf(context, action),
               style: ChromeTypography.of(
@@ -510,8 +519,8 @@ class _SettingsPageState extends State<SettingsPage> {
       ChatSwipeAction.read => strings.read,
       ChatSwipeAction.mute => strings.mute,
       ChatSwipeAction.delete => strings.delete,
-      ChatSwipeAction.changeFolder => 'Change folder',
-      ChatSwipeAction.none => 'Off',
+      ChatSwipeAction.changeFolder => context.l10n.settingsSwipeChangeFolder,
+      ChatSwipeAction.none => context.l10n.settingsSwipeOff,
     };
   }
 
@@ -522,21 +531,19 @@ class _SettingsPageState extends State<SettingsPage> {
     final contacts = widget.contactsPage;
     if (folders == null && contacts == null) return null;
     return SettingsSection(
-      title: 'Folders',
-      footer:
-          'Folders show as tabs over the chat list. Who is a contact '
-          'decides which direct chats a folder of contacts shows.',
+      title: context.l10n.pageFolders,
+      footer: context.l10n.settingsFoldersHint,
       rows: [
         if (folders != null)
           SettingsRow(
             key: SettingsPage.foldersKey,
-            title: 'Chat folders',
+            title: context.l10n.settingsChatFolders,
             onTap: () => unawaited(AppNavigator.push(context, folders())),
           ),
         if (contacts != null)
           SettingsRow(
             key: SettingsPage.contactsKey,
-            title: 'Contacts',
+            title: context.l10n.pageContacts,
             onTap: () => unawaited(AppNavigator.push(context, contacts())),
           ),
       ],
@@ -545,27 +552,26 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Widget _privacySection(StoredSetting<LastSeenPrivacy> setting) =>
       SettingsSection(
-        title: 'Privacy',
-        footer:
-            'Hidden, others see an approximate last seen (recently, within a '
-            'week, within a month) instead of the time and whether you are '
-            'online.',
+        title: context.l10n.settingsPrivacySection,
+        footer: context.l10n.settingsPrivacyHint,
         rows: [
           ValueListenableBuilder<LastSeenPrivacy>(
             valueListenable: setting.value,
             builder: (context, privacy, _) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SettingsRow(
-                  title: 'Last seen & online',
-                  detail: 'Who can see when you were last online',
+                SettingsRow(
+                  title: context.l10n.presenceLastSeenPrivacyTitle,
+                  detail: context.l10n.settingsLastSeenDetail,
                 ),
                 SettingsChoiceRow<LastSeenPrivacy>(
                   choices: LastSeenPrivacy.values,
                   selected: privacy,
                   labelOf: (choice) => switch (choice) {
-                    LastSeenPrivacy.everybody => 'Everybody',
-                    LastSeenPrivacy.nobody => 'Nobody',
+                    LastSeenPrivacy.everybody =>
+                      context.l10n.presenceLastSeenEverybody,
+                    LastSeenPrivacy.nobody =>
+                      context.l10n.presenceLastSeenNobody,
                   },
                   onSelected: (choice) => unawaited(setting.set(choice)),
                 ),
@@ -575,14 +581,30 @@ class _SettingsPageState extends State<SettingsPage> {
         ],
       );
 
+  Widget _languageSection(StoredSetting<AppLanguage> setting) =>
+      SettingsSection(
+        title: context.l10n.settingsLanguageSection,
+        rows: [
+          ValueListenableBuilder<AppLanguage>(
+            valueListenable: setting.value,
+            builder: (context, language, _) => SettingsChoiceRow<AppLanguage>(
+              choices: AppLanguage.values,
+              selected: language,
+              labelOf: (choice) => choice.label(context.l10n),
+              onSelected: (choice) => unawaited(setting.set(choice)),
+            ),
+          ),
+        ],
+      );
+
   Widget _demosSection() => SettingsSection(
-    title: 'Demos',
+    title: context.l10n.settingsDemosSection,
     rows: [
       SettingsRow(
         key: SettingsPage.notesKey,
         icon: Icons.checklist_rounded,
-        title: 'Notes',
-        detail: 'A field with bullet and numbered lists',
+        title: context.l10n.pageNotes,
+        detail: context.l10n.settingsNotesDetail,
         onTap: () => unawaited(
           AppNavigator.open(
             context,
@@ -594,14 +616,14 @@ class _SettingsPageState extends State<SettingsPage> {
   );
 
   Widget _dataSection() => SettingsSection(
-    title: 'Data and diagnostics',
+    title: context.l10n.settingsDataSection,
     rows: [
       if (widget.journal case final journal?)
         SettingsRow(
           key: SettingsPage.logsKey,
           icon: Icons.receipt_long_outlined,
-          title: 'Logs',
-          detail: "The app's diagnostics journal",
+          title: context.l10n.pageLogs,
+          detail: context.l10n.settingsLogsDetail,
           onTap: () => unawaited(
             AppNavigator.push(context, JournalPage.route(journal: journal)),
           ),
@@ -610,12 +632,8 @@ class _SettingsPageState extends State<SettingsPage> {
         SettingsRow(
           key: SettingsPage.clearMessageCacheKey,
           icon: Icons.cleaning_services_outlined,
-          title: 'Clear message cache',
-          detail: switch (_cacheClear) {
-            _CacheClear.idle => 'Every chat is read from the server again',
-            _CacheClear.clearing => 'Clearing…',
-            _CacheClear.cleared => 'Cleared',
-          },
+          title: context.l10n.settingsClearCache,
+          detail: context.l10n.settingsCacheState(_cacheClear.name),
           onTap: () => unawaited(_clearCache(clear)),
         ),
     ],
@@ -629,20 +647,20 @@ class _CornersPreview extends StatelessWidget {
 
   static final DateTime _at = DateTime.utc(2026, 1, 1, 9, 41);
 
-  static final UserChatMessage _incoming = UserChatMessage(
+  static UserChatMessage _incomingOf(AppLocalizations l10n) => UserChatMessage(
     id: -1,
     sender: 'Ada',
     createdAt: _at,
     updatedAt: _at,
-    content: 'How round should the bubbles be?',
+    content: l10n.settingsCornersQuestion,
   );
 
-  static final UserChatMessage _outgoing = UserChatMessage(
+  static UserChatMessage _outgoingOf(AppLocalizations l10n) => UserChatMessage(
     id: -2,
     sender: 'Hixie',
     createdAt: _at,
     updatedAt: _at,
-    content: 'Move the slider and see.',
+    content: l10n.settingsCornersAnswer,
   );
 
   final double radius;
@@ -669,10 +687,10 @@ class _CornersPreview extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      DemoMessageBubble(message: _incoming),
+                      DemoMessageBubble(message: _incomingOf(context.l10n)),
                       // The user's own message: no name above it.
                       DemoMessageBubble(
-                        message: _outgoing,
+                        message: _outgoingOf(context.l10n),
                         runLayout: const MessageRunLayout(
                           isFirstInSenderRun: false,
                           isLastInSenderRun: true,

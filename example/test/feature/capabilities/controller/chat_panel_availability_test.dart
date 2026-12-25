@@ -22,6 +22,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:panel_shell/panel_shell.dart';
 import 'package:panel_shell/testing.dart';
 
+import '../../../support/test_l10n.dart';
+
 final _start = DateTime(2026, 11, 27, 12);
 
 void main() {
@@ -34,12 +36,12 @@ void main() {
 
   const stickers = MediaPanelPages.stickersId;
   const gif = MediaPanelPages.gifId;
-  final stickerText = ChatDenialStrings.english.text(
+  final stickerText = ChatDenialStrings.of(TestL10n.en).text(
     CapabilityAction.sendSticker,
     CapabilityToggle.deniedReason,
     now: _start,
   );
-  final gifText = ChatDenialStrings.english.text(
+  final gifText = ChatDenialStrings.of(TestL10n.en).text(
     CapabilityAction.sendAnimation,
     CapabilityToggle.deniedReason,
     now: _start,
@@ -53,7 +55,7 @@ void main() {
       messageLength: AppConfig.defaultMessageLengthMax,
       chatId: 'chat-1',
       bulletins: BulletinSurfaces()..register(bulletins),
-      strings: ChatDenialStrings.english,
+      strings: () => ChatDenialStrings.of(TestL10n.en),
       now: () => _start,
     );
     switcher = CapabilitiesSwitcher(host, now: () => _start);

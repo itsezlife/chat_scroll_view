@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatSwipeAction;
+import 'package:chat_scroll_view_example/src/common/l10n/app_language.dart';
 import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
@@ -25,6 +26,7 @@ typedef LoadedStores = ({
   StoredSetting<bool> archiveHintShown,
   StoredSetting<bool> archiveHelpShown,
   StoredSetting<ChatSwipeAction?> swipeAction,
+  StoredSetting<AppLanguage> language,
   ChatCenterBandStore centerBands,
   ChatDraftStore drafts,
   ShippedPacksSeed packSeed,
@@ -81,6 +83,7 @@ abstract final class AppStores {
       setting(ChatListSettings.archiveHintShown),
       setting(ChatListSettings.archiveHelpShown),
       setting(ChatListSettings.swipeAction),
+      setting(AppLanguage.setting),
     ).wait;
     final (
       recents,
@@ -118,6 +121,7 @@ abstract final class AppStores {
       archiveHintShown,
       archiveHelpShown,
       swipeAction,
+      language,
     ) = await settings;
     return (
       recents: recents,
@@ -133,6 +137,7 @@ abstract final class AppStores {
       archiveHintShown: archiveHintShown,
       archiveHelpShown: archiveHelpShown,
       swipeAction: swipeAction,
+      language: language,
       centerBands: ChatCenterBandStore(storage),
       drafts: ChatDraftStore(storage),
       packSeed: packSeed,

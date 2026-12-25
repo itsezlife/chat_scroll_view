@@ -22,6 +22,8 @@ import 'package:mpx_library/testing.dart';
 
 import '../../../support/selection_header.dart';
 
+import '../../../support/test_l10n.dart';
+
 MediaItem _file(String id) => MediaItem(
   id: MediaItemId(id),
   kind: MediaItemKind.file,
@@ -72,6 +74,7 @@ void main() {
     addTearDown(saves.dispose);
     final actions = ChatSelectionActions(
       selection: selection,
+      l10n: () => TestL10n.en,
       saveEntryOf: saves.selectionEntryOf,
       onSave: (entry) => saves.saveSelection(selection.selectedIds, entry),
     );
@@ -121,6 +124,7 @@ void main() {
     var asked = 0;
     final actions = ChatSelectionActions(
       selection: selection,
+      l10n: () => TestL10n.en,
       saveEntryOf: (ids) {
         asked++;
         return ChatSaveEntries.android.selection;

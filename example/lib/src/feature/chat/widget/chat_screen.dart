@@ -14,6 +14,9 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_document
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/presence_source_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
@@ -25,6 +28,7 @@ import 'package:chat_scroll_view_example/src/common/widget/glass_header.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_protection.dart';
+import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_file_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_presence_feed.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_reading_position.dart';
@@ -41,6 +45,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/model/chat_back_policy
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_copy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_messages_copy_format.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/debug_tools.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/link_activation_labels.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/unread_boundary_sender_run_layout.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_dialogs.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
@@ -67,6 +72,7 @@ import 'package:chat_scroll_view_example/src/feature/initialization/model/depend
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_media_saves.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_save_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
+import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/widget/save_progress_dialog.dart';
 import 'package:chat_scroll_view_example/src/feature/media_viewer/data/chat_media_entries.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
@@ -168,7 +174,7 @@ class WidgetChatScreen extends StatefulWidget {
     this.softKeyboard = const PlatformSoftKeyboard(),
     this.presentationPolicy,
     this.kind = ChatKind.standard,
-    this.title = 'Chat',
+    this.title,
     this.chatId = 'chat',
     this.outlivesLaunch = true,
     this.rights,
@@ -209,8 +215,9 @@ class WidgetChatScreen extends StatefulWidget {
   /// context ([ChatKind.downloadContext]).
   final ChatKind kind;
 
-  /// The chat's name: where attached media go (the picker viewer's title).
-  final String title;
+  /// The chat's name: where attached media go (the picker viewer's title);
+  /// the app's word for a chat when null.
+  final String? title;
 
   /// The chat's id: every capabilities event of the chat carries it.
   final String chatId;
@@ -405,6 +412,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     chatId: widget.chatId,
     messageLength: widget.dependencies.config.messageLengthMax,
     bulletins: _surfaces,
+    strings: () => ChatDenialStrings.of(_l10n),
   );
 
   /// The chat's protection over [_selection]: the copy hook, the rows it
@@ -440,6 +448,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         await widget.dependencies.localContent?.leaseFile(key),
     download: widget.dependencies.localContent?.download,
     bulletins: _surfaces,
+    strings: () => ChatFileStrings.of(_l10n),
     share: ChatFileShares.shareSheet,
     closeKeyboard: () => FocusManager.instance.primaryFocus?.unfocus(),
   );
@@ -449,9 +458,10 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   late final ChatSaveFeedback _saveFeedback = ChatSaveFeedback(
     chatId: widget.chatId,
     bulletins: _surfaces,
+    strings: () => ChatSaveStrings.of(_l10n),
     present: (progress) =>
         mounted ? SaveProgressDialog.show(context, progress) : () {},
-    openDownloads: () => _showNotice('Would open Downloads'),
+    openDownloads: () => _showNotBuilt(NotBuilt.downloads),
   );
 
   /// The debug tools of this chat; null in a build without them.
@@ -480,10 +490,11 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   late final ChatAttach _attach = ChatAttach(
     dependencies: widget.dependencies,
     composer: _input.composer,
+    l10n: () => _l10n,
     bulletins: _surfaces,
     send: _sendInChat,
     sendPlanned: _sendPlanned,
-    chatTitle: widget.title,
+    chatTitle: _title,
     capabilities: _rights.attach,
     yieldKeyboard: _input.yieldKeyboardToPanel,
     returnKeyboard: _input.handOffToKeyboard,
@@ -492,6 +503,14 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     ownKeyboard: (owned) => _input.surfaceOwnsKeyboard = owned,
     picker: widget.attachPicker,
   );
+
+  /// The app's texts in the language on now. A field: feedback asks for its
+  /// words after a wait, when the screen's context may be gone.
+  AppLocalizations get _l10n => _l10nOrNull!;
+  AppLocalizations? _l10nOrNull;
+
+  // What the header calls the chat.
+  String get _title => widget.title ?? _l10n.chatFallbackTitle;
 
   /// The app's live surfaces (`AppChrome`'s), or the screen's own where it
   /// is mounted without the app's chrome: feedback raised without a context
@@ -549,6 +568,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           _dataSource?.getMessage(id)?.isProtected ?? false,
     );
     _selectionActions = ChatSelectionActions(
+      l10n: () => _l10n,
       selection: _selection,
       onSelectText: _selectTextFromBar,
       onCopy: _copySelected,
@@ -571,7 +591,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       _refreshEmojiPolicy,
     );
     _stickerInteractions = StickerInteractionStub(
-      onBroadcast: (broadcast) => _showNotice('Would broadcast $broadcast'),
+      onBroadcast: (_) => _showNotBuilt(NotBuilt.emojiEffect),
       // A real host counts the effects the animated-emoji set holds for the
       // emoji; the demo gives every emoji of the pack the same number.
       animationCount: (emoji) =>
@@ -614,6 +634,11 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final l10n = context.l10n;
+    if (!identical(l10n, _l10nOrNull)) {
+      _l10nOrNull = l10n;
+      if (_selection.isSelectionMode) _selectionActions.reword();
+    }
     final fresh = _inputSet == null;
     final input = _inputSet ??= ChatInputSet(
       dependencies: widget.dependencies,
@@ -656,6 +681,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     // a new root reaches the rows already in the chat.
     final documentStyle = const DocumentRowStyle().withText(
       DefaultTextStyle.of(context).style,
+      l10n: _l10n,
     );
     if (_documentStyle case final notifier?) {
       notifier.value = documentStyle;
@@ -850,11 +876,11 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       // The host decides what a mention means: a resolved one opens the user it
       // names; a username was only typed, so it is looked up by name first.
       case ChatResolvedMentionActivated(:final id, :final name):
-        _showNotice('User Profile: $name (id $id)');
+        _showNotice(_l10n.noticeUserProfileOf(name, id));
       case ChatUsernameMentionActivated(:final name):
-        _showNotice('Resolving username: $name');
+        _showNotice(_l10n.noticeResolvingUsername(name));
       case ChatHashtagActivated(:final tag):
-        _showNotice('Search: #$tag');
+        _showNotice(_l10n.noticeSearchHashtag(tag));
       // A custom emoji in the text opens its pack's emoji sheet. A long press
       // is the message's.
       // The tapped emoji shows above the sheet.
@@ -901,7 +927,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       systemConfirms: _systemConfirmsCopy,
     );
     if (!feedback.showsToast(kind)) return;
-    _bulletins.show(ChatBulletins.copied(kind, ChatBulletinStrings.demo));
+    _bulletins.show(ChatBulletins.copied(kind, ChatBulletinStrings.of(_l10n)));
   }
 
   // An edit of the user's lists asked from the panel: its bulletin, if one
@@ -933,6 +959,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           applied,
           limits: widget.dependencies.library.limits,
           bulletins: _bulletins,
+          strings: ChatBulletinStrings.of(_l10n),
         )
         case final bulletin?) {
       _bulletins.show(bulletin);
@@ -941,14 +968,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
 
   void _onLinkTap(int messageId, String title, String url) {
     if (!mounted) return;
-    final label = switch (LinkActivation.fromUrl(url)) {
-      WebLinkActivation(:final uri) => 'Opening: $uri',
-      MentionLinkActivation(:final id) => 'Mention: $id',
-      UsernameLinkActivation(:final name) => 'Username: $name',
-      HashtagLinkActivation(:final tag) => 'Hashtag: $tag',
-      OtherLinkActivation(:final url) => 'Link: $url',
-    };
-    _showNotice(label);
+    _showNotice(LinkActivation.fromUrl(url).notice(_l10n));
   }
 
   void _onLinkLongPress(int messageId, String title, String url) {
@@ -1096,7 +1116,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
             return ChatViewerChrome.actionsFor(
               entry.item,
               allowed: _itemActionsOf(entry.messageId, entry.item),
-              saveLabel: viewerSaves.entryOf(entry.item)?.label,
+              saveLabel: viewerSaves.entryOf(entry.item)?.label.text(_l10n),
               canForward: !_forwardDeniedOf(entry.messageId),
               canDelete: true,
               canShowInChat: true,
@@ -1135,16 +1155,16 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       case ChatViewerAction.share:
         _onMediaAction(saves.messageId, item, MediaItemAction.share);
       case ChatViewerAction.forward:
-        _showNotice('Would forward the message');
+        _showNotBuilt(NotBuilt.forward);
       case ChatViewerAction.delete:
-        _showNotice('Would delete the message');
+        _showNotBuilt(NotBuilt.delete);
       case ChatViewerAction.showInChat:
         _showMessage(saves.messageId);
       case ChatViewerAction.reply:
         // The chat at the message, as Show in chat; the reply itself is a
         // stub, as the message menu's is.
         _showMessage(saves.messageId);
-        _showNotice('Would reply to the message');
+        _showNotBuilt(NotBuilt.reply);
     }
   }
 
@@ -1186,7 +1206,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       case LinkPreviewZone.body:
         _onLinkTap(messageId, page.title ?? '', page.url.toString());
       case LinkPreviewZone.button:
-        _showNotice('Would open the page in place: ${page.url.host}');
+        _showNotBuilt(NotBuilt.pageInPlace);
     }
   }
 
@@ -1199,18 +1219,20 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         unawaited(
           widget.dependencies.clipboard.write(model.RichText.plain(name)),
         );
-        _showNotice('File name copied');
+        _showNotice(_l10n.noticeFileNameCopied);
       case (MediaItemAction.share, _) when !item.kind.isPicture:
         unawaited(_files.share(messageId, item));
       case (MediaItemAction.showInFolder, _):
         unawaited(_files.reveal(messageId, item));
+      case (MediaItemAction.copyImage, _):
+        _showNotBuilt(NotBuilt.copyImage);
       case _:
-        _showNotice('Would ${action.name} the item');
+        _showNotBuilt(NotBuilt.share);
     }
   }
 
   void _onAvatarTap(String sender) {
-    _showNotice('User Profile: $sender');
+    _showNotice(_l10n.noticeUserProfile(sender));
   }
 
   @override
@@ -1334,8 +1356,9 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         delivery: widget.kind.delivery,
         // A refused edit: the message went back to its text; the notice
         // shows on whatever surface is on top, as a denial does.
-        onEditRejected: () =>
-            _surfaces.show(ChatBulletins.editFailed(ChatBulletinStrings.demo)),
+        onEditRejected: () => _surfaces.show(
+          ChatBulletins.editFailed(ChatBulletinStrings.of(_l10n)),
+        ),
       );
       if (!mounted) return;
       // An edit ends when its message is deleted.
@@ -1407,7 +1430,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           onViewPack: (pack) => unawaited(_openPack(pack)),
           onLibraryEdit: (edit) =>
               _onLibraryEdited(widget.dependencies.libraryShown.apply(edit)),
-          onNotice: _showNotice,
+          onNotBuilt: _showNotBuilt,
           onMessageLogs: _hasDebugTools ? _openMessageLogs : null,
           onMediaAction: _onMediaAction,
           onMediaSave: (messageId, items, entry) => _saves.save(
@@ -1423,7 +1446,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           onCancelSending: (messageId, item) =>
               _outboxChat?.cancelItemAt(messageId, item.id),
           onCancelEditing: (messageId) => _outboxChat?.cancelEditAt(messageId),
-          onForwardItem: (_, _) => _showNotice('forward 1 item'),
+          onForwardItem: (_, _) => _showNotBuilt(NotBuilt.forward),
           onDeleteItem: _deleteMediaItem,
           onDenied: (actionId, messageId) =>
               _protection.reportDenied(switch (actionId) {
@@ -1905,12 +1928,12 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   }
 
   // A send's start and end, spoken by assistive technology.
-  void _announceOutgoing(String announcement) {
+  void _announceOutgoing(DemoDelivery delivery) {
     if (!mounted) return;
     unawaited(
       SemanticsService.sendAnnouncement(
         View.of(context),
-        announcement,
+        delivery.label(_l10n),
         Directionality.of(context),
       ),
     );
@@ -2132,7 +2155,13 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         ChatPackSheets.takesAway(requests)) {
       final hold = _input.presentation.holdAutoHide();
       unawaited(
-        ChatConfirmBox.open(context, ChatPackSheets.confirmBoxOf(requests))
+        ChatConfirmBox.open(
+              context,
+              ChatPackSheets.confirmBoxOf(
+                requests,
+                strings: ChatConfirmStrings.of(_l10n),
+              ),
+            )
             .then((confirmed) {
               if (confirmed && mounted) apply();
             })
@@ -2150,17 +2179,14 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     if (!mounted) return false;
     final send = await showPastedMediaSheet(context, media);
     if (send) {
-      _showNotice(
-        media.length == 1
-            ? 'Would send 1 item'
-            : 'Would send ${media.length} items',
-      );
+      _showNotBuilt(NotBuilt.pastedMedia);
     }
     return send;
   }
 
-  // A demo label: what the screen would do, where the demo does nothing.
-  //
+  // Something the screen has a place for but does not do yet.
+  void _showNotBuilt(NotBuilt feature) => _showNotice(feature.text(_l10n));
+
   // Raised from callbacks of whatever surface is up (the viewer's actions,
   // a menu's), with no context of theirs: on the topmost live surface.
   void _showNotice(String text) {
@@ -2581,7 +2607,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
                   anchorSpace: _presentationSpace,
                   bulletins: _bulletins,
                   onAttachPressed: () => unawaited(_attach.open(context)),
-                  onVoicePressed: () => _showNotice('Voice is not in the demo'),
+                  onVoicePressed: () => _showNotBuilt(NotBuilt.voice),
                   searching: search.select(
                     (s) => s.maybeMap(closed: (_) => false, orElse: () => true),
                   ),
@@ -2619,14 +2645,14 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
               ),
               builder: (context, searchOpen, _) => previewing
                   ? ChatHeader.preview(
-                      title: widget.title,
+                      title: _title,
                       subtitle: _headerSubtitle,
                       subtitleBuilder: _presenceSubtitle(),
                       status: widget.dependencies.connection.status,
                       chat: widget.chatId,
                     )
                   : ChatHeader(
-                      title: widget.title,
+                      title: _title,
                       subtitle: _headerSubtitle,
                       subtitleBuilder: _presenceSubtitle(),
                       status: widget.dependencies.connection.status,
@@ -2713,10 +2739,12 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// What the header says under the chat's name while online: the demo has
   /// no presence or member counts of its own, so a line of its [ChatKind].
   String? get _headerSubtitle => switch (widget.kind) {
-    ChatKind.privateChat => 'last seen recently',
+    ChatKind.privateChat => _l10n.presenceLastSeenRecently,
     ChatKind.savedMessages => null,
-    ChatKind.group => '${DemoPresence.membersOf(widget.chatId)} members',
-    ChatKind.channel => '${widget.chatId.length * 113 + 9} subscribers',
+    ChatKind.group => _l10n.presenceMembers(
+      DemoPresence.membersOf(widget.chatId),
+    ),
+    ChatKind.channel => _l10n.chatSubscribers(widget.chatId.length * 113 + 9),
   };
 
   /// The header's subtitle over the account's presence: a send action, the
@@ -2756,13 +2784,13 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         ChromeMenuEntry.action(
           id: 'debug',
           icon: const Icon(Icons.bug_report_outlined),
-          label: 'Debug tools',
+          label: _l10n.pageDebugTools,
           onSelected: () => unawaited(debug.show(context)),
         ),
       ChromeMenuEntry.action(
         id: 'settings',
         icon: const ChromeIcon(ChromeIconId.settings),
-        label: 'Settings',
+        label: _l10n.pageSettings,
         onSelected: () => unawaited(
           AppNavigator.push(
             context,

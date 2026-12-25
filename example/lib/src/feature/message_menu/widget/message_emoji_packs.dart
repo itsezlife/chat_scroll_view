@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart';
@@ -81,9 +82,6 @@ class MessageContainsEmojiButton extends StatefulWidget {
   /// The surface of the entry's card, or null for the package card.
   final ChatMessageMenuSurfaceBuilder? surfaceBuilder;
 
-  /// The words before the name or count.
-  static const String lead = 'This message contains emoji from ';
-
   @override
   State<MessageContainsEmojiButton> createState() =>
       _MessageContainsEmojiButtonState();
@@ -133,39 +131,38 @@ class _MessageContainsEmojiButtonState
       fontWeight: FontWeight.w600,
       color: pointer ? tokens.text : colors.primary,
     );
-    final InlineSpan named = switch (_lone) {
+    final l10n = context.l10n;
+    final named = switch (_lone) {
       final id? => switch (widget.source.peek(id)) {
         PackLookup$Found(:final pack) => TextSpan(
-          children: [
-            TextSpan(text: pack.title, style: accent),
-            const TextSpan(text: ' pack.'),
-          ],
+          text: pack.title,
+          style: accent,
         ),
         // A loading bar where the title will be.
-        _ => TextSpan(
-          children: [
-            WidgetSpan(
-              alignment: PlaceholderAlignment.middle,
-              child: Container(
-                width: 64,
-                height: 12,
-                decoration: BoxDecoration(
-                  color: colors.onSurface.withValues(alpha: 0.12),
-                  borderRadius: const BorderRadius.all(Radius.circular(4)),
-                ),
-              ),
+        _ => WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: Container(
+            width: 64,
+            height: 12,
+            decoration: BoxDecoration(
+              color: colors.onSurface.withValues(alpha: 0.12),
+              borderRadius: const BorderRadius.all(Radius.circular(4)),
             ),
-            const TextSpan(text: ' pack.'),
-          ],
+          ),
         ),
       },
       null => TextSpan(
-        children: [
-          TextSpan(text: '${widget.packs.length} Packs', style: accent),
-          const TextSpan(text: '.'),
-        ],
+        text: l10n.emojiPacksCount(widget.packs.length),
+        style: accent,
       ),
     };
+    // The sentence around the name: a mark stands for it, as each language
+    // puts it elsewhere.
+    const mark = '\uFFFC';
+    final sentence = switch (_lone) {
+      _? => l10n.emojiFromPack(mark),
+      null => l10n.emojiFromPacks(mark),
+    }.split(mark);
     final text = Padding(
       padding: pointer
           ? MessageContainsEmojiButton.pointerInset
@@ -174,8 +171,9 @@ class _MessageContainsEmojiButtonState
         TextSpan(
           style: style,
           children: [
-            const TextSpan(text: MessageContainsEmojiButton.lead),
+            TextSpan(text: sentence.first),
             named,
+            TextSpan(text: sentence.last),
           ],
         ),
       ),

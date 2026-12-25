@@ -21,8 +21,10 @@ import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/test_l10n.dart';
+
 final _now = DateTime(2026, 11, 27, 12);
-const _strings = ChatDenialStrings.english;
+final _strings = ChatDenialStrings.of(TestL10n.en);
 
 void main() {
   group('each demo chat kind yields its capabilities', () {
@@ -145,7 +147,7 @@ void main() {
         messageLength: AppConfig.defaultMessageLengthMax,
         chatId: 'chat-7',
         bulletins: BulletinSurfaces()..register(bulletins),
-        strings: _strings,
+        strings: () => _strings,
         hintBulletins: hint,
         now: () => now,
       );
