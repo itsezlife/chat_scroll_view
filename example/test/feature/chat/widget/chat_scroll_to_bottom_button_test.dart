@@ -6,6 +6,7 @@ import 'package:chat_scroll_view/src/chat_scroll/chat_selection_controller.dart'
 import 'package:chat_scroll_view/src/chat_scroll/chat_sender_run_layout.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_scroll_view.dart';
 import 'package:chat_scroll_view/src/chat_widgets/render_chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/widget/measure_size.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/date_separator.dart';
@@ -157,6 +158,8 @@ Widget _scaffoldWithTallPill({
 }) {
   final lastSeen = lastSeenNewestId ?? ValueNotifier<int?>(lastRead);
   return MaterialApp(
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
     builder: _withChrome,
     home: Scaffold(
       body: Center(
@@ -326,6 +329,8 @@ class _DemoPillScaffoldState extends State<_DemoPillScaffold> {
     }
 
     return MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       builder: _withChrome,
       home: Scaffold(
         body: SizedBox(
@@ -479,6 +484,8 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           builder: _withChrome,
           home: Scaffold(
             body: Center(
@@ -608,6 +615,8 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             builder: _withChrome,
             home: Scaffold(
               body: Center(
@@ -671,6 +680,8 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             builder: _withChrome,
             home: Scaffold(
               body: Center(
@@ -1258,6 +1269,8 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             builder: _withChrome,
             home: Scaffold(
               body: Center(
@@ -1326,6 +1339,8 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             builder: _withChrome,
             home: Scaffold(
               body: Center(
@@ -1389,6 +1404,8 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           builder: _withChrome,
           home: Scaffold(
             body: Center(

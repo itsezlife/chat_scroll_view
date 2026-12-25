@@ -1,6 +1,8 @@
 import 'package:bulletins/bulletins.dart' show BulletinSurfaces;
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/chrome_strings_l10n.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_surface_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/demo_media_loading_style.dart';
@@ -46,6 +48,21 @@ class _AppChromeState extends State<AppChrome> {
   // without a context shows.
   final BulletinSurfaces _surfaces = BulletinSurfaces();
 
+  // The packages' texts, built once per language: they are read by every
+  // chrome widget, and a new table rebuilds them all.
+  late ChromeStrings _strings;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final l10n = context.l10n;
+    if (identical(l10n, _l10n)) return;
+    _l10n = l10n;
+    _strings = ChromeStringsL10n.of(l10n);
+  }
+
+  AppLocalizations? _l10n;
+
   @override
   Widget build(BuildContext context) => ChromeThemeScope(
     palette: const ChromePalette.dark(),
@@ -62,7 +79,7 @@ class _AppChromeState extends State<AppChrome> {
     // desktop (the web included); the dark card preset elsewhere.
     bulletin: AppPlatformPolicy.current().bulletinTokens,
     child: ChromeStringsScope(
-      strings: demoChromeStrings,
+      strings: _strings,
       child: ChromeMotionScope(
         speed: MediaQuery.disableAnimationsOf(context)
             ? ChromeMotionSpeed.instant

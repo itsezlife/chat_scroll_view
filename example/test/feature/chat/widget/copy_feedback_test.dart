@@ -14,6 +14,7 @@ library;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/showcase_bodies.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/util/chat_copy_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
@@ -32,6 +33,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/fake_soft_keyboard.dart';
 import '../../../support/test_dependencies.dart';
+import '../../../support/test_l10n.dart';
 
 class _TwoMessages extends ChatDataSource {
   _TwoMessages() {
@@ -91,6 +93,7 @@ void main() {
         ..physicalSize = const Size(900, 12000)
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
+      TestL10n.speakRussian(tester);
       dependencies = (await tester.runAsync(createTestDependencies))!;
       addTearDown(dependencies.dispose);
       source = GeneratedChatDataSource(
@@ -394,6 +397,8 @@ void main() {
         ChromeThemeScope(
           palette: const ChromePalette.dark(),
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
               body: Builder(
                 builder: (context) => TextButton(

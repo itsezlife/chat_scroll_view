@@ -1,3 +1,4 @@
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:flutter/material.dart';
 
 /// Unread-messages bar for the demo chat, built by
@@ -113,7 +114,7 @@ class UnreadSeparator extends StatelessWidget {
               ),
               child: Center(
                 child: Text(
-                  'Непрочитанные сообщения',
+                  context.l10n.unreadMessages,
                   maxLines: 1,
                   softWrap: false,
                   overflow: TextOverflow.ellipsis,

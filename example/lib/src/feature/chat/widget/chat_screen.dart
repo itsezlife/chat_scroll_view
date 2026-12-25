@@ -15,6 +15,8 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_me
 import 'package:chat_scroll_view_example/src/backend/fake/presence_source_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/util/chat_copy_feedback.dart';
@@ -25,6 +27,7 @@ import 'package:chat_scroll_view_example/src/common/widget/glass_header.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_protection.dart';
+import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_file_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_presence_feed.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_reading_position.dart';
@@ -76,6 +79,7 @@ import 'package:chat_scroll_view_example/src/feature/lab/widget/save_debug_panel
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_media_saves.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_save_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
+import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/widget/save_progress_dialog.dart';
 import 'package:chat_scroll_view_example/src/feature/media_viewer/data/chat_media_entries.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
@@ -413,6 +417,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     widget.rights ?? DemoChatRights.forKind(widget.kind),
     chatId: widget.chatId,
     bulletins: _surfaces,
+    strings: () => ChatDenialStrings.of(_l10n),
   );
 
   /// The chat's protection over [_selection]: the copy hook, the rows it
@@ -448,6 +453,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         await widget.dependencies.localContent?.leaseFile(key),
     download: widget.dependencies.localContent?.download,
     bulletins: _surfaces,
+    strings: () => ChatFileStrings.of(_l10n),
     share: ChatFileShares.shareSheet,
     closeKeyboard: () => FocusManager.instance.primaryFocus?.unfocus(),
   );
@@ -457,6 +463,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   late final ChatSaveFeedback _saveFeedback = ChatSaveFeedback(
     chatId: widget.chatId,
     bulletins: _surfaces,
+    strings: () => ChatSaveStrings.of(_l10n),
     present: (progress) =>
         mounted ? SaveProgressDialog.show(context, progress) : () {},
     openDownloads: () => _showNotice('Would open Downloads'),
@@ -478,6 +485,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   late final ChatAttach _attach = ChatAttach(
     dependencies: widget.dependencies,
     composer: _input.composer,
+    l10n: () => _l10n,
     bulletins: _surfaces,
     send: _sendInChat,
     sendPlanned: _sendPlanned,
@@ -490,6 +498,11 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     ownKeyboard: (owned) => _input.surfaceOwnsKeyboard = owned,
     picker: widget.attachPicker,
   );
+
+  /// The app's texts in the language on now. A field: feedback asks for its
+  /// words after a wait, when the screen's context may be gone.
+  AppLocalizations get _l10n => _l10nOrNull!;
+  AppLocalizations? _l10nOrNull;
 
   /// The app's live surfaces (`AppChrome`'s), or the screen's own where it
   /// is mounted without the app's chrome: feedback raised without a context
@@ -547,6 +560,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           _dataSource?.getMessage(id)?.isProtected ?? false,
     );
     _selectionActions = ChatSelectionActions(
+      l10n: () => _l10n,
       selection: _selection,
       onSelectText: _selectTextFromBar,
       onCopy: _copySelected,
@@ -612,6 +626,11 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final l10n = context.l10n;
+    if (!identical(l10n, _l10nOrNull)) {
+      _l10nOrNull = l10n;
+      if (_selection.isSelectionMode) _selectionActions.reword();
+    }
     final fresh = _inputSet == null;
     final input = _inputSet ??= ChatInputSet(
       dependencies: widget.dependencies,
@@ -897,7 +916,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       systemConfirms: _systemConfirmsCopy,
     );
     if (!feedback.showsToast(kind)) return;
-    _bulletins.show(ChatBulletins.copied(kind, ChatBulletinStrings.demo));
+    _bulletins.show(ChatBulletins.copied(kind, ChatBulletinStrings.of(_l10n)));
   }
 
   // An edit of the user's lists asked from the panel: its bulletin, if one
@@ -929,6 +948,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           applied,
           limits: widget.dependencies.library.limits,
           bulletins: _bulletins,
+          strings: ChatBulletinStrings.of(_l10n),
         )
         case final bulletin?) {
       _bulletins.show(bulletin);
@@ -1092,7 +1112,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
             return ChatViewerChrome.actionsFor(
               entry.item,
               allowed: _itemActionsOf(entry.messageId, entry.item),
-              saveLabel: viewerSaves.entryOf(entry.item)?.label,
+              saveLabel: viewerSaves.entryOf(entry.item)?.label.text(_l10n),
               canForward: !_forwardDeniedOf(entry.messageId),
               canDelete: true,
               canShowInChat: true,
@@ -1330,8 +1350,9 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         delivery: widget.kind.delivery,
         // A refused edit: the message went back to its text; the notice
         // shows on whatever surface is on top, as a denial does.
-        onEditRejected: () =>
-            _surfaces.show(ChatBulletins.editFailed(ChatBulletinStrings.demo)),
+        onEditRejected: () => _surfaces.show(
+          ChatBulletins.editFailed(ChatBulletinStrings.of(_l10n)),
+        ),
       );
       if (!mounted) return;
       // An edit ends when its message is deleted.
@@ -1913,12 +1934,12 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   }
 
   // A send's start and end, spoken by assistive technology.
-  void _announceOutgoing(String announcement) {
+  void _announceOutgoing(DemoDelivery delivery) {
     if (!mounted) return;
     unawaited(
       SemanticsService.sendAnnouncement(
         View.of(context),
-        announcement,
+        delivery.label(_l10n),
         Directionality.of(context),
       ),
     );
@@ -2140,7 +2161,13 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         ChatPackSheets.takesAway(requests)) {
       final hold = _input.presentation.holdAutoHide();
       unawaited(
-        ChatConfirmBox.open(context, ChatPackSheets.confirmBoxOf(requests))
+        ChatConfirmBox.open(
+              context,
+              ChatPackSheets.confirmBoxOf(
+                requests,
+                strings: ChatConfirmStrings.of(_l10n),
+              ),
+            )
             .then((confirmed) {
               if (confirmed && mounted) apply();
             })

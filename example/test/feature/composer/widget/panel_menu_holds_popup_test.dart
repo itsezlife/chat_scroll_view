@@ -20,6 +20,7 @@ import 'package:panel_presentation/panel_presentation.dart';
 
 import '../../../support/input_harness.dart';
 import '../../../support/test_dependencies.dart';
+import '../../../support/test_l10n.dart';
 
 const _thumbsUp = '\u{1F44D}';
 
@@ -76,6 +77,7 @@ void main() {
 
     testWidgets('a right click on a recent opens the menu, and the popup '
         'stays up while the pointer is on it', (tester) async {
+      TestL10n.speakRussian(tester);
       final (rig, pointer) = await openPopup(tester);
       await pointer.moveTo(firstCell(tester));
       await tester.pump();

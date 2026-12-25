@@ -1,5 +1,5 @@
 import 'package:chat_outbox/chat_outbox.dart' show DeliveryMark;
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
@@ -35,10 +35,10 @@ enum DemoDelivery {
 
   /// The spoken status: "sending", "sent" (read is still sent) or "not
   /// sent".
-  String get label => switch (this) {
-    sending => DemoOutgoingStrings.sending,
-    sent || read => DemoOutgoingStrings.sent,
-    notSent => DemoOutgoingStrings.notSent,
+  String label(AppLocalizations l10n) => switch (this) {
+    sending => l10n.deliverySending,
+    sent || read => l10n.deliverySent,
+    notSent => l10n.deliveryNotSent,
   };
 }
 

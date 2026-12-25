@@ -10,6 +10,8 @@ import 'package:bulletins/bulletins.dart';
 import 'package:bulletins/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatPreImeBackBinding, ChatPreImeBackClaim;
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
@@ -26,6 +28,7 @@ import 'package:panel_pages/panel_pages.dart';
 import 'package:panel_shell/panel_shell.dart' show PanelArrangement;
 
 import '../../../support/test_dependencies.dart';
+import '../../../support/test_l10n.dart';
 
 Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 10; i++) {
@@ -177,6 +180,7 @@ void main() {
           added,
           limits: library.limits,
           bulletins: bulletins,
+          strings: ChatBulletinStrings.of(TestL10n.en),
           platform: const AppPlatformPolicy.desktop(),
         ),
         isNull,
@@ -193,6 +197,7 @@ void main() {
           added,
           limits: library.limits,
           bulletins: bulletins,
+          strings: ChatBulletinStrings.of(TestL10n.en),
           platform: const AppPlatformPolicy.web(),
         ),
         isNull,
@@ -209,6 +214,7 @@ void main() {
           replaced,
           limits: library.limits,
           bulletins: bulletins,
+          strings: ChatBulletinStrings.of(TestL10n.en),
           platform: const AppPlatformPolicy.web(),
         ),
         isNotNull,
@@ -218,6 +224,7 @@ void main() {
           replaced,
           limits: library.limits,
           bulletins: bulletins,
+          strings: ChatBulletinStrings.of(TestL10n.en),
           platform: const AppPlatformPolicy.desktop(),
         ),
         isNull,
@@ -257,6 +264,7 @@ void main() {
     late BulletinController bulletins;
 
     Future<void> pump(WidgetTester tester) async {
+      TestL10n.speakRussian(tester);
       dependencies = (await tester.runAsync(createTestDependencies))!;
       addTearDown(dependencies.dispose);
       bulletins = BulletinController(policy: const BulletinPolicy.android());
@@ -267,6 +275,8 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) =>
               AppChrome(dependencies: dependencies, child: child!),
           home: Scaffold(

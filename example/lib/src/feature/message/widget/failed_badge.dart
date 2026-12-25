@@ -1,5 +1,5 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
@@ -531,9 +531,9 @@ class _DemoErrorBadgeState extends State<DemoErrorBadge>
     final red = style.color(Theme.of(context).brightness);
     return Semantics(
       container: true,
-      hint: DemoOutgoingStrings.retryHint,
+      hint: context.l10n.deliveryRetryHint,
       customSemanticsActions: {
-        const CustomSemanticsAction(label: DemoOutgoingStrings.retry):
+        CustomSemanticsAction(label: context.l10n.deliveryRetry):
             widget.onRetry,
       },
       child: Listener(

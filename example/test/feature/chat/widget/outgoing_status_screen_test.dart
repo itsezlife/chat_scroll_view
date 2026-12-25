@@ -9,7 +9,6 @@ import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
@@ -31,6 +30,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/fake_soft_keyboard.dart';
 import '../../../support/test_dependencies.dart';
+
+import '../../../support/test_l10n.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -132,7 +133,7 @@ void main() {
     expect(deliveryOf(tester, 'on its way'), DemoDelivery.sending);
     expect(
       tester.getSemantics(metaOf('on its way')).label,
-      contains(DemoOutgoingStrings.sending),
+      contains(TestL10n.en.deliverySending),
     );
 
     await settle(tester);
@@ -145,7 +146,7 @@ void main() {
     expect(deliveryOf(tester, 'on its way'), DemoDelivery.sent);
     expect(
       tester.getSemantics(metaOf('on its way')).label,
-      contains(DemoOutgoingStrings.sent),
+      contains(TestL10n.en.deliverySent),
     );
 
     dependencies.outbox.server.markRead(chat, history);
@@ -208,11 +209,11 @@ void main() {
     expect(deliveryOf(tester, 'not this time'), DemoDelivery.notSent);
     expect(
       tester.getSemantics(metaOf('not this time')).label,
-      contains(DemoOutgoingStrings.notSent),
+      contains(TestL10n.en.deliveryNotSent),
     );
     final badge = tester.getSemantics(badgeOf('not this time'));
-    expect(badge.hint, DemoOutgoingStrings.retryHint);
-    const retry = CustomSemanticsAction(label: DemoOutgoingStrings.retry);
+    expect(badge.hint, TestL10n.en.deliveryRetryHint);
+    final retry = CustomSemanticsAction(label: TestL10n.en.deliveryRetry);
     expect(
       badge.getSemanticsData().customSemanticsActionIds,
       contains(CustomSemanticsAction.getIdentifier(retry)),
@@ -369,7 +370,7 @@ void main() {
         for (final announcement in tester.takeAnnouncements())
           announcement.message,
       ],
-      [DemoOutgoingStrings.sending, DemoOutgoingStrings.sent],
+      [TestL10n.en.deliverySending, TestL10n.en.deliverySent],
     );
   });
 }

@@ -4,6 +4,7 @@ import 'package:bulletins/bulletins.dart' show BulletinSurfaces;
 import 'package:chat_capabilities/chat_capabilities.dart'
     show ProtectionFlags, WriteAccess;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/util/chat_copy_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_copy.dart';
@@ -773,6 +774,7 @@ final class MessageMenu {
     final answer = menuPolicy.answer(query);
     if (!answer.opens) return;
 
+    final l10n = context.l10n;
     final selectPolicy = selectionPolicy;
     final selectedSnapshot = _selectedOf(request);
     final idle = request.membership == ChatMessageMenuMembership.idle;
@@ -797,6 +799,7 @@ final class MessageMenu {
       final actionsOf? => MessageMenuMediaRows.rowsForTargets(
         mediaTargets,
         (item) => actionsOf(request.messageId, item),
+        l10n: l10n,
         saveEntry: saveEntry,
       ),
       null => const <ChatMessageMenuItem>[],

@@ -10,6 +10,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:bulletins/bulletins.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_save_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_strings.dart';
@@ -23,6 +24,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_library/testing.dart';
 
+import '../../../support/test_l10n.dart';
+
 SaveItem _bytes(SaveItemKind kind) => SaveItem.bytes(
   Uint8List(4),
   name: 'item',
@@ -31,7 +34,7 @@ SaveItem _bytes(SaveItemKind kind) => SaveItem.bytes(
 );
 
 void main() {
-  const strings = ChatSaveStrings.english;
+  final strings = ChatSaveStrings.of(TestL10n.en);
   const gallery = SaveDestination.gallery();
   const downloads = SaveDestination.downloads(subfolder: 'Demo');
 
@@ -57,7 +60,7 @@ void main() {
     final feedback = ChatSaveFeedback(
       chatId: 'chat-1',
       bulletins: BulletinSurfaces()..register(bulletins),
-      strings: strings,
+      strings: () => strings,
       present:
           present ??
           (progress) {
@@ -291,8 +294,8 @@ void main() {
       expect(downloadsOpened, 1);
     });
 
-    testWidgets('the demo language counts in Russian', (tester) async {
-      const russian = ChatSaveStrings.russian;
+    testWidgets('counts in Russian', (tester) async {
+      final russian = ChatSaveStrings.of(TestL10n.ru);
       expect(russian.savedToGallery(MediaItemKind.photo, 1), isNotEmpty);
       expect(
         russian.savedToDownloads(MediaItemKind.file, 2),
@@ -421,6 +424,8 @@ void main() {
         ChromeThemeScope(
           palette: const ChromePalette.dark(),
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             navigatorKey: navigator,
             home: const Scaffold(body: Text('chat')),
           ),
@@ -428,11 +433,8 @@ void main() {
       );
       return feedbackOf(
         tester,
-        present: (progress) => SaveProgressDialog.show(
-          navigator.currentContext!,
-          progress,
-          strings: strings,
-        ),
+        present: (progress) =>
+            SaveProgressDialog.show(navigator.currentContext!, progress),
       );
     }
 

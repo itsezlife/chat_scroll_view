@@ -4,6 +4,7 @@ import 'package:attach_sheet/attach_sheet.dart' show AttachMediaPreparation;
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_setup.dart';
@@ -61,6 +62,7 @@ abstract final class OutboxSetup {
     required ValueListenable<NetworkClass> network,
     required OutboxTransfers? transfers,
     required String? directory,
+    required AppLocalizations Function() l10n,
   }) async {
     final networkCut = teardowns.own(DemoNetworkCut(), (cut) => cut.dispose());
     final uploadTransport = DemoUploadTransport();
@@ -107,6 +109,7 @@ abstract final class OutboxSetup {
           store: bytes,
           preparation: sendPreparation,
           envelope: envelope,
+          l10n: l10n,
           directory: directory,
         ),
         (engine) => engine.dispose(),

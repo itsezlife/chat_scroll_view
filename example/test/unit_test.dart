@@ -58,6 +58,7 @@ import 'chat_perf/trace_counts_test.dart' as chat_perf_trace_counts_test;
 import 'common/l10n/app_language_setting_test.dart'
     as app_language_setting_test;
 import 'common/l10n/arb_keys_test.dart' as arb_keys_test;
+import 'common/l10n/chrome_strings_l10n_test.dart' as chrome_strings_l10n_test;
 import 'common/model/chat_message_markdown_test.dart'
     as chat_message_markdown_test;
 import 'common/platform/cache_directory_test.dart' as cache_directory_test;
@@ -66,7 +67,6 @@ import 'common/storage/database_test.dart' as database_test;
 import 'common/storage/drift_web_assets_test.dart' as drift_web_assets_test;
 import 'common/util/mapped_value_listenable_test.dart'
     as mapped_value_listenable_test;
-import 'common/util/russian_plural_test.dart' as russian_plural_test;
 import 'common/widget/chat_bulletins_test.dart' as chat_bulletins_test;
 import 'drift/app/migration_test.dart' as migration_test;
 import 'feature/account/controller/backend_account_sync_test.dart'
@@ -1004,7 +1004,6 @@ void main() {
     lab_texture_host_test.main,
   );
   group('feature/lab/data/pointer_tape_test.dart', pointer_tape_test.main);
-  group('common/util/russian_plural_test.dart', russian_plural_test.main);
   group(
     'feature/lab/controller/scroll_lab_glass_test.dart',
     scroll_lab_glass_test.main,
@@ -1495,4 +1494,8 @@ void main() {
   );
   group('common/l10n/arb_keys_test.dart', arb_keys_test.main);
   group('feature/app/widget/app_language_test.dart', app_language_test.main);
+  group(
+    'common/l10n/chrome_strings_l10n_test.dart',
+    chrome_strings_l10n_test.main,
+  );
 }

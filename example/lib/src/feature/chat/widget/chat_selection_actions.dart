@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_icons.dart';
@@ -25,6 +26,7 @@ final class ChatSelectionActions extends ChangeNotifier
   /// The actions of [selection].
   ChatSelectionActions({
     required this.selection,
+    required this.l10n,
     this.onCopy,
     this.canCopy,
     this.onSelectText,
@@ -83,6 +85,9 @@ final class ChatSelectionActions extends ChangeNotifier
   /// Saves the selected messages' media with the entry [saveEntryOf] gave.
   final ValueChanged<ChatSaveEntry>? onSave;
 
+  /// The app's texts, read as the actions are built.
+  final AppLocalizations Function() l10n;
+
   ChatHeaderSelection _$value = (count: 0, actions: const []);
 
   @override
@@ -93,6 +98,9 @@ final class ChatSelectionActions extends ChangeNotifier
     selection.removeListener(_read);
     super.dispose();
   }
+
+  /// Words the actions again: the language changed while a selection is up.
+  void reword() => _read();
 
   void _read() {
     final count = selection.isSelectionMode ? selection.count : 0;
@@ -107,7 +115,7 @@ final class ChatSelectionActions extends ChangeNotifier
       (final entryOf?, final onSave?) => switch (entryOf(ids)) {
         final entry? => ChatHeaderAction(
           id: saveId,
-          label: entry.label,
+          label: entry.label.text(l10n()),
           icon: ChromeIcon(MessageMenuIcons.saveOf(entry.destination)),
           onPressed: () => onSave(entry),
         ),

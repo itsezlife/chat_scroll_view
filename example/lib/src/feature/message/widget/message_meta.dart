@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/cached_label.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/widget/delivery_mark_motion.dart';
@@ -154,7 +155,7 @@ class DemoMessageMeta extends LeafRenderObjectWidget {
       direction: direction,
       time: label(formatTime(createdAt)),
       edited: edited ? label('edited') : null,
-      status: delivery?.label,
+      status: delivery?.label(context.l10n),
       delivery: delivery,
       glyphs: glyphs,
       color: color,
