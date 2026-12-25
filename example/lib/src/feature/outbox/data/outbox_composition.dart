@@ -5,7 +5,7 @@ import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart';
-import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_setup.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_transfers.dart';

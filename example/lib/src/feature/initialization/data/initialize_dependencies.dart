@@ -50,8 +50,8 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/controller/scro
 import 'package:chat_scroll_view_example/src/feature/media_stack/controller/system_reduced_motion.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/emoji_glyph_probe.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/lottie_playback.dart';
-import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_setup.dart';
-import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_stack_setup.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_stack_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/video_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/account_notifications.dart';
@@ -61,9 +61,9 @@ import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbo
 import 'package:chat_scroll_view_example/src/feature/outbox/data/account_messages_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_transfers.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/local_id_store.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/outbox_setup.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outbox_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/packs_setup.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/packs_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/demo_wallpaper.dart';
 import 'package:chat_ui/chat_ui.dart' show NotificationStringsWords;
 import 'package:content_assets/content_assets.dart';

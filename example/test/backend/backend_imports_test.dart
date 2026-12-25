@@ -49,7 +49,7 @@ const Map<(String file, String import), String> _owed = {
     'outbox/controller/app_outbox.dart',
     'supabase/backend_chat_data_source.dart',
   ): '11',
-  ('outbox/data/outbox_setup.dart', 'fake/chat_server_fake.dart'): '11',
+  ('outbox/data/outbox_composition.dart', 'fake/chat_server_fake.dart'): '11',
   ('outbox/data/sent_documents.dart', 'fake/fixtures/demo_documents.dart'):
       '12',
   ('packs/data/bundled_packs.dart', 'fake/fixtures/demo_documents.dart'): '12',
