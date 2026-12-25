@@ -630,3 +630,16 @@ earlier amendments say the example's outbox sends through.
 | A delivery outside account sync | Placed as it comes, or after a restore still under way. |
 | The rows and the message menu | Read `MessageDelivery`, never the outbox. |
 | The chat list and the presence line | Read `UnsentMessages`, one object the outbox's statuses feed. |
+
+## Amendment (2026-12-26, proposed): unsent messages outside their chat
+
+A text starts at `publishing` and keeps it while the network is out, so
+`onStatusChanged`, which hears changes alone, never told the chat list of a
+text sent offline; a cancel was not told either.
+
+| Topic | Decision |
+| --- | --- |
+| Source | `ChatOutbox.watchOutgoing()`: the outgoing messages of every chat, read from the publish jobs, from the send on. The chat list and the presence of uploads follow it, not `onStatusChanged`. |
+| Before a restore | A message of an earlier run is told at position 0, without its items; `pendingFor` alone places it. |
+| Sending after a restart | The example opens each chat with a message still sending after the first frame, one at a time, with no screen (`UnsentChats`), so its jobs publish; a chat that cannot be read is tried again once online. A failed message waits for the user. |
+| Where a chat opens | The user's own messages right after the server's read mark count as read: with nothing else after it the chat opens at the tail, and a reading position left among them is restored. |
