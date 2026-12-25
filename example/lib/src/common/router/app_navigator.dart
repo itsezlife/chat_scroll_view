@@ -13,7 +13,7 @@ import 'package:flutter/widgets.dart';
 /// | Opens | Through |
 /// |---|---|
 /// | a page, from a tap | [push] |
-/// | a package's surface (an alert, a box), from a tap | [open], around its own `show` |
+/// | a package's surface (an alert, a box, the media viewer), from a tap | [open], around its own `show` |
 /// | an app sheet | `AppSheet.show`, which goes through [open] |
 /// | a surface no tap asked for (a running save's progress) | [raise], never dropped |
 /// | a chat from the list | `HeldOpen.push`, which has the guard of its own |

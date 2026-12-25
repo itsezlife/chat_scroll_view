@@ -212,11 +212,14 @@ final class ChatSurfaces$Screen implements ChatSurfaces {
     List<MediaItem> items, {
     required ChatMediaViewerContext Function(ChatViewerStage? stage) chat,
   }) => unawaited(
-    ChatMediaViewer.open(
+    AppNavigator.open<void>(
       cell,
-      request,
-      items,
-      chat: chat(ChatViewerStageScope.maybeOf(cell)),
+      () => ChatMediaViewer.open(
+        cell,
+        request,
+        items,
+        chat: chat(ChatViewerStageScope.maybeOf(cell)),
+      ),
     ),
   );
 
