@@ -428,9 +428,12 @@ final class _Encoder extends Converter<OutgoingPayload, Uint8List> {
 final class _Decoder extends Converter<Uint8List, OutgoingPayload> {
   const _Decoder();
 
+  // From the bytes at once: no text of them is made on the way.
+  static final Codec<Object?, List<int>> _$json = json.fuse(utf8);
+
   @override
   OutgoingPayload convert(Uint8List input) {
-    final map = switch (jsonDecode(utf8.decode(input))) {
+    final map = switch (_$json.decode(input)) {
       final Map<String, Object?> map => map,
       _ => throw const FormatException('A payload is a JSON object'),
     };

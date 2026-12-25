@@ -43,6 +43,22 @@ void main() {
       }
     });
 
+    test('kept on devices decodes, and is written the same', () {
+      const kept =
+          '{"avatar":{"file":"a.jpg","width":8,"height":9},'
+          '"wallpaper":{"file":"w.jpg","width":10,"height":20,'
+          '"color":"00a0ff"},"stickers":[{"file":"t.png","width":5,'
+          '"height":5,"animation":"t.webm"}]}';
+
+      final record = codec.decode(kept);
+
+      expect(record.avatar?.file, EditFile('a.jpg'));
+      expect(record.wallpaper?.color, const Color(0xFF00A0FF));
+      expect(record.stickers.single.animation, EditFile('t.webm'));
+      expect(codec.encode(record), kept);
+      expect(() => codec.decode('nope'), throwsFormatException);
+    });
+
     const good = {'file': 'a.jpg', 'width': 8, 'height': 8};
     for (final (json, field) in <(Object?, String)>[
       ([], 'object'),

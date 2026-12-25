@@ -224,46 +224,47 @@ final class _NoticeAnswerCodec extends Codec<NotificationResponse, String> {
 
   @override
   Converter<NotificationResponse, String> get encoder =>
-      const _NoticeAnswerEncoder();
+      const _NoticeAnswerEncoder().fuse(json.encoder);
 
   @override
   Converter<String, NotificationResponse> get decoder =>
-      const _NoticeAnswerDecoder();
+      json.decoder.fuse(const _NoticeAnswerDecoder());
 }
 
 final class _NoticeAnswerEncoder
-    extends Converter<NotificationResponse, String> {
+    extends Converter<NotificationResponse, Object?> {
   const _NoticeAnswerEncoder();
 
   @override
-  String convert(NotificationResponse input) => jsonEncode({
+  Map<String, Object?> convert(NotificationResponse input) => {
     'type': input.notificationResponseType.name,
     'action': input.actionId,
     'input': input.input,
     'payload': input.payload,
-  });
+  };
 }
 
 final class _NoticeAnswerDecoder
-    extends Converter<String, NotificationResponse> {
+    extends Converter<Object?, NotificationResponse> {
   const _NoticeAnswerDecoder();
 
   @override
-  NotificationResponse convert(String input) {
-    final json = jsonDecode(input);
-    if (json is! Map<String, Object?>) {
-      throw FormatException('Expected a JSON object', input);
-    }
+  NotificationResponse convert(Object? input) {
+    // The answer holds what the user typed: never quoted in the error.
+    final fields = switch (input) {
+      final Map<String, Object?> fields => fields,
+      _ => throw const FormatException('Expected a JSON object'),
+    };
     return NotificationResponse(
-      notificationResponseType: switch (json['type']) {
+      notificationResponseType: switch (fields['type']) {
         final String name =>
           NotificationResponseType.values.asNameMap()[name] ??
-              (throw FormatException('Unknown answer type "$name"', input)),
+              (throw FormatException('Unknown answer type "$name"')),
         _ => NotificationResponseType.selectedNotificationAction,
       },
-      actionId: _text(json['action']),
-      input: _text(json['input']),
-      payload: _text(json['payload']),
+      actionId: _text(fields['action']),
+      input: _text(fields['input']),
+      payload: _text(fields['payload']),
     );
   }
 

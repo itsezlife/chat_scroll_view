@@ -171,6 +171,18 @@ void main() {
       expect(codec.decode(codec.encode(schedule)), schedule);
     });
 
+    test('a schedule kept on devices decodes, and is written the same', () {
+      const kept = '{"askAfter":1796117400000,"step":2}';
+
+      final schedule = codec.decode(kept);
+
+      expect(schedule.askAfter, DateTime.utc(2026, 12, 1, 9, 30));
+      expect(schedule.step, 2);
+      expect(codec.encode(schedule), kept);
+      expect(() => codec.decode('nope'), throwsFormatException);
+      expect(() => codec.decode('[]'), throwsFormatException);
+    });
+
     test('names the field it cannot read', () {
       expect(
         () => codec.decode('{"askAfter": 1, "step": "two"}'),

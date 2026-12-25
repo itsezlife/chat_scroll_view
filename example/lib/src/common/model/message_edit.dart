@@ -281,11 +281,14 @@ final class _Encoder extends Converter<MessageEdit, Uint8List> {
 final class _Decoder extends Converter<Uint8List, MessageEdit> {
   const _Decoder();
 
+  // From the bytes at once: no text of them is made on the way.
+  static final Codec<Object?, List<int>> _$json = json.fuse(utf8);
+
   @override
   MessageEdit convert(Uint8List input) {
     final Object? decoded;
     try {
-      decoded = jsonDecode(utf8.decode(input));
+      decoded = _$json.decode(input);
     } on FormatException catch (error) {
       throw FormatException('A message edit is not UTF-8 JSON', error.source);
     }

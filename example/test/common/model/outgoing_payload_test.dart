@@ -27,6 +27,32 @@ void main() {
     });
   });
 
+  test('a payload journaled on devices decodes, and is written the same', () {
+    const journaled =
+        r'{"v":1,"sender":"Hixie","body":"привет\n😀",'
+        '"extras":{"invertMedia":true},"items":[{"key":"remote-local%3Aa",'
+        '"kind":"photo","w":4,"h":3,"bytes":2048,"name":"фото.jpg",'
+        '"spoiler":true,"preview":"AQID"}],"at":1796117400000000}';
+
+    final payload = codec.decode(utf8.encode(journaled));
+
+    expect(payload.body, 'привет\n😀');
+    expect(payload.sentAt, DateTime.utc(2026, 12, 1, 9, 30));
+    expect(payload.items.single.fileName, 'фото.jpg');
+    expect(payload.items.single.preview, [1, 2, 3]);
+    expect(utf8.decode(codec.encode(payload)), journaled);
+  });
+
+  test('bytes that are no JSON, or no UTF-8, throw a FormatException', () {
+    expect(() => codec.decode(utf8.encode('nope')), throwsFormatException);
+    expect(
+      () => codec.decode(
+        Uint8List.fromList([...utf8.encode('{"v":1,"sender":"'), 0xC3, 0x28]),
+      ),
+      throwsFormatException,
+    );
+  });
+
   test('the stamp the row shows round-trips in UTC; a payload written '
       'without one reads back without one', () {
     final payload = OutgoingPayload(

@@ -34,6 +34,14 @@ void main() {
     expect(await LocalIdStore(storage).read(const ChatId('c2')), isEmpty);
   });
 
+  test('ids kept on devices decode, and are written the same', () {
+    const kept = '{"ids":[{"server":3,"local":4},{"server":20,"local":21}]}';
+    const codec = LocalIdsCodec();
+
+    expect(codec.decode(kept), {3: 4, 20: 21});
+    expect(codec.encode({20: 21, 3: 4}), kept);
+  });
+
   test('the codec names what it cannot read', () {
     const codec = LocalIdsCodec();
     Matcher naming(String field) => throwsA(

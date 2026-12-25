@@ -274,7 +274,7 @@ void main() {
     // As the account's log left it in the caches on devices.
     const body =
         '{"id":11,"sender":"me",'
-        '"body":"привет \\"**all**\\"\\n😀",'
+        r'"body":"привет\"**all**\"\n😀",'
         '"sentAt":1796117400000000,"extras":{"invertMedia":true},'
         '"clientMessageId":"c-1","media":{"item:1.0":{"key":"r:local:a",'
         '"kind":"photo","w":4}},"editedAt":1796117460000000}';
@@ -284,7 +284,7 @@ void main() {
       final message = ChatServerBody.tryDecode(body)!;
 
       expect(message.id, 11);
-      expect(message.body, 'привет "**all**"\n😀');
+      expect(message.body, 'привет"**all**"\n😀');
       expect(message.sentAt, DateTime.utc(2026, 12, 1, 9, 30));
       expect(message.media['item:1.0'], {
         'key': 'r:local:a',
@@ -490,6 +490,31 @@ void main() {
       addTearDown(server.dispose);
 
       expect(server.history(chat), isEmpty);
+    });
+
+    test('a state kept on devices decodes, and is written the same', () {
+      const kept =
+          '{"ada":{"nextId":12,"readUpTo":10,"messages":[{"id":11,'
+          r'"sender":"me","body":"привет\n😀","sentAt":1796117400000000}],'
+          '"changes":{"0":{"kind":"deleted"},"1":{"kind":"revised",'
+          '"editedAt":1796117400000000,"removedItems":["item:1.0"]}},'
+          '"reactions":{"3":[{"user":7,"reaction":"unicode:1F44D",'
+          '"at":1796117400000000,"mine":true}],"11":[{"user":8,'
+          '"reaction":"unicode:2764-FE0F","at":1796117400000000,'
+          '"unread":true}]}},"grace":{"nextId":0,"messages":[]}}';
+      const codec = ChatServerStateCodec();
+
+      final state = codec.decode(kept);
+
+      final ada = state[const ChatId('ada')]!;
+      expect((ada.nextId, ada.readUpTo), (12, 10));
+      expect(ada.messages.single.body, 'привет\n😀');
+      expect(ada.changes.keys, [0, 1]);
+      expect(ada.reactions.keys, ['3', '11']);
+      expect(state[const ChatId('grace')], const ChatServerLog(nextId: 0));
+      expect(codec.encode(state), kept);
+      expect(codec.decode(kept)[const ChatId('ada')], ada);
+      expect(codec.decode(kept)[const ChatId('ada')].hashCode, ada.hashCode);
     });
 
     test('the state codec round-trips and names a bad field', () {
