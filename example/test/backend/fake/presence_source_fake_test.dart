@@ -353,9 +353,12 @@ void main() {
       'exact status', (tester) async {
     final rig = await _Rig.create();
     rig.account();
-    final setting = await LastSeenPrivacySetting.load(FakeKeyValueStore());
+    final setting = await LastSeenPrivacy.setting.load(FakeKeyValueStore());
     addTearDown(setting.dispose);
-    setting.publishTo(rig.demo.setPrivacy);
+    final publisher = LastSeenPrivacyPublisher(
+      setting.value,
+      rig.demo.setPrivacy,
+    );
     await _advance(tester, const Duration(seconds: 2));
     expect(rig.demo.seenByPeers, isA<UserStatus$Online>());
 
@@ -365,15 +368,19 @@ void main() {
 
     await setting.set(LastSeenPrivacy.everybody);
     expect(rig.demo.seenByPeers, isA<UserStatus$Online>());
+
+    publisher.dispose();
+    await setting.set(LastSeenPrivacy.nobody);
+    expect(rig.demo.privacy.value, LastSeenPrivacy.everybody);
     await rig.finish(tester);
   });
 
   test('the privacy setting is kept across launches', () async {
     final store = FakeKeyValueStore();
-    final first = await LastSeenPrivacySetting.load(store);
+    final first = await LastSeenPrivacy.setting.load(store);
     await first.set(LastSeenPrivacy.nobody);
     first.dispose();
-    final second = await LastSeenPrivacySetting.load(store);
+    final second = await LastSeenPrivacy.setting.load(store);
     expect(second.value.value, LastSeenPrivacy.nobody);
     second.dispose();
   });

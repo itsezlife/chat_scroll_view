@@ -132,16 +132,16 @@ abstract final class ChatReadingPositionPolicy {
 /// store; the idle wait coalesces a scroll into one write, and the hide
 /// flush covers a process the system kills in the background.
 final class ChatReadingPositionKeeper {
-  /// Keeps the position of [chatKey] in [store], which holds [saved] now.
+  /// Keeps the position of [chatId] in [store], which holds [saved] now.
   ChatReadingPositionKeeper({
     required ChatCenterBandStore store,
-    required String chatKey,
+    required String chatId,
     required ChatCenterBand? saved,
     required ValueListenable<ChatCenterBand?> centerBand,
     required ValueListenable<bool> isAtTail,
     required ValueListenable<int?> readMark,
   }) : _store = store,
-       _chatKey = chatKey,
+       _chatId = chatId,
        _stored = saved,
        _centerBand = centerBand,
        _isAtTail = isAtTail,
@@ -155,7 +155,7 @@ final class ChatReadingPositionKeeper {
   static const Duration idle = Duration(milliseconds: 300);
 
   final ChatCenterBandStore _store;
-  final String _chatKey;
+  final String _chatId;
   final ValueListenable<ChatCenterBand?> _centerBand;
   final ValueListenable<bool> _isAtTail;
   final ValueListenable<int?> _readMark;
@@ -206,7 +206,7 @@ final class ChatReadingPositionKeeper {
 
   Future<void> _write(ChatCenterBand? band) async {
     try {
-      await _store.write(_chatKey, band);
+      await _store.write(_chatId, band);
     } on Object catch (error, stackTrace) {
       dev.log(
         'Saving the reading position failed',

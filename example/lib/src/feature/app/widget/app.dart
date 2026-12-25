@@ -55,6 +55,7 @@ class ChatDemoApp extends StatefulWidget {
   const ChatDemoApp({
     this.chatDataSourceLoader,
     this.chatDataSourceFor,
+    this.chatsOutliveLaunch = true,
     this.softKeyboard = const PlatformSoftKeyboard(),
     this.presentationPolicy,
     this.start = StartDestination.chat,
@@ -71,6 +72,12 @@ class ChatDemoApp extends StatefulWidget {
       (_, BundledMessages.showcase) => _loadShowcase,
       (_, BundledMessages.commentsWithShowcase) => _loadCommentsWithShowcase,
       (_, BundledMessages.sizes) => _loadSizeMix,
+    },
+    // Generated anew at each open.
+    chatsOutliveLaunch: switch ((config.backend, config.bundledMessages)) {
+      (AppBackend.fake, BundledMessages.showcase || BundledMessages.sizes) =>
+        false,
+      _ => true,
     },
     chatDataSourceFor: switch (config.backend) {
       AppBackend.supabase => _loadBackend,
@@ -94,6 +101,10 @@ class ChatDemoApp extends StatefulWidget {
   /// id, over the message cache), when [chatDataSourceLoader] is null.
   final ChatDataSourceLoader Function(Dependencies dependencies, String chatId)?
   chatDataSourceFor;
+
+  /// Whether the chats of the replaced source are the same conversations at
+  /// the next launch; see [WidgetChatScreen.outlivesLaunch].
+  final bool chatsOutliveLaunch;
 
   /// The soft keyboard's readings and commands; a test passes a fake.
   final SoftKeyboardPort softKeyboard;
@@ -193,7 +204,8 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
           localChanges: _dependencies.accountSync?.localChanges,
           presence: _dependencies.presence?.chatList,
           archiveHidden: _dependencies.archiveHidden,
-          archiveHint: _dependencies.archiveHint,
+          archiveHintShown: _dependencies.archiveHintShown,
+          archiveHelpShown: _dependencies.archiveHelpShown,
           swipeAction: _dependencies.swipeAction,
           unsentStatusOf: _dependencies.outbox.unsentStatusOf,
           unsentTops: () => _dependencies.outbox.unsentTops,
@@ -223,6 +235,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
           settings: (links) => SettingsPage.route(
             lastSeen: _dependencies.lastSeen,
             largeEmoji: _dependencies.largeEmoji,
+            largeEmojiDesktopLimit: _dependencies.largeEmojiDesktopLimit,
             messageCorners: _dependencies.messageCorners,
             swipeAction: _dependencies.swipeAction,
             clipboard: _dependencies.clipboard,
@@ -290,6 +303,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
       kind: kind,
       title: title,
       chatId: chatId ?? _startChatId,
+      outlivesLaunch: widget.chatsOutliveLaunch,
       rights: rights,
       attachPicker: widget.attachPicker,
     ),
