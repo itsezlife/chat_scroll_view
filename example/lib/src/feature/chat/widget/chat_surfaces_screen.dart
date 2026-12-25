@@ -80,7 +80,7 @@ final class ChatSurfaces$Screen implements ChatSurfaces {
     // Under a pointer the question is a box on a layer of its own, as a pack
     // removal's is; on touch the chrome alert.
     if (AppPlatformPolicy.current().asksInBoxes) {
-      return ChatConfirmBox.open(
+      return _asked(
         context,
         ChatConfirmBox(
           title: title,
@@ -90,12 +90,15 @@ final class ChatSurfaces$Screen implements ChatSurfaces {
         ),
       );
     }
-    final confirmed = await ChromeAlert.show(
+    final confirmed = await AppNavigator.open(
       context,
-      title: title,
-      message: message,
-      confirm: panel.clearAction,
-      cancel: panel.cancelAction,
+      () => ChromeAlert.show(
+        context,
+        title: title,
+        message: message,
+        confirm: panel.clearAction,
+        cancel: panel.cancelAction,
+      ),
     );
     return confirmed ?? false;
   }
@@ -103,7 +106,7 @@ final class ChatSurfaces$Screen implements ChatSurfaces {
   @override
   Future<bool> confirmPackRemoval(List<PackEditRequest> requests) async =>
       switch (_context()) {
-        final context? => await ChatConfirmBox.open(
+        final context? => await _asked(
           context,
           ChatPackSheets.confirmBoxOf(
             requests,
@@ -112,6 +115,14 @@ final class ChatSurfaces$Screen implements ChatSurfaces {
         ),
         null => false,
       };
+
+  // One question at a time: a second of a burst is answered as declined.
+  static Future<bool> _asked(BuildContext context, ChatConfirmBox box) async =>
+      await AppNavigator.open(
+        context,
+        () => ChatConfirmBox.open(context, box),
+      ) ??
+      false;
 
   @override
   Future<bool> confirmPastedMedia(List<PastedMedia> media) async =>
@@ -130,15 +141,18 @@ final class ChatSurfaces$Screen implements ChatSurfaces {
     ContentKey? previewEmoji,
   }) async {
     if (_context() case final context?) {
-      await ChatPackSheets.open(
+      await AppNavigator.open<void>(
         context,
-        dependencies: _dependencies,
-        bulletins: bulletins,
-        pack: pack,
-        kind: kind,
-        onPick: onPick,
-        onCopy: onCopy,
-        previewEmoji: previewEmoji,
+        () => ChatPackSheets.open(
+          context,
+          dependencies: _dependencies,
+          bulletins: bulletins,
+          pack: pack,
+          kind: kind,
+          onPick: onPick,
+          onCopy: onCopy,
+          previewEmoji: previewEmoji,
+        ),
       );
     }
   }
@@ -151,13 +165,16 @@ final class ChatSurfaces$Screen implements ChatSurfaces {
     required ValueChanged<ContentDescriptor> onCopy,
   }) async {
     if (_context() case final context?) {
-      await ChatPackSheets.openEmojiPacks(
+      await AppNavigator.open<void>(
         context,
-        dependencies: _dependencies,
-        bulletins: bulletins,
-        packs: packs,
-        onPick: onPick,
-        onCopy: onCopy,
+        () => ChatPackSheets.openEmojiPacks(
+          context,
+          dependencies: _dependencies,
+          bulletins: bulletins,
+          packs: packs,
+          onPick: onPick,
+          onCopy: onCopy,
+        ),
       );
     }
   }

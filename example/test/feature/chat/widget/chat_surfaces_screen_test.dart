@@ -1,0 +1,158 @@
+/// What the open chat puts over itself opens once for a burst of taps.
+///
+/// **Seam:** [ChatSurfaces$Screen] over a page under the app's chrome, each
+/// surface asked for twice in one frame, as two taps on the button that asks
+/// for it are.
+library;
+
+import 'package:bulletins/bulletins.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_surfaces_screen.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
+import 'package:chrome_foundation/testing.dart';
+import 'package:content_model/content_model.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../../support/test_dependencies.dart';
+import '../../../support/test_l10n.dart';
+
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 10; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+void main() {
+  late Dependencies dependencies;
+  late BulletinController bulletins;
+  late _Opened opened;
+
+  Future<ChatSurfaces$Screen> start(WidgetTester tester) async {
+    dependencies = (await tester.runAsync(createTestDependencies))!;
+    addTearDown(dependencies.dispose);
+    bulletins = BulletinController();
+    addTearDown(bulletins.dispose);
+    opened = _Opened();
+    tester.view
+      ..physicalSize = const Size(400, 800)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    late BuildContext home;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        navigatorObservers: [opened],
+        builder: (context, child) =>
+            AppChrome(dependencies: dependencies, child: child!),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) {
+              home = context;
+              return const SizedBox.expand();
+            },
+          ),
+        ),
+      ),
+    );
+    opened.count = 0;
+    return ChatSurfaces$Screen(
+      context: () => home,
+      l10n: () => TestL10n.en,
+      dependencies: dependencies,
+    );
+  }
+
+  final cats = Pack(
+    id: const PackId('cats'),
+    kind: PackKind.stickers,
+    title: 'Cats',
+    items: const [],
+  );
+
+  testWidgets('the sheet of a pack', (tester) async {
+    final surfaces = await start(tester);
+    Future<void> open() => surfaces.openPack(
+      AnimatedEmojiPack.packId,
+      bulletins: bulletins,
+      kind: PackKind.emoji,
+      onPick: (_) {},
+      onCopy: (_) {},
+    );
+    open().ignore();
+    open().ignore();
+    await _settle(tester);
+    expect(opened.count, 1);
+
+    await tester.binding.handlePopRoute();
+    await _settle(tester);
+    open().ignore();
+    await _settle(tester);
+    expect(opened.count, 2, reason: 'the guard lifted with the sheet');
+  });
+
+  testWidgets('the sheet of the emoji packs', (tester) async {
+    final surfaces = await start(tester);
+    for (var i = 0; i < 2; i++) {
+      surfaces
+          .openEmojiPacks(
+            const [AnimatedEmojiPack.packId],
+            bulletins: bulletins,
+            onPick: (_) {},
+            onCopy: (_) {},
+          )
+          .ignore();
+    }
+    await _settle(tester);
+    expect(opened.count, 1);
+  });
+
+  for (final platform in [TargetPlatform.android, TargetPlatform.macOS]) {
+    testWidgets('the question before the recents are cleared, the second '
+        'answered no (${platform.name})', (tester) async {
+      final surfaces = await start(tester);
+      final first = surfaces.confirmClearRecents(SemanticKind.sticker);
+      final second = surfaces.confirmClearRecents(SemanticKind.sticker);
+      await _settle(tester);
+      final panel = ChromeStringsPresets.english.panel;
+      expect(find.text(panel.clearRecentStickersMessage), findsOneWidget);
+      expect(await second, isFalse);
+
+      await tester.tap(find.text(panel.clearAction));
+      await _settle(tester);
+      expect(await first, isTrue);
+      expect(find.text(panel.clearRecentStickersMessage), findsNothing);
+    }, variant: TargetPlatformVariant.only(platform));
+  }
+
+  testWidgets(
+    'the question before a pack goes, the second answered no',
+    (tester) async {
+      final surfaces = await start(tester);
+      final requests = [
+        (edit: LibraryEdit$RemovePack(cats.id, cats.kind), pack: cats),
+      ];
+      final first = surfaces.confirmPackRemoval(requests);
+      final second = surfaces.confirmPackRemoval(requests);
+      await _settle(tester);
+      expect(await second, isFalse);
+      expect(opened.count, lessThanOrEqualTo(1));
+
+      await tester.binding.handlePopRoute();
+      await _settle(tester);
+      expect(await first, isFalse);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+}
+
+/// Counts the routes pushed.
+final class _Opened extends NavigatorObserver {
+  int count = 0;
+
+  @override
+  void didPush(Route<Object?> route, Route<Object?>? previousRoute) => count++;
+}

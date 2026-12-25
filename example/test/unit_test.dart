@@ -181,6 +181,8 @@ import 'feature/chat/widget/chat_screen_source_test.dart'
 import 'feature/chat/widget/chat_scroll_to_bottom_button_test.dart'
     as chat_scroll_to_bottom_button_test;
 import 'feature/chat/widget/chat_selection_test.dart' as chat_selection_test;
+import 'feature/chat/widget/chat_surfaces_screen_test.dart'
+    as chat_surfaces_screen_test;
 import 'feature/chat/widget/copy_feedback_test.dart' as copy_feedback_test;
 import 'feature/chat/widget/desktop_copy_shortcut_test.dart'
     as desktop_copy_shortcut_test;
@@ -575,6 +577,10 @@ void main() {
   );
   group('feature/chat/data/chat_history_test.dart', chat_history_test.main);
   group('feature/chat/widget/chat_header_test.dart', chat_header_test.main);
+  group(
+    'feature/chat/widget/chat_surfaces_screen_test.dart',
+    chat_surfaces_screen_test.main,
+  );
   group(
     'feature/chat_list/widget/chat_list_held_open_test.dart',
     chat_list_held_open_test.main,
