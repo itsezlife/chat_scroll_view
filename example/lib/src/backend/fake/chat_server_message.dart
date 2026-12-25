@@ -126,18 +126,15 @@ final class ChatServerMessage {
 ///
 /// A row missing a field, or holding a value of the wrong type, throws a
 /// [FormatException] naming the field.
-final class ChatServerMessageCodec
-    extends Codec<ChatServerMessage, Map<String, Object?>> {
+final class ChatServerMessageCodec extends Codec<ChatServerMessage, Object?> {
   /// The codec.
   const ChatServerMessageCodec();
 
   @override
-  Converter<ChatServerMessage, Map<String, Object?>> get encoder =>
-      const _RowEncoder();
+  Converter<ChatServerMessage, Object?> get encoder => const _RowEncoder();
 
   @override
-  Converter<Map<String, Object?>, ChatServerMessage> get decoder =>
-      const _RowDecoder();
+  Converter<Object?, ChatServerMessage> get decoder => const _RowDecoder();
 }
 
 abstract final class _Key {
@@ -151,8 +148,7 @@ abstract final class _Key {
   static const String editedAt = 'editedAt';
 }
 
-final class _RowEncoder
-    extends Converter<ChatServerMessage, Map<String, Object?>> {
+final class _RowEncoder extends Converter<ChatServerMessage, Object?> {
   const _RowEncoder();
 
   @override
@@ -168,63 +164,91 @@ final class _RowEncoder
   };
 }
 
-final class _RowDecoder
-    extends Converter<Map<String, Object?>, ChatServerMessage> {
+final class _RowDecoder extends Converter<Object?, ChatServerMessage> {
   const _RowDecoder();
 
   @override
-  ChatServerMessage convert(Map<String, Object?> input) => ChatServerMessage(
-    id: _read<int>(input, _Key.id),
-    sender: _read<String>(input, _Key.sender),
-    body: _read<String>(input, _Key.body),
-    sentAt: DateTime.fromMicrosecondsSinceEpoch(
-      _read<int>(input, _Key.sentAt),
-      isUtc: true,
-    ),
-    extras: switch (input[_Key.extras]) {
-      null => const {},
-      final Map<String, Object?> extras => extras,
-      _ => throw const FormatException(
-        'Stored message field "${_Key.extras}" is not a map',
-      ),
-    },
-    clientMessageId: switch (input[_Key.clientMessageId]) {
-      null => null,
-      final String id => id,
-      _ => throw const FormatException(
-        'Stored message field "${_Key.clientMessageId}" is not a string',
-      ),
-    },
-    media: switch (input[_Key.media]) {
-      null => const {},
-      final Map<String, Object?> media => {
-        for (final MapEntry(:key, :value) in media.entries)
-          key: switch (value) {
-            final Map<String, Object?> item => item,
-            _ => throw FormatException(
-              'Stored message field "${_Key.media}" item $key is not a map',
-            ),
+  ChatServerMessage convert(Object? input) => switch (input) {
+    final Map<String, Object?> row => _message(row),
+    _ => throw const FormatException('A stored message is not an object'),
+  };
+
+  static ChatServerMessage _message(Map<String, Object?> input) =>
+      ChatServerMessage(
+        id: _read<int>(input, _Key.id),
+        sender: _read<String>(input, _Key.sender),
+        body: _read<String>(input, _Key.body),
+        sentAt: DateTime.fromMicrosecondsSinceEpoch(
+          _read<int>(input, _Key.sentAt),
+          isUtc: true,
+        ),
+        extras: switch (input[_Key.extras]) {
+          null => const {},
+          final Map<String, Object?> extras => extras,
+          _ => throw const FormatException(
+            'Stored message field "${_Key.extras}" is not a map',
+          ),
+        },
+        clientMessageId: switch (input[_Key.clientMessageId]) {
+          null => null,
+          final String id => id,
+          _ => throw const FormatException(
+            'Stored message field "${_Key.clientMessageId}" is not a string',
+          ),
+        },
+        media: switch (input[_Key.media]) {
+          null => const {},
+          final Map<String, Object?> media => {
+            for (final MapEntry(:key, :value) in media.entries)
+              key: switch (value) {
+                final Map<String, Object?> item => item,
+                _ => throw FormatException(
+                  'Stored message field "${_Key.media}" item $key is not a map',
+                ),
+              },
           },
-      },
-      _ => throw const FormatException(
-        'Stored message field "${_Key.media}" is not a map',
-      ),
-    },
-    editedAt: switch (input[_Key.editedAt]) {
-      null => null,
-      final int micros => DateTime.fromMicrosecondsSinceEpoch(
-        micros,
-        isUtc: true,
-      ),
-      _ => throw const FormatException(
-        'Stored message field "${_Key.editedAt}" is not an int',
-      ),
-    },
-  );
+          _ => throw const FormatException(
+            'Stored message field "${_Key.media}" is not a map',
+          ),
+        },
+        editedAt: switch (input[_Key.editedAt]) {
+          null => null,
+          final int micros => DateTime.fromMicrosecondsSinceEpoch(
+            micros,
+            isUtc: true,
+          ),
+          _ => throw const FormatException(
+            'Stored message field "${_Key.editedAt}" is not an int',
+          ),
+        },
+      );
 
   static T _read<T>(Map<String, Object?> map, String key) => switch (map[key]) {
     final T value => value,
     null => throw FormatException('Stored message field "$key" is missing'),
     _ => throw FormatException('Stored message field "$key" is not a $T'),
   };
+}
+
+/// The body of a cached row the account's update log carries: a
+/// [ChatServerMessage] as JSON text.
+abstract final class ChatServerBody {
+  /// A message ↔ its row's body.
+  static final Codec<ChatServerMessage, String> codec =
+      const ChatServerMessageCodec().fuse(json);
+
+  /// The message [body] holds; null for a body in the app's own form
+  /// (`ChatMessageCacheCodec`), which does not name the message's id. Text
+  /// that is no JSON, or an object of this form with a bad field, throws a
+  /// [FormatException].
+  ///
+  /// The two steps of [codec] apart: a device's rows are of both forms, and
+  /// only the decoded object tells which. [codec] alone would tell them apart
+  /// by failing, or read the text twice.
+  static ChatServerMessage? tryDecode(String body) =>
+      switch (json.decode(body)) {
+        final Map<String, Object?> stored when stored.containsKey(_Key.id) =>
+          const ChatServerMessageCodec().decode(stored),
+        _ => null,
+      };
 }

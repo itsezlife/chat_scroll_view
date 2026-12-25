@@ -102,14 +102,16 @@ final class GiphyClip {
   /// or a usable size: such a GIF is left out of the list, not shown broken.
   ///
   /// The API's JSON is read here, at the edge, by pattern and without codegen:
-  /// the example takes no `json_serializable`, and only a handful of the
-  /// documented fields are read.
+  /// only a handful of the documented fields are read.
   static GiphyClip? tryDecode(Object? json) {
     if (json case {
       'id': final String id,
       'images': final Map<String, Object?> images,
     } when id.isNotEmpty) {
-      final title = json['title'] is String ? json['title']! as String : '';
+      final title = switch (json['title']) {
+        final String title => title,
+        _ => '',
+      };
       // The mp4 of the first rendition that has one, else the GIF of the
       // first that has that; each with its file's size (a string, as every
       // number of the API).
@@ -187,6 +189,8 @@ final class GiphyClient {
   static const String attribution = 'Powered by GIPHY';
 
   static const String _host = 'api.giphy.com';
+
+  static final Codec<Object?, List<int>> _$json = json.fuse(utf8);
 
   // Giphy answers no offset beyond this: the last page it will give.
   static const int _maxOffset = 4999;
@@ -292,7 +296,7 @@ final class GiphyClient {
     });
     final response = await _send(() => _client.get(uri), path);
     try {
-      return jsonDecode(utf8.decode(response.bodyBytes));
+      return _$json.decode(response.bodyBytes);
     } on FormatException catch (error) {
       throw GiphyFailure(
         'the answer of $path is not JSON',

@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
@@ -73,7 +72,7 @@ void main() {
         sender: sent.sender,
         createdAt: sent.sentAt,
         updatedAt: sent.sentAt,
-        body: jsonEncode(const ChatServerMessageCodec().encode(sent)),
+        body: ChatServerBody.codec.encode(sent),
       ),
     );
     expect((row.id, (row as ChatMessage$User).body.text), (sent.id, 'New'));

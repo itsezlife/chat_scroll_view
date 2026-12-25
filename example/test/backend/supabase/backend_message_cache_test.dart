@@ -562,6 +562,34 @@ void main() {
       expect(back.content, 'trip');
     });
 
+    test('a body of this version kept on devices decodes, and is written '
+        'the same', () {
+      const body =
+          r'{"v":3,"kind":"user","content":"привет\n😀","senderId":12,'
+          '"protected":true,"payload":{"invertMedia":true},'
+          '"media":[{"id":"item:a","kind":"photo",'
+          '"descriptor":{"key":"document:photo","mediaForm":"still",'
+          '"size":[1280,853],"byteSize":120400,'
+          '"preview":{"raster":"AQID"}}}]}';
+
+      final back =
+          codec.decode(
+                CachedMessage(
+                  id: 4,
+                  sender: 'ada',
+                  createdAt: time,
+                  updatedAt: time,
+                  body: body,
+                ),
+              )
+              as ChatMessage$User;
+
+      expect(back.content, 'привет\n😀');
+      expect(back.senderId, const UserId(12));
+      expect(back.media.single.descriptor.byteSize, 120400);
+      expect(codec.encode(back).body, body);
+    });
+
     test('reads a row of the first version, written before media', () {
       final back =
           codec.decode(

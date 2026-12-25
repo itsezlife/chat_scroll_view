@@ -23,6 +23,7 @@ import 'backend/fake/history_changes_test.dart' as history_changes_test;
 import 'backend/fake/presence_source_test.dart' as presence_source_test;
 import 'backend/fake/reaction_peers_test.dart' as reaction_peers_test;
 import 'backend/fake/reactors_source_test.dart' as reactors_source_test;
+import 'backend/fake/sync_source_state_test.dart' as sync_source_state_test;
 import 'backend/fake/sync_source_test.dart' as sync_source_test;
 import 'backend/fake/upload_transport_test.dart' as upload_transport_test;
 import 'backend/supabase/backend_adapter_test.dart' as backend_adapter_test;
@@ -1107,6 +1108,10 @@ void main() {
   group(
     'feature/chat_list/widget/chat_list_sync_test.dart',
     chat_list_sync_test.main,
+  );
+  group(
+    'backend/fake/sync_source_state_test.dart',
+    sync_source_state_test.main,
   );
   group('backend/fake/sync_source_test.dart', sync_source_test.main);
   group(

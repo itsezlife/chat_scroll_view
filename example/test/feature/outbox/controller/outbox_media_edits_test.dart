@@ -596,6 +596,26 @@ void main() {
       }
     });
 
+    test('an edit journaled on devices decodes, and is written the same', () {
+      const journaled =
+          r'{"body":"привет\n😀","editedAt":1796117400000000,'
+          '"media":[{"item":{"id":"item:a","kind":"photo",'
+          '"descriptor":{"key":"document:photo","mediaForm":"still",'
+          '"size":[1280,853],"byteSize":120400,"preview":{"raster":"AQID"}}},'
+          '"outgoing":{"key":"remote-local%3Aa","kind":"photo","w":4,"h":3,'
+          '"bytes":2048,"name":"фото.jpg","spoiler":true,"preview":"AQID"},'
+          '"upload":{"from":"remote","fingerprint":"f"}}]}';
+
+      final edit = codec.decode(utf8.encode(journaled));
+
+      expect(edit.body, 'привет\n😀');
+      expect(edit.editedAt, DateTime.utc(2026, 12, 1, 9, 30));
+      expect(edit.media!.single.outgoing!.fileName, 'фото.jpg');
+      expect(edit.media!.single.upload!.fingerprint, 'f');
+      expect(utf8.decode(codec.encode(edit)), journaled);
+      expect(() => codec.decode(utf8.encode('nope')), throwsFormatException);
+    });
+
     test('an edit journaled before media reads without it', () {
       expect(
         codec.decode(utf8.encode('{"body": "a"}')),
