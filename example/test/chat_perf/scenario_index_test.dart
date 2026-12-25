@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../integration_test/chat_perf/chat_perf_test.dart' show allScenarios;
-import '../../integration_test/chat_perf/scenario_index.dart';
+import '../support/perf_library.dart';
 
 void main() {
   test('the runner index lists the registry, in order, with cold flags', () {

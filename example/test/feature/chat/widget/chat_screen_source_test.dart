@@ -1,0 +1,397 @@
+import 'dart:async';
+
+import 'package:chat_composer/chat_composer.dart' show ComposerView;
+import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/demo_backend_error.dart';
+import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
+import 'package:content_model/content_model.dart'
+    as model
+    show Entity, EntityKind, RichText;
+import 'package:content_model/testing.dart' show FakeMessageCache;
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mpx_core/mpx_core.dart';
+import 'package:panel_catalog/panel_catalog.dart';
+
+import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/test_dependencies.dart';
+
+/// The chat screen runs from a generated, backend-free message source.
+///
+/// The acceptance scenario for the panel over the real chat screen
+/// (`integration_test/panel_over_chat_test.dart`) depends on this: it has no
+/// backend and no bundled comments asset to lean on.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late Dependencies dependencies;
+  late GeneratedChatDataSource source;
+  late FakeSoftKeyboard keyboard;
+
+  setUp(() async {
+    keyboard = FakeSoftKeyboard();
+    source = GeneratedChatDataSource(messageCount: 200);
+  });
+
+  tearDown(() async {
+    await keyboard.dispose();
+  });
+
+  Future<void> pumpApp(WidgetTester tester) async {
+    dependencies = (await tester.runAsync(createTestDependencies))!;
+    addTearDown(dependencies.dispose);
+    await tester.pumpWidget(
+      dependencies.inject(
+        ChatDemoApp(
+          softKeyboard: keyboard,
+          chatDataSourceLoader: () async => source,
+        ),
+      ),
+    );
+    // Open position resolves over a few async hops, then the first layout.
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+
+  testWidgets('shows the generated messages without a backend', (tester) async {
+    await pumpApp(tester);
+
+    expect(find.byType(DemoBackendError), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(ChatScrollView), findsOneWidget);
+    expect(find.byType(DemoMessageBubble), findsWidgets);
+  });
+
+  testWidgets('a chat opened from the chat list leaves the shared clock '
+      'running', (tester) async {
+    dependencies = (await tester.runAsync(createTestDependencies))!;
+    addTearDown(dependencies.dispose);
+    await tester.pumpWidget(
+      dependencies.inject(
+        ChatDemoApp(
+          start: DemoStart.chatList,
+          softKeyboard: keyboard,
+          chatDataSourceLoader: () async => source,
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byKey(ChatListScreen.tileKey(0)));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    expect(find.byType(ChatScrollView), findsOneWidget);
+    // The chat is the page the animations belong to: nothing was laid over it.
+    expect(dependencies.assets.clock.pausedLayers, isEmpty);
+  });
+
+  testWidgets('a dialog opened over the chat holds the shared clock until it '
+      'closes', (tester) async {
+    await pumpApp(tester);
+    final clock = dependencies.assets.clock;
+    expect(clock.pausedLayers, isEmpty);
+
+    final shown = showDialog<void>(
+      context: tester.element(find.byType(ChatScrollView)),
+      builder: (_) => const AlertDialog(content: Text('over the chat')),
+    );
+    await tester.pumpAndSettle();
+    expect(clock.pausedLayers, {PlaybackPauseLayer.overlayShown});
+
+    Navigator.of(tester.element(find.text('over the chat'))).pop();
+    await shown;
+    await tester.pumpAndSettle();
+    expect(clock.pausedLayers, isEmpty);
+  });
+
+  testWidgets('the composer panel button opens the catalogue panel', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    expect(find.byType(PanelCatalogViewport), findsNothing);
+
+    await tester.tap(
+      find.byKey(const ValueKey<String>(ChatComposerActions.panel)),
+    );
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    expect(find.byType(PanelCatalogViewport), findsOneWidget);
+  });
+
+  testWidgets('a chat whose messages take a moment to read opens with no '
+      'spinner; one shows only once the read outlasts the grace', (
+    tester,
+  ) async {
+    dependencies = (await tester.runAsync(createTestDependencies))!;
+    addTearDown(dependencies.dispose);
+    final read = Completer<ChatDataSource>();
+    await tester.pumpWidget(
+      dependencies.inject(
+        ChatDemoApp(
+          softKeyboard: keyboard,
+          chatDataSourceLoader: () => read.future,
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    await tester.pump(WidgetChatScreen.spinnerGrace);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    read.complete(source);
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(DemoMessageBubble), findsWidgets);
+  });
+
+  group('over a backend chat', () {
+    final sentBodies = <String>[];
+
+    // A chat of three stored messages; a send is stored as given and comes
+    // back as message 4.
+    Future<Map<String, dynamic>> invoke(
+      String name,
+      Map<String, dynamic> body,
+    ) async {
+      Map<String, Object?> message(int id, String content) => {
+        'id': id,
+        'chat_id': 1,
+        'sender_id': 2,
+        'created_at': 1583108356 + id,
+        'updated_at': 1583108356 + id,
+        'kind': 0,
+        'flags': 0,
+        'reply_to_id': null,
+        'content': content,
+        'rich_content': null,
+        'extra': {'legacy_sender': 'alice'},
+      };
+      switch (name) {
+        case 'load_chat':
+          return {
+            'chat': {
+              'id': 1,
+              'last_message': {'id': 3},
+            },
+          };
+        case 'get_read_state':
+          return {'last_read_message_id': 3};
+        case 'update_read_state':
+          return <String, dynamic>{};
+        case 'load_messages':
+          return {
+            'messages': [
+              message(1, 'see https://one.example now'),
+              message(2, '[docs](https://flutter.dev) and https://two.example'),
+              message(3, 'nothing to link here'),
+            ],
+            'has_older': false,
+            'has_newer': false,
+            'oldest_id': 1,
+            'newest_id': 3,
+            'requested_from': body['from_id'],
+            'requested_to': body['to_id'],
+          };
+        case 'send_message':
+          sentBodies.add(body['content']! as String);
+          return {'message': message(4, body['content']! as String)};
+      }
+      fail('unexpected $name');
+    }
+
+    late Dependencies dependencies;
+    BackendChatDataSource? source;
+
+    setUp(sentBodies.clear);
+
+    // The test backend's placeholder client starts an auth refresh timer when
+    // it is first made; made inside a widget test's fake clock it would be
+    // left pending. Make it here, on the real one.
+    setUpAll(() => BackendChatDataSource.forTest(invoke: invoke).dispose());
+
+    Future<void> openChat(WidgetTester tester) async {
+      await tester.pumpWidget(
+        dependencies.inject(
+          ChatDemoApp(
+            softKeyboard: FakeSoftKeyboard(),
+            chatDataSourceLoader: () async =>
+                source = await BackendChatDataSource.connectForTest(invoke),
+          ),
+        ),
+      );
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    // Leaving sends the read mark the chat held; its call runs out here.
+    Future<void> leaveChat(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox());
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(Duration.zero);
+      }
+    }
+
+    ComposerView composerView(WidgetTester tester) =>
+        tester.widget<ComposerView>(find.byType(ComposerView));
+
+    testWidgets('a message is detected once as it is materialised, never on '
+        'mount', (tester) async {
+      dependencies = (await tester.runAsync(createTestDependencies))!;
+      addTearDown(dependencies.dispose);
+      final before = ChatBodyMarkdown.detectionRuns;
+
+      await openChat(tester);
+      final afterOpen = ChatBodyMarkdown.detectionRuns;
+
+      // Three messages arrive; the one with a link is trusted and not run.
+      expect(afterOpen - before, 2);
+      expect(
+        source!.getMessage(1)?.text,
+        'see [https://one.example](https://one.example) now',
+      );
+      expect(
+        source!.getMessage(2)?.text,
+        '[docs](https://flutter.dev) and https://two.example',
+      );
+
+      // Every message mounts again at another size; none is detected again.
+      tester.view
+        ..physicalSize = const Size(500, 700)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(ChatBodyMarkdown.detectionRuns, afterOpen);
+      await leaveChat(tester);
+    });
+
+    testWidgets('a send is detected, encoded and replaced by the stored '
+        'body', (tester) async {
+      dependencies = (await tester.runAsync(createTestDependencies))!;
+      addTearDown(dependencies.dispose);
+      await openChat(tester);
+
+      composerView(tester).controller.insertText('look https://a.b @al');
+      await tester.pump();
+      await tester.tap(
+        find.byKey(const ValueKey<String>(ChatComposerActions.primary)),
+      );
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      const wire = 'look [https://a.b](https://a.b) [@al](username:al)';
+      expect(sentBodies, [wire]);
+      expect(source!.getMessage(4)?.text, wire);
+      await leaveChat(tester);
+    });
+
+    testWidgets('the unsent text survives leaving the chat and reopening it, '
+        'and a send clears it', (tester) async {
+      dependencies = (await tester.runAsync(createTestDependencies))!;
+      addTearDown(dependencies.dispose);
+      await openChat(tester);
+      composerView(tester).controller.restore(
+        model.RichText('make it loud', const [
+          model.Entity(8, 4, model.EntityKind.bold),
+        ]),
+      );
+      await tester.pump();
+
+      await leaveChat(tester);
+      await openChat(tester);
+
+      expect(
+        composerView(tester).controller.richText,
+        model.RichText('make it loud', const [
+          model.Entity(8, 4, model.EntityKind.bold),
+        ]),
+      );
+
+      await tester.tap(
+        find.byKey(const ValueKey<String>(ChatComposerActions.primary)),
+      );
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await leaveChat(tester);
+      await openChat(tester);
+
+      expect(composerView(tester).controller.richText.plain, isEmpty);
+      await leaveChat(tester);
+    });
+
+    testWidgets('a chat read before opens from the message cache with its '
+        'rows, no spinner, while the server is slow to answer', (tester) async {
+      dependencies = (await tester.runAsync(createTestDependencies))!;
+      addTearDown(dependencies.dispose);
+      final cache = FakeMessageCache();
+      // The first run reads the chat online: its span reaches the cache.
+      await tester.runAsync(() async {
+        final first = await BackendChatDataSource.connectForTest(
+          invoke,
+          cache: cache,
+        );
+        await first.fetchRange(fromId: 0, toId: 63);
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        first.dispose();
+      });
+
+      // The next run: the server takes its time over the chat and the read
+      // mark; the rows it stores answer at once.
+      final slow = Completer<void>();
+      addTearDown(() {
+        if (!slow.isCompleted) slow.complete();
+      });
+      Future<Map<String, dynamic>> slowInvoke(
+        String name,
+        Map<String, dynamic> body,
+      ) async {
+        if (name == 'load_chat' || name == 'get_read_state') {
+          await slow.future;
+        }
+        return invoke(name, body);
+      }
+
+      await tester.pumpWidget(
+        dependencies.inject(
+          ChatDemoApp(
+            softKeyboard: FakeSoftKeyboard(),
+            chatDataSourceLoader: () async =>
+                source = await BackendChatDataSource.connectForTest(
+                  slowInvoke,
+                  cache: cache,
+                ),
+          ),
+        ),
+      );
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+      }
+
+      expect(source!.openedFromCache, isTrue);
+      expect(find.byType(DemoMessageBubble), findsWidgets);
+      await leaveChat(tester);
+    });
+  });
+}

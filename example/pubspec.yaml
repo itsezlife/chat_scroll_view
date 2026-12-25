@@ -57,7 +57,7 @@ dependencies:
     path: ../packages/glyph_atlas
   kv_shared_preferences:
     path: ../packages/kv_shared_preferences
-  # The app database (lib/src/common/database): the key-value table, the
+  # The app database (lib/src/common/storage): the key-value table, the
   # account cache's tables, and the executors it opens on each platform (the
   # same drift the account cache pins).
   drift: 2.34.0
@@ -162,7 +162,7 @@ dependencies:
   # The backend's account sync answers decoded into DTOs (json_serializable).
   json_annotation: ^4.12.0
   # The message notifications on a device and a desktop: conversations,
-  # channels, actions, launch details (lib/src/features/notifications).
+  # channels, actions, launch details (lib/src/feature/notifications).
   flutter_local_notifications: ^22.3.3
   # The app's badge on iOS and macOS (the plugin above sets it only with a
   # notification). 1.3.5, not 1.4: 1.4's Android build script does not

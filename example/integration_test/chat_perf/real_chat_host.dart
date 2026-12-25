@@ -4,13 +4,13 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/common/soft_keyboard_port.dart';
-import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/initialization_environment.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/initialize_dependencies.dart';
-import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
-import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
+import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/data/initialize_dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';

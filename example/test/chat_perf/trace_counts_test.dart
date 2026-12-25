@@ -3,13 +3,10 @@
 import 'package:chat_scroll_view/src/util/trace_section.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../integration_test/chat_perf/metrics.dart';
-import '../../integration_test/chat_perf/registry.dart';
-import '../../integration_test/chat_perf/report_document.dart';
-import '../../integration_test/chat_perf/trace_counts.dart';
 import '../../tool/chat_perf/baseline.dart';
 import '../../tool/chat_perf/build_fingerprint.dart';
 import '../../tool/chat_perf/verdict.dart';
+import '../support/perf_library.dart' hide judge;
 
 Map<String, Object?> _ev(String name, int ts, [String ph = 'B']) => {
   'name': name,

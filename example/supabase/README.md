@@ -317,7 +317,7 @@ behind that gets too long. Schedule it daily (pg_cron).
 ### The app's client
 
 The example app follows this log with `CHAT_SOURCE=backend`
-(`example/lib/src/features/chat/sync/backend/`):
+(`example/lib/src/backend/supabase/`):
 
 | Step | What the app does |
 | --- | --- |

@@ -8,7 +8,7 @@ restart reads the same messages back.
 Decision: [ADR 048](../../docs/adr/048-outgoing-messages.md). Diagnostics:
 [ADR 050](../../docs/adr/050-diagnostics-events.md).
 The example app is a working host: [its README](../../example/README.md#outgoing-messages-and-the-outbox-debug-panel)
-and `example/lib/src/features/chat/outbox/`.
+and `example/lib/src/feature/outbox/`.
 
 ## Types
 

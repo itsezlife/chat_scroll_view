@@ -1,11 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../integration_test/chat_perf/bench_setup.dart';
-import '../../integration_test/chat_perf/churn.dart';
-import '../../integration_test/chat_perf/corpus.dart';
-import '../../integration_test/chat_perf/metrics.dart';
-import '../../integration_test/chat_perf/registry.dart';
-import '../../integration_test/chat_perf/scenarios/churn_scenarios.dart';
+import '../support/perf_library.dart';
 
 ChurnFrame _f(
   int i, {

@@ -10,14 +10,14 @@ import 'package:chat_composer/chat_composer.dart'
         DraftOptionsPolicy,
         LinkPreviewDismissalPolicy;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/app/app_chrome.dart';
-import 'package:chat_scroll_view_example/src/common/constant/demo_config.dart';
-import 'package:chat_scroll_view_example/src/common/utils/mapped_value_listenable.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
-import 'package:chat_scroll_view_example/src/features/chat/data/address_link_preview_resolver.dart';
-import 'package:chat_scroll_view_example/src/features/chat/input/chat_input_set.dart';
-import 'package:chat_scroll_view_example/src/features/chat/input/chat_outgoing_message.dart';
-import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_bottom_chrome.dart';
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/util/mapped_value_listenable.dart';
+import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/address_link_preview_resolver.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/chat_outgoing_message.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_bottom_chrome.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart';

@@ -71,18 +71,18 @@ the user removes stays removed, and a pack shipped later (a corpus folder, or
 the demo packs on an install from before them) is installed on the next run. A tap on a pack's title opens its pack sheet (a bottom sheet
 on a phone, a centred box on desktop); Add and Remove change the panel at
 once, and a removal shows a bulletin with Undo for 2750 ms
-(`lib/src/features/chat/input/chat_pack_sheets.dart`). In a sticker sheet a
+(`lib/src/feature/packs/widget/chat_pack_sheets.dart`). In a sticker sheet a
 tap or a hold opens the content preview, whose Send sends the sticker; in an
 emoji sheet a tap inserts the emoji.
 
-The chat opens the sheets too (`lib/src/features/chat/utils/chat_pack_targets.dart`):
+The chat opens the sheets too (`lib/src/feature/packs/data/chat_pack_targets.dart`):
 a tap on a sticker message opens its pack's sticker sheet, whose stickers send
 to the chat; a tap on a custom emoji, in text or alone, opens its pack's emoji
 sheet, which shows a tapped emoji of the text large above it. The lone thumbs-up keeps its replay and interaction, and a GIF, a clip
 or a sticker of no pack opens nothing. The menu of a message with custom
 emoji ends with "This message contains emoji from ... pack." (one pack, by
 its title) or "... from N Packs." (several, each once), which opens one emoji
-sheet of them all (`lib/src/features/chat/utils/message_emoji_packs.dart`).
+sheet of them all (`lib/src/feature/message_menu/widget/message_emoji_packs.dart`).
 
 The bundled demo packs (Lottie, static and video stickers, MP4 clips and
 GIFs) are not installed and so are on no panel page: they stay in the app for the showcase
@@ -90,7 +90,7 @@ chat, which shows every one of them, and one already among the recents, the
 favourites or the saved GIFs stays listed there. Tapping a sticker or GIF sends it as a message
 and leaves the panel open; a sent sticker or GIF cannot be edited. Wiring:
 `lib/src/feature/packs/data/packs_setup.dart` (the page sources) and
-`lib/src/features/chat/input/media_panel_pages.dart`.
+`lib/src/feature/composer/widget/media_panel_pages.dart`.
 
 ## Giphy GIFs on the GIF page
 
@@ -154,7 +154,7 @@ entry for the pressed item, or the whole album from the message), the
 selection bar (Android, when every selected message holds only files) and the
 viewer's overflow menu. Every save is one `saveContent` job on mpx's
 `MediaSaver`, so content not downloaded yet is fetched first, with one
-progress. The wiring is under `lib/src/features/chat/save/`.
+progress. The wiring is under `lib/src/feature/media_save/`.
 
 The entry depends on the item's kind and the platform:
 
@@ -223,7 +223,7 @@ tape.
 
 ## App database
 
-One SQLite database (`lib/src/common/database/`): the app's key-value
+One SQLite database (`lib/src/common/storage/`): the app's key-value
 values and the account cache's tables (messages, chat list, sync state),
 which `account_cache_drift` ships as `account_cache.drift`. It is a file in the platform's application support
 folder (not the cache folder: it holds the app's own values too), the
@@ -282,7 +282,7 @@ the demo's own ids (`LocalIds`), and each chat maps the server's ids to them,
 so a message that failed to send stays where it is: later sends go below it,
 Retry brings it back at the end, Delete removes it, and a restart (with the
 app's key-value store) puts it back where it was. The host wiring is under
-`lib/src/features/chat/outbox/`; the package's
+`lib/src/feature/outbox/`; the package's
 [README](../packages/chat_outbox/README.md) says what each duty is.
 
 The demo server scripts its next answer per chat from the script sheet in the
@@ -310,7 +310,7 @@ a `debugAction` event before it acts, so the record survives a kill.
 The demo chats follow account sync (`SyncEngine`, ADR 053) with no hosted
 backend: every change the in-process server makes (a message stored, edited,
 deleted, read by a peer or by the user) is written to an update log
-(`DemoUpdateLog`, under `lib/src/features/chat/sync/`), which the engine
+(`DemoUpdateLog`, under `lib/src/backend/fake/`), which the engine
 follows over the app database's account cache. The chat list rows show each
 chat's newest message and the server's unread count; an open chat takes new
 messages, deletes, reads from elsewhere and the second check from the
@@ -342,7 +342,7 @@ default) the list shows the demo entries as they are.
 ## Account sync on the backend
 
 With `CHAT_SOURCE=backend` the engine follows the backend's update log
-instead (`BackendSyncSource`, under `lib/src/features/chat/sync/backend/`):
+instead (`BackendSyncSource`, under `lib/src/backend/supabase/`):
 the account sync Edge Functions (`get_state`, `get_difference`,
 `load_dialogs`, `get_peer_dialogs`) and the Realtime inserts of
 `public.user_updates` for the signed-in user. The first launch signs in
