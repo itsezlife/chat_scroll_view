@@ -23,6 +23,8 @@ import 'package:chat_scroll_view_example/src/feature/message/model/message_body_
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/demo_photos.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/video_sticker_pack.dart';
 import 'package:chat_ui/chat_ui.dart';
@@ -197,7 +199,13 @@ void main() {
       ),
     );
     addTearDown(media.dispose);
-    final host = MessageBodyContext(assets: scope, policy: emoji, media: media);
+    final host = MessageBodyContext(
+      documents: BundledDocuments.document,
+      stickerFor: AnimatedEmojiPack.stickerFor,
+      assets: scope,
+      policy: emoji,
+      media: media,
+    );
     final selection = ChatSelectionController(chatId: 'chat-1');
     final controller = ChatScrollController()..jumpTo(sending ? 5 : 4);
     addTearDown(selection.dispose);

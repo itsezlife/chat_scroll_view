@@ -1,8 +1,7 @@
 import 'package:attach_model/attach_model.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/document_embed.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/chat_document.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/local_content_source.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/platform/local_file.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:mpx_core/mpx_core.dart';
@@ -45,7 +44,7 @@ final class SentDocuments implements LocalContentSource {
     _sent[id] = (document: document, path: path);
     _paths[document.key.mediaKey] = path;
     _know(
-      BundledDocuments.previews.descriptorOf(
+      const SvgDocumentPreview().descriptorOf(
             document.key,
             mimeType: document.mimeType,
             name: document.name,

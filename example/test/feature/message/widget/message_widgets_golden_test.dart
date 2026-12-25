@@ -58,7 +58,7 @@ void main() {
     'test/feature/message/widget/message_widgets_golden_test.dart',
   );
   // Goldens sit next to this file, also when test/unit_test.dart runs it.
-  group('demo widget goldens', () {
+  group('message widget goldens', () {
     testWidgets('incoming message bubble', (tester) async {
       await tester.pumpWidget(
         _box(

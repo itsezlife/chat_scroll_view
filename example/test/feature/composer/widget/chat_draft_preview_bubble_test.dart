@@ -17,6 +17,8 @@ import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_draft_
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_assets/content_assets.dart';
@@ -56,7 +58,13 @@ void main() {
       resolver: FakeLinkPreviewResolver(),
       policy: const MessageMediaPolicy.android(),
     );
-    bodies = MessageBodyContext(assets: scope, policy: emoji, media: media);
+    bodies = MessageBodyContext(
+      documents: BundledDocuments.document,
+      stickerFor: AnimatedEmojiPack.stickerFor,
+      assets: scope,
+      policy: emoji,
+      media: media,
+    );
     taps = [];
     addTearDown(scope.dispose);
     addTearDown(emoji.dispose);

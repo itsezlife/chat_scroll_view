@@ -1,6 +1,5 @@
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_chrome.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_meta_pill.dart'
-    show measureEmojiLine;
+import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_meta_pill.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_service_colors.dart';
 import 'package:flutter/widgets.dart';
 
@@ -63,9 +62,13 @@ final class EmojiHeaderMeasure {
     final plain = _textStyle(chrome);
     double line(String? text, TextStyle style) => text == null
         ? 0
-        : measureEmojiLine(text, style, direction).width.clamp(0, maxLine);
-    final nameHeight = measureEmojiLine('Ag', name, direction).height;
-    final textHeight = measureEmojiLine('Ag', plain, direction).height;
+        : EmojiMetaPill.measureLine(
+            text,
+            style,
+            direction,
+          ).width.clamp(0, maxLine);
+    final nameHeight = EmojiMetaPill.measureLine('Ag', name, direction).height;
+    final textHeight = EmojiMetaPill.measureLine('Ag', plain, direction).height;
     final fwd = data.forwardedFrom == null
         ? 0.0
         : [

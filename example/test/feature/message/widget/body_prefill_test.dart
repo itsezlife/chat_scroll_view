@@ -96,12 +96,9 @@ void main() {
                 controller: controller,
                 selectionController: selection,
                 messageBuilder: (context, id, message, status, runLayout) =>
-                    buildDemoMessage(
-                      context,
-                      id,
+                    MessageBubble.orSkeleton(
                       message,
-                      status,
-                      runLayout,
+                      runLayout: runLayout,
                       isOutgoing: message?.sender == 'Hixie',
                       selection: selection,
                     ),

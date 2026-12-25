@@ -14,6 +14,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dar
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/self_user.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/chat_document.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notify_settings_server.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/push_devices.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_edit.dart';
@@ -267,6 +268,10 @@ abstract interface class AccountChats {
 
   /// Whether [chat] is the user's own saved chat.
   bool isSaved(CachedChatId chat);
+
+  /// The document the messages of these chats name [id]; null for an id the
+  /// server does not know.
+  ChatDocument? documentOf(String id);
 
   /// What the user may do in the chat [chatId] of [kind] as it opens, at
   /// [now] (a dated ban is dated from it); messages are held to

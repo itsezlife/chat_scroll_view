@@ -178,12 +178,12 @@ class _EmojiMessageState extends State<EmojiMessage> {
         final hasHeader = widget.header != null && !isSticker;
         final bare = geometry(0, hasHeader: hasHeader);
 
-        final time = emojiMetaTime(
+        final time = EmojiMetaPill.timeLabel(
           widget.createdAt,
           edited: widget.edited,
           l10n: context.l10n,
         );
-        final metrics = measureEmojiMeta(
+        final metrics = EmojiMetaPill.measure(
           chrome: chrome,
           time: time,
           views: widget.views,
@@ -312,7 +312,7 @@ class _EmojiMessageState extends State<EmojiMessage> {
           messageId: widget.messageId,
           // The menu's scrim lights what the message paints, part by part,
           // not a bubble around the lot.
-          shape: emojiSurfaceParts(
+          shape: EmojiSurfaceParts.of(
             chrome: chrome,
             art: body.content.shift(bodyRect.topLeft),
             pill: showsMeta ? pillRect : null,

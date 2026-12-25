@@ -28,76 +28,8 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_md/flutter_md.dart';
 
-/// Builds a demo message widget for the widget-based [ChatScrollView].
-///
-/// Returns a shimmer placeholder while [message] is `null` (chunk loading),
-/// and a [MessageBubble] once the message has been fetched.
-///
-/// The bubble uses [ChatMessageChangeTransition] for text + time/status packing
-/// and edit morph — the same host API apps should wire inside their own
-/// `messageBuilder`.
-///
-/// For run-grouped rendering (avatar on the **last** message, sender name on
-/// the **first**) use [MessageRunLayout] from the viewport — see
-/// `chat_screen.dart`.
-///
-/// When [selection] is set, the body registers with [ChatSelectionController]
-/// and mounts [MarkdownWidget] with engine-owned markdown text selection.
-/// [isOutgoing] says the message is the user's own.
-/// [host] connects the bodies to the chat screen's asset cache: with it the
-/// markdown body paints inline embeds and an emoji-only message gets
-/// [EmojiMessage]; without it every image shows its alt text.
-Widget buildDemoMessage(
-  BuildContext context,
-  int id,
-  IChatMessage? message,
-  ChatMessageStatus status,
-  MessageRunLayout runLayout, {
-  required bool isOutgoing,
-  ChatSelectionController? selection,
-  MessageBodyContext? host,
-  MessageDelivery? delivery,
-  void Function(String sender)? onAvatarTap,
-  void Function(String sender)? onSenderTap,
-}) {
-  if (message == null) return const MessageSkeleton();
-  return MessageBubble(
-    message: message,
-    isOutgoing: isOutgoing,
-    runLayout: runLayout,
-    selection: selection,
-    host: host,
-    delivery: delivery,
-    onAvatarTap: onAvatarTap,
-    onSenderTap: onSenderTap,
-  );
-}
-
 ChatMessageThemeData _layoutOf(BuildContext context) =>
     ChatScrollTheme.messageOf(context);
-
-/// The markdown theme of an outgoing or incoming bubble body under
-/// [context]: one instance per app theme, side and text style, as the
-/// engine keeps a body's laid-out text only while its theme is the same
-/// instance.
-MarkdownThemeData demoBubbleMarkdownTheme(
-  BuildContext context, {
-  required bool outgoing,
-  TextStyle? textStyle,
-}) {
-  final bubble = MessageTokensScope.of(context).bubble(outgoing: outgoing);
-  final style = textStyle ?? bubble.bodyStyle;
-  final base = MarkdownTheme.maybeOf(context) ?? demoDarkMarkdownTheme(context);
-  return (_bubbleThemes[base] ??= {})[(
-    style,
-    bubble.link,
-    bubble.mention,
-  )] ??= base.copyWith(
-    textStyle: style,
-    linkColor: bubble.link,
-    mentionColor: bubble.mention,
-  );
-}
 
 // --- Bubble ---------------------------------------------------------------
 
@@ -132,6 +64,31 @@ class MessageBubble extends StatelessWidget {
     this.registersMedia = true,
     super.key,
   });
+
+  /// The row of [message]: its bubble once it is fetched, a skeleton while
+  /// its chunk still loads (null).
+  static Widget orSkeleton(
+    IChatMessage? message, {
+    required bool isOutgoing,
+    required MessageRunLayout runLayout,
+    ChatSelectionController? selection,
+    MessageBodyContext? host,
+    MessageDelivery? delivery,
+    void Function(String sender)? onAvatarTap,
+    void Function(String sender)? onSenderTap,
+  }) => switch (message) {
+    final message? => MessageBubble(
+      message: message,
+      isOutgoing: isOutgoing,
+      runLayout: runLayout,
+      selection: selection,
+      host: host,
+      delivery: delivery,
+      onAvatarTap: onAvatarTap,
+      onSenderTap: onSenderTap,
+    ),
+    null => const MessageSkeleton(),
+  };
 
   /// What the time pill of the user's own message shows, how its row appears
   /// and its retry; without one an own message shows two checks.
@@ -474,7 +431,7 @@ class _Bubble extends StatelessWidget {
   /// Send timestamp; formatted by meta for the meta slot.
   final DateTime createdAt;
 
-  /// When true, meta shows an “edited” label (demo: `updatedAt != createdAt`).
+  /// When true, meta shows an “edited” label (`updatedAt != createdAt`).
   final bool edited;
 
   /// When true, right-column colors and a delivery tick in meta.
@@ -527,7 +484,7 @@ class _Bubble extends StatelessWidget {
     // The style and scale the body's text lays out in: the markdown
     // theme's, or the ambient ones a plain text merges into.
     final (bodyStyle, bodyScaler) = switch (body) {
-      _RegisteredChatMdBody() => switch (demoBubbleMarkdownTheme(
+      _RegisteredChatMdBody() => switch (MessageMarkdownTheme.bubbleOf(
         context,
         outgoing: isOutgoing,
         textStyle: textStyle,
@@ -677,14 +634,6 @@ class _RegisteredChatMdBody extends StatefulWidget {
   State<_RegisteredChatMdBody> createState() => _RegisteredChatMdBodyState();
 }
 
-/// The bubble themes over each app theme, one per text style, link and
-/// mention colour (so one per side of each set of tokens): the
-/// engine keeps a body's laid-out text only while its theme is the same
-/// instance, and a theme made per build laid every rebuilt or returning
-/// bubble out again.
-final Expando<Map<(TextStyle, Color?, Color?), MarkdownThemeData>>
-_bubbleThemes = Expando('demo bubble themes');
-
 class _RegisteredChatMdBodyState extends State<_RegisteredChatMdBody> {
   Object? _token;
 
@@ -731,7 +680,7 @@ class _RegisteredChatMdBodyState extends State<_RegisteredChatMdBody> {
 
   @override
   Widget build(BuildContext context) {
-    final bubbleMarkdownTheme = demoBubbleMarkdownTheme(
+    final bubbleMarkdownTheme = MessageMarkdownTheme.bubbleOf(
       context,
       outgoing: widget.isOutgoing,
       textStyle: widget.textStyle,

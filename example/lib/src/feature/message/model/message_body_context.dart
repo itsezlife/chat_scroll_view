@@ -7,13 +7,12 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatMediaSizePolicy,
         ChatStickerPlayback;
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/chat_document.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/reference_media_sizes.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/sticker_play_memory.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/document_embed.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart'
     show DescribeContent;
 import 'package:content_assets/content_assets.dart';
@@ -33,8 +32,12 @@ import 'package:mpx_core/mpx_core.dart';
 final class MessageBodyContext {
   /// Connects the bodies to [assets] and weighs [policy] for each message.
   ///
-  /// [stickerFor] is the host's `unicode` to `document` map for a lone emoji;
-  /// by default the animated pack's. [plays] is the memory of what already
+  /// [documents] answers what the row of a document a message names by id
+  /// shows, null for an id nobody knows; [documentPreviews] is the policy of
+  /// SVG previews on those rows, null for none.
+  ///
+  /// [stickerFor] is the host's `unicode` to `document` map for a lone emoji.
+  /// [plays] is the memory of what already
   /// played on this screen. [playbackFor] is the host's choice of how the
   /// sticker of an emoji plays, from the kind of asset and the user's
   /// animation settings; by default a unicode emoji plays once and rests on
@@ -68,8 +71,8 @@ final class MessageBodyContext {
   MessageBodyContext({
     required ContentAssetScope assets,
     required this.policy,
-    ContentKey? Function(ContentKey key) stickerFor =
-        AnimatedEmojiPack.stickerFor,
+    required ChatDocument? Function(String id) documents,
+    required ContentKey? Function(ContentKey key) stickerFor,
     StickerPlayMemory? plays,
     this.playbackFor = ChatStickerPlayback.defaultFor,
     DescribeContent? describe,
@@ -77,8 +80,7 @@ final class MessageBodyContext {
     ChatMediaSizePolicy? mediaSizes,
     AutoDownloadContext? downloadContext,
     ValueListenable<MediaStageStyle>? stages,
-    ChatDocument? Function(String id) documents = BundledDocuments.document,
-    SvgDocumentPreview? documentPreviews = BundledDocuments.previews,
+    SvgDocumentPreview? documentPreviews = const SvgDocumentPreview(),
     ValueListenable<DocumentRowStyle>? documentStyle,
     this.media,
     this.plainText,

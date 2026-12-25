@@ -22,6 +22,8 @@ import 'package:chat_scroll_view_example/src/feature/message/model/message_body_
 import 'package:chat_scroll_view_example/src/feature/message/model/message_tokens.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
@@ -99,7 +101,12 @@ void main() {
   }) async {
     scope = ContentAssetScope.withMedia(producer: FakeAssetProducer());
     largeEmoji = ValueNotifier(const LargeEmojiPolicy(enabled: true));
-    host = MessageBodyContext(assets: scope, policy: largeEmoji);
+    host = MessageBodyContext(
+      documents: BundledDocuments.document,
+      stickerFor: AnimatedEmojiPack.stickerFor,
+      assets: scope,
+      policy: largeEmoji,
+    );
     selection = ChatSelectionController(policy: policy);
     scroll = ChatScrollController()..jumpTo(_second);
     tester.view

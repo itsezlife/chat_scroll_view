@@ -20,6 +20,8 @@ import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_messag
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_meta_pill.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_reactions_row.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart';
@@ -53,7 +55,12 @@ void main() {
   setUp(() {
     scope = ContentAssetScope.withMedia(producer: FakeAssetProducer());
     policy = ValueNotifier(const LargeEmojiPolicy(enabled: true));
-    host = MessageBodyContext(assets: scope, policy: policy);
+    host = MessageBodyContext(
+      documents: BundledDocuments.document,
+      stickerFor: AnimatedEmojiPack.stickerFor,
+      assets: scope,
+      policy: policy,
+    );
     selection = ChatSelectionController();
   });
   tearDown(() {

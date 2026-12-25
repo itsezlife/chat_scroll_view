@@ -27,6 +27,8 @@ import 'package:chat_scroll_view_example/src/feature/message/model/message_media
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/message_delivery_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/testing.dart' show FakeLinkPreviewResolver;
@@ -160,6 +162,8 @@ void main() {
           policy: policy,
         );
         final body = MessageBodyContext(
+          documents: BundledDocuments.document,
+          stickerFor: AnimatedEmojiPack.stickerFor,
           assets: scope,
           policy: emoji,
           media: host,

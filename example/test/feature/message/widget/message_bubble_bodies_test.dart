@@ -18,6 +18,7 @@ import 'package:chat_scroll_view_example/src/feature/message/model/message_body_
 import 'package:chat_scroll_view_example/src/feature/message/model/reference_media_sizes.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
@@ -89,7 +90,12 @@ void main() {
     producer = FakeAssetProducer();
     scope = ContentAssetScope.withMedia(producer: producer);
     policy = ValueNotifier(const LargeEmojiPolicy(enabled: true));
-    host = MessageBodyContext(assets: scope, policy: policy);
+    host = MessageBodyContext(
+      documents: BundledDocuments.document,
+      stickerFor: AnimatedEmojiPack.stickerFor,
+      assets: scope,
+      policy: policy,
+    );
     interactions.clear();
   });
   tearDown(() {
@@ -152,12 +158,9 @@ void main() {
               controller: controller,
               selectionController: selection,
               messageBuilder: (context, id, message, status, runLayout) =>
-                  buildDemoMessage(
-                    context,
-                    id,
+                  MessageBubble.orSkeleton(
                     message,
-                    status,
-                    runLayout,
+                    runLayout: runLayout,
                     isOutgoing: false,
                     selection: selection,
                     host: bodies ?? host,
@@ -410,6 +413,8 @@ void main() {
       const sticker = ContentKey.document('sticker');
       const gif = ContentKey.document('giphy:abc');
       final own = MessageBodyContext(
+        documents: BundledDocuments.document,
+        stickerFor: AnimatedEmojiPack.stickerFor,
         assets: scope,
         policy: policy,
         mediaSizes: const ReferenceMediaSizes.mobile(),

@@ -13,13 +13,13 @@ Widget get _app => MaterialApp(
 );
 
 void main() {
-  group('demoDarkMarkdownTheme link underline', () {
+  group('MessageMarkdownTheme link underline', () {
     testWidgets('underlines links on Android', (tester) async {
       await tester.pumpWidget(_app);
       final previous = debugDefaultTargetPlatformOverride;
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       try {
-        final theme = demoDarkMarkdownTheme(
+        final theme = MessageMarkdownTheme.dataOf(
           tester.element(find.byType(SizedBox)),
         );
         expect(
@@ -36,7 +36,7 @@ void main() {
       final previous = debugDefaultTargetPlatformOverride;
       debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
       try {
-        final theme = demoDarkMarkdownTheme(
+        final theme = MessageMarkdownTheme.dataOf(
           tester.element(find.byType(SizedBox)),
         );
         expect(
@@ -49,13 +49,13 @@ void main() {
     });
   });
 
-  group('demoDarkMarkdownTheme inline layer', () {
+  group('MessageMarkdownTheme inline layer', () {
     testWidgets('hides no image span: an embed or its alt text shows', (
       tester,
     ) async {
       await tester.pumpWidget(_app);
 
-      final theme = demoDarkMarkdownTheme(
+      final theme = MessageMarkdownTheme.dataOf(
         tester.element(find.byType(SizedBox)),
       );
 
@@ -75,7 +75,7 @@ void main() {
         ),
       );
 
-      final theme = demoDarkMarkdownTheme(
+      final theme = MessageMarkdownTheme.dataOf(
         tester.element(find.byType(SizedBox)),
       );
 

@@ -7,6 +7,8 @@ import 'package:chat_scroll_view_example/src/common/config/app_config.dart'
     show BundledMessages;
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/chat_document.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:content_model/content_model.dart'
     show CachedChatId, ChatSummary;
 
@@ -35,6 +37,9 @@ final class AccountChats$Fake implements AccountChats {
   @override
   bool isSaved(CachedChatId chat) =>
       BundledAccount.isSaved(ChatId.ofAccount(chat));
+
+  @override
+  ChatDocument? documentOf(String id) => BundledDocuments.document(id);
 
   @override
   ChatCapabilities capabilitiesOf(

@@ -1,38 +1,13 @@
 import 'dart:ui' as ui;
 
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/chat_document.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_tokens.dart';
 import 'package:content_assets/content_assets.dart';
-import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 import 'package:mpx_core/mpx_core.dart';
-
-/// What the host knows about a document sent in a message: its content key,
-/// its name, its type and its size.
-@immutable
-final class ChatDocument {
-  /// A document of [key], called [name].
-  const ChatDocument({
-    required this.key,
-    required this.name,
-    this.mimeType,
-    this.byteSize,
-  });
-
-  /// The document's content.
-  final ContentKey key;
-
-  /// The file name shown in its row.
-  final String name;
-
-  /// Its media type, when the host knows it.
-  final String? mimeType;
-
-  /// Its size in bytes, when the host knows it.
-  final int? byteSize;
-}
 
 /// How a document row is laid out and set: the host's to change, the
 /// reference's by default.

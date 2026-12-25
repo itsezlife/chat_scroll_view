@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_markdown_theme.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
@@ -139,7 +139,7 @@ class _BodyPrefillState extends State<BodyPrefill> {
             context,
             controller: widget.selection,
             messageId: id,
-            theme: demoBubbleMarkdownTheme(context, outgoing: outgoing),
+            theme: MessageMarkdownTheme.bubbleOf(context, outgoing: outgoing),
           ),
           maxWidth: widths[outgoing] ??= _bodyWidth(
             box.size.width,

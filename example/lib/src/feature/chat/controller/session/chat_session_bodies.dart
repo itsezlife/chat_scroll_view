@@ -12,7 +12,6 @@ import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_p
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/document_embed.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:flutter/foundation.dart';
 import 'package:mpx_core/mpx_core.dart' show MediaStageStyle;
 
@@ -77,9 +76,10 @@ final class ChatSession$Bodies {
       downloadContext: kind.downloadContext,
       stages: _$stages,
       documents: (id) =>
-          BundledDocuments.document(id) ??
+          dependencies.backend.chats.documentOf(id) ??
           dependencies.sentDocuments.document(id),
       documentStyle: _$documentStyle,
+      stickerFor: AnimatedEmojiPack.stickerFor,
       media: media.host,
       plainText: dependencies.tuning.plainText,
       trace: dependencies.mediaTrace,

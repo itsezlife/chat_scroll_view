@@ -7,6 +7,7 @@ import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_messag
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_header_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_reactions_row.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart';
@@ -83,6 +84,7 @@ void main() {
     final selection = ChatSelectionController();
     addTearDown(selection.dispose);
     final host = MessageBodyContext(
+      documents: BundledDocuments.document,
       assets: scope,
       policy: policy,
       stickerFor: (key) => stickerOf,

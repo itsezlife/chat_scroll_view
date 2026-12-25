@@ -419,6 +419,7 @@ import 'feature/message/widget/message_bubble_edit_transition_test.dart'
     as message_bubble_edit_transition_test;
 import 'feature/message/widget/message_bubble_markdown_registration_test.dart'
     as message_bubble_markdown_registration_test;
+import 'feature/message/widget/message_bubble_test.dart' as message_bubble_test;
 import 'feature/message/widget/message_markdown_theme_test.dart'
     as markdown_theme_test;
 import 'feature/message/widget/message_row_frame_test.dart'
@@ -1445,6 +1446,10 @@ void main() {
   group(
     'feature/app/widget/demo_chat_theme_test.dart',
     demo_chat_theme_test.main,
+  );
+  group(
+    'feature/message/widget/message_bubble_test.dart',
+    message_bubble_test.main,
   );
   group(
     'feature/message/widget/message_markdown_theme_test.dart',

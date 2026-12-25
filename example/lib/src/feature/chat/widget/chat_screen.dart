@@ -272,12 +272,9 @@ class _ChatLayoutState extends State<_ChatLayout> {
     valueListenable: _previewing,
     builder: (context, previewing, row) =>
         IgnorePointer(ignoring: previewing, child: row),
-    child: buildDemoMessage(
-      context,
-      id,
+    child: MessageBubble.orSkeleton(
       message,
-      status,
-      runLayout,
+      runLayout: runLayout,
       isOutgoing: message != null && _session.messages.isSelf(message),
       selection: _selection,
       host: _session.bodies.host,
