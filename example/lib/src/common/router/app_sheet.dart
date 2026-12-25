@@ -1,10 +1,10 @@
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
 
-/// The example's bottom sheet: the chrome sheet route
+/// The app's bottom sheet: the chrome sheet route
 /// ([ChromeSheetRoute]) over a [ChromeSheet] with a Material-coloured
-/// surface, for the demo's own sheets (debug switches, link actions, a
-/// paste's preview).
+/// surface, for the app's own sheets (link actions, a paste's preview, debug
+/// switches).
 ///
 /// The page reads the chrome face (the route's [ChromeSheetRoot]); the body
 /// sits on a transparent [Material], so the content's buttons, switches and
@@ -12,9 +12,9 @@ import 'package:flutter/material.dart';
 /// status bar and above the keyboard scrolls inside the sheet, and its end
 /// clears the bottom safe area. A tap on the barrier closes the sheet, and
 /// so does a pull down, which the chrome sheet takes by default.
-class ExampleSheet extends StatelessWidget {
+class AppSheet extends StatelessWidget {
   /// A sheet around [child].
-  const ExampleSheet({required this.child, super.key});
+  const AppSheet({required this.child, super.key});
 
   /// The content, laid out at its own height up to the room there is.
   final Widget child;
@@ -42,7 +42,7 @@ class ExampleSheet extends StatelessWidget {
     ),
     barrierColor: Colors.black54,
     settings: settings,
-    builder: (context) => ExampleSheet(child: Builder(builder: builder)),
+    builder: (context) => AppSheet(child: Builder(builder: builder)),
   );
 
   @override

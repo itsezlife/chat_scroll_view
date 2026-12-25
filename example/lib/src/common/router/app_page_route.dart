@@ -1,8 +1,9 @@
 import 'package:chat_ui/chat_ui.dart' show HeldOpenRoute;
 import 'package:flutter/cupertino.dart';
 
-/// The route a chat is pushed with from the chat list: the iOS slide with
-/// its parallax and edge-swipe back, over a page that keeps painting.
+/// The route every page of the app is pushed with, a chat first of all: the
+/// iOS slide with its parallax and edge-swipe back, over a page that keeps
+/// painting.
 ///
 /// Mirrors the route the product this demo measures against opens its chats
 /// with, because the cost of opening a chat is mostly what the transition
@@ -16,21 +17,21 @@ import 'package:flutter/cupertino.dart';
 /// - **Held.** Opened through a `HeldOpen`, the chat is built at the tap
 ///   and slides in once its first rows are laid out (or the hold's timeout
 ///   passes), never as an empty page.
-class ChatPageRoute<T> extends PageRoute<T>
+class AppPageRoute<T> extends PageRoute<T>
     with CupertinoRouteTransitionMixin<T>, HeldOpenRoute<T> {
-  /// Pushes [builder]'s chat.
-  ChatPageRoute({required this.builder, super.settings}) : expanded = false;
+  /// Slides [builder]'s page in.
+  AppPageRoute({required this.builder, super.settings}) : expanded = false;
 
   /// The page of a chat preview opened fully: the card already fills the
   /// window, so it comes in with no transition (and still slides out on
   /// back).
-  ChatPageRoute.expanded({required this.builder, super.settings})
+  AppPageRoute.expanded({required this.builder, super.settings})
     : expanded = true;
 
   /// Whether the page came from a preview, with no push transition.
   final bool expanded;
 
-  /// Builds the chat.
+  /// Builds the page.
   final WidgetBuilder builder;
 
   /// Length of the push and the pop.

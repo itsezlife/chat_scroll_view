@@ -43,7 +43,7 @@ class ContactsPage extends StatefulWidget {
   static Route<void> route({
     required ChatListDataSource data,
     required ContactWriter writer,
-  }) => ChatPageRoute<void>(
+  }) => AppPageRoute<void>(
     settings: const RouteSettings(name: 'contacts'),
     builder: (context) => ContactsPage(data: data, writer: writer),
   );

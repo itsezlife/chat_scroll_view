@@ -184,7 +184,7 @@ class SettingsPage extends StatefulWidget {
     Route<void> Function()? contactsPage,
     NotificationSettingsStore? notificationSettings,
     NotificationAccessPort? notificationAccess,
-  }) => ChatPageRoute<void>(
+  }) => AppPageRoute<void>(
     settings: const RouteSettings(name: 'settings'),
     builder: (context) => SettingsPage(
       largeEmoji: largeEmoji,

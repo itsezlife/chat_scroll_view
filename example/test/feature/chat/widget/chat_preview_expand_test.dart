@@ -9,7 +9,7 @@
 ///
 /// **Seam:** `ChatListPreview.show` from a page of the app's chrome, its
 /// chat the real chat screen on a generated source, its expand pushing
-/// `ChatPageRoute.expanded`; read back through the rows' painted rects.
+/// `AppPageRoute.expanded`; read back through the rows' painted rects.
 library;
 
 import 'package:chat_composer/chat_composer.dart' show ComposerView;
@@ -65,7 +65,7 @@ void main() {
       onAction: (context, chat, action) {},
       onExpand: (chat, screen) => Navigator.of(
         list,
-      ).push(ChatPageRoute<void>.expanded(builder: (_) => screen)),
+      ).push(AppPageRoute<void>.expanded(builder: (_) => screen)),
     );
     await tester.pumpWidget(
       dependencies.inject(
@@ -258,7 +258,7 @@ void main() {
       final route = ModalRoute.of(
         tester.element(find.byType(WidgetChatScreen)),
       );
-      expect(route, isA<ChatPageRoute<void>>());
+      expect(route, isA<AppPageRoute<void>>());
       expect(route!.isCurrent, isTrue);
       Navigator.of(tester.element(find.byType(WidgetChatScreen))).pop();
       for (var i = 0; i < 8; i++) {

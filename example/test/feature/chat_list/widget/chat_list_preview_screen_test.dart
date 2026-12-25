@@ -225,8 +225,8 @@ void main() {
     expect(find.byType(ComposerView), findsOneWidget);
     expect(find.byKey(ChatHeader.backKey), findsOneWidget);
     final route = ModalRoute.of(tester.element(find.byType(WidgetChatScreen)));
-    expect(route, isA<ChatPageRoute<void>>());
-    expect((route! as ChatPageRoute<void>).expanded, isTrue);
+    expect(route, isA<AppPageRoute<void>>());
+    expect((route! as AppPageRoute<void>).expanded, isTrue);
     expect(route.isCurrent, isTrue);
     expect(dependencies.previews.isOpen.value, isFalse);
 
@@ -315,7 +315,7 @@ void main() {
     expect(find.byType(ComposerView), findsOneWidget);
     await _settle(tester);
     final route = ModalRoute.of(tester.element(find.byType(WidgetChatScreen)));
-    expect(route, isA<ChatPageRoute<void>>());
+    expect(route, isA<AppPageRoute<void>>());
     expect(route!.isCurrent, isTrue);
     await tester.binding.handlePopRoute();
     await _settle(tester);

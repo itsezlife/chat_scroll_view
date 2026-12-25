@@ -128,7 +128,7 @@ class ChatFoldersPage extends StatefulWidget {
     required ChatListDataSource data,
     required ChatListCommands commands,
     Route<void> Function()? contactsPage,
-  }) => ChatPageRoute<void>(
+  }) => AppPageRoute<void>(
     settings: const RouteSettings(name: 'folders'),
     builder: (context) => ChatFoldersPage(
       data: data,
@@ -200,7 +200,7 @@ class _ChatFoldersPageState extends State<ChatFoldersPage> {
 
   void _rename(ChatFilter filter) => _guard.run(
     () => Navigator.of(context).push(
-      ChatPageRoute<void>(
+      AppPageRoute<void>(
         settings: const RouteSettings(name: 'folder-name'),
         builder: (context) =>
             ChatFolderNamePage(filter: filter, commands: widget.commands),

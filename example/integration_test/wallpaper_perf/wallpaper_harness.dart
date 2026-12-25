@@ -95,7 +95,7 @@ final class WallpaperHarness {
   Future<void> closeChat() async {
     await _tester.binding.handlePopRoute();
     await _tester.pump();
-    await _tester.pump(ChatPageRoute.duration);
+    await _tester.pump(AppPageRoute.duration);
     await settle(_tester);
   }
 

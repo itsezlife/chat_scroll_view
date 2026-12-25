@@ -93,7 +93,7 @@ import 'package:flutter/material.dart';
 import 'package:swipe_pager/swipe_pager.dart' show SwipePagerController;
 
 /// The page a chat is opened from: a list of chats, each pushing [chat] with
-/// a [ChatPageRoute].
+/// a [AppPageRoute].
 ///
 /// With account sync ([chatList]) the rows are the chat list's own skin
 /// (`ChatListView` over a `SyncChatListDataSource` and a
@@ -554,7 +554,7 @@ class _ChatListScreenState extends State<ChatListScreen>
           _commands?.clearUnreadMark(summary.chat);
           await Navigator.of(
             context,
-          ).push(ChatPageRoute<void>.expanded(builder: (_) => screen));
+          ).push(AppPageRoute<void>.expanded(builder: (_) => screen));
         },
       );
       widget.swipeAction?.action.addListener(_onSwipeAction);
@@ -761,7 +761,7 @@ class _ChatListScreenState extends State<ChatListScreen>
   // commands; an unarchive that emptied it shows its Undo here.
   Future<void> _openArchive() async {
     final unarchived = await Navigator.of(context).push(
-      ChatPageRoute<Set<CachedChatId>>(
+      AppPageRoute<Set<CachedChatId>>(
         settings: const RouteSettings(name: 'archive'),
         builder: (context) => ChatListScreen(
           folder: ChatFolder.archive,
@@ -927,7 +927,7 @@ class _ChatListScreenState extends State<ChatListScreen>
 
   Future<void>? _open(ChatListEntry entry) => _opens.push(
     Navigator.of(context),
-    ChatPageRoute<void>(builder: (context) => widget.chat(context, entry)),
+    AppPageRoute<void>(builder: (context) => widget.chat(context, entry)),
   );
 
   // The demo entry of [summary]'s chat, or one made from the summary.
@@ -1222,7 +1222,7 @@ class _ChatListScreenState extends State<ChatListScreen>
     };
     _guard.run(
       () => Navigator.of(context).push(switch (filter) {
-        final filter? => ChatPageRoute<void>(
+        final filter? => AppPageRoute<void>(
           settings: const RouteSettings(name: 'folder-name'),
           builder: (context) =>
               ChatFolderNamePage(filter: filter, commands: commands),
