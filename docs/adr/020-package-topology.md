@@ -276,3 +276,22 @@ One edge is added: the root depends on `chat_capabilities`, for the
 `WriteAccess` and `ProtectionFlags` the policy reads. No cycle:
 `chat_capabilities` depends on `content_model` only (rule 9). The selection
 facade still reads no capabilities value.
+
+## Amendment (2026-12-25, proposed): one chat's headless parts leave the example
+
+| Package | Change |
+| ------- | ------ |
+| `chat_outbox` | Gains `OutboxChatBinding`, one chat's data source bound to the outbox, with its seams `OutboxRowAdapter`, `OutboxNumbering`, `OutboxHistory` and `OutboxIdStore` |
+| `chat_ui` | Gains, under rule 14, the rules of an open chat with no widget: `ChatReadTracker`, `PageDownController`, `ChatBackLadder`, `ChatHeaderController`, `EmojiInteractionBatcher`, `UnreadBoundaryController` and `ChatReadingPositionKeeper` |
+
+No edge is added by these.
+
+**The message menu's policy goes to `chat_ui`** (maintainer, 2026-12-25). This
+replaces the previous amendment: `MessageMenuPolicy` leaves the root package,
+and the root's dependency on `chat_capabilities` is removed with it, so the
+root is again free of capabilities values as the amendment of 2026-11-26 says.
+The policy reads `WriteAccess` and `ProtectionFlags`, so `chat_ui` gains the
+edge to `chat_capabilities`. There is no cycle: `chat_capabilities` depends on
+`content_model` only (rule 9). The move is pending. Until it lands the code,
+the root's pubspec, README and CHANGELOG, and the table and edges above, still
+have the policy in the root.
