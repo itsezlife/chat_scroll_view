@@ -18,6 +18,7 @@ import 'package:chat_scroll_view_example/src/feature/app/widget/demo_chat_theme.
 import 'package:chat_scroll_view_example/src/feature/app/widget/glyph_warmup.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/mouse_back_button.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
+import 'package:chat_scroll_view_example/src/feature/chat_list/controller/chat_list_session.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_action_log.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_routes.dart';
@@ -27,6 +28,7 @@ import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_at
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/demo_markdown_theme.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/widget/notification_prompt_gate.dart';
+import 'package:chat_scroll_view_example/src/feature/settings/model/settings_groups.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page.dart';
 import 'package:chat_scroll_view_example/src/feature/wallpaper/data/demo_wallpaper.dart';
 import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/demo_wallpaper.dart';
@@ -219,26 +221,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
         (StartDestination.chat, _) || (_, null) => _chat(context),
         (StartDestination.chatList, final chatList?) => ChatListScreen(
           dependencies: chatList,
-          settings: (session) => SettingsPage.route(
-            lastSeen: _dependencies.lastSeen,
-            largeEmoji: _dependencies.largeEmoji,
-            largeEmojiDesktopLimit: _dependencies.largeEmojiDesktopLimit,
-            messageCorners: _dependencies.messageCorners,
-            swipeAction: _dependencies.swipeAction,
-            language: _dependencies.language,
-            clipboard: _dependencies.clipboard,
-            journal: _dependencies.journal,
-            // The whole account cache goes together: messages, chat list
-            // and sync state.
-            clearMessageCache: DriftSyncStore(_dependencies.database).reset,
-            // The folders (the change folder swipe, the folders' page) and
-            // the contacts, from the chat list.
-            folders: session.hasFolders,
-            foldersPage: () => ChatListRoutes.folders(session),
-            contactsPage: () => ChatListRoutes.contacts(session),
-            notificationSettings: _dependencies.notificationSettings,
-            notificationAccess: _dependencies.notificationAccess,
-          ),
+          settings: (session) => SettingsPage.routeOf(_settings(session)),
           chat: (context, entry) => _chat(
             context,
             kind: entry.kind,
@@ -249,6 +232,39 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
         ),
       },
     ),
+  );
+
+  // What the chat list's settings show, with the pages the list links to.
+  SettingsGroups _settings(ChatListSession session) => SettingsGroups(
+    messages: MessageSettingsGroup(
+      largeEmoji: _dependencies.largeEmoji,
+      largeEmojiDesktopLimit: _dependencies.largeEmojiDesktopLimit,
+      corners: _dependencies.messageCorners,
+    ),
+    chatList: ChatListSettingsGroup(
+      swipeAction: _dependencies.swipeAction,
+      // The folders (the change folder swipe, the folders' page) and the
+      // contacts, from the chat list.
+      folders: session.hasFolders,
+      foldersPage: () => ChatListRoutes.folders(session),
+      contactsPage: () => ChatListRoutes.contacts(session),
+    ),
+    lastSeen: _dependencies.lastSeen,
+    notifications: switch (_dependencies.notificationSettings) {
+      final store? => NotificationSettingsGroup(
+        store: store,
+        access: _dependencies.notificationAccess,
+      ),
+      null => null,
+    },
+    language: _dependencies.language,
+    data: DataSettingsGroup(
+      journal: _dependencies.journal,
+      // The whole account cache goes together: messages, chat list and sync
+      // state.
+      clearMessageCache: DriftSyncStore(_dependencies.database).reset,
+    ),
+    clipboard: _dependencies.clipboard,
   );
 
   // The in-app notice banner above the navigator: a window-level notice of
