@@ -47,8 +47,8 @@ import 'backend/supabase/dto/backend_sync_dto_test.dart'
     as backend_sync_dto_test;
 import 'backend/supabase/presence_source_supabase_test.dart'
     as presence_source_supabase_test;
-import 'backend/supabase/supabase_chat_data_source_test.dart'
-    as supabase_chat_data_source_test;
+import 'backend/supabase/chat_history_remote_supabase_test.dart'
+    as chat_history_remote_supabase_test;
 import 'backend/supabase/sync_source_supabase_test.dart'
     as sync_source_supabase_test;
 import 'chat_perf/churn_test.dart' as chat_perf_churn_test;
@@ -1418,8 +1418,8 @@ void main() {
     pre_ime_back_native_test.main,
   );
   group(
-    'backend/supabase/supabase_chat_data_source_test.dart',
-    supabase_chat_data_source_test.main,
+    'backend/supabase/chat_history_remote_supabase_test.dart',
+    chat_history_remote_supabase_test.main,
   );
   group(
     'feature/app/widget/demo_chat_theme_test.dart',
