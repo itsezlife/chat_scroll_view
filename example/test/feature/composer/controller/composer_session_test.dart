@@ -9,7 +9,7 @@ import 'dart:ui' show Tristate;
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
-    show ChatSelectionPolicy;
+    show ChatDataSource, ChatMutation, ChatSelectionPolicy;
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
@@ -89,6 +89,17 @@ final class _BrokenKeyboard implements SoftKeyboardPort {
 
   @override
   Future<void> hide() async {}
+}
+
+/// A chat's messages that can be neither followed nor let go.
+final class _BrokenMessages extends Fake implements ChatDataSource {
+  @override
+  void addMutationListener(void Function(ChatMutation) listener) =>
+      throw StateError('cannot be followed');
+
+  @override
+  void removeMutationListener(void Function(ChatMutation) listener) =>
+      throw StateError('cannot be let go');
 }
 
 /// Surfaces nobody asks for anything.
@@ -2051,6 +2062,45 @@ void main() {
           throwsStateError,
         );
 
+        expect(watch.undisposed, isEmpty);
+      });
+
+      testWidgets('a teardown that fails too is reported, and neither hides '
+          'what failed first nor stops the rest', (tester) async {
+        final dependencies = await _services(tester);
+        final watch = DisposalWatch();
+        addTearDown(watch.stop);
+
+        expect(
+          () => ComposerSession(
+            dependencies: dependencies.composer,
+            view: tester.view,
+            chat: ComposerChat(
+              id: const ChatId('chat'),
+              messages: _BrokenMessages(),
+            ),
+            actions: ChatActions$Fake(),
+            surfaces: _NoSurfaces(),
+            onOutcome: (_) async {},
+            policy: _mobile,
+          ),
+          throwsA(
+            isA<StateError>().having(
+              (error) => error.message,
+              'message',
+              'cannot be followed',
+            ),
+          ),
+        );
+
+        expect(
+          tester.takeException(),
+          isA<StateError>().having(
+            (error) => error.message,
+            'message',
+            'cannot be let go',
+          ),
+        );
         expect(watch.undisposed, isEmpty);
       });
     });
