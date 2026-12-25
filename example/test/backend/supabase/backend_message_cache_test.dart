@@ -4,12 +4,16 @@ import 'dart:typed_data';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_message_changes.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_client.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/message_changes_source_supabase.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_message_cache_codec.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/backend_transport_fake.dart';
 
 void main() {
   group('the backend chat over the message cache', () {
@@ -22,8 +26,11 @@ void main() {
         ..messages.addAll({for (var id = 1; id <= 70; id++) id: 'message $id'});
     });
 
-    Future<BackendChatDataSource> open() =>
-        BackendChatDataSource.connectForTest(server.invoke, cache: cache);
+    Future<BackendChatDataSource> open() => BackendChatDataSource.connect(
+      client: server.client,
+      chatId: 1,
+      cache: cache,
+    );
 
     Future<void> settle() async {
       for (var i = 0; i < 20; i++) {
@@ -65,8 +72,9 @@ void main() {
         ..send(71, 'sent while away')
         ..edit(65, 'edited while away');
       final slow = server.stall = Completer<void>();
-      final reopened = await BackendChatDataSource.connectForTest(
-        server.invoke,
+      final reopened = await BackendChatDataSource.connect(
+        client: server.client,
+        chatId: 1,
         cache: cache,
         openDeadline: const Duration(milliseconds: 20),
       ).timeout(const Duration(seconds: 1));
@@ -110,7 +118,7 @@ void main() {
 
       await expectLater(
         offline.fetchRange(fromId: 0, toId: 63),
-        throwsA(isA<BackendConnectionException>()),
+        throwsA(isA<BackendFailure>()),
       );
     });
 
@@ -144,7 +152,7 @@ void main() {
     test('offline with nothing cached, the connect fails', () async {
       server.offline = true;
 
-      await expectLater(open(), throwsA(isA<BackendConnectionException>()));
+      await expectLater(open(), throwsA(isA<BackendFailure>()));
     });
 
     test('a refusal fails the connect even with a cache', () async {
@@ -154,7 +162,7 @@ void main() {
 
       server.refuse = true;
 
-      await expectLater(open(), throwsA(isA<BackendConnectionException>()));
+      await expectLater(open(), throwsA(isA<BackendFailure>()));
     });
 
     test('a message account sync writes reaches the open chat from the '
@@ -166,8 +174,9 @@ void main() {
       )..launched();
       addTearDown(engine.dispose);
       await settle();
-      final source = await BackendChatDataSource.connectForTest(
-        server.invoke,
+      final source = await BackendChatDataSource.connect(
+        client: server.client,
+        chatId: 1,
         cache: cache,
         sync: engine,
       );
@@ -210,16 +219,16 @@ void main() {
         ..messages.addAll({for (var id = 1; id <= 70; id++) id: 'message $id'});
       catchUp = MessageCatchUp(
         cache: cache,
-        server: BackendMessageChanges(invoke: server.invoke),
+        server: MessageChangesSource$Supabase(server.client),
       );
     });
 
-    Future<BackendChatDataSource> open() =>
-        BackendChatDataSource.connectForTest(
-          server.invoke,
-          cache: cache,
-          catchUp: catchUp,
-        );
+    Future<BackendChatDataSource> open() => BackendChatDataSource.connect(
+      client: server.client,
+      chatId: 1,
+      cache: cache,
+      catchUp: catchUp,
+    );
 
     Future<void> settle() async {
       for (var i = 0; i < 20; i++) {
@@ -330,8 +339,8 @@ void main() {
       await catchUp.run([chat]);
       server.tombstone(65);
 
-      final changes = await BackendMessageChanges(
-        invoke: server.invoke,
+      final changes = await MessageChangesSource$Supabase(
+        server.client,
       ).changesSince(chat, await cache.readCursor(chat));
       expect(
         (changes as MessageChanges$Since).changes.single,
@@ -629,13 +638,17 @@ final class _Server {
     'content': _tombstones.contains(id) ? '' : messages[id],
   };
 
-  Future<Map<String, dynamic>> invoke(
+  late final BackendClient client = BackendTransport$Fake(
+    invoke: _invoke,
+  ).client;
+
+  Future<Map<String, dynamic>> _invoke(
     String name,
-    Map<String, dynamic> body,
+    Map<String, Object?> body,
   ) async {
     if (stall case final stall?) await stall.future;
     if (offline) {
-      throw BackendConnectionException('offline', transient: true);
+      throw const BackendFailure.unreachable('offline');
     }
     if (refuse) {
       return {
@@ -657,8 +670,8 @@ final class _Server {
           },
         };
       case 'load_messages':
-        final from = body['from_id'] as int;
-        final to = body['to_id'] as int;
+        final from = body['from_id']! as int;
+        final to = body['to_id']! as int;
         return {
           'messages': [
             for (final id in ids)
@@ -713,6 +726,6 @@ final class _AlbumSource extends ChatDataSource with CachedChatHistory {
       for (final MapEntry(:key, :value) in server.entries)
         if (key >= fromId && key <= toId) value,
     ],
-    null => throw BackendConnectionException('offline', transient: true),
+    null => throw const BackendFailure.unreachable('offline'),
   };
 }

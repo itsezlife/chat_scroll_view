@@ -2,13 +2,14 @@
 /// in-memory backend, the session's sign-in and join, failures, unknown
 /// kinds and the live feed's drops and returns.
 ///
-/// **Seam:** `BackendSyncSource` over `FakeBackendServer` (a
+/// **Seam:** `SyncSource$Supabase` over `FakeBackendServer` (a
 /// `BackendTransport` answering as the SQL functions do), observed through
 /// `SyncSource`; no network.
 library;
 
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_request_adapter.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/sync_source_supabase.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -16,15 +17,15 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fake_backend_server.dart';
 
-(FakeBackendServer, BackendSyncSource, FakeKeyValueStore) _source({
+(FakeBackendServer, SyncSource$Supabase, FakeKeyValueStore) _source({
   FakeBackendServer? server,
   FakeKeyValueStore? store,
 }) {
   final backend = server ?? FakeBackendServer();
   final kept = store ?? FakeKeyValueStore();
-  final source = BackendSyncSource(
-    transport: backend,
-    session: BackendSession(transport: backend, store: kept),
+  final source = SyncSource$Supabase(
+    client: backend.client,
+    session: BackendSession(client: backend.client, store: kept),
     resubscribeAfter: const Duration(milliseconds: 10),
   );
   return (backend, source, kept);
@@ -69,10 +70,10 @@ void main() {
       () async {
         final server = FakeBackendServer();
         final store = FakeKeyValueStore();
-        await BackendSession(transport: server, store: store).userId();
+        await BackendSession(client: server.client, store: store).userId();
         server.calls.clear();
 
-        final again = BackendSession(transport: server, store: store);
+        final again = BackendSession(client: server.client, store: store);
         final id = await again.userId();
 
         expect(id, 1);
@@ -84,7 +85,7 @@ void main() {
       final server = FakeBackendServer()..taken.add(1);
 
       final id = await BackendSession(
-        transport: server,
+        client: server.client,
         store: FakeKeyValueStore(),
       ).userId();
 
@@ -111,7 +112,7 @@ void main() {
       await expectLater(
         source.difference(SyncState(pts: 0, date: DateTime.utc(2026))),
         throwsA(
-          isA<BackendRefused>().having(
+          isA<BackendFailure$Refused>().having(
             (r) => r.slug,
             'slug',
             'malformed_frame',
@@ -249,17 +250,14 @@ void main() {
     final (server, source, _) = _source();
     await source.state();
     server.filters[server.me!] = [
-      {
-        'id': 2,
-        'title': 'Bots',
-        'include_kinds': ['bots'],
-        'exclude_muted': false,
-        'exclude_read': false,
-        'exclude_archived': false,
-        'always': <int>[],
-        'never': <int>[],
-        'pinned': [3],
-      },
+      BackendRequestAdapter.filterOf(
+        ChatFilter(
+          id: const ChatFilterId(2),
+          title: 'Bots',
+          kinds: ChatFilterKinds.bots,
+          pinned: const [CachedChatId('backend.3')],
+        ),
+      ).toJson(),
     ];
 
     final filters = await source.filters();

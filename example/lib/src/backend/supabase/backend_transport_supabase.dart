@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_error_dto.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -13,12 +15,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 ///
 /// | What happened | Throws |
 /// | --- | --- |
-/// | no answer within [timeout], the client's own transport error | [BackendUnreachable] |
-/// | an Edge Function's HTTP 5xx / 408 / 429, or a transient slug (`internal_error`, `service_unavailable`, `database_error`, `rate_limited`) | [BackendUnreachable.answered] |
-/// | an Edge Function's other error slug | [BackendRefused] with it |
-/// | an RPC refused for a reason the caller caused (SQLSTATE 28000 or PGRST301–303 `unauthorized`, 22023 `malformed_frame`, 42501 `forbidden`, 23505 `user_taken`, P0002 `not_found`) | [BackendRefused] |
-/// | any other RPC failure | [BackendUnreachable.answered] |
-/// | an Auth failure the server may get over: a fetch that can be retried, a 5xx | [BackendUnreachable], [BackendUnreachable.answered]; any other is [BackendRefused] `unauthorized` |
+/// | no answer within [timeout], the client's own transport error | [BackendFailure$Unreachable] |
+/// | an Edge Function's HTTP 5xx / 408 / 429, or a transient slug (`internal_error`, `service_unavailable`, `database_error`, `rate_limited`) | [BackendFailure$Unreachable.answered] |
+/// | an Edge Function's other error slug | [BackendFailure$Refused] with it |
+/// | an RPC refused for a reason the caller caused (SQLSTATE 28000 or PGRST301–303 `unauthorized`, 22023 `malformed_frame`, 42501 `forbidden`, 23505 `user_taken`, P0002 `not_found`) | [BackendFailure$Refused] |
+/// | any other RPC failure | [BackendFailure$Unreachable.answered] |
+/// | an Auth failure the server may get over: a fetch that can be retried, a 5xx | [BackendFailure$Unreachable], [BackendFailure$Unreachable.answered]; any other is [BackendFailure$Refused] `unauthorized` |
 ///
 /// The two kinds of unreachable differ for the connection status: an HTTP
 /// status, a slug and a database error came from the server (answered); a
@@ -26,10 +28,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 ///
 /// [probe] asks Auth's health endpoint ([health]) with the publishable
 /// key: no session, a few bytes, any status an answer.
-final class SupabaseBackendTransport implements BackendTransport {
+final class BackendTransport$Supabase implements BackendTransport {
   /// Calls [client], waiting [timeout] at most for each answer; [health]
   /// and [apiKey] are what [probe] asks.
-  SupabaseBackendTransport(
+  BackendTransport$Supabase(
     this.client, {
     required this.health,
     required this.apiKey,
@@ -40,11 +42,11 @@ final class SupabaseBackendTransport implements BackendTransport {
 
   /// A transport over [client] of the project at [url], with its
   /// [publishableKey].
-  factory SupabaseBackendTransport.ofProject(
+  factory BackendTransport$Supabase.ofProject(
     SupabaseClient client, {
     required String url,
     required String publishableKey,
-  }) => SupabaseBackendTransport(
+  }) => BackendTransport$Supabase(
     client,
     health: Uri.parse('$url/auth/v1/health'),
     apiKey: publishableKey,
@@ -84,71 +86,51 @@ final class SupabaseBackendTransport implements BackendTransport {
   bool get signedIn => client.auth.currentSession != null;
 
   @override
-  Future<void> signInAnonymously() => _guard(() async {
+  Future<void> signInAnonymously() async {
     try {
       await client.auth.signInAnonymously().timeout(timeout);
-    } on AuthRetryableFetchException catch (error) {
-      throw BackendUnreachable(error);
     } on AuthException catch (error) {
-      if ((int.tryParse(error.statusCode ?? '') ?? 0) >= 500) {
-        throw BackendUnreachable.answered(error);
-      }
-      throw BackendRefused('unauthorized', error.message);
+      throw _authFailureOf(error);
+    } on Exception catch (error) {
+      throw _failureOf(error);
     }
-  });
+  }
 
   @override
   Future<Map<String, dynamic>> invoke(
     String function,
     Map<String, Object?> body,
-  ) => _guard(() async {
+  ) async {
     final FunctionResponse response;
     try {
       response = await client.functions
           .invoke(function, body: body)
           .timeout(timeout);
-    } on FunctionException catch (error) {
-      if (error.details case {'error': final Map<String, dynamic> failure}) {
-        throw _failureOf(failure);
-      }
-      if (error.status >= 500 || error.status == 408 || error.status == 429) {
-        throw BackendUnreachable.answered(error);
-      }
-      throw BackendRefused('http_${error.status}', '${error.reasonPhrase}');
+    } on Exception catch (error) {
+      throw _failureOf(error);
     }
-    final json = switch (response.data) {
+    final data = switch (response.data) {
+      final String text when text.isNotEmpty => jsonDecode(text) as Object?,
+      final other => other,
+    };
+    return switch (data) {
+      {'error': final Map<String, dynamic> error} =>
+        throw BackendFailure.ofError(BackendErrorDto.fromJson(error)),
       final Map<String, dynamic> json => json,
-      final String text when text.isNotEmpty =>
-        jsonDecode(text) as Map<String, dynamic>,
       final other => throw FormatException('$function answered $other'),
     };
-    if (json['error'] case final Map<String, dynamic> failure) {
-      throw _failureOf(failure);
-    }
-    return json;
-  });
+  }
 
   @override
-  Future<Object?> rpc(String function, Map<String, Object?> params) =>
-      _guard(() async {
-        try {
-          return await client
-              .rpc<Object?>(function, params: params)
-              .timeout(timeout);
-        } on PostgrestException catch (error) {
-          throw switch (error.code) {
-            '28000' ||
-            'PGRST301' ||
-            'PGRST302' ||
-            'PGRST303' => BackendRefused('unauthorized', error.message),
-            '22023' => BackendRefused('malformed_frame', error.message),
-            '42501' => BackendRefused('forbidden', error.message),
-            '23505' => BackendRefused('user_taken', error.message),
-            'P0002' => BackendRefused('not_found', error.message),
-            _ => BackendUnreachable.answered(error),
-          };
-        }
-      });
+  Future<Object?> rpc(String function, Map<String, Object?> params) async {
+    try {
+      return await client
+          .rpc<Object?>(function, params: params)
+          .timeout(timeout);
+    } on Exception catch (error) {
+      throw _failureOf(error);
+    }
+  }
 
   @override
   void Function() followInserts({
@@ -242,32 +224,42 @@ final class SupabaseBackendTransport implements BackendTransport {
     };
   }
 
-  // A structured error of an Edge Function: its slug, transient or not.
-  static Exception _failureOf(Map<String, dynamic> failure) =>
-      switch (failure['slug']) {
-        'internal_error' ||
-        'service_unavailable' ||
-        'database_error' ||
-        'rate_limited' => BackendUnreachable.answered(failure['slug']),
-        final String slug => BackendRefused(slug, '${failure['message']}'),
-        _ => BackendRefused('unknown', '$failure'),
-      };
+  // What a call's [error] says of the server: the table of the class.
+  static BackendFailure _failureOf(Exception error) => switch (error) {
+    FunctionException(details: {'error': final Map<String, dynamic> error}) =>
+      BackendFailure.ofError(BackendErrorDto.fromJson(error)),
+    // The functions client's own word for a request nothing answered.
+    FunctionsFetchException() => BackendFailure.unreachable(error),
+    FunctionException(status: >= 500 || 408 || 429) => BackendFailure.busy(
+      error,
+    ),
+    FunctionException(:final status, :final reasonPhrase) =>
+      BackendFailure.refused('http_$status', reasonPhrase),
+    PostgrestException(:final code, :final message) => switch (code) {
+      '28000' ||
+      'PGRST301' ||
+      'PGRST302' ||
+      'PGRST303' => BackendFailure.refused('unauthorized', message),
+      '22023' => BackendFailure.refused('malformed_frame', message),
+      '42501' => BackendFailure.refused('forbidden', message),
+      '23505' => BackendFailure.refused('user_taken', message),
+      'P0002' => BackendFailure.refused('not_found', message),
+      _ => BackendFailure.busy(error),
+    },
+    // A timeout and the client's own transport errors (a closed socket, a
+    // failed lookup, a session it could not refresh).
+    _ => BackendFailure.unreachable(error),
+  };
 
-  // A call that never reached the server: the client's own transport
-  // errors (a timeout, a closed socket, a failed lookup) are unreachable.
-  static Future<T> _guard<T>(Future<T> Function() call) async {
-    try {
-      return await call();
-    } on BackendUnreachable {
-      rethrow;
-    } on BackendRefused {
-      rethrow;
-    } on FormatException {
-      rethrow;
-    } on TimeoutException catch (error) {
-      throw BackendUnreachable(error);
-    } on Exception catch (error) {
-      throw BackendUnreachable(error);
-    }
-  }
+  // The same of a sign-in, whose refusal is Auth's own.
+  static BackendFailure _authFailureOf(AuthException error) => switch (error) {
+    AuthRetryableFetchException() => BackendFailure.unreachable(error),
+    AuthException(:final statusCode)
+        when (int.tryParse(statusCode ?? '') ?? 0) >= 500 =>
+      BackendFailure.busy(error),
+    AuthException(:final message) => BackendFailure.refused(
+      'unauthorized',
+      message,
+    ),
+  };
 }

@@ -2,10 +2,11 @@ import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_chats_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_session_supabase.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_client.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport_observed.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/chat_history_remote_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/notify_settings_server_supabase.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/observed_backend_transport.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/presence_source_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/push_registry_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
@@ -43,28 +44,30 @@ final class AccountBackend$Supabase implements AccountBackend {
       reachable: true,
       probe: project.transport.probe,
     );
-    final transport = ObservedBackendTransport(project.transport, link: link);
-    final joined = BackendSession(transport: transport, store: store);
+    // The one client: every call goes under the link's eye.
+    final client = BackendClient(
+      BackendTransport$Observed(project.transport, link: link),
+    );
+    final joined = BackendSession(client: client, store: store);
     final session = AccountSession$Supabase(joined, url: project.url);
     return AccountBackend$Supabase._(
       session: session,
-      sync: BackendSyncSource(transport: transport, session: joined),
-      presence: BackendPresenceSource(transport: transport, session: joined),
-      history: ChatHistoryRemote$Supabase(project),
+      sync: SyncSource$Supabase(client: client, session: joined),
+      presence: PresenceSource$Supabase(client: client, session: joined),
+      history: ChatHistoryRemote$Supabase(client),
       messages: messages,
-      commands: AccountCommands$Supabase(transport),
-      notifySettings: NotifySettingsServer$Supabase(transport),
+      commands: AccountCommands$Supabase(client),
+      notifySettings: NotifySettingsServer$Supabase(client),
       push: (
-        registry: PushRegistry$Supabase(transport),
+        registry: PushRegistry$Supabase(client),
         tokens: const NoPushTokens(),
       ),
       uploads: uploads,
       link: link,
       chats: AccountChats$Supabase(
-        project,
+        client,
         startChatId: startChatId,
         session: session,
-        transport: transport,
         cache: cache,
       ),
     );
@@ -88,7 +91,7 @@ final class AccountBackend$Supabase implements AccountBackend {
   final AccountSession session;
 
   @override
-  final BackendSyncSource sync;
+  final SyncSource$Supabase sync;
 
   @override
   ValueListenable<bool> get feed => sync.live;
