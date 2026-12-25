@@ -76,7 +76,6 @@ class ChatHeader extends StatefulWidget {
     required this.title,
     required this.status,
     required this.chat,
-    this.avatarVersion,
     this.subtitle,
     this.subtitleBuilder,
     this.onBack,
@@ -98,7 +97,6 @@ class ChatHeader extends StatefulWidget {
     required this.title,
     required this.status,
     required this.chat,
-    this.avatarVersion,
     this.subtitle,
     this.subtitleBuilder,
     super.key,
@@ -171,9 +169,6 @@ class ChatHeader extends StatefulWidget {
   /// picture over them, the bookmark when the host says it is the saved
   /// chat (`ChatIdentityScope`).
   final String chat;
-
-  /// Changes whenever the chat's picture changes; null when it has none.
-  final int? avatarVersion;
 
   /// The header's back, in every mode; completes with whether it left the
   /// page. No back button when null.
@@ -449,7 +444,6 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
                       subtitleBuilder: widget.subtitleBuilder,
                       status: widget.status,
                       chat: widget.chat,
-                      avatarVersion: widget.avatarVersion,
                     ),
                   ),
                 ),
@@ -859,7 +853,6 @@ class _ChatTitle extends StatelessWidget {
     required this.subtitleBuilder,
     required this.status,
     required this.chat,
-    required this.avatarVersion,
   });
 
   /// The avatar's diameter, 2 in from the pill's edge.
@@ -879,7 +872,6 @@ class _ChatTitle extends StatelessWidget {
   final Widget Function(TextStyle style)? subtitleBuilder;
   final ValueListenable<ConnectionStatus> status;
   final String chat;
-  final int? avatarVersion;
 
   @override
   Widget build(BuildContext context) {
@@ -901,7 +893,6 @@ class _ChatTitle extends StatelessWidget {
               title: title,
               size: avatarSize,
               savedIconSize: ChatAvatar.headerSavedIconSize,
-              avatarVersion: avatarVersion,
             ),
           ),
           const SizedBox(width: titleGap),
