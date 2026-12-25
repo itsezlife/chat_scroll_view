@@ -17,6 +17,7 @@ import 'package:flutter_md/flutter_md.dart' show MarkdownWidget;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/soft_keyboard_port_fake.dart';
+import '../../../support/synced_chat_list.dart';
 import '../../../support/test_dependencies.dart';
 
 // A row's preview line holding [text]: the markdown the row draws it with.
@@ -42,20 +43,22 @@ void main() {
         App(start: StartDestination.chatList, softKeyboard: keyboard),
       ),
     );
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 600)),
+    await SyncedChatList.until(
+      tester,
+      'the account\'s rows',
+      () => _preview('❤️ ').evaluate().isNotEmpty,
     );
-    await tester.pump();
     final ada = BundledAccount.chats[1];
     // Ada's history ends with a sticker: the row names it by its emoji, then
     // the word for a sticker in the app's strings.
     expect(_preview('❤️ '), findsOneWidget);
 
     dependencies.serverLog.postPeer(ada.id, body: 'Are you there?');
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    await SyncedChatList.until(
+      tester,
+      'the post in its row',
+      () => _preview('Are you there?').evaluate().isNotEmpty,
     );
-    await tester.pump();
 
     expect(_preview('Are you there?'), findsOneWidget);
     expect(
