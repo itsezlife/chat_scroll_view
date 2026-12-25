@@ -15,7 +15,6 @@ import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart';
@@ -26,6 +25,8 @@ import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../../support/test_l10n.dart';
 
 final _start = DateTime(2026, 11, 27, 12);
 
@@ -44,7 +45,7 @@ void main() {
       messageLength: AppConfig.defaultMessageLengthMax,
       chatId: 'chat-1',
       bulletins: BulletinSurfaces()..register(bulletins),
-      strings: ChatDenialStrings.english,
+      strings: () => ChatDenialStrings.of(TestL10n.en),
       now: () => now,
     );
     switcher = CapabilitiesSwitcher(host, now: () => now);
@@ -147,7 +148,7 @@ void main() {
       home: ChromeThemeScope(
         palette: const ChromePalette.light(),
         child: ChromeStringsScope(
-          strings: demoChromeStrings,
+          strings: TestL10n.chrome,
           child: Scaffold(
             body: Align(
               alignment: Alignment.bottomCenter,
@@ -200,7 +201,10 @@ void main() {
 
       switcher.choose(WriteAccessChoice.readOnly);
       await tester.pump();
-      expect(find.text(ChatDenialStrings.english.readOnly), findsOneWidget);
+      expect(
+        find.text(ChatDenialStrings.of(TestL10n.en).readOnly),
+        findsOneWidget,
+      );
 
       later();
       switcher.choose(WriteAccessChoice.unlockable);

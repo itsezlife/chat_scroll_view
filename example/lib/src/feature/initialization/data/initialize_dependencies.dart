@@ -20,7 +20,6 @@ import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/common/platform/database.dart';
 import 'package:chat_scroll_view_example/src/common/storage/database.dart';
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_presence.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/connection_status.dart';
@@ -56,6 +55,7 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/data/video_play
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/account_notifications.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_prompt.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/data/app_notice_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notification_settings_store.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/account_messages_outbox.dart';
@@ -65,7 +65,6 @@ import 'package:chat_scroll_view_example/src/feature/outbox/data/outbox_setup.da
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/packs_setup.dart';
 import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/demo_wallpaper.dart';
-import 'package:chat_ui/chat_ui.dart' show NotificationStringsWords;
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart'
     as summary
@@ -405,6 +404,7 @@ _dependencySteps = <String, _InitializationStep>{
       ..archiveHintShown = stores.archiveHintShown
       ..archiveHelpShown = stores.archiveHelpShown
       ..swipeAction = stores.swipeAction
+      ..language = stores.language
       ..centerBands = stores.centerBands
       ..drafts = stores.drafts
       ..clipboard = context.environment.clipboard;
@@ -675,6 +675,7 @@ _dependencySteps = <String, _InitializationStep>{
       lifecycle: context.lifecycle,
       network: context.signals.network,
       transfers: environment.outboxTransfers,
+      l10n: () => dependencies.language.value.value.localizations,
       // The journal is the outbox's truth, not a cache: the disk switch
       // leaves it on disk.
       directory: switch (environment.cacheDirectory) {
@@ -813,7 +814,9 @@ _dependencySteps = <String, _InitializationStep>{
     final teardowns = context.teardowns;
     final policy = AppPlatformPolicy.current().notificationPolicy;
     final platform = context.environment.notifications(
-      strings: NotificationStringsWords.of(demoChromeStrings),
+      strings: AppNoticeStrings(
+        () => dependencies.language.value.value.localizations,
+      ),
       policy: policy,
       store: dependencies.keyValueStore,
       envelope: context.envelope,

@@ -14,8 +14,10 @@ import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/test_l10n.dart';
+
 void main() {
-  const strings = ChatBulletinStrings.english;
+  final strings = ChatBulletinStrings.of(TestL10n.en);
   const a = ContentKey.document('a');
   const b = ContentKey.document('b');
   const c = ContentKey.document('c');
@@ -200,7 +202,7 @@ void main() {
       english[SendRejection.scheduleNotAllowed]!.message,
       'Not sent: scheduled messages are not available here',
     );
-    for (final set in [strings, ChatBulletinStrings.russian]) {
+    for (final set in [strings, ChatBulletinStrings.of(TestL10n.ru)]) {
       for (final rejection in SendRejection.values) {
         final bulletin = ChatBulletins.notSent(rejection, set);
         expect(bulletin.message, isNot(contains(rejection.name)));
@@ -217,14 +219,14 @@ void main() {
     expect(
       ChatBulletins.notSent(
         SendRejection.empty,
-        ChatBulletinStrings.russian,
+        ChatBulletinStrings.of(TestL10n.ru),
       ).message,
       'Не отправлено: нечего отправлять',
     );
   });
 
   test('the Russian set says the same', () {
-    const ru = ChatBulletinStrings.russian;
+    final ru = ChatBulletinStrings.of(TestL10n.ru);
     expect(ru.favouritesLimit(2), 'Достигнут лимит в 2 стикера');
     expect(ru.favouritesLimit(5), 'Достигнут лимит в 5 стикеров');
     expect(ru.favouritesLimit(21), 'Достигнут лимит в 21 стикер');

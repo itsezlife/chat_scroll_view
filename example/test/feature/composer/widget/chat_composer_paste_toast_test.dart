@@ -12,10 +12,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/input_harness.dart';
 import '../../../support/test_dependencies.dart';
+import '../../../support/test_l10n.dart';
 
 const _toast = 'Применить форматирование';
 
 Future<(InputRig, FakeRichClipboard)> _pumpRig(WidgetTester tester) async {
+  TestL10n.speakRussian(tester);
   final dependencies = (await tester.runAsync(createTestDependencies))!;
   addTearDown(dependencies.dispose);
   final rig = await InputRig.pump(tester, dependencies: dependencies);

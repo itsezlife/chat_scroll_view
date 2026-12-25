@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_icons.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeIconId;
@@ -83,11 +84,12 @@ abstract final class MessageMenuMediaRows {
   static List<ChatMessageMenuItem> rowsForTargets(
     List<MediaItem> targets,
     Set<MediaItemAction> Function(MediaItem item) allowedOf, {
+    required AppLocalizations l10n,
     ChatSaveEntry? saveEntry,
   }) => [
-    if (targets.isNotEmpty && saveEntry != null) saveRowOf(saveEntry),
+    if (targets.isNotEmpty && saveEntry != null) saveRowOf(saveEntry, l10n),
     ...switch (targets) {
-      [final item] => rowsFor(allowedOf(item).difference(_savedByEntry)),
+      [final item] => rowsFor(allowedOf(item).difference(_savedByEntry), l10n),
       _ => const <ChatMessageMenuItem>[],
     },
   ];
@@ -130,12 +132,14 @@ abstract final class MessageMenuMediaRows {
   };
 
   /// The row of [entry]: its label, the icon of its destination.
-  static ChatMessageMenuItem saveRowOf(ChatSaveEntry entry) =>
-      ChatMessageMenuItem(
-        id: saveId,
-        label: entry.label,
-        icon: MessageMenuIcons.of(MessageMenuIcons.saveOf(entry.destination)),
-      );
+  static ChatMessageMenuItem saveRowOf(
+    ChatSaveEntry entry,
+    AppLocalizations l10n,
+  ) => ChatMessageMenuItem(
+    id: saveId,
+    label: entry.label.text(l10n),
+    icon: MessageMenuIcons.of(MessageMenuIcons.saveOf(entry.destination)),
+  );
 
   /// The item [part] is on among [items], or null.
   static MediaItem? itemOfPart(MediaHitPart part, List<MediaItem> items) =>
@@ -151,26 +155,18 @@ abstract final class MessageMenuMediaRows {
   /// The rows of [allowed], in the actions' order. Cancel Download is the
   /// status control's, which shows only while the item loads: the menu,
   /// which cannot tell, leaves it out.
-  static List<ChatMessageMenuItem> rowsFor(Set<MediaItemAction> allowed) => [
+  static List<ChatMessageMenuItem> rowsFor(
+    Set<MediaItemAction> allowed,
+    AppLocalizations l10n,
+  ) => [
     for (final action in MediaItemAction.values)
       if (allowed.contains(action) && action != MediaItemAction.cancelDownload)
         ChatMessageMenuItem(
           id: idOf(action),
-          label: _labelOf(action),
+          label: l10n.mediaActionLabel(action.name),
           icon: _iconOf(action),
         ),
   ];
-
-  static String _labelOf(MediaItemAction action) => switch (action) {
-    MediaItemAction.saveToGallery => 'Save to Gallery',
-    MediaItemAction.saveToDownloads => 'Save to Downloads',
-    MediaItemAction.saveAs => 'Save As…',
-    MediaItemAction.showInFolder => 'Show in Folder',
-    MediaItemAction.copyImage => 'Copy Image',
-    MediaItemAction.copyFileName => 'Copy File Name',
-    MediaItemAction.share => 'Share',
-    MediaItemAction.cancelDownload => 'Cancel Download',
-  };
 
   static IconData _iconOf(MediaItemAction action) =>
       MessageMenuIcons.of(switch (action) {

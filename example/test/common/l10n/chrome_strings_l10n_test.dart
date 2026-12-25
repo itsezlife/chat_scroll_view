@@ -1,0 +1,54 @@
+/// The chrome packages' table built from the app's texts.
+///
+/// **Seam:** [ChromeStringsL10n.of], the texts a screen's chrome shows.
+library;
+
+import 'package:chat_scroll_view_example/src/common/l10n/chrome_strings_l10n.dart';
+import 'package:chrome_foundation/testing.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/test_l10n.dart';
+
+void main() {
+  final ru = ChromeStringsL10n.of(TestL10n.ru);
+  final en = ChromeStringsL10n.of(TestL10n.en);
+
+  test('every key lands in its own field, in both languages', () {
+    // The package's own Russian table was written apart from the ARB.
+    expect(ChromeStringsSnapshot.of(ru), {
+      ...ChromeStringsSnapshot.of(ChromeStringsPresets.russian),
+      // The app says these its own way.
+      'formatting.clearFormattingAction': 'Очистить форматирование',
+      'media.size[2048]': '2,0 КБ',
+      'media.size[3145728]': '3,0 МБ',
+      'media.size[5368709120]': '5,00 ГБ',
+    });
+    expect(en.panel.copyAction, 'Copy');
+    expect(en.chatList.photo, 'Photo');
+    expect(en.attach.sendAction, 'Send');
+  });
+
+  test('counts take the plural form of their language', () {
+    expect(
+      [
+        for (final n in [1, 3, 5, 11, 21, 104]) ru.packSheet.addStickers(n),
+      ],
+      [
+        'Добавить 1 стикер',
+        'Добавить 3 стикера',
+        'Добавить 5 стикеров',
+        'Добавить 11 стикеров',
+        'Добавить 21 стикер',
+        'Добавить 104 стикера',
+      ],
+    );
+    expect(en.packSheet.addStickers(1), 'Add sticker');
+    expect(en.packSheet.addStickers(21), 'Add 21 stickers');
+  });
+
+  test('dates and times are written as their language writes them', () {
+    final date = DateTime(2024, 5, 7, 15, 4);
+    expect(ru.chatList.time(date, use24h: true), '15:04');
+    expect(en.chatList.time(date, use24h: false), '3:04 PM');
+  });
+}

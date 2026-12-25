@@ -5,6 +5,7 @@
 library;
 
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/widget/glass_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_search_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_search_state.dart';
@@ -17,6 +18,8 @@ import 'package:content_model/content_model.dart' show ConnectionStatus;
 import 'package:control/control.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../../support/test_l10n.dart';
 
 const _fieldKey = ValueKey<String>('field');
 
@@ -59,6 +62,8 @@ void main() {
         child: ChromeStringsScope(
           strings: ChromeStringsPresets.english,
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             builder: (context, child) => MediaQuery(
               data: MediaQuery.of(
                 context,
@@ -603,6 +608,8 @@ void main() {
         child: ChromeStringsScope(
           strings: ChromeStringsPresets.english,
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: ControllerScope<ChatSearchController>.value(
               search,
               child: const Center(
@@ -638,25 +645,36 @@ void main() {
 
   test("the search panel's line: the active result counted from the newest, "
       'or none found', () {
-    expect(ChatSearchPanel.lineOf(const ChatSearchState.idle()), '');
     expect(
-      ChatSearchPanel.lineOf(const ChatSearchState.searching(query: 'a')),
+      ChatSearchPanel.lineOf(const ChatSearchState.idle(), TestL10n.en),
+      '',
+    );
+    expect(
+      ChatSearchPanel.lineOf(
+        const ChatSearchState.searching(query: 'a'),
+        TestL10n.en,
+      ),
       '',
     );
     expect(
       ChatSearchPanel.lineOf(
         const ChatSearchState.populated(query: 'a', hits: [3, 8, 12], index: 2),
+        TestL10n.en,
       ),
       '1 of 3',
     );
     expect(
       ChatSearchPanel.lineOf(
         const ChatSearchState.populated(query: 'a', hits: [3, 8, 12], index: 0),
+        TestL10n.en,
       ),
       '3 of 3',
     );
     expect(
-      ChatSearchPanel.lineOf(const ChatSearchState.empty(query: 'a')),
+      ChatSearchPanel.lineOf(
+        const ChatSearchState.empty(query: 'a'),
+        TestL10n.en,
+      ),
       'No results',
     );
   });

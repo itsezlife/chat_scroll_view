@@ -27,10 +27,12 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_surface_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
+import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/widget/chat_confirm_box.dart';
 import 'package:chat_ui/chat_ui.dart';
@@ -48,6 +50,8 @@ import 'package:mpx_core/mpx_core.dart' show AssetCacheProvider;
 import 'package:mpx_core/testing.dart' show FakeAssetProducer;
 import 'package:mpx_library/mpx_library.dart' show IntakeFile, IntakeSource;
 import 'package:mpx_library/testing.dart' show FakeFileIntake;
+
+import '../../../support/test_l10n.dart';
 
 class _OneMessage extends ChatDataSource {
   _OneMessage() {
@@ -91,15 +95,18 @@ void main() {
       messageLength: AppConfig.defaultMessageLengthMax,
       chatId: 'chat-1',
       bulletins: surfaces,
+      strings: () => ChatDenialStrings.of(TestL10n.en),
       hintBulletins: true,
     );
     addTearDown(rights.dispose);
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => ChromeThemeScope(
           palette: const ChromePalette.dark(),
           child: ChromeStringsScope(
-            strings: demoChromeStrings,
+            strings: TestL10n.chrome,
             child: ChatSurfaceBulletins.scope(
               surfaces: surfaces,
               child: child!,
@@ -275,7 +282,8 @@ void main() {
         actions: MessageMenuActions(
           onDelete: (_) {},
           onEdit: (_) {},
-          onNotice: (text) => surfaces.show(Bulletin(message: text)),
+          onNotBuilt: (feature) =>
+              surfaces.show(Bulletin(message: feature.text(TestL10n.en))),
         ),
       );
       unawaited(
@@ -318,7 +326,10 @@ void main() {
       await frames(tester);
 
       expect(find.text('Reply'), findsNothing, reason: 'the menu closed');
-      expect(chat.current.value?.bulletin.message, MessageMenuActionId.reply);
+      expect(
+        chat.current.value?.bulletin.message,
+        NotBuilt.reply.text(TestL10n.en),
+      );
     });
   });
 

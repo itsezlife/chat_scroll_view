@@ -1,4 +1,5 @@
 import 'package:chat_composer/chat_composer.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart' show RichClipboard;
@@ -68,7 +69,7 @@ class _NotesDialogState extends State<_NotesDialog> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
                 child: Text(
-                  'Notes',
+                  context.l10n.pageNotes,
                   style: text.copyWith(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
@@ -78,7 +79,7 @@ class _NotesDialogState extends State<_NotesDialog> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
                 child: Text(
-                  'Lists are on here: start a line with "- " or "1. ".',
+                  context.l10n.notesHint,
                   style: text.copyWith(fontSize: 16),
                 ),
               ),

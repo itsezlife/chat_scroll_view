@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -227,7 +228,7 @@ class _PasteChip extends StatelessWidget {
               child: Center(
                 widthFactor: 1,
                 child: Text(
-                  'Paste',
+                  context.l10n.actionPaste,
                   style: ChromeTypography.of(context).copyWith(
                     color: color,
                     fontSize: 12,

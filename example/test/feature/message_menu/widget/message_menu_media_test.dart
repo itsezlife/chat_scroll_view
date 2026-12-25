@@ -19,6 +19,8 @@ import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 
+import '../../../support/test_l10n.dart';
+
 ChatMessageMenuRequest _onPart(Object part) => ChatMessageMenuRequest(
   messageId: 3,
   slotGlobal: const Rect.fromLTWH(0, 0, 300, 200),
@@ -95,6 +97,7 @@ void main() {
           protection: const ChatProtection(),
           messageProtected: false,
         ),
+        l10n: TestL10n.en,
         saveEntry: ChatSaveEntries.android.photo,
       );
       expect(idsOf(rows), [MessageMenuMediaRows.saveId]);
@@ -146,6 +149,7 @@ void main() {
           protection: const ChatProtection(),
           messageProtected: true,
         ),
+        l10n: TestL10n.en,
       );
       expect(rows, isEmpty);
     });
@@ -162,6 +166,7 @@ void main() {
     final open = MessageMenuMediaRows.rowsForTargets(
       [photo],
       allowedOf,
+      l10n: TestL10n.en,
       saveEntry: ChatSaveEntries.iOS.photo,
     );
     expect(idsOf(open), [
@@ -175,12 +180,18 @@ void main() {
     ]);
     expect(labelsOf(open).first, 'Save Image');
 
-    final noSaver = MessageMenuMediaRows.rowsForTargets([photo], allowedOf);
+    final noSaver = MessageMenuMediaRows.rowsForTargets(
+      [photo],
+      allowedOf,
+      l10n: TestL10n.en,
+    );
     expect(idsOf(noSaver), isNot(contains(MessageMenuMediaRows.saveId)));
 
-    final protectedRows = MessageMenuMediaRows.rowsForTargets([
-      file,
-    ], (item) => allowedOf(item, protect: true));
+    final protectedRows = MessageMenuMediaRows.rowsForTargets(
+      [file],
+      (item) => allowedOf(item, protect: true),
+      l10n: TestL10n.en,
+    );
     expect(protectedRows, isEmpty);
 
     for (final action in MediaItemAction.values) {

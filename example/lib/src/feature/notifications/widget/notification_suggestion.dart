@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -20,13 +21,6 @@ class NotificationSuggestion extends StatefulWidget {
   static const ValueKey<String> rowKey = ValueKey<String>(
     'notification-suggestion',
   );
-
-  /// The row's title.
-  static const String title = 'Turn on notifications';
-
-  /// The row's second line.
-  static const String detail =
-      'Get new messages while this tab is in the background';
 
   @override
   State<NotificationSuggestion> createState() => _NotificationSuggestionState();
@@ -98,7 +92,7 @@ class _NotificationSuggestionState extends State<NotificationSuggestion> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            NotificationSuggestion.title,
+                            context.l10n.notifySuggestionTitle,
                             style: base.copyWith(
                               fontSize: 15,
                               fontWeight: FontWeight.w600,
@@ -106,7 +100,7 @@ class _NotificationSuggestionState extends State<NotificationSuggestion> {
                             ),
                           ),
                           Text(
-                            NotificationSuggestion.detail,
+                            context.l10n.notifySuggestionDetail,
                             style: base.copyWith(
                               fontSize: 13,
                               color: palette.onSurfaceMuted,

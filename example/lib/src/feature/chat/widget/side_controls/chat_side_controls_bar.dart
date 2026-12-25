@@ -1,5 +1,6 @@
 // ignore_for_file: prefer_expression_function_bodies
 
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/side_controls/chat_side_control_fab.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/side_controls/chat_side_controls_stack.dart';
 import 'package:flutter/foundation.dart';
@@ -67,7 +68,7 @@ class ChatSideControlsBar extends StatelessWidget {
           child: ChatSideControlFab(
             key: const ValueKey<String>('search_down'),
             onTap: searchDownEnabled ? (onSearchDown ?? () {}) : () {},
-            semanticLabel: 'Search down',
+            semanticLabel: context.l10n.actionSearchDown,
           ),
         ),
         ChatSideControlSlot(
@@ -76,7 +77,7 @@ class ChatSideControlsBar extends StatelessWidget {
             key: const ValueKey<String>('search_up'),
             count: searchHitCount,
             onTap: searchUpEnabled ? (onSearchUp ?? () {}) : () {},
-            semanticLabel: 'Search up',
+            semanticLabel: context.l10n.actionSearchUp,
             flipIconY: true,
           ),
         ),

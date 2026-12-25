@@ -3,6 +3,9 @@ import 'package:account_cache_drift/account_cache_drift.dart'
 import 'package:chat_composer/chat_composer.dart' show ComposerView;
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/app_language.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_surface_keyboard.dart';
@@ -116,8 +119,17 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'Chat Scroll View',
+  Widget build(BuildContext context) => ValueListenableBuilder<AppLanguage>(
+    valueListenable: _dependencies.language.value,
+    builder: (context, language, _) => _app(context, language),
+  );
+
+  Widget _app(BuildContext context, AppLanguage language) => MaterialApp(
+    onGenerateTitle: (context) => context.l10n.appTitle,
+    // The device's language unless the user picked one.
+    locale: language.locale,
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
     theme: AppTheme.material(AppTheme.palette),
     // Above the navigator, as a product mounts them: every chat shares the
     // wallpaper's motion, rasters and last composite.
@@ -201,6 +213,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
             largeEmojiDesktopLimit: _dependencies.largeEmojiDesktopLimit,
             messageCorners: _dependencies.messageCorners,
             swipeAction: _dependencies.swipeAction,
+            language: _dependencies.language,
             clipboard: _dependencies.clipboard,
             journal: _dependencies.journal,
             // The whole account cache goes together: messages, chat list
@@ -250,7 +263,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
   Widget _chat(
     BuildContext context, {
     ChatKind kind = ChatKind.standard,
-    String title = 'Chat',
+    String? title,
     String? chatId,
     DemoChatRights? rights,
   }) => ViewerBackdropZoom(

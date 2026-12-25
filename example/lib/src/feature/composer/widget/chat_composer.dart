@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/common/widget/listen_value_builder.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
@@ -114,7 +115,7 @@ class _ChatComposerState extends State<ChatComposer> {
     _closeOffer();
     final offer = bulletins.show(
       ChatBulletins.formatOffer(
-        ChatBulletinStrings.demo,
+        ChatBulletinStrings.of(context.l10n),
         onApply: widget.input.applyFormatOffer,
       ),
     );

@@ -1,4 +1,4 @@
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_bytes_cache/http_bytes_cache.dart';
@@ -8,7 +8,7 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 
 /// The demo's transfer engine: one `Transfers` for the app, its entries in
 /// the bytes store keyed as the media stack keys them, the platform's
-/// system envelope with the demo's strings, and the uploads going to the
+/// system envelope worded in the app's language, and the uploads going to the
 /// transports it is given.
 abstract final class DemoTransfers {
   /// Opens the engine over [store], with its journal in [directory] (in
@@ -17,11 +17,12 @@ abstract final class DemoTransfers {
   /// keeps feeding. An item sent unprepared is prepared through
   /// [preparation] in its publish job. [envelope] is the OS envelope
   /// `system` jobs run in ([platformEnvelope] unless given; none runs them
-  /// in process).
+  /// in process); [l10n] words its notification.
   static Future<Transfers> open({
     required PlaybackLifecycleSource lifecycle,
     required List<UploadTransport> transports,
     required bool online,
+    required AppLocalizations Function() l10n,
     IBytesStore? store,
     String? directory,
     HttpBytesClient? client,
@@ -34,7 +35,7 @@ abstract final class DemoTransfers {
     envelope: switch (envelope ?? platformEnvelope()) {
       final envelope? => TransferEnvelopeSetup(
         envelope,
-        config: envelopeConfig,
+        config: envelopeConfigOf(l10n),
       ),
       null => null,
     },
@@ -69,13 +70,17 @@ abstract final class DemoTransfers {
     demo,
   ];
 
-  /// The envelope's notification, in the demo's strings.
-  static final TransferEnvelopeConfig envelopeConfig = TransferEnvelopeConfig(
-    title: DemoTransferStrings.envelopeTitle,
-    text: DemoTransferStrings.envelopeText,
-    cancelAllLabel: DemoTransferStrings.cancelAll,
+  /// The envelope's notification. Its title, which also names the channel,
+  /// is in the language the engine opened with; the progress line reads
+  /// [l10n] each time.
+  static TransferEnvelopeConfig envelopeConfigOf(
+    AppLocalizations Function() l10n,
+  ) => TransferEnvelopeConfig(
+    title: l10n().transferTitle,
+    text: l10n().transferText,
+    cancelAllLabel: l10n().transferCancelAll,
     progressText: (progress) =>
-        DemoTransferStrings.uploadsLeft(progress.jobs.length),
+        l10n().transferUploadsLeft(progress.jobs.length),
   );
 
   /// The platform's system envelope: Android and iOS have one; desktop and

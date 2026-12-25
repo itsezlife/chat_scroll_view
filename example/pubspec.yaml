@@ -11,6 +11,12 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # The app's own localization (lib/src/common/l10n): the generated
+  # AppLocalizations and the framework widgets' texts. `intl` is pinned by
+  # the SDK's flutter_localizations.
+  flutter_localizations:
+    sdk: flutter
+  intl: any
   # The account cache's tables in the app database, and the stores over them.
   account_cache_drift:
     path: ../packages/account_cache_drift
@@ -201,6 +207,8 @@ dev_dependencies:
   drift_dev: 2.34.0
 
 flutter:
+  # Runs gen-l10n over l10n.yaml.
+  generate: true
   uses-material-design: true
   assets:
     - assets/chat/pagedown.webp

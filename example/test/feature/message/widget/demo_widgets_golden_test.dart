@@ -3,6 +3,7 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/date_separator.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_tokens.dart';
@@ -30,20 +31,27 @@ UserChatMessage _msg({
 
 /// Wrap [child] in a fixed-size dark background so golden images don't drift
 /// when the surrounding theme changes.
-Widget _box({required Widget child, double width = 400, double height = 120}) =>
-    MaterialApp(
-      builder: (context, child) =>
-          MessageTokensScope(tokens: MessageTokens.dark, child: child!),
+Widget _box({
+  required Widget child,
+  double width = 400,
+  double height = 120,
+  Locale? locale,
+}) => MaterialApp(
+  locale: locale,
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  builder: (context, child) =>
+      MessageTokensScope(tokens: MessageTokens.dark, child: child!),
 
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData.dark(useMaterial3: true),
-      home: Scaffold(
-        backgroundColor: const Color(0xFF121215),
-        body: Center(
-          child: SizedBox(width: width, height: height, child: child),
-        ),
-      ),
-    );
+  debugShowCheckedModeBanner: false,
+  theme: ThemeData.dark(useMaterial3: true),
+  home: Scaffold(
+    backgroundColor: const Color(0xFF121215),
+    body: Center(
+      child: SizedBox(width: width, height: height, child: child),
+    ),
+  ),
+);
 
 void main() {
   useGoldenBaselines(
@@ -153,7 +161,12 @@ void main() {
 
     testWidgets('date separator pill', (tester) async {
       await tester.pumpWidget(
-        _box(height: 56, child: DateSeparator(date: DateTime(2026, 5, 29))),
+        // The baseline is in Russian.
+        _box(
+          height: 56,
+          locale: const Locale('ru'),
+          child: DateSeparator(date: DateTime(2026, 5, 29)),
+        ),
       );
       await tester.pumpAndSettle();
       await expectLater(
