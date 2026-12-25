@@ -10,7 +10,6 @@ import 'package:chat_scroll_view_example/src/feature/initialization/data/initial
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_wallpaper/chat_wallpaper.dart';
-import 'package:content_model/content_model.dart' show CachedChatId;
 import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -90,9 +89,7 @@ final class WallpaperHarness {
   /// messages: the transition, the chat's first frames and its first rows.
   Future<void> openChat({int index = 0}) async {
     await _tester.tap(
-      find.byKey(
-        ValueKey<Object>(CachedChatId(BundledAccount.chats[index].id)),
-      ),
+      find.byKey(ValueKey<Object>(BundledAccount.chats[index].id)),
     );
     await _tester.pump();
     await waitForMessages();

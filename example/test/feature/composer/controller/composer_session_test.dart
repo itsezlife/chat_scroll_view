@@ -20,8 +20,7 @@ import 'package:chat_scroll_view_example/src/feature/packs/data/lottie_sticker_p
 import 'package:chat_scroll_view_example/src/feature/packs/data/static_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/video_sticker_pack.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
-import 'package:content_model/content_model.dart' as model show RichText;
-import 'package:content_model/content_model.dart' hide RichText;
+import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/gestures.dart';
@@ -1679,7 +1678,7 @@ void main() {
 
       final held = await (rig.dependencies.clipboard as FakeRichClipboard)
           .read();
-      expect(held!.richOrPlain, const model.RichText.plain(_thumbsUp));
+      expect(held!.richOrPlain, const RichText.plain(_thumbsUp));
     });
 
     testWidgets('a copy of an animated emoji keeps it as itself, over the '
@@ -1697,7 +1696,7 @@ void main() {
       expect(held!.plain, rocket.sequence);
       expect(
         held.rich,
-        model.RichText(rocket.sequence, [
+        RichText(rocket.sequence, [
           Entity(
             0,
             rocket.sequence.length,

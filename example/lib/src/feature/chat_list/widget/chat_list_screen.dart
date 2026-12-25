@@ -13,6 +13,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatListScope$Folder,
         ChatListSwipePolicy,
         ChatSwipeActionOf;
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/widget/glass_header.dart';
@@ -525,12 +526,13 @@ class _ChatListPageState extends State<_ChatListPage>
     swipePolicy: _swipePolicyOf(context),
     archivePull: _pullOf(context),
     onMarkArchiveRead: _session.commands.markRead,
-    deliveryOf: (summary) =>
-        switch (widget.dependencies.unsent.statusOf(summary.chat.value)) {
-          OutgoingStatus$Failed() => ChatDeliveryMark.failed,
-          null => null,
-          _ => ChatDeliveryMark.sending,
-        },
+    deliveryOf: (summary) => switch (widget.dependencies.unsent.statusOf(
+      ChatId.ofAccount(summary.chat),
+    )) {
+      OutgoingStatus$Failed() => ChatDeliveryMark.failed,
+      null => null,
+      _ => ChatDeliveryMark.sending,
+    },
   );
 
   @override

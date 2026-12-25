@@ -353,6 +353,7 @@ void main() {
       final message = UserChatMessage(
         id: 4,
         sender: 'ada',
+        senderId: const UserId(12),
         createdAt: time,
         updatedAt: time.add(const Duration(minutes: 1)),
         content: '**hi** there',
@@ -364,11 +365,43 @@ void main() {
 
       expect(back.id, 4);
       expect(back.sender, 'ada');
+      expect(back.senderId, const UserId(12));
       expect(back.createdAt, time);
       expect(back.updatedAt, time.add(const Duration(minutes: 1)));
       expect(back.content, '**hi** there');
       expect(back.isProtected, isTrue);
       expect(back.payload, {'invertMedia': true});
+    });
+
+    test('a row of the second version, written before the sender\'s id, is '
+        'nobody known\'s', () {
+      final row = CachedMessage(
+        id: 3,
+        sender: 'user2',
+        createdAt: time,
+        updatedAt: time,
+        body: '{"v":2,"kind":"user","content":"old"}',
+      );
+
+      final back = codec.decode(row) as UserChatMessage;
+
+      expect(back.content, 'old');
+      expect(back.senderId, isNull);
+      expect(ChatMessageCacheCodec.senderIdOf(row), isNull);
+    });
+
+    test('the sender\'s id is read of a row alone too; one that is no whole '
+        'number is refused', () {
+      CachedMessage row(String id) => CachedMessage(
+        id: 3,
+        sender: 's',
+        createdAt: time,
+        updatedAt: time,
+        body: '{"v":3,"kind":"user","content":"x","senderId":$id}',
+      );
+
+      expect(ChatMessageCacheCodec.senderIdOf(row('4')), const UserId(4));
+      expect(() => codec.decode(row('"4"')), throwsFormatException);
     });
 
     test('round-trips a system message', () {
@@ -507,7 +540,7 @@ void main() {
       );
 
       expect(
-        () => codec.decode(row('{"v":3,"kind":"user","content":""}')),
+        () => codec.decode(row('{"v":4,"kind":"user","content":""}')),
         throwsA(
           isA<FormatException>().having(
             (e) => e.message,

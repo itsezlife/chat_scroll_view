@@ -2,6 +2,7 @@ import 'package:chat_outbox/chat_outbox.dart' show OutgoingStatus;
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatListLocalChanges, ChatSwipeAction;
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_action_log.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/chat_open_requests.dart';
@@ -102,17 +103,17 @@ final class ChatListUnsent {
     required this.changes,
   });
 
-  /// The status of a chat's unsent message (by the chat's id), for the mark
+  /// The status of a chat's unsent message, for the mark
   /// of its top message; null for none.
-  final OutgoingStatus? Function(String chatId) statusOf;
+  final OutgoingStatus? Function(ChatId chat) statusOf;
 
-  /// The newest unsent message of each chat (by chat id), shown as its top
+  /// The newest unsent message of each chat, shown as its top
   /// message until the server has it.
-  final Map<String, ChatTopMessage> Function() tops;
+  final Map<ChatId, ChatTopMessage> Function() tops;
 
   /// Whether the last message of a chat that stopped being unsent was sent
   /// (false: cancelled).
-  final bool Function(String chatId) wasSent;
+  final bool Function(ChatId chat) wasSent;
 
   /// Notifies when [statusOf] or [tops] may answer otherwise.
   final Listenable changes;

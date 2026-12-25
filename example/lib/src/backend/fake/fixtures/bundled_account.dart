@@ -2,18 +2,18 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_data
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_history.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
-import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
-import 'package:content_model/content_model.dart' hide ChatKind;
-import 'package:content_model/content_model.dart' as model show ChatKind;
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:content_model/content_model.dart';
 import 'package:meta/meta.dart';
 
 /// What the in-process server's account starts with. Its archive and unread
 /// marks go in once per store ([DemoUpdateLog.load]).
 typedef FakeAccountSeed = ({
   List<DemoSyncChat> chats,
-  Map<String, ChatDraft> drafts,
-  Set<String> archived,
-  Set<String> unread,
+  Map<ChatId, ChatDraft> drafts,
+  Set<ChatId> archived,
+  Set<ChatId> unread,
 });
 
 /// One chat of the [BundledAccount]: who it is with, not what it holds
@@ -24,7 +24,7 @@ final class BundledChat {
   const BundledChat({
     required this.id,
     required this.title,
-    this.kind = ChatKind.standard,
+    this.kind = ChatDeliveryKind.standard,
     this.contact = false,
     this.bot = false,
     this.archived = false,
@@ -32,13 +32,13 @@ final class BundledChat {
   });
 
   /// The chat's id, as the server and the outbox name it.
-  final String id;
+  final ChatId id;
 
   /// Its title.
   final String title;
 
   /// What kind of conversation it is.
-  final ChatKind kind;
+  final ChatDeliveryKind kind;
 
   /// Whether the chat's other user is a contact (the saved chat counts as
   /// one), for the chat filters' kinds.
@@ -54,10 +54,11 @@ final class BundledChat {
   final bool unread;
 
   // As the update log names the kind: the saved chat is a direct one.
-  model.ChatKind get _logged => switch (kind) {
-    ChatKind.privateChat || ChatKind.savedMessages => model.ChatKind.direct,
-    ChatKind.group => model.ChatKind.group,
-    ChatKind.channel => model.ChatKind.channel,
+  ChatKind get _logged => switch (kind) {
+    ChatDeliveryKind.privateChat ||
+    ChatDeliveryKind.savedMessages => ChatKind.direct,
+    ChatDeliveryKind.group => ChatKind.group,
+    ChatDeliveryKind.channel => ChatKind.channel,
   };
 }
 
@@ -66,53 +67,65 @@ final class BundledChat {
 abstract final class BundledAccount {
   /// The chats, newest first; the archived ones are older than the rest.
   static const List<BundledChat> chats = [
-    BundledChat(id: 'design-review', title: 'Design review'),
+    BundledChat(id: ChatId('design-review'), title: 'Design review'),
     BundledChat(
-      id: 'ada',
+      id: ChatId('ada'),
       title: 'Ada',
-      kind: ChatKind.privateChat,
+      kind: ChatDeliveryKind.privateChat,
       contact: true,
     ),
     BundledChat(
-      id: 'saved',
+      id: ChatId('saved'),
       title: 'Saved Messages',
-      kind: ChatKind.savedMessages,
+      kind: ChatDeliveryKind.savedMessages,
       contact: true,
     ),
-    BundledChat(id: 'moderated', title: 'Moderated group'),
-    BundledChat(id: 'slow-lane', title: 'Slow lane'),
+    BundledChat(id: ChatId('moderated'), title: 'Moderated group'),
+    BundledChat(id: ChatId('slow-lane'), title: 'Slow lane'),
     BundledChat(
-      id: 'release-train',
+      id: ChatId('release-train'),
       title: 'Release train',
-      kind: ChatKind.channel,
+      kind: ChatDeliveryKind.channel,
     ),
-    BundledChat(id: 'grace', title: 'Grace', kind: ChatKind.privateChat),
-    BundledChat(id: 'perf-notes', title: 'Perf notes', kind: ChatKind.channel),
     BundledChat(
-      id: 'helper-bot',
+      id: ChatId('grace'),
+      title: 'Grace',
+      kind: ChatDeliveryKind.privateChat,
+    ),
+    BundledChat(
+      id: ChatId('perf-notes'),
+      title: 'Perf notes',
+      kind: ChatDeliveryKind.channel,
+    ),
+    BundledChat(
+      id: ChatId('helper-bot'),
       title: 'Helper Bot',
-      kind: ChatKind.privateChat,
+      kind: ChatDeliveryKind.privateChat,
       bot: true,
     ),
     BundledChat(
-      id: 'weekly-digest',
+      id: ChatId('weekly-digest'),
       title: 'Weekly digest',
-      kind: ChatKind.channel,
+      kind: ChatDeliveryKind.channel,
       archived: true,
       unread: true,
     ),
-    BundledChat(id: 'old-project', title: 'Old project', archived: true),
     BundledChat(
-      id: 'linus',
+      id: ChatId('old-project'),
+      title: 'Old project',
+      archived: true,
+    ),
+    BundledChat(
+      id: ChatId('linus'),
       title: 'Linus',
-      kind: ChatKind.privateChat,
+      kind: ChatDeliveryKind.privateChat,
       archived: true,
     ),
   ];
 
   /// Whether [chatId] is the user's own saved chat.
-  static bool isSaved(String chatId) => chats.any(
-    (chat) => chat.kind == ChatKind.savedMessages && chat.id == chatId,
+  static bool isSaved(ChatId chatId) => chats.any(
+    (chat) => chat.kind == ChatDeliveryKind.savedMessages && chat.id == chatId,
   );
 
   /// The [chats] as the app lists a chat, without their messages: what is
@@ -120,7 +133,7 @@ abstract final class BundledAccount {
   static final List<ChatSummary> summaries = List.unmodifiable([
     for (final chat in chats)
       ChatSummary(
-        chat: CachedChatId(chat.id),
+        chat: chat.id,
         title: chat.title,
         kind: chat._logged,
         folder: chat.archived ? ChatFolder.archive : ChatFolder.main,
@@ -134,7 +147,7 @@ abstract final class BundledAccount {
   /// that opens ends with it, and the draft [draftOf] says the device kept.
   static Future<FakeAccountSeed> seed({
     required String user,
-    required Future<RichText?> Function(String chatId) draftOf,
+    required Future<RichText?> Function(ChatId chatId) draftOf,
   }) async {
     final manifest = await CommentsDataSource.readManifest();
     final now = DateTime.now().toUtc();
@@ -154,7 +167,9 @@ abstract final class BundledAccount {
           kind: chat._logged,
           // The demo's peers are users of their own, one per direct chat.
           peer: switch (chat.kind) {
-            ChatKind.privateChat => UserId(DemoSyncChat.firstPeer + index),
+            ChatDeliveryKind.privateChat => UserId(
+              DemoSyncChat.firstPeer + index,
+            ),
             _ => null,
           },
           contact: chat.contact,

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/data/secure_window.dart';
 import 'package:content_model/content_model.dart';
 import 'package:listen/listen.dart' as listen;
@@ -55,7 +56,7 @@ final class ChatProtectionHost {
   }
 
   /// The chat's id, on every event.
-  final String chatId;
+  final ChatId chatId;
 
   /// The chat's capabilities.
   final listen.ValueListenable<ChatCapabilities> capabilities;

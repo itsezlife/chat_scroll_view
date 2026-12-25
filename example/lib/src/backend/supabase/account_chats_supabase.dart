@@ -3,6 +3,7 @@ import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart'
     show CachedChatId, ChatSummary, MessageCache, MessageCatchUp, SyncEngine;
 
@@ -31,7 +32,7 @@ final class AccountChats$Supabase implements AccountChats {
   final int startChatId;
 
   @override
-  String get start => BackendChatDataSource.cacheIdOf(startChatId).value;
+  ChatId get start => ChatId.ofBackend(startChatId);
 
   @override
   bool get outliveLaunch => true;
@@ -45,16 +46,14 @@ final class AccountChats$Supabase implements AccountChats {
 
   @override
   Future<ChatDataSource> Function() loaderOf(
-    String chatId, {
+    ChatId chatId, {
     SyncEngine? sync,
     MessageCatchUp? catchUp,
   }) =>
       () async => BackendChatDataSource.connect(
         client: _project.client,
-        chatId:
-            BackendChatDataSource.chatIdOfCache(CachedChatId(chatId)) ??
-            startChatId,
-        userId: (await _session.signIn()).value,
+        chatId: chatId.backendId ?? startChatId,
+        userId: (await _session.signIn()).id.value,
         cache: _cache,
         sync: sync,
         catchUp: catchUp,

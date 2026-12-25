@@ -1,9 +1,10 @@
 import 'dart:convert';
 
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/controller/chat_list_session.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_action_log.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_settings.dart';
@@ -129,10 +130,10 @@ final class ChatListRig {
   static final DateTime _now = DateTime.utc(2026, 12, 9, 12);
 
   /// The user's own saved chat.
-  static const CachedChatId saved = CachedChatId('chat.saved');
+  static const ChatId saved = ChatId('chat.saved');
 
   /// The id of chat [n].
-  static CachedChatId id(int n) => CachedChatId('chat.$n');
+  static ChatId id(int n) => ChatId('chat.$n');
 
   /// Chat [n], older the higher [n] is.
   static ChatSummary chat(
@@ -184,10 +185,10 @@ final class ChatListRig {
   final ChatOpenRequests opens = ChatOpenRequests();
 
   /// The unsent messages by chat.
-  final ValueNotifier<Map<String, ChatTopMessage>> tops = ValueNotifier({});
+  final ValueNotifier<Map<ChatId, ChatTopMessage>> tops = ValueNotifier({});
 
   /// The chats whose last unsent message was sent.
-  final Set<String> sent = {};
+  final Set<ChatId> sent = {};
 
   /// Where the session sent the user.
   final ChatListNavigation$Recording navigation =
@@ -267,7 +268,7 @@ final class AccountCommands$Accepting implements AccountCommands {
   const AccountCommands$Accepting();
 
   @override
-  Future<AccountCommandOutcome>? chatState(String chatId, ChatAction action) =>
+  Future<AccountCommandOutcome>? chatState(ChatId chatId, ChatAction action) =>
       _done;
 
   @override
@@ -280,7 +281,7 @@ final class AccountCommands$Accepting implements AccountCommands {
   }) => _done;
 
   @override
-  Future<AccountCommandOutcome> draft(String chatId, RichText? text) => _done;
+  Future<AccountCommandOutcome> draft(ChatId chatId, RichText? text) => _done;
 
   static Future<AccountCommandOutcome> get _done async =>
       const AccountCommandOutcome.done();

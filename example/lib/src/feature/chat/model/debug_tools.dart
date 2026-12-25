@@ -1,5 +1,6 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatScrollController;
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
 import 'package:flutter/widgets.dart';
@@ -25,7 +26,7 @@ final class ChatDebugSubject {
   });
 
   /// The open chat.
-  final String chatId;
+  final ChatId chatId;
 
   /// What the user may do in it; read once a tool needs it, not as the
   /// screen is made.

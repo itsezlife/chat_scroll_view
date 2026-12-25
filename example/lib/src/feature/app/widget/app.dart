@@ -6,7 +6,8 @@ import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/app_language.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
-import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_surface_keyboard.dart';
 import 'package:chat_scroll_view_example/src/common/theme/app_theme.dart';
@@ -263,7 +264,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
 
   // Where a chat reads its messages: the backend's own source of it, kept
   // current by account sync.
-  ChatDataSourceLoader? _sourceOf(String chatId) =>
+  ChatDataSourceLoader? _sourceOf(ChatId chatId) =>
       widget.chatDataSourceLoader ??
       _dependencies.backend.chats.loaderOf(
         chatId,
@@ -273,9 +274,9 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
 
   Widget _chat(
     BuildContext context, {
-    ChatKind kind = ChatKind.standard,
+    ChatDeliveryKind kind = ChatDeliveryKind.standard,
     String? title,
-    String? chatId,
+    ChatId? chatId,
     DemoChatRights? rights,
   }) => ViewerBackdropZoom(
     child: WidgetChatScreen(

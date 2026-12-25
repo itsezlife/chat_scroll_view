@@ -4,8 +4,11 @@ import 'dart:developer' as dev;
 import 'dart:math' as math;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/discussion_authors.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/account_session_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_backend_transport.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_message_cache_codec.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_open_window.dart';
@@ -16,7 +19,8 @@ import 'package:content_model/content_model.dart'
         MessageCache,
         MessageCatchUp,
         SyncChatChanges,
-        SyncEngine;
+        SyncEngine,
+        UserId;
 import 'package:flutter/foundation.dart' show Listenable, VoidCallback;
 import 'package:meta/meta.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -147,18 +151,14 @@ class BackendChatDataSource extends ChatDataSource
   /// app's other per-chat stores.
   CachedChatId get cacheId => cacheIdOf(chatId);
 
-  /// The message cache's key of the backend chat [chatId]: `backend.` and
-  /// the id.
-  static CachedChatId cacheIdOf(int chatId) =>
-      CachedChatId('$_cachePrefix$chatId');
+  /// The message cache's key of the backend chat [chatId]
+  /// ([ChatId.ofBackend]).
+  static CachedChatId cacheIdOf(int chatId) => ChatId.ofBackend(chatId);
 
   /// The backend chat id of the message cache's key [chat], or null when
   /// the key is not a backend chat's (another source's chat).
-  static int? chatIdOfCache(CachedChatId chat) => chat.startsWith(_cachePrefix)
-      ? int.tryParse(chat.substring(_cachePrefix.length))
-      : null;
-
-  static const String _cachePrefix = 'backend.';
+  static int? chatIdOfCache(CachedChatId chat) =>
+      ChatId.ofAccount(chat).backendId;
 
   /// Whether the chat opened from the device's copy ([connect]): the
   /// server had not answered within the open's deadline, or could not be
@@ -732,7 +732,8 @@ class BackendChatDataSource extends ChatDataSource
 
     return UserChatMessage(
       id: json['id']! as int,
-      sender: legacySender ?? 'user$senderId',
+      sender: legacySender ?? AccountSession$Supabase.nameOf(senderId),
+      senderId: senderIdOf(senderId, legacySender: legacySender),
       createdAt: createdAt,
       updatedAt: updatedAt,
       // Receive fallback — a stored body with no link-class entity is
@@ -740,6 +741,16 @@ class BackendChatDataSource extends ChatDataSource
       content: ChatBodyMarkdown.received(json['content']! as String),
     );
   }
+
+  /// Who a row filed under [senderId] is from. A row of the imported
+  /// discussion names its author ([legacySender]) and is filed under the one
+  /// user the import ran as: it is that user's only when the author stands
+  /// for them ([DiscussionAuthors]), and nobody known's otherwise.
+  static UserId? senderIdOf(int senderId, {String? legacySender}) =>
+      switch (legacySender) {
+        final author? when !DiscussionAuthors.isDemoUser(author) => null,
+        _ => UserId(senderId),
+      };
 
   static String _formatError(Map<String, Object?> error) {
     final slug = error['slug'];

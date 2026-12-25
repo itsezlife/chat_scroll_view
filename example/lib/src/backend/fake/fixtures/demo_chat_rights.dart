@@ -1,5 +1,6 @@
 import 'package:chat_capabilities/chat_capabilities.dart';
-import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 
 /// The demo's stand-in for what a backend says the user may do in a chat:
 /// the host side of the chat capabilities, resolved to a
@@ -27,19 +28,23 @@ enum DemoChatRights {
 
   /// The rights of a chat of [kind] that names none: a channel is read
   /// only, the others let a member do everything.
-  static DemoChatRights forKind(ChatKind kind) => switch (kind) {
-    ChatKind.channel => readOnly,
-    ChatKind.privateChat || ChatKind.savedMessages || ChatKind.group => member,
+  static DemoChatRights forKind(ChatDeliveryKind kind) => switch (kind) {
+    ChatDeliveryKind.channel => readOnly,
+    ChatDeliveryKind.privateChat ||
+    ChatDeliveryKind.savedMessages ||
+    ChatDeliveryKind.group => member,
   };
 
   /// The rights of the bundled chat [chatId]; those of its [kind] for one
   /// that names none, and for a chat of another server.
-  static DemoChatRights ofChat(String chatId, {required ChatKind kind}) =>
-      switch (chatId) {
-        'moderated' => banned,
-        'slow-lane' => slowMode,
-        _ => forKind(kind),
-      };
+  static DemoChatRights ofChat(
+    ChatId chatId, {
+    required ChatDeliveryKind kind,
+  }) => switch (chatId) {
+    'moderated' => banned,
+    'slow-lane' => slowMode,
+    _ => forKind(kind),
+  };
 
   /// The slow mode interval of a [slowMode] chat (and of the debug
   /// switcher's slow mode).

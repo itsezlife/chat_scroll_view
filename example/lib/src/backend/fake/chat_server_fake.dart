@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:collection/collection.dart' show DeepCollectionEquality;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
@@ -77,6 +79,9 @@ final class DemoServerMessage {
 
   /// Who sent it.
   final String sender;
+
+  /// Who [sender] is; null for nobody known.
+  UserId? get senderId => AccountSession$Fake.idOf(sender);
 
   /// The markdown body.
   final String body;
@@ -337,7 +342,7 @@ final class DemoServerLog {
 /// Text that is not that shape throws a [FormatException] naming the
 /// field.
 final class DemoServerStateCodec
-    extends Codec<Map<String, DemoServerLog>, String> {
+    extends Codec<Map<ChatId, DemoServerLog>, String> {
   /// The codec.
   const DemoServerStateCodec();
 
@@ -345,11 +350,11 @@ final class DemoServerStateCodec
   static const int version = 1;
 
   @override
-  Converter<Map<String, DemoServerLog>, String> get encoder =>
+  Converter<Map<ChatId, DemoServerLog>, String> get encoder =>
       const _StateEncoder();
 
   @override
-  Converter<String, Map<String, DemoServerLog>> get decoder =>
+  Converter<String, Map<ChatId, DemoServerLog>> get decoder =>
       const _StateDecoder();
 }
 
@@ -361,11 +366,11 @@ abstract final class _LogKey {
 }
 
 final class _StateEncoder
-    extends Converter<Map<String, DemoServerLog>, String> {
+    extends Converter<Map<ChatId, DemoServerLog>, String> {
   const _StateEncoder();
 
   @override
-  String convert(Map<String, DemoServerLog> input) => jsonEncode({
+  String convert(Map<ChatId, DemoServerLog> input) => jsonEncode({
     for (final MapEntry(:key, :value) in input.entries)
       key: {
         _LogKey.nextId: value.nextId,
@@ -384,11 +389,11 @@ final class _StateEncoder
 }
 
 final class _StateDecoder
-    extends Converter<String, Map<String, DemoServerLog>> {
+    extends Converter<String, Map<ChatId, DemoServerLog>> {
   const _StateDecoder();
 
   @override
-  Map<String, DemoServerLog> convert(String input) {
+  Map<ChatId, DemoServerLog> convert(String input) {
     final Object? json;
     try {
       json = jsonDecode(input);
@@ -400,11 +405,12 @@ final class _StateDecoder
       _ => throw const FormatException('Server state is not an object'),
     };
     return {
-      for (final MapEntry(:key, :value) in chats.entries) key: _log(key, value),
+      for (final MapEntry(:key, :value) in chats.entries)
+        ChatId(key): _log(ChatId(key), value),
     };
   }
 
-  static DemoServerLog _log(String chatId, Object? value) => switch (value) {
+  static DemoServerLog _log(ChatId chatId, Object? value) => switch (value) {
     {
       _LogKey.nextId: final int nextId,
       _LogKey.messages: final List<Object?> messages,
@@ -437,7 +443,7 @@ final class _StateDecoder
     ),
   };
 
-  static Map<int, HistoryChange> _changes(String chatId, Object? value) =>
+  static Map<int, HistoryChange> _changes(ChatId chatId, Object? value) =>
       switch (value) {
         null => const {},
         final Map<String, Object?> changes => {
@@ -456,7 +462,7 @@ final class _StateDecoder
         ),
       };
 
-  static int _changeId(String chatId, String key) =>
+  static int _changeId(ChatId chatId, String key) =>
       switch (int.tryParse(key)) {
         final id? => id,
         null => throw FormatException(
@@ -471,32 +477,32 @@ final class _StateDecoder
 sealed class DemoServerChange {
   /// [message] was stored in [chatId]: a send's or a peer's.
   const factory DemoServerChange.stored(
-    String chatId,
+    ChatId chatId,
     DemoServerMessage message,
   ) = DemoServerChange$Stored;
 
   /// The stored [message] of [chatId] was edited; it is as it is now.
   const factory DemoServerChange.edited(
-    String chatId,
+    ChatId chatId,
     DemoServerMessage message,
   ) = DemoServerChange$Edited;
 
   /// The messages [ids] of [chatId] were deleted.
-  const factory DemoServerChange.deleted(String chatId, List<int> ids) =
+  const factory DemoServerChange.deleted(ChatId chatId, List<int> ids) =
       DemoServerChange$Deleted;
 
   /// A peer read [chatId] up to [upTo].
-  const factory DemoServerChange.peerRead(String chatId, int upTo) =
+  const factory DemoServerChange.peerRead(ChatId chatId, int upTo) =
       DemoServerChange$PeerRead;
 
   /// The user read [chatId] up to [upTo].
-  const factory DemoServerChange.userRead(String chatId, int upTo) =
+  const factory DemoServerChange.userRead(ChatId chatId, int upTo) =
       DemoServerChange$UserRead;
 
   const DemoServerChange._(this.chatId);
 
   /// The chat.
-  final String chatId;
+  final ChatId chatId;
 }
 
 /// [DemoServerChange.stored].
@@ -560,7 +566,7 @@ final class DemoServerSend {
   });
 
   /// The chat.
-  final String chatId;
+  final ChatId chatId;
 
   /// The client's id of the message: the server's idempotency key.
   final String clientMessageId;
@@ -673,7 +679,7 @@ final class DemoChatServer {
 
   DemoChatServer._stored(
     KeyValueStore store,
-    Map<String, DemoServerLog> logs, {
+    Map<ChatId, DemoServerLog> logs, {
     required this.deliveryDelay,
     required this.peerDelay,
     required this.readDelay,
@@ -708,7 +714,7 @@ final class DemoChatServer {
     )) {
       offset = Duration(microseconds: int.tryParse(value) ?? 0);
     }
-    var logs = const <String, DemoServerLog>{};
+    var logs = const <ChatId, DemoServerLog>{};
     final stored = await store.read(namespace, _stateKey);
     if (stored != null) {
       try {
@@ -801,33 +807,33 @@ final class DemoChatServer {
   /// Hears that a peer will post into a chat [peerDelay] from now (the
   /// armed peer of [DemoServerScript.peer]): the demo's presence has the
   /// peer type meanwhile.
-  void Function(String chatId)? onPeerWillPost;
+  void Function(ChatId chatId)? onPeerWillPost;
 
   static const String _rejectedCode = 'demo.rejected';
 
   static const DemoServerMessageCodec _$codec = DemoServerMessageCodec();
 
   final DateTime Function() _now;
-  final Map<String, _ChatLog> _$chats = {};
+  final Map<ChatId, _ChatLog> _$chats = {};
   bool _$disposed = false;
 
   /// Opens [chatId] with its counter at [nextId], the id after the history
   /// the client already holds; a chat already open keeps its counter.
-  void open(String chatId, {required int nextId}) {
+  void open(ChatId chatId, {required int nextId}) {
     if (_$chats.containsKey(chatId)) return;
     _$chats[chatId] = _ChatLog(chatId, nextId);
     _persist();
   }
 
   /// Whether [chatId] is open on the server.
-  bool isOpen(String chatId) => _$chats.containsKey(chatId);
+  bool isOpen(ChatId chatId) => _$chats.containsKey(chatId);
 
   /// The ids of the chats open on the server.
   Iterable<String> get chatIds => _$chats.keys;
 
   /// The message [chatId] stores at [id], or null when it stores none
   /// there (or the chat is not open).
-  DemoServerMessage? messageAt(String chatId, int id) =>
+  DemoServerMessage? messageAt(ChatId chatId, int id) =>
       switch (_$chats[chatId]) {
         final chat? when chat.rows.containsKey(id) => chat.message(id),
         _ => null,
@@ -847,7 +853,7 @@ final class DemoChatServer {
 
   /// Every message [chatId] stores, oldest first: the chat's history as a
   /// client fetches it. Empty for a chat not open.
-  List<DemoServerMessage> history(String chatId) => switch (_$chats[chatId]) {
+  List<DemoServerMessage> history(ChatId chatId) => switch (_$chats[chatId]) {
     final chat? => chat.messages,
     null => const [],
   };
@@ -872,23 +878,23 @@ final class DemoChatServer {
         );
   }
 
-  _ChatLog _chat(String chatId) =>
+  _ChatLog _chat(ChatId chatId) =>
       _$chats[chatId] ??
       (throw StateError('Chat $chatId is not open on the fake server.'));
 
   /// The id the chat's next message takes.
-  int nextIdOf(String chatId) => _chat(chatId).nextId;
+  int nextIdOf(ChatId chatId) => _chat(chatId).nextId;
 
   /// Every message stored in [chatId] from now on, as its clients receive
   /// them.
-  Stream<DemoServerMessage> deliveries(String chatId) =>
+  Stream<DemoServerMessage> deliveries(ChatId chatId) =>
       _chat(chatId).deliveries.stream;
 
   /// The id up to which a peer has read the chat, or null before any read.
-  ValueListenable<int?> readUpTo(String chatId) => _chat(chatId).readUpTo;
+  ValueListenable<int?> readUpTo(ChatId chatId) => _chat(chatId).readUpTo;
 
   /// Marks the chat read up to [id].
-  void markRead(String chatId, int id) {
+  void markRead(ChatId chatId, int id) {
     final read = _chat(chatId).readUpTo;
     if ((read.value ?? -1) >= id) return;
     read.value = id;
@@ -899,7 +905,7 @@ final class DemoChatServer {
   /// The user read [chatId] up to [id] (a read mark the user's device
   /// sent): kept by the account's update log, which counts what is still
   /// unread.
-  void markReadByUser(String chatId, int id) {
+  void markReadByUser(ChatId chatId, int id) {
     _chat(chatId);
     _changed(DemoServerChange.userRead(chatId, id));
   }
@@ -907,12 +913,12 @@ final class DemoChatServer {
   /// The deletes and edits [chatId] keeps of the messages it does not store
   /// (the client's shipped history), live: each change recorded later
   /// shows in it.
-  HistoryChanges historyChanges(String chatId) => _chat(chatId).changes;
+  HistoryChanges historyChanges(ChatId chatId) => _chat(chatId).changes;
 
   /// Deletes the messages [ids] of [chatId]: a stored one leaves the chat
   /// (and its client message id is forgotten), one the server does not
   /// store is kept as deleted ([historyChanges]).
-  void deleteMessages(String chatId, Iterable<int> ids) {
+  void deleteMessages(ChatId chatId, Iterable<int> ids) {
     final chat = _chat(chatId);
     final deleted = ids.toList();
     for (final id in deleted) {
@@ -928,7 +934,7 @@ final class DemoChatServer {
   /// string form) leave it. A stored message changes in place; one the
   /// server does not store keeps the edit in [historyChanges].
   void editMessage(
-    String chatId,
+    ChatId chatId,
     int id, {
     String? body,
     Set<String> removedItems = const {},
@@ -964,7 +970,7 @@ final class DemoChatServer {
   /// resent edit is applied once in effect.
   ///
   /// Reports `fakeServer` (`rejectEdit`) for a refusal.
-  bool applyEdit(String chatId, int id, {required String body}) {
+  bool applyEdit(ChatId chatId, int id, {required String body}) {
     final chat = _chat(chatId);
     if (chat.armed == DemoServerScript.rejectEdit) {
       chat.armed = null;
@@ -982,7 +988,7 @@ final class DemoChatServer {
   /// next delete.
   ///
   /// Reports `fakeServer` (`rejectDelete`) for a refusal.
-  bool applyDelete(String chatId, int id) {
+  bool applyDelete(ChatId chatId, int id) {
     final chat = _chat(chatId);
     if (chat.armed == DemoServerScript.rejectDelete) {
       chat.armed = null;
@@ -995,25 +1001,25 @@ final class DemoChatServer {
 
   /// The id [chatId] stores the message sent under [clientMessageId] at,
   /// or null when it stores none (not sent yet, or deleted).
-  int? idOfClientMessage(String chatId, String clientMessageId) =>
+  int? idOfClientMessage(ChatId chatId, String clientMessageId) =>
       _chat(chatId).byClientId[clientMessageId];
 
   /// Arms [script] for the chat's next send; a later arm replaces it.
-  void script(String chatId, DemoServerScript script) =>
+  void script(ChatId chatId, DemoServerScript script) =>
       _chat(chatId).armed = script;
 
   /// The script armed for [chatId], if any.
-  DemoServerScript? armedOf(String chatId) => _chat(chatId).armed;
+  DemoServerScript? armedOf(ChatId chatId) => _chat(chatId).armed;
 
   /// A peer posts a message to [chatId] now; it is delivered as any other.
   ///
   /// Reports `fakeServer` (`peer`) with the chat alone.
-  DemoServerMessage postPeer(String chatId, {String body = 'A peer replies'}) {
+  DemoServerMessage postPeer(ChatId chatId, {String body = 'A peer replies'}) {
     _report(chatId, DemoServerScript.peer, null);
     return _postPeer(chatId, body);
   }
 
-  DemoServerMessage _postPeer(String chatId, String body) {
+  DemoServerMessage _postPeer(ChatId chatId, String body) {
     final message = _store(_chat(chatId), sender: peerName, body: body);
     _deliver(chatId, message);
     return message;
@@ -1022,7 +1028,7 @@ final class DemoChatServer {
   /// A client tells the server a send of [clientMessageId] started
   /// uploading, as a client shows its peers that it is sending media; an
   /// armed peer posts [peerDelay] later.
-  void sendStarted(String chatId, String clientMessageId) {
+  void sendStarted(ChatId chatId, String clientMessageId) {
     final chat = _chat(chatId);
     if (chat.armed != DemoServerScript.peer) return;
     chat.armed = null;
@@ -1150,7 +1156,7 @@ final class DemoChatServer {
     return message;
   }
 
-  void _later(String chatId, List<DemoServerMessage> messages) {
+  void _later(ChatId chatId, List<DemoServerMessage> messages) {
     if (messages.isEmpty) return;
     Timer(deliveryDelay, () {
       if (_$disposed) return;
@@ -1160,13 +1166,13 @@ final class DemoChatServer {
     });
   }
 
-  void _deliver(String chatId, DemoServerMessage message) {
+  void _deliver(ChatId chatId, DemoServerMessage message) {
     final chat = _chat(chatId);
     if (!chat.deliveries.isClosed) chat.deliveries.add(message);
   }
 
   static void _report(
-    String chatId,
+    ChatId chatId,
     DemoServerScript script,
     String? clientMessageId,
   ) => ChatDiagnostics.current.emit(
@@ -1199,7 +1205,7 @@ final class _ChatLog {
       changes = changes ?? HistoryChanges();
 
   /// The chat as [log] kept it.
-  factory _ChatLog.of(String id, DemoServerLog log) {
+  factory _ChatLog.of(ChatId id, DemoServerLog log) {
     final chat = _ChatLog(
       id,
       log.nextId,
@@ -1211,7 +1217,7 @@ final class _ChatLog {
   }
 
   /// The chat's id.
-  final String id;
+  final ChatId id;
 
   int nextId;
   final Map<int, Map<String, Object?>> rows = {};

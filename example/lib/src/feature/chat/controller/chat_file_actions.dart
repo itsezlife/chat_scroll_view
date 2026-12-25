@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
 import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
 import 'package:content_model/content_model.dart';
@@ -144,7 +145,7 @@ final class ChatFileActions {
   static const Duration guardWindow = Duration(milliseconds: 600);
 
   /// The chat the events name.
-  final String chatId;
+  final ChatId chatId;
 
   /// The words of the bulletins, read for each: the language may change
   /// while the chat is open.

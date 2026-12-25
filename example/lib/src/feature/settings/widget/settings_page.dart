@@ -687,10 +687,14 @@ class _CornersPreview extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      DemoMessageBubble(message: _incomingOf(context.l10n)),
+                      DemoMessageBubble(
+                        message: _incomingOf(context.l10n),
+                        isOutgoing: false,
+                      ),
                       // The user's own message: no name above it.
                       DemoMessageBubble(
                         message: _outgoingOf(context.l10n),
+                        isOutgoing: true,
                         runLayout: const MessageRunLayout(
                           isFirstInSenderRun: false,
                           isLastInSenderRun: true,

@@ -5,6 +5,7 @@ import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/data/chat_message_cache_codec.dart';
 import 'package:content_model/content_model.dart';
 
 /// [PresenceSource] over the backend: the signed-in user's private
@@ -120,18 +121,9 @@ final class BackendPresenceSource implements PresenceRemote {
   Future<void> setPrivacy(LastSeenPrivacy privacy) =>
       _call('set_last_seen_privacy', {'p_privacy': privacy.value});
 
-  /// A row of the backend names its sender `user<id>`.
   @override
-  UserId? userOf(CachedChatId chat, String sender) =>
-      switch (sender.startsWith(_senderPrefix)) {
-        true => switch (int.tryParse(sender.substring(_senderPrefix.length))) {
-          final id? => UserId(id),
-          null => null,
-        },
-        false => null,
-      };
-
-  static const String _senderPrefix = 'user';
+  UserId? userOf(CachedChatId chat, CachedMessage message) =>
+      ChatMessageCacheCodec.senderIdOf(message);
 
   Future<Object?> _call(String function, Map<String, Object?> params) async {
     try {

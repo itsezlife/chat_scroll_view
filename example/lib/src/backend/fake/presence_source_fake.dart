@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' as foundation;
@@ -99,11 +101,8 @@ final class DemoPresence implements PresenceRemote {
     DemoPeer(UserId(DemoSyncChat.firstPeer + 502), 'Clara'),
   ];
 
-  /// The demo account's own user: no peer shares its id.
-  static const UserId user = UserId(1);
-
   /// How many members the demo group [chatId] has (the header's count).
-  static int membersOf(String chatId) => chatId.length * 7 + 3;
+  static int membersOf(ChatId chatId) => chatId.length * 7 + 3;
 
   /// How long a peer types before a body of [length] characters.
   static Duration typingLeadOf(int length) =>
@@ -123,7 +122,7 @@ final class DemoPresence implements PresenceRemote {
   final foundation.ValueListenable<bool>? _reachable;
   final DateTime Function() _now;
 
-  final Map<String, List<DemoPeer>> _$peers = {};
+  final Map<ChatId, List<DemoPeer>> _$peers = {};
   final Map<UserId, UserStatus> _$status = {};
   final List<_Feed> _$feeds = [];
   final List<Timer> _$timers = [];
@@ -133,7 +132,7 @@ final class DemoPresence implements PresenceRemote {
 
   /// What a group's typer posted last, by chat: the sender a group message
   /// of the demo's one peer name is heard from ([userOf]).
-  final Map<String, UserId> _$lastPoster = {};
+  final Map<ChatId, UserId> _$lastPoster = {};
 
   // --- What the server keeps of the user ------------------------------------
 
@@ -199,13 +198,13 @@ final class DemoPresence implements PresenceRemote {
   Future<ChatOnline> chatOnline(CachedChatId chat) async {
     await _answer();
     final now = _now();
-    final peers = _$peers[chat.value] ?? const [];
+    final peers = peersOf(ChatId.ofAccount(chat));
     final online = peers.where((peer) => _isOnline(peer.user, now)).length;
     final own = switch (ownStatus.value) {
       UserStatus$Online(:final until) when until.isAfter(now) => 1,
       _ => 0,
     };
-    final members = membersOf(chat.value);
+    final members = membersOf(ChatId.ofAccount(chat));
     return ChatOnline(
       members: members,
       online: (online + own).clamp(0, members),
@@ -245,28 +244,28 @@ final class DemoPresence implements PresenceRemote {
   bool get feedUp => _$feedUp;
 
   /// The peers who act in [chatId], in order; empty for nobody.
-  List<DemoPeer> peersOf(String chatId) => _$peers[chatId] ?? const [];
+  List<DemoPeer> peersOf(ChatId chatId) => _$peers[chatId] ?? const [];
 
-  /// The user a message of [chatId] by [sender] (the demo server's one peer
-  /// name) came from: the direct chat's peer, or the group typer who posted
-  /// last; null for the user's own and for nobody known.
+  /// The user [message] of [chat] came from: the user themselves, the direct
+  /// chat's peer, or the group typer who posted last (the server's peers all
+  /// post under one name); null for nobody known.
   @override
-  UserId? userOf(CachedChatId chat, String sender) {
-    if (sender == _log.user) return null;
-    final peers = peersOf(chat.value);
+  UserId? userOf(CachedChatId chat, CachedMessage message) {
+    if (AccountSession$Fake.idOf(message.sender) case final own?) return own;
+    final id = ChatId.ofAccount(chat);
+    final peers = peersOf(id);
     if (peers.isEmpty) return null;
-    return _$lastPoster[chat.value] ??
-        (peers.length == 1 ? peers.single.user : null);
+    return _$lastPoster[id] ?? (peers.length == 1 ? peers.single.user : null);
   }
 
   /// The first [count] peers of [chatId] (at most three) start [kind] now;
   /// it lives on the device as any send action does unless refreshed.
-  void peersAct(String chatId, SendActionKind kind, {int count = 1}) {
+  void peersAct(ChatId chatId, SendActionKind kind, {int count = 1}) {
     for (final peer in peersOf(chatId).take(count)) {
       _emit(
         PresenceSignal.action(
           SendAction(
-            chat: CachedChatId(chatId),
+            chat: chatId,
             user: peer.user,
             name: peer.name,
             kind: kind,
@@ -277,16 +276,16 @@ final class DemoPresence implements PresenceRemote {
   }
 
   /// Every peer of [chatId] stops acting (a cancel each).
-  void peersStop(String chatId) {
+  void peersStop(ChatId chatId) {
     for (final peer in peersOf(chatId)) {
-      _emit(PresenceSignal.cancel(CachedChatId(chatId), peer.user));
+      _emit(PresenceSignal.cancel(chatId, peer.user));
     }
   }
 
   /// The first peer of [chatId] (the [index]th in a group) types [body],
   /// then posts it: typing for [typingLeadOf] its length, sent again every
   /// 5 s while it lasts, then the message.
-  void typeThenPost(String chatId, String body, {int index = 0}) {
+  void typeThenPost(ChatId chatId, String body, {int index = 0}) {
     final peers = peersOf(chatId);
     if (peers.isEmpty) {
       _log.postPeer(chatId, body: body);
@@ -298,7 +297,7 @@ final class DemoPresence implements PresenceRemote {
     void type() => _emit(
       PresenceSignal.action(
         SendAction(
-          chat: CachedChatId(chatId),
+          chat: chatId,
           user: peer.user,
           name: peer.name,
           kind: SendActionKind.typing,

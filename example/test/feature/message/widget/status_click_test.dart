@@ -159,6 +159,7 @@ void main() {
                 KeyedSubtree(
                   key: ValueKey(id),
                   child: DemoMessageBubble(
+                    isOutgoing: (message ?? messages[id]).sender == 'Hixie',
                     message: message ?? messages[id],
                     runLayout: runLayout,
                     selection: selection,

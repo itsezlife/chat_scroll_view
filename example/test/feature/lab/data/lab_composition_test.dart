@@ -4,6 +4,7 @@ library;
 
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/debug_tools.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
@@ -32,7 +33,7 @@ void main() {
   ChatDebugTools toolsOf(Dependencies dependencies, {bool outbox = true}) =>
       dependencies.lab!.debugTools!.ofChat(
         ChatDebugSubject(
-          chatId: 'chat',
+          chatId: const ChatId('chat'),
           rights: () => throw StateError('read before a tool needs it'),
           hasOutbox: () => outbox,
         ),

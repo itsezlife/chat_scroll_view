@@ -45,7 +45,8 @@ final class ChatBodyHost {
   /// custom emoji waits behind a quiet rounded square. Without it every
   /// document is the latter.
   ///
-  /// [downloadContext] is the class of the chat (`ChatKind.downloadContext`):
+  /// [downloadContext] is the class of the chat
+  /// (`ChatDeliveryKind.downloadContext`):
   /// every embed attaches with it, so the auto-download policy weighs the
   /// chat's media by the conversation it is in. [stages] is how every embed
   /// draws an outline preview (`ContentEmbed.stages`): the screen's loading

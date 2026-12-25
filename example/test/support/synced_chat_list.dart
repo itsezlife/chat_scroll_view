@@ -16,6 +16,6 @@ abstract final class SyncedChatList {
   }
 
   /// The row of the chat [id].
-  static Finder row(String id) =>
-      find.byKey(ValueKey<Object>(CachedChatId(id)), skipOffstage: false);
+  static Finder row(CachedChatId id) =>
+      find.byKey(ValueKey<Object>(id), skipOffstage: false);
 }

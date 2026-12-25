@@ -14,6 +14,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatListScope,
         OptimisticChatListCommands,
         SyncChatListDataSource;
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/controller/chat_list_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_filter_writes.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_dependencies.dart';
@@ -396,7 +397,7 @@ final class ChatListSession {
   // --- Unsent messages -------------------------------------------------------
 
   /// The chats whose message on its way shows as their top message.
-  final Set<String> _$outgoing = {};
+  final Set<ChatId> _$outgoing = {};
 
   // Each chat's newest message on its way shown in its row's top message's
   // place; one that left is settled (sent: until the server's copy shows)
@@ -405,13 +406,13 @@ final class ChatListSession {
     final ChatListDependencies(:unsent, :localChanges) = dependencies;
     final tops = unsent.tops();
     for (final MapEntry(key: chat, value: top) in tops.entries) {
-      localChanges.putOutgoing(CachedChatId(chat), top);
+      localChanges.putOutgoing(chat, top);
     }
     for (final chat in _$outgoing.difference(tops.keys.toSet())) {
       if (unsent.wasSent(chat)) {
-        localChanges.settleOutgoing(CachedChatId(chat));
+        localChanges.settleOutgoing(chat);
       } else {
-        localChanges.withdrawOutgoing(CachedChatId(chat));
+        localChanges.withdrawOutgoing(chat);
       }
     }
     _$outgoing

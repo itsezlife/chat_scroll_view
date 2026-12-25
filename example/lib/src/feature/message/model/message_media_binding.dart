@@ -1,3 +1,4 @@
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
 import 'package:message_media/message_media.dart';
@@ -25,7 +26,7 @@ final class ChatMediaHost {
   }) : policy = policy ?? MessageMediaPolicy.platform();
 
   /// The chat the media's events name.
-  final String chatId;
+  final ChatId chatId;
 
   /// How every media bubble of the chat is laid out and painted.
   final MessageMediaPolicy policy;

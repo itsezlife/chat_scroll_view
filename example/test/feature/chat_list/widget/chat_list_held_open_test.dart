@@ -30,14 +30,14 @@ void main() {
   Future<void> pumpList(
     WidgetTester tester,
     ChatDataSourceLoader load, {
-    String? requested,
+    CachedChatId? requested,
   }) async {
     final dependencies = (await tester.runAsync(
       () => createTestDependencies(accountSync: true),
     ))!;
     addTearDown(dependencies.dispose);
     if (requested != null) {
-      dependencies.chatOpens.request(CachedChatId(requested));
+      dependencies.chatOpens.request(requested);
     }
     await tester.pumpWidget(
       dependencies.inject(

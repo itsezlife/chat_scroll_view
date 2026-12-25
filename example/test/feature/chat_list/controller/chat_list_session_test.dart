@@ -117,10 +117,10 @@ void main() {
         int top(int n) => session.data.chatOf(id(n))!.topMessage!.id;
 
         final unsent = ChatListRig.top(1 << 40, outgoing: true);
-        rig.tops.value = {'chat.1': unsent, 'chat.2': unsent};
+        rig.tops.value = {id(1): unsent, id(2): unsent};
         expect([top(1), top(2)], [1 << 40, 1 << 40]);
 
-        rig.sent.add('chat.1');
+        rig.sent.add(id(1));
         rig.tops.value = {};
         expect([top(1), top(2)], [1 << 40, 10]);
       },
@@ -128,7 +128,7 @@ void main() {
 
     test('there before the list are shown by it', () async {
       final rig = await ChatListRig.create(chats: [chat(1)]);
-      rig.tops.value = {'chat.1': ChatListRig.top(1 << 40, outgoing: true)};
+      rig.tops.value = {id(1): ChatListRig.top(1 << 40, outgoing: true)};
       final session = await rig.open();
       expect(session.data.chatOf(id(1))!.topMessage!.id, 1 << 40);
     });
@@ -266,7 +266,7 @@ void main() {
       ..dispose();
 
     rig.opens.request(id(1));
-    rig.tops.value = {'chat.1': ChatListRig.top(1 << 40)};
+    rig.tops.value = {id(1): ChatListRig.top(1 << 40)};
     await rig.dependencies.swipeAction.set(ChatSwipeAction.mute);
     rig.source.append([SyncUpdate.chatSummary(chat(2))]);
     await pumpEventQueue();
