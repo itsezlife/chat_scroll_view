@@ -12,7 +12,6 @@ import 'package:chat_scroll_view_example/src/common/platform/cache_directory.dar
 import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_caption_dock.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/controller/scroll_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/document_embed.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/sent_documents.dart';
@@ -524,7 +523,7 @@ final class ChatAttach extends AttachSheetHost {
   // --- AttachSheetHost ---
 
   @override
-  bool get samplesGlass => ScrollLab.sheetSource.value;
+  bool get samplesGlass => dependencies.tuning.sheetSamplesGlass.value;
 
   // The sheet owns focus while it is up: the chat's field lets go (hardware
   // keys go to the caption, not the chat), and a raised keyboard's place

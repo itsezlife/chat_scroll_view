@@ -3,6 +3,7 @@
 library;
 
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/app_language_setting.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
@@ -28,7 +29,10 @@ void main() {
     }
   }
 
-  Future<Dependencies> pumpApp(WidgetTester tester, DemoStart start) async {
+  Future<Dependencies> pumpApp(
+    WidgetTester tester,
+    StartDestination start,
+  ) async {
     tester.view
       ..physicalSize = const Size(412, 915)
       ..devicePixelRatio = 1;
@@ -54,7 +58,7 @@ void main() {
   testWidgets('the settings switch the language, and the open page follows', (
     tester,
   ) async {
-    final dependencies = await pumpApp(tester, DemoStart.chatList);
+    final dependencies = await pumpApp(tester, StartDestination.chatList);
     await tester.tap(find.byKey(ChatListScreen.settingsKey));
     await settle(tester);
 
@@ -82,7 +86,7 @@ void main() {
 
   testWidgets('the chat, its header menu, its message menu and the settings '
       'speak the language picked', (tester) async {
-    final dependencies = await pumpApp(tester, DemoStart.chat);
+    final dependencies = await pumpApp(tester, StartDestination.chat);
 
     // The words of each surface, opened one after another and closed.
     Future<void> expectSpoken(AppLocalizations spoken) async {

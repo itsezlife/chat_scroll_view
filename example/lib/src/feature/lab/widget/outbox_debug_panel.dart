@@ -1,7 +1,10 @@
 import 'dart:async';
 
 import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/away_posts.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_view.dart';
@@ -9,7 +12,6 @@ import 'package:chat_scroll_view_example/src/feature/diagnostics/widget/diagnost
 import 'package:chat_scroll_view_example/src/feature/lab/controller/outbox_debug_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/demo_server_script_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_transfers.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
@@ -33,14 +35,18 @@ class OutboxDebugPanel extends StatefulWidget {
     required this.actions,
     required this.journal,
     this.transport,
+    this.uploadServer,
     this.accountSync,
+    this.away,
     this.refresh = defaultRefresh,
     super.key,
   });
 
-  /// The demo account's sync, for its state and the "send while away"
-  /// check; null where the app runs without it.
+  /// The account's sync, for its state; null where the app runs without it.
   final AccountSync? accountSync;
+
+  /// The in-process server's "send while away"; null over another server.
+  final AwayPosts? away;
 
   /// How many messages the peer posts while the app is away.
   static const int awayPosts = 5;
@@ -63,6 +69,9 @@ class OutboxDebugPanel extends StatefulWidget {
   /// The in-process upload transport, for its switches; null when the
   /// engine has none (a test's fake outbox).
   final DemoUploadTransport? transport;
+
+  /// The development upload server uploads go to first; null without one.
+  final Uri? uploadServer;
 
   /// How often the snapshots are read again.
   final Duration refresh;
@@ -114,8 +123,11 @@ class OutboxDebugPanel extends StatefulWidget {
     required OutboxDebugActions actions,
     required DiagnosticsJournal journal,
     DemoUploadTransport? transport,
+    Uri? uploadServer,
     AccountSync? accountSync,
-  }) => MaterialPageRoute<void>(
+    AwayPosts? away,
+  }) => AppPageRoute<void>(
+    overChat: true,
     settings: const RouteSettings(name: 'outbox/debug'),
     builder: (_) => ChromeTextRoot(
       child: OutboxDebugPanel(
@@ -124,7 +136,9 @@ class OutboxDebugPanel extends StatefulWidget {
         actions: actions,
         journal: journal,
         transport: transport,
+        uploadServer: uploadServer,
         accountSync: accountSync,
+        away: away,
       ),
     ),
   );
@@ -165,7 +179,8 @@ class _OutboxDebugPanelState extends State<OutboxDebugPanel> {
   }
 
   void _openLogs(String clientMessageId) => unawaited(
-    Navigator.of(context).push(
+    AppNavigator.push(
+      context,
       JournalPage.route(
         journal: widget.journal,
         filter: JournalFilter.ofOutgoing(clientMessageId),
@@ -222,9 +237,10 @@ class _OutboxDebugPanelState extends State<OutboxDebugPanel> {
             tooltip: 'Logs',
             icon: const Icon(Icons.article_outlined),
             onPressed: () => unawaited(
-              Navigator.of(
+              AppNavigator.push(
                 context,
-              ).push(JournalPage.route(journal: widget.journal)),
+                JournalPage.route(journal: widget.journal),
+              ),
             ),
           ),
         ],
@@ -322,20 +338,20 @@ class _OutboxDebugPanelState extends State<OutboxDebugPanel> {
               'Phase': '${sync.engine.value}',
               'Chats': '${sync.chatList.value.length}',
             }),
-            if (sync.canSendWhileAway) ...[
+            if (widget.away case final away?) ...[
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: OutlinedButton(
                   key: OutboxDebugPanel.awayKey,
                   // One arm at a time: a second tap while one waits for the
                   // app to leave changes nothing.
-                  onPressed: sync.awayArmed
+                  onPressed: away.armed
                       ? null
                       : () => setState(
-                          () => sync.sendWhileAway(OutboxDebugPanel.awayPosts),
+                          () => away.arm(OutboxDebugPanel.awayPosts),
                         ),
                   child: Text(
-                    sync.awayArmed
+                    away.armed
                         ? 'Armed: leave the app, then come back'
                         : 'Peer posts ${OutboxDebugPanel.awayPosts} while away',
                     style: base,
@@ -355,7 +371,7 @@ class _OutboxDebugPanelState extends State<OutboxDebugPanel> {
           // --- Transport -----------------------------------------------------
           section('Upload transport'),
           rows({
-            'Default transport': switch (DemoTransfers.devServer) {
+            'Default transport': switch (widget.uploadServer) {
               final server? => 'tus to $server',
               null => 'in process',
             },

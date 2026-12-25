@@ -7,8 +7,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatMediaSizePolicy,
         ChatStickerPlayback;
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_documents.dart';
-import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/controller/lab_media_trace.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/reference_media_sizes.dart';
@@ -62,6 +61,9 @@ final class ChatBodyHost {
   ///
   /// [media] is how a message with media or a link preview is drawn; without
   /// it such a message shows its text alone.
+  ///
+  /// [trace] is told what the chat embeds. [plainText], where given, shows
+  /// the bodies as the plain text of their markdown while it is on.
   ChatBodyHost({
     required ContentAssetScope assets,
     required this.policy,
@@ -78,7 +80,9 @@ final class ChatBodyHost {
     SvgDocumentPreview? documentPreviews = DemoDocuments.previews,
     ValueListenable<DocumentRowStyle>? documentStyle,
     this.media,
-  }) : embedResolver = _resolverFor(
+    this.plainText,
+    MediaTrace trace = MediaTrace.none,
+  }) : embedResolver = trace.chatResolver(
          DocumentEmbedResolver(
            scope: assets,
            documents: documents,
@@ -94,8 +98,7 @@ final class ChatBodyHost {
          ),
        ),
        embedFactory = ((content, preset) {
-         // The lab tells the chat's uploads and decodes from the panel's.
-         if (DemoConfig.scrollLab) LabMediaTrace.noteChat(content);
+         trace.chatContent(content);
          return ContentEmbed(
            scope: assets,
            content: content,
@@ -120,10 +123,6 @@ final class ChatBodyHost {
        mediaSizes = mediaSizes ?? ReferenceMediaSizes.forPlatform(),
        _stickerFor = stickerFor,
        _describe = describe;
-
-  // The chat's resolver, noting what it embeds in a scroll lab build.
-  static InlineEmbedResolver _resolverFor(InlineEmbedResolver resolver) =>
-      DemoConfig.scrollLab ? _LabChatResolver(resolver) : resolver;
 
   /// What lies over the art of a lone GIF: the status control (cancel and an
   /// arc while it downloads, download while it waits for a tap or failed,
@@ -161,6 +160,9 @@ final class ChatBodyHost {
   /// The chat's media seams: the message media policy, the link preview
   /// lookups and where a tap on media goes; null draws no media.
   final ChatMediaHost? media;
+
+  /// Whether the bodies show as plain text, live; null never does.
+  final ValueListenable<bool>? plainText;
 
   /// The host's decision for each message, live: the user's setting changes
   /// it while the screen is open.
@@ -206,21 +208,4 @@ final class ChatBodyHost {
     },
     _ => null,
   };
-}
-
-/// The chat's resolver in a scroll lab build: notes each content key the
-/// markdown bodies embed, so the lab tells the chat's uploads and decodes
-/// from the panel's.
-final class _LabChatResolver implements InlineEmbedResolver {
-  _LabChatResolver(this._resolver);
-
-  final InlineEmbedResolver _resolver;
-
-  @override
-  InlineEmbed? resolve(InlineEmbedTarget target, InlineEmbedMetrics metrics) {
-    if (ContentKey.tryParse('${target.scheme}:${target.id}') case final key?) {
-      LabMediaTrace.noteChat(key);
-    }
-    return _resolver.resolve(target, metrics);
-  }
 }

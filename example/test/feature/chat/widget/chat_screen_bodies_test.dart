@@ -10,7 +10,6 @@ import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/data/frame_counter_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/lottie_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/static_sticker_pack.dart';
@@ -291,15 +290,13 @@ void main() {
     ) async {
       await openChat(tester);
       // Six messages of emoji, and one sticker each of the Lottie pack and of
-      // the static one, and one item each of the video pack and of the frame
-      // counter clips.
+      // the static one, and one item each of the video pack.
       final emojiOnly =
           6 +
           LottieStickerPack.stickers.length +
           StaticStickerPack.stickers.length +
-          VideoStickerPack.items.length +
-          FrameCounterPack.items.length;
-      expect(emojiOnly, 33);
+          VideoStickerPack.items.length;
+      expect(emojiOnly, 24);
       expect(find.byType(ChatEmojiBody), findsNWidgets(emojiOnly));
 
       // From the chat's menu, in the settings.
@@ -324,7 +321,7 @@ void main() {
       await flip();
 
       expect(find.byType(ChatEmojiBody), findsNothing);
-      expect(dependencies.largeEmoji.enabled.value, isFalse);
+      expect(dependencies.largeEmoji.value.value, isFalse);
 
       await flip();
 

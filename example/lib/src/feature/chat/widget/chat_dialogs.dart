@@ -19,7 +19,7 @@ Future<void> showLinkActionsSheet(
   required ValueChanged<String> onCopied,
 }) {
   final activation = LinkActivation.fromUrl(url);
-  return ExampleSheet.show<void>(
+  return AppSheet.show<void>(
     context,
     builder: (context) {
       final colors = Theme.of(context).colorScheme;
@@ -87,7 +87,7 @@ Future<bool> showPastedMediaSheet(
   BuildContext context,
   List<PastedMedia> media,
 ) async {
-  final send = await ExampleSheet.show<bool>(
+  final send = await AppSheet.show<bool>(
     context,
     builder: (context) {
       final text = ChromeTypography.of(

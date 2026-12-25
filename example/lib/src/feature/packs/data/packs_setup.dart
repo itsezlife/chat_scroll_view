@@ -1,10 +1,8 @@
 import 'dart:async';
 
-import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/data/frame_counter_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/data/lab_net.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_pack_source.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/deferred_library_view.dart';
@@ -33,26 +31,24 @@ import 'package:l/l.dart';
 /// pipeline, for the showcase chat and the recents, but no page lists them.
 abstract final class PacksSetup {
   /// The local corpus of Lottie stickers, found in the app bundle and in the
-  /// `CHAT_CORPUS_DIR` directory the build was given;
+  /// pack folders of [directory], when the build names one;
   /// [CorpusStickerPack.none] when there is none.
-  static Future<CorpusStickerPack> corpus() => CorpusStickerPack.load(
-    bundle: rootBundle,
-    directory: CorpusStickerPack.directoryDefine,
-  );
+  static Future<CorpusStickerPack> corpus({required String directory}) =>
+      CorpusStickerPack.load(bundle: rootBundle, directory: directory);
 
   /// Giphy's content over [bytes], or null without an [apiKey] (the GIF page
   /// then lists the saved GIFs alone).
   ///
   /// [client] is the transport, closed by [teardowns] only if it is made
-  /// here. The scroll lab records and replays Giphy's answers with its
-  /// pointer tape: every request of the Giphy code, API and media, goes
-  /// through the one client. The returned bytes client is the one the store
+  /// here. Every request of the Giphy code, API and media, goes through the
+  /// one client, which [wrap] may stand in front of. The returned bytes client is the one the store
   /// fetches files through.
   static ({GiphyContent giphy, HttpBytesClient bytesClient})? giphy({
     required String apiKey,
     required http.Client? client,
     required IBytesStore bytes,
     required TeardownStack teardowns,
+    http.Client Function(http.Client live)? wrap,
   }) {
     if (apiKey.isEmpty) {
       l.i(
@@ -69,13 +65,12 @@ abstract final class PacksSetup {
           (client) async => client.close(),
           what: 'Giphy\'s HTTP client',
         );
-    final labNet = DemoConfig.scrollLab ? LabNet.instance : null;
-    final transport = labNet == null ? live : LabNetClient(live, labNet);
+    final transport = wrap?.call(live) ?? live;
     // Stills and clips are fetched through mpx's fetch adapter over the
     // bytes store, whose HTTP client sends through the same transport. The
     // store sits under the transport, not over it: a file it holds is no
-    // request, so the lab's tape neither records nor replays it (lab builds
-    // turn the disk off, see DemoConfig.diskCache). A file the store does not
+    // request, so a [wrap] that records the requests never sees it (such a
+    // build turns the disk off, see AppConfig.diskCache). A file the store does not
     // hold downloads in parts, several in flight, at the default part size
     // and count; a store without files (memory, the web) fetches whole.
     final bytesClient = teardowns.ownAsync<HttpBytesClient>(
@@ -107,6 +102,10 @@ abstract final class PacksSetup {
   /// gets them on its next run): [seed] remembers which. A pack not shipped
   /// this way shows Add in its sheet. Every installed pack is looked up now,
   /// so the panel's first open finds them loaded.
+  ///
+  /// [extra] is content of the app bundle beside the packs, described as
+  /// theirs is; [firstGifs] makes what the GIF page lists before the saved
+  /// GIFs.
   static Future<PanelSources> panel({
     required TeardownStack teardowns,
     required ContentLibrary library,
@@ -114,11 +113,13 @@ abstract final class PacksSetup {
     required CorpusStickerPack corpus,
     required GiphyContent? giphy,
     required CollectionSource emojiSource,
+    List<BundledItem> extra = const [],
+    CollectionSource Function()? firstGifs,
   }) async {
     // What a key is, for the recents: the bundled packs, the corpus and the
     // Giphy clips this session listed.
     ContentDescriptor? describe(ContentKey key) =>
-        BundledPacks.describe(key) ??
+        BundledPacks.of(key, extra: extra)?.descriptor ??
         corpus.of(key)?.descriptor ??
         giphy?.descriptorOf(key);
     // A pack by the id a sticker's or custom emoji's descriptor names: the
@@ -192,9 +193,7 @@ abstract final class PacksSetup {
     // The GIF page: the saved GIFs as its recents, then Giphy's trending
     // when there is a key. Offline, trending fails and the page shows its
     // failure line with a retry; without a key the saved GIFs are all it
-    // lists. No bundled clip is listed beneath either; a build with
-    // FRAME_COUNTER_GIFS lists the frame counter clips first, to read a
-    // recording by.
+    // lists. No bundled clip is listed beneath either.
     final recentGifs = teardowns.own(
       LibraryContentSource.gifs(
         savedGifs: libraryShown.savedGifs,
@@ -216,11 +215,12 @@ abstract final class PacksSetup {
       ),
       null => null,
     };
-    final frameCounters = DemoConfig.frameCounterGifs
-        ? teardowns.own(FrameCounterPack.source(), (source) => source.dispose())
-        : null;
+    final first = switch (firstGifs) {
+      final make? => teardowns.own(make(), (source) => source.dispose()),
+      null => null,
+    };
     final gifPageSource = teardowns.own(
-      JoinedCollectionSource([?frameCounters, recentGifs, ?giphyTrending]),
+      JoinedCollectionSource([?first, recentGifs, ?giphyTrending]),
       (source) => source.dispose(),
     );
     return (

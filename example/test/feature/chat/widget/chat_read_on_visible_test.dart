@@ -11,6 +11,7 @@ import 'dart:async';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatListLocalChange$ReadUpTo, ChatListLocalSlot, ChatScrollView;
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
@@ -73,7 +74,7 @@ void main() {
     addTearDown(dependencies.dispose);
     await tester.pumpWidget(
       dependencies.inject(
-        ChatDemoApp(start: DemoStart.chatList, softKeyboard: keyboard),
+        ChatDemoApp(start: StartDestination.chatList, softKeyboard: keyboard),
       ),
     );
     await idle(tester, const Duration(milliseconds: 600));
@@ -153,7 +154,7 @@ void main() {
 
     // A sheet over the chat: the chat cannot be read under it.
     unawaited(
-      ExampleSheet.show<void>(
+      AppSheet.show<void>(
         tester.element(find.byType(WidgetChatScreen)),
         builder: (_) => const SizedBox(height: 200),
       ),

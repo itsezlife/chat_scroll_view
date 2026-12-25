@@ -10,6 +10,7 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatListScope;
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
@@ -42,7 +43,7 @@ void main() {
     addTearDown(dependencies.dispose);
     await tester.pumpWidget(
       dependencies.inject(
-        ChatDemoApp(start: DemoStart.chatList, softKeyboard: keyboard),
+        ChatDemoApp(start: StartDestination.chatList, softKeyboard: keyboard),
       ),
     );
     await tester.runAsync(

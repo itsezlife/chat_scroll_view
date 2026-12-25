@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/cached_label.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/widget/delivery_mark_motion.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -101,9 +102,9 @@ class DemoMessageMeta extends LeafRenderObjectWidget {
     required bool edited,
   }) => DemoMessageMeta(
     createdAt: createdAt,
-    // The colour picks no metric; white is the pill's, so the labels are
-    // the ones the pill's meta caches.
-    color: const Color(0xFFFFFFFF),
+    // The colour picks no metric; the pill's makes the labels the ones the
+    // pill's meta caches.
+    color: MessageTokensScope.of(context).media.foreground,
     delivery: delivery,
     edited: edited,
   )._labels(context).size;

@@ -1,4 +1,3 @@
-import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:flutter/material.dart';
 
@@ -7,12 +6,16 @@ class DemoBackendError extends StatelessWidget {
   /// Full-screen error when the demo cannot reach the local Supabase stack.
   const DemoBackendError({
     required this.message,
+    required this.supabaseUrl,
     required this.onRetry,
     super.key,
   });
 
   /// Human-readable failure detail (connection error, auth, etc.).
   final String message;
+
+  /// The address the app tried.
+  final String supabaseUrl;
 
   /// Re-runs backend initialization — typically reloads the data source.
   final VoidCallback onRetry;
@@ -39,7 +42,7 @@ class DemoBackendError extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               Text(
-                context.l10n.backendConfigured(DemoConfig.supabaseUrl),
+                context.l10n.backendConfigured(supabaseUrl),
                 style: Theme.of(context).textTheme.bodySmall,
                 textAlign: TextAlign.center,
               ),

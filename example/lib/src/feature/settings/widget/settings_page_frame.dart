@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:bulletins/bulletins.dart' show BulletinSurface;
+import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/widget/glass_header.dart';
+import 'package:chat_scroll_view_example/src/feature/settings/model/settings_tokens.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart' show Material, MaterialType;
 import 'package:flutter/widgets.dart';
@@ -9,7 +13,7 @@ import 'package:flutter/widgets.dart';
 /// under it. The page has its own notices (a [BulletinSurface]): [children]
 /// are built with a context under it, so a notice raised from them shows on
 /// this page, not behind it. Its text starts from the chrome text root.
-class SettingsPageFrame extends StatefulWidget {
+class SettingsPageFrame extends StatelessWidget {
   /// A page titled [title] listing [children].
   const SettingsPageFrame({
     required this.title,
@@ -33,13 +37,6 @@ class SettingsPageFrame extends StatefulWidget {
   final Key? backKey;
 
   @override
-  State<SettingsPageFrame> createState() => _SettingsPageFrameState();
-}
-
-class _SettingsPageFrameState extends State<SettingsPageFrame> {
-  final HeaderTapGuard _guard = HeaderTapGuard();
-
-  @override
   Widget build(BuildContext context) {
     final palette = ChromeThemeScope.paletteOf(context);
     final top =
@@ -61,7 +58,7 @@ class _SettingsPageFrameState extends State<SettingsPageFrame> {
                         top: top + 8,
                         bottom: MediaQuery.viewPaddingOf(context).bottom + 16,
                       ),
-                      children: widget.children(context),
+                      children: children(context),
                     ),
                   ),
                 ),
@@ -71,24 +68,17 @@ class _SettingsPageFrameState extends State<SettingsPageFrame> {
                   right: 0,
                   child: GlassHeaderBar(
                     leading: GlassHeaderButton.back(
-                      key: widget.backKey,
-                      onPressed: () => _guard.run(
-                        () => Navigator.of(context).maybePop(),
-                        leaves: true,
-                      ),
+                      key: backKey,
+                      onPressed: () => unawaited(AppNavigator.back(context)),
                     ),
                     title: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       child: Text(
-                        widget.title,
-                        style: ChromeTypography.of(context).copyWith(
-                          fontSize: 17.5,
-                          fontWeight: FontWeight.w600,
-                          color: palette.onSurface,
-                        ),
+                        title,
+                        style: SettingsTokens.titleOf(context),
                       ),
                     ),
-                    actions: widget.actions,
+                    actions: actions,
                   ),
                 ),
               ],

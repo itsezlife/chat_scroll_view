@@ -5,18 +5,19 @@ library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_search_field.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/controller/debug_tools_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/capabilities_switcher_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_debug_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/demo_server_script_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/outbox_debug_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/save_debug_panel.dart';
-import 'package:chat_scroll_view_example/src/feature/message/data/message_corner_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeMenuRow;
 import 'package:chrome_foundation/testing.dart';
@@ -47,7 +48,7 @@ void main() {
 
   Future<Dependencies> pumpApp(
     WidgetTester tester, {
-    DemoStart start = DemoStart.chat,
+    StartDestination start = StartDestination.chat,
     Size size = const Size(412, 915),
   }) async {
     // A phone's window.
@@ -146,7 +147,10 @@ void main() {
       find.byType(OutboxDebugPanel),
     );
     expect(panel.chatId, 'chat');
-    expect(panel.actions, same(dependencies.debugActions));
+    expect(
+      panel.actions,
+      same((dependencies.lab!.debugTools! as DebugTools$Lab).outboxActions),
+    );
   });
 
   testWidgets("the chat rights' row opens the switcher", (tester) async {
@@ -175,7 +179,10 @@ void main() {
 
   testWidgets('the corners moved in the settings are kept and round the '
       "chat's bubbles; back leaves the chat", (tester) async {
-    final dependencies = await pumpApp(tester, start: DemoStart.chatList);
+    final dependencies = await pumpApp(
+      tester,
+      start: StartDestination.chatList,
+    );
 
     await tester.tap(find.byKey(ChatListScreen.settingsKey));
     await settle(tester);
@@ -189,12 +196,9 @@ void main() {
     );
     await tester.drag(slider, const Offset(-2000, 0));
     await settle(tester);
-    expect(dependencies.messageCorners.radius.value, MessageCornerSetting.min);
+    expect(dependencies.messageCorners.value.value, 0);
     final stored = await tester.runAsync(
-      () => storage.read(
-        MessageCornerSetting.namespace,
-        MessageCornerSetting.key,
-      ),
+      () => storage.read('chat_settings', 'message_corners'),
     );
     expect(stored?.value, '0');
 
@@ -205,10 +209,7 @@ void main() {
 
     final chat = find.byType(ChatScrollView);
     expect(chat, findsOneWidget);
-    expect(
-      ChatScrollTheme.messageOf(tester.element(chat)).bubbleRadius,
-      MessageCornerSetting.min,
-    );
+    expect(ChatScrollTheme.messageOf(tester.element(chat)).bubbleRadius, 0);
 
     await tester.tap(find.byKey(ChatHeader.backKey));
     await settle(tester);
@@ -216,21 +217,24 @@ void main() {
   });
 
   testWidgets('the large emoji switch is kept', (tester) async {
-    final dependencies = await pumpApp(tester, start: DemoStart.chatList);
-    expect(dependencies.largeEmoji.enabled.value, isTrue);
+    final dependencies = await pumpApp(
+      tester,
+      start: StartDestination.chatList,
+    );
+    expect(dependencies.largeEmoji.value.value, isTrue);
 
     await tester.tap(find.byKey(ChatListScreen.settingsKey));
     await settle(tester);
     await tester.tap(find.byKey(SettingsPage.largeEmojiKey));
     await settle(tester);
 
-    expect(dependencies.largeEmoji.enabled.value, isFalse);
+    expect(dependencies.largeEmoji.value.value, isFalse);
   });
 
   testWidgets('a burst of taps on the settings button opens one page', (
     tester,
   ) async {
-    await pumpApp(tester, start: DemoStart.chatList);
+    await pumpApp(tester, start: StartDestination.chatList);
 
     final button = find.byKey(ChatListScreen.settingsKey);
     for (var i = 0; i < 4; i++) {
@@ -249,7 +253,7 @@ void main() {
 
     await pumpApp(
       tester,
-      start: DemoStart.chatList,
+      start: StartDestination.chatList,
       size: const Size(360, 640),
     );
     expect(tester.takeException(), isNull);
@@ -266,7 +270,7 @@ void main() {
   // --- The header's modes and the back -------------------------------------
 
   Future<void> openChat(WidgetTester tester) async {
-    await pumpApp(tester, start: DemoStart.chatList);
+    await pumpApp(tester, start: StartDestination.chatList);
     await tester.tap(find.byKey(ChatListScreen.tileKey(0)));
     await settle(tester);
     expect(find.byType(WidgetChatScreen), findsOneWidget);

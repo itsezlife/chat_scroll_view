@@ -42,10 +42,6 @@ final RegExp _demoChat = RegExp(r'ChatListEntry\([^()]*\)');
 /// Literals that read as words and are none of the app's texts, by the file
 /// they are in.
 const Map<String, Set<String>> _allowed = {
-  // A message the demo's server posts.
-  'account/controller/account_sync.dart': {
-    r"'Posted while you were away (${i + 1} of $count)'",
-  },
   // The letters drawn ahead of the first chat.
   'app/widget/glyph_warmup.dart': {
     "'abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789 '",

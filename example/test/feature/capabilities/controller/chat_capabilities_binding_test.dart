@@ -39,27 +39,43 @@ void main() {
     });
 
     test('a member may do everything within the backend limits', () {
-      final value = DemoChatRights.member.resolve(_now);
+      final value = DemoChatRights.member.resolve(
+        _now,
+        messageLength: AppConfig.defaultMessageLengthMax,
+      );
       expect(
         value,
         const ChatCapabilities(
           limits: ChatLimits(
-            messageLength: DemoConfig.messageLengthMax,
+            messageLength: AppConfig.defaultMessageLengthMax,
             fileSize: 2000 * 1024 * 1024,
           ),
         ),
       );
     });
 
+    test('the message limit is the one the backend is configured with', () {
+      for (final rights in DemoChatRights.values) {
+        final value = rights.resolve(_now, messageLength: 100);
+        expect(value.limits.messageLength, 100, reason: '$rights');
+      }
+    });
+
     test('a read-only channel replaces the input row', () {
-      final value = DemoChatRights.readOnly.resolve(_now);
+      final value = DemoChatRights.readOnly.resolve(
+        _now,
+        messageLength: AppConfig.defaultMessageLengthMax,
+      );
       expect(value.writeAccess, const WriteAccess.readOnly());
       expect(value.sending, const SendingCapabilities());
     });
 
     test('a group with a ban denies kinds with their reasons, and stickers '
         'until a boost', () {
-      final value = DemoChatRights.banned.resolve(_now);
+      final value = DemoChatRights.banned.resolve(
+        _now,
+        messageLength: AppConfig.defaultMessageLengthMax,
+      );
       final media = value.sending.media;
       final tomorrow = _now.add(const Duration(days: 1));
       expect(value.writeAccess, const WriteAccess.canWrite());
@@ -87,7 +103,10 @@ void main() {
     });
 
     test('a slow-mode group sends once every 30 s, free to send now', () {
-      final value = DemoChatRights.slowMode.resolve(_now);
+      final value = DemoChatRights.slowMode.resolve(
+        _now,
+        messageLength: AppConfig.defaultMessageLengthMax,
+      );
       expect(
         value.slowMode,
         const SlowMode.active(interval: Duration(seconds: 30)),
@@ -97,7 +116,13 @@ void main() {
 
     test('every value keeps the rules of a chat capabilities value', () {
       for (final rights in DemoChatRights.values) {
-        expect(rights.resolve(_now).brokenRules, isEmpty, reason: '$rights');
+        expect(
+          rights
+              .resolve(_now, messageLength: AppConfig.defaultMessageLengthMax)
+              .brokenRules,
+          isEmpty,
+          reason: '$rights',
+        );
       }
     });
 
@@ -119,6 +144,7 @@ void main() {
     ChatCapabilitiesHost host(DemoChatRights rights, {bool hint = true}) {
       final made = ChatCapabilitiesHost.forRights(
         rights,
+        messageLength: AppConfig.defaultMessageLengthMax,
         chatId: 'chat-7',
         bulletins: BulletinSurfaces()..register(bulletins),
         strings: () => _strings,

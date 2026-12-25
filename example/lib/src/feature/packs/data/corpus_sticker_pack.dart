@@ -119,11 +119,6 @@ final class CorpusPack {
 final class CorpusStickerPack {
   const CorpusStickerPack._(this.packs, [this._bundle]);
 
-  /// The directory of pack folders the build was given, or empty.
-  static const String directoryDefine = String.fromEnvironment(
-    'CHAT_CORPUS_DIR',
-  );
-
   static const String _assetDirectory = 'assets/sticker_corpus/';
   static final RegExp _assetName = RegExp(
     r'^(.+)--([^/]+)\.(?:json|tgs|webp|webm)$',

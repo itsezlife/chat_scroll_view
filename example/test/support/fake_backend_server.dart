@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
 /// An in-memory demo backend behind [BackendTransport]: users, chats and
 /// their members, each user's update log, the account sync functions and
@@ -16,6 +18,15 @@ final class FakeBackendServer implements BackendTransport {
   /// The seeded server, the clock at [now].
   FakeBackendServer({DateTime? now})
     : _now = now ?? DateTime.utc(2026, 12, 8, 10);
+
+  /// The server as a Supabase project the app opens. A chat's own message
+  /// calls go through [invoke] too; the client is never asked.
+  SupabaseProject get project => SupabaseProject(
+    url: 'http://fake.backend',
+    client: SupabaseClient('http://fake.backend', 'no key'),
+    transport: this,
+    invoke: invoke,
+  );
 
   DateTime _now;
 
@@ -52,6 +63,10 @@ final class FakeBackendServer implements BackendTransport {
 
   /// Each user's chat filters, in order, as `get_chat_filters` answers.
   final Map<int, List<Map<String, dynamic>>> filters = {};
+
+  // Each user's pinned chats in order, and their contacts.
+  final Map<int, List<int>> _pins = {};
+  final Map<int, Set<int>> _contacts = {};
   final Map<int, int> _purged = {};
   final List<_Follower> _followers = [];
 
@@ -281,8 +296,87 @@ final class FakeBackendServer implements BackendTransport {
           'filters': [...list],
         });
         return [...list];
+      case 'update_chat_settings':
+        final user = _caller();
+        final chat = params['p_chat_id']! as int;
+        _of(chat, user).settings.addAll(
+          (params['p_settings']! as Map).cast<String, Object?>(),
+        );
+        _logDialog(user, chat);
+        return null;
+      case 'pin_chat':
+        final user = _caller();
+        final pins = _pins.putIfAbsent(user, () => []);
+        final chat = params['p_chat_id']! as int;
+        pins.remove(chat);
+        if (params['p_pinned']! as bool) pins.insert(0, chat);
+        _append(user, 'pinned_order', null, null, {
+          'chat_ids': [...pins],
+        });
+        return null;
+      case 'reorder_pinned_chats':
+        final user = _caller();
+        final order = (params['p_chat_ids']! as List).cast<int>();
+        _pins[user] = [
+          ...order,
+          for (final chat in _pins[user] ?? const <int>[])
+            if (!order.contains(chat)) chat,
+        ];
+        _append(user, 'pinned_order', null, null, {
+          'chat_ids': [..._pins[user]!],
+        });
+        return null;
+      case 'delete_chat':
+        final user = _caller();
+        final chat = params['p_chat_id']! as int;
+        _chats[chat]!.members.remove(user);
+        _append(user, 'chat_removed', chat, null, const {});
+        return null;
+      case 'add_contact' || 'remove_contact':
+        final user = _caller();
+        final contacts = _contacts.putIfAbsent(user, () => {});
+        final other = params['p_user_id']! as int;
+        final changed = function == 'add_contact'
+            ? contacts.add(other)
+            : contacts.remove(other);
+        for (final room in _chats.values) {
+          if (changed && room.kind == 0 && room.members.contains(other)) {
+            _logDialog(user, room.id);
+          }
+        }
+        return changed;
+      case 'save_draft':
+        final user = _caller();
+        final chat = params['p_chat_id']! as int;
+        final draft = switch (params['p_draft']) {
+          final Map<Object?, Object?> draft => {
+            ...draft.cast<String, Object?>(),
+            'date': _seconds(_now),
+          },
+          _ => null,
+        };
+        _of(chat, user).draft = draft;
+        _append(user, 'draft', chat, null, {'draft': draft});
+        return draft;
     }
     throw BackendRefused('not_found', function);
+  }
+
+  // What [user] keeps of [chat]: a chat they are not in is refused.
+  _Member _of(int chat, int user) => switch (_chats[chat]) {
+    final room? when room.members.contains(user) => room.own.putIfAbsent(
+      user,
+      _Member.new,
+    ),
+    _ => throw const BackendRefused('forbidden'),
+  };
+
+  void _logDialog(int user, int chat) {
+    for (final dialog in _dialogsOf(user)) {
+      if (dialog['chat_id'] == chat) {
+        _append(user, 'chat_summary', chat, null, {'dialog': dialog});
+      }
+    }
   }
 
   @override
@@ -378,11 +472,19 @@ final class FakeBackendServer implements BackendTransport {
           'unread_mentions': 0,
           'read_inbox_max_id': room.readOf(user),
           'read_outbox_max_id': 0,
-          'marked_unread': false,
-          'pinned_rank': null,
-          'folder': 0,
-          'muted_until': null,
-          'draft': null,
+          'marked_unread': room.own[user]?.settings['marked_unread'] ?? false,
+          'pinned_rank': switch (_pins[user]?.indexOf(room.id)) {
+            final rank? when rank >= 0 => rank,
+            _ => null,
+          },
+          'folder': room.own[user]?.settings['folder'] ?? 0,
+          'muted_until': room.own[user]?.settings['muted_until'],
+          'draft': room.own[user]?.draft,
+          'contact':
+              room.kind == 0 &&
+              room.members.any(
+                (m) => m != user && (_contacts[user]?.contains(m) ?? false),
+              ),
           'order_date': room.top?['created_at'] ?? 0,
         },
     ];
@@ -458,11 +560,20 @@ final class _Chat {
   final Set<int> members;
   final Map<int, int> read = {};
   final Map<int, int> unread = {};
+
+  /// What each member keeps of the chat.
+  final Map<int, _Member> own = {};
   int lastId = 0;
   Map<String, dynamic>? top;
 
   int readOf(int user) => read[user] ?? 0;
   int unreadOf(int user) => unread[user] ?? 0;
+}
+
+final class _Member {
+  /// `folder`, `muted_until` and `marked_unread`, as last set.
+  final Map<String, Object?> settings = {};
+  Map<String, Object?>? draft;
 }
 
 final class _Follower {

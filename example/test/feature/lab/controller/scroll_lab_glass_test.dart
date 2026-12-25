@@ -5,6 +5,7 @@
 /// scopes hand to chrome below them.
 library;
 
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
@@ -16,7 +17,11 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../support/test_dependencies.dart';
 
 Future<Dependencies> _services(WidgetTester tester) async {
-  final dependencies = (await tester.runAsync(createTestDependencies))!;
+  final dependencies = (await tester.runAsync(
+    () => createTestDependencies(
+      config: const AppConfig(lab: LabConfig(scrollLab: true)),
+    ),
+  ))!;
   addTearDown(dependencies.dispose);
   return dependencies;
 }

@@ -103,11 +103,8 @@ void main() {
         [for (final message in emoji) message.emojiOnly?.items.length],
         [
           // The unicode emoji, the animated one, the four Lottie stickers, the
-          // four static ones and the ten video items; the frame counter line
-          // and its nine clips.
+          // four static ones and the ten video items.
           ...List.filled(20, 1),
-          null,
-          ...List.filled(9, 1),
           3, 5, 12, 3,
         ],
       );

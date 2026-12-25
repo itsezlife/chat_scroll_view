@@ -14,12 +14,12 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_document
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/presence_source_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
-import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/util/chat_copy_feedback.dart';
 import 'package:chat_scroll_view_example/src/common/util/mapped_value_listenable.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
@@ -44,6 +44,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/data/chat_open_window.
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_back_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_copy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_messages_copy_format.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/debug_tools.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/link_activation_labels.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/unread_boundary_sender_run_layout.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_dialogs.dart';
@@ -68,16 +69,6 @@ import 'package:chat_scroll_view_example/src/feature/composer/widget/media_panel
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_view.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/widget/diagnostics_page.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/controller/capabilities_switcher.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/controller/panel_trace.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/controller/scroll_lab.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/widget/capabilities_switcher_sheet.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_debug_sheet.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/widget/demo_server_script_sheet.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/widget/notifications_debug_sheet.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/widget/outbox_debug_panel.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/widget/presence_debug_sheet.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/widget/save_debug_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_media_saves.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_save_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
@@ -185,6 +176,7 @@ class WidgetChatScreen extends StatefulWidget {
     this.kind = ChatKind.standard,
     this.title,
     this.chatId = 'chat',
+    this.outlivesLaunch = true,
     this.rights,
     this.attachPicker,
     super.key,
@@ -234,11 +226,11 @@ class WidgetChatScreen extends StatefulWidget {
   /// for the rights of its [kind] (`DemoChatRights.forKind`).
   final DemoChatRights? rights;
 
-  /// The per-chat store key of the demo chat [chatId]: `comments` for the
-  /// demo's lone chat (as before the list had chats of its own), else
-  /// `comments.<chatId>`.
-  static String demoChatKey(String chatId) =>
-      chatId == 'chat' ? 'comments' : 'comments.$chatId';
+  /// Whether [chatId] names the same conversation at the next launch: its
+  /// reading position and unsent text are then kept on the device. False
+  /// for a history made anew each time, whose ids say nothing the next
+  /// time.
+  final bool outlivesLaunch;
 
   @override
   State<WidgetChatScreen> createState() => _WidgetChatScreenState();
@@ -299,6 +291,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     chatId: widget.chatId,
     resolver: _linkPreviews,
     downloadContext: widget.kind.downloadContext,
+    resolveHistoryLinkPreviews:
+        widget.dependencies.config.resolveHistoryLinkPreviews,
     onOpenViewer: _openMediaViewer,
     onItemMenu: _openItemMenu,
     onLinkPreview: _onLinkPreview,
@@ -340,9 +334,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// The user's send actions here (typing, a sticker choice), told to the
   /// account's presence; null without one.
   ChatPresenceFeed? _presenceFeed;
-
-  /// Logs the panel's signals when `PANEL_TRACE` is defined.
-  PanelTrace? _trace;
 
   bool _loading = true;
 
@@ -419,6 +410,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   late final ChatCapabilitiesHost _rights = ChatCapabilitiesHost.forRights(
     widget.rights ?? DemoChatRights.forKind(widget.kind),
     chatId: widget.chatId,
+    messageLength: widget.dependencies.config.messageLengthMax,
     bulletins: _surfaces,
     strings: () => ChatDenialStrings.of(_l10n),
   );
@@ -472,8 +464,18 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     openDownloads: () => _showNotBuilt(NotBuilt.downloads),
   );
 
-  /// The debug switcher's rows over [_rights].
-  late final CapabilitiesSwitcher _switcher = CapabilitiesSwitcher(_rights);
+  /// The debug tools of this chat; null in a build without them.
+  late final ChatDebugTools? _debugTools = widget.dependencies.lab?.debugTools
+      ?.ofChat(
+        ChatDebugSubject(
+          chatId: widget.chatId,
+          rights: () => _rights,
+          hasOutbox: () => _outboxChat != null,
+        ),
+      );
+
+  /// Whether this chat has a debug tool to offer now.
+  bool get _hasDebugTools => _debugTools?.tools.isNotEmpty ?? false;
 
   /// The stickers right, which the large-emoji gate follows.
   late final listen.ValueListenable<Capability> _stickersRight = _rights
@@ -544,7 +546,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     widget.dependencies.accountSync?.log?.readReactions(widget.chatId);
     // The texture pool creates nothing while the list moves.
     _stopScrollReport = widget.dependencies.scrolling.followChat(_controller);
-    if (DemoConfig.scrollLab) ScrollLab.watch(_controller);
+    _debugTools?.followScroll(_controller);
     _selection = ChatSelectionController(
       onInteraction: _onSelectionInteraction,
       chatId: widget.chatId,
@@ -584,8 +586,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     );
     _emojiPolicy = ValueNotifier(_currentEmojiPolicy());
     _stickersRight.addListener(_refreshEmojiPolicy);
-    widget.dependencies.largeEmoji.enabled.addListener(_refreshEmojiPolicy);
-    widget.dependencies.largeEmoji.desktopLimit.addListener(
+    widget.dependencies.largeEmoji.value.addListener(_refreshEmojiPolicy);
+    widget.dependencies.largeEmojiDesktopLimit.value.addListener(
       _refreshEmojiPolicy,
     );
     _stickerInteractions = StickerInteractionStub(
@@ -620,10 +622,10 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// The chat's emoji decision now: the setting's two choices and the chat's
   /// own facts.
   LargeEmojiPolicy _currentEmojiPolicy() => LargeEmojiPolicy(
-    enabled: widget.dependencies.largeEmoji.enabled.value,
+    enabled: widget.dependencies.largeEmoji.value.value,
     stickers: _stickersRight.value,
     isAdmin: _isChatAdmin,
-    desktopRegularLimit: widget.dependencies.largeEmoji.desktopLimit.value,
+    desktopRegularLimit: widget.dependencies.largeEmojiDesktopLimit.value.value,
   );
 
   // A `ValueNotifier` tells only when the policy (a value) really changed.
@@ -669,8 +671,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         chatId: _rights.chatId,
       ),
     );
-    if (fresh && kPanelTrace) _trace = PanelTrace(input);
     if (fresh) {
+      _debugTools?.followInput(input);
       _bulletinObstruction = input.insets.bottomPadding.map(
         (bottom) => EdgeInsets.only(bottom: bottom),
       );
@@ -729,6 +731,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
             widget.dependencies.sentDocuments.document(id),
         documentStyle: _documentStyle,
         media: _media,
+        plainText: widget.dependencies.tuning.plainText,
+        trace: widget.dependencies.mediaTrace,
       );
     }
     // The chat's stickers and GIFs composite as texture layers: the pool is
@@ -1269,8 +1273,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _selection.dispose();
     _spoilers.dispose();
     _stickersRight.removeListener(_refreshEmojiPolicy);
-    widget.dependencies.largeEmoji.enabled.removeListener(_refreshEmojiPolicy);
-    widget.dependencies.largeEmoji.desktopLimit.removeListener(
+    widget.dependencies.largeEmoji.value.removeListener(_refreshEmojiPolicy);
+    widget.dependencies.largeEmojiDesktopLimit.value.removeListener(
       _refreshEmojiPolicy,
     );
     _emojiPolicy.dispose();
@@ -1281,7 +1285,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _mediaHistory?.dispose();
     _mediaState.dispose();
     _http.close();
-    _trace?.dispose();
+    _debugTools?.dispose();
     _presenceFeed?.dispose();
     _inputSet?.dispose();
     _outboxChat?.detach();
@@ -1361,8 +1365,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       _input.bindMessages(backend);
       // The composer keeps this chat's unsent text; a chat that does not
       // outlive a relaunch keeps none.
-      if (_chatKey(backend) case final key?) {
-        unawaited(_input.bindDrafts(widget.dependencies.drafts, key));
+      if (widget.outlivesLaunch) {
+        unawaited(_input.bindDrafts(widget.dependencies.drafts, widget.chatId));
       }
 
       // The chat opens at the read mark: the server's (the backend's own
@@ -1390,11 +1394,9 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         _ => null,
       };
       final centerBands = widget.dependencies.centerBands;
-      final chatKey = _chatKey(backend);
-      final savedCenterBand = switch (chatKey) {
-        final key? => await centerBands.read(key),
-        null => null,
-      };
+      final savedCenterBand = widget.outlivesLaunch
+          ? await centerBands.read(widget.chatId)
+          : null;
       final openPosition = await backend.resolveOpenPosition(
         storedLastRead: lastRead,
         isSelfMessage: _isSelfMessage,
@@ -1429,7 +1431,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           onLibraryEdit: (edit) =>
               _onLibraryEdited(widget.dependencies.libraryShown.apply(edit)),
           onNotBuilt: _showNotBuilt,
-          onMessageLogs: kDebugMode ? _openMessageLogs : null,
+          onMessageLogs: _hasDebugTools ? _openMessageLogs : null,
           onMediaAction: _onMediaAction,
           onMediaSave: (messageId, items, entry) => _saves.save(
             messageId,
@@ -1538,17 +1540,16 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           );
       }
       _readingPosition?.dispose();
-      _readingPosition = switch (chatKey) {
-        final key? => ChatReadingPositionKeeper(
-          store: centerBands,
-          chatKey: key,
-          saved: savedCenterBand,
-          centerBand: _controller.centerBand,
-          isAtTail: _controller.isAtTail,
-          readMark: _pillLastSeenBaseline,
-        ),
-        null => null,
-      };
+      _readingPosition = widget.outlivesLaunch
+          ? ChatReadingPositionKeeper(
+              store: centerBands,
+              chatId: widget.chatId,
+              saved: savedCenterBand,
+              centerBand: _controller.centerBand,
+              isAtTail: _controller.isAtTail,
+              readMark: _pillLastSeenBaseline,
+            )
+          : null;
       // The rows the chat opens at, and their media's previews, before it
       // shows: each media cell draws its preview on its first frame.
       await ChatOpenWindow.prepare(
@@ -1710,7 +1711,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// An outgoing message's records follow its client message id, which
   /// stays the same while its row moves.
   void _openMessageLogs(int messageId) => unawaited(
-    Navigator.of(context).push(
+    AppNavigator.push(
+      context,
       JournalPage.route(
         journal: widget.dependencies.journal,
         filter: switch (_outboxChat?.clientMessageIdAt(messageId)) {
@@ -1721,16 +1723,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       ),
     ),
   );
-
-  /// Key of [source]'s chat in the per-chat stores, the center-band and the
-  /// draft store (a key-value name), or `null` for a chat whose history does
-  /// not survive a relaunch. Each demo chat of the list has its own
-  /// ([demoChatKey]): its draft is its own and its row shows it.
-  String? _chatKey(ChatDataSource source) => switch (source) {
-    BackendChatDataSource(:final chatId) => 'backend.$chatId',
-    CommentsDataSource() => WidgetChatScreen.demoChatKey(widget.chatId),
-    _ => null,
-  };
 
   /// Page-down goes to the unread boundary until its separator has been
   /// seen, pending boundaries included; afterwards it goes to the newest
@@ -2252,7 +2244,11 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
 
   Widget _buildChat(BuildContext context) {
     if (_errorMessage != null) {
-      return DemoBackendError(message: _errorMessage!, onRetry: _init);
+      return DemoBackendError(
+        message: _errorMessage!,
+        supabaseUrl: widget.dependencies.config.supabaseUrl,
+        onRetry: _init,
+      );
     }
     if (_loading || _dataSource == null || _search == null) {
       // A chat read from the device is ready within the grace: its wallpaper
@@ -2281,12 +2277,12 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           _runBack(ChatBackTrigger.system);
         },
         // The user's message corners (the settings), as they move.
-        child: ValueListenableBuilder<double>(
-          valueListenable: widget.dependencies.messageCorners.radius,
-          builder: (context, radius, child) => ChatScrollTheme(
+        child: ValueListenableBuilder<int>(
+          valueListenable: widget.dependencies.messageCorners.value,
+          builder: (context, corners, child) => ChatScrollTheme(
             data: chatScrollTheme.copyWith(
               message: (messageTheme ?? ChatMessageThemeData.fallback).copyWith(
-                bubbleRadius: radius,
+                bubbleRadius: corners.toDouble(),
               ),
             ),
             child: child!,
@@ -2782,25 +2778,26 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
 
   /// The rows of the header's more-options menu.
   List<ChromeMenuEntry> _headerMenu() {
-    final tools = _debugTools();
     final dependencies = widget.dependencies;
     return [
-      if (tools.isNotEmpty)
+      if (_debugTools case final debug? when debug.tools.isNotEmpty)
         ChromeMenuEntry.action(
           id: 'debug',
           icon: const Icon(Icons.bug_report_outlined),
           label: _l10n.pageDebugTools,
-          onSelected: () => unawaited(_openDebugTools()),
+          onSelected: () => unawaited(debug.show(context)),
         ),
       ChromeMenuEntry.action(
         id: 'settings',
         icon: const ChromeIcon(ChromeIconId.settings),
         label: _l10n.pageSettings,
         onSelected: () => unawaited(
-          Navigator.of(context).push(
+          AppNavigator.push(
+            context,
             SettingsPage.route(
               lastSeen: dependencies.lastSeen,
               largeEmoji: dependencies.largeEmoji,
+              largeEmojiDesktopLimit: dependencies.largeEmojiDesktopLimit,
               messageCorners: dependencies.messageCorners,
               clipboard: dependencies.clipboard,
               journal: dependencies.journal,
@@ -2808,77 +2805,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           ),
         ),
       ),
-    ];
-  }
-
-  /// Opens the chat's debug tools; a tool opens once the sheet has gone.
-  Future<void> _openDebugTools() =>
-      ChatDebugSheet.show(context, tools: _debugTools());
-
-  /// The tools of this chat's debug sheet: those its build has.
-  List<ChatDebugTool> _debugTools() {
-    final dependencies = widget.dependencies;
-    return [
-      if (kDebugMode && _outboxChat != null)
-        ChatDebugTool.fakeServer(
-          open: () => DemoServerScriptSheet.show(
-            context,
-            server: dependencies.outbox.server,
-            chatId: widget.chatId,
-          ),
-        ),
-      if ((kDebugMode && _outboxChat != null, dependencies.debugActions) case (
-        true,
-        final actions?,
-      ))
-        ChatDebugTool.outbox(
-          open: () => Navigator.of(context).push(
-            OutboxDebugPanel.route(
-              outbox: dependencies.outbox,
-              chatId: widget.chatId,
-              actions: actions,
-              journal: dependencies.journal,
-              transport: dependencies.uploadTransport,
-              accountSync: dependencies.accountSync,
-            ),
-          ),
-        ),
-      if (dependencies.demoPresence case final presence?)
-        ChatDebugTool.presence(
-          open: () => PresenceDebugSheet.show(
-            context,
-            presence: presence,
-            chatId: widget.chatId,
-          ),
-        ),
-      if (dependencies.accountSync?.log case final log?)
-        ChatDebugTool.reaction(
-          open: () async => log.addUnreadReaction(widget.chatId),
-        ),
-      if (kDebugMode)
-        ChatDebugTool.chatRights(
-          open: () =>
-              CapabilitiesSwitcherSheet.show(context, switcher: _switcher),
-        ),
-      if ((dependencies.notifications, dependencies.accountSync?.log) case (
-        final notifications?,
-        final log?,
-      ))
-        ChatDebugTool.notifications(
-          open: () => NotificationsDebugSheet.show(
-            context,
-            notifications: notifications,
-            log: log,
-            server: dependencies.outbox.server,
-            chatId: widget.chatId,
-          ),
-        ),
-      if (dependencies.saveDebug case final saveDebug?)
-        ChatDebugTool.saves(
-          open: () => Navigator.of(
-            context,
-          ).push(SaveDebugPanel.route(actions: saveDebug)),
-        ),
     ];
   }
 

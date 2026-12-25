@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/emoji_panel_page.dart';
@@ -11,6 +12,7 @@ import 'package:chat_scroll_view_example/src/feature/initialization/data/app_mig
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_context.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialize_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/controller/debug_tools_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/lottie_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/video_playback.dart';
@@ -81,19 +83,20 @@ final class _FailingStore implements KeyValueStore {
 /// these and nothing else.
 const _steps = [
   'Open the diagnostics journal',
+  'Compose the lab',
   'Start reading the emoji catalogue',
   'Connect to database',
   'Shrink database',
   'Migrate app from previous version',
-  'Connect the backend',
   'Open the bytes store',
   'Load the stores',
   'Start the media decoders',
   'Load the corpus and Giphy',
   'Follow the device',
   'Compose the media pipeline',
-  'Open the outbox',
   'Follow the connection',
+  'Connect the backend',
+  'Open the outbox',
   'Sync the account',
   'Show the notifications',
   'Open the asset cache',
@@ -104,7 +107,6 @@ const _steps = [
   'Make the panel sources',
   'Start the saver',
   'Prepare the wallpaper artwork',
-  'Install the lab tools',
   "Load the panel's collections",
 ];
 
@@ -339,7 +341,7 @@ void main() {
           final root? => (name) async => '$root/$name',
           null => null,
         },
-        diskCache: diskCache,
+        config: AppConfig(diskCache: diskCache),
         // The platform's signals have no plugin here; their channel's error
         // would land in whichever test runs then.
         deviceSignals: FakeDeviceSignals(),
@@ -1155,13 +1157,12 @@ void main() {
               ({required clock, required memoryPressure, textures}) async =>
                   null,
           glyphCache: GlyphCacheStore.forPlatform('${dir.path}/glyphs'),
-          giphyApiKey: 'test-key',
           giphyHttpClient: MockClient(
             (_) async => http.Response.bytes([1], 200),
           ),
           cacheDirectory: (name) async => '${dir.path}/$name',
           databaseDirectory: () async => '${dir.path}/database',
-          diskCache: diskCache,
+          config: AppConfig(diskCache: diskCache, giphyApiKey: 'test-key'),
         ),
       );
       addTearDown(dependencies.dispose);
@@ -1406,7 +1407,7 @@ void main() {
     test('list Giphy\'s trending after the recents when there is a key, and '
         'no bundled clips', () async {
       final dependencies = await createTestDependencies(
-        giphyApiKey: 'test-key',
+        config: const AppConfig(giphyApiKey: 'test-key'),
         giphyHttpClient: MockClient((_) async => http.Response('', 503)),
       );
       addTearDown(dependencies.dispose);
@@ -1421,7 +1422,7 @@ void main() {
 
     test('suggest Giphy\'s trending alone to a search with no text', () async {
       final dependencies = await createTestDependencies(
-        giphyApiKey: 'test-key',
+        config: const AppConfig(giphyApiKey: 'test-key'),
         giphyHttpClient: MockClient((_) async => http.Response('', 503)),
       );
       addTearDown(dependencies.dispose);
@@ -1743,9 +1744,9 @@ void main() {
       );
       addTearDown(dependencies.dispose);
 
-      final job = await dependencies.saveDebug!.saveDemoTo(
-        ChatSaveWiring.downloads,
-      );
+      final job = await (dependencies.lab!.debugTools! as DebugTools$Lab)
+          .saveActions
+          .saveDemoTo(ChatSaveWiring.downloads);
       await job!.results;
 
       expect(saver.batches.single.destination, ChatSaveWiring.downloads);
@@ -1793,6 +1794,21 @@ void main() {
       );
     });
   });
+
+  test(
+    'a configured emoji art version stands for the glyph probe\'s',
+    () async {
+      final dependencies = await createTestDependencies(
+        config: const AppConfig(emojiArtVersion: 'os-2'),
+      );
+      addTearDown(dependencies.dispose);
+      final probed = await createTestDependencies();
+      addTearDown(probed.dispose);
+
+      expect(await dependencies.glyphArtVersion.read(), 'os-2');
+      expect(probed.glyphArtVersion, isNot(isA<FixedGlyphArtVersion>()));
+    },
+  );
 }
 
 /// A fetcher for content nothing in the test asks it for.

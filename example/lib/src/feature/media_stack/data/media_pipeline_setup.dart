@@ -5,6 +5,7 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/data/capture_me
 import 'package:chat_scroll_view_example/src/feature/media_stack/platform/library_players.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/sent_documents.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_pack_source.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/giphy_content.dart';
@@ -32,7 +33,8 @@ abstract final class MediaPipelineSetup {
   /// [bytesClient] is the bytes store's HTTP client when Giphy made one; the
   /// captures read through it, or through one made here. Every descriptor of
   /// the bundled packs and of [corpus] is told to the pipeline now, so it
-  /// needs no content resolver for them.
+  /// needs no content resolver for them. [extra] is content of the app bundle
+  /// beside the packs, known and fetched as theirs is.
   static ({
     AssetPipeline pipeline,
     SentDocuments sentDocuments,
@@ -46,6 +48,7 @@ abstract final class MediaPipelineSetup {
     required DecoderRegistry decoders,
     required GiphyContent? giphy,
     required CorpusStickerPack corpus,
+    List<BundledItem> extra = const [],
   }) {
     // The camera's captures are kept in the bytes store under local keys:
     // the pipeline reads their pictures from there.
@@ -87,7 +90,7 @@ abstract final class MediaPipelineSetup {
               store: bytes,
               client: captureClient,
               otherwise: sentDocuments.route(
-                _contentFetcher(giphy, corpus, rootBundle),
+                _contentFetcher(giphy, corpus, rootBundle, extra),
               ),
             ),
           ),
@@ -112,6 +115,9 @@ abstract final class MediaPipelineSetup {
     }
 
     BundledPacks.descriptors.forEach(know);
+    for (final item in extra) {
+      know(item.descriptor);
+    }
     corpus.descriptors.forEach(know);
     return (
       pipeline: pipeline,
@@ -124,8 +130,11 @@ abstract final class MediaPipelineSetup {
     GiphyContent? giphy,
     CorpusStickerPack corpus,
     AssetBundle bundle,
+    List<BundledItem> extra,
   ) {
-    final bundled = corpus.fetcher(otherwise: BundledPacks.fetcher(bundle));
+    final bundled = corpus.fetcher(
+      otherwise: BundledPacks.fetcher(bundle, extra: extra),
+    );
     return giphy == null ? bundled : giphy.fetcher(otherwise: bundled);
   }
 }

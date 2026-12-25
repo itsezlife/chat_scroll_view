@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/widget/listen_value_builder.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/controller/journal_view_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
@@ -49,7 +50,8 @@ class JournalPage extends StatefulWidget {
     JournalFilter? filter,
     listen.ValueListenable<ChatCapabilities>? capabilities,
     JournalShare share = shareSheet,
-  }) => MaterialPageRoute<void>(
+  }) => AppPageRoute<void>(
+    overChat: true,
     builder: (_) => ChromeTextRoot(
       child: JournalPage(
         journal: journal,

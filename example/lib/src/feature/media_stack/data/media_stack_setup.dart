@@ -1,7 +1,6 @@
-import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/controller/lab_media_trace.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/lottie_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/video_playback.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http_bytes_cache/http_bytes_cache.dart';
 import 'package:mpx/mpx.dart';
@@ -42,10 +41,11 @@ abstract final class MediaStackSetup {
   /// anywhere, also when it arrives described as a plain image (the image
   /// codecs report it unsupported and the still's fallback draws it). The
   /// [lottie] and [video] decoders are registered when the platform could
-  /// start them.
+  /// start them, each watched by [trace].
   static DecoderRegistry decoders({
     required LottiePlayback? lottie,
     required VideoPlayback? video,
+    required MediaTrace trace,
   }) {
     final svg = SvgDecoder();
     final decoders = DecoderRegistry()
@@ -53,20 +53,16 @@ abstract final class MediaStackSetup {
       ..register(MediaKind.animatedImage, const ImageCodecDecoder())
       ..register(MediaKind.vectorImage, svg)
       ..registerFallback(MediaKind.still, svg);
-    // The lab marks each decode start with whose content it is.
-    Decoder traced(Decoder decoder, MediaKind kind) => DemoConfig.scrollLab
-        ? LabMediaTrace.traceDecodes(decoder, kind)
-        : decoder;
     if (lottie != null) {
       decoders.register(
         MediaKind.vectorAnimation,
-        traced(lottie.decoder, MediaKind.vectorAnimation),
+        trace.decoder(lottie.decoder, MediaKind.vectorAnimation),
       );
     }
     if (video != null) {
       decoders.register(
         MediaKind.video,
-        traced(video.decoder, MediaKind.video),
+        trace.decoder(video.decoder, MediaKind.video),
       );
       if (video.fallback case final fallback?) {
         decoders.registerFallback(MediaKind.video, fallback);

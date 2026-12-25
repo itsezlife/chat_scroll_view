@@ -25,17 +25,6 @@ import 'package:flutter/widgets.dart' show AppLifecycleListener;
 /// The host's inputs to the engine are fed here: the app's visibility
 /// (`AppLifecycleListener`) is the engine's foreground; the live feed's
 /// resubscribe, the source's own, is the engine's reconnect.
-///
-/// ## Send while away
-///
-/// With the demo server's [log], [sendWhileAway] is the debug check of what
-/// the app missed: at the next hide of the app the live feed is lost (as a
-/// phone's socket dies in the background) and a peer posts into the
-/// account's chats a moment later, one message at a time; at the next show
-/// the feed is back. The chat list and an open chat then catch up from the
-/// log, not from the feed. With the server cut off (offline, or the debug
-/// panel's cut) the feed is down already: the peer posts at once. A real
-/// backend has no such switch: [canSendWhileAway] is false.
 final class AccountSync {
   /// Keeps [store] equal to [source] under [policy], showing Updating on
   /// [connection]; [outbox]'s messages get their receipts. [chatBoxes]
@@ -50,8 +39,6 @@ final class AccountSync {
     this.chatBoxes,
     ConnectionMonitor? connection,
     SyncPolicy policy = SyncPolicy.mobile,
-    this.awayDelay = const Duration(seconds: 1),
-    this.awayPace = const Duration(milliseconds: 300),
   }) {
     engine = SyncEngine(
       source: source,
@@ -72,12 +59,6 @@ final class AccountSync {
   /// without one.
   final MessageCatchUp? chatBoxes;
 
-  /// How long after the hide the peer starts posting, for [sendWhileAway].
-  final Duration awayDelay;
-
-  /// How long between the peer's posts, for [sendWhileAway].
-  final Duration awayPace;
-
   /// The engine.
   late final SyncEngine engine;
 
@@ -95,9 +76,6 @@ final class AccountSync {
 
   late final void Function() _$stopReceipts;
   AppLifecycleListener? _$lifecycle;
-  int? _$awayPosts;
-  bool _$awayLost = false;
-  final List<Timer> _$timers = [];
   bool _$disposed = false;
 
   /// The chat list as a foundation listenable, for a widget.
@@ -110,7 +88,10 @@ final class AccountSync {
     if (_$disposed || _$lifecycle != null) return;
     unawaited(chatList.load());
     engine.launched(onWifi: onWifi);
-    _$lifecycle = AppLifecycleListener(onHide: _onHide, onShow: _onShow);
+    _$lifecycle = AppLifecycleListener(
+      onHide: () => engine.foregroundChanged(foreground: false),
+      onShow: () => engine.foregroundChanged(foreground: true),
+    );
   }
 
   /// The server's unread count of [chatId] (null while the list has no
@@ -151,68 +132,11 @@ final class AccountSync {
     };
   }
 
-  /// Whether [sendWhileAway] can act: the source is the demo server's log.
-  bool get canSendWhileAway => log != null;
-
-  /// Arms [count] peer posts for the app's next stay in the background,
-  /// with the live feed lost meanwhile; posts at once when the server is
-  /// cut off. A later call replaces an armed one. Nothing without the demo
-  /// server's [log].
-  void sendWhileAway(int count) {
-    final log = this.log;
-    if (_$disposed || count < 1 || log == null) return;
-    if (!log.reachable) {
-      _post(log, count);
-      return;
-    }
-    _$awayPosts = count;
-  }
-
-  /// Whether a [sendWhileAway] waits for the app to leave.
-  bool get awayArmed => _$awayPosts != null;
-
-  void _onHide() {
-    engine.foregroundChanged(foreground: false);
-    if ((_$awayPosts, log) case (final count?, final log?)) {
-      _$awayPosts = null;
-      _$awayLost = true;
-      log.feedLost();
-      _$timers.add(Timer(awayDelay, () => _post(log, count)));
-    }
-  }
-
-  void _onShow() {
-    if (_$awayLost) {
-      _$awayLost = false;
-      log?.feedBack();
-    }
-    engine.foregroundChanged(foreground: true);
-  }
-
-  void _post(DemoUpdateLog log, int count) {
-    final chats = log.directory.toList();
-    if (chats.isEmpty) return;
-    for (var i = 0; i < count; i++) {
-      _$timers.add(
-        Timer(awayPace * i, () {
-          if (_$disposed) return;
-          log.postPeer(
-            chats[i % chats.length].id,
-            body: 'Posted while you were away (${i + 1} of $count)',
-          );
-        }),
-      );
-    }
-  }
-
   /// Stops the engine, the list and the receipts. Idempotent.
   void dispose() {
     if (_$disposed) return;
     _$disposed = true;
     _$lifecycle?.dispose();
-    for (final timer in _$timers) {
-      timer.cancel();
-    }
     _$stopReceipts();
     receipts.dispose();
     chatList.dispose();

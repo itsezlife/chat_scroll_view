@@ -14,6 +14,7 @@ import 'package:bulletins/bulletins.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart';
@@ -41,6 +42,7 @@ void main() {
     bulletins = BulletinController();
     host = ChatCapabilitiesHost.forRights(
       DemoChatRights.member,
+      messageLength: AppConfig.defaultMessageLengthMax,
       chatId: 'chat-1',
       bulletins: BulletinSurfaces()..register(bulletins),
       strings: () => ChatDenialStrings.of(TestL10n.en),

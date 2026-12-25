@@ -18,6 +18,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart'
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_tokens.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/failed_badge.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
@@ -108,13 +109,16 @@ void main() {
   const chat = 'c1';
 
   group('the presets', () {
+    final lightFill = MessageTokens.light.failed.fill;
+    final darkFill = MessageTokens.dark.failed.fill;
+
     test('Android: a 14 px square with 1 px corners in the time, red', () {
       const style = DemoErrorBadgeStyle.android();
       expect(style.placement, DemoErrorBadgePlacement.time);
       expect(style.size, 14);
       expect(style.cornerRadius, 1);
-      expect(style.color(Brightness.light), const Color(0xFFDB3535));
-      expect(style.color(Brightness.dark), const Color(0xFFDB3535));
+      expect(lightFill.of(style.family), const Color(0xFFDB3535));
+      expect(darkFill.of(style.family), const Color(0xFFDB3535));
       expect(style.hitSize, 24);
       expect(style.opensMenu, isTrue);
     });
@@ -126,8 +130,8 @@ void main() {
       expect(style.size, 22);
       expect(style.cornerRadius, 11);
       expect(style.gap, 2);
-      expect(style.color(Brightness.light), const Color(0xFFFF3B30));
-      expect(style.color(Brightness.dark), const Color(0xFFEB5545));
+      expect(lightFill.of(style.family), const Color(0xFFFF3B30));
+      expect(darkFill.of(style.family), const Color(0xFFEB5545));
       expect(style.hitSize, 22);
       expect(style.opensMenu, isTrue);
     });
@@ -138,6 +142,8 @@ void main() {
       expect(style.placement, DemoErrorBadgePlacement.time);
       expect(style.size, 16);
       expect(style.cornerRadius, 8);
+      expect(lightFill.of(style.family), const Color(0xFFE53935));
+      expect(darkFill.of(style.family), const Color(0xFFE53935));
       expect(style.hitSize, 24);
       expect(style.opensMenu, isFalse);
     });

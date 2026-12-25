@@ -1,9 +1,10 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/chat_received_link_preview.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_tokens.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/failed_badge.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/widget/delivery_mark_motion.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeWidthClass;
@@ -162,7 +163,7 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
     _received = ChatReceivedLinkPreview.read(
       widget.payload,
       body: RichTextMarkdown.decode(widget.body),
-      resolveWithoutField: DemoConfig.resolveHistoryLinkPreviews,
+      resolveWithoutField: widget.host.resolveHistoryLinkPreviews,
       scrollId: '${widget.messageId}',
     );
     if (_received case ChatReceivedLinkPreview$Resolve(:final candidates)) {
@@ -256,6 +257,7 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
+      final tokens = MessageTokensScope.of(context);
       final direction = Directionality.of(context);
       final screen = MediaQuery.sizeOf(context);
       final rowWidth = constraints.hasBoundedWidth
@@ -353,7 +355,8 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
         createdAt: widget.createdAt,
         delivery: widget.delivery,
         edited: widget.edited,
-        look: _TimePillLook.of(widget.host.policy.family),
+        tokens: tokens.media,
+        family: widget.host.policy.family,
         padding: widget.host.policy.chrome.timePill.paddingFor(input.chrome),
         badge: badge,
         badgeSize: errorBadge.size,
@@ -425,9 +428,7 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
           null => null,
         },
         linkPreviewColors: LinkPreviewCardColors(
-          accent: widget.isOutgoing
-              ? const Color(0xFFFFFFFF)
-              : const Color(0xFF64B5F6),
+          accent: tokens.bubble(outgoing: widget.isOutgoing).accent,
           text: widget.textStyle.color,
           outgoing: widget.isOutgoing,
         ),
@@ -446,13 +447,7 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
         decoration: BoxDecoration(
           color: widget.color,
           borderRadius: widget.borderRadius,
-          boxShadow: const <BoxShadow>[
-            BoxShadow(
-              color: Color(0x33000000),
-              blurRadius: 4,
-              offset: Offset(0, 1),
-            ),
-          ],
+          boxShadow: tokens.bubbleShadow,
         ),
         child: switch (placement) {
           // The last file row keeps room for the time at its end.
@@ -485,50 +480,17 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
   );
 }
 
-/// The fill and corners of the time pill over media, per platform.
-///
-/// | | Fill | Corners |
-/// | --- | --- | --- |
-/// | Android | black at 0.24 | 8 |
-/// | iOS | black at 0.3 | 9 |
-/// | Desktop | black at 0.33 | half the pill's height |
-@immutable
-final class _TimePillLook {
-  const _TimePillLook({required this.fill, this.radius});
-
-  factory _TimePillLook.of(MessageMediaPlatform family) => switch (family) {
-    // The media time fill (0x66 black) painted at 0.6 of its alpha; corners
-    // at most 8, which the media's bottom corners always reach in a bubble.
-    MessageMediaPlatform.android => const _TimePillLook(
-      fill: Color(0x3D000000),
-      radius: 8,
-    ),
-    // A stretchable 18 pt circle of the media status fill.
-    MessageMediaPlatform.ios => const _TimePillLook(
-      fill: Color(0x4D000000),
-      radius: 9,
-    ),
-    // The date-over-image fill, a full pill.
-    MessageMediaPlatform.desktop => const _TimePillLook(
-      fill: Color(0x54000000),
-    ),
-  };
-
-  final Color fill;
-
-  /// The corners; null rounds them to half the pill's height.
-  final double? radius;
-}
-
 /// The time over the media: the meta on a dark pill, laid out in the rect
 /// the layout reports, [padding] in from its start, with a failed message's
-/// [badge] after it.
+/// [badge] after it. Filled as [tokens] say for [family], with the
+/// platform's corners.
 class _TimePill extends StatelessWidget {
   const _TimePill({
     required this.createdAt,
     required this.delivery,
     required this.edited,
-    required this.look,
+    required this.tokens,
+    required this.family,
     required this.padding,
     required this.badgeSize,
     this.badge,
@@ -537,7 +499,8 @@ class _TimePill extends StatelessWidget {
   final DateTime createdAt;
   final DemoDelivery? delivery;
   final bool edited;
-  final _TimePillLook look;
+  final MessageMediaTokens tokens;
+  final MessageMediaPlatform family;
   final double padding;
   final Widget? badge;
 
@@ -545,13 +508,21 @@ class _TimePill extends StatelessWidget {
   /// is larger and spills around it, so it does not widen the pill.
   final double badgeSize;
 
+  // The pill's corners; null rounds them to half its height. Android's are
+  // at most 8, which the media's bottom corners always reach in a bubble.
+  static double? _radiusOf(MessageMediaPlatform family) => switch (family) {
+    MessageMediaPlatform.android => 8,
+    MessageMediaPlatform.ios => 9,
+    MessageMediaPlatform.desktop => null,
+  };
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) => DecoratedBox(
       decoration: BoxDecoration(
-        color: look.fill,
+        color: tokens.timePill.of(family),
         borderRadius: BorderRadius.circular(
-          look.radius ?? constraints.maxHeight / 2,
+          _radiusOf(family) ?? constraints.maxHeight / 2,
         ),
       ),
       child: Padding(
@@ -570,7 +541,7 @@ class _TimePill extends StatelessWidget {
               ChatMessageTapBarrier(
                 child: DemoDeliveryMeta(
                   createdAt: createdAt,
-                  color: const Color(0xFFFFFFFF),
+                  color: tokens.foreground,
                   delivery: delivery,
                   edited: edited,
                 ),

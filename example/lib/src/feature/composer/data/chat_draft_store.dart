@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:chat_composer/chat_composer.dart'
     show LinkPreviewDismissalState;
+import 'package:chat_scroll_view_example/src/common/storage/chat_records.dart';
 import 'package:content_model/content_model.dart';
 import 'package:meta/meta.dart';
 
@@ -87,33 +88,20 @@ final class ChatLinkPreviewDraft {
   int get hashCode => Object.hash(options, invertMedia, dismissal);
 }
 
-/// Drafts of the chats, one [ChatDraft] per chat key, kept in the host's
-/// [KeyValueStore] across launches (ADR 023: the host owns persistence).
-///
-/// A chat key names one conversation and must stay stable across launches. It
-/// is a key-value name, so it uses the alphabet of one (letters, digits, `_`,
-/// `.`, `-`). A draft is the markdown the wire carries, not `RichText.toJson`,
-/// so a draft and a sent body decode through one codec.
-///
-/// ## Record
+/// Hears a chat's draft as it is written: null when it was removed.
+typedef ChatDraftListener = void Function(String chatId, ChatDraft? draft);
+
+/// Drafts of the chats, one [ChatDraft] per chat id, kept on the device
+/// across launches ([ChatRecords]).
 ///
 /// One record per chat, so a crash cannot leave the text of one edit beside
-/// the id of another. The record is a JSON object (version 2):
-///
-/// ```text
-/// { body: markdown, editing?: id, linkPreview?: { url, media, removed },
-///   invertMedia?: true, dismissal?: { policy, dismissed?, urls? } }
-/// ```
-///
-/// `linkPreview` and `invertMedia` are `LinkPreviewWire`'s fields, without a
-/// page (a restored draft looks its link up again); `dismissal` is the
-/// composer-only `LinkPreviewDismissalState`, never sent. A record of
-/// version 1 (the edited message's id on the first line, the markdown after
-/// it) and a version 2 value that is a plain string, not an object, read as
-/// a draft of that text alone; there is no migration.
+/// the id of another; [ChatDraftCodec] describes it. A record of version 1
+/// (the edited message's id on the first line, the markdown after it) reads
+/// as a draft of that text alone; there is no migration.
 final class ChatDraftStore {
   /// A store over [storage].
-  ChatDraftStore(this._storage);
+  ChatDraftStore(KeyValueStore storage)
+    : _records = ChatRecords(storage, namespace: namespace);
 
   /// The key-value namespace of every record.
   static const String namespace = 'chat_draft';
@@ -125,55 +113,114 @@ final class ChatDraftStore {
   /// The version of the records written before the link preview fields.
   static const int legacyVersion = 1;
 
-  final KeyValueStore _storage;
+  final ChatRecords _records;
 
-  /// Hears each [write], at once, with the chat and the draft (null when
-  /// removed): the host's way to tell its chat list (a draft update of the
-  /// account). Null hears nothing.
-  void Function(String chatKey, ChatDraft? draft)? onWrite;
+  final List<ChatDraftListener> _$listeners = [];
 
-  // The latest write per chat. A read sees a write at once, whether or not the
-  // platform has it yet: leaving a chat writes, and opening it again reads,
-  // and the platform store may reorder an in-flight write behind a read.
-  final Map<String, ChatDraft?> _written = <String, ChatDraft?>{};
+  /// Calls [listener] at each [write], at once: the host's way to tell its
+  /// chat list (a draft update of the account).
+  void addWriteListener(ChatDraftListener listener) =>
+      _$listeners.add(listener);
 
-  /// The draft saved for [chatKey], or null when none is saved or the record
+  /// Stops [listener] hearing the writes.
+  void removeWriteListener(ChatDraftListener listener) =>
+      _$listeners.remove(listener);
+
+  /// The draft saved for [chatId], or null when none is saved or the record
   /// cannot be read.
   ///
-  /// Throws an [ArgumentError] for a [chatKey] outside the key-value name
+  /// Throws an [ArgumentError] for a [chatId] outside the key-value name
   /// alphabet.
-  Future<ChatDraft?> read(String chatKey) async {
-    if (_written.containsKey(chatKey)) return _written[chatKey];
-    final stored = await _storage.read(namespace, chatKey);
-    if (_written.containsKey(chatKey)) return _written[chatKey];
-    return switch (stored) {
-      StoredValue(version: legacyVersion, :final value) => _decodeLegacy(value),
-      StoredValue(version: version, :final value) => _decode(value, chatKey),
-      _ => null,
-    };
+  Future<ChatDraft?> read(String chatId) async {
+    final stored = await _records.read(chatId);
+    try {
+      return switch (stored) {
+        StoredValue(version: legacyVersion, :final value) =>
+          const _LegacyDecoder().convert(value),
+        StoredValue(version: version, :final value) =>
+          const ChatDraftCodec().decode(value),
+        _ => null,
+      };
+    } on FormatException {
+      ChatDiagnostics.current.emit(
+        ChatEventLevel.warning,
+        ChatEventCategory.linkPreview,
+        ChatDraftOp.draftDecodeFailed,
+        correlation: ChatCorrelation(chatId: chatId),
+        fields: () => {'errorType': 'noBody'},
+      );
+      return null;
+    }
   }
 
-  /// Saves [draft] for [chatKey], or removes the saved one when [draft] is
+  /// Saves [draft] for [chatId], or removes the saved one when [draft] is
   /// null.
   ///
-  /// [read] sees the write as soon as this is called; the returned future
-  /// completes when it reaches the platform store.
-  Future<void> write(String chatKey, ChatDraft? draft) {
-    _written[chatKey] = draft;
-    onWrite?.call(chatKey, draft);
-    return switch (draft) {
-      null => _storage.remove(namespace, chatKey),
-      final draft => _storage.write(
-        namespace,
-        chatKey,
-        StoredValue(jsonEncode(_encode(draft)), version: version),
+  /// [read] sees the write as soon as this is called, and the write
+  /// listeners hear it; the returned future completes when it reaches the
+  /// platform store.
+  Future<void> write(String chatId, ChatDraft? draft) {
+    final written = _records.write(chatId, switch (draft) {
+      final draft? => StoredValue(
+        const ChatDraftCodec().encode(draft),
+        version: version,
       ),
-    };
+      null => null,
+    });
+    for (final listener in [..._$listeners]) {
+      listener(chatId, draft);
+    }
+    return written;
   }
+}
 
-  static Map<String, Object?> _encode(ChatDraft draft) {
-    final ChatDraft(:markdown, :editing, :linkPreview) = draft;
-    final record = <String, Object?>{'body': markdown, 'editing': ?editing};
+/// A [ChatDraft] ↔ the text a [ChatDraftStore] keeps.
+///
+/// ## Format
+///
+/// A JSON object:
+///
+/// ```text
+/// { body: markdown, editing?: id, linkPreview?: { url, media, removed },
+///   invertMedia?: true, dismissal?: { policy, dismissed?, urls? } }
+/// ```
+///
+/// The body is the markdown the wire carries, not `RichText.toJson`, so a
+/// draft and a sent body decode through one codec. `linkPreview` and
+/// `invertMedia` are `LinkPreviewWire`'s fields, without a page (a restored
+/// draft looks its link up again); `dismissal` is the composer-only
+/// `LinkPreviewDismissalState`, never sent.
+///
+/// Decoding takes a text that is no object (a plain or JSON string, a
+/// number) as a draft of that text alone, and throws a [FormatException]
+/// for an object without a body.
+final class ChatDraftCodec extends Codec<ChatDraft, String> {
+  /// The codec.
+  const ChatDraftCodec();
+
+  @override
+  Converter<ChatDraft, String> get encoder => const _Encoder();
+
+  @override
+  Converter<String, ChatDraft> get decoder => const _Decoder();
+}
+
+abstract final class _Key {
+  static const String body = 'body';
+  static const String editing = 'editing';
+  static const String dismissal = 'dismissal';
+}
+
+final class _Encoder extends Converter<ChatDraft, String> {
+  const _Encoder();
+
+  @override
+  String convert(ChatDraft input) {
+    final ChatDraft(:markdown, :editing, :linkPreview) = input;
+    final record = <String, Object?>{
+      _Key.body: markdown,
+      _Key.editing: ?editing,
+    };
     LinkPreviewWire.write(
       record,
       linkPreview: switch (linkPreview.options) {
@@ -183,59 +230,61 @@ final class ChatDraftStore {
       invertMedia: linkPreview.invertMedia,
     );
     if (linkPreview.dismissal case final dismissal?) {
-      record['dismissal'] = dismissal.toJson();
+      record[_Key.dismissal] = dismissal.toJson();
     }
-    return record;
+    return jsonEncode(record);
   }
+}
 
-  static ChatDraft? _decode(String value, String chatKey) {
+final class _Decoder extends Converter<String, ChatDraft> {
+  const _Decoder();
+
+  @override
+  ChatDraft convert(String input) {
     final Object? json;
     try {
-      json = jsonDecode(value);
+      json = jsonDecode(input);
     } on FormatException {
       // A plain string is a draft of that text.
-      return ChatDraft(markdown: value);
+      return ChatDraft(markdown: input);
     }
-    switch (json) {
-      case final Map<String, Object?> record:
-        if (record['body'] case final String body) {
-          return ChatDraft(
-            markdown: body,
-            editing: switch (record['editing']) {
-              final int id => id,
-              _ => null,
-            },
-            linkPreview: ChatLinkPreviewDraft(
-              options: LinkPreviewWire.readLinkPreview(record)?.options,
-              invertMedia: LinkPreviewWire.readInvertMedia(record),
-              dismissal: LinkPreviewDismissalState.fromJson(
-                record['dismissal'],
-              ),
-            ),
-          );
-        }
-        ChatDiagnostics.current.emit(
-          ChatEventLevel.warning,
-          ChatEventCategory.linkPreview,
-          ChatDraftOp.draftDecodeFailed,
-          correlation: ChatCorrelation(chatId: chatKey),
-          fields: () => {'errorType': 'noBody'},
-        );
-        return null;
-      case final String body:
-        return ChatDraft(markdown: body);
-      case _:
-        // JSON that is no record (a number, a list) is still text.
-        return ChatDraft(markdown: value);
-    }
+    return switch (json) {
+      final Map<String, Object?> record => _draftOf(record),
+      final String body => ChatDraft(markdown: body),
+      // JSON that is no record (a number, a list) is still text.
+      _ => ChatDraft(markdown: input),
+    };
   }
 
-  static ChatDraft? _decodeLegacy(String record) {
-    final split = record.indexOf('\n');
+  static ChatDraft _draftOf(Map<String, Object?> record) => ChatDraft(
+    markdown: switch (record[_Key.body]) {
+      final String body => body,
+      // The record holds what the user typed: never quoted in the error.
+      _ => throw const FormatException('draft: no "${_Key.body}" text'),
+    },
+    editing: switch (record[_Key.editing]) {
+      final int id => id,
+      _ => null,
+    },
+    linkPreview: ChatLinkPreviewDraft(
+      options: LinkPreviewWire.readLinkPreview(record)?.options,
+      invertMedia: LinkPreviewWire.readInvertMedia(record),
+      dismissal: LinkPreviewDismissalState.fromJson(record[_Key.dismissal]),
+    ),
+  );
+}
+
+// A record of [ChatDraftStore.legacyVersion]; null for one that is not.
+final class _LegacyDecoder extends Converter<String, ChatDraft?> {
+  const _LegacyDecoder();
+
+  @override
+  ChatDraft? convert(String input) {
+    final split = input.indexOf('\n');
     if (split < 0) return null;
-    final header = record.substring(0, split);
+    final header = input.substring(0, split);
     final editing = header.isEmpty ? null : int.tryParse(header);
     if (header.isNotEmpty && editing == null) return null;
-    return ChatDraft(markdown: record.substring(split + 1), editing: editing);
+    return ChatDraft(markdown: input.substring(split + 1), editing: editing);
   }
 }

@@ -1,6 +1,7 @@
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_dates.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
 import 'package:flutter/widgets.dart';
 
 /// Day-separator pill for the demo chat.
@@ -17,28 +18,31 @@ class DateSeparator extends StatelessWidget {
   final DateTime date;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: const Color(0xE0202124),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          child: Text(
-            _formatDay(date, context.l10n),
-            style: const TextStyle(
-              color: Color(0xFFE6E6E6),
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
+  Widget build(BuildContext context) {
+    final tokens = MessageTokensScope.of(context).servicePill;
+    return Center(
+      child: Padding(
+        padding: tokens.margin,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: tokens.fill,
+            borderRadius: BorderRadius.circular(tokens.radius),
+          ),
+          child: Padding(
+            padding: tokens.padding,
+            child: Text(
+              _formatDay(date, context.l10n),
+              style: TextStyle(
+                color: tokens.text,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Formats [date] as a day label: "Today" / "Yesterday" / "May 5" /

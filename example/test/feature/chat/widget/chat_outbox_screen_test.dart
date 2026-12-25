@@ -15,6 +15,7 @@ import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/controller/debug_tools_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_debug_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/outbox_debug_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
@@ -215,7 +216,10 @@ void main() {
       find.byType(OutboxDebugPanel),
     );
     expect(panel.chatId, chat);
-    expect(panel.actions, same(dependencies.debugActions));
+    expect(
+      panel.actions,
+      same((dependencies.lab!.debugTools! as DebugTools$Lab).outboxActions),
+    );
     // The tail's rows are below the actions.
     final row = find.byKey(
       OutboxDebugPanel.rowKey(outgoing(dependencies).clientMessageId),

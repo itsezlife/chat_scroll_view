@@ -89,12 +89,12 @@ void main() {
       expect(tester.takeException(), isNull, reason: 'no overflow');
 
       expect(
-        tester.getRect(find.byType(ExampleSheet)).top,
+        tester.getRect(find.byType(AppSheet)).top,
         greaterThanOrEqualTo(32),
         reason: 'below the status bar',
       );
       expect(
-        tester.getRect(find.byType(ExampleSheet)).bottom,
+        tester.getRect(find.byType(AppSheet)).bottom,
         915,
         reason: 'on the bottom edge',
       );
@@ -103,7 +103,7 @@ void main() {
         find.byKey(DemoServerScriptSheet.peerNowKey),
         100,
         scrollable: find.descendant(
-          of: find.byType(ExampleSheet),
+          of: find.byType(AppSheet),
           matching: find.byType(Scrollable),
         ),
       );

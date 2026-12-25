@@ -26,6 +26,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatDataSource, ChatMessageMenuRequest, IChatMessage;
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
@@ -91,6 +92,7 @@ void main() {
     surfaces = BulletinSurfaces();
     rights = ChatCapabilitiesHost.forRights(
       DemoChatRights.banned,
+      messageLength: AppConfig.defaultMessageLengthMax,
       chatId: 'chat-1',
       bulletins: surfaces,
       strings: () => ChatDenialStrings.of(TestL10n.en),

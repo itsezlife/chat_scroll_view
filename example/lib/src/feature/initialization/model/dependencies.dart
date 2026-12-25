@@ -1,30 +1,25 @@
-import 'package:chat_scroll_view_example/src/backend/fake/presence_source_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/sync_source_supabase.dart';
+import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatSwipeAction;
+import 'package:chat_scroll_view_example/src/backend/backend.dart';
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/app_language_setting.dart';
 import 'package:chat_scroll_view_example/src/common/storage/database.dart';
+import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_presence.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/connection_status.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_center_band_store.dart';
-import 'package:chat_scroll_view_example/src/feature/chat_list/data/archive_hidden_setting.dart';
-import 'package:chat_scroll_view_example/src/feature/chat_list/data/archive_hint_setting.dart';
-import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_filter_writer.dart';
-import 'package:chat_scroll_view_example/src/feature/chat_list/data/swipe_action_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/chat_draft_store.dart';
-import 'package:chat_scroll_view_example/src/feature/contacts/data/contact_writer.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_context.dart'
     show InitializationContext;
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_metrics.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/controller/outbox_debug_actions.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/controller/save_debug_actions.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/model/app_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/controller/scrolling_surfaces.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_setup.dart';
-import 'package:chat_scroll_view_example/src/feature/message/data/large_emoji_setting.dart';
-import 'package:chat_scroll_view_example/src/feature/message/data/message_corner_setting.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/model/playback_tuning.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/account_notifications.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/chat_open_requests.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access.dart';
@@ -64,8 +59,8 @@ import 'package:vector_graphics/vector_graphics.dart' show BytesLoader;
 /// reads it with [Dependencies.of]. The per-chat controllers are the chat
 /// screen's, and a disposed chat leaves all of this usable.
 class Dependencies {
-  /// An empty container.
-  Dependencies();
+  /// A container over [config] that the steps fill.
+  Dependencies({required this.config});
 
   /// The dependencies from the closest [InheritedDependencies].
   factory Dependencies.of(BuildContext context) =>
@@ -82,6 +77,9 @@ class Dependencies {
   /// settled once it ended (a failure is journaled, never thrown here):
   /// what a surface or a check waits on when it needs that work done.
   late final Map<String, Future<void>> startedWork;
+
+  /// What the build was configured with.
+  final AppConfig config;
 
   // --- Lifetime ---
 
@@ -144,54 +142,46 @@ class Dependencies {
   /// [database] (for this launch only where that is in memory).
   late final MessageCache messageCache;
 
-  /// The backend's account sync source (`CHAT_SOURCE=backend` with account
-  /// sync on): its session is the user the backend's chats send and read
-  /// as. Null otherwise.
-  late final BackendSyncSource? backendSync;
+  /// The server the account is on, by the seams it answers.
+  late final AccountBackend backend;
 
   /// The account kept current by account sync: the chat list, the engine
-  /// every chat follows, the outbox's receipts and, over the demo server,
-  /// the debug "send while away"; null where the environment turned it
-  /// off.
+  /// every chat follows and the outbox's receipts; null where the environment
+  /// turned it off.
   late final AccountSync? accountSync;
-
-  /// Where the user's chat filters (folder tabs) are written: the demo
-  /// log's or the backend's; null where account sync is off.
-  late final ChatFilterWriter? chatFilters;
-
-  /// Where the user's contacts are added and removed: the demo log's or
-  /// the backend's; null where account sync is off.
-  late final ContactWriter? contacts;
 
   /// The account's presence (who types, who is online, the device's own
   /// status), beside [accountSync]; null where account sync is off.
   late final AccountPresence? presence;
 
-  /// The demo server's presence, for the debug sheet's drives; null over
-  /// the backend and without account sync.
-  late final DemoPresence? demoPresence;
-
   /// Who sees the user's last seen time and online status.
-  late final LastSeenPrivacySetting lastSeen;
+  late final StoredSetting<LastSeenPrivacy> lastSeen;
 
   /// Whether an emoji-only message is shown large and without a bubble.
-  late final LargeEmojiSetting largeEmoji;
+  late final StoredSetting<bool> largeEmoji;
+
+  /// How many regular emoji a message may hold and still be enlarged on
+  /// desktop.
+  late final StoredSetting<int> largeEmojiDesktopLimit;
 
   /// Whether the user hid the archive row above the chat list.
-  late final ArchiveHiddenSetting archiveHidden;
+  late final StoredSetting<bool> archiveHidden;
 
   /// Whether the first archive's hint was shown on this device.
-  late final ArchiveHintSetting archiveHint;
+  late final StoredSetting<bool> archiveHintShown;
+
+  /// Whether the archive's help sheet was shown on this device.
+  late final StoredSetting<bool> archiveHelpShown;
 
   /// The user's one swipe action for the chat list.
-  late final SwipeActionSetting swipeAction;
+  late final StoredSetting<ChatSwipeAction?> swipeAction;
 
   /// The language the user reads the app in, and its texts for what has no
   /// widget context.
   late final AppLanguageSetting language;
 
   /// How round the message bubbles' corners are.
-  late final MessageCornerSetting messageCorners;
+  late final StoredSetting<int> messageCorners;
 
   /// The clipboard every copy and paste goes through: plain text for other
   /// apps, and the text with its entities for this one (ADR 032). Not
@@ -339,7 +329,7 @@ class Dependencies {
 
   // --- Outgoing messages and saves ---
 
-  /// The outgoing messages of every chat: the outbox, its fake server, each
+  /// The outgoing messages of every chat: the outbox and each
   /// chat's binding (`DemoOutbox.chat`).
   late final DemoOutbox outbox;
 
@@ -350,10 +340,6 @@ class Dependencies {
   /// The transfer engine the outbox's jobs run in, for a debug panel; null
   /// when the environment gave the outbox a fake.
   late final Transfers? transfers;
-
-  /// The in-process upload transport the engine sends to, for the debug
-  /// panel's switches; null when the environment gave the outbox a fake.
-  late final DemoUploadTransport? uploadTransport;
 
   /// The ask for the notification permission (the message notices', and
   /// on Android the transfer envelope's too), run when the chat list first
@@ -397,13 +383,15 @@ class Dependencies {
 
   // --- Lab ---
 
-  /// The outbox debug panel's actions: kill, network cut, system
-  /// interruption (without an engine only the kill acts); null in a release
-  /// or profile build, which has no panel.
-  late final OutboxDebugActions? debugActions;
+  /// The lab's part of the app's seams; null in a build without the lab, or
+  /// with every tool of it off.
+  AppLab? lab;
 
-  /// The save debug panel's actions; debug builds only.
-  late final SaveDebugActions? saveDebug;
+  /// The values playback and the surfaces over it run with.
+  PlaybackTuning get tuning => lab?.tuning ?? PlaybackTuning.standard;
+
+  /// What watches the media path.
+  MediaTrace get mediaTrace => lab?.trace ?? MediaTrace.none;
 }
 
 /// {@template inherited_dependencies}

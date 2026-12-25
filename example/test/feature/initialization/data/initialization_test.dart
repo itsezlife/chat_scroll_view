@@ -2,6 +2,7 @@
 /// dependencies.
 library;
 
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialize_dependencies.dart';
@@ -52,7 +53,9 @@ void main() {
 
     await tester.runAsync(
       () => $initializeApp(
-        environment: testEnvironment(),
+        environment: testEnvironment(
+          config: const AppConfig(startAt: StartDestination.chat),
+        ),
         run: ran.add,
         onSuccess: (dependencies) => made = dependencies,
       ),
@@ -60,7 +63,14 @@ void main() {
     final injected = ran.single as InheritedDependencies;
     addTearDown(injected.dependencies.dispose);
 
-    expect(injected.child, isA<ChatDemoApp>());
+    expect(
+      injected.child,
+      isA<ChatDemoApp>().having(
+        (app) => app.start,
+        'the page the config names',
+        StartDestination.chat,
+      ),
+    );
     // The first frame goes once the app is in the tree.
     expect(tester.binding.sendFramesToEngine, isFalse);
     tester.binding.scheduleFrame();

@@ -15,6 +15,38 @@ flutter run --dart-define-from-file=../config/development.supabase.json \
   --dart-define=CHAT_SOURCE=backend
 ```
 
+## Launch flags
+
+Every `--dart-define` of the app, read once at the start by `AppConfig`
+(`lib/src/common/config/app_config.dart`). A value outside a flag's list
+stops the start and names the flag. The config's test checks this table
+against the comments there.
+
+| Flag | What it sets |
+| --- | --- |
+| `CHAT_SOURCE` | Which messages the app opens: `comments`, `showcase`, `comments+showcase` (the default), `sizes`, or `backend` for the Supabase backend's chats. |
+| `START_AT` | The page the app starts on: `list` (the default) or `chat`. |
+| `SUPABASE_URL` | The Supabase project's address; the local stack's by default. |
+| `SUPABASE_PUBLISHABLE_KEY` | The Supabase project's publishable key. |
+| `SUPABASE_ANON_KEY` | The legacy JWT anon key, read when there is no publishable key. |
+| `DEMO_CHAT_ID` | The backend chat opened where none is named; 1 by default. |
+| `MESSAGE_LENGTH_MAX` | The most code points of plain text a message may have; 4096 by default. |
+| `CHAT_UPLOAD_SERVER` | The development upload server's address; without it uploads stay in the process. |
+| `GIPHY_API_KEY` | The Giphy API key; without it the GIF page lists the saved GIFs alone. |
+| `CHAT_CORPUS_DIR` | A directory of sticker pack folders, read from disk (desktop only). |
+| `RESOLVE_HISTORY_LINK_PREVIEWS` | `true` looks up the links of received messages that came without a preview. |
+| `WALLPAPER` | The chats' wallpaper: `mask` (the default), `softLight`, `freeform`, `linear`, `solid` or `none`. |
+| `WALLPAPER_ARTWORK` | Where the wallpaper's pattern comes from: `bundled` (the default) or `downloaded`. |
+| `GLASS_LITE` | `true` paints glass flat, as under a low-power mode. |
+| `FRAME_TEXTURES` | `true` lets playing assets take platform textures (Android, iOS, macOS). |
+| `LOTTIE_WORKERS` | The Lottie render isolates to start, 1 to 4; the device's default without it. |
+| `EMOJI_ART_VERSION` | A fixed text in place of the system's emoji art version, to simulate an OS emoji update. |
+| `DISK_CACHE` | `false` keeps every disk cache in memory, so each launch starts cold; on by default. |
+| `LAB` | Whether the build carries the lab: its debug tools, and what the switches below turn on. On by default in a debug build and where one of them is set; `false` leaves its code out. |
+| `SCROLL_LAB` | `true` mounts the scroll lab: its switches, the frame log and the pointer tape. |
+| `PANEL_TRACE` | `true` logs the panel's signals, frame by frame. |
+| `FRAME_COUNTER_GIFS` | `true` lists the frame counter clips first on the GIF page. |
+
 ## Lottie stickers on the web
 
 The Lottie stickers play on the web through a WebAssembly build of the native
@@ -108,7 +140,7 @@ flutter run --dart-define=GIPHY_API_KEY=<your key>
 flutter run --dart-define-from-file=<that file>   # {"GIPHY_API_KEY": "..."}
 ```
 
-The key is read once, from `String.fromEnvironment`, and handed to the Giphy
+The key is read once, with the other launch flags, and handed to the Giphy
 client; it is never logged and never part of an error message. Never commit
 it. Clips play from Giphy's MP4 renditions through the video decoder, so
 they need the native video library (see below); without it they keep their
@@ -305,6 +337,25 @@ interruption, and the in-process transport's latency and failure switches. A
 row in the tail opens the journal filtered to its message. Each action writes
 a `debugAction` event before it acts, so the record survives a kill.
 
+## The backend
+
+The app runs on one of two servers, picked by `CHAT_SOURCE`: the in-process
+one (the default) or Supabase (`CHAT_SOURCE=backend`). The step "Connect the
+backend" reads the choice and builds an `AccountBackend`
+(`lib/src/backend/backend.dart`): the session, the update log, presence, the
+chats' history, the senders, the account's commands (chat state, filters,
+contacts, drafts), the notification settings, push, uploads and the server's
+link. Nothing else in the app knows which server it is on.
+
+What the Supabase backend does not do yet:
+
+| | In process | Supabase |
+| --- | --- | --- |
+| media in a message | sent and stored | the text alone is stored; the upload stays in the process |
+| a chat's draft in the list | written by the composer | read from other devices; the composer keeps its own on the device |
+| reactions in the list | shown | none |
+| push | none | the device RPCs exist; no build has a push service |
+
 ## Account sync on the demo chats
 
 The demo chats follow account sync (`SyncEngine`, ADR 053) with no hosted
@@ -341,7 +392,7 @@ default) the list shows the demo entries as they are.
 
 ## Account sync on the backend
 
-With `CHAT_SOURCE=backend` the engine follows the backend's update log
+Over Supabase the engine follows the backend's update log
 instead (`BackendSyncSource`, under `lib/src/backend/supabase/`):
 the account sync Edge Functions (`get_state`, `get_difference`,
 `load_dialogs`, `get_peer_dialogs`) and the Realtime inserts of

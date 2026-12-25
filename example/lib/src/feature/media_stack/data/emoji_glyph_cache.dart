@@ -11,19 +11,13 @@ import 'package:glyph_atlas/glyph_atlas.dart';
 ///
 /// Which art the pages were baked from is the glyph probe's fingerprint of a
 /// few sentinel glyphs (see `wireEmojiGlyphProbe`), which changes when the
-/// system's emoji art does. `--dart-define=EMOJI_ART_VERSION=<text>` replaces
-/// it with that fixed text: changing the define between two runs is how an OS
-/// emoji update is simulated on a device (see
-/// docs/panel-catalog/qa-glyph-cache.md). Without the define `artVersion` is
-/// null and the probe's own version is used.
+/// system's emoji art does, so `artVersion` is null here. A fixed text in its
+/// place is the configuration's (`AppConfig.emojiArtVersion`).
+/// docs/panel-catalog/qa-glyph-cache.md simulates an OS emoji update with it.
 ({GlyphCacheStore cache, GlyphArtVersionSource? artVersion})
 createExampleEmojiGlyphCache() => (
   cache: GlyphCacheStore.forPlatform(
     environment_specific.$glyphCacheDirectoryPath(),
   ),
-  artVersion: _fixedArtVersion.isEmpty
-      ? null
-      : const FixedGlyphArtVersion(_fixedArtVersion),
+  artVersion: null,
 );
-
-const String _fixedArtVersion = String.fromEnvironment('EMOJI_ART_VERSION');

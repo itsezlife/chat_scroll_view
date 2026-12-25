@@ -1,6 +1,7 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_tokens.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_header_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_meta_pill.dart';
@@ -8,15 +9,13 @@ import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_messag
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_service_colors.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_surface_parts.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/gif_badge.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
 import 'package:content_model/content_model.dart' show EmojiOnly;
 import 'package:flutter/material.dart';
 
-/// What desktop recolours the glyphs of a selected emoji-only message with
-/// (the palette value is not given, so this is the selection colour of the
-/// demo's bubbles).
-const Color _kSelectedOverlay = Color(0xFF2B5278);
-
-/// How strongly the overlay tints at full selection.
+/// How strongly a desktop tints a selected emoji-only message at full
+/// selection, with the selected fill of a bubble
+/// ([MessageBubbleTokens.selectedFill]): the message has none of its own.
 const double _kSelectedOverlayAlpha = 0.45;
 
 /// An emoji-only message: the viewport's [ChatEmojiBody] without a bubble,
@@ -109,7 +108,7 @@ class DemoEmojiMessage extends StatefulWidget {
 
   /// The average colour of the chat's wallpaper, which the service colour of
   /// the pill and the headers derives from; null takes
-  /// [EmojiServiceColors.defaultWallpaper]. The demo has no wallpaper.
+  /// [EmojiServiceTokens.wallpaper]. The demo has no wallpaper.
   final Color? wallpaper;
 
   @override
@@ -128,7 +127,12 @@ class _DemoEmojiMessageState extends State<DemoEmojiMessage> {
   Widget build(BuildContext context) {
     final policy = widget.policy ?? ChatEmojiPolicy.forPlatform();
     final chrome = EmojiChrome.of(policy);
-    final colors = EmojiServiceColors.of(policy, wallpaper: widget.wallpaper);
+    final tokens = MessageTokensScope.of(context);
+    final colors = EmojiServiceColors.of(
+      policy,
+      tokens: tokens.emoji,
+      wallpaper: widget.wallpaper,
+    );
     final sticker = widget.host.stickerOf(widget.emojiOnly);
     final media = widget.host.mediaOf(widget.emojiOnly);
     final mediaSizes = widget.host.mediaSizes;
@@ -277,7 +281,7 @@ class _DemoEmojiMessageState extends State<DemoEmojiMessage> {
         var pillColors = colors;
         if (chrome.selection == EmojiSelectionStyle.glyphRecolour &&
             selected > 0) {
-          final tint = _kSelectedOverlay.withValues(
+          final tint = tokens.incoming.selectedFill.withValues(
             alpha: _kSelectedOverlayAlpha * selected,
           );
           emojiBody = ColorFiltered(

@@ -1,4 +1,6 @@
 import 'package:chat_outbox/testing.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialize_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
@@ -23,6 +25,12 @@ import 'package:mpx_library/mpx_library.dart' show MediaLibrary, MediaSaver;
 import 'package:mpx_library/testing.dart';
 import 'package:mpx_transfer/mpx_transfer.dart' show TransferEnvelope;
 
+/// The configuration of a test that names none: the bundled comments, each
+/// chat of the list with its own history.
+const AppConfig testConfig = AppConfig(
+  bundledMessages: BundledMessages.comments,
+);
+
 /// The environment of a test: nothing on disk, no process policy touched,
 /// and every platform part a stand-in.
 ///
@@ -30,8 +38,10 @@ import 'package:mpx_transfer/mpx_transfer.dart' show TransferEnvelope;
 /// [loader] replaces the bundle read (to observe it). The clipboard is a
 /// `FakeRichClipboard` unless [clipboard] is given, which a test reads back.
 ///
-/// Neither Giphy nor a local sticker corpus is on unless [giphyApiKey] (with a
-/// fake [giphyHttpClient]) or [corpus] says so: a test never sends a request,
+/// [config] is the build's configuration: one without defines unless given.
+///
+/// Neither Giphy nor a local sticker corpus is on unless [config]'s Giphy key
+/// (with a fake [giphyHttpClient]) or [corpus] says so: a test never sends a request,
 /// and never lists files a maintainer keeps on their machine.
 ///
 /// Lottie and video playback are off unless [startLottie] or [startVideo]
@@ -46,6 +56,12 @@ import 'package:mpx_transfer/mpx_transfer.dart' show TransferEnvelope;
 /// server's deliveries directly, and no sync engine runs behind a test that
 /// does not exercise it.
 ///
+/// The chats open with their own bundled comments ([testConfig]); a [config]
+/// of a test's own names its messages itself.
+///
+/// Over the Supabase backend the project is [supabase] (an in-memory server's,
+/// `FakeBackendServer.project`): a test opens no client of its own.
+///
 /// The outbox makes its jobs through [outboxTransfers] (a new fake unless
 /// given), so a test scripts the jobs' states and no engine journals on
 /// disk. The media saver is a `FakeMediaSaver` unless [startSaver] makes
@@ -54,14 +70,14 @@ import 'package:mpx_transfer/mpx_transfer.dart' show TransferEnvelope;
 ///
 /// [cacheDirectory] gives the disk tiers folders (none: everything in
 /// memory), [databaseDirectory] the app database's (none: in memory),
-/// [diskCache] is their switch and [glyphCache] keeps the baked pages.
+/// [config]'s disk switch is theirs and [glyphCache] keeps the baked pages.
 InitializationEnvironment testEnvironment({
+  AppConfig config = testConfig,
   KeyValueStore? storage,
   EmojiAssetLoader? loader,
   RichClipboard? clipboard,
   LottiePlaybackStarter startLottie = _noLottie,
   VideoPlaybackStarter startVideo = _noVideo,
-  String giphyApiKey = '',
   http.Client? giphyHttpClient,
   CorpusStickerPack corpus = CorpusStickerPack.none,
   IDeviceSignals? deviceSignals,
@@ -70,13 +86,17 @@ InitializationEnvironment testEnvironment({
   MediaLibrary? Function()? mediaLibrary,
   Future<String?> Function(String name)? cacheDirectory,
   Future<String?> Function()? databaseDirectory,
-  bool diskCache = true,
   GlyphCacheStore? glyphCache,
   bool accountSync = false,
   bool presence = false,
   PlatformNotificationsStarter notifications = _fakeNotifications,
   Future<void> Function()? firstFrame,
+  SupabaseProject? supabase,
 }) => InitializationEnvironment(
+  config: config,
+  openSupabase: ({required url, required publishableKey}) async =>
+      supabase ??
+      (throw StateError('This test gave no Supabase project to open')),
   accountSync: accountSync,
   presence: presence,
   // No plugin channel: a fake sink records what the model draws.
@@ -87,7 +107,6 @@ InitializationEnvironment testEnvironment({
   ownsProcess: false,
   cacheDirectory: cacheDirectory,
   databaseDirectory: databaseDirectory,
-  diskCache: diskCache,
   glyphCache: () => (cache: glyphCache, artVersion: null),
   startSaver: startSaver,
   // No test reaches the platform's open channel.
@@ -95,7 +114,6 @@ InitializationEnvironment testEnvironment({
   mediaLibrary: mediaLibrary,
   startLottie: startLottie,
   startVideo: startVideo,
-  giphyApiKey: giphyApiKey,
   giphyHttpClient: giphyHttpClient,
   corpus: corpus,
   keyValueStore: storage ?? FakeKeyValueStore(),
@@ -115,27 +133,31 @@ InitializationEnvironment testEnvironment({
 /// The app's dependencies over [testEnvironment], for host-integration
 /// tests; see there for what each part is.
 Future<Dependencies> createTestDependencies({
+  AppConfig config = testConfig,
   FakeKeyValueStore? storage,
   EmojiAssetLoader? loader,
   LottiePlaybackStarter startLottie = _noLottie,
   VideoPlaybackStarter startVideo = _noVideo,
-  String giphyApiKey = '',
   http.Client? giphyHttpClient,
   CorpusStickerPack corpus = CorpusStickerPack.none,
   FakeOutboxTransfers? outboxTransfers,
   MediaSaverStarter startSaver = _fakeSaver,
   MediaLibrary? Function()? mediaLibrary,
   bool accountSync = false,
+  bool presence = false,
   PlatformNotificationsStarter notifications = _fakeNotifications,
+  SupabaseProject? supabase,
 }) => $initializeDependencies(
   environment: testEnvironment(
+    config: config,
     accountSync: accountSync,
+    presence: presence,
+    supabase: supabase,
     notifications: notifications,
     storage: storage,
     loader: loader,
     startLottie: startLottie,
     startVideo: startVideo,
-    giphyApiKey: giphyApiKey,
     giphyHttpClient: giphyHttpClient,
     corpus: corpus,
     outboxTransfers: outboxTransfers,

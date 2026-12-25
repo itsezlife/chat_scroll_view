@@ -111,7 +111,7 @@ final class InputRig {
     Size size = const Size(400, 800),
     FakeSoftKeyboard? keyboard,
     bool Function()? failSends,
-    int? messageLengthLimit = DemoConfig.messageLengthMax,
+    int? messageLengthLimit = AppConfig.defaultMessageLengthMax,
     Widget? chat,
     LinkPreviewResolver? linkPreviewResolver,
     LinkPreviewDismissalPolicy? linkPreviewDismissal,

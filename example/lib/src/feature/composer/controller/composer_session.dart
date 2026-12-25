@@ -30,11 +30,11 @@ import 'package:chat_scroll_view_example/src/feature/composer/data/address_link_
 import 'package:chat_scroll_view_example/src/feature/composer/data/chat_directory.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/chat_draft_store.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/chat_outgoing_message.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/composer_panel_tokens.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/emoji_panel_page.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/link_url_dialog.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/media_panel_pages.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/controller/lab_media_trace.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_editability.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
@@ -183,7 +183,7 @@ final class ChatInputSet {
     Future<void> Function(PackId id)? onPackRequested,
     ValueChanged<LibraryPackEdit>? onPackEditRequested,
     ValueChanged<AppliedEdit>? onLibraryEdited,
-    int? messageLengthLimit = DemoConfig.messageLengthMax,
+    int? messageLengthLimit,
     listen.ValueListenable<ChatCapabilities>? capabilities,
     CapabilityFeedback capabilityFeedback = CapabilityFeedback.none,
     CapabilityFeedback? panelFeedback,
@@ -245,13 +245,16 @@ final class ChatInputSet {
       );
       final popup = owned(
         AnchoredPopupStrategy(
-          style: _popupStyle,
+          style: ComposerPanelTokens.popup,
           composerFocus: composer.focusNode,
         ),
         (strategy) => strategy.dispose(),
       );
       final docked = owned(
-        DockedStrategy(style: _dockedStyle, composerFocus: composer.focusNode),
+        DockedStrategy(
+          style: ComposerPanelTokens.dock,
+          composerFocus: composer.focusNode,
+        ),
         (strategy) => strategy.dispose(),
       );
       final frames = owned(
@@ -322,11 +325,10 @@ final class ChatInputSet {
         ),
         (presentation) => presentation.dispose(),
       );
-      // The lab marks the panel's show and hide and reads the texture pool
-      // around them.
-      if (DemoConfig.scrollLab) {
-        owned(LabMediaTrace.watchPanel(presentation.state), (stop) => stop());
-      }
+      owned(
+        dependencies.mediaTrace.followPanel(presentation.state),
+        (stop) => stop(),
+      );
       final playbackHold = owned(
         PanelPlaybackHold(
           presentation: presentation.state,
@@ -514,31 +516,13 @@ final class ChatInputSet {
     );
   }
 
-  // The desktop popup: 345 wide, nine columns of 37, a solid panel with
-  // corners of 8 over a shadow of 5 blur, 1 down, black at 0.25.
-  static const AnchoredPopupStyle _popupStyle = AnchoredPopupStyle(
-    width: 345,
-    cornerRadius: 8,
-    // The room between the popup and the composer corner it floats over.
-    edgeGap: 10,
-    surface: AnchoredPopupSurface.solid,
-    shadows: <BoxShadow>[
-      BoxShadow(color: Color(0x40000000), blurRadius: 5, offset: Offset(0, 1)),
-    ],
-  );
-
-  // No width of its own: a dock nobody has dragged is the policy's narrowest.
-  static const DockedStyle _dockedStyle = DockedStyle(
-    separator: Color(0x24FFFFFF),
-  );
-
   /// The app's dependencies this set is wired to.
   final Dependencies dependencies;
 
   /// The most code points of plain text a message may have now, or null for
   /// no limit: the one the set was made with, else the [capabilities]'
   /// `limits.messageLength`, read live. Unit and rules: see
-  /// [DemoConfig.messageLengthMax].
+  /// [AppConfig.messageLengthMax].
   int? get messageLengthLimit =>
       _messageLengthLimit ?? capabilities?.value.limits.messageLength;
   final int? _messageLengthLimit;
@@ -827,7 +811,7 @@ final class ChatInputSet {
     });
   }
 
-  /// Keeps the composer's unsent text in [store] under [chatKey], and puts the
+  /// Keeps the composer's unsent text in [store] under [chatId], and puts the
   /// draft stored there back in the composer.
   ///
   /// The draft is restored only if the composer is still empty and not
@@ -836,12 +820,12 @@ final class ChatInputSet {
   /// mode for the same message. From here on every change is saved after a
   /// pause (see [ChatDraftSync]), a send clears the record, and [dispose]
   /// saves what is pending. Call it once, when the chat is known.
-  Future<void> bindDrafts(ChatDraftStore store, String chatKey) async {
+  Future<void> bindDrafts(ChatDraftStore store, String chatId) async {
     if (_disposed || _bindingDrafts) return;
     _bindingDrafts = true;
     ChatDraft? stored;
     try {
-      stored = await store.read(chatKey);
+      stored = await store.read(chatId);
     } on Object catch (error, stackTrace) {
       // No draft is better than no composer: carry on empty.
       dev.log(
@@ -857,7 +841,7 @@ final class ChatInputSet {
     }
     _draftSync = ChatDraftSync(
       store: store,
-      chatKey: chatKey,
+      chatId: chatId,
       composer: composer,
       editing: _editing,
       editingId: () => _editing.value?.id,

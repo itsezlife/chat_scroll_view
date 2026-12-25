@@ -139,7 +139,7 @@ class _NotificationSettingsSectionsState
   });
 
   Future<void> _openKind(ChatKind kind) => _guarded(
-    () => ExampleSheet.show<void>(
+    () => AppSheet.show<void>(
       context,
       builder: (context) => _KindSheet(store: _store, kind: kind),
     ),

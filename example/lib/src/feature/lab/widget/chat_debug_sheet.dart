@@ -1,125 +1,9 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/debug_tools.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
-import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/widgets.dart';
-
-/// The ids of the chat's debug tools, for their rows' keys.
-abstract final class ChatDebugToolId {
-  /// The fake server's scripts.
-  static const String fakeServer = 'fake-server';
-
-  /// The outbox's debug panel.
-  static const String outbox = 'outbox';
-
-  /// The chat rights switcher.
-  static const String chatRights = 'chat-rights';
-
-  /// The saves' debug panel.
-  static const String saves = 'saves';
-
-  /// The demo presence's drives.
-  static const String presence = 'presence';
-
-  /// A peer's reaction to the user's message (the demo's unread reactions).
-  static const String reaction = 'reaction';
-
-  /// The demo notifications' drives.
-  static const String notifications = 'notifications';
-}
-
-/// One tool of a chat's debug sheet: what it is called, what it is for in
-/// a line, and how it opens over the chat.
-@immutable
-final class ChatDebugTool {
-  /// A tool named [title], described by [description], that [open] opens.
-  const ChatDebugTool({
-    required this.id,
-    required this.icon,
-    required this.title,
-    required this.description,
-    required this.open,
-  });
-
-  /// The fake server's scripts, opened by [open].
-  const ChatDebugTool.fakeServer({required this.open})
-    : id = ChatDebugToolId.fakeServer,
-      icon = Icons.dns_outlined,
-      title = 'Fake server',
-      description =
-          "Script the server's next answer in this chat: a peer's "
-          'message, a conflict, a reject or denial, a failed edit or '
-          'delete.';
-
-  /// The outbox's debug panel, opened by [open].
-  const ChatDebugTool.outbox({required this.open})
-    : id = ChatDebugToolId.outbox,
-      icon = Icons.outbox_outlined,
-      title = 'Outbox',
-      description =
-          "The chat's outgoing messages, their jobs and logs; fail or "
-          'slow the upload transport.';
-
-  /// The demo presence's drives, opened by [open].
-  const ChatDebugTool.presence({required this.open})
-    : id = ChatDebugToolId.presence,
-      icon = Icons.person_pin_circle_outlined,
-      title = 'Presence',
-      description =
-          'Peers type, upload, choose stickers, come online and leave; '
-          "the user's own heartbeat and actions as the server heard them.";
-
-  /// A peer's reaction to the user's message, opened by [open].
-  const ChatDebugTool.reaction({required this.open})
-    : id = ChatDebugToolId.reaction,
-      icon = Icons.favorite_border,
-      title = 'React to my last message',
-      description =
-          "A peer reacts to your message: the chat's row in the list "
-          'shows the reaction heart until the chat is opened again.';
-
-  /// The chat rights switcher, opened by [open].
-  const ChatDebugTool.chatRights({required this.open})
-    : id = ChatDebugToolId.chatRights,
-      icon = Icons.admin_panel_settings_outlined,
-      title = 'Chat rights',
-      description =
-          'Switch what you may do here: member, read only, banned, '
-          'slow mode.';
-
-  /// The demo notifications' drives, opened by [open].
-  const ChatDebugTool.notifications({required this.open})
-    : id = ChatDebugToolId.notifications,
-      icon = Icons.notifications_none_outlined,
-      title = 'Notifications',
-      description =
-          'A peer writes in 5 s, a read or delete on another device, a '
-          'mute elsewhere, a mention in a muted chat, a simulated push; '
-          'the notices on show.';
-
-  /// The saves' debug panel, opened by [open].
-  const ChatDebugTool.saves({required this.open})
-    : id = ChatDebugToolId.saves,
-      icon = Icons.save_alt_outlined,
-      title = 'Saves',
-      description = 'Saves to the device: their jobs, permission and failures.';
-
-  /// The tool's name for a test ([ChatDebugSheet.toolKey]).
-  final String id;
-
-  /// The row's glyph.
-  final IconData icon;
-
-  /// The tool's name.
-  final String title;
-
-  /// What the tool does, in a line or two.
-  final String description;
-
-  /// Opens the tool over the chat; called after the sheet has gone, with
-  /// the chat's context.
-  final Future<void> Function() open;
-}
 
 /// The chat's debug tools in one sheet, each one tap away: a row per tool
 /// with its name and what it is for. A row closes the sheet and opens its
@@ -136,25 +20,28 @@ class ChatDebugSheet extends StatelessWidget {
   static const String title = 'Debug tools';
 
   /// The tools, in order.
-  final List<ChatDebugTool> tools;
+  final List<DebugTool> tools;
 
   /// Opens the sheet of [tools] over [context]'s chat; the chosen tool opens
   /// once the sheet has gone. Completes when the tool has been opened, or
   /// when the sheet was dismissed.
   static Future<void> show(
     BuildContext context, {
-    required List<ChatDebugTool> tools,
+    required List<DebugTool> tools,
   }) async {
-    final chosen = await ChromeSheetRoute.show<ChatDebugTool>(
+    final chosen = await AppNavigator.open(
       context,
-      opening: const ChromeSheetOpening.slide(
-        open: Duration(milliseconds: 300),
-        close: Duration(milliseconds: 220),
+      () => ChromeSheetRoute.show<DebugTool>(
+        context,
+        opening: const ChromeSheetOpening.slide(
+          open: Duration(milliseconds: 300),
+          close: Duration(milliseconds: 220),
+        ),
+        barrierColor: const Color(0x66000000),
+        builder: (context) => ChatDebugSheet(tools: tools),
       ),
-      barrierColor: const Color(0x66000000),
-      builder: (context) => ChatDebugSheet(tools: tools),
     );
-    if (chosen != null) unawaited(chosen.open());
+    if (chosen != null && context.mounted) unawaited(chosen.open(context));
   }
 
   @override
@@ -198,7 +85,7 @@ class ChatDebugSheet extends StatelessWidget {
 class _ToolRow extends StatelessWidget {
   const _ToolRow({required this.tool, required this.onTap, super.key});
 
-  final ChatDebugTool tool;
+  final DebugTool tool;
   final VoidCallback onTap;
 
   @override

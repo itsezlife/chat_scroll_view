@@ -53,17 +53,19 @@ final class ChatCapabilitiesHost {
     panelFeedback = CapabilityFeedback(denialText: text);
   }
 
-  /// The host of a demo chat with [rights], resolved now.
+  /// The host of a demo chat with [rights], resolved now under the
+  /// backend's limit of [messageLength].
   factory ChatCapabilitiesHost.forRights(
     DemoChatRights rights, {
     required String chatId,
+    required int messageLength,
     required BulletinSurfaces bulletins,
     required ChatDenialStrings Function() strings,
     bool? hintBulletins,
     DateTime Function() now = DateTime.now,
   }) => ChatCapabilitiesHost(
     chatId: chatId,
-    initial: rights.resolve(now()),
+    initial: rights.resolve(now(), messageLength: messageLength),
     bulletins: bulletins,
     strings: strings,
     hintBulletins: hintBulletins,

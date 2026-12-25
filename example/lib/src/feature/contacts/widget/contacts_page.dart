@@ -2,10 +2,11 @@ import 'dart:async';
 
 import 'package:bulletins/bulletins.dart' show BulletinScope;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatListDataSource;
+import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
-import 'package:chat_scroll_view_example/src/common/router/chat_page_route.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
-import 'package:chat_scroll_view_example/src/feature/contacts/data/contact_writer.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page_frame.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_rows.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatIdentityScope;
@@ -17,12 +18,12 @@ import 'package:flutter/widgets.dart';
 /// The user's contacts, minimal: the people of the direct chats who are
 /// contacts, each with a remove (after a question), and "Add contact", a
 /// menu of the other direct chats' people. The change goes to the server
-/// ([ContactWriter]) and shows when the account's log brings each chat's
+/// ([AccountCommands]) and shows when the account's log brings each chat's
 /// summary back; one change per person at a time, and a refusal is a notice
 /// on this page. The saved chat is the user's own, not listed.
 class ContactsPage extends StatefulWidget {
-  /// The contacts among [data]'s direct chats, changed through [writer].
-  const ContactsPage({required this.data, required this.writer, super.key});
+  /// The contacts among [data]'s direct chats, changed through [commands].
+  const ContactsPage({required this.data, required this.commands, super.key});
 
   /// Key of the "Add contact" row.
   static const ValueKey<String> addKey = ValueKey<String>('contacts-add');
@@ -35,15 +36,15 @@ class ContactsPage extends StatefulWidget {
   final ChatListDataSource data;
 
   /// Where a change goes.
-  final ContactWriter writer;
+  final AccountCommands commands;
 
   /// The page as a route that slides in.
   static Route<void> route({
     required ChatListDataSource data,
-    required ContactWriter writer,
-  }) => ChatPageRoute<void>(
+    required AccountCommands commands,
+  }) => AppPageRoute<void>(
     settings: const RouteSettings(name: 'contacts'),
-    builder: (context) => ContactsPage(data: data, writer: writer),
+    builder: (context) => ContactsPage(data: data, commands: commands),
   );
 
   @override
@@ -53,7 +54,6 @@ class ContactsPage extends StatefulWidget {
 class _ContactsPageState extends State<ContactsPage> {
   // The people whose change is on its way: their rows take no other.
   final Set<CachedChatId> _pending = {};
-  bool _asking = false;
 
   @override
   void initState() {
@@ -87,11 +87,11 @@ class _ContactsPageState extends State<ContactsPage> {
     final bulletins = BulletinScope.of(context);
     final l10n = context.l10n;
     setState(() {});
-    final done = await widget.writer.setContact(chat, contact: contact);
+    final outcome = await widget.commands.contact(chat, contact: contact);
     if (!mounted) return;
     setState(() => _pending.remove(chat.chat));
     bulletins.show(
-      ChatBulletins.notice(switch ((done, contact)) {
+      ChatBulletins.notice(switch ((outcome.isDone, contact)) {
         (false, _) => l10n.contactsUnreachable,
         (true, true) => l10n.contactsAdded(chat.title),
         (true, false) => l10n.contactsRemoved(chat.title),
@@ -100,16 +100,17 @@ class _ContactsPageState extends State<ContactsPage> {
   }
 
   Future<void> _remove(BuildContext context, ChatSummary chat) async {
-    if (_asking || _pending.contains(chat.chat)) return;
-    _asking = true;
-    final confirmed = await ChromeAlert.show(
+    if (_pending.contains(chat.chat)) return;
+    final confirmed = await AppNavigator.open(
       context,
-      title: context.l10n.contactsRemoveTitle,
-      message: context.l10n.contactsRemoveQuestion(chat.title),
-      confirm: context.l10n.actionRemove,
-      cancel: ChromeStringsScope.chatListOf(context).actions.cancel,
+      () => ChromeAlert.show(
+        context,
+        title: context.l10n.contactsRemoveTitle,
+        message: context.l10n.contactsRemoveQuestion(chat.title),
+        confirm: context.l10n.actionRemove,
+        cancel: ChromeStringsScope.chatListOf(context).actions.cancel,
+      ),
     );
-    _asking = false;
     if ((confirmed ?? false) && context.mounted) {
       await _set(context, chat, contact: false);
     }

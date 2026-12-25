@@ -10,6 +10,7 @@ library;
 
 import 'dart:io';
 
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
@@ -202,7 +203,7 @@ void main() {
           tester,
           'gif',
           create: () => createTestDependencies(
-            giphyApiKey: 'test-key',
+            config: const AppConfig(giphyApiKey: 'test-key'),
             giphyHttpClient: client ?? giphy(),
           ),
         );

@@ -1608,7 +1608,7 @@ void main() {
           await _pumpOpenSettled(tester);
           return ChatReadingPositionKeeper(
             store: ChatCenterBandStore(storage),
-            chatKey: 'comments',
+            chatId: 'comments',
             saved: await ChatCenterBandStore(storage).read('comments'),
             centerBand: controller.centerBand,
             isAtTail: controller.isAtTail,

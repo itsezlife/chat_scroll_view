@@ -10,6 +10,7 @@ library;
 
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_outbox/testing.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/away_posts.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
@@ -60,8 +61,6 @@ void main() {
       log: log,
       store: FakeSyncStore(),
       outbox: demo.outbox,
-      awayDelay: Duration.zero,
-      awayPace: Duration.zero,
     );
     demo.followSync(sync.engine, sync.receipts);
     sync.start();
@@ -153,8 +152,10 @@ void main() {
     await openChat();
     final binding = TestWidgetsFlutterBinding.instance;
 
-    sync.sendWhileAway(3);
-    expect(sync.awayArmed, isTrue);
+    final away = AwayPosts(log, delay: Duration.zero, pace: Duration.zero)
+      ..arm(3);
+    addTearDown(away.dispose);
+    expect(away.armed, isTrue);
     binding
       ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
       ..handleAppLifecycleStateChanged(AppLifecycleState.hidden);

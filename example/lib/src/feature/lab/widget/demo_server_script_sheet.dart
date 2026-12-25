@@ -42,12 +42,12 @@ class DemoServerScriptSheet extends StatelessWidget {
     Duration(minutes: 5),
   ];
 
-  /// Shows the sheet over [context]'s navigator ([ExampleSheet]).
+  /// Shows the sheet over [context]'s navigator ([AppSheet]).
   static Future<void> show(
     BuildContext context, {
     required DemoChatServer server,
     required String chatId,
-  }) => ExampleSheet.show<void>(
+  }) => AppSheet.show<void>(
     context,
     builder: (_) => DemoServerScriptSheet(server: server, chatId: chatId),
   );
