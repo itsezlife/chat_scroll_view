@@ -16,7 +16,6 @@ import 'package:chat_scroll_view_example/src/feature/message/model/message_deliv
 import 'package:chat_scroll_view_example/src/feature/message_menu/data/message_menu_lookup.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_icons.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_label.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_emoji_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_media.dart';

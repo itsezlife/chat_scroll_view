@@ -10,7 +10,7 @@
 library;
 
 import 'package:chat_capabilities/chat_capabilities.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_policy.dart';
+import 'package:chat_scroll_view/src/chat_scroll/message_menu_policy.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 

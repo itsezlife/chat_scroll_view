@@ -1,7 +1,6 @@
-import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
+import 'package:chat_scroll_view/chat_scroll_view.dart'
+    show IChatMessage, MessageMenuDelivery;
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_policy.dart'
-    show MessageMenuDelivery;
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/giphy_content.dart';

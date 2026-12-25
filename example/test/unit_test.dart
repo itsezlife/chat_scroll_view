@@ -448,8 +448,6 @@ import 'feature/message_menu/controller/message_menu_session_test.dart'
     as message_menu_session_test;
 import 'feature/message_menu/controller/sending_item_menu_test.dart'
     as sending_item_menu_test;
-import 'feature/message_menu/model/message_menu_policy_test.dart'
-    as message_menu_policy_test;
 import 'feature/message_menu/widget/emoji_message_menu_golden_test.dart'
     as emoji_message_menu_golden_test;
 import 'feature/message_menu/widget/emoji_message_menu_test.dart'
@@ -1093,10 +1091,6 @@ void main() {
   group(
     'feature/media_save/controller/viewer_save_test.dart',
     viewer_save_test.main,
-  );
-  group(
-    'feature/message_menu/model/message_menu_policy_test.dart',
-    message_menu_policy_test.main,
   );
   group(
     'feature/lab/controller/outbox_debug_actions_test.dart',
