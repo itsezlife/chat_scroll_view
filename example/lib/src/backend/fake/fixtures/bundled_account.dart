@@ -4,6 +4,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_histo
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_mentions.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_people.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_reactions.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/chat_member_counts.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/discussion_authors.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/seed_rights.dart';
@@ -52,6 +53,7 @@ abstract final class BundledAccount {
     files: const [...BundledDocuments.all, ...BundledPhotos.all],
     handles: BundledMentions.users,
     hashtags: BundledMentions.tags,
+    reactions: BundledReactions.all,
     legacySenders: DiscussionAuthors.namesOf(me.id),
   );
 

@@ -14,6 +14,7 @@ import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/backend/notify_settings_server.dart';
 import 'package:chat_scroll_view_example/src/backend/push_devices.dart';
+import 'package:chat_scroll_view_example/src/common/model/available_reactions.dart';
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_document.dart';
@@ -59,8 +60,8 @@ abstract interface class AccountBackend {
   /// The user's changes to the account.
   AccountCommands get commands;
 
-  /// Who reacted to the account's messages, and what the user may do with
-  /// reactions.
+  /// Which reactions there are, who reacted to the account's messages, and
+  /// what the user may do with reactions.
   AccountReactions get reactions;
 
   /// The account's notification settings per kind of chat.
@@ -290,6 +291,11 @@ abstract interface class OpenChatRemote {
 /// A call throws [ReactionsUnreachable] when the server cannot be reached;
 /// anything else thrown is the server's refusal.
 abstract interface class AccountReactions {
+  /// The emoji a message may be answered with, in the server's order, the same
+  /// for every chat; [AvailableReactions.none] for a server that names none.
+  /// What a chat allows of them is its rules' to say.
+  Future<AvailableReactions> available();
+
   /// Who reacted to a message.
   ReactorsSource get reactors;
 
