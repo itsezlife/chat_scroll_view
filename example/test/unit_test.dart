@@ -430,8 +430,8 @@ import 'feature/notifications/data/notification_settings_store_test.dart'
 import 'feature/notifications/data/notify_settings_codec_test.dart'
     as notify_settings_codec_test;
 import 'feature/notifications/data/push_notices_test.dart' as push_notices_test;
-import 'feature/notifications/platform/local_notifications_test.dart'
-    as local_notifications_test;
+import 'feature/notifications/platform/notice_answers_vm_test.dart'
+    as notice_answers_vm_test;
 import 'feature/notifications/platform/platform_notifications_vm_test.dart'
     as platform_notifications_vm_test;
 import 'feature/notifications/widget/notification_prompt_gate_test.dart'
@@ -598,8 +598,8 @@ void main() {
     app_notification_sink_test.main,
   );
   group(
-    'feature/notifications/platform/local_notifications_test.dart',
-    local_notifications_test.main,
+    'feature/notifications/platform/notice_answers_vm_test.dart',
+    notice_answers_vm_test.main,
   );
   group(
     'feature/notifications/platform/platform_notifications_vm_test.dart',
