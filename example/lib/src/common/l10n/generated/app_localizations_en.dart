@@ -2545,4 +2545,407 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appStartFailed => 'The app could not start';
+
+  @override
+  String get actionSave => 'Save';
+
+  @override
+  String get actionClose => 'Close';
+
+  @override
+  String get actionRename => 'Rename';
+
+  @override
+  String get actionRemove => 'Remove';
+
+  @override
+  String get actionReset => 'Reset';
+
+  @override
+  String get pageFolders => 'Folders';
+
+  @override
+  String get pageFolderName => 'Folder name';
+
+  @override
+  String get pageContacts => 'Contacts';
+
+  @override
+  String get pageLogs => 'Logs';
+
+  @override
+  String get pageNotes => 'Notes';
+
+  @override
+  String folderPreset(String preset) {
+    String _temp0 = intl.Intl.selectLogic(preset, {
+      'personal': 'Personal',
+      'groups': 'Groups',
+      'channels': 'Channels',
+      'unread': 'Unread',
+      'other': '$preset',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String folderKind(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'contacts': 'contacts',
+      'nonContacts': 'non-contacts',
+      'groups': 'groups',
+      'channels': 'channels',
+      'bots': 'bots',
+      'other': '$kind',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get folderAllChats => 'All chats';
+
+  @override
+  String get folderUnreadOnly => 'unread only';
+
+  @override
+  String folderChatsAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count added',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get foldersSection => 'My folders';
+
+  @override
+  String get foldersHint =>
+      'Hold a folder by its handle to move it. The order is the tabs\' order over the chat list.';
+
+  @override
+  String get folderCreate => 'Create folder';
+
+  @override
+  String get folderFromPreset => 'From a preset';
+
+  @override
+  String get foldersPeopleSection => 'People';
+
+  @override
+  String get foldersPeopleHint =>
+      'Who is a contact decides which direct chats the folders of contacts and non-contacts show.';
+
+  @override
+  String get folderNameSection => 'Name';
+
+  @override
+  String folderNameLimit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Up to $count characters.',
+      one: 'Up to 1 character.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatListOwnPreview(String text) {
+    return 'You: $text';
+  }
+
+  @override
+  String get contactsUnreachable => 'Couldn\'t reach the server. Try again.';
+
+  @override
+  String contactsAdded(String name) {
+    return '$name added to contacts';
+  }
+
+  @override
+  String contactsRemoved(String name) {
+    return '$name removed from contacts';
+  }
+
+  @override
+  String get contactsRemoveTitle => 'Remove contact';
+
+  @override
+  String contactsRemoveQuestion(String name) {
+    return 'Remove $name from your contacts?';
+  }
+
+  @override
+  String contactsRemoveLabel(String name) {
+    return 'Remove $name';
+  }
+
+  @override
+  String get contactsSection => 'My contacts';
+
+  @override
+  String get contactsEmpty =>
+      'No contacts yet: add the person of a direct chat.';
+
+  @override
+  String get contactsBot => 'bot';
+
+  @override
+  String get contactsAdd => 'Add contact';
+
+  @override
+  String get contactsAllAdded => 'Everyone you chat with is a contact';
+
+  @override
+  String get logsResume => 'Resume';
+
+  @override
+  String get logsPause => 'Pause';
+
+  @override
+  String get logsExport => 'Export';
+
+  @override
+  String logsShowing(int visible, int total) {
+    return 'Showing $visible of $total';
+  }
+
+  @override
+  String get logsEmpty => 'No events yet. What the chat reports shows up here.';
+
+  @override
+  String get logsNoMatches =>
+      'No matches. Turn more levels or categories on, or clear the id.';
+
+  @override
+  String get logsFilterHint => 'Filter by id';
+
+  @override
+  String logsNew(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count new',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String logField(String field) {
+    String _temp0 = intl.Intl.selectLogic(field, {
+      'level': 'Level',
+      'moment': 'Time',
+      'source': 'Source',
+      'ids': 'Ids',
+      'fields': 'Fields',
+      'error': 'Error',
+      'stackTrace': 'Stack trace',
+      'other': '$field',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get logCopied => 'Copied';
+
+  @override
+  String notifyKind(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'direct': 'Private chats',
+      'group': 'Groups',
+      'channel': 'Channels',
+      'other': '$kind',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get notifyResetTitle => 'Reset notifications';
+
+  @override
+  String get notifyResetQuestion =>
+      'Every notification setting goes back to its default, on this device and for your account.';
+
+  @override
+  String get notifyChatsSection => 'Notifications for chats';
+
+  @override
+  String get notifyChatsHint =>
+      'Kept for your account: every device you are signed in on follows them.';
+
+  @override
+  String get notifyAllow => 'Allow notifications';
+
+  @override
+  String get notifyNotAllowedYet => 'Notifications are not allowed yet';
+
+  @override
+  String get notifyTurnedOff => 'Turned off in the system settings';
+
+  @override
+  String get notifyInAppSection => 'In-app notifications';
+
+  @override
+  String get notifyInAppSounds => 'In-app sounds';
+
+  @override
+  String get notifyInAppVibrate => 'In-app vibrate';
+
+  @override
+  String get notifyInAppPreview => 'In-app preview';
+
+  @override
+  String get notifyInChatSounds => 'In-chat sounds';
+
+  @override
+  String get notifyInChatSoundsDetail =>
+      'A message in the chat you are reading';
+
+  @override
+  String get notifyBadgeSection => 'Badge counter';
+
+  @override
+  String get notifyBadgeMuted => 'Include muted chats';
+
+  @override
+  String get notifyBadgeMessages => 'Count unread messages';
+
+  @override
+  String get notifyBadgeMessagesDetail =>
+      'Off, it counts chats with unread messages';
+
+  @override
+  String get notifyOtherSection => 'Other';
+
+  @override
+  String get notifySystemSettings => 'System settings';
+
+  @override
+  String get notifySystemSettingsDetail =>
+      'The app\'s notifications in the system';
+
+  @override
+  String get notifyResetAll => 'Reset all notifications';
+
+  @override
+  String notifyState(String state) {
+    String _temp0 = intl.Intl.selectLogic(state, {
+      'off': 'Off',
+      'withPreview': 'On, with preview',
+      'other': 'On, without preview',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get notifyShow => 'Show notifications';
+
+  @override
+  String get notifyPreview => 'Message preview';
+
+  @override
+  String get notifyPreviewDetail => 'The message in the notification';
+
+  @override
+  String get notifySuggestionTitle => 'Turn on notifications';
+
+  @override
+  String get notifySuggestionDetail =>
+      'Get new messages while this tab is in the background';
+
+  @override
+  String get notesHint =>
+      'Lists are on here: start a line with \"- \" or \"1. \".';
+
+  @override
+  String get settingsMessagesSection => 'Messages';
+
+  @override
+  String get settingsMessagesHint =>
+      'A message of only emoji shows large and without a bubble while large emoji is on.';
+
+  @override
+  String get settingsCorners => 'Message corners';
+
+  @override
+  String get settingsCornersQuestion => 'How round should the bubbles be?';
+
+  @override
+  String get settingsCornersAnswer => 'Move the slider and see.';
+
+  @override
+  String get settingsLargeEmoji => 'Large emoji';
+
+  @override
+  String get settingsEnlargeUpTo => 'Enlarge up to';
+
+  @override
+  String get settingsEnlargeUpToDetail =>
+      'Regular emoji in a message that still shows large';
+
+  @override
+  String get settingsChatListSection => 'Chat list';
+
+  @override
+  String get settingsQuickActionHint =>
+      'Swiping a chat to the side runs the quick action, by touch or with two fingers on a trackpad.';
+
+  @override
+  String get settingsQuickAction => 'Quick action';
+
+  @override
+  String get settingsQuickActionOnSwipe => 'Quick action on swipe';
+
+  @override
+  String get settingsSwipeLeft => 'Swipe left in chat list';
+
+  @override
+  String get settingsSwipeChangeFolder => 'Change folder';
+
+  @override
+  String get settingsSwipeOff => 'Off';
+
+  @override
+  String get settingsFoldersHint =>
+      'Folders show as tabs over the chat list. Who is a contact decides which direct chats a folder of contacts shows.';
+
+  @override
+  String get settingsChatFolders => 'Chat folders';
+
+  @override
+  String get settingsPrivacySection => 'Privacy';
+
+  @override
+  String get settingsPrivacyHint =>
+      'Hidden, others see an approximate last seen (recently, within a week, within a month) instead of the time and whether you are online.';
+
+  @override
+  String get settingsLastSeenDetail => 'Who can see when you were last online';
+
+  @override
+  String get settingsDemosSection => 'Demos';
+
+  @override
+  String get settingsNotesDetail => 'A field with bullet and numbered lists';
+
+  @override
+  String get settingsDataSection => 'Data and diagnostics';
+
+  @override
+  String get settingsLogsDetail => 'The app\'s diagnostics journal';
+
+  @override
+  String get settingsClearCache => 'Clear message cache';
+
+  @override
+  String settingsCacheState(String state) {
+    String _temp0 = intl.Intl.selectLogic(state, {
+      'clearing': 'Clearing…',
+      'cleared': 'Cleared',
+      'other': 'Every chat is read from the server again',
+    });
+    return '$_temp0';
+  }
 }

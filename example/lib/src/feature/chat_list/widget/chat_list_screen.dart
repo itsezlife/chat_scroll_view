@@ -37,6 +37,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         OptimisticChatListCommands,
         SyncChatListDataSource;
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/common/router/chat_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
@@ -1409,7 +1410,7 @@ class _ChatListScreenState extends State<ChatListScreen>
       id: 'add-to-folder',
       icon: const ChromeIcon(ChromeIconId.folder),
       label: strings.folders.addToFolder,
-      backLabel: 'Back',
+      backLabel: context.l10n.actionBack,
       entries: [
         for (final ChatFilter(:id, :title) in filters.all)
           ChromeMenuEntry.action(
@@ -1774,7 +1775,7 @@ class _ChatListScreenState extends State<ChatListScreen>
         leading: _isArchive
             ? ChatListHeaderCell(
                 key: ChatListScreen.archiveBackKey,
-                label: 'Back',
+                label: context.l10n.actionBack,
                 icon: const HeaderBackArrow(),
                 extent: ChatListHeaderMetrics.backExtent,
                 onPressed: () => _guard.run(

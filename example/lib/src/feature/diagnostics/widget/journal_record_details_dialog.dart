@@ -1,3 +1,4 @@
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_export.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_record.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/widget/journal_record_row.dart';
@@ -18,7 +19,7 @@ class JournalRecordDetailsDialog extends StatelessWidget {
   static Future<void> show(BuildContext context, JournalRecord record) =>
       ChromeAlert.open<void>(
         context,
-        barrierLabel: 'Close',
+        barrierLabel: context.l10n.actionClose,
         builder: (_) => JournalRecordDetailsDialog(record: record),
       );
 
@@ -38,8 +39,8 @@ class JournalRecordDetailsDialog extends StatelessWidget {
     );
     return ChromeAlert(
       title: '${record.category}.${record.op}',
-      confirm: 'Copy',
-      cancel: 'Close',
+      confirm: context.l10n.actionCopy,
+      cancel: context.l10n.actionClose,
       destructive: false,
       onAnswer: (copy) async {
         if (!copy) {
@@ -50,9 +51,9 @@ class JournalRecordDetailsDialog extends StatelessWidget {
           ClipboardData(text: JournalExport.entryText(record)),
         );
         if (context.mounted) {
-          ScaffoldMessenger.maybeOf(
-            context,
-          )?.showSnackBar(SnackBar(content: Text('Copied', style: base)));
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            SnackBar(content: Text(context.l10n.logCopied, style: base)),
+          );
         }
       },
       content: Material(
@@ -63,23 +64,23 @@ class JournalRecordDetailsDialog extends StatelessWidget {
           spacing: 12,
           children: [
             _Field(
-              label: 'Level',
+              label: context.l10n.logField('level'),
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: JournalLevelBadge(level: record.level),
               ),
             ),
             _Field(
-              label: 'Time',
+              label: context.l10n.logField('moment'),
               child: Text(record.time.journalDateTime, style: base),
             ),
             _Field(
-              label: 'Source',
+              label: context.l10n.logField('source'),
               child: Text(record.source.name, style: base),
             ),
             if (!record.correlation.isEmpty)
               _Field(
-                label: 'Ids',
+                label: context.l10n.logField('ids'),
                 child: SelectableText(
                   [
                     for (final (name, id) in record.correlation.entries)
@@ -90,7 +91,7 @@ class JournalRecordDetailsDialog extends StatelessWidget {
               ),
             if (record.fields.isNotEmpty)
               _Field(
-                label: 'Fields',
+                label: context.l10n.logField('fields'),
                 child: SelectableText(
                   [
                     for (final MapEntry(:key, :value) in record.fields.entries)
@@ -101,12 +102,12 @@ class JournalRecordDetailsDialog extends StatelessWidget {
               ),
             if (record.error case final error?)
               _Field(
-                label: 'Error',
+                label: context.l10n.logField('error'),
                 child: SelectableText(error, style: small),
               ),
             if (record.stackTrace case final trace?)
               _Field(
-                label: 'Stack trace',
+                label: context.l10n.logField('stackTrace'),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: theme.colorScheme.surfaceContainerHighest,

@@ -3517,6 +3517,606 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Не удалось запустить приложение'**
   String get appStartFailed;
+
+  /// No description provided for @actionSave.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранить'**
+  String get actionSave;
+
+  /// No description provided for @actionClose.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закрыть'**
+  String get actionClose;
+
+  /// No description provided for @actionRename.
+  ///
+  /// In ru, this message translates to:
+  /// **'Переименовать'**
+  String get actionRename;
+
+  /// No description provided for @actionRemove.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить'**
+  String get actionRemove;
+
+  /// No description provided for @actionReset.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сбросить'**
+  String get actionReset;
+
+  /// No description provided for @pageFolders.
+  ///
+  /// In ru, this message translates to:
+  /// **'Папки'**
+  String get pageFolders;
+
+  /// No description provided for @pageFolderName.
+  ///
+  /// In ru, this message translates to:
+  /// **'Название папки'**
+  String get pageFolderName;
+
+  /// No description provided for @pageContacts.
+  ///
+  /// In ru, this message translates to:
+  /// **'Контакты'**
+  String get pageContacts;
+
+  /// No description provided for @pageLogs.
+  ///
+  /// In ru, this message translates to:
+  /// **'Журнал'**
+  String get pageLogs;
+
+  /// No description provided for @pageNotes.
+  ///
+  /// In ru, this message translates to:
+  /// **'Заметки'**
+  String get pageNotes;
+
+  /// The title of a folder made from a preset.
+  ///
+  /// In ru, this message translates to:
+  /// **'{preset, select, personal{Личные} groups{Группы} channels{Каналы} unread{Непрочитанные} other{{preset}}}'**
+  String folderPreset(String preset);
+
+  /// A kind of chat a folder shows, in a list of them; the first word of the line is capitalized in code.
+  ///
+  /// In ru, this message translates to:
+  /// **'{kind, select, contacts{контакты} nonContacts{не контакты} groups{группы} channels{каналы} bots{боты} other{{kind}}}'**
+  String folderKind(String kind);
+
+  /// No description provided for @folderAllChats.
+  ///
+  /// In ru, this message translates to:
+  /// **'Все чаты'**
+  String get folderAllChats;
+
+  /// No description provided for @folderUnreadOnly.
+  ///
+  /// In ru, this message translates to:
+  /// **'только непрочитанные'**
+  String get folderUnreadOnly;
+
+  /// No description provided for @folderChatsAdded.
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, other{добавлено: {count}}}'**
+  String folderChatsAdded(int count);
+
+  /// No description provided for @foldersSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Мои папки'**
+  String get foldersSection;
+
+  /// No description provided for @foldersHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Чтобы переместить папку, удерживайте её за ручку. В том же порядке идут вкладки над списком чатов.'**
+  String get foldersHint;
+
+  /// No description provided for @folderCreate.
+  ///
+  /// In ru, this message translates to:
+  /// **'Создать папку'**
+  String get folderCreate;
+
+  /// No description provided for @folderFromPreset.
+  ///
+  /// In ru, this message translates to:
+  /// **'Из шаблона'**
+  String get folderFromPreset;
+
+  /// No description provided for @foldersPeopleSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Люди'**
+  String get foldersPeopleSection;
+
+  /// No description provided for @foldersPeopleHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'От того, кто в контактах, зависит, какие личные чаты показывают папки контактов и не контактов.'**
+  String get foldersPeopleHint;
+
+  /// No description provided for @folderNameSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Название'**
+  String get folderNameSection;
+
+  /// No description provided for @folderNameLimit.
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, one{До {count} символа.} other{До {count} символов.}}'**
+  String folderNameLimit(int count);
+
+  /// No description provided for @chatListOwnPreview.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вы: {text}'**
+  String chatListOwnPreview(String text);
+
+  /// No description provided for @contactsUnreachable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось связаться с сервером. Попробуйте ещё раз.'**
+  String get contactsUnreachable;
+
+  /// No description provided for @contactsAdded.
+  ///
+  /// In ru, this message translates to:
+  /// **'{name}: добавлено в контакты'**
+  String contactsAdded(String name);
+
+  /// No description provided for @contactsRemoved.
+  ///
+  /// In ru, this message translates to:
+  /// **'{name}: удалено из контактов'**
+  String contactsRemoved(String name);
+
+  /// No description provided for @contactsRemoveTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить контакт'**
+  String get contactsRemoveTitle;
+
+  /// No description provided for @contactsRemoveQuestion.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить {name} из контактов?'**
+  String contactsRemoveQuestion(String name);
+
+  /// No description provided for @contactsRemoveLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить: {name}'**
+  String contactsRemoveLabel(String name);
+
+  /// No description provided for @contactsSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Мои контакты'**
+  String get contactsSection;
+
+  /// No description provided for @contactsEmpty.
+  ///
+  /// In ru, this message translates to:
+  /// **'Контактов пока нет: добавьте собеседника из личного чата.'**
+  String get contactsEmpty;
+
+  /// No description provided for @contactsBot.
+  ///
+  /// In ru, this message translates to:
+  /// **'бот'**
+  String get contactsBot;
+
+  /// No description provided for @contactsAdd.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавить контакт'**
+  String get contactsAdd;
+
+  /// No description provided for @contactsAllAdded.
+  ///
+  /// In ru, this message translates to:
+  /// **'Все ваши собеседники уже в контактах'**
+  String get contactsAllAdded;
+
+  /// No description provided for @logsResume.
+  ///
+  /// In ru, this message translates to:
+  /// **'Продолжить'**
+  String get logsResume;
+
+  /// No description provided for @logsPause.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пауза'**
+  String get logsPause;
+
+  /// No description provided for @logsExport.
+  ///
+  /// In ru, this message translates to:
+  /// **'Экспорт'**
+  String get logsExport;
+
+  /// No description provided for @logsShowing.
+  ///
+  /// In ru, this message translates to:
+  /// **'Показано {visible} из {total}'**
+  String logsShowing(int visible, int total);
+
+  /// No description provided for @logsEmpty.
+  ///
+  /// In ru, this message translates to:
+  /// **'Событий пока нет. Здесь появится то, о чём сообщает чат.'**
+  String get logsEmpty;
+
+  /// No description provided for @logsNoMatches.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ничего не найдено. Включите больше уровней или категорий либо очистите id.'**
+  String get logsNoMatches;
+
+  /// No description provided for @logsFilterHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Фильтр по id'**
+  String get logsFilterHint;
+
+  /// No description provided for @logsNew.
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, one{{count} новое} other{{count} новых}}'**
+  String logsNew(int count);
+
+  /// The heading of a part of a journal record.
+  ///
+  /// In ru, this message translates to:
+  /// **'{field, select, level{Уровень} moment{Время} source{Источник} ids{Идентификаторы} fields{Поля} error{Ошибка} stackTrace{Стек вызовов} other{{field}}}'**
+  String logField(String field);
+
+  /// No description provided for @logCopied.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скопировано'**
+  String get logCopied;
+
+  /// No description provided for @notifyKind.
+  ///
+  /// In ru, this message translates to:
+  /// **'{kind, select, direct{Личные чаты} group{Группы} channel{Каналы} other{{kind}}}'**
+  String notifyKind(String kind);
+
+  /// No description provided for @notifyResetTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сбросить уведомления'**
+  String get notifyResetTitle;
+
+  /// No description provided for @notifyResetQuestion.
+  ///
+  /// In ru, this message translates to:
+  /// **'Все настройки уведомлений вернутся к исходным: на этом устройстве и для вашего аккаунта.'**
+  String get notifyResetQuestion;
+
+  /// No description provided for @notifyChatsSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Уведомления из чатов'**
+  String get notifyChatsSection;
+
+  /// No description provided for @notifyChatsHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Хранятся в вашем аккаунте: их соблюдает каждое устройство, на котором вы вошли.'**
+  String get notifyChatsHint;
+
+  /// No description provided for @notifyAllow.
+  ///
+  /// In ru, this message translates to:
+  /// **'Разрешить уведомления'**
+  String get notifyAllow;
+
+  /// No description provided for @notifyNotAllowedYet.
+  ///
+  /// In ru, this message translates to:
+  /// **'Уведомления ещё не разрешены'**
+  String get notifyNotAllowedYet;
+
+  /// No description provided for @notifyTurnedOff.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выключены в настройках системы'**
+  String get notifyTurnedOff;
+
+  /// No description provided for @notifyInAppSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Уведомления в приложении'**
+  String get notifyInAppSection;
+
+  /// No description provided for @notifyInAppSounds.
+  ///
+  /// In ru, this message translates to:
+  /// **'Звуки в приложении'**
+  String get notifyInAppSounds;
+
+  /// No description provided for @notifyInAppVibrate.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вибрация в приложении'**
+  String get notifyInAppVibrate;
+
+  /// No description provided for @notifyInAppPreview.
+  ///
+  /// In ru, this message translates to:
+  /// **'Текст в приложении'**
+  String get notifyInAppPreview;
+
+  /// No description provided for @notifyInChatSounds.
+  ///
+  /// In ru, this message translates to:
+  /// **'Звуки в чате'**
+  String get notifyInChatSounds;
+
+  /// No description provided for @notifyInChatSoundsDetail.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сообщение в чате, который вы читаете'**
+  String get notifyInChatSoundsDetail;
+
+  /// No description provided for @notifyBadgeSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Счётчик на значке'**
+  String get notifyBadgeSection;
+
+  /// No description provided for @notifyBadgeMuted.
+  ///
+  /// In ru, this message translates to:
+  /// **'Учитывать чаты без звука'**
+  String get notifyBadgeMuted;
+
+  /// No description provided for @notifyBadgeMessages.
+  ///
+  /// In ru, this message translates to:
+  /// **'Считать непрочитанные сообщения'**
+  String get notifyBadgeMessages;
+
+  /// No description provided for @notifyBadgeMessagesDetail.
+  ///
+  /// In ru, this message translates to:
+  /// **'Если выключено, считаются чаты с непрочитанными'**
+  String get notifyBadgeMessagesDetail;
+
+  /// No description provided for @notifyOtherSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Другое'**
+  String get notifyOtherSection;
+
+  /// No description provided for @notifySystemSettings.
+  ///
+  /// In ru, this message translates to:
+  /// **'Настройки системы'**
+  String get notifySystemSettings;
+
+  /// No description provided for @notifySystemSettingsDetail.
+  ///
+  /// In ru, this message translates to:
+  /// **'Уведомления приложения в системе'**
+  String get notifySystemSettingsDetail;
+
+  /// No description provided for @notifyResetAll.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сбросить все уведомления'**
+  String get notifyResetAll;
+
+  /// No description provided for @notifyState.
+  ///
+  /// In ru, this message translates to:
+  /// **'{state, select, off{Выключены} withPreview{Включены, с текстом} other{Включены, без текста}}'**
+  String notifyState(String state);
+
+  /// No description provided for @notifyShow.
+  ///
+  /// In ru, this message translates to:
+  /// **'Показывать уведомления'**
+  String get notifyShow;
+
+  /// No description provided for @notifyPreview.
+  ///
+  /// In ru, this message translates to:
+  /// **'Текст сообщения'**
+  String get notifyPreview;
+
+  /// No description provided for @notifyPreviewDetail.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сообщение в уведомлении'**
+  String get notifyPreviewDetail;
+
+  /// No description provided for @notifySuggestionTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Включите уведомления'**
+  String get notifySuggestionTitle;
+
+  /// No description provided for @notifySuggestionDetail.
+  ///
+  /// In ru, this message translates to:
+  /// **'Узнавайте о новых сообщениях, пока эта вкладка в фоне'**
+  String get notifySuggestionDetail;
+
+  /// No description provided for @notesHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Списки включены: начните строку с «- » или «1. ».'**
+  String get notesHint;
+
+  /// No description provided for @settingsMessagesSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сообщения'**
+  String get settingsMessagesSection;
+
+  /// No description provided for @settingsMessagesHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Когда крупные эмодзи включены, сообщение из одних эмодзи показывается крупно и без пузыря.'**
+  String get settingsMessagesHint;
+
+  /// No description provided for @settingsCorners.
+  ///
+  /// In ru, this message translates to:
+  /// **'Углы сообщений'**
+  String get settingsCorners;
+
+  /// No description provided for @settingsCornersQuestion.
+  ///
+  /// In ru, this message translates to:
+  /// **'Насколько скруглить пузыри?'**
+  String get settingsCornersQuestion;
+
+  /// No description provided for @settingsCornersAnswer.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подвигайте ползунок и посмотрите.'**
+  String get settingsCornersAnswer;
+
+  /// No description provided for @settingsLargeEmoji.
+  ///
+  /// In ru, this message translates to:
+  /// **'Крупные эмодзи'**
+  String get settingsLargeEmoji;
+
+  /// No description provided for @settingsEnlargeUpTo.
+  ///
+  /// In ru, this message translates to:
+  /// **'Увеличивать до'**
+  String get settingsEnlargeUpTo;
+
+  /// No description provided for @settingsEnlargeUpToDetail.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сколько обычных эмодзи в сообщении ещё показываются крупно'**
+  String get settingsEnlargeUpToDetail;
+
+  /// No description provided for @settingsChatListSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Список чатов'**
+  String get settingsChatListSection;
+
+  /// No description provided for @settingsQuickActionHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Смахните чат в сторону пальцем или двумя пальцами на трекпаде, чтобы выполнить быстрое действие.'**
+  String get settingsQuickActionHint;
+
+  /// No description provided for @settingsQuickAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Быстрое действие'**
+  String get settingsQuickAction;
+
+  /// No description provided for @settingsQuickActionOnSwipe.
+  ///
+  /// In ru, this message translates to:
+  /// **'Быстрое действие при смахивании'**
+  String get settingsQuickActionOnSwipe;
+
+  /// No description provided for @settingsSwipeLeft.
+  ///
+  /// In ru, this message translates to:
+  /// **'Смахивание влево в списке чатов'**
+  String get settingsSwipeLeft;
+
+  /// No description provided for @settingsSwipeChangeFolder.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сменить папку'**
+  String get settingsSwipeChangeFolder;
+
+  /// No description provided for @settingsSwipeOff.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выключено'**
+  String get settingsSwipeOff;
+
+  /// No description provided for @settingsFoldersHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Папки показываются вкладками над списком чатов. От того, кто в контактах, зависит, какие личные чаты показывает папка контактов.'**
+  String get settingsFoldersHint;
+
+  /// No description provided for @settingsChatFolders.
+  ///
+  /// In ru, this message translates to:
+  /// **'Папки с чатами'**
+  String get settingsChatFolders;
+
+  /// No description provided for @settingsPrivacySection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Конфиденциальность'**
+  String get settingsPrivacySection;
+
+  /// No description provided for @settingsPrivacyHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Если скрыть, другие увидят примерное время (недавно, на этой неделе, в этом месяце) вместо точного и статуса «в сети».'**
+  String get settingsPrivacyHint;
+
+  /// No description provided for @settingsLastSeenDetail.
+  ///
+  /// In ru, this message translates to:
+  /// **'Кто видит, когда вы были в сети'**
+  String get settingsLastSeenDetail;
+
+  /// No description provided for @settingsDemosSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Примеры'**
+  String get settingsDemosSection;
+
+  /// No description provided for @settingsNotesDetail.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поле с маркированными и нумерованными списками'**
+  String get settingsNotesDetail;
+
+  /// No description provided for @settingsDataSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Данные и диагностика'**
+  String get settingsDataSection;
+
+  /// No description provided for @settingsLogsDetail.
+  ///
+  /// In ru, this message translates to:
+  /// **'Журнал диагностики приложения'**
+  String get settingsLogsDetail;
+
+  /// No description provided for @settingsClearCache.
+  ///
+  /// In ru, this message translates to:
+  /// **'Очистить кэш сообщений'**
+  String get settingsClearCache;
+
+  /// No description provided for @settingsCacheState.
+  ///
+  /// In ru, this message translates to:
+  /// **'{state, select, clearing{Очищаем…} cleared{Очищено} other{Все чаты снова прочитаются с сервера}}'**
+  String settingsCacheState(String state);
 }
 
 class _AppLocalizationsDelegate

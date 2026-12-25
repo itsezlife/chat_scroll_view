@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notification_settings_store.dart';
@@ -73,12 +75,9 @@ class NotificationSettingsSections extends StatefulWidget {
     'settings-notify-reset',
   );
 
-  /// The name of [kind]'s row.
-  static String kindTitle(ChatKind kind) => switch (kind) {
-    ChatKind.direct => 'Private chats',
-    ChatKind.group => 'Groups',
-    ChatKind.channel => 'Channels',
-  };
+  /// The name of [kind]'s row in [l10n]'s language.
+  static String kindTitle(ChatKind kind, AppLocalizations l10n) =>
+      l10n.notifyKind(kind.name);
 
   @override
   State<NotificationSettingsSections> createState() =>
@@ -149,12 +148,10 @@ class _NotificationSettingsSectionsState
   Future<void> _reset() => _guarded(() async {
     final confirmed = await ChromeAlert.show(
       context,
-      title: 'Reset notifications',
-      message:
-          'Every notification setting goes back to its default, on this '
-          'device and for your account.',
-      confirm: 'Reset',
-      cancel: 'Cancel',
+      title: context.l10n.notifyResetTitle,
+      message: context.l10n.notifyResetQuestion,
+      confirm: context.l10n.actionReset,
+      cancel: context.l10n.actionCancel,
       destructive: true,
     );
     if (confirmed ?? false) await _store.reset();
@@ -178,10 +175,8 @@ class _NotificationSettingsSectionsState
   Widget _kinds(NotificationSettings settings) {
     final now = DateTime.now();
     return SettingsSection(
-      title: 'Notifications for chats',
-      footer:
-          'Kept for your account: every device you are signed in on '
-          'follows them.',
+      title: context.l10n.notifyChatsSection,
+      footer: context.l10n.notifyChatsHint,
       rows: [
         if ((widget.access, _access) case (
           final access?,
@@ -189,10 +184,10 @@ class _NotificationSettingsSectionsState
         ) when !state.shows)
           SettingsRow(
             key: NotificationSettingsSections.permissionKey,
-            title: 'Allow notifications',
+            title: context.l10n.notifyAllow,
             detail: switch (state) {
-              NotificationAccess.askable => 'Notifications are not allowed yet',
-              _ => 'Turned off in the system settings',
+              NotificationAccess.askable => context.l10n.notifyNotAllowedYet,
+              _ => context.l10n.notifyTurnedOff,
             },
             onTap: () => unawaited(_allow(access)),
           ),
@@ -230,29 +225,29 @@ class _NotificationSettingsSectionsState
       ),
     );
     return SettingsSection(
-      title: 'In-app notifications',
+      title: context.l10n.notifyInAppSection,
       rows: [
         SettingsSwitchRow(
           key: NotificationSettingsSections.inAppSoundKey,
-          title: 'In-app sounds',
+          title: context.l10n.notifyInAppSounds,
           value: inApp.sound,
           onChanged: (on) => set(sound: on),
         ),
         if (mobile)
           SettingsSwitchRow(
-            title: 'In-app vibrate',
+            title: context.l10n.notifyInAppVibrate,
             value: inApp.vibrate,
             onChanged: (on) => set(vibrate: on),
           ),
         SettingsSwitchRow(
-          title: 'In-app preview',
+          title: context.l10n.notifyInAppPreview,
           value: inApp.preview,
           onChanged: (on) => set(preview: on),
         ),
         if (mobile)
           SettingsSwitchRow(
-            title: 'In-chat sounds',
-            detail: 'A message in the chat you are reading',
+            title: context.l10n.notifyInChatSounds,
+            detail: context.l10n.notifyInChatSoundsDetail,
             value: settings.inChatSound,
             onChanged: (on) => unawaited(_store.setInChatSound(on: on)),
           ),
@@ -263,11 +258,11 @@ class _NotificationSettingsSectionsState
   Widget _badge(NotificationSettings settings) {
     final badge = settings.badge;
     return SettingsSection(
-      title: 'Badge counter',
+      title: context.l10n.notifyBadgeSection,
       rows: [
         SettingsSwitchRow(
           key: NotificationSettingsSections.badgeMutedKey,
-          title: 'Include muted chats',
+          title: context.l10n.notifyBadgeMuted,
           value: badge.includeMuted,
           onChanged: (on) => unawaited(
             _store.setBadge(
@@ -279,8 +274,8 @@ class _NotificationSettingsSectionsState
           ),
         ),
         SettingsSwitchRow(
-          title: 'Count unread messages',
-          detail: 'Off, it counts chats with unread messages',
+          title: context.l10n.notifyBadgeMessages,
+          detail: context.l10n.notifyBadgeMessagesDetail,
           value: badge.countMessages,
           onChanged: (on) => unawaited(
             _store.setBadge(
@@ -296,17 +291,17 @@ class _NotificationSettingsSectionsState
   }
 
   Widget _other() => SettingsSection(
-    title: 'Other',
+    title: context.l10n.notifyOtherSection,
     rows: [
       if (widget.access case final access?)
         SettingsRow(
-          title: 'System settings',
-          detail: "The app's notifications in the system",
+          title: context.l10n.notifySystemSettings,
+          detail: context.l10n.notifySystemSettingsDetail,
           onTap: () => unawaited(_guarded(access.openSettings)),
         ),
       SettingsRow(
         key: NotificationSettingsSections.resetKey,
-        title: 'Reset all notifications',
+        title: context.l10n.notifyResetAll,
         onTap: () => unawaited(_reset()),
       ),
     ],
@@ -337,11 +332,11 @@ class _KindRow extends StatelessWidget {
     final on = settings.enabledAt(now);
     return MergeSemantics(
       child: SettingsRow(
-        title: NotificationSettingsSections.kindTitle(kind),
+        title: NotificationSettingsSections.kindTitle(kind, context.l10n),
         detail: switch ((on, settings.preview)) {
-          (false, _) => 'Off',
-          (true, true) => 'On, with preview',
-          (true, false) => 'On, without preview',
+          (false, _) => context.l10n.notifyState('off'),
+          (true, true) => context.l10n.notifyState('withPreview'),
+          (true, false) => context.l10n.notifyState('withoutPreview'),
         },
         onTap: onTap,
         trailing: Switch(
@@ -378,7 +373,7 @@ class _KindSheet extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
               child: Text(
-                NotificationSettingsSections.kindTitle(kind),
+                NotificationSettingsSections.kindTitle(kind, context.l10n),
                 style: base.copyWith(
                   fontSize: 20,
                   fontWeight: FontWeight.w600,
@@ -388,7 +383,7 @@ class _KindSheet extends StatelessWidget {
             ),
             SettingsSwitchRow(
               key: NotificationSettingsSections.showKey,
-              title: 'Show notifications',
+              title: context.l10n.notifyShow,
               value: on,
               onChanged: (value) => unawaited(
                 store.setKind(
@@ -402,8 +397,8 @@ class _KindSheet extends StatelessWidget {
             ),
             SettingsSwitchRow(
               key: NotificationSettingsSections.previewKey,
-              title: 'Message preview',
-              detail: 'The message in the notification',
+              title: context.l10n.notifyPreview,
+              detail: context.l10n.notifyPreviewDetail,
               value: kindSettings.preview,
               onChanged: (value) => unawaited(
                 store.setKind(

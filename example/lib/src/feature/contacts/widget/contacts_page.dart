@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bulletins/bulletins.dart' show BulletinScope;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatListDataSource;
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/router/chat_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/contacts/data/contact_writer.dart';
@@ -22,9 +23,6 @@ import 'package:flutter/widgets.dart';
 class ContactsPage extends StatefulWidget {
   /// The contacts among [data]'s direct chats, changed through [writer].
   const ContactsPage({required this.data, required this.writer, super.key});
-
-  /// The page's title.
-  static const String title = 'Contacts';
 
   /// Key of the "Add contact" row.
   static const ValueKey<String> addKey = ValueKey<String>('contacts-add');
@@ -87,15 +85,16 @@ class _ContactsPageState extends State<ContactsPage> {
   }) async {
     if (!_pending.add(chat.chat)) return;
     final bulletins = BulletinScope.of(context);
+    final l10n = context.l10n;
     setState(() {});
     final done = await widget.writer.setContact(chat, contact: contact);
     if (!mounted) return;
     setState(() => _pending.remove(chat.chat));
     bulletins.show(
       ChatBulletins.notice(switch ((done, contact)) {
-        (false, _) => "Couldn't reach the server. Try again.",
-        (true, true) => '${chat.title} added to contacts',
-        (true, false) => '${chat.title} removed from contacts',
+        (false, _) => l10n.contactsUnreachable,
+        (true, true) => l10n.contactsAdded(chat.title),
+        (true, false) => l10n.contactsRemoved(chat.title),
       }),
     );
   }
@@ -105,9 +104,9 @@ class _ContactsPageState extends State<ContactsPage> {
     _asking = true;
     final confirmed = await ChromeAlert.show(
       context,
-      title: 'Remove contact',
-      message: 'Remove ${chat.title} from your contacts?',
-      confirm: 'Remove',
+      title: context.l10n.contactsRemoveTitle,
+      message: context.l10n.contactsRemoveQuestion(chat.title),
+      confirm: context.l10n.actionRemove,
       cancel: ChromeStringsScope.chatListOf(context).actions.cancel,
     );
     _asking = false;
@@ -129,21 +128,19 @@ class _ContactsPageState extends State<ContactsPage> {
         if (!chat.contact && !_pending.contains(chat.chat)) chat,
     ];
     return SettingsPageFrame(
-      title: ContactsPage.title,
+      title: context.l10n.pageContacts,
       children: (context) => [
         SettingsSection(
-          title: 'My contacts',
-          footer: contacts.isEmpty
-              ? 'No contacts yet: add the person of a direct chat.'
-              : null,
+          title: context.l10n.contactsSection,
+          footer: contacts.isEmpty ? context.l10n.contactsEmpty : null,
           rows: [
             for (final chat in contacts)
               SettingsRow(
                 title: chat.title,
-                detail: chat.bot ? 'bot' : null,
+                detail: chat.bot ? context.l10n.contactsBot : null,
                 trailing: Semantics(
                   button: true,
-                  label: 'Remove ${chat.title}',
+                  label: context.l10n.contactsRemoveLabel(chat.title),
                   child: GestureDetector(
                     key: ContactsPage.removeKey(chat.chat),
                     behavior: HitTestBehavior.opaque,
@@ -177,9 +174,9 @@ class _ContactsPageState extends State<ContactsPage> {
                 child: Builder(
                   builder: (context) => SettingsRow(
                     key: ContactsPage.addKey,
-                    title: 'Add contact',
+                    title: context.l10n.contactsAdd,
                     detail: others.isEmpty
-                        ? 'Everyone you chat with is a contact'
+                        ? context.l10n.contactsAllAdded
                         : null,
                     onTap: others.isEmpty
                         ? null

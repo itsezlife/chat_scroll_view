@@ -4,15 +4,22 @@ library;
 
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/app_language_setting.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_label.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/fake_soft_keyboard.dart';
 import '../../../support/test_dependencies.dart';
+import '../../../support/test_l10n.dart';
 
 void main() {
   Future<void> settle(WidgetTester tester) async {
@@ -71,5 +78,54 @@ void main() {
     expect(dependencies.language.language.value, AppLanguage.russian);
     expect(find.text('Язык'), findsOneWidget);
     expect(find.text('Language'), findsNothing);
+  });
+
+  testWidgets('the chat, its header menu, its message menu and the settings '
+      'speak the language picked', (tester) async {
+    final dependencies = await pumpApp(tester, DemoStart.chat);
+
+    // The words of each surface, opened one after another and closed.
+    Future<void> expectSpoken(AppLocalizations spoken) async {
+      // The header.
+      expect(
+        find.descendant(
+          of: find.byType(ChatHeader),
+          matching: find.text(spoken.chatFallbackTitle),
+        ),
+        findsOneWidget,
+      );
+
+      // The message menu.
+      final mouse = TestPointer(1, PointerDeviceKind.mouse);
+      await tester.sendEventToBinding(
+        mouse.down(
+          tester.getCenter(find.byType(DemoMessageBubble).last),
+          buttons: kSecondaryButton,
+        ),
+      );
+      await tester.sendEventToBinding(mouse.up());
+      await settle(tester);
+      expect(find.text(MessageMenuLabel.copy.text(spoken)), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+
+      // A chrome menu.
+      await tester.tap(find.byKey(ChatHeader.menuKey));
+      await settle(tester);
+      expect(find.text(spoken.pageDebugTools), findsOneWidget);
+      await tester.tap(find.byKey(ChromeMenuRow.keyOf('settings')));
+      await settle(tester);
+
+      // The settings.
+      expect(find.text(spoken.pageSettings), findsOneWidget);
+      expect(find.text(spoken.settingsMessagesSection), findsOneWidget);
+      await tester.tap(find.byKey(SettingsPage.backKey));
+      await settle(tester);
+    }
+
+    await expectSpoken(TestL10n.en);
+    await tester.runAsync(() => dependencies.language.set(AppLanguage.russian));
+    await settle(tester);
+    await expectSpoken(TestL10n.ru);
   });
 }

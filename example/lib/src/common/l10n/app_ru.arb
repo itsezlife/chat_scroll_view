@@ -1607,5 +1607,216 @@
     }
   },
   "backendStartLocally": "Запустите локально:\n  ./scripts/dev.sh\n  или:\n  supabase start\n  supabase db reset\n  supabase functions serve",
-  "appStartFailed": "Не удалось запустить приложение"
+  "appStartFailed": "Не удалось запустить приложение",
+  "actionSave": "Сохранить",
+  "actionClose": "Закрыть",
+  "actionRename": "Переименовать",
+  "actionRemove": "Удалить",
+  "actionReset": "Сбросить",
+  "pageFolders": "Папки",
+  "pageFolderName": "Название папки",
+  "pageContacts": "Контакты",
+  "pageLogs": "Журнал",
+  "pageNotes": "Заметки",
+  "folderPreset": "{preset, select, personal{Личные} groups{Группы} channels{Каналы} unread{Непрочитанные} other{{preset}}}",
+  "@folderPreset": {
+    "description": "The title of a folder made from a preset.",
+    "placeholders": {
+      "preset": {
+        "type": "String"
+      }
+    }
+  },
+  "folderKind": "{kind, select, contacts{контакты} nonContacts{не контакты} groups{группы} channels{каналы} bots{боты} other{{kind}}}",
+  "@folderKind": {
+    "description": "A kind of chat a folder shows, in a list of them; the first word of the line is capitalized in code.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "folderAllChats": "Все чаты",
+  "folderUnreadOnly": "только непрочитанные",
+  "folderChatsAdded": "{count, plural, other{добавлено: {count}}}",
+  "@folderChatsAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "foldersSection": "Мои папки",
+  "foldersHint": "Чтобы переместить папку, удерживайте её за ручку. В том же порядке идут вкладки над списком чатов.",
+  "folderCreate": "Создать папку",
+  "folderFromPreset": "Из шаблона",
+  "foldersPeopleSection": "Люди",
+  "foldersPeopleHint": "От того, кто в контактах, зависит, какие личные чаты показывают папки контактов и не контактов.",
+  "folderNameSection": "Название",
+  "folderNameLimit": "{count, plural, one{До {count} символа.} other{До {count} символов.}}",
+  "@folderNameLimit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatListOwnPreview": "Вы: {text}",
+  "@chatListOwnPreview": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "contactsUnreachable": "Не удалось связаться с сервером. Попробуйте ещё раз.",
+  "contactsAdded": "{name}: добавлено в контакты",
+  "@contactsAdded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "contactsRemoved": "{name}: удалено из контактов",
+  "@contactsRemoved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "contactsRemoveTitle": "Удалить контакт",
+  "contactsRemoveQuestion": "Удалить {name} из контактов?",
+  "@contactsRemoveQuestion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "contactsRemoveLabel": "Удалить: {name}",
+  "@contactsRemoveLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "contactsSection": "Мои контакты",
+  "contactsEmpty": "Контактов пока нет: добавьте собеседника из личного чата.",
+  "contactsBot": "бот",
+  "contactsAdd": "Добавить контакт",
+  "contactsAllAdded": "Все ваши собеседники уже в контактах",
+  "logsResume": "Продолжить",
+  "logsPause": "Пауза",
+  "logsExport": "Экспорт",
+  "logsShowing": "Показано {visible} из {total}",
+  "@logsShowing": {
+    "placeholders": {
+      "visible": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "logsEmpty": "Событий пока нет. Здесь появится то, о чём сообщает чат.",
+  "logsNoMatches": "Ничего не найдено. Включите больше уровней или категорий либо очистите id.",
+  "logsFilterHint": "Фильтр по id",
+  "logsNew": "{count, plural, one{{count} новое} other{{count} новых}}",
+  "@logsNew": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "logField": "{field, select, level{Уровень} moment{Время} source{Источник} ids{Идентификаторы} fields{Поля} error{Ошибка} stackTrace{Стек вызовов} other{{field}}}",
+  "@logField": {
+    "description": "The heading of a part of a journal record.",
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "logCopied": "Скопировано",
+  "notifyKind": "{kind, select, direct{Личные чаты} group{Группы} channel{Каналы} other{{kind}}}",
+  "@notifyKind": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "notifyResetTitle": "Сбросить уведомления",
+  "notifyResetQuestion": "Все настройки уведомлений вернутся к исходным: на этом устройстве и для вашего аккаунта.",
+  "notifyChatsSection": "Уведомления из чатов",
+  "notifyChatsHint": "Хранятся в вашем аккаунте: их соблюдает каждое устройство, на котором вы вошли.",
+  "notifyAllow": "Разрешить уведомления",
+  "notifyNotAllowedYet": "Уведомления ещё не разрешены",
+  "notifyTurnedOff": "Выключены в настройках системы",
+  "notifyInAppSection": "Уведомления в приложении",
+  "notifyInAppSounds": "Звуки в приложении",
+  "notifyInAppVibrate": "Вибрация в приложении",
+  "notifyInAppPreview": "Текст в приложении",
+  "notifyInChatSounds": "Звуки в чате",
+  "notifyInChatSoundsDetail": "Сообщение в чате, который вы читаете",
+  "notifyBadgeSection": "Счётчик на значке",
+  "notifyBadgeMuted": "Учитывать чаты без звука",
+  "notifyBadgeMessages": "Считать непрочитанные сообщения",
+  "notifyBadgeMessagesDetail": "Если выключено, считаются чаты с непрочитанными",
+  "notifyOtherSection": "Другое",
+  "notifySystemSettings": "Настройки системы",
+  "notifySystemSettingsDetail": "Уведомления приложения в системе",
+  "notifyResetAll": "Сбросить все уведомления",
+  "notifyState": "{state, select, off{Выключены} withPreview{Включены, с текстом} other{Включены, без текста}}",
+  "@notifyState": {
+    "placeholders": {
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "notifyShow": "Показывать уведомления",
+  "notifyPreview": "Текст сообщения",
+  "notifyPreviewDetail": "Сообщение в уведомлении",
+  "notifySuggestionTitle": "Включите уведомления",
+  "notifySuggestionDetail": "Узнавайте о новых сообщениях, пока эта вкладка в фоне",
+  "notesHint": "Списки включены: начните строку с «- » или «1. ».",
+  "settingsMessagesSection": "Сообщения",
+  "settingsMessagesHint": "Когда крупные эмодзи включены, сообщение из одних эмодзи показывается крупно и без пузыря.",
+  "settingsCorners": "Углы сообщений",
+  "settingsCornersQuestion": "Насколько скруглить пузыри?",
+  "settingsCornersAnswer": "Подвигайте ползунок и посмотрите.",
+  "settingsLargeEmoji": "Крупные эмодзи",
+  "settingsEnlargeUpTo": "Увеличивать до",
+  "settingsEnlargeUpToDetail": "Сколько обычных эмодзи в сообщении ещё показываются крупно",
+  "settingsChatListSection": "Список чатов",
+  "settingsQuickActionHint": "Смахните чат в сторону пальцем или двумя пальцами на трекпаде, чтобы выполнить быстрое действие.",
+  "settingsQuickAction": "Быстрое действие",
+  "settingsQuickActionOnSwipe": "Быстрое действие при смахивании",
+  "settingsSwipeLeft": "Смахивание влево в списке чатов",
+  "settingsSwipeChangeFolder": "Сменить папку",
+  "settingsSwipeOff": "Выключено",
+  "settingsFoldersHint": "Папки показываются вкладками над списком чатов. От того, кто в контактах, зависит, какие личные чаты показывает папка контактов.",
+  "settingsChatFolders": "Папки с чатами",
+  "settingsPrivacySection": "Конфиденциальность",
+  "settingsPrivacyHint": "Если скрыть, другие увидят примерное время (недавно, на этой неделе, в этом месяце) вместо точного и статуса «в сети».",
+  "settingsLastSeenDetail": "Кто видит, когда вы были в сети",
+  "settingsDemosSection": "Примеры",
+  "settingsNotesDetail": "Поле с маркированными и нумерованными списками",
+  "settingsDataSection": "Данные и диагностика",
+  "settingsLogsDetail": "Журнал диагностики приложения",
+  "settingsClearCache": "Очистить кэш сообщений",
+  "settingsCacheState": "{state, select, clearing{Очищаем…} cleared{Очищено} other{Все чаты снова прочитаются с сервера}}",
+  "@settingsCacheState": {
+    "placeholders": {
+      "state": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -2505,4 +2505,408 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get appStartFailed => 'Не удалось запустить приложение';
+
+  @override
+  String get actionSave => 'Сохранить';
+
+  @override
+  String get actionClose => 'Закрыть';
+
+  @override
+  String get actionRename => 'Переименовать';
+
+  @override
+  String get actionRemove => 'Удалить';
+
+  @override
+  String get actionReset => 'Сбросить';
+
+  @override
+  String get pageFolders => 'Папки';
+
+  @override
+  String get pageFolderName => 'Название папки';
+
+  @override
+  String get pageContacts => 'Контакты';
+
+  @override
+  String get pageLogs => 'Журнал';
+
+  @override
+  String get pageNotes => 'Заметки';
+
+  @override
+  String folderPreset(String preset) {
+    String _temp0 = intl.Intl.selectLogic(preset, {
+      'personal': 'Личные',
+      'groups': 'Группы',
+      'channels': 'Каналы',
+      'unread': 'Непрочитанные',
+      'other': '$preset',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String folderKind(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'contacts': 'контакты',
+      'nonContacts': 'не контакты',
+      'groups': 'группы',
+      'channels': 'каналы',
+      'bots': 'боты',
+      'other': '$kind',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get folderAllChats => 'Все чаты';
+
+  @override
+  String get folderUnreadOnly => 'только непрочитанные';
+
+  @override
+  String folderChatsAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'добавлено: $count',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get foldersSection => 'Мои папки';
+
+  @override
+  String get foldersHint =>
+      'Чтобы переместить папку, удерживайте её за ручку. В том же порядке идут вкладки над списком чатов.';
+
+  @override
+  String get folderCreate => 'Создать папку';
+
+  @override
+  String get folderFromPreset => 'Из шаблона';
+
+  @override
+  String get foldersPeopleSection => 'Люди';
+
+  @override
+  String get foldersPeopleHint =>
+      'От того, кто в контактах, зависит, какие личные чаты показывают папки контактов и не контактов.';
+
+  @override
+  String get folderNameSection => 'Название';
+
+  @override
+  String folderNameLimit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'До $count символов.',
+      one: 'До $count символа.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatListOwnPreview(String text) {
+    return 'Вы: $text';
+  }
+
+  @override
+  String get contactsUnreachable =>
+      'Не удалось связаться с сервером. Попробуйте ещё раз.';
+
+  @override
+  String contactsAdded(String name) {
+    return '$name: добавлено в контакты';
+  }
+
+  @override
+  String contactsRemoved(String name) {
+    return '$name: удалено из контактов';
+  }
+
+  @override
+  String get contactsRemoveTitle => 'Удалить контакт';
+
+  @override
+  String contactsRemoveQuestion(String name) {
+    return 'Удалить $name из контактов?';
+  }
+
+  @override
+  String contactsRemoveLabel(String name) {
+    return 'Удалить: $name';
+  }
+
+  @override
+  String get contactsSection => 'Мои контакты';
+
+  @override
+  String get contactsEmpty =>
+      'Контактов пока нет: добавьте собеседника из личного чата.';
+
+  @override
+  String get contactsBot => 'бот';
+
+  @override
+  String get contactsAdd => 'Добавить контакт';
+
+  @override
+  String get contactsAllAdded => 'Все ваши собеседники уже в контактах';
+
+  @override
+  String get logsResume => 'Продолжить';
+
+  @override
+  String get logsPause => 'Пауза';
+
+  @override
+  String get logsExport => 'Экспорт';
+
+  @override
+  String logsShowing(int visible, int total) {
+    return 'Показано $visible из $total';
+  }
+
+  @override
+  String get logsEmpty =>
+      'Событий пока нет. Здесь появится то, о чём сообщает чат.';
+
+  @override
+  String get logsNoMatches =>
+      'Ничего не найдено. Включите больше уровней или категорий либо очистите id.';
+
+  @override
+  String get logsFilterHint => 'Фильтр по id';
+
+  @override
+  String logsNew(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count новых',
+      one: '$count новое',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String logField(String field) {
+    String _temp0 = intl.Intl.selectLogic(field, {
+      'level': 'Уровень',
+      'moment': 'Время',
+      'source': 'Источник',
+      'ids': 'Идентификаторы',
+      'fields': 'Поля',
+      'error': 'Ошибка',
+      'stackTrace': 'Стек вызовов',
+      'other': '$field',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get logCopied => 'Скопировано';
+
+  @override
+  String notifyKind(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'direct': 'Личные чаты',
+      'group': 'Группы',
+      'channel': 'Каналы',
+      'other': '$kind',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get notifyResetTitle => 'Сбросить уведомления';
+
+  @override
+  String get notifyResetQuestion =>
+      'Все настройки уведомлений вернутся к исходным: на этом устройстве и для вашего аккаунта.';
+
+  @override
+  String get notifyChatsSection => 'Уведомления из чатов';
+
+  @override
+  String get notifyChatsHint =>
+      'Хранятся в вашем аккаунте: их соблюдает каждое устройство, на котором вы вошли.';
+
+  @override
+  String get notifyAllow => 'Разрешить уведомления';
+
+  @override
+  String get notifyNotAllowedYet => 'Уведомления ещё не разрешены';
+
+  @override
+  String get notifyTurnedOff => 'Выключены в настройках системы';
+
+  @override
+  String get notifyInAppSection => 'Уведомления в приложении';
+
+  @override
+  String get notifyInAppSounds => 'Звуки в приложении';
+
+  @override
+  String get notifyInAppVibrate => 'Вибрация в приложении';
+
+  @override
+  String get notifyInAppPreview => 'Текст в приложении';
+
+  @override
+  String get notifyInChatSounds => 'Звуки в чате';
+
+  @override
+  String get notifyInChatSoundsDetail => 'Сообщение в чате, который вы читаете';
+
+  @override
+  String get notifyBadgeSection => 'Счётчик на значке';
+
+  @override
+  String get notifyBadgeMuted => 'Учитывать чаты без звука';
+
+  @override
+  String get notifyBadgeMessages => 'Считать непрочитанные сообщения';
+
+  @override
+  String get notifyBadgeMessagesDetail =>
+      'Если выключено, считаются чаты с непрочитанными';
+
+  @override
+  String get notifyOtherSection => 'Другое';
+
+  @override
+  String get notifySystemSettings => 'Настройки системы';
+
+  @override
+  String get notifySystemSettingsDetail => 'Уведомления приложения в системе';
+
+  @override
+  String get notifyResetAll => 'Сбросить все уведомления';
+
+  @override
+  String notifyState(String state) {
+    String _temp0 = intl.Intl.selectLogic(state, {
+      'off': 'Выключены',
+      'withPreview': 'Включены, с текстом',
+      'other': 'Включены, без текста',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get notifyShow => 'Показывать уведомления';
+
+  @override
+  String get notifyPreview => 'Текст сообщения';
+
+  @override
+  String get notifyPreviewDetail => 'Сообщение в уведомлении';
+
+  @override
+  String get notifySuggestionTitle => 'Включите уведомления';
+
+  @override
+  String get notifySuggestionDetail =>
+      'Узнавайте о новых сообщениях, пока эта вкладка в фоне';
+
+  @override
+  String get notesHint => 'Списки включены: начните строку с «- » или «1. ».';
+
+  @override
+  String get settingsMessagesSection => 'Сообщения';
+
+  @override
+  String get settingsMessagesHint =>
+      'Когда крупные эмодзи включены, сообщение из одних эмодзи показывается крупно и без пузыря.';
+
+  @override
+  String get settingsCorners => 'Углы сообщений';
+
+  @override
+  String get settingsCornersQuestion => 'Насколько скруглить пузыри?';
+
+  @override
+  String get settingsCornersAnswer => 'Подвигайте ползунок и посмотрите.';
+
+  @override
+  String get settingsLargeEmoji => 'Крупные эмодзи';
+
+  @override
+  String get settingsEnlargeUpTo => 'Увеличивать до';
+
+  @override
+  String get settingsEnlargeUpToDetail =>
+      'Сколько обычных эмодзи в сообщении ещё показываются крупно';
+
+  @override
+  String get settingsChatListSection => 'Список чатов';
+
+  @override
+  String get settingsQuickActionHint =>
+      'Смахните чат в сторону пальцем или двумя пальцами на трекпаде, чтобы выполнить быстрое действие.';
+
+  @override
+  String get settingsQuickAction => 'Быстрое действие';
+
+  @override
+  String get settingsQuickActionOnSwipe => 'Быстрое действие при смахивании';
+
+  @override
+  String get settingsSwipeLeft => 'Смахивание влево в списке чатов';
+
+  @override
+  String get settingsSwipeChangeFolder => 'Сменить папку';
+
+  @override
+  String get settingsSwipeOff => 'Выключено';
+
+  @override
+  String get settingsFoldersHint =>
+      'Папки показываются вкладками над списком чатов. От того, кто в контактах, зависит, какие личные чаты показывает папка контактов.';
+
+  @override
+  String get settingsChatFolders => 'Папки с чатами';
+
+  @override
+  String get settingsPrivacySection => 'Конфиденциальность';
+
+  @override
+  String get settingsPrivacyHint =>
+      'Если скрыть, другие увидят примерное время (недавно, на этой неделе, в этом месяце) вместо точного и статуса «в сети».';
+
+  @override
+  String get settingsLastSeenDetail => 'Кто видит, когда вы были в сети';
+
+  @override
+  String get settingsDemosSection => 'Примеры';
+
+  @override
+  String get settingsNotesDetail =>
+      'Поле с маркированными и нумерованными списками';
+
+  @override
+  String get settingsDataSection => 'Данные и диагностика';
+
+  @override
+  String get settingsLogsDetail => 'Журнал диагностики приложения';
+
+  @override
+  String get settingsClearCache => 'Очистить кэш сообщений';
+
+  @override
+  String settingsCacheState(String state) {
+    String _temp0 = intl.Intl.selectLogic(state, {
+      'clearing': 'Очищаем…',
+      'cleared': 'Очищено',
+      'other': 'Все чаты снова прочитаются с сервера',
+    });
+    return '$_temp0';
+  }
 }
