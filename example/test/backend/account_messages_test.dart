@@ -646,6 +646,18 @@ void _supabaseOnly() {
     });
   }
 
+  test('an answer whose field has another type reads as unreachable', () async {
+    answer = (_, _) async => {'message': 'words'};
+    expect(
+      await messages.sender.send(_send(chat, 'cm1', 'x')),
+      isA<OutgoingSendAnswer$Unreachable<OutgoingPayload>>(),
+    );
+    expect(
+      await messages.edits.send(_edit(chat, const EditTarget.sent(3), 'x')),
+      isA<OutgoingEditAnswer$Unreachable>(),
+    );
+  });
+
   test('a read mark refused is a refusal with its slug; one not heard is '
       'unreachable', () async {
     late BackendFailure failure;

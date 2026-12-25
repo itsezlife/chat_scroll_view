@@ -2,9 +2,6 @@ import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_error_
 
 /// Why a call to the backend did not do what it asked: the one failure of
 /// every call.
-///
-/// A malformed answer is not one: decoding throws what it throws
-/// ([FormatException], json_annotation's `CheckedFromJsonException`).
 sealed class BackendFailure implements Exception {
   const BackendFailure();
 
@@ -19,6 +16,10 @@ sealed class BackendFailure implements Exception {
   /// See [BackendFailure$Refused].
   const factory BackendFailure.refused(String slug, [String? message]) =
       BackendFailure$Refused;
+
+  /// See [BackendFailure$Malformed].
+  const factory BackendFailure.malformed(String function, Object cause) =
+      BackendFailure$Malformed;
 
   /// The failure an Edge Function's `error` object tells: a slug the
   /// backend's errors table marks safe to retry is the server busy, any
@@ -91,4 +92,21 @@ final class BackendFailure$Refused extends BackendFailure {
   @override
   String toString() =>
       'The backend refused: [$slug]${message == null ? '' : ' $message'}';
+}
+
+/// A backend call answered with something that is not the function's: a body
+/// that is not JSON (a captive portal's page), a field missing or of another
+/// type.
+final class BackendFailure$Malformed extends BackendFailure {
+  /// [function]'s answer, which [cause] says could not be read.
+  const BackendFailure$Malformed(this.function, this.cause);
+
+  /// The function asked.
+  final String function;
+
+  /// What its decoding threw.
+  final Object cause;
+
+  @override
+  String toString() => 'The backend answered $function unreadably: $cause';
 }

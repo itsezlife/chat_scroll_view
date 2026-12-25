@@ -161,24 +161,26 @@ void main() {
       );
     });
 
-    test('a read mark is the server\'s own call; a chat of another source is '
-        'not taken', () async {
-      expect(
-        await commands.chatState(
-          const ChatId('backend.1'),
-          const ChatAction.readMark(9),
-        ),
-        _done,
-      );
-      _expectLast(server, 'read_history', {'p_chat_id': 1, 'p_max_id': 9});
-      expect(
-        commands.chatState(
-          const ChatId('ada'),
-          const ChatAction.markUnread(unread: true),
-        ),
-        isNull,
-      );
-    });
+    test(
+      'a read mark goes with the chat\'s messages; a chat of another source is '
+      'not taken',
+      () async {
+        expect(
+          commands.chatState(
+            const ChatId('backend.1'),
+            const ChatAction.readMark(9),
+          ),
+          isNull,
+        );
+        expect(
+          commands.chatState(
+            const ChatId('ada'),
+            const ChatAction.markUnread(unread: true),
+          ),
+          isNull,
+        );
+      },
+    );
 
     test('a mute is sent as its end in Unix seconds, none for unmuted', () {
       final until = DateTime.utc(2026, 12, 25, 12);

@@ -20,7 +20,6 @@ import 'package:content_model/content_model.dart'
 ///
 /// | Command | RPC |
 /// | --- | --- |
-/// | read mark | `read_history(p_chat_id, p_max_id)` |
 /// | mark unread | `update_chat_settings(p_chat_id, { marked_unread })` |
 /// | mute | `update_chat_settings(p_chat_id, { muted_until })` (Unix seconds, null unmuted) |
 /// | archive | `update_chat_settings(p_chat_id, { folder })` (1 archive, 0 main) |
@@ -35,8 +34,8 @@ import 'package:content_model/content_model.dart'
 /// | contact | `add_contact(p_user_id)`, `remove_contact(p_user_id)`, by the direct chat's other user |
 /// | draft | `save_draft(p_chat_id, { text })` (null clears it), without its formatting: the backend's drafts are plain text |
 ///
-/// A refusal carries the backend's slug. A message's delete is the chat
-/// source's, not the account's.
+/// A refusal carries the backend's slug. A message's delete and a read mark go
+/// with the chat's messages (`AccountMessages$Supabase`), not here.
 final class AccountCommands$Supabase implements AccountCommands {
   /// The commands [_client] sends.
   const AccountCommands$Supabase(this._client);
@@ -54,10 +53,6 @@ final class AccountCommands$Supabase implements AccountCommands {
     final chat = _idOf(chatId);
     if (chat == null) return null;
     final call = switch (action) {
-      ChatAction$ReadMark(:final upTo) => _client.readHistory(
-        chat,
-        maxId: upTo,
-      ),
       ChatAction$MarkUnread(:final unread) => _client.updateChatSettings(
         chat,
         BackendRequestAdapter.markedUnreadOf(unread: unread),
@@ -155,8 +150,8 @@ final class AccountCommands$Supabase implements AccountCommands {
       return const AccountCommandOutcome.done();
     } on BackendFailure catch (failure) {
       return switch (failure) {
-        BackendFailure$Unreachable() =>
-          const AccountCommandOutcome.unreachable(),
+        BackendFailure$Unreachable() ||
+        BackendFailure$Malformed() => const AccountCommandOutcome.unreachable(),
         BackendFailure$Refused(:final slug) => AccountCommandOutcome.refused(
           slug,
         ),

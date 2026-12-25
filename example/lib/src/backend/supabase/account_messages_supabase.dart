@@ -101,11 +101,10 @@ final class AccountMessages$Supabase implements AccountMessages {
           retryAfter,
         ),
         BackendFailure$Refused(:final slug) => refused(slug),
+        // Something else answered. Asked again it changes nothing, by the
+        // ids the calls carry.
+        BackendFailure$Malformed() => unreachable(null),
       };
-    } on FormatException {
-      // A body that is not the function's: something else answered. Asked
-      // again it changes nothing, by the ids the calls carry.
-      return unreachable(null);
     }
   }
 }
