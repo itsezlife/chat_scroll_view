@@ -337,6 +337,25 @@ interruption, and the in-process transport's latency and failure switches. A
 row in the tail opens the journal filtered to its message. Each action writes
 a `debugAction` event before it acts, so the record survives a kill.
 
+## The backend
+
+The app runs on one of two servers, picked by `CHAT_SOURCE`: the in-process
+one (the default) or Supabase (`CHAT_SOURCE=backend`). The step "Connect the
+backend" reads the choice and builds an `AccountBackend`
+(`lib/src/backend/backend.dart`): the session, the update log, presence, the
+chats' history, the senders, the account's commands (chat state, filters,
+contacts, drafts), the notification settings, push, uploads and the server's
+link. Nothing else in the app knows which server it is on.
+
+What the Supabase backend does not do yet:
+
+| | In process | Supabase |
+| --- | --- | --- |
+| media in a message | sent and stored | the text alone is stored; the upload stays in the process |
+| a chat's draft in the list | written by the composer | read from other devices; the composer keeps its own on the device |
+| reactions in the list | shown | none |
+| push | none | the device RPCs exist; no build has a push service |
+
 ## Account sync on the demo chats
 
 The demo chats follow account sync (`SyncEngine`, ADR 053) with no hosted
@@ -373,7 +392,7 @@ default) the list shows the demo entries as they are.
 
 ## Account sync on the backend
 
-With `CHAT_SOURCE=backend` the engine follows the backend's update log
+Over Supabase the engine follows the backend's update log
 instead (`BackendSyncSource`, under `lib/src/backend/supabase/`):
 the account sync Edge Functions (`get_state`, `get_difference`,
 `load_dialogs`, `get_peer_dialogs`) and the Realtime inserts of

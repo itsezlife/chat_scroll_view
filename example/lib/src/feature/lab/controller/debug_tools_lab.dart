@@ -11,6 +11,7 @@ import 'package:chat_scroll_view_example/src/feature/lab/controller/outbox_debug
 import 'package:chat_scroll_view_example/src/feature/lab/controller/panel_trace.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/save_debug_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/scroll_lab.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/lab_backend.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/capabilities_switcher_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_debug_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/demo_server_script_sheet.dart';
@@ -75,6 +76,9 @@ final class DebugTools$Lab implements DebugTools {
   final DemoNetworkCut Function() _networkCut;
   final ValueNotifier<bool> Function() _serverSilent;
 
+  /// The in-process server behind the app, where it runs over one.
+  late final LabBackend backend = LabBackend(_dependencies);
+
   /// The outbox panel's actions.
   late final OutboxDebugActions outboxActions = _teardowns.own(
     OutboxDebugActions(
@@ -83,7 +87,7 @@ final class DebugTools$Lab implements DebugTools {
         final transfers? => TransferDebugHooks.engine(
           transfers,
           cut: _networkCut(),
-          transport: _dependencies.uploadTransport,
+          transport: backend.uploads,
         ),
         null => null,
       },
@@ -106,7 +110,7 @@ final class DebugTools$Lab implements DebugTools {
   );
 
   /// The in-process server's "send while away"; null over another server.
-  late final AwayPosts? awayPosts = switch (_dependencies.accountSync?.log) {
+  late final AwayPosts? awayPosts = switch (backend.log) {
     final log? => _teardowns.own<AwayPosts>(
       AwayPosts(log),
       (away) => away.dispose(),
@@ -143,7 +147,8 @@ final class ChatDebugTools$Lab implements ChatDebugTools {
     final dependencies = lab._dependencies;
     if (!dependencies.config.lab.debugTools) return const [];
     final chatId = subject.chatId;
-    final log = dependencies.accountSync?.log;
+    final backend = lab.backend;
+    final log = backend.log;
     return [
       if (subject.hasOutbox()) ...[
         DebugTool(
@@ -174,7 +179,7 @@ final class ChatDebugTools$Lab implements ChatDebugTools {
               chatId: chatId,
               actions: lab.outboxActions,
               journal: dependencies.journal,
-              transport: dependencies.uploadTransport,
+              transport: backend.uploads,
               uploadServer: dependencies.config.uploadServer,
               accountSync: dependencies.accountSync,
               away: lab.awayPosts,
@@ -182,7 +187,7 @@ final class ChatDebugTools$Lab implements ChatDebugTools {
           ),
         ),
       ],
-      if (dependencies.demoPresence case final presence?)
+      if (backend.presence case final presence?)
         DebugTool(
           id: ChatDebugToolId.presence,
           icon: Icons.person_pin_circle_outlined,

@@ -1,5 +1,6 @@
 import 'package:chat_outbox/chat_outbox.dart' show OutboxTransfers;
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/platform/cache_directory.dart'
     as environment_specific;
@@ -55,6 +56,7 @@ final class InitializationEnvironment {
     this.deviceSignals,
     this.outboxTransfers,
     this.peerReadDelay = DemoChatServer.peerReadDelay,
+    this.openSupabase = SupabaseProject.open,
     this.accountSync = true,
     this.presence = true,
     this.notifications = PlatformNotifications.platform,
@@ -141,6 +143,14 @@ final class InitializationEnvironment {
   /// reads it (the second check); null leaves it unread, for a test that
   /// reads it on purpose (`DemoChatServer.markRead`).
   final Duration? peerReadDelay;
+
+  /// Opens the Supabase project where [config] names that backend; a test
+  /// answers one over an in-memory server.
+  final Future<SupabaseProject> Function({
+    required String url,
+    required String publishableKey,
+  })
+  openSupabase;
 
   /// Whether the demo chats follow account sync: the demo server's update
   /// log, the sync engine over the app database's account cache, and the

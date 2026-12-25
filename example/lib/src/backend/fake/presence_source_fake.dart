@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
@@ -49,7 +50,7 @@ final class DemoPeer {
 /// listener hears it resubscribed and asks the statuses again. Requests
 /// take [latency] and throw [PresenceUnreachable] while the server cannot
 /// be reached.
-final class DemoPresence implements PresenceSource {
+final class DemoPresence implements PresenceRemote {
   /// The presence of [log]'s chats for [self], reachable while
   /// [reachable] says so.
   DemoPresence({
@@ -165,7 +166,7 @@ final class DemoPresence implements PresenceSource {
     return const UserStatus.recently();
   }
 
-  /// Tells the server the user's privacy (the setting's publish).
+  @override
   Future<void> setPrivacy(LastSeenPrivacy value) async {
     await _answer();
     privacy.value = value;
@@ -249,7 +250,9 @@ final class DemoPresence implements PresenceSource {
   /// The user a message of [chatId] by [sender] (the demo server's one peer
   /// name) came from: the direct chat's peer, or the group typer who posted
   /// last; null for the user's own and for nobody known.
+  @override
   UserId? userOf(CachedChatId chat, String sender) {
+    if (sender == _log.user) return null;
     final peers = peersOf(chat.value);
     if (peers.isEmpty) return null;
     return _$lastPoster[chat.value] ??

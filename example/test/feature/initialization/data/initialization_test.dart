@@ -78,23 +78,4 @@ void main() {
     expect(tester.binding.sendFramesToEngine, isTrue);
     expect(made, same(injected.dependencies));
   });
-
-  test('the app opens the messages its config names, and the backend\'s '
-      'chats over the backend', () {
-    ChatDemoApp app(AppConfig config) => ChatDemoApp.configured(config);
-
-    for (final messages in BundledMessages.values) {
-      final made = app(AppConfig(bundledMessages: messages));
-      // The comments are the screen's own source; the showcase is read from
-      // the app's dependencies.
-      expect(
-        made.chatDataSourceLoader ?? made.chatDataSourceFor,
-        messages == BundledMessages.comments ? isNull : isNotNull,
-        reason: '$messages',
-      );
-    }
-    final backend = app(const AppConfig(backend: AppBackend.supabase));
-    expect(backend.chatDataSourceLoader, isNull);
-    expect(backend.chatDataSourceFor, isNotNull);
-  });
 }

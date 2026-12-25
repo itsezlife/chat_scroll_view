@@ -102,7 +102,8 @@ class BackendChatDataSource extends ChatDataSource
   /// sync); [userId] is the user the chat sends and reads as. Each run of
   /// [catchUp] (the engine's chat-box tier, after the log answered too
   /// long) brings the loaded window up to date as it lands
-  /// (`CachedChatHistory.applyCatchUp`). A
+  /// (`CachedChatHistory.applyCatchUp`). [invoke] calls the Edge Functions
+  /// instead of [client]. A
   /// `load_chat` the server cannot answer (no connection, a timeout, a
   /// transient error), or has not answered within [openDeadline], opens the
   /// chat from the cache's last known span when it has one. Any other
@@ -116,12 +117,14 @@ class BackendChatDataSource extends ChatDataSource
     MessageCache? cache,
     SyncEngine? sync,
     MessageCatchUp? catchUp,
+    EdgeFunctionInvoker? invoke,
     Duration openDeadline = ChatOpenWindow.deadline,
   }) => BackendChatDataSource(
     client: client,
     chatId: chatId,
     userId: userId,
     transport: transport,
+    invokeOverride: invoke,
   )._connect(cache, sync, catchUp, openDeadline);
 
   /// Connects to the test backend and seeds boundaries.

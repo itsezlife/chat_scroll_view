@@ -1,4 +1,5 @@
 import 'package:chat_outbox/testing.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialize_dependencies.dart';
@@ -23,6 +24,12 @@ import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_library/mpx_library.dart' show MediaLibrary, MediaSaver;
 import 'package:mpx_library/testing.dart';
 import 'package:mpx_transfer/mpx_transfer.dart' show TransferEnvelope;
+
+/// The configuration of a test that names none: the bundled comments, each
+/// chat of the list with its own history.
+const AppConfig testConfig = AppConfig(
+  bundledMessages: BundledMessages.comments,
+);
 
 /// The environment of a test: nothing on disk, no process policy touched,
 /// and every platform part a stand-in.
@@ -49,6 +56,12 @@ import 'package:mpx_transfer/mpx_transfer.dart' show TransferEnvelope;
 /// server's deliveries directly, and no sync engine runs behind a test that
 /// does not exercise it.
 ///
+/// The chats open with their own bundled comments ([testConfig]); a [config]
+/// of a test's own names its messages itself.
+///
+/// Over the Supabase backend the project is [supabase] (an in-memory server's,
+/// `FakeBackendServer.project`): a test opens no client of its own.
+///
 /// The outbox makes its jobs through [outboxTransfers] (a new fake unless
 /// given), so a test scripts the jobs' states and no engine journals on
 /// disk. The media saver is a `FakeMediaSaver` unless [startSaver] makes
@@ -59,7 +72,7 @@ import 'package:mpx_transfer/mpx_transfer.dart' show TransferEnvelope;
 /// memory), [databaseDirectory] the app database's (none: in memory),
 /// [config]'s disk switch is theirs and [glyphCache] keeps the baked pages.
 InitializationEnvironment testEnvironment({
-  AppConfig config = const AppConfig(),
+  AppConfig config = testConfig,
   KeyValueStore? storage,
   EmojiAssetLoader? loader,
   RichClipboard? clipboard,
@@ -78,8 +91,12 @@ InitializationEnvironment testEnvironment({
   bool presence = false,
   PlatformNotificationsStarter notifications = _fakeNotifications,
   Future<void> Function()? firstFrame,
+  SupabaseProject? supabase,
 }) => InitializationEnvironment(
   config: config,
+  openSupabase: ({required url, required publishableKey}) async =>
+      supabase ??
+      (throw StateError('This test gave no Supabase project to open')),
   accountSync: accountSync,
   presence: presence,
   // No plugin channel: a fake sink records what the model draws.
@@ -116,7 +133,7 @@ InitializationEnvironment testEnvironment({
 /// The app's dependencies over [testEnvironment], for host-integration
 /// tests; see there for what each part is.
 Future<Dependencies> createTestDependencies({
-  AppConfig config = const AppConfig(),
+  AppConfig config = testConfig,
   FakeKeyValueStore? storage,
   EmojiAssetLoader? loader,
   LottiePlaybackStarter startLottie = _noLottie,
@@ -127,11 +144,15 @@ Future<Dependencies> createTestDependencies({
   MediaSaverStarter startSaver = _fakeSaver,
   MediaLibrary? Function()? mediaLibrary,
   bool accountSync = false,
+  bool presence = false,
   PlatformNotificationsStarter notifications = _fakeNotifications,
+  SupabaseProject? supabase,
 }) => $initializeDependencies(
   environment: testEnvironment(
     config: config,
     accountSync: accountSync,
+    presence: presence,
+    supabase: supabase,
     notifications: notifications,
     storage: storage,
     loader: loader,

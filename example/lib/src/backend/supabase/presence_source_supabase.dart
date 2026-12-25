@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
@@ -22,7 +23,7 @@ import 'package:content_model/content_model.dart';
 ///
 /// A malformed event is dropped; a malformed answer fails its request as
 /// the server refusing. A [BackendUnreachable] is [PresenceUnreachable].
-final class BackendPresenceSource implements PresenceSource {
+final class BackendPresenceSource implements PresenceRemote {
   /// The presence of [session]'s user over [transport].
   BackendPresenceSource({
     required BackendTransport transport,
@@ -115,9 +116,22 @@ final class BackendPresenceSource implements PresenceSource {
       BackendChatDataSource.chatIdOfCache(chat) ??
       (throw ArgumentError.value(chat, 'chat', 'not a backend chat'));
 
-  /// Tells the server who sees the user's last seen time.
+  @override
   Future<void> setPrivacy(LastSeenPrivacy privacy) =>
       _call('set_last_seen_privacy', {'p_privacy': privacy.value});
+
+  /// A row of the backend names its sender `user<id>`.
+  @override
+  UserId? userOf(CachedChatId chat, String sender) =>
+      switch (sender.startsWith(_senderPrefix)) {
+        true => switch (int.tryParse(sender.substring(_senderPrefix.length))) {
+          final id? => UserId(id),
+          null => null,
+        },
+        false => null,
+      };
+
+  static const String _senderPrefix = 'user';
 
   Future<Object?> _call(String function, Map<String, Object?> params) async {
     try {

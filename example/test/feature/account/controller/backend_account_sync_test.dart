@@ -10,7 +10,9 @@
 /// the app's visibility through the test binding's lifecycle.
 library;
 
+import 'package:chat_outbox/chat_outbox.dart' show ChatAction, ChatId;
 import 'package:chat_outbox/testing.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/sync_source_supabase.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
@@ -60,6 +62,18 @@ void main() {
 
   ChatSummary? summaryOf(CachedChatId chat) =>
       sync.chatList.value.where((summary) => summary.chat == chat).firstOrNull;
+
+  test('a chat list command in the action log reaches the server and comes '
+      'back on the row', () async {
+    demo
+      ..commands = AccountCommands$Supabase(server)
+      ..actions.put(
+        ChatId(_demo.value),
+        const ChatAction.pinChat(pinned: true),
+      );
+    await _settle();
+    expect(summaryOf(_demo)?.pinnedRank, 0);
+  });
 
   test('the launch signs in, joins, and lists the user\'s chats', () {
     expect(server.me, 1);

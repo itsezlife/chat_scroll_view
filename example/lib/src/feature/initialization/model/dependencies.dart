@@ -1,7 +1,5 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatSwipeAction;
-import 'package:chat_scroll_view_example/src/backend/fake/presence_source_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/sync_source_supabase.dart';
+import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/storage/database.dart';
 import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
@@ -11,9 +9,7 @@ import 'package:chat_scroll_view_example/src/feature/account/controller/account_
 import 'package:chat_scroll_view_example/src/feature/account/controller/connection_status.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_center_band_store.dart';
-import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_filter_writer.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/chat_draft_store.dart';
-import 'package:chat_scroll_view_example/src/feature/contacts/data/contact_writer.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_context.dart'
     show InitializationContext;
@@ -145,31 +141,17 @@ class Dependencies {
   /// [database] (for this launch only where that is in memory).
   late final MessageCache messageCache;
 
-  /// The backend's account sync source (`CHAT_SOURCE=backend` with account
-  /// sync on): its session is the user the backend's chats send and read
-  /// as. Null otherwise.
-  late final BackendSyncSource? backendSync;
+  /// The server the account is on, by the seams it answers.
+  late final AccountBackend backend;
 
   /// The account kept current by account sync: the chat list, the engine
   /// every chat follows and the outbox's receipts; null where the environment
   /// turned it off.
   late final AccountSync? accountSync;
 
-  /// Where the user's chat filters (folder tabs) are written: the demo
-  /// log's or the backend's; null where account sync is off.
-  late final ChatFilterWriter? chatFilters;
-
-  /// Where the user's contacts are added and removed: the demo log's or
-  /// the backend's; null where account sync is off.
-  late final ContactWriter? contacts;
-
   /// The account's presence (who types, who is online, the device's own
   /// status), beside [accountSync]; null where account sync is off.
   late final AccountPresence? presence;
-
-  /// The demo server's presence, for the debug sheet's drives; null over
-  /// the backend and without account sync.
-  late final DemoPresence? demoPresence;
 
   /// Who sees the user's last seen time and online status.
   late final StoredSetting<LastSeenPrivacy> lastSeen;
@@ -342,7 +324,7 @@ class Dependencies {
 
   // --- Outgoing messages and saves ---
 
-  /// The outgoing messages of every chat: the outbox, its fake server, each
+  /// The outgoing messages of every chat: the outbox and each
   /// chat's binding (`DemoOutbox.chat`).
   late final DemoOutbox outbox;
 
@@ -353,10 +335,6 @@ class Dependencies {
   /// The transfer engine the outbox's jobs run in, for a debug panel; null
   /// when the environment gave the outbox a fake.
   late final Transfers? transfers;
-
-  /// The in-process upload transport the engine sends to, for the debug
-  /// panel's switches; null when the environment gave the outbox a fake.
-  late final DemoUploadTransport? uploadTransport;
 
   /// The ask for the notification permission (the message notices', and
   /// on Android the transfer envelope's too), run when the chat list first

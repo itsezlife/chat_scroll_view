@@ -92,6 +92,9 @@ final class DemoConnection {
   /// When the server's link drops and how often it is probed while down.
   final LinkProbePolicy probePolicy;
 
+  /// The demo server's link on [monitor].
+  TransportLink get serverLink => _$server;
+
   /// Whether the demo server's link is up: down with the network or while
   /// the server answers nothing, up again once a probe answers.
   foundation.ValueListenable<bool> get serverReachable =>

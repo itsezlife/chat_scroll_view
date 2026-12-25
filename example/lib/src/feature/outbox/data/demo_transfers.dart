@@ -1,4 +1,3 @@
-import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
 import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -54,7 +53,7 @@ abstract final class DemoTransfers {
   /// tus to that server first (a job naming no transport takes the first)
   /// over [client], with [demo] after it.
   static List<UploadTransport> transportsFor({
-    required DemoUploadTransport demo,
+    required UploadTransport demo,
     Uri? devServer,
     HttpBytesClient? client,
   }) => [

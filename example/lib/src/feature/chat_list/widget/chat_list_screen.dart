@@ -37,6 +37,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatSwipeForm,
         OptimisticChatListCommands,
         SyncChatListDataSource;
+import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
@@ -44,12 +45,11 @@ import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
 import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/common/widget/glass_header.dart';
-import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_filter_writer.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_action_log.dart';
+import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_filter_writes.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_folders_page.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_tile.dart';
-import 'package:chat_scroll_view_example/src/feature/contacts/data/contact_writer.dart';
 import 'package:chat_scroll_view_example/src/feature/contacts/widget/contacts_page.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/chat_open_requests.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access.dart';
@@ -191,8 +191,7 @@ class ChatListScreen extends StatelessWidget {
     this.swipeAction,
     this.archivedEntries = archivedDemoEntries,
     this.folder = ChatFolder.main,
-    this.filterWriter,
-    this.contacts,
+    this.accountCommands,
     this.opens,
     this.notificationSuggestion,
     super.key,
@@ -206,18 +205,14 @@ class ChatListScreen extends StatelessWidget {
   /// for from a click (the web); null shows no row.
   final NotificationAccessPort? notificationSuggestion;
 
-  /// Where the user's contacts are added and removed; null leaves the
-  /// contacts page out.
-  final ContactWriter? contacts;
-
   /// Key of the header's "Done", which ends the tabs' edit mode.
   static const ValueKey<String> doneKey = ValueKey<String>(
     'chat-list-tabs-done',
   );
 
-  /// Where the user's chat filters (folder tabs) are written; null keeps
-  /// the filter commands off.
-  final ChatFilterWriter? filterWriter;
+  /// Where the user's chat filters (folder tabs) and contacts are written;
+  /// null keeps the filter commands off and leaves the contacts page out.
+  final AccountCommands? accountCommands;
 
   /// Whether the first archive's notice was shown on this device; null
   /// never shows it.
@@ -543,8 +538,8 @@ class _ChatListPageState extends State<_ChatListPage>
           local: _local,
           write: log.write,
           writePinnedOrder: log.writePinnedOrder,
-          writeFilter: switch (_screen.filterWriter) {
-            final writer? => ChatFilterWriter.settling(writer, _local),
+          writeFilter: switch (_screen.accountCommands) {
+            final commands? => ChatListFilterWrites(commands, _local).write,
             null => null,
           },
           policy: _policy,
@@ -793,7 +788,7 @@ class _ChatListPageState extends State<_ChatListPage>
           unsentWasSent: _screen.unsentWasSent,
           unsentChanges: _screen.unsentChanges,
           actionLog: _screen.actionLog,
-          filterWriter: _screen.filterWriter,
+          accountCommands: _screen.accountCommands,
           localChanges: _local,
           peeks: _screen.peeks ?? _ownPeeks,
           presence: _screen.presence,
@@ -1242,8 +1237,11 @@ class _ChatListPageState extends State<_ChatListPage>
   );
 
   Route<void> Function()? _contactsPage(SyncChatListDataSource data) =>
-      switch (_screen.contacts) {
-        final writer? => () => ContactsPage.route(data: data, writer: writer),
+      switch (_screen.accountCommands) {
+        final commands? => () => ContactsPage.route(
+          data: data,
+          commands: commands,
+        ),
         null => null,
       };
 
@@ -1255,7 +1253,7 @@ class _ChatListPageState extends State<_ChatListPage>
     return ChatListSettingsLinks(
       folders: !(data?.filters.isEmpty ?? true),
       foldersPage: switch ((data, commands)) {
-        (final data?, final commands?) when _screen.filterWriter != null =>
+        (final data?, final commands?) when _screen.accountCommands != null =>
           () => _foldersRoute(data, commands),
         _ => null,
       },
@@ -1403,7 +1401,7 @@ class _ChatListPageState extends State<_ChatListPage>
     ChatListController controller,
   ) {
     final filters = _data?.filters ?? ChatFilters.empty;
-    if (filters.isEmpty || _screen.filterWriter == null) return null;
+    if (filters.isEmpty || _screen.accountCommands == null) return null;
     final strings = ChromeStringsScope.chatListOf(context);
     return ChromeMenuEntry.page(
       id: 'add-to-folder',

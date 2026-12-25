@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:bulletins/bulletins.dart' show BulletinScope;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatListDataSource;
+import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
-import 'package:chat_scroll_view_example/src/feature/contacts/data/contact_writer.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page_frame.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_rows.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatIdentityScope;
@@ -17,12 +17,12 @@ import 'package:flutter/widgets.dart';
 /// The user's contacts, minimal: the people of the direct chats who are
 /// contacts, each with a remove (after a question), and "Add contact", a
 /// menu of the other direct chats' people. The change goes to the server
-/// ([ContactWriter]) and shows when the account's log brings each chat's
+/// ([AccountCommands]) and shows when the account's log brings each chat's
 /// summary back; one change per person at a time, and a refusal is a notice
 /// on this page. The saved chat is the user's own, not listed.
 class ContactsPage extends StatefulWidget {
-  /// The contacts among [data]'s direct chats, changed through [writer].
-  const ContactsPage({required this.data, required this.writer, super.key});
+  /// The contacts among [data]'s direct chats, changed through [commands].
+  const ContactsPage({required this.data, required this.commands, super.key});
 
   /// The page's title.
   static const String title = 'Contacts';
@@ -38,15 +38,15 @@ class ContactsPage extends StatefulWidget {
   final ChatListDataSource data;
 
   /// Where a change goes.
-  final ContactWriter writer;
+  final AccountCommands commands;
 
   /// The page as a route that slides in.
   static Route<void> route({
     required ChatListDataSource data,
-    required ContactWriter writer,
+    required AccountCommands commands,
   }) => AppPageRoute<void>(
     settings: const RouteSettings(name: 'contacts'),
-    builder: (context) => ContactsPage(data: data, writer: writer),
+    builder: (context) => ContactsPage(data: data, commands: commands),
   );
 
   @override
@@ -88,11 +88,11 @@ class _ContactsPageState extends State<ContactsPage> {
     if (!_pending.add(chat.chat)) return;
     final bulletins = BulletinScope.of(context);
     setState(() {});
-    final done = await widget.writer.setContact(chat, contact: contact);
+    final outcome = await widget.commands.contact(chat, contact: contact);
     if (!mounted) return;
     setState(() => _pending.remove(chat.chat));
     bulletins.show(
-      ChatBulletins.notice(switch ((done, contact)) {
+      ChatBulletins.notice(switch ((outcome.isDone, contact)) {
         (false, _) => "Couldn't reach the server. Try again.",
         (true, true) => '${chat.title} added to contacts',
         (true, false) => '${chat.title} removed from contacts',
