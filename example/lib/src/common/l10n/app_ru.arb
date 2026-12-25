@@ -1372,5 +1372,59 @@
       }
     }
   },
-  "unreadMessages": "Непрочитанные сообщения"
+  "unreadMessages": "Непрочитанные сообщения",
+  "messageMenuLabel": "{label, select, retry{Повторить} reply{Ответить} copy{Копировать} copySelectedMessages{Копировать выбранное как текст} copySelectedText{Копировать выделенный текст} copyLink{Копировать ссылку} copyCode{Копировать код} addFavourite{Добавить в Избранное} deleteFavourite{Удалить из Избранного} removeFavourite{Убрать из Избранного} addToStickers{Добавить в стикеры} addStickers{Добавить стикеры} viewStickerSet{Посмотреть набор стикеров} viewPack{Посмотреть набор} saveToGifs{Сохранить в GIF} saveGif{Сохранить GIF} edit{Изменить} pin{Закрепить} forward{Переслать} forwardSelected{Переслать выбранные} cancelSending{Отменить отправку} cancelSendingTitled{Отменить отправку} cancelUpload{Отменить загрузку} cancelEditing{Отменить изменение} cancelEditingTitled{Отменить изменение} delete{Удалить} deleteSelected{Удалить выбранные} selectMessage{Выбрать} selectUpTo{Выбрать до этого сообщения} clearSelection{Снять выделение} messageLogs{Журнал этого сообщения} other{}}",
+  "@messageMenuLabel": {
+    "description": "A row of the message menu; `label` is a MessageMenuLabel name. The platforms word some rows their own way.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "mediaActionLabel": "{action, select, saveToGallery{Сохранить в галерею} saveToDownloads{Сохранить в загрузки} saveAs{Сохранить как…} showInFolder{Показать в папке} copyImage{Копировать изображение} copyFileName{Копировать имя файла} share{Поделиться} cancelDownload{Отменить загрузку} other{}}",
+  "@mediaActionLabel": {
+    "description": "A row of the message menu that acts on one media item; `action` is a MediaItemAction name.",
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "emojiFromPack": "В сообщении эмодзи из набора {pack}.",
+  "@emojiFromPack": {
+    "description": "The entry under the message menu; `pack` is the title, drawn bold.",
+    "placeholders": {
+      "pack": {
+        "type": "String"
+      }
+    }
+  },
+  "emojiFromPacks": "В сообщении эмодзи из {packs}.",
+  "@emojiFromPacks": {
+    "description": "The entry under the message menu; `packs` is emojiPacksCount, drawn bold.",
+    "placeholders": {
+      "packs": {
+        "type": "String"
+      }
+    }
+  },
+  "emojiPacksCount": "{count, plural, one{{count} набора} few{{count} наборов} many{{count} наборов} other{{count} набора}}",
+  "@emojiPacksCount": {
+    "description": "Inside emojiFromPacks: \"from 3 Packs\".",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notBuilt": "Пока не сделано: {feature, select, forward{пересылка} reply{ответ} pin{закрепление} delete{удаление отсюда} react{реакции} share{отправка в другое приложение} copyImage{копирование изображения} voice{голосовые сообщения} downloads{открытие Загрузок} pageInPlace{открытие страницы на месте} pastedMedia{отправка вставленных медиа} emojiEffect{отправка эффекта эмодзи собеседнику} other{это}}",
+  "@notBuilt": {
+    "description": "Tapping something the app has a place for but no implementation of; `feature` is a NotBuilt name.",
+    "placeholders": {
+      "feature": {
+        "type": "String"
+      }
+    }
+  }
 }

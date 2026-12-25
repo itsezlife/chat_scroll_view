@@ -17,6 +17,7 @@ import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/util/chat_copy_feedback.dart';
@@ -466,7 +467,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     strings: () => ChatSaveStrings.of(_l10n),
     present: (progress) =>
         mounted ? SaveProgressDialog.show(context, progress) : () {},
-    openDownloads: () => _showNotice('Would open Downloads'),
+    openDownloads: () => _showNotBuilt(NotBuilt.downloads),
   );
 
   /// The debug switcher's rows over [_rights].
@@ -583,7 +584,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       _refreshEmojiPolicy,
     );
     _stickerInteractions = StickerInteractionStub(
-      onBroadcast: (broadcast) => _showNotice('Would broadcast $broadcast'),
+      onBroadcast: (_) => _showNotBuilt(NotBuilt.emojiEffect),
       // A real host counts the effects the animated-emoji set holds for the
       // emoji; the demo gives every emoji of the pack the same number.
       animationCount: (emoji) =>
@@ -1151,16 +1152,16 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       case ChatViewerAction.share:
         _onMediaAction(saves.messageId, item, MediaItemAction.share);
       case ChatViewerAction.forward:
-        _showNotice('Would forward the message');
+        _showNotBuilt(NotBuilt.forward);
       case ChatViewerAction.delete:
-        _showNotice('Would delete the message');
+        _showNotBuilt(NotBuilt.delete);
       case ChatViewerAction.showInChat:
         _showMessage(saves.messageId);
       case ChatViewerAction.reply:
         // The chat at the message, as Show in chat; the reply itself is a
         // stub, as the message menu's is.
         _showMessage(saves.messageId);
-        _showNotice('Would reply to the message');
+        _showNotBuilt(NotBuilt.reply);
     }
   }
 
@@ -1202,7 +1203,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       case LinkPreviewZone.body:
         _onLinkTap(messageId, page.title ?? '', page.url.toString());
       case LinkPreviewZone.button:
-        _showNotice('Would open the page in place: ${page.url.host}');
+        _showNotBuilt(NotBuilt.pageInPlace);
     }
   }
 
@@ -1219,9 +1220,11 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       case (MediaItemAction.share, _) when !item.kind.isPicture:
         unawaited(_files.share(messageId, item));
       case (MediaItemAction.showInFolder, _):
+      case (MediaItemAction.copyImage, _):
+        _showNotBuilt(NotBuilt.copyImage);
         unawaited(_files.reveal(messageId, item));
       case _:
-        _showNotice('Would ${action.name} the item');
+        _showNotBuilt(NotBuilt.share);
     }
   }
 
@@ -1426,7 +1429,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           onViewPack: (pack) => unawaited(_openPack(pack)),
           onLibraryEdit: (edit) =>
               _onLibraryEdited(widget.dependencies.libraryShown.apply(edit)),
-          onNotice: _showNotice,
+          onNotBuilt: _showNotBuilt,
           onMessageLogs: kDebugMode ? _openMessageLogs : null,
           onMediaAction: _onMediaAction,
           onMediaSave: (messageId, items, entry) => _saves.save(
@@ -1442,7 +1445,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           onCancelSending: (messageId, item) =>
               _outboxChat?.cancelItemAt(messageId, item.id),
           onCancelEditing: (messageId) => _outboxChat?.cancelEditAt(messageId),
-          onForwardItem: (_, _) => _showNotice('forward 1 item'),
+          onForwardItem: (_, _) => _showNotBuilt(NotBuilt.forward),
           onDeleteItem: _deleteMediaItem,
           onDenied: (actionId, messageId) =>
               _protection.reportDenied(switch (actionId) {
@@ -2185,17 +2188,14 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     if (!mounted) return false;
     final send = await showPastedMediaSheet(context, media);
     if (send) {
-      _showNotice(
-        media.length == 1
-            ? 'Would send 1 item'
-            : 'Would send ${media.length} items',
-      );
+      _showNotBuilt(NotBuilt.pastedMedia);
     }
     return send;
   }
 
-  // A demo label: what the screen would do, where the demo does nothing.
-  //
+  // Something the screen has a place for but does not do yet.
+  void _showNotBuilt(NotBuilt feature) => _showNotice(feature.text(_l10n));
+
   // Raised from callbacks of whatever surface is up (the viewer's actions,
   // a menu's), with no context of theirs: on the topmost live surface.
   void _showNotice(String text) {
@@ -2612,7 +2612,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
                   anchorSpace: _presentationSpace,
                   bulletins: _bulletins,
                   onAttachPressed: () => unawaited(_attach.open(context)),
-                  onVoicePressed: () => _showNotice('Voice is not in the demo'),
+                  onVoicePressed: () => _showNotBuilt(NotBuilt.voice),
                   searching: search.select(
                     (s) => s.maybeMap(closed: (_) => false, orElse: () => true),
                   ),

@@ -2240,4 +2240,100 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get unreadMessages => 'Unread messages';
+
+  @override
+  String messageMenuLabel(String label) {
+    String _temp0 = intl.Intl.selectLogic(label, {
+      'retry': 'Retry',
+      'reply': 'Reply',
+      'copy': 'Copy',
+      'copySelectedMessages': 'Copy Selected as Text',
+      'copySelectedText': 'Copy Selected Text',
+      'copyLink': 'Copy link',
+      'copyCode': 'Copy code',
+      'addFavourite': 'Add to Favorites',
+      'deleteFavourite': 'Delete from Favorites',
+      'removeFavourite': 'Remove from Favorites',
+      'addToStickers': 'Add to Stickers',
+      'addStickers': 'Add stickers',
+      'viewStickerSet': 'View sticker set',
+      'viewPack': 'View Pack',
+      'saveToGifs': 'Save to GIFs',
+      'saveGif': 'Save GIF',
+      'edit': 'Edit',
+      'pin': 'Pin',
+      'forward': 'Forward',
+      'forwardSelected': 'Forward Selected',
+      'cancelSending': 'Cancel sending',
+      'cancelSendingTitled': 'Cancel Sending',
+      'cancelUpload': 'Cancel upload',
+      'cancelEditing': 'Cancel editing',
+      'cancelEditingTitled': 'Cancel Editing',
+      'delete': 'Delete',
+      'deleteSelected': 'Delete Selected',
+      'selectMessage': 'Select',
+      'selectUpTo': 'Select up to this message',
+      'clearSelection': 'Clear Selection',
+      'messageLogs': 'Logs of this message',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String mediaActionLabel(String action) {
+    String _temp0 = intl.Intl.selectLogic(action, {
+      'saveToGallery': 'Save to Gallery',
+      'saveToDownloads': 'Save to Downloads',
+      'saveAs': 'Save As…',
+      'showInFolder': 'Show in Folder',
+      'copyImage': 'Copy Image',
+      'copyFileName': 'Copy File Name',
+      'share': 'Share',
+      'cancelDownload': 'Cancel Download',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String emojiFromPack(String pack) {
+    return 'This message contains emoji from $pack pack.';
+  }
+
+  @override
+  String emojiFromPacks(String packs) {
+    return 'This message contains emoji from $packs.';
+  }
+
+  @override
+  String emojiPacksCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Packs',
+      one: '1 Pack',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String notBuilt(String feature) {
+    String _temp0 = intl.Intl.selectLogic(feature, {
+      'forward': 'forwarding',
+      'reply': 'replying',
+      'pin': 'pinning',
+      'delete': 'deleting from here',
+      'react': 'reactions',
+      'share': 'sharing',
+      'copyImage': 'copying an image',
+      'voice': 'voice messages',
+      'downloads': 'opening Downloads',
+      'pageInPlace': 'opening a page in place',
+      'pastedMedia': 'sending pasted media',
+      'emojiEffect': 'sending an emoji effect to the other side',
+      'other': 'this',
+    });
+    return 'Not built yet: $_temp0';
+  }
 }

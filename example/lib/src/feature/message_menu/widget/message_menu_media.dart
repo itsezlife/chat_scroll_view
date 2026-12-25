@@ -89,7 +89,7 @@ abstract final class MessageMenuMediaRows {
   }) => [
     if (targets.isNotEmpty && saveEntry != null) saveRowOf(saveEntry, l10n),
     ...switch (targets) {
-      [final item] => rowsFor(allowedOf(item).difference(_savedByEntry)),
+      [final item] => rowsFor(allowedOf(item).difference(_savedByEntry), l10n),
       _ => const <ChatMessageMenuItem>[],
     },
   ];
@@ -155,26 +155,18 @@ abstract final class MessageMenuMediaRows {
   /// The rows of [allowed], in the actions' order. Cancel Download is the
   /// status control's, which shows only while the item loads: the menu,
   /// which cannot tell, leaves it out.
-  static List<ChatMessageMenuItem> rowsFor(Set<MediaItemAction> allowed) => [
+  static List<ChatMessageMenuItem> rowsFor(
+    Set<MediaItemAction> allowed,
+    AppLocalizations l10n,
+  ) => [
     for (final action in MediaItemAction.values)
       if (allowed.contains(action) && action != MediaItemAction.cancelDownload)
         ChatMessageMenuItem(
           id: idOf(action),
-          label: _labelOf(action),
+          label: l10n.mediaActionLabel(action.name),
           icon: _iconOf(action),
         ),
   ];
-
-  static String _labelOf(MediaItemAction action) => switch (action) {
-    MediaItemAction.saveToGallery => 'Save to Gallery',
-    MediaItemAction.saveToDownloads => 'Save to Downloads',
-    MediaItemAction.saveAs => 'Save As…',
-    MediaItemAction.showInFolder => 'Show in Folder',
-    MediaItemAction.copyImage => 'Copy Image',
-    MediaItemAction.copyFileName => 'Copy File Name',
-    MediaItemAction.share => 'Share',
-    MediaItemAction.cancelDownload => 'Cancel Download',
-  };
 
   static IconData _iconOf(MediaItemAction action) =>
       MessageMenuIcons.of(switch (action) {

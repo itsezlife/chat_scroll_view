@@ -27,6 +27,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_surface_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
@@ -279,7 +280,8 @@ void main() {
         actions: MessageMenuActions(
           onDelete: (_) {},
           onEdit: (_) {},
-          onNotice: (text) => surfaces.show(Bulletin(message: text)),
+          onNotBuilt: (feature) =>
+              surfaces.show(Bulletin(message: feature.text(TestL10n.en))),
         ),
       );
       unawaited(
@@ -322,7 +324,10 @@ void main() {
       await frames(tester);
 
       expect(find.text('Reply'), findsNothing, reason: 'the menu closed');
-      expect(chat.current.value?.bulletin.message, MessageMenuActionId.reply);
+      expect(
+        chat.current.value?.bulletin.message,
+        NotBuilt.reply.text(TestL10n.en),
+      );
     });
   });
 

@@ -3205,6 +3205,42 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Непрочитанные сообщения'**
   String get unreadMessages;
+
+  /// A row of the message menu; `label` is a MessageMenuLabel name. The platforms word some rows their own way.
+  ///
+  /// In ru, this message translates to:
+  /// **'{label, select, retry{Повторить} reply{Ответить} copy{Копировать} copySelectedMessages{Копировать выбранное как текст} copySelectedText{Копировать выделенный текст} copyLink{Копировать ссылку} copyCode{Копировать код} addFavourite{Добавить в Избранное} deleteFavourite{Удалить из Избранного} removeFavourite{Убрать из Избранного} addToStickers{Добавить в стикеры} addStickers{Добавить стикеры} viewStickerSet{Посмотреть набор стикеров} viewPack{Посмотреть набор} saveToGifs{Сохранить в GIF} saveGif{Сохранить GIF} edit{Изменить} pin{Закрепить} forward{Переслать} forwardSelected{Переслать выбранные} cancelSending{Отменить отправку} cancelSendingTitled{Отменить отправку} cancelUpload{Отменить загрузку} cancelEditing{Отменить изменение} cancelEditingTitled{Отменить изменение} delete{Удалить} deleteSelected{Удалить выбранные} selectMessage{Выбрать} selectUpTo{Выбрать до этого сообщения} clearSelection{Снять выделение} messageLogs{Журнал этого сообщения} other{}}'**
+  String messageMenuLabel(String label);
+
+  /// A row of the message menu that acts on one media item; `action` is a MediaItemAction name.
+  ///
+  /// In ru, this message translates to:
+  /// **'{action, select, saveToGallery{Сохранить в галерею} saveToDownloads{Сохранить в загрузки} saveAs{Сохранить как…} showInFolder{Показать в папке} copyImage{Копировать изображение} copyFileName{Копировать имя файла} share{Поделиться} cancelDownload{Отменить загрузку} other{}}'**
+  String mediaActionLabel(String action);
+
+  /// The entry under the message menu; `pack` is the title, drawn bold.
+  ///
+  /// In ru, this message translates to:
+  /// **'В сообщении эмодзи из набора {pack}.'**
+  String emojiFromPack(String pack);
+
+  /// The entry under the message menu; `packs` is emojiPacksCount, drawn bold.
+  ///
+  /// In ru, this message translates to:
+  /// **'В сообщении эмодзи из {packs}.'**
+  String emojiFromPacks(String packs);
+
+  /// Inside emojiFromPacks: "from 3 Packs".
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, one{{count} набора} few{{count} наборов} many{{count} наборов} other{{count} набора}}'**
+  String emojiPacksCount(int count);
+
+  /// Tapping something the app has a place for but no implementation of; `feature` is a NotBuilt name.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пока не сделано: {feature, select, forward{пересылка} reply{ответ} pin{закрепление} delete{удаление отсюда} react{реакции} share{отправка в другое приложение} copyImage{копирование изображения} voice{голосовые сообщения} downloads{открытие Загрузок} pageInPlace{открытие страницы на месте} pastedMedia{отправка вставленных медиа} emojiEffect{отправка эффекта эмодзи собеседнику} other{это}}'**
+  String notBuilt(String feature);
 }
 
 class _AppLocalizationsDelegate

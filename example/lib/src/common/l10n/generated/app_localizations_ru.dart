@@ -2195,4 +2195,102 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get unreadMessages => 'Непрочитанные сообщения';
+
+  @override
+  String messageMenuLabel(String label) {
+    String _temp0 = intl.Intl.selectLogic(label, {
+      'retry': 'Повторить',
+      'reply': 'Ответить',
+      'copy': 'Копировать',
+      'copySelectedMessages': 'Копировать выбранное как текст',
+      'copySelectedText': 'Копировать выделенный текст',
+      'copyLink': 'Копировать ссылку',
+      'copyCode': 'Копировать код',
+      'addFavourite': 'Добавить в Избранное',
+      'deleteFavourite': 'Удалить из Избранного',
+      'removeFavourite': 'Убрать из Избранного',
+      'addToStickers': 'Добавить в стикеры',
+      'addStickers': 'Добавить стикеры',
+      'viewStickerSet': 'Посмотреть набор стикеров',
+      'viewPack': 'Посмотреть набор',
+      'saveToGifs': 'Сохранить в GIF',
+      'saveGif': 'Сохранить GIF',
+      'edit': 'Изменить',
+      'pin': 'Закрепить',
+      'forward': 'Переслать',
+      'forwardSelected': 'Переслать выбранные',
+      'cancelSending': 'Отменить отправку',
+      'cancelSendingTitled': 'Отменить отправку',
+      'cancelUpload': 'Отменить загрузку',
+      'cancelEditing': 'Отменить изменение',
+      'cancelEditingTitled': 'Отменить изменение',
+      'delete': 'Удалить',
+      'deleteSelected': 'Удалить выбранные',
+      'selectMessage': 'Выбрать',
+      'selectUpTo': 'Выбрать до этого сообщения',
+      'clearSelection': 'Снять выделение',
+      'messageLogs': 'Журнал этого сообщения',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String mediaActionLabel(String action) {
+    String _temp0 = intl.Intl.selectLogic(action, {
+      'saveToGallery': 'Сохранить в галерею',
+      'saveToDownloads': 'Сохранить в загрузки',
+      'saveAs': 'Сохранить как…',
+      'showInFolder': 'Показать в папке',
+      'copyImage': 'Копировать изображение',
+      'copyFileName': 'Копировать имя файла',
+      'share': 'Поделиться',
+      'cancelDownload': 'Отменить загрузку',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String emojiFromPack(String pack) {
+    return 'В сообщении эмодзи из набора $pack.';
+  }
+
+  @override
+  String emojiFromPacks(String packs) {
+    return 'В сообщении эмодзи из $packs.';
+  }
+
+  @override
+  String emojiPacksCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count набора',
+      many: '$count наборов',
+      few: '$count наборов',
+      one: '$count набора',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String notBuilt(String feature) {
+    String _temp0 = intl.Intl.selectLogic(feature, {
+      'forward': 'пересылка',
+      'reply': 'ответ',
+      'pin': 'закрепление',
+      'delete': 'удаление отсюда',
+      'react': 'реакции',
+      'share': 'отправка в другое приложение',
+      'copyImage': 'копирование изображения',
+      'voice': 'голосовые сообщения',
+      'downloads': 'открытие Загрузок',
+      'pageInPlace': 'открытие страницы на месте',
+      'pastedMedia': 'отправка вставленных медиа',
+      'emojiEffect': 'отправка эффекта эмодзи собеседнику',
+      'other': 'это',
+    });
+    return 'Пока не сделано: $_temp0';
+  }
 }
