@@ -10,7 +10,6 @@ import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_poli
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_protection.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_file_actions.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_search_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_copy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_messages_copy_format.dart';
@@ -47,9 +46,10 @@ import 'package:mpx_transfer/mpx_transfer.dart' show PublishSource;
 import 'package:panel_pages/panel_pages.dart' show PackEditRequest;
 
 /// The user's commands on an open chat: from the menu of a message, the
-/// selection's bar, the media viewer, the composer, the attach sheet and the
-/// search, each answering a [ChatActionOutcome] its caller carries out on its
-/// own surface.
+/// selection's bar, the media viewer, the composer and the attach sheet, each
+/// answering a [ChatActionOutcome] its caller carries out on its own surface.
+///
+/// The search steps itself (`ChatSearchController`).
 ///
 /// | Commands | Come to |
 /// | --- | --- |
@@ -606,20 +606,6 @@ interface class ChatActions {
       ),
     );
     return _quiet;
-  }
-
-  /// Goes to the next hit of [search], the older one or the newer: one step
-  /// at a time, so a press while the chat is on its way does nothing.
-  ///
-  /// The hit moves only when the chat can go there: moving it first would
-  /// race the selection ahead of a dropped scroll and disable the buttons at
-  /// an end the chat never showed.
-  void stepSearch(ChatSearchController search, {required bool towardOlder}) {
-    if (_closed || _scroll.isAnimating) return;
-    final step = towardOlder ? search.peekOlder() : search.peekNewer();
-    if (step == null) return;
-    search.selectIndex(step.index);
-    showMessage(step.id);
   }
 
   // --- Packs -----------------------------------------------------------------

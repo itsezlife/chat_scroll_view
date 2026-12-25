@@ -119,14 +119,25 @@ final class ChatReadTracker {
     close();
     _source = source;
     _boundary = boundary;
-    _historyStale = historyStale?..addListener(_onHistoryStale);
+    _historyStale = historyStale?..addListener(lookForUnread);
     _readUpTo = _baseline.value;
+  }
+
+  /// Looks for the first unread message after the baseline again, for the
+  /// boundary given to [open]: what `historyStale` asks for, and what a host
+  /// asks for itself when the account said so while the chat was opening.
+  void lookForUnread() {
+    final from = switch (_baseline.value) {
+      final mark? => mark + 1,
+      null => _source?.newestKnownId,
+    };
+    if (from != null) _boundary?.setPendingBoundary(from);
   }
 
   /// Stops reading the chat's source (it failed, or another takes its
   /// place).
   void close() {
-    _historyStale?.removeListener(_onHistoryStale);
+    _historyStale?.removeListener(lookForUnread);
     _historyStale = null;
     _boundary = null;
     _source = null;
@@ -200,12 +211,4 @@ final class ChatReadTracker {
           when !_isSelfMessage(message))
         _sink.serverIdOf(id),
   };
-
-  void _onHistoryStale() {
-    final from = switch (_baseline.value) {
-      final mark? => mark + 1,
-      null => _source?.newestKnownId,
-    };
-    if (from != null) _boundary?.setPendingBoundary(from);
-  }
 }

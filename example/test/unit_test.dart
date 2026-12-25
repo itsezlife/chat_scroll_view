@@ -136,15 +136,14 @@ import 'feature/chat/controller/chat_open_at_last_read_test.dart'
     as chat_open_at_last_read_test;
 import 'feature/chat/controller/chat_open_controller_test.dart'
     as chat_open_controller_test;
-import 'feature/chat/controller/chat_reading_position_test.dart'
-    as chat_reading_position_test;
+import 'feature/chat/controller/chat_reader_test.dart' as chat_reader_test;
+import 'feature/chat/controller/chat_search_controller_test.dart'
+    as chat_search_controller_test;
 import 'feature/chat/controller/chat_session_test.dart' as chat_session_test;
 import 'feature/chat/controller/chat_texture_warmer_test.dart'
     as chat_texture_warmer_test;
 import 'feature/chat/controller/chat_viewport_insets_test.dart'
     as chat_viewport_insets_test;
-import 'feature/chat/controller/emoji_interaction_batcher_test.dart'
-    as emoji_interaction_batcher_test;
 import 'feature/chat/controller/unread_boundary_background_test.dart'
     as unread_boundary_background_test;
 import 'feature/chat/data/chat_center_band_store_test.dart'
@@ -152,7 +151,6 @@ import 'feature/chat/data/chat_center_band_store_test.dart'
 import 'feature/chat/data/chat_history_test.dart' as chat_history_test;
 import 'feature/chat/data/chat_open_window_test.dart' as chat_open_window_test;
 import 'feature/chat/data/chat_repository_test.dart' as chat_repository_test;
-import 'feature/chat/model/chat_back_policy_test.dart' as chat_back_policy_test;
 import 'feature/chat/model/chat_copy_test.dart' as chat_copy_test;
 import 'feature/chat/model/chat_messages_copy_format_test.dart'
     as chat_messages_copy_format_test;
@@ -1186,6 +1184,11 @@ void main() {
     'feature/chat/controller/chat_open_controller_test.dart',
     chat_open_controller_test.main,
   );
+  group('feature/chat/controller/chat_reader_test.dart', chat_reader_test.main);
+  group(
+    'feature/chat/controller/chat_search_controller_test.dart',
+    chat_search_controller_test.main,
+  );
   group(
     'feature/chat/controller/chat_session_test.dart',
     chat_session_test.main,
@@ -1193,10 +1196,6 @@ void main() {
   group(
     'feature/chat/widget/chat_open_screen_test.dart',
     chat_open_screen_test.main,
-  );
-  group(
-    'feature/chat/controller/chat_reading_position_test.dart',
-    chat_reading_position_test.main,
   );
   group(
     'feature/message/data/chat_body_markdown_test.dart',
@@ -1361,10 +1360,6 @@ void main() {
     chat_protection_test.main,
   );
   group(
-    'feature/chat/model/chat_back_policy_test.dart',
-    chat_back_policy_test.main,
-  );
-  group(
     'feature/chat/widget/chat_header_screen_test.dart',
     chat_header_screen_test.main,
   );
@@ -1409,10 +1404,6 @@ void main() {
   group(
     'feature/message/data/spoiler_round_trip_test.dart',
     spoiler_round_trip_test.main,
-  );
-  group(
-    'feature/chat/controller/emoji_interaction_batcher_test.dart',
-    emoji_interaction_batcher_test.main,
   );
   group(
     'feature/media_stack/data/glyph_probe_wiring_test.dart',

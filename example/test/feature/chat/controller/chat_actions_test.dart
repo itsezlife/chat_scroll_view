@@ -15,7 +15,6 @@ import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/util/chat_copy_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_protection.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_search_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/chat_outgoing_message.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_media_saves.dart';
@@ -779,14 +778,6 @@ void main() {
       await pumpEventQueue();
       expect(rig.library.committed.last, remove);
     });
-  });
-
-  test('a step of the search with no hit to go to moves nothing', () {
-    final rig = start();
-    final search = ChatSearchController(dataSource: source);
-    addTearDown(search.dispose);
-    rig.actions.stepSearch(search, towardOlder: true);
-    expect(rig.scroll.isAnimating, isFalse);
   });
 
   test('a closed chat does nothing, whatever is asked', () async {

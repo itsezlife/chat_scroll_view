@@ -14,6 +14,7 @@ import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizat
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_open_state.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_reader.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_session.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_session_environment.dart';
@@ -67,7 +68,7 @@ void main() {
   late Dependencies dependencies;
   late OpenedChat opened;
   late FakeSoftKeyboard keyboard;
-  late ValueNotifier<bool> reading;
+  late ChatReader reader;
   late _Groups groups;
 
   setUp(() async {
@@ -78,11 +79,16 @@ void main() {
       source: () async => source,
     ).open(_chat);
     keyboard = FakeSoftKeyboard();
-    reading = ValueNotifier(true);
+    reader = ChatReader(
+      chatId: _chat,
+      self: () => dependencies.backend.session.user,
+      accountSync: dependencies.accountSync,
+      notifications: dependencies.notifications,
+    );
     groups = _Groups();
   });
   tearDown(() async {
-    reading.dispose();
+    reader.dispose();
     await keyboard.dispose();
     dependencies.dispose();
   });
@@ -110,7 +116,7 @@ void main() {
     title: 'Chat',
     surfaces: _BlankSurfaces(),
     bulletinSurfaces: BulletinSurfaces(),
-    reading: reading,
+    reader: reader,
     environment: environment(previewing: previewing),
     view: binding.platformDispatcher.implicitView!,
     softKeyboard: keyboard,
