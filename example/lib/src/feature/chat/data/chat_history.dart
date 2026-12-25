@@ -6,9 +6,9 @@ import 'package:chat_outbox/chat_outbox.dart'
     show OutboxNumbering, OutboxNumbering$Local, OutboxNumbering$Server;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/data/chat_message_cache_codec.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/data/chat_open_window.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/data/placed_rows.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_open_window.dart';
+import 'package:chat_scroll_view_example/src/common/model/placed_rows.dart';
+import 'package:chat_scroll_view_example/src/common/storage/chat_message_cache_codec.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatMessageArchive;
 import 'package:content_model/content_model.dart';
 

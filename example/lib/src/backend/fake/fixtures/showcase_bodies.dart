@@ -1,10 +1,10 @@
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
+import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/common/content/lottie_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/common/content/static_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/common/content/video_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
-import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/lottie_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/static_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/video_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/common/model/sticker_message_body.dart';
 
 /// Message bodies that show the inline layer and the emoji-only bodies working
 /// in the demo host: custom emoji painted in the text, spoilers (with an

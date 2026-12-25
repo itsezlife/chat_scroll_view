@@ -1,8 +1,9 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/content/video_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_editability.dart';
-import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_action_id.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_catalog.dart';
@@ -11,7 +12,6 @@ import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_row.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_strip_enter.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/video_sticker_pack.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/gestures.dart';

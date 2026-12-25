@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:chat_scroll_view_example/src/feature/notifications/data/notify_settings_codec.dart';
-import 'package:chat_scroll_view_example/src/feature/notifications/data/notify_settings_server.dart';
+import 'package:chat_scroll_view_example/src/backend/notify_settings_server.dart';
+import 'package:chat_scroll_view_example/src/common/storage/notify_settings_codec.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ValueListenableBridge;
 import 'package:content_model/content_model.dart';

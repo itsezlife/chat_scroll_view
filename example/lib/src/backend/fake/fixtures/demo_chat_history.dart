@@ -1,7 +1,7 @@
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
+import 'package:chat_scroll_view_example/src/common/content/lottie_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
-import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/lottie_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/common/model/sticker_message_body.dart';
 import 'package:meta/meta.dart';
 
 /// What one demo chat of the list shipped with, past the comments every

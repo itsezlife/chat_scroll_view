@@ -9,7 +9,7 @@
 /// a drift shows here and not on a screen.
 library;
 
-import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_body_markdown.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/markdown.dart';
 import 'package:flutter_md/flutter_md.dart';

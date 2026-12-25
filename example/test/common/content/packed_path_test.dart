@@ -1,5 +1,5 @@
-import 'package:chat_scroll_view_example/src/feature/packs/data/lottie_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/packed_path.dart';
+import 'package:chat_scroll_view_example/src/common/content/lottie_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/common/content/packed_path.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart' show SvgPathData;

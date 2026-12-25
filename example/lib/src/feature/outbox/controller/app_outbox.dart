@@ -5,13 +5,13 @@ import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatDataSource;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/model/message_edit.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/unsent_messages.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outbox_row_adapter.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_attachments.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_edit.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/outgoing_payload.dart';
 import 'package:content_model/content_model.dart' show SyncEngine;
 
 /// The app's outbox: one `ChatOutbox` for every chat of the account, over

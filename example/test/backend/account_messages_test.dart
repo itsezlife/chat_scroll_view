@@ -26,10 +26,10 @@ import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.da
 import 'package:chat_scroll_view_example/src/backend/supabase/sync_source_supabase.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/data/chat_message_cache_codec.dart';
+import 'package:chat_scroll_view_example/src/common/model/message_edit.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
+import 'package:chat_scroll_view_example/src/common/storage/chat_message_cache_codec.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_edit.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/outgoing_payload.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';

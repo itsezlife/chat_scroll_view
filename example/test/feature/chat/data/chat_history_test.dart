@@ -10,8 +10,8 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart'
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/storage/chat_message_cache_codec.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_history.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/data/chat_message_cache_codec.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';

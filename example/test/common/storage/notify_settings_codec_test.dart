@@ -1,4 +1,4 @@
-import 'package:chat_scroll_view_example/src/feature/notifications/data/notify_settings_codec.dart';
+import 'package:chat_scroll_view_example/src/common/storage/notify_settings_codec.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 

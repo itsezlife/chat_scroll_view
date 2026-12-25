@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:account_cache_drift/account_cache_drift.dart'
     show DriftSyncStore;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/storage/database.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
@@ -14,7 +15,6 @@ import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_priv
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store_stored.dart';
-import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' as foundation;

@@ -1,8 +1,8 @@
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
-import 'package:chat_scroll_view_example/src/feature/message/data/chat_message_preview.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/outgoing_payload.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_message_preview.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show Listenable, ValueNotifier;
 

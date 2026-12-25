@@ -6,11 +6,11 @@
 library;
 
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
+import 'package:chat_scroll_view_example/src/common/content/lottie_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/feature/message/data/chat_message_preview.dart';
-import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_message_preview.dart';
+import 'package:chat_scroll_view_example/src/common/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/lottie_sticker_pack.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 

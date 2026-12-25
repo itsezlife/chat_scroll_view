@@ -7,8 +7,8 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:chat_scroll_view_example/src/common/content/lottie_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/lottie_sticker_pack.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

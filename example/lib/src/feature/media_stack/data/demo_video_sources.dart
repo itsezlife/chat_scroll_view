@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:chat_scroll_view_example/src/feature/packs/data/video_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/common/content/video_sticker_pack.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:flutter/services.dart';
 import 'package:mpx_core/mpx_core.dart' show MediaKey;

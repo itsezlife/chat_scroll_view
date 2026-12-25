@@ -6,9 +6,9 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart'
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_message_preview.dart';
 import 'package:chat_scroll_view_example/src/common/model/self_user.dart';
-import 'package:chat_scroll_view_example/src/feature/message/data/chat_message_preview.dart';
-import 'package:chat_scroll_view_example/src/feature/notifications/data/notify_settings_codec.dart';
+import 'package:chat_scroll_view_example/src/common/storage/notify_settings_codec.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' as foundation;
 import 'package:l/l.dart';

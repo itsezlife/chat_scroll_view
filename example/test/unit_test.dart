@@ -77,14 +77,29 @@ import 'chat_perf/semantics_test.dart' as chat_perf_semantics_test;
 import 'chat_perf/table_test.dart' as chat_perf_table_test;
 import 'chat_perf/trace_counts_test.dart' as chat_perf_trace_counts_test;
 import 'common/config/app_config_test.dart' as app_config_test;
+import 'common/content/animated_emoji_pack_test.dart'
+    as animated_emoji_pack_test;
+import 'common/content/lottie_sticker_pack_test.dart'
+    as lottie_sticker_pack_test;
+import 'common/content/packed_path_test.dart' as packed_path_test;
+import 'common/content/static_sticker_pack_test.dart'
+    as static_sticker_pack_test;
+import 'common/content/video_sticker_pack_test.dart' as video_sticker_pack_test;
 import 'common/l10n/app_language_test.dart' as app_language_test;
 import 'common/l10n/arb_keys_test.dart' as arb_keys_test;
 import 'common/l10n/chrome_strings_l10n_test.dart' as chrome_strings_l10n_test;
 import 'common/l10n/no_text_literals_test.dart' as no_text_literals_test;
+import 'common/model/chat_body_markdown_test.dart' as chat_body_markdown_test;
 import 'common/model/chat_bulletins_test.dart' as chat_bulletins_test;
 import 'common/model/chat_id_test.dart' as chat_id_test;
 import 'common/model/chat_message_markdown_test.dart'
     as chat_message_markdown_test;
+import 'common/model/chat_message_preview_test.dart'
+    as chat_message_preview_test;
+import 'common/model/chat_open_window_test.dart' as chat_open_window_test;
+import 'common/model/outgoing_payload_test.dart' as outgoing_payload_test;
+import 'common/model/sticker_message_body_test.dart'
+    as sticker_message_body_test;
 import 'common/platform/cache_directory_test.dart' as cache_directory_test;
 import 'common/router/app_navigator_test.dart' as app_navigator_test;
 import 'common/router/app_sheet_test.dart' as app_sheet_test;
@@ -93,6 +108,8 @@ import 'common/router/app_surface_keyboard_test.dart'
 import 'common/storage/chat_records_test.dart' as chat_records_test;
 import 'common/storage/database_test.dart' as database_test;
 import 'common/storage/drift_web_assets_test.dart' as drift_web_assets_test;
+import 'common/storage/notify_settings_codec_test.dart'
+    as notify_settings_codec_test;
 import 'common/storage/stored_setting_test.dart' as stored_setting_test;
 import 'common/theme/app_theme_test.dart' as app_theme_test;
 import 'common/theme/colour_literals_test.dart' as colour_literals_test;
@@ -151,7 +168,6 @@ import 'feature/chat/controller/unread_boundary_background_test.dart'
 import 'feature/chat/data/chat_center_band_store_test.dart'
     as chat_center_band_store_test;
 import 'feature/chat/data/chat_history_test.dart' as chat_history_test;
-import 'feature/chat/data/chat_open_window_test.dart' as chat_open_window_test;
 import 'feature/chat/data/chat_repository_test.dart' as chat_repository_test;
 import 'feature/chat/model/chat_copy_test.dart' as chat_copy_test;
 import 'feature/chat/model/chat_messages_copy_format_test.dart'
@@ -367,10 +383,6 @@ import 'feature/media_viewer/data/chat_wide_viewer_test.dart'
     as chat_wide_viewer_test;
 import 'feature/media_viewer/data/viewer_open_time_test.dart'
     as viewer_open_time_test;
-import 'feature/message/data/chat_body_markdown_test.dart'
-    as chat_body_markdown_test;
-import 'feature/message/data/chat_message_preview_test.dart'
-    as chat_message_preview_test;
 import 'feature/message/data/message_settings_test.dart'
     as message_settings_test;
 import 'feature/message/data/spoiler_round_trip_test.dart'
@@ -390,8 +402,6 @@ import 'feature/message/model/message_editability_test.dart'
 import 'feature/message/model/message_tokens_test.dart' as message_tokens_test;
 import 'feature/message/model/reference_media_sizes_test.dart'
     as reference_media_sizes_test;
-import 'feature/message/model/sticker_message_body_test.dart'
-    as sticker_message_body_test;
 import 'feature/message/widget/body_prefill_test.dart' as body_prefill_test;
 import 'feature/message/widget/cached_label_test.dart' as cached_label_test;
 import 'feature/message/widget/delivery_mark_motion_test.dart'
@@ -474,8 +484,6 @@ import 'feature/notifications/controller/notification_prompt_test.dart'
     as notification_prompt_test;
 import 'feature/notifications/data/notification_settings_store_test.dart'
     as notification_settings_store_test;
-import 'feature/notifications/data/notify_settings_codec_test.dart'
-    as notify_settings_codec_test;
 import 'feature/notifications/data/push_notices_test.dart' as push_notices_test;
 import 'feature/notifications/platform/notice_answers_vm_test.dart'
     as notice_answers_vm_test;
@@ -514,12 +522,8 @@ import 'feature/outbox/controller/unsent_messages_test.dart'
 import 'feature/outbox/data/app_transfers_test.dart' as app_transfers_test;
 import 'feature/outbox/data/local_id_store_test.dart' as local_id_store_test;
 import 'feature/outbox/data/outgoing_media_test.dart' as outgoing_media_test;
-import 'feature/outbox/model/outgoing_payload_test.dart'
-    as outgoing_payload_test;
 import 'feature/outbox/widget/source_lost_prompt_test.dart'
     as source_lost_prompt_test;
-import 'feature/packs/data/animated_emoji_pack_test.dart'
-    as animated_emoji_pack_test;
 import 'feature/packs/data/bundled_packs_test.dart' as bundled_packs_test;
 import 'feature/packs/data/chat_pack_targets_test.dart'
     as chat_pack_targets_test;
@@ -537,19 +541,12 @@ import 'feature/packs/data/joined_collection_source_test.dart'
 import 'feature/packs/data/known_content_test.dart' as known_content_test;
 import 'feature/packs/data/library_content_source_test.dart'
     as library_content_source_test;
-import 'feature/packs/data/lottie_sticker_pack_test.dart'
-    as lottie_sticker_pack_test;
 import 'feature/packs/data/lottie_sticker_pipeline_test.dart'
     as lottie_sticker_pipeline_test;
-import 'feature/packs/data/packed_path_test.dart' as packed_path_test;
 import 'feature/packs/data/shipped_packs_seed_test.dart'
     as shipped_packs_seed_test;
-import 'feature/packs/data/static_sticker_pack_test.dart'
-    as static_sticker_pack_test;
 import 'feature/packs/data/static_sticker_pipeline_test.dart'
     as static_sticker_pipeline_test;
-import 'feature/packs/data/video_sticker_pack_test.dart'
-    as video_sticker_pack_test;
 import 'feature/packs/widget/chat_pack_sheets_test.dart'
     as chat_pack_sheets_test;
 import 'feature/settings/controller/cache_clear_controller_test.dart'
@@ -677,7 +674,7 @@ void main() {
     notification_settings_store_test.main,
   );
   group(
-    'feature/notifications/data/notify_settings_codec_test.dart',
+    'common/storage/notify_settings_codec_test.dart',
     notify_settings_codec_test.main,
   );
   group(
@@ -911,10 +908,7 @@ void main() {
     'feature/outbox/controller/outbox_restart_test.dart',
     outbox_restart_test.main,
   );
-  group(
-    'feature/outbox/model/outgoing_payload_test.dart',
-    outgoing_payload_test.main,
-  );
+  group('common/model/outgoing_payload_test.dart', outgoing_payload_test.main);
   group(
     'feature/outbox/controller/outgoing_time_test.dart',
     outgoing_time_test.main,
@@ -1131,11 +1125,11 @@ void main() {
     chat_outbox_screen_test.main,
   );
   group(
-    'feature/message/data/chat_message_preview_test.dart',
+    'common/model/chat_message_preview_test.dart',
     chat_message_preview_test.main,
   );
   group(
-    'feature/message/model/sticker_message_body_test.dart',
+    'common/model/sticker_message_body_test.dart',
     sticker_message_body_test.main,
   );
   group(
@@ -1174,17 +1168,14 @@ void main() {
     mouse_back_button_test.main,
   );
   group(
-    'feature/packs/data/animated_emoji_pack_test.dart',
+    'common/content/animated_emoji_pack_test.dart',
     animated_emoji_pack_test.main,
   );
   group(
     'feature/message/model/message_body_context_test.dart',
     message_body_context_test.main,
   );
-  group(
-    'feature/chat/data/chat_open_window_test.dart',
-    chat_open_window_test.main,
-  );
+  group('common/model/chat_open_window_test.dart', chat_open_window_test.main);
   group(
     'feature/chat/data/chat_repository_test.dart',
     chat_repository_test.main,
@@ -1207,7 +1198,7 @@ void main() {
     chat_open_screen_test.main,
   );
   group(
-    'feature/message/data/chat_body_markdown_test.dart',
+    'common/model/chat_body_markdown_test.dart',
     chat_body_markdown_test.main,
   );
   group(
@@ -1219,7 +1210,7 @@ void main() {
     'feature/chat/controller/chat_texture_warmer_test.dart',
     chat_texture_warmer_test.main,
   );
-  group('feature/packs/data/packed_path_test.dart', packed_path_test.main);
+  group('common/content/packed_path_test.dart', packed_path_test.main);
   group(
     'feature/wallpaper/data/downloaded_pattern_test.dart',
     downloaded_pattern_test.main,
@@ -1286,15 +1277,15 @@ void main() {
     lottie_sticker_message_test.main,
   );
   group(
-    'feature/packs/data/lottie_sticker_pack_test.dart',
+    'common/content/lottie_sticker_pack_test.dart',
     lottie_sticker_pack_test.main,
   );
   group(
-    'feature/packs/data/static_sticker_pack_test.dart',
+    'common/content/static_sticker_pack_test.dart',
     static_sticker_pack_test.main,
   );
   group(
-    'feature/packs/data/video_sticker_pack_test.dart',
+    'common/content/video_sticker_pack_test.dart',
     video_sticker_pack_test.main,
   );
   group(

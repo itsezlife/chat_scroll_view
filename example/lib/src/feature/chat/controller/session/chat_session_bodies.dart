@@ -1,5 +1,6 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatStickerActivated;
+import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
@@ -10,7 +11,6 @@ import 'package:chat_scroll_view_example/src/feature/chat/model/chat_dependencie
 import 'package:chat_scroll_view_example/src/feature/message/model/document_embed.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/model/settings_groups.dart';
 import 'package:chat_ui/chat_ui.dart'
     show EmojiInteractionBatch, EmojiInteractionBatcher, EmojiInteractionSink;

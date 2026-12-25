@@ -10,17 +10,17 @@ import 'package:chat_outbox/chat_outbox.dart'
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatDataSource, IChatMessage;
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
+import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
+import 'package:chat_scroll_view_example/src/backend/notify_settings_server.dart';
+import 'package:chat_scroll_view_example/src/backend/push_devices.dart';
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_document.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/model/message_edit.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
 import 'package:chat_scroll_view_example/src/common/model/self_user.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/data/mention_directory.dart';
-import 'package:chat_scroll_view_example/src/feature/message/model/chat_document.dart';
-import 'package:chat_scroll_view_example/src/feature/notifications/data/notify_settings_server.dart';
-import 'package:chat_scroll_view_example/src/feature/notifications/data/push_devices.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_edit.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/outgoing_payload.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:meta/meta.dart';

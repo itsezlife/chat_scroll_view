@@ -4,8 +4,8 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_asse
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_history.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_messages.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
 
 /// The history one chat of the in-process server starts with: the messages
 /// `0..count-1`, the same ones at every read. What the user deletes and edits

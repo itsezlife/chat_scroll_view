@@ -7,10 +7,10 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_assets.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/data/chat_open_window.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/data/placed_rows.dart';
-import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_open_window.dart';
+import 'package:chat_scroll_view_example/src/common/model/placed_rows.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatMessageArchive;
 
 /// The bundled comments (GitHub issues) as a source of their own, with no

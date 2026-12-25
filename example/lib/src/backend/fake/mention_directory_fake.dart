@@ -1,5 +1,5 @@
 import 'package:chat_composer/chat_composer.dart' show ComposerQueryKind;
-import 'package:chat_scroll_view_example/src/feature/composer/data/mention_directory.dart';
+import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
 
 /// A fixed set of users and hashtags, as the chats' members and tag index.
 final class MentionDirectory$Fake implements MentionDirectory {

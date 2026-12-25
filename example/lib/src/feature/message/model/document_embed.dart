@@ -1,7 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
-import 'package:chat_scroll_view_example/src/feature/message/model/chat_document.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_document.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_tokens.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:flutter/foundation.dart';

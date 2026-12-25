@@ -7,8 +7,8 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatMediaSizePolicy,
         ChatStickerPlayback;
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_document.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
-import 'package:chat_scroll_view_example/src/feature/message/model/chat_document.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/document_embed.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';

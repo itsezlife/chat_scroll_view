@@ -1,4 +1,4 @@
-import 'package:chat_scroll_view_example/src/feature/packs/data/static_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/common/content/static_sticker_pack.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 

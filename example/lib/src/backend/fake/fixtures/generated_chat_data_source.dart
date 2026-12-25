@@ -5,7 +5,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.d
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/data/placed_rows.dart';
+import 'package:chat_scroll_view_example/src/common/model/placed_rows.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatMessageArchive;
 
 /// In-memory [ChatDataSource] that synthesizes messages on demand.

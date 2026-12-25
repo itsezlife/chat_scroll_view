@@ -1,4 +1,6 @@
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
+import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
+import 'package:chat_scroll_view_example/src/backend/push_devices.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_chats_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_messages_supabase.dart';
@@ -13,8 +15,6 @@ import 'package:chat_scroll_view_example/src/backend/supabase/push_registry_supa
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/sync_source_supabase.dart';
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/data/mention_directory.dart';
-import 'package:chat_scroll_view_example/src/feature/notifications/data/push_devices.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:mpx_transfer/mpx_transfer.dart' show UploadTransport;

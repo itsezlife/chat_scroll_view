@@ -2,8 +2,8 @@ import 'package:chat_outbox/chat_outbox.dart'
     show ClientMessageId, OutboxStoredMessage;
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/outgoing_payload.dart';
 import 'package:content_model/content_model.dart';
 import 'package:mpx_core/mpx_core.dart' show MediaKey;
 
