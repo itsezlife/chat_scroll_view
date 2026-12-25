@@ -12,7 +12,7 @@ import 'package:vector_graphics/vector_graphics.dart';
 /// mirrors: a four-point freeform gradient seen through the doodle pattern as
 /// a mask, the heaviest kind to composite. Every on-device wallpaper suite
 /// measures this value unless it picks another.
-abstract final class DemoWallpaper {
+abstract final class AppWallpaper {
   /// Slug of the doodle pattern.
   static const String careerPattern = 'career';
 

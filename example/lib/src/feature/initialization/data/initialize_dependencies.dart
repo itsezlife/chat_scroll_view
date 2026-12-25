@@ -43,7 +43,7 @@ import 'package:chat_scroll_view_example/src/feature/outbox/data/local_id_store.
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outbox_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/packs_composition.dart';
-import 'package:chat_scroll_view_example/src/feature/wallpaper/data/demo_wallpaper.dart';
+import 'package:chat_scroll_view_example/src/feature/wallpaper/data/app_wallpaper.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:control/control.dart';
 import 'package:emoji_catalog_pack/emoji_catalog_pack.dart'
@@ -827,7 +827,7 @@ _dependencySteps = <String, _InitializationStep>{
     );
   },
   'Prepare the wallpaper artwork': (dependencies, context) {
-    dependencies.wallpaperArtwork = DemoWallpaper.artworkOf(
+    dependencies.wallpaperArtwork = AppWallpaper.artworkOf(
       dependencies.config.wallpaperArtwork,
       compiled: context.bytes,
     );

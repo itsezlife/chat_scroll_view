@@ -30,7 +30,7 @@ import 'package:chat_scroll_view_example/src/feature/settings/model/settings_gro
 import 'package:chat_scroll_view_example/src/feature/settings/widget/notes_dialog.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page_frame.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_rows.dart';
-import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/demo_wallpaper.dart';
+import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/app_wallpaper_scope.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatListSwipePreview;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:control/control.dart';
@@ -548,7 +548,7 @@ class _CornersPreview extends StatelessWidget {
         child: Stack(
           children: [
             const Positioned.fill(
-              child: DemoChatWallpaper(child: SizedBox.expand()),
+              child: ChatWallpaperLayer(child: SizedBox.expand()),
             ),
             ChatScrollTheme(
               data: scroll.copyWith(

@@ -42,7 +42,7 @@ import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubb
 import 'package:chat_scroll_view_example/src/feature/message/widget/row_entrance.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/model/settings_groups.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page.dart';
-import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/demo_wallpaper.dart';
+import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/app_wallpaper_scope.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart' show ChatKind;
@@ -121,7 +121,7 @@ class ChatScreen extends StatelessWidget {
     // A chat read from the device is ready within the grace: its wallpaper
     // alone shows until the rows land, never a spinner.
     openingBuilder: (context, {required isLong}) => Scaffold(
-      body: DemoChatWallpaper(
+      body: ChatWallpaperLayer(
         child: isLong
             ? const Center(child: CircularProgressIndicator())
             : const SizedBox.expand(),
@@ -353,7 +353,7 @@ class _ChatLayoutState extends State<_ChatLayout> {
           ),
           child: Scaffold(
             resizeToAvoidBottomInset: false,
-            body: DemoChatSurface(
+            body: ChatSurface(
               // Above the chat, the composer and the panel: the copy
               // shortcut reaches here from any one's focus. The
               // composer's own copy sits below and wins when it has a
@@ -514,7 +514,7 @@ class _ChatLayoutState extends State<_ChatLayout> {
             key: _history,
             child: GlassSource(
               child: _withFlightLayer(
-                DemoChatWallpaper(
+                ChatWallpaperLayer(
                   child: MarkdownPainterCacheScope(
                     cache: _session.viewport.bodyPainters,
                     child: BodyPrefill(

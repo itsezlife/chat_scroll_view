@@ -1,4 +1,4 @@
-import 'package:chat_scroll_view_example/src/feature/wallpaper/data/demo_wallpaper.dart';
+import 'package:chat_scroll_view_example/src/feature/wallpaper/data/app_wallpaper.dart';
 import 'package:chat_wallpaper/chat_wallpaper.dart';
 import 'package:flutter/widgets.dart';
 import 'package:vector_graphics/vector_graphics.dart';
@@ -11,12 +11,12 @@ import 'package:vector_graphics/vector_graphics.dart';
 /// Mounted above the navigator, a chat pushed later paints the wallpaper on
 /// its first frame instead of its average colour, and reopening a chat takes
 /// no new composite. Needs a [MediaQuery] above it.
-class DemoWallpaperScope extends StatelessWidget {
+class AppWallpaperScope extends StatelessWidget {
   /// Scopes [child] for [wallpaper].
-  const DemoWallpaperScope({
+  const AppWallpaperScope({
     required this.child,
     this.wallpaper,
-    this.artwork = DemoWallpaper.artwork,
+    this.artwork = AppWallpaper.artwork,
     super.key,
   });
 
@@ -47,11 +47,11 @@ class DemoWallpaperScope extends StatelessWidget {
 /// The box a chat's wallpaper covers: lends the scoped wallpaper's gradient
 /// to the service fills in [child], moving with the app's motion scope. Just
 /// [child] when no wallpaper is scoped.
-class DemoChatSurface extends StatelessWidget {
+class ChatSurface extends StatelessWidget {
   /// Lends the scoped wallpaper to [child].
-  const DemoChatSurface({required this.child, super.key});
+  const ChatSurface({required this.child, super.key});
 
-  /// The chat, everything over it and the [DemoChatWallpaper] under it.
+  /// The chat, everything over it and the [ChatWallpaperLayer] under it.
   final Widget child;
 
   @override
@@ -72,9 +72,9 @@ class DemoChatSurface extends StatelessWidget {
 ///
 /// The chat puts it inside its glass source, so the composer and the side
 /// controls frost the wallpaper under the messages, as they do in a product.
-class DemoChatWallpaper extends StatelessWidget {
+class ChatWallpaperLayer extends StatelessWidget {
   /// Paints the scoped wallpaper under [child].
-  const DemoChatWallpaper({required this.child, super.key});
+  const ChatWallpaperLayer({required this.child, super.key});
 
   /// What is drawn over the wallpaper.
   final Widget child;

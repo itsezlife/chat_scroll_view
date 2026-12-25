@@ -34,8 +34,8 @@ import 'package:chat_scroll_view_example/src/feature/notifications/model/notific
 import 'package:chat_scroll_view_example/src/feature/notifications/widget/notification_prompt_gate.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/model/settings_groups.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page.dart';
-import 'package:chat_scroll_view_example/src/feature/wallpaper/data/demo_wallpaper.dart';
-import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/demo_wallpaper.dart';
+import 'package:chat_scroll_view_example/src/feature/wallpaper/data/app_wallpaper.dart';
+import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/app_wallpaper_scope.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatIdentityScope, InAppNoticeHost;
 import 'package:chrome_foundation/chrome_foundation.dart'
     show BackdropSnapshotSource, GlassSource, SurfaceKeyboardObserver;
@@ -229,8 +229,8 @@ class _AppState extends State<App> {
         child: AppChrome(
           dependencies: _dependencies.chrome,
           child: _inAppNotices(
-            DemoWallpaperScope(
-              wallpaper: DemoWallpaper.of(_dependencies.config.wallpaper),
+            AppWallpaperScope(
+              wallpaper: AppWallpaper.of(_dependencies.config.wallpaper),
               artwork: _dependencies.wallpaperArtwork,
               child: MessageMarkdownTheme(child: DemoChatTheme(child: child!)),
             ),
