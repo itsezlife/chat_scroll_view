@@ -228,6 +228,7 @@ final class ChatSession {
             packs: panel.packs.source,
             library: panel.packs.library,
             libraryShown: panel.packs.libraryShown,
+            describe: panel.describe,
           ),
           (actions) => actions.dispose(),
         ),

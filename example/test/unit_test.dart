@@ -47,6 +47,7 @@ import 'backend/supabase/dto/backend_settings_dto_test.dart'
     as backend_settings_dto_test;
 import 'backend/supabase/dto/backend_sync_dto_test.dart'
     as backend_sync_dto_test;
+import 'backend/supabase/legacy_senders_test.dart' as legacy_senders_test;
 import 'backend/supabase/presence_source_supabase_test.dart'
     as presence_source_supabase_test;
 import 'backend/supabase/sync_source_supabase_test.dart'
@@ -532,6 +533,7 @@ import 'feature/packs/data/installed_packs_source_test.dart'
     as installed_packs_source_test;
 import 'feature/packs/data/joined_collection_source_test.dart'
     as joined_collection_source_test;
+import 'feature/packs/data/known_content_test.dart' as known_content_test;
 import 'feature/packs/data/library_content_source_test.dart'
     as library_content_source_test;
 import 'feature/packs/data/lottie_sticker_pack_test.dart'
@@ -1722,4 +1724,6 @@ void main() {
   );
   group('backend/fake/chat_server_link_test.dart', chat_server_link_test.main);
   group('feature/lab/data/network_cut_test.dart', network_cut_test.main);
+  group('feature/packs/data/known_content_test.dart', known_content_test.main);
+  group('backend/supabase/legacy_senders_test.dart', legacy_senders_test.main);
 }

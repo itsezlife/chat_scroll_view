@@ -12,6 +12,7 @@ import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_messag
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_presence_dto.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_settings_dto.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_sync_dto.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:json_annotation/json_annotation.dart';
@@ -87,7 +88,11 @@ Map<String, dynamic> _dialog() => {
 };
 
 void main() {
-  const adapter = BackendAdapter(userId: _me, now: _now);
+  const adapter = BackendAdapter(
+    userId: _me,
+    now: _now,
+    describe: BundledPacks.describe,
+  );
   final message = adapter.messageOf(BackendMessageDto.fromJson(_message()));
 
   SyncUpdate updateOf(Map<String, dynamic> row) =>

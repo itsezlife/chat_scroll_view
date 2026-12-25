@@ -4,14 +4,13 @@ import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/capture_media.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/platform/library_players.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_pack_source.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/giphy_content.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show AssetBundle, rootBundle;
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:http_bytes_cache/http_bytes_cache.dart';
 import 'package:mpx/mpx.dart';
 import 'package:mpx_core/mpx_core.dart';
@@ -30,10 +29,11 @@ abstract final class MediaPipelineComposition {
   /// what it makes on [teardowns].
   ///
   /// [bytesClient] is the bytes store's HTTP client when Giphy made one; the
-  /// captures read through it, or through one made here. Every descriptor of
-  /// the bundled packs and of [corpus] is told to the pipeline now, so it
-  /// needs no content resolver for them. [extra] is content of the app bundle
-  /// beside the packs, known and fetched as theirs is.
+  /// captures read through it, or through one made here. Everything [known]
+  /// describes is told to the pipeline now, so it needs no content resolver
+  /// for it, and fetched from where [known] says it is; what [known] learns
+  /// later is fetched too, and told to the pipeline by whoever adds it
+  /// ([know]).
   static ({AssetPipeline pipeline, OutgoingMedia outgoingMedia}) compose({
     required TeardownStack teardowns,
     required DeviceLibrary deviceLibrary,
@@ -41,8 +41,7 @@ abstract final class MediaPipelineComposition {
     required HttpBytesClient? bytesClient,
     required DecoderRegistry decoders,
     required GiphyContent? giphy,
-    required CorpusStickerPack corpus,
-    List<BundledItem> extra = const [],
+    required KnownContent known,
   }) {
     // The camera's captures are kept in the bytes store under local keys:
     // the pipeline reads their pictures from there.
@@ -74,7 +73,7 @@ abstract final class MediaPipelineComposition {
             CaptureMedia.fetcher(
               store: bytes,
               client: captureClient,
-              otherwise: _contentFetcher(giphy, corpus, rootBundle, extra),
+              otherwise: known.fetcher(rootBundle),
             ),
           ),
         ),
@@ -93,28 +92,18 @@ abstract final class MediaPipelineComposition {
       ),
       (pipeline) => pipeline.dispose(),
     );
-    void know(ContentDescriptor descriptor) {
-      if (descriptor.mediaDescriptor case final media?) pipeline.know(media);
-    }
-
-    BundledPacks.descriptors.forEach(know);
-    for (final item in extra) {
-      know(item.descriptor);
-    }
-    corpus.descriptors.forEach(know);
+    know(pipeline, known.descriptors);
     return (pipeline: pipeline, outgoingMedia: outgoingMedia);
   }
 
-  static ContentFetcher _contentFetcher(
-    GiphyContent? giphy,
-    CorpusStickerPack corpus,
-    AssetBundle bundle,
-    List<BundledItem> extra,
+  /// Tells [pipeline] of the media [descriptors] describe.
+  static void know(
+    AssetPipeline pipeline,
+    Iterable<ContentDescriptor> descriptors,
   ) {
-    final bundled = corpus.fetcher(
-      otherwise: BundledPacks.fetcher(bundle, extra: extra),
-    );
-    return giphy == null ? bundled : giphy.fetcher(otherwise: bundled);
+    for (final descriptor in descriptors) {
+      if (descriptor.mediaDescriptor case final media?) pipeline.know(media);
+    }
   }
 }
 

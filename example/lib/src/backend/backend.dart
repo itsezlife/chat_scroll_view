@@ -10,6 +10,7 @@ import 'package:chat_outbox/chat_outbox.dart'
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatDataSource, IChatMessage;
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
+import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/self_user.dart';
@@ -276,6 +277,15 @@ abstract interface class AccountChats {
   /// The document the messages of these chats name [id]; null for an id the
   /// server does not know.
   ChatDocument? documentOf(String id);
+
+  /// The files of the app bundle the messages of the [bundled] chats carry
+  /// (photos, documents), for the media pipeline to know and read; empty for a
+  /// server whose files are its own.
+  List<BundledItem> get bundledFiles;
+
+  /// How many members the chat [chatId] of [kind] has (subscribers, of a
+  /// channel); null where the server does not say.
+  int? memberCountOf(ChatId chatId, {required ChatDeliveryKind kind});
 
   /// What the user may do in the chat [chatId] of [kind] as it opens, at
   /// [now] (a dated ban is dated from it); messages are held to

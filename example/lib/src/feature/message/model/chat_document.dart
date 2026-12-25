@@ -13,6 +13,10 @@ final class ChatDocument {
     this.byteSize,
   });
 
+  /// How a message names a document it sends: `![name](file:id)`, the id
+  /// answered by whoever holds the document.
+  static const String scheme = 'file';
+
   /// The document's content.
   final ContentKey key;
 

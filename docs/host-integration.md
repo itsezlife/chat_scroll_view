@@ -1630,13 +1630,12 @@ Test `sync` and `presence` with `SyncSourceContract` and
 | Keep for tests and offline work, or delete | `backend/fake/` | only the initialization, the lab and the tests import it |
 | Delete for a build without debug tools | `feature/lab/` | only the step "Compose the lab" imports it. `LAB=false` already leaves its code out of a build |
 
-Two samples sit inside folders to keep. The member counts in a group's or
-channel's header are made up from the chat's id
-(`example/lib/src/feature/chat/model/`), used where presence has no count. And
-`example/lib/src/backend/fake/fixtures/discussion_authors.dart` says which authors of the
-bundled discussion are the user; only the two servers here read it.
+What the shipped chats show (their photos, documents, member counts and the
+authors of their discussion) is in `example/lib/src/backend/fake/fixtures/` and
+reaches the app through `AccountBackend.chats`; a server of your own answers
+nothing there.
 
-To remove the in-process server, take out its case in "Connect the backend",
-its load in "Load the stores", and the parts of `InitializationContext` and
+To remove the in-process server, take out its case in "Connect the backend"
+and the parts of `InitializationContext` and
 `InitializationEnvironment` that name it. The initialization and backend tests
 then need another server to run on.

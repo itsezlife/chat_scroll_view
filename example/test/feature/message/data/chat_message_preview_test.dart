@@ -9,6 +9,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_me
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_message_preview.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/lottie_sticker_pack.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,14 +17,20 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('a sent sticker is named by its emoji, with no thumb', () {
     final heart = LottieStickerPack.stickers[2];
-    final preview = ChatMessagePreview.ofBody(StickerMessageBody.of(heart));
+    final preview = ChatMessagePreview.ofBody(
+      StickerMessageBody.of(heart),
+      describe: BundledPacks.describe,
+    );
     expect(preview.kind, MessagePreviewKind.sticker);
     expect(preview.emoji, heart.descriptor.emoji);
     expect(preview.thumbs, isEmpty);
   });
 
   test('words keep their inline styles and read as one line', () {
-    final preview = ChatMessagePreview.ofBody('**bold**\n\nand ||hidden||');
+    final preview = ChatMessagePreview.ofBody(
+      '**bold**\n\nand ||hidden||',
+      describe: BundledPacks.describe,
+    );
     expect(preview.kind, MessagePreviewKind.text);
     expect(preview.text.plain, 'bold and hidden');
     expect(
@@ -38,7 +45,10 @@ void main() {
       sender: 'Ann',
       time: DateTime.utc(2026),
     );
-    final preview = ChatMessagePreview.of(shipped);
+    final preview = ChatMessagePreview.of(
+      shipped,
+      describe: BundledPacks.describe,
+    );
     expect(preview.kind, MessagePreviewKind.photo);
     expect(preview.text.plain, 'The tower at noon, caption below.');
     expect(preview.thumbs, hasLength(1));
@@ -53,6 +63,7 @@ void main() {
         updatedAt: DateTime.utc(2026),
         content: 'Ann joined',
       ),
+      describe: BundledPacks.describe,
     );
     expect(preview.kind, MessagePreviewKind.service);
   });
@@ -77,7 +88,10 @@ void main() {
           ),
       ],
     );
-    final preview = ChatMessagePreview.of(files);
+    final preview = ChatMessagePreview.of(
+      files,
+      describe: BundledPacks.describe,
+    );
     expect(preview.kind, MessagePreviewKind.file);
     expect(preview.count, 2);
     expect(preview.fileName, 'report.pdf');
@@ -88,6 +102,7 @@ void main() {
         sender: 'Ann',
         time: DateTime.utc(2026),
       ),
+      describe: BundledPacks.describe,
     );
     expect(photo.thumbs.single.descriptor?.preview, isNotNull);
   });

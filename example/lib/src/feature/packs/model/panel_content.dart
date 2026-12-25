@@ -1,7 +1,6 @@
+import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/controller/scrolling_surfaces.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart'
-    show DescribeContent;
 import 'package:chat_scroll_view_example/src/feature/packs/data/deferred_library_view.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/giphy_content.dart';
 import 'package:content_assets/content_assets.dart';

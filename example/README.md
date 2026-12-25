@@ -144,6 +144,8 @@ and `presence`, `content_model/testing.dart` has `SyncSourceContract` and
 | `@` and `#` suggestions | a fixed list | none, and a pasted mention stays plain text |
 | The user's rights in a chat | set per chat | not told: a channel is read-only, everything else is allowed |
 | The saved chat | one | none |
+| A group's or channel's member count | made up per chat | not told: the header says none |
+| Who wrote an imported message | the bundled discussion's authors | rows of the seeded discussion carry a `legacy_sender`; which of those names are the importing user is a list in `lib/src/backend/supabase/legacy_senders.dart` |
 | A message from a peer while the app is away | the lab posts it | send it from another device |
 
 Push is wired on neither ([Notifications](#notifications)).

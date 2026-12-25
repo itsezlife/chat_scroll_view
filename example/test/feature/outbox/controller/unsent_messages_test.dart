@@ -3,6 +3,7 @@ import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/unsent_messages.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/outgoing_payload.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart' show MediaKey;
@@ -17,7 +18,7 @@ void main() {
   late int changes;
 
   setUp(() {
-    unsent = UnsentMessages();
+    unsent = UnsentMessages(describe: BundledPacks.describe);
     changes = 0;
     unsent.changes.addListener(() => changes++);
   });

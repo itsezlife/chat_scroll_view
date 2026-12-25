@@ -1,5 +1,6 @@
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
+import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/chat_document.dart';
@@ -30,6 +31,13 @@ final class AccountChats$Supabase implements AccountChats {
   // A message of the server carries its files as media, none by an id.
   @override
   ChatDocument? documentOf(String id) => null;
+
+  @override
+  List<BundledItem> get bundledFiles => const [];
+
+  // The server counts a chat's members in no answer yet.
+  @override
+  int? memberCountOf(ChatId chatId, {required ChatDeliveryKind kind}) => null;
 
   /// The longest file the server takes: 2000 MB.
   static const int fileSizeLimit = 2000 * 1024 * 1024;

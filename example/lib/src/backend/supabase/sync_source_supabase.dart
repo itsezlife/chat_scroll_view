@@ -6,6 +6,7 @@ import 'package:chat_scroll_view_example/src/backend/supabase/backend_client.dar
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_request_adapter.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
+import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 import 'package:l/l.dart';
@@ -51,12 +52,15 @@ final class SyncSource$Supabase implements SyncSource {
   SyncSource$Supabase({
     required BackendClient client,
     required this.session,
+    required DescribeContent describe,
     this.resubscribeAfter = const Duration(seconds: 5),
     DateTime Function()? now,
   }) : _client = client,
+       _describe = describe,
        _now = now;
 
   final BackendClient _client;
+  final DescribeContent _describe;
 
   /// The user the source acts as.
   final BackendSession session;
@@ -78,8 +82,12 @@ final class SyncSource$Supabase implements SyncSource {
     return switch (_$adapter) {
       final adapter? when adapter.userId == userId => adapter,
       _ => _$adapter = switch (_now) {
-        final now? => BackendAdapter(userId: userId, now: now),
-        null => BackendAdapter(userId: userId),
+        final now? => BackendAdapter(
+          userId: userId,
+          describe: _describe,
+          now: now,
+        ),
+        null => BackendAdapter(userId: userId, describe: _describe),
       },
     };
   }

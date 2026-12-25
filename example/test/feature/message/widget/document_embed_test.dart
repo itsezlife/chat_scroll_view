@@ -7,7 +7,7 @@ import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_p
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/document_embed.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier;
@@ -183,11 +183,9 @@ void main() {
       final diagram = BundledDocuments.document('diagram')!;
       final notes = BundledDocuments.document('notes')!;
 
-      expect(BundledPacks.of(diagram.key)?.assetPath, isNotNull);
-      expect(
-        BundledPacks.describe(diagram.key)?.mediaForm,
-        MediaForm.vectorImage,
-      );
+      final known = KnownContent(items: BundledDocuments.all);
+      expect(known.itemOf(diagram.key)?.assetPath, isNotNull);
+      expect(known.describe(diagram.key)?.mediaForm, MediaForm.vectorImage);
       expect(SvgDocumentPreview.isSvg(name: notes.name), isFalse);
       expect(BundledDocuments.document('missing'), isNull);
     });

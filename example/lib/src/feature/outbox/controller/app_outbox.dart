@@ -3,6 +3,7 @@ import 'package:chat_outbox/chat_outbox.dart' as outbox_ids show ChatId;
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatDataSource;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
+import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/unsent_messages.dart';
@@ -31,17 +32,20 @@ final class AppOutbox {
   /// server's clock as the answers of the server taught it, never before
   /// its chat's newest message, and a confirmed row takes the date the
   /// server stored it at. With [positions], a failed message is put back
-  /// where it was after a restart.
+  /// where it was after a restart. [describe] is what the app knows of a
+  /// piece of content, for the chat list's preview of a message on its way.
   AppOutbox({
     required OutboxTransfers transfers,
     required AccountSession session,
     required AccountMessages messages,
+    required DescribeContent describe,
     OutgoingMedia? media,
     OutgoingAppearancePolicy? appearance,
     OutgoingPositionStore? positions,
     OutgoingClock? clock,
   }) : _session = session,
        _messages = messages,
+       unsent = UnsentMessages(describe: describe),
        clock = clock ?? OutgoingClock(),
        media = media ?? OutgoingMedia() {
     outbox = ChatOutbox<OutgoingPayload>(
@@ -107,7 +111,7 @@ final class AppOutbox {
 
   /// The messages of every chat on their way or failed, for the chat list and
   /// the user's presence.
-  final UnsentMessages unsent = UnsentMessages();
+  final UnsentMessages unsent;
 
   /// The outgoing items' keys and where their pictures come from.
   final OutgoingMedia media;

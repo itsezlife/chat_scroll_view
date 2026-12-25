@@ -20,6 +20,7 @@ import 'package:chat_scroll_view_example/src/feature/account/controller/account_
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_presence_feed.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_presence_subtitle.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
@@ -72,6 +73,7 @@ final class _Rig {
       ],
       latency: Duration.zero,
       self: AccountSession$Fake.me,
+      describe: BundledPacks.describe,
     );
     final demo = PresenceSource$Fake(
       log: log,

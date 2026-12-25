@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/self_user.dart';
@@ -130,6 +131,7 @@ final class SyncSource$Fake implements SyncSource {
     required KeyValueStore? store,
     required this.latency,
     required DateTime Function() now,
+    required DescribeContent describe,
     required int pts,
     required Map<ChatId, int> readMarks,
     required List<ChatId> pinned,
@@ -143,6 +145,7 @@ final class SyncSource$Fake implements SyncSource {
     required Set<ChatId> contacts,
     required AccountNotifySettings notifySettings,
   }) : _server = server,
+       _describe = describe,
        _$filters = filters,
        _$contacts = contacts,
        _$notifySettings = notifySettings,
@@ -183,6 +186,7 @@ final class SyncSource$Fake implements SyncSource {
     required ChatServer$Fake server,
     required List<DemoSyncChat> chats,
     required SelfUser self,
+    required DescribeContent describe,
     foundation.ValueListenable<bool>? reachable,
     KeyValueStore? store,
     Map<ChatId, ChatDraft> drafts = const {},
@@ -275,6 +279,7 @@ final class SyncSource$Fake implements SyncSource {
       store: store,
       latency: latency,
       now: now,
+      describe: describe,
       pts: pts,
       readMarks: readMarks,
       pinned: pinned,
@@ -345,6 +350,7 @@ final class SyncSource$Fake implements SyncSource {
   /// How many updates one difference lists before it answers a slice.
   static const int sliceLimit = 100;
 
+  final DescribeContent _describe;
   final ChatServer$Fake _server;
   final Map<ChatId, DemoSyncChat> _chats;
   final foundation.ValueListenable<bool>? _reachable;
@@ -911,7 +917,7 @@ final class SyncSource$Fake implements SyncSource {
             id: newest.id,
             sender: newest.sender,
             date: chat.date,
-            preview: ChatMessagePreview.of(newest),
+            preview: ChatMessagePreview.of(newest, describe: _describe),
             outgoing: newest.isFrom(self.id),
           ),
           _ => null,
@@ -950,8 +956,12 @@ final class SyncSource$Fake implements SyncSource {
     body: jsonEncode(const DemoServerMessageCodec().encode(message)),
   );
 
-  static MessagePreview _previewOf(DemoServerMessage message) =>
-      ChatMessagePreview.ofStored(message.body, media: message.media);
+  MessagePreview _previewOf(DemoServerMessage message) =>
+      ChatMessagePreview.ofStored(
+        message.body,
+        media: message.media,
+        describe: _describe,
+      );
 
   // --- SyncSource -------------------------------------------------------------
 

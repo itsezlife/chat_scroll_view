@@ -1,7 +1,5 @@
 import 'dart:io';
 
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_pack_source.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
@@ -33,22 +31,6 @@ FetchRequest _request(ContentDescriptor descriptor, {FetchPart? part}) =>
       cancellation: CancellationToken(),
     );
 
-// An item of the bundle that is in no pack.
-final class _Extra implements BundledItem {
-  const _Extra();
-
-  static const ContentKey id = ContentKey.document('extra');
-
-  @override
-  ContentKey get key => id;
-
-  @override
-  ContentDescriptor get descriptor => throw UnimplementedError();
-
-  @override
-  String get assetPath => 'assets/extra.gif';
-}
-
 void main() {
   final emoji = AnimatedEmojiPack.emoji.first;
   final sticker = LottieStickerPack.stickers.first;
@@ -61,8 +43,6 @@ void main() {
       ...LottieStickerPack.descriptors,
       ...StaticStickerPack.descriptors,
       ...VideoStickerPack.descriptors,
-      ...BundledDocuments.descriptors,
-      ...DemoPhotos.descriptors,
     ]);
   });
 
@@ -73,13 +53,6 @@ void main() {
     expect(BundledPacks.of(video.key), same(video));
     expect(BundledPacks.of(const ContentKey.document('other')), isNull);
     expect(BundledPacks.of(const ContentKey.unicode('\u{1F600}')), isNull);
-  });
-
-  test('knows the content of the bundle beside the packs it is told of', () {
-    const extra = [_Extra()];
-    expect(BundledPacks.of(_Extra.id), isNull);
-    expect(BundledPacks.of(_Extra.id, extra: extra), same(extra.single));
-    expect(BundledPacks.of(emoji.key, extra: extra), same(emoji));
   });
 
   group('packs', () {

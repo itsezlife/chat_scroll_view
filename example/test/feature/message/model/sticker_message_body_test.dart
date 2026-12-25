@@ -40,10 +40,22 @@ void main() {
   test('is made for the key of a bundled sticker or gif, and for no other', () {
     final item = VideoStickerPack.clips.first;
 
-    expect(StickerMessageBody.ofKey(item.key), StickerMessageBody.of(item));
-    expect(StickerMessageBody.ofKey(const ContentKey.document('nope')), isNull);
     expect(
-      StickerMessageBody.ofKey(const ContentKey.unicode('\u{1F44D}')),
+      StickerMessageBody.ofKey(item.key, describe: BundledPacks.describe),
+      StickerMessageBody.of(item),
+    );
+    expect(
+      StickerMessageBody.ofKey(
+        const ContentKey.document('nope'),
+        describe: BundledPacks.describe,
+      ),
+      isNull,
+    );
+    expect(
+      StickerMessageBody.ofKey(
+        const ContentKey.unicode('\u{1F44D}'),
+        describe: BundledPacks.describe,
+      ),
       isNull,
     );
   });
@@ -53,7 +65,10 @@ void main() {
       (d) => d.semanticKind == SemanticKind.customEmoji,
     );
 
-    expect(StickerMessageBody.ofKey(emoji.key), isNull);
+    expect(
+      StickerMessageBody.ofKey(emoji.key, describe: BundledPacks.describe),
+      isNull,
+    );
   });
 
   group('for content the host describes itself', () {

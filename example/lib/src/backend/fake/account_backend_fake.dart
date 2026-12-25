@@ -17,6 +17,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart'
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart'
     show BundledMessages;
+import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/push_devices.dart';
@@ -53,7 +54,8 @@ final class AccountBackend$Fake implements AccountBackend {
   ///
   /// The user's own media is told to [media] as its messages are read, the
   /// newest of each chat at once: the chat list's thumbs draw before any chat
-  /// is opened. [ids] keeps the device's row ids.
+  /// is opened. [describe] is what the app knows of a piece of content, for
+  /// the chat list's previews. [ids] keeps the device's row ids.
   static Future<AccountBackend$Fake> open({
     required ChatServer$Fake server,
     required Future<RichText?> Function(ChatId chatId)? draftOf,
@@ -61,6 +63,7 @@ final class AccountBackend$Fake implements AccountBackend {
     required Duration commandLatency,
     required BundledMessages bundledMessages,
     required OutgoingMedia media,
+    required DescribeContent describe,
     required OutboxIdStore ids,
     List<String> showcaseClips = const [],
     KeyValueStore? store,
@@ -79,6 +82,7 @@ final class AccountBackend$Fake implements AccountBackend {
       server: server,
       chats: seed.chats,
       self: AccountSession$Fake.me,
+      describe: describe,
       drafts: seed.drafts,
       seedArchived: seed.archived,
       seedUnread: seed.unread,

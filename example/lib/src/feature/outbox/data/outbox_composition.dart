@@ -4,6 +4,7 @@ import 'package:attach_sheet/attach_sheet.dart' show AttachMediaPreparation;
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart';
@@ -58,6 +59,7 @@ abstract final class OutboxComposition {
     required IBytesStore bytes,
     required DeviceLibrary deviceLibrary,
     required OutgoingMedia outgoingMedia,
+    required DescribeContent describe,
     required PlaybackLifecycleSource lifecycle,
     required ValueListenable<NetworkClass> network,
     required OutboxTransfers? transfers,
@@ -134,6 +136,7 @@ abstract final class OutboxComposition {
       session: session,
       messages: messages,
       media: outgoingMedia,
+      describe: describe,
       positions: OutgoingPositionStore(storage),
     );
     // It stops watching the jobs and frees the chats' message sources.

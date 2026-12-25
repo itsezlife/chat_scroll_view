@@ -17,6 +17,7 @@ import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbo
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/message_delivery_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/outbox_notice.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/deferred_library_view.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -124,6 +125,7 @@ final class ChatActionsRig {
       packs: this.packs,
       library: library,
       libraryShown: libraryShown,
+      describe: BundledPacks.describe,
     );
     addTearDown(() async {
       actions.dispose();

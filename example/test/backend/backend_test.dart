@@ -21,6 +21,7 @@ import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_history.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_message_cache_codec.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:content_model/content_model.dart';
@@ -32,6 +33,7 @@ import 'package:mpx/testing.dart' show FakeDeviceSignals;
 
 import '../support/fake_backend_server.dart';
 import '../support/fake_soft_keyboard.dart';
+import '../support/synced_chat_list.dart';
 import '../support/test_dependencies.dart';
 
 const _supabase = AppConfig(backend: AppBackend.supabase, backendChatId: 2);
@@ -80,6 +82,63 @@ void main() {
       expect(find.byType(ChatListScreen), findsOneWidget);
       expect(find.textContaining(title), findsWidgets);
       await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  for (final (config, group, members) in [
+    (const AppConfig(), 'design-review', findsWidgets),
+    (_supabase, 'backend.2', findsNothing),
+  ]) {
+    testWidgets('over ${config.backend.name} a group\'s header counts its '
+        'members only where the server does', (tester) async {
+      final keyboard = FakeSoftKeyboard();
+      addTearDown(keyboard.dispose);
+      final server = FakeBackendServer()
+        ..send(2)
+        ..answers['load_chat'] = {
+          'chat': {
+            'last_message': {'id': 1},
+          },
+        }
+        ..answers['load_messages'] = {
+          'messages': <Object?>[],
+          'has_older': false,
+          'has_newer': false,
+          'oldest_id': 1,
+          'newest_id': 1,
+        };
+      Future<void> settle() async {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 600)),
+        );
+        for (var i = 0; i < 12; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+      }
+
+      final dependencies = (await tester.runAsync(
+        () => start(config, server: server),
+      ))!;
+      await tester.pumpWidget(
+        dependencies.inject(
+          App(start: StartDestination.chatList, softKeyboard: keyboard),
+        ),
+      );
+      await settle();
+      await tester.tap(SyncedChatList.row(CachedChatId(group)));
+      await settle();
+      await settle();
+
+      expect(find.byType(ChatHeader), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ChatHeader),
+          matching: find.textContaining('member'),
+        ),
+        members,
+      );
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
     });
   }
 

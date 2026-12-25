@@ -1,10 +1,8 @@
 /// The authors of the bundled discussion, as the account sees them.
 ///
-/// The discussion was imported by its authors' names, and both servers hold
-/// it: the in-process one from the bundled comments, the Supabase one from
-/// its seed, whose rows are all filed under one user. Which of those authors
-/// the account's user stands for is said here, where the messages come in,
-/// so a row's sender id is the whole answer from there on.
+/// The bundled comments name their authors and no user. Which of them the
+/// account's user stands for is said here, so a row's sender id is the whole
+/// answer from there on.
 abstract final class DiscussionAuthors {
   /// Whether what [author] wrote is the demo user's own, which gives the
   /// discussion two sides.

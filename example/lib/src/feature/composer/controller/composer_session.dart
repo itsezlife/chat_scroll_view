@@ -725,7 +725,9 @@ final class ComposerSession implements AttachUnderlay {
   /// ([MessageEditability]): this is the one door every way into edit mode
   /// goes through, so the rule holds for a door added later too.
   void beginEdit(int id, String body, {bool caption = false}) {
-    if (_disposed || !MessageEditability.canEditBody(body)) return;
+    if (_disposed ||
+        !MessageEditability.canEditBody(body, describe: _panel.describe))
+      return;
     final text = ChatBodyMarkdown.decodeForEdit(body);
     composer.restore(
       text,

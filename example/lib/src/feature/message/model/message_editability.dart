@@ -1,7 +1,7 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show IChatMessage, MessageMenuDelivery;
+import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/giphy_content.dart';
 import 'package:content_model/content_model.dart';
@@ -12,8 +12,8 @@ import 'package:content_model/markdown.dart' show RichTextMarkdown;
 /// A sticker or a GIF sent as a message has no text to change, so no edit
 /// action is offered on one: not in the message menu,
 /// not from the selection bar, not by any shortcut. A message is one of them
-/// when its body is a lone document that the bundled packs describe as a
-/// sticker or a GIF. A custom emoji alone is text with an emoji in it and is
+/// when its body is a lone document that the app describes as a sticker or a
+/// GIF (`describe`, the pack content it holds). A custom emoji alone is text with an emoji in it and is
 /// editable; so is a lone document nobody describes, since nothing says it is
 /// not text.
 ///
@@ -28,11 +28,15 @@ abstract final class MessageEditability {
   /// decided here; this is only the rule by what the message is.
   static bool canEdit(
     IChatMessage message, {
+    required DescribeContent describe,
     MessageMenuDelivery delivery = MessageMenuDelivery.sent,
   }) =>
       delivery == MessageMenuDelivery.sent &&
       switch (message) {
-        UserChatMessage(:final emojiOnly) => !_isStickerOrGif(emojiOnly),
+        UserChatMessage(:final emojiOnly) => !_isStickerOrGif(
+          emojiOnly,
+          describe,
+        ),
         _ => true,
       };
 
@@ -42,17 +46,20 @@ abstract final class MessageEditability {
   static bool editsCaption(IChatMessage message) => message.media.isNotEmpty;
 
   /// Whether a message with the markdown [body] may be edited.
-  static bool canEditBody(String body) =>
-      !_isStickerOrGif(EmojiOnlyText.of(RichTextMarkdown.decode(body)));
+  static bool canEditBody(String body, {required DescribeContent describe}) =>
+      !_isStickerOrGif(
+        EmojiOnlyText.of(RichTextMarkdown.decode(body)),
+        describe,
+      );
 
-  static bool _isStickerOrGif(EmojiOnly? emojiOnly) {
+  static bool _isStickerOrGif(EmojiOnly? emojiOnly, DescribeContent describe) {
     if (emojiOnly == null || emojiOnly.items.length != 1) return false;
     final key = emojiOnly.items.single.key;
     if (key is! ContentKey$Document) return false;
     // Content the host lists but does not bundle is a sticker or a GIF by its
     // key alone: a restart has not described it yet.
     if (GiphyContent.isKey(key) || CorpusStickerPack.isKey(key)) return true;
-    return switch (BundledPacks.of(key)?.descriptor.semanticKind) {
+    return switch (describe(key)?.semanticKind) {
       SemanticKind.sticker || SemanticKind.gif => true,
       _ => false,
     };

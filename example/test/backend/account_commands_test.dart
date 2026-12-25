@@ -19,6 +19,7 @@ import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_s
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/sync_source_supabase.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -55,6 +56,7 @@ Future<_Rig> _fake() async {
     ],
     latency: Duration.zero,
     self: AccountSession$Fake.me,
+    describe: BundledPacks.describe,
   );
   addTearDown(() {
     log.dispose();
@@ -82,6 +84,7 @@ Future<_Rig> _supabase() async {
   final source = SyncSource$Supabase(
     client: server.client,
     session: BackendSession(client: server.client, store: FakeKeyValueStore()),
+    describe: BundledPacks.describe,
   );
   addTearDown(source.dispose);
   await source.session.userId();

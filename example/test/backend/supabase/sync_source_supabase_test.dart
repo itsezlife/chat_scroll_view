@@ -11,6 +11,7 @@ import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.da
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_request_adapter.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/sync_source_supabase.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,6 +28,7 @@ import '../../support/fake_backend_server.dart';
     client: backend.client,
     session: BackendSession(client: backend.client, store: kept),
     resubscribeAfter: const Duration(milliseconds: 10),
+    describe: BundledPacks.describe,
   );
   return (backend, source, kept);
 }

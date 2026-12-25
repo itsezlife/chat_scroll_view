@@ -1,10 +1,10 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_stack_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_pack_source.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/deferred_library_view.dart';
@@ -13,6 +13,7 @@ import 'package:chat_scroll_view_example/src/feature/packs/data/giphy_content.da
 import 'package:chat_scroll_view_example/src/feature/packs/data/giphy_gif_source.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/installed_packs_source.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/joined_collection_source.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/library_content_source.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/lottie_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/shipped_packs_seed.dart';
@@ -161,8 +162,7 @@ abstract final class PacksComposition {
   /// this way shows Add in its sheet. Every installed pack is looked up now,
   /// so the panel's first open finds them loaded.
   ///
-  /// [extra] is content of the app bundle beside the packs, described as
-  /// theirs is; [firstGifs] makes what the GIF page lists before the saved
+  /// [known] says what each key of the user's lists is; [firstGifs] makes what the GIF page lists before the saved
   /// GIFs.
   static Future<PanelSources> panel({
     required TeardownStack teardowns,
@@ -170,16 +170,10 @@ abstract final class PacksComposition {
     required ShippedPacksSeed seed,
     required CorpusStickerPack corpus,
     required GiphyContent? giphy,
+    required KnownContent known,
     required CollectionSource emojiSource,
-    List<BundledItem> extra = const [],
     CollectionSource Function()? firstGifs,
   }) async {
-    // What a key is, for the recents: the bundled packs, the corpus and the
-    // Giphy clips this session listed.
-    ContentDescriptor? describe(ContentKey key) =>
-        BundledPacks.of(key, extra: extra)?.descriptor ??
-        corpus.of(key)?.descriptor ??
-        giphy?.descriptorOf(key);
     // A pack by the id a sticker's or custom emoji's descriptor names: the
     // bundled packs and the corpus, all in memory, so the fetch never fails
     // and the source's memory tier holds them once found.
@@ -232,7 +226,7 @@ abstract final class PacksComposition {
       LibraryContentSource.stickers(
         recentStickers: libraryShown.recentStickers,
         favouriteStickers: libraryShown.favouriteStickers,
-        describe: describe,
+        describe: known.describe,
       ),
       (source) => source.dispose(),
     );
@@ -255,7 +249,7 @@ abstract final class PacksComposition {
     final recentGifs = teardowns.own(
       LibraryContentSource.gifs(
         savedGifs: libraryShown.savedGifs,
-        describe: describe,
+        describe: known.describe,
       ),
       (source) => source.dispose(),
     );
@@ -283,7 +277,7 @@ abstract final class PacksComposition {
     );
     return (
       packs: packs,
-      describe: describe,
+      describe: known.describe,
       emojiPageSource: emojiPageSource,
       libraryShown: libraryShown,
       stickerPageSource: stickerPageSource,

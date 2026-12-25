@@ -4,6 +4,7 @@ import 'package:attach_model/attach_model.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
+import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/util/chat_copy_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
@@ -76,7 +77,7 @@ interface class ChatActions {
   /// [rights] and [protection] say what the user may do; [saves] and [files]
   /// take its media to the device; [selection] and [scroll] are its list's.
   /// [libraryShown] is the panel's view of [library], which an edit the user
-  /// asked for goes through.
+  /// asked for goes through; [describe] tells a sticker from text.
   ChatActions({
     required ChatDataSource source,
     required OutboxChat outbox,
@@ -91,6 +92,7 @@ interface class ChatActions {
     required PackSource packs,
     required ContentLibrary library,
     required DeferredLibraryView libraryShown,
+    required DescribeContent describe,
   }) : _source = source,
        _outbox = outbox,
        _rights = rights,
@@ -102,7 +104,8 @@ interface class ChatActions {
        _clipboard = clipboard,
        _packs = packs,
        _library = library,
-       _libraryShown = libraryShown;
+       _libraryShown = libraryShown,
+       _describe = describe;
 
   final ChatDataSource _source;
   final OutboxChat _outbox;
@@ -116,6 +119,7 @@ interface class ChatActions {
   final PackSource _packs;
   final ContentLibrary _library;
   final DeferredLibraryView _libraryShown;
+  final DescribeContent _describe;
 
   bool _closed = false;
 
@@ -141,6 +145,7 @@ interface class ChatActions {
   bool canEdit(int messageId) => switch (_source.getMessage(messageId)) {
     final message? => MessageEditability.canEdit(
       message,
+      describe: _describe,
       delivery: delivery.menuDeliveryOf(messageId),
     ),
     null => false,

@@ -10,6 +10,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart'
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart';
@@ -56,6 +57,7 @@ Future<(ChatServer$Fake, SyncSource$Fake)> _logOver({
     store: store,
     latency: Duration.zero,
     self: AccountSession$Fake.me,
+    describe: BundledPacks.describe,
   );
   addTearDown(() {
     log.dispose();
@@ -288,6 +290,7 @@ void main() {
         store: store,
         latency: Duration.zero,
         self: AccountSession$Fake.me,
+        describe: BundledPacks.describe,
       );
       addTearDown(second.dispose);
 
@@ -361,6 +364,7 @@ void main() {
         store: store,
         latency: Duration.zero,
         self: AccountSession$Fake.me,
+        describe: BundledPacks.describe,
       );
       addTearDown(second.dispose);
       expect(second.isPinned(const ChatId('grace')), isTrue);
@@ -410,6 +414,7 @@ void main() {
         store: store,
         latency: Duration.zero,
         self: AccountSession$Fake.me,
+        describe: BundledPacks.describe,
       );
       addTearDown(second.dispose);
       expect(second.isMarkedUnread(const ChatId('ada')), isTrue);
@@ -429,6 +434,7 @@ void main() {
           seedArchived: const {ChatId('grace')},
           seedUnread: const {ChatId('grace')},
           self: AccountSession$Fake.me,
+          describe: BundledPacks.describe,
         );
         addTearDown(log.dispose);
         return log;
@@ -458,6 +464,7 @@ void main() {
         latency: Duration.zero,
         seedArchived: const {ChatId('grace')},
         self: AccountSession$Fake.me,
+        describe: BundledPacks.describe,
       );
       addTearDown(seeded.dispose);
       expect(seeded.isArchived(const ChatId('grace')), isTrue);
@@ -564,6 +571,7 @@ void main() {
         store: store,
         latency: Duration.zero,
         self: AccountSession$Fake.me,
+        describe: BundledPacks.describe,
       );
       addTearDown(second.dispose);
       expect(second.chatFilters.ids, [const ChatFilterId(2)]);

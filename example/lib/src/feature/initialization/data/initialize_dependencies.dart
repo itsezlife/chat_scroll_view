@@ -41,7 +41,7 @@ import 'package:chat_scroll_view_example/src/feature/notifications/data/app_noti
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notifications_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/local_id_store.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outbox_composition.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/packs_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/wallpaper/data/demo_wallpaper.dart';
 import 'package:content_assets/content_assets.dart';
@@ -405,7 +405,12 @@ _dependencySteps = <String, _InitializationStep>{
     );
     context
       ..giphy = giphy?.giphy
-      ..bytesClient = giphy?.bytesClient;
+      ..bytesClient = giphy?.bytesClient
+      ..known = KnownContent(
+        corpus: context.corpus,
+        giphy: giphy?.giphy,
+        items: dependencies.lab.bundledItems,
+      );
   },
   // What the media reads of the device: the network class the
   // auto-download policy weighs, and the app's visibility the pause
@@ -446,8 +451,7 @@ _dependencySteps = <String, _InitializationStep>{
       bytesClient: context.bytesClient,
       decoders: context.media.decoders,
       giphy: context.giphy,
-      corpus: context.corpus,
-      extra: dependencies.lab.bundledItems,
+      known: context.known,
     );
     dependencies.chatStores = ChatStores(
       centerBands: context.stores.centerBands,
@@ -488,6 +492,7 @@ _dependencySteps = <String, _InitializationStep>{
         store: dependencies.keyValueStore,
         startChatId: config.backendChatId,
         uploads: DemoUploadTransport(),
+        describe: context.known.describe,
       ),
       AppBackend.fake => await AccountBackend$Fake.open(
         server: context.teardowns.own(
@@ -515,6 +520,7 @@ _dependencySteps = <String, _InitializationStep>{
         bundledMessages: config.bundledMessages,
         showcaseClips: dependencies.lab.showcaseBodies,
         media: context.outgoingMedia,
+        describe: context.known.describe,
         ids: LocalIdStore(dependencies.keyValueStore),
       ),
     };
@@ -522,6 +528,13 @@ _dependencySteps = <String, _InitializationStep>{
       backend,
       (backend) => backend.dispose(),
     );
+    // What the chats the server ships show is in the bundle: nothing for a
+    // server whose files are its own.
+    final files = backend.chats.bundledFiles;
+    context.known.add(files);
+    MediaPipelineComposition.know(context.pipeline, [
+      for (final file in files) file.descriptor,
+    ]);
   },
   // Awaited: it restores the sends a previous run left pending, which the
   // first frame's rows show, and account sync follows it. Before the asset
@@ -538,6 +551,7 @@ _dependencySteps = <String, _InitializationStep>{
       bytes: context.bytes,
       deviceLibrary: context.deviceLibrary,
       outgoingMedia: context.outgoingMedia,
+      describe: context.known.describe,
       lifecycle: context.lifecycle,
       network: context.network,
       transfers: environment.outboxTransfers,
@@ -728,8 +742,8 @@ _dependencySteps = <String, _InitializationStep>{
       seed: stores.packSeed,
       corpus: context.corpus,
       giphy: giphy,
+      known: context.known,
       emojiSource: emoji.source,
-      extra: dependencies.lab.bundledItems,
       firstGifs: dependencies.lab.firstGifs,
     );
     final previews = teardowns.own(
@@ -774,10 +788,7 @@ _dependencySteps = <String, _InitializationStep>{
           context.outgoingMedia,
           ChatSaveWiring.bundled(
             bundle: rootBundle,
-            pathOf: (key) => BundledPacks.of(
-              key,
-              extra: dependencies.lab.bundledItems,
-            )?.assetPath,
+            pathOf: (key) => context.known.itemOf(key)?.assetPath,
           ),
         ],
       ),

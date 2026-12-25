@@ -12,6 +12,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:content_model/content_model.dart' show SyncEngine, SyncUpdate;
 import 'package:content_model/testing.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
@@ -56,6 +57,7 @@ void main() {
         session: const AccountSession$Fake(),
         commands: AccountCommands$Supabase(server.transport.client),
       ),
+      describe: BundledPacks.describe,
     );
   }
 

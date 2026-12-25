@@ -1,6 +1,5 @@
+import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/chat_document.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/document_embed.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_pack_source.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
@@ -39,7 +38,7 @@ final class BundledDocument implements BundledItem {
   /// decodes.
   @override
   ContentDescriptor get descriptor =>
-      BundledDocuments.previews.descriptorOf(
+      const SvgDocumentPreview().descriptorOf(
         key,
         mimeType: mimeType,
         name: name,
@@ -61,11 +60,6 @@ final class BundledDocument implements BundledItem {
 /// backend serves: bundled, so their bytes are already here, as a file the
 /// user sent or downloaded is.
 abstract final class BundledDocuments {
-  /// The host's policy for SVG document previews: on, with the reference
-  /// limits. A host that wants none passes null for its body host's
-  /// `documentPreviews`, and every document keeps its file icon.
-  static const SvgDocumentPreview previews = SvgDocumentPreview();
-
   /// The documents, by id.
   static const List<BundledDocument> all = [
     BundledDocument._('diagram', 'diagram.svg', 'image/svg+xml', 451),
@@ -86,13 +80,9 @@ abstract final class BundledDocuments {
   /// The document of [key], or null for content that is not one.
   static BundledDocument? of(ContentKey key) => _byKey[key];
 
-  /// The descriptor of every document, for the host's asset pipeline.
-  static Iterable<ContentDescriptor> get descriptors =>
-      all.map((document) => document.descriptor);
-
   /// The body of a message that sends [id] as a document.
   static String bodyOf(String id) {
     final document = _byId[id]!;
-    return '![${document.name}](${DocumentEmbedResolver.scheme}:$id)';
+    return '![${document.name}](${ChatDocument.scheme}:$id)';
   }
 }

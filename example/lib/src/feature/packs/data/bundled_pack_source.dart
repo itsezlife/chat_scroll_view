@@ -1,21 +1,6 @@
+import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:content_model/content_model.dart';
 import 'package:listen/listen.dart' as listen;
-
-/// One item of a bundled pack: what the host tells its asset pipeline, and
-/// where the app bundle holds the file. [BundledPacks] finds items by [key]
-/// for both the fetcher and the resolver.
-///
-/// [BundledPacks]: bundled_packs.dart
-abstract interface class BundledItem {
-  /// The item's content identity.
-  ContentKey get key;
-
-  /// What the pipeline needs to make it.
-  ContentDescriptor get descriptor;
-
-  /// Where the bundle holds the file.
-  String get assetPath;
-}
 
 /// A source that lists one bundled pack as an installed collection, loaded
 /// from the start: everything it holds is in the bundle, so there is nothing

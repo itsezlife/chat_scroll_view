@@ -14,6 +14,7 @@ import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.
 import 'package:chat_scroll_view_example/src/feature/outbox/data/sent_files.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/giphy_content.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/packs_composition.dart'
     show EmojiParts;
 import 'package:content_model/content_model.dart'
@@ -129,6 +130,11 @@ final class InitializationContext {
 
   /// The Giphy clips this session lists and plays, or null without a key.
   late final GiphyContent? giphy;
+
+  /// What the app knows of a piece of content by its key: the packs, the
+  /// corpus, Giphy's clips and the files the lab and the backend's chats keep
+  /// in the bundle.
+  late final KnownContent known;
 
   /// The decoders by kind, for the pipeline, and what they share with the
   /// asset cache. The clock among it is the host's rather than the scope's:

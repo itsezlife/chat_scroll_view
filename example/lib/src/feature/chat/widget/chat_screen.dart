@@ -4,7 +4,6 @@ import 'package:attach_sheet/attach_sheet.dart' show AttachDropOverlay;
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_composer/chat_composer.dart' show ComposerBottomFade;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_counts.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
@@ -735,19 +734,22 @@ class _ChatLayoutState extends State<_ChatLayout> {
   /// leaves.
   Future<bool> _headerBack() async => _runBack(ChatBackTrigger.header);
 
-  /// What the header says under the chat's name while online: the demo has
-  /// no presence or member counts of its own, so a line of its
-  /// [ChatDeliveryKind].
-  String? get _headerSubtitle => switch (widget.kind) {
-    ChatDeliveryKind.privateChat => context.l10n.presenceLastSeenRecently,
-    ChatDeliveryKind.savedMessages => null,
-    ChatDeliveryKind.group => context.l10n.presenceMembers(
-      DemoChatCounts.membersOf(_session.chat.chatId),
-    ),
-    ChatDeliveryKind.channel => context.l10n.chatSubscribers(
-      DemoChatCounts.subscribersOf(_session.chat.chatId),
-    ),
-  };
+  /// What the header says under the chat's name while online, where the
+  /// account's presence says nothing: a line of its [ChatDeliveryKind]; none
+  /// for a group or channel whose server counts no members.
+  String? get _headerSubtitle {
+    final l10n = context.l10n;
+    final count = widget.dependencies.account.backend.chats.memberCountOf(
+      _session.chat.chatId,
+      kind: widget.kind,
+    );
+    return switch ((widget.kind, count)) {
+      (ChatDeliveryKind.privateChat, _) => l10n.presenceLastSeenRecently,
+      (ChatDeliveryKind.group, final count?) => l10n.presenceMembers(count),
+      (ChatDeliveryKind.channel, final count?) => l10n.chatSubscribers(count),
+      _ => null,
+    };
+  }
 
   /// The header's subtitle over the account's presence: a send action, the
   /// peer's status, the group's members online; null without presence.

@@ -408,9 +408,6 @@ final class DocumentEmbedResolver implements InlineEmbedResolver {
        _style = style ?? ValueNotifier(const DocumentRowStyle()),
        _stages = stages;
 
-  /// The scheme of a document target.
-  static const String scheme = 'file';
-
   final ContentAssetScope _scope;
   final ChatDocument? Function(String id) _documents;
   final InlineEmbedResolver _otherwise;
@@ -420,7 +417,8 @@ final class DocumentEmbedResolver implements InlineEmbedResolver {
 
   @override
   InlineEmbed? resolve(InlineEmbedTarget target, InlineEmbedMetrics metrics) {
-    if (target.scheme != scheme) return _otherwise.resolve(target, metrics);
+    if (target.scheme != ChatDocument.scheme)
+      return _otherwise.resolve(target, metrics);
     final document = _documents(target.id);
     if (document == null) return null;
     final previews = _previews;
@@ -454,7 +452,7 @@ final class DocumentEmbedResolver implements InlineEmbedResolver {
 /// document stays an inline embed.
 abstract final class DocumentMessageBody {
   static final RegExp _lone = RegExp(
-    '^!\\[([^\\]]*)\\]\\(${DocumentEmbedResolver.scheme}:([^)\\s]+)\\)\$',
+    '^!\\[([^\\]]*)\\]\\(${ChatDocument.scheme}:([^)\\s]+)\\)\$',
   );
 
   /// The document's id and alternative text when [body] is one document
@@ -525,7 +523,7 @@ class _DocumentRowViewState extends State<DocumentRowView> {
     final fontSize = DefaultTextStyle.of(context).style.fontSize ?? 15;
     final embed = widget.resolver.resolve(
       InlineEmbedTarget(
-        scheme: DocumentEmbedResolver.scheme,
+        scheme: ChatDocument.scheme,
         id: widget.id,
         alt: widget.alt,
       ),

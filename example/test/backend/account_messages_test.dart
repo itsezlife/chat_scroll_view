@@ -30,6 +30,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/data/chat_message_cach
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_edit.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/outgoing_payload.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -70,7 +71,11 @@ Future<_Rig> _supabase() async {
     client: server.client,
     store: FakeKeyValueStore(),
   );
-  final source = SyncSource$Supabase(client: server.client, session: joined);
+  final source = SyncSource$Supabase(
+    client: server.client,
+    session: joined,
+    describe: BundledPacks.describe,
+  );
   addTearDown(source.dispose);
   await joined.userId();
   return (
@@ -113,6 +118,7 @@ Future<_Rig> _fake() async {
     ],
     self: AccountSession$Fake.me,
     latency: Duration.zero,
+    describe: BundledPacks.describe,
   );
   addTearDown(log.dispose);
   var up = true;

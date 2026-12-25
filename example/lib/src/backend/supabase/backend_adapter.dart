@@ -1,12 +1,13 @@
 import 'dart:convert';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/discussion_authors.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_session_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_message_dto.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_presence_dto.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_settings_dto.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_sync_dto.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/legacy_senders.dart';
+import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_message_cache_codec.dart';
@@ -36,12 +37,17 @@ final class BackendAdapter {
   /// The adapter of [userId]'s updates.
   const BackendAdapter({
     required this.userId,
+    required this.describe,
     this.codec = const ChatMessageCacheCodec(),
     this.now = _utcNow,
   });
 
   /// The device's demo user.
   final int userId;
+
+  /// What the app knows of a piece of content: a message that is a lone
+  /// sticker or GIF previews as one.
+  final DescribeContent describe;
 
   /// The message cache's row form of a message.
   final Codec<IChatMessage, CachedMessage> codec;
@@ -240,8 +246,8 @@ final class BackendAdapter {
   /// What a chat list row shows of a message of [content]
   /// ([ChatMessagePreview]: its words as one line, inline styles kept, a
   /// lone sticker named by its emoji).
-  static MessagePreview previewOf(String content) =>
-      ChatMessagePreview.ofBody(content);
+  MessagePreview previewOf(String content) =>
+      ChatMessagePreview.ofBody(content, describe: describe);
 
   // --- Messages ------------------------------------------------------------
 
@@ -260,11 +266,11 @@ final class BackendAdapter {
 
   // Who a row is from. A row of the imported discussion names its author and
   // is filed under the one user the import ran as: it is that user's only
-  // when the author stands for them ([DiscussionAuthors]), and nobody
+  // when the author stands for them ([LegacySenders]), and nobody
   // known's otherwise.
   static UserId? _senderIdOf(BackendMessageDto dto) =>
       switch (dto.extra?.legacySender) {
-        final author? when !DiscussionAuthors.isDemoUser(author) => null,
+        final author? when !LegacySenders.areTheImporter(author) => null,
         _ => UserId(dto.senderId),
       };
 

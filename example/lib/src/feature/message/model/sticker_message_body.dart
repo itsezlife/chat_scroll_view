@@ -1,5 +1,4 @@
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_pack_source.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
+import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:content_model/content_model.dart';
 
 /// The body of the message a picked sticker or GIF is sent as: the item as a
@@ -20,12 +19,8 @@ abstract final class StickerMessageBody {
   /// bundled sticker or GIF: a unicode or custom emoji is inserted into the
   /// composer as text, not sent as a message of its own.
   ///
-  /// [describe] says what the host knows of a key: the bundled packs unless
-  /// the host passes its own, which also knows content from elsewhere.
-  static String? ofKey(
-    ContentKey key, {
-    DescribeContent describe = BundledPacks.describe,
-  }) {
+  /// [describe] says what the app knows of a key.
+  static String? ofKey(ContentKey key, {required DescribeContent describe}) {
     final descriptor = describe(key);
     if (descriptor == null) return null;
     return switch (descriptor.semanticKind) {
