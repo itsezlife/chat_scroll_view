@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/chat_draft_store.dart';
-import 'package:content_model/content_model.dart' hide ChatDraft;
+import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -16,7 +16,7 @@ void main() {
     'a draft reads back per chat and survives reopening the store',
     () async {
       final store = ChatDraftStore(storage);
-      const draft = ChatDraft(markdown: 'hi **there**\n\nsecond line  ');
+      const draft = ComposerDraft(markdown: 'hi **there**\n\nsecond line  ');
 
       await store.write(const ChatId('backend.1'), draft);
 
@@ -31,19 +31,19 @@ void main() {
 
   test('the message being edited is stored beside the markdown', () async {
     final store = ChatDraftStore(storage);
-    const draft = ChatDraft(markdown: 'edited', editing: 17);
+    const draft = ComposerDraft(markdown: 'edited', editing: 17);
 
     await store.write(const ChatId('comments'), draft);
 
     expect(await ChatDraftStore(storage).read(const ChatId('comments')), draft);
-    expect(draft, isNot(const ChatDraft(markdown: 'edited')));
+    expect(draft, isNot(const ComposerDraft(markdown: 'edited')));
   });
 
   test(
     'a markdown body that holds line breaks and digits reads back whole',
     () async {
       final store = ChatDraftStore(storage);
-      const draft = ChatDraft(markdown: '12\n34\n\n', editing: 5);
+      const draft = ComposerDraft(markdown: '12\n34\n\n', editing: 5);
 
       await store.write(const ChatId('comments'), draft);
 
@@ -56,7 +56,10 @@ void main() {
 
   test('writing null removes the stored key', () async {
     final store = ChatDraftStore(storage);
-    await store.write(const ChatId('comments'), const ChatDraft(markdown: 'x'));
+    await store.write(
+      const ChatId('comments'),
+      const ComposerDraft(markdown: 'x'),
+    );
 
     await store.write(const ChatId('comments'), null);
 
@@ -72,12 +75,12 @@ void main() {
 
     final pending = store.write(
       const ChatId('comments'),
-      const ChatDraft(markdown: 'x'),
+      const ComposerDraft(markdown: 'x'),
     );
 
     expect(
       await store.read(const ChatId('comments')),
-      const ChatDraft(markdown: 'x'),
+      const ComposerDraft(markdown: 'x'),
     );
     await pending;
   });
@@ -85,13 +88,13 @@ void main() {
   test('each write listener hears a write and a removal at once, until '
       'removed', () async {
     final store = ChatDraftStore(storage);
-    final first = <(String, ChatDraft?)>[];
-    final second = <(String, ChatDraft?)>[];
-    void hearFirst(String chatId, ChatDraft? draft) =>
+    final first = <(String, ComposerDraft?)>[];
+    final second = <(String, ComposerDraft?)>[];
+    void hearFirst(String chatId, ComposerDraft? draft) =>
         first.add((chatId, draft));
-    void hearSecond(String chatId, ChatDraft? draft) =>
+    void hearSecond(String chatId, ComposerDraft? draft) =>
         second.add((chatId, draft));
-    const draft = ChatDraft(markdown: 'x');
+    const draft = ComposerDraft(markdown: 'x');
     store
       ..addWriteListener(hearFirst)
       ..addWriteListener(hearSecond);
@@ -144,7 +147,7 @@ void main() {
     final url = Uri.parse('https://a.example/x');
 
     test('the options, invertMedia and the dismissal read back', () async {
-      final draft = ChatDraft(
+      final draft = ComposerDraft(
         markdown: 'see https://a.example/x',
         editing: 3,
         linkPreview: ChatLinkPreviewDraft(
@@ -168,7 +171,7 @@ void main() {
     test('the record is one object with the wire field names', () async {
       await ChatDraftStore(storage).write(
         const ChatId('comments'),
-        ChatDraft(
+        ComposerDraft(
           markdown: 'x',
           linkPreview: ChatLinkPreviewDraft(
             options: LinkPreviewOptions(url: url),
@@ -197,7 +200,7 @@ void main() {
 
       expect(
         await ChatDraftStore(storage).read(const ChatId('comments')),
-        const ChatDraft(markdown: 'old **text**', editing: 7),
+        const ComposerDraft(markdown: 'old **text**', editing: 7),
       );
     });
 
@@ -210,7 +213,7 @@ void main() {
 
       expect(
         await ChatDraftStore(storage).read(const ChatId('comments')),
-        const ChatDraft(markdown: 'just *text*'),
+        const ComposerDraft(markdown: 'just *text*'),
       );
     });
 

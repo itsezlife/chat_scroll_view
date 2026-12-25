@@ -2,8 +2,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rig
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatAvatar;
-import 'package:content_model/content_model.dart' as model show ChatKind;
-import 'package:content_model/content_model.dart' show ChatSummary;
+import 'package:content_model/content_model.dart' show ChatKind, ChatSummary;
 import 'package:flutter/material.dart';
 
 /// One chat in the chat list: avatar, title, the last message and its time,
@@ -95,7 +94,7 @@ final class ChatListEntry {
     required this.title,
     required this.preview,
     required this.time,
-    this.kind = ChatKind.standard,
+    this.kind = ChatDeliveryKind.standard,
     DemoChatRights? rights,
   }) : _rights = rights;
 
@@ -107,9 +106,9 @@ final class ChatListEntry {
     preview: '',
     time: '',
     kind: switch (summary.kind) {
-      model.ChatKind.direct => ChatKind.privateChat,
-      model.ChatKind.group => ChatKind.group,
-      model.ChatKind.channel => ChatKind.channel,
+      ChatKind.direct => ChatDeliveryKind.privateChat,
+      ChatKind.group => ChatDeliveryKind.group,
+      ChatKind.channel => ChatDeliveryKind.channel,
     },
   );
 
@@ -126,7 +125,7 @@ final class ChatListEntry {
   final String time;
 
   /// The class of the conversation the row opens.
-  final ChatKind kind;
+  final ChatDeliveryKind kind;
 
   /// What the user may do in the chat.
   DemoChatRights get rights => _rights ?? DemoChatRights.forKind(kind);

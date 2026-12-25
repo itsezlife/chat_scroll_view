@@ -33,7 +33,7 @@ final class ChatDraftSync {
     required this.composer,
     required this.editing,
     required this.editingId,
-    required ChatDraft? saved,
+    required ComposerDraft? saved,
     this.linkPreview,
     this.debounce = defaultDebounce,
   }) : _saved = saved {
@@ -75,7 +75,7 @@ final class ChatDraftSync {
   final Duration debounce;
 
   Timer? _timer;
-  ChatDraft? _saved;
+  ComposerDraft? _saved;
   var _failed = false;
   var _disposed = false;
 
@@ -114,18 +114,18 @@ final class ChatDraftSync {
 
   // Drafts are composer state, not a wire body: no detection, no trim, and a
   // unicode emoji keeps its reference, so what comes back is what was there.
-  ChatDraft? _current() {
+  ComposerDraft? _current() {
     final text = composer.richText;
     final target = editingId();
     if (text.isEmpty && target == null) return null;
-    return ChatDraft(
+    return ComposerDraft(
       markdown: ChatBodyMarkdown.encodeDraft(text),
       editing: target,
       linkPreview: linkPreview?.draft ?? ChatLinkPreviewDraft.empty,
     );
   }
 
-  void _save(ChatDraft? draft) {
+  void _save(ComposerDraft? draft) {
     if (draft == _saved && !_failed) return;
     _saved = draft;
     _failed = false;

@@ -37,11 +37,10 @@ import 'package:chat_scroll_view_example/src/feature/packs/widget/chat_confirm_b
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
-import 'package:content_model/content_model.dart' as model show RichText;
-import 'package:content_model/content_model.dart' hide RichText;
+import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart'
     show FakeRichClipboard, RecordingDiagnostics;
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
@@ -345,7 +344,7 @@ void main() {
       home,
       value: DraftLinkPart(options: LinkPreviewOptions(url: url)),
       page: LinkPreviewState.loaded(LinkPreview(url: url, title: 'A story')),
-      text: const model.RichText.plain('Read this'),
+      text: const RichText.plain('Read this'),
       links: [url],
     );
     await tester.pumpAndSettle();

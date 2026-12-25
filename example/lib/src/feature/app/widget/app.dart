@@ -250,7 +250,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
 
   Widget _chat(
     BuildContext context, {
-    ChatKind kind = ChatKind.standard,
+    ChatDeliveryKind kind = ChatDeliveryKind.standard,
     String title = 'Chat',
     ChatId? chatId,
     DemoChatRights? rights,

@@ -99,35 +99,34 @@ import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/demo_wallp
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart'
-    as model
-    show ChatKind, RichText;
-import 'package:content_model/content_model.dart'
     show
         AppliedEdit,
         ChatCorrelation,
         ChatDiagnostics,
         ChatEventCategory,
         ChatEventLevel,
+        ChatKind,
         ChatSummary,
         ContentDescriptor,
         ContentKey,
         LibraryPackEdit,
         LinkPreview,
-        LinkPreviewResolver,
         LinkPreviewMediaSlot,
+        LinkPreviewResolver,
         LinkPreviewWire,
         MediaItem,
         MediaItemId,
         MediaItemKind,
         PackId,
-        PackKind,
         PackInstallState,
+        PackKind,
         PackLookup$Found,
         PastedMedia,
+        RichText,
         SemanticKind;
 import 'package:control/control.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter/services.dart';
 import 'package:flutter_md/flutter_md.dart'
@@ -168,7 +167,7 @@ class WidgetChatScreen extends StatefulWidget {
     this.dataSourceLoader,
     this.softKeyboard = const PlatformSoftKeyboard(),
     this.presentationPolicy,
-    this.kind = ChatKind.standard,
+    this.kind = ChatDeliveryKind.standard,
     this.title = 'Chat',
     this.outlivesLaunch = true,
     this.rights,
@@ -206,8 +205,8 @@ class WidgetChatScreen extends StatefulWidget {
   final PanelPresentationPolicy? presentationPolicy;
 
   /// The class of the conversation: its media attach with its download
-  /// context ([ChatKind.downloadContext]).
-  final ChatKind kind;
+  /// context ([ChatDeliveryKind.downloadContext]).
+  final ChatDeliveryKind kind;
 
   /// The chat's name: where attached media go (the picker viewer's title).
   final String title;
@@ -1196,9 +1195,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   void _onMediaAction(int messageId, MediaItem item, MediaItemAction action) {
     switch ((action, item.descriptor.fileName)) {
       case (MediaItemAction.copyFileName, final name?):
-        unawaited(
-          widget.dependencies.clipboard.write(model.RichText.plain(name)),
-        );
+        unawaited(widget.dependencies.clipboard.write(RichText.plain(name)));
         _showNotice('File name copied');
       case (MediaItemAction.share, _) when !item.kind.isPicture:
         unawaited(_files.share(messageId, item));
@@ -2712,12 +2709,14 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   Future<bool> _headerBack() async => _runBack(ChatBackTrigger.header);
 
   /// What the header says under the chat's name while online: the demo has
-  /// no presence or member counts of its own, so a line of its [ChatKind].
+  /// no presence or member counts of its own, so a line of its
+  /// [ChatDeliveryKind].
   String? get _headerSubtitle => switch (widget.kind) {
-    ChatKind.privateChat => 'last seen recently',
-    ChatKind.savedMessages => null,
-    ChatKind.group => '${DemoPresence.membersOf(widget.chatId)} members',
-    ChatKind.channel => '${widget.chatId.length * 113 + 9} subscribers',
+    ChatDeliveryKind.privateChat => 'last seen recently',
+    ChatDeliveryKind.savedMessages => null,
+    ChatDeliveryKind.group =>
+      '${DemoPresence.membersOf(widget.chatId)} members',
+    ChatDeliveryKind.channel => '${widget.chatId.length * 113 + 9} subscribers',
   };
 
   /// The header's subtitle over the account's presence: a send action, the
@@ -2727,20 +2726,21 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     if (presence == null) return null;
     final chat = widget.chatId;
     final kind = switch (widget.kind) {
-      ChatKind.privateChat || ChatKind.savedMessages => model.ChatKind.direct,
-      ChatKind.group => model.ChatKind.group,
-      ChatKind.channel => model.ChatKind.channel,
+      ChatDeliveryKind.privateChat ||
+      ChatDeliveryKind.savedMessages => ChatKind.direct,
+      ChatDeliveryKind.group => ChatKind.group,
+      ChatDeliveryKind.channel => ChatKind.channel,
     };
     return (style) => ChatPresenceSubtitle(
       presence: presence.presence,
       chat: chat,
       kind: kind,
       peer: presence.peerOf(chat),
-      saved: widget.kind == ChatKind.savedMessages,
+      saved: widget.kind == ChatDeliveryKind.savedMessages,
       // A direct chat whose peer is not known yet says nothing rather
       // than a guess.
       fallback: switch (widget.kind) {
-        ChatKind.privateChat => null,
+        ChatDeliveryKind.privateChat => null,
         _ => _headerSubtitle,
       },
       connection: widget.dependencies.connection.status,

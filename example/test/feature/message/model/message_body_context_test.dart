@@ -11,7 +11,7 @@ import 'package:chat_scroll_view_example/src/feature/message/model/reference_med
 import 'package:chat_scroll_view_example/src/feature/message/model/sticker_play_memory.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
 import 'package:content_assets/content_assets.dart';
-import 'package:content_model/content_model.dart' hide ChatKind;
+import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glyph_atlas/testing.dart';
@@ -90,7 +90,7 @@ void main() {
       final channel = ChatBodyHost(
         assets: scope,
         policy: policy,
-        downloadContext: ChatKind.channel.downloadContext,
+        downloadContext: ChatDeliveryKind.channel.downloadContext,
       );
       final item = channel.embedFactory(
         const ContentKey.document('1'),

@@ -41,7 +41,7 @@ import 'package:chat_scroll_view_example/src/feature/message/model/message_edita
 import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
-import 'package:content_model/content_model.dart' hide ChatDraft;
+import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/widgets.dart' hide RichText;
@@ -824,7 +824,7 @@ final class ChatInputSet {
   Future<void> bindDrafts(ChatDraftStore store, ChatId chatId) async {
     if (_disposed || _bindingDrafts) return;
     _bindingDrafts = true;
-    ChatDraft? stored;
+    ComposerDraft? stored;
     try {
       stored = await store.read(chatId);
     } on Object catch (error, stackTrace) {
@@ -875,7 +875,7 @@ final class ChatInputSet {
   /// app hiding).
   void flushDraft() => _draftSync?.flush();
 
-  void _restoreDraft(ChatDraft draft) {
+  void _restoreDraft(ComposerDraft draft) {
     final text = ChatBodyMarkdown.decodeDraft(draft.markdown);
     composer.restore(
       text,

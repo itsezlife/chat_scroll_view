@@ -11,7 +11,6 @@ import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_transfers.
 import 'package:chat_scroll_view_example/src/feature/outbox/data/sent_files.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/shipped_packs_seed.dart';
 import 'package:content_model/content_model.dart'
-    as chat
     show ChatDiagnostics, ChatEventCategory, ChatEventLevel, DiagnosticOp;
 import 'package:emoji_catalog_pack/emoji_catalog_pack.dart'
     show EmojiCatalogStructure;
@@ -20,7 +19,7 @@ import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:http_bytes_cache/http_bytes_cache.dart';
 import 'package:l/l.dart';
 import 'package:mpx/mpx.dart' show IDeviceSignals;
-import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_core/mpx_core.dart' hide DiagnosticOp;
 import 'package:mpx_transfer/mpx_transfer.dart' show TransferEnvelope;
 
 /// Transient objects used only while composing `Dependencies`.
@@ -89,9 +88,9 @@ final class InitializationContext {
           (_) {},
           onError: (Object error, StackTrace stackTrace) {
             l.w('The started work "$what" failed: $error', stackTrace);
-            chat.ChatDiagnostics.current.emit(
-              chat.ChatEventLevel.warning,
-              chat.ChatEventCategory.startup,
+            ChatDiagnostics.current.emit(
+              ChatEventLevel.warning,
+              ChatEventCategory.startup,
               InitializationOp.startedWorkFailed,
               fields: () => {'work': what},
               error: error,
@@ -185,7 +184,7 @@ final class InitializationContext {
 }
 
 /// What the start reports of the work it did not wait for.
-enum InitializationOp implements chat.DiagnosticOp {
+enum InitializationOp implements DiagnosticOp {
   /// Work started behind the first frame failed; the app runs on without
   /// it. `work` names it.
   startedWorkFailed,

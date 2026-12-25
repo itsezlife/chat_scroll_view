@@ -34,8 +34,7 @@ import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/chat_draft_store.dart'
-    as draft_store
-    show ChatDraft;
+    show ComposerDraft;
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/journal_store.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/app_migrator.dart';
@@ -69,10 +68,7 @@ import 'package:chat_scroll_view_example/src/feature/packs/data/packs_setup.dart
 import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/demo_wallpaper.dart';
 import 'package:chat_ui/chat_ui.dart' show NotificationStringsWords;
 import 'package:content_assets/content_assets.dart';
-import 'package:content_model/content_model.dart'
-    as summary
-    show ChatDraft, ChatKind;
-import 'package:content_model/content_model.dart' hide ChatDraft, ChatKind;
+import 'package:content_model/content_model.dart';
 import 'package:control/control.dart';
 import 'package:emoji_catalog_pack/emoji_catalog_pack.dart'
     show EmojiCatalogPackAssets, EmojiCatalogStructure;
@@ -732,11 +728,11 @@ _dependencySteps = <String, _InitializationStep>{
     // The composer's draft of a bundled chat is the account's draft of it:
     // the row shows it, dates the chat by it, and a send clears it. A
     // backend's chat keeps its draft on the device alone so far.
-    void onDraft(ChatId chatId, draft_store.ChatDraft? draft) {
+    void onDraft(ChatId chatId, ComposerDraft? draft) {
       if (!context.bundledChats.contains(chatId)) return;
       unawaited(
         backend.commands.draft(chatId, switch (draft) {
-          draft_store.ChatDraft(:final markdown, editing: null) =>
+          ComposerDraft(:final markdown, editing: null) =>
             ChatBodyMarkdown.decodeDraft(markdown),
           _ => null,
         }),
@@ -1165,7 +1161,7 @@ Future<FakeAccountSeed> _bundledAccount(
   final user = AccountSession$Fake.me.name;
   final now = DateTime.now().toUtc();
   final chats = <DemoSyncChat>[];
-  final drafts = <ChatId, summary.ChatDraft>{};
+  final drafts = <ChatId, ChatDraft>{};
   // The archived ones after the others, older: the archive starts with
   // them (the demo's seed), one unread.
   final entries = [
@@ -1187,14 +1183,16 @@ Future<FakeAccountSeed> _bundledAccount(
         id: entry.id,
         title: entry.title,
         kind: switch (entry.kind) {
-          ChatKind.privateChat ||
-          ChatKind.savedMessages => summary.ChatKind.direct,
-          ChatKind.group => summary.ChatKind.group,
-          ChatKind.channel => summary.ChatKind.channel,
+          ChatDeliveryKind.privateChat ||
+          ChatDeliveryKind.savedMessages => ChatKind.direct,
+          ChatDeliveryKind.group => ChatKind.group,
+          ChatDeliveryKind.channel => ChatKind.channel,
         },
         // The demo's peers are users of their own, one per direct chat.
         peer: switch (entry.kind) {
-          ChatKind.privateChat => UserId(DemoSyncChat.firstPeer + index),
+          ChatDeliveryKind.privateChat => UserId(
+            DemoSyncChat.firstPeer + index,
+          ),
           _ => null,
         },
         contact: ChatListScreen.demoContacts.contains(entry.id),
@@ -1208,11 +1206,11 @@ Future<FakeAccountSeed> _bundledAccount(
     shipped.dispose();
     // A draft kept on the device dates its chat from the first frame; one
     // that edits a message is not a draft of the list.
-    if (kept[index] case draft_store.ChatDraft(
+    if (kept[index] case ComposerDraft(
       :final markdown,
       editing: null,
     ) when markdown.trim().isNotEmpty) {
-      drafts[entry.id] = summary.ChatDraft(
+      drafts[entry.id] = ChatDraft(
         text: ChatBodyMarkdown.decodeDraft(markdown),
         date: now,
       );

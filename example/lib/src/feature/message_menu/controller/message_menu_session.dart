@@ -19,10 +19,9 @@ import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delive
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ChromeIconId, ChromeInputClass;
 import 'package:content_model/content_model.dart'
-    show LibraryEdit, MediaItem, MediaItemKind, PackId, RichClipboard;
-import 'package:content_model/content_model.dart' as model show RichText;
+    show LibraryEdit, MediaItem, MediaItemKind, PackId, RichClipboard, RichText;
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter/rendering.dart';
 import 'package:message_media/message_media.dart'
     show LinkPreviewHitPart, MediaHitPart, MediaItemAction, MediaPart;
@@ -992,7 +991,7 @@ final class MessageMenu {
             // selection has gone since the menu opened.
             await clipboard.write(switch (selection?.textSelectionContent()) {
               final content? => ChatCopy.selection(content),
-              null => model.RichText.plain(text),
+              null => RichText.plain(text),
             });
             ChatCopyFeedback.endSelection(selection);
             actions.onCopySelected?.call(text);
@@ -1004,7 +1003,7 @@ final class MessageMenu {
               _ => null,
             };
             if (url == null) return;
-            await clipboard.write(model.RichText.plain(url));
+            await clipboard.write(RichText.plain(url));
             actions.onCopyLink?.call(url);
           case MessageMenuActionId.copyCode:
             final hit = request.inlineHit;

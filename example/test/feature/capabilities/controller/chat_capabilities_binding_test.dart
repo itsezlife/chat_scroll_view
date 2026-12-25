@@ -17,7 +17,7 @@ import 'package:chat_scroll_view_example/src/feature/capabilities/controller/cha
 import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
-import 'package:content_model/content_model.dart' hide ChatKind;
+import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,12 +29,18 @@ void main() {
   group('each demo chat kind yields its capabilities', () {
     test('a channel is read only; a private chat and a group allow '
         'everything', () {
-      expect(DemoChatRights.forKind(ChatKind.channel), DemoChatRights.readOnly);
       expect(
-        DemoChatRights.forKind(ChatKind.privateChat),
+        DemoChatRights.forKind(ChatDeliveryKind.channel),
+        DemoChatRights.readOnly,
+      );
+      expect(
+        DemoChatRights.forKind(ChatDeliveryKind.privateChat),
         DemoChatRights.member,
       );
-      expect(DemoChatRights.forKind(ChatKind.group), DemoChatRights.member);
+      expect(
+        DemoChatRights.forKind(ChatDeliveryKind.group),
+        DemoChatRights.member,
+      );
     });
 
     test('a member may do everything within the backend limits', () {

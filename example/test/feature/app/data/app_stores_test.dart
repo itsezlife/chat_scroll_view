@@ -120,7 +120,7 @@ void main() {
       );
       expect(
         await stores.drafts.read(const ChatId('ada')),
-        const ChatDraft(markdown: 'hi'),
+        const ComposerDraft(markdown: 'hi'),
       );
       expect(
         await stores.centerBands.read(const ChatId('chat')),
@@ -137,7 +137,7 @@ void main() {
       );
       expect(
         await (await load()).drafts.read(const ChatId('backend.1')),
-        const ChatDraft(markdown: 'half a *thought*', editing: 9),
+        const ComposerDraft(markdown: 'half a *thought*', editing: 9),
       );
     });
 

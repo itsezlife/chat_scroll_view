@@ -1,7 +1,7 @@
 /// The app's look of loading media, and the chat kinds' download tags.
 ///
 /// **Seam:** [DemoMediaLoadingStyle] under a [ChromeThemeScope], read back
-/// through `MediaLoadingStyleScope.resolve`; [ChatKind] by value.
+/// through `MediaLoadingStyleScope.resolve`; [ChatDeliveryKind] by value.
 library;
 
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
@@ -59,14 +59,20 @@ void main() {
     }
   });
 
-  group('ChatKind', () {
+  group('ChatDeliveryKind', () {
     test('tags each kind with the well-known class of its conversation', () {
       expect(
-        ChatKind.privateChat.downloadContext,
+        ChatDeliveryKind.privateChat.downloadContext,
         AutoDownloadContext.privateChats,
       );
-      expect(ChatKind.group.downloadContext, AutoDownloadContext.groups);
-      expect(ChatKind.channel.downloadContext, AutoDownloadContext.channels);
+      expect(
+        ChatDeliveryKind.group.downloadContext,
+        AutoDownloadContext.groups,
+      );
+      expect(
+        ChatDeliveryKind.channel.downloadContext,
+        AutoDownloadContext.channels,
+      );
     });
   });
 }

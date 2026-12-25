@@ -168,7 +168,7 @@ void main() {
         final storage = FakeKeyValueStore();
         await ChatDraftStore(storage).write(
           const ChatId('chat'),
-          const ChatDraft(markdown: 'hello', editing: 7),
+          const ComposerDraft(markdown: 'hello', editing: 7),
         );
         final dependencies = (await tester.runAsync(
           () => createTestDependencies(storage: storage),
@@ -240,7 +240,7 @@ void main() {
         final storage = FakeKeyValueStore();
         await ChatDraftStore(storage).write(
           const ChatId('chat'),
-          const ChatDraft(markdown: 'hello', editing: 7),
+          const ComposerDraft(markdown: 'hello', editing: 7),
         );
         final dependencies = (await tester.runAsync(
           () => createTestDependencies(storage: storage),

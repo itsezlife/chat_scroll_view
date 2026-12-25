@@ -11,7 +11,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/data/chat_center_band_
 import 'package:chat_scroll_view_example/src/feature/composer/data/chat_draft_store.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/platform/platform_notifications_vm.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/local_id_store.dart';
-import 'package:content_model/content_model.dart' hide ChatDraft;
+import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart' show FakeKeyValueStore;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -52,7 +52,7 @@ void main() {
 
       expect((await store.read(old))?.markdown, 'old');
       expect((await store.read(ada))?.markdown, 'older');
-      await store.write(remote, const ChatDraft(markdown: 'new'));
+      await store.write(remote, const ComposerDraft(markdown: 'new'));
       await pumpEventQueue();
 
       expect(keys(), {

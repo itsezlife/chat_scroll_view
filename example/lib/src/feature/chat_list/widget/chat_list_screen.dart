@@ -82,12 +82,12 @@ import 'package:content_model/content_model.dart'
         ChatFilterId,
         ChatFilters,
         ChatFolder,
+        ChatKind,
         ChatList,
         ChatMute,
         ChatSummary,
         ChatTopMessage,
         ConnectionStatus;
-import 'package:content_model/content_model.dart' as model show ChatKind;
 import 'package:flutter/foundation.dart'
     show TargetPlatform, ValueListenable, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
@@ -336,7 +336,7 @@ class ChatListScreen extends StatelessWidget {
   /// Whether [chat] is the user's own saved chat: the demo's entry of that
   /// kind. The app tells every surface once ([ChatIdentityScope]).
   static bool isSavedChat(CachedChatId chat) => demoEntries.any(
-    (entry) => entry.kind == ChatKind.savedMessages && entry.id == chat,
+    (entry) => entry.kind == ChatDeliveryKind.savedMessages && entry.id == chat,
   );
 
   /// The rows the demo shows.
@@ -352,14 +352,14 @@ class ChatListScreen extends StatelessWidget {
       title: 'Ada',
       preview: 'Sent a sticker',
       time: '13:47',
-      kind: ChatKind.privateChat,
+      kind: ChatDeliveryKind.privateChat,
     ),
     ChatListEntry(
       id: ChatId('saved'),
       title: 'Saved Messages',
       preview: 'Notes to self',
       time: '13:31',
-      kind: ChatKind.savedMessages,
+      kind: ChatDeliveryKind.savedMessages,
     ),
     ChatListEntry(
       id: ChatId('moderated'),
@@ -380,28 +380,28 @@ class ChatListScreen extends StatelessWidget {
       title: 'Release train',
       preview: 'Profile build is up on the device',
       time: '12:10',
-      kind: ChatKind.channel,
+      kind: ChatDeliveryKind.channel,
     ),
     ChatListEntry(
       id: ChatId('grace'),
       title: 'Grace',
       preview: 'See you tomorrow',
       time: 'Yesterday',
-      kind: ChatKind.privateChat,
+      kind: ChatDeliveryKind.privateChat,
     ),
     ChatListEntry(
       id: ChatId('perf-notes'),
       title: 'Perf notes',
       preview: 'p99 raster under budget on open',
       time: 'Mon',
-      kind: ChatKind.channel,
+      kind: ChatDeliveryKind.channel,
     ),
     ChatListEntry(
       id: ChatId('helper-bot'),
       title: 'Helper Bot',
       preview: 'Send /help to see what I can do',
       time: 'Sun',
-      kind: ChatKind.privateChat,
+      kind: ChatDeliveryKind.privateChat,
     ),
   ];
 
@@ -420,7 +420,7 @@ class ChatListScreen extends StatelessWidget {
       title: 'Weekly digest',
       preview: 'Issue 42: scroll physics, from fling to settle',
       time: 'Sun',
-      kind: ChatKind.channel,
+      kind: ChatDeliveryKind.channel,
     ),
     ChatListEntry(
       id: ChatId('old-project'),
@@ -433,7 +433,7 @@ class ChatListScreen extends StatelessWidget {
       title: 'Linus',
       preview: 'Talk next week',
       time: 'Fri',
-      kind: ChatKind.privateChat,
+      kind: ChatDeliveryKind.privateChat,
     ),
   ];
 
@@ -1674,9 +1674,9 @@ class _ChatListPageState extends State<_ChatListPage>
     bulletins.show(
       Bulletin(
         message: switch (answer.entries.toList()) {
-          [MapEntry(key: ChatSummary(kind: model.ChatKind.group))] =>
+          [MapEntry(key: ChatSummary(kind: ChatKind.group))] =>
             strings.leftGroup,
-          [MapEntry(key: ChatSummary(kind: model.ChatKind.channel))] =>
+          [MapEntry(key: ChatSummary(kind: ChatKind.channel))] =>
             strings.leftChannel,
           [_] => strings.chatDeleted,
           _ => strings.chatsDeleted,

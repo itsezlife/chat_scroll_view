@@ -214,8 +214,8 @@ class Dependencies {
 
   /// What decides whether missing media downloads by itself: the platform's
   /// limits per conversation class over the device's network class, weighed
-  /// per surface by the kind of chat it shows (`ChatKind.downloadContext`);
-  /// the panel's catalogue previews always download
+  /// per surface by the kind of chat it shows
+  /// (`ChatDeliveryKind.downloadContext`); the panel's catalogue previews always download
   /// (`PanelCatalogViewport.catalogDownloadContext`); an SVG document's
   /// preview never does (`SvgDocumentPreview.downloadContext`).
   late final AutoDownloadPolicy autoDownload;

@@ -27,9 +27,11 @@ enum DemoChatRights {
 
   /// The rights of a chat of [kind] that names none: a channel is read
   /// only, the others let a member do everything.
-  static DemoChatRights forKind(ChatKind kind) => switch (kind) {
-    ChatKind.channel => readOnly,
-    ChatKind.privateChat || ChatKind.savedMessages || ChatKind.group => member,
+  static DemoChatRights forKind(ChatDeliveryKind kind) => switch (kind) {
+    ChatDeliveryKind.channel => readOnly,
+    ChatDeliveryKind.privateChat ||
+    ChatDeliveryKind.savedMessages ||
+    ChatDeliveryKind.group => member,
   };
 
   /// The slow mode interval of a [slowMode] chat (and of the debug
