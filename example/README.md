@@ -189,6 +189,20 @@ placeholder. Frames are kept in memory only on the web.
 What has and has not run in a browser: see "Not run" under Web in
 [host integration](../docs/host-integration.md).
 
+## Pictures made in the editor
+
+- **Settings, Profile**: a photo for the profile, with the whole editor or the
+  crop alone.
+- **Settings, Appearance**: a photo behind every chat, or the usual wallpaper
+  again. A build with `WALLPAPER=none` shows neither.
+- **The stickers page's button at the bottom**: a photo cut out by a tap, or by
+  hand where the system finds no objects, sent as a sticker. It lives on this
+  device, so the backend's chats do not offer it. With something moving on it,
+  it is a video sticker where the build has mpx's animation encoder, and a still
+  elsewhere, which the app says.
+
+They stay across launches (`KeptEdits`); the files are in the edits' folder.
+
 ## Stickers and GIFs in the panel
 
 The panel lists only real content:
@@ -455,8 +469,11 @@ new text at once, marked edited, with the clock until the server applies
 it (about 0.7 s here; until the network comes back while the debug panel
 cuts it, after a restart too). The message menu then offers Cancel editing,
 which takes the text back; a refused edit takes it back and says so. A
-message not sent yet is not edited. The backend chat
-edits through its `edit_message` function (see `supabase/README.md`).
+message not sent yet is not edited. Its media is edited too (`ChatMediaEdit`):
+replaced from the edit strip, or by a file pasted or dropped meanwhile, or
+opened in the editor from the strip or the viewer, where "send as new" stands
+beside Done. The backend chat edits its text alone, through its `edit_message`
+function (see `supabase/README.md`).
 
 The lab's "Outbox" tool opens the outbox debug panel. It reads
 `outbox.debugSnapshot(chatId)` and the transfer engine's snapshot every 500

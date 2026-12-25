@@ -3,6 +3,7 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_tra
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/playback_tuning.dart';
 import 'package:flutter/foundation.dart';
 import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_video_decoder/mpx_video_decoder.dart' show VideoEngine;
 import 'package:mpx_video_decoder/web.dart';
 
 /// The web hook behind [VideoPlayback.start]: plays video with the browser's
@@ -20,6 +21,9 @@ Future<VideoPlayback?> $startVideoPlayback({
   memoryPressure: memoryPressure,
   tuning: tuning,
   trace: trace,
-  engineFactory: () async =>
-      WebVideoEngine(createPort: JsVideoElementPort.create),
+  engineFactory: $startVideoEngine,
 );
+
+/// The web hook behind [VideoPlayback.startEngine].
+Future<VideoEngine> $startVideoEngine() async =>
+    WebVideoEngine(createPort: JsVideoElementPort.create);

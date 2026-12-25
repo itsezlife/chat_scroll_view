@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' show Rect;
 
 import 'package:attach_model/attach_model.dart';
+import 'package:attach_sheet/attach_sheet.dart' show AttachSentEdits;
 import 'package:chat_capabilities/chat_capabilities.dart'
     show CapabilityFeedback;
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
@@ -11,9 +12,13 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/message_edit.dart';
 import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/lost_sources.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_attachments.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/model/lost_source.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/outbox_notice.dart';
 import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart' show VoidCallback;
 import 'package:mpx_core/mpx_core.dart' show PreparedMedia;
 import 'package:mpx_transfer/mpx_transfer.dart';
 
@@ -31,7 +36,9 @@ typedef OutboxBinding = OutboxChatBinding<OutgoingPayload, MessageEdit>;
 final class OutboxChat {
   /// The chat [chatId], sending as [session]'s user. [makeBinding] binds a
   /// source to the outbox; [actions] is the outbox's action log, and
-  /// [messages] the account's server. [ownReceipts], asked at [bind], takes
+  /// [messages] the account's server. The outgoing items are known to [media],
+  /// the edits of what is sent are kept by what [sentEdits] answers, and
+  /// [lostSources] finds a failed item's bytes again. [ownReceipts], asked at [bind], takes
   /// the read point the open chat's server tells where account sync does not
   /// run; null where it does, and the server's deliveries are account sync's
   /// too.
@@ -46,16 +53,27 @@ final class OutboxChat {
     required AccountSession session,
     required ChatActions actions,
     required OutgoingAttachments attachments,
+    required OutgoingMedia media,
+    required LostSources lostSources,
+    required AttachSentEdits? Function() sentEdits,
     required OutgoingReceipts? Function() ownReceipts,
+    required this.holdFiles,
   }) : _makeBinding = makeBinding,
        _messages = messages,
        _session = session,
        _actions = actions,
        _attachments = attachments,
+       _media = media,
+       _lostSources = lostSources,
+       _sentEdits = sentEdits,
        _ownReceipts = ownReceipts;
 
   /// The chat.
   final ChatId chatId;
+
+  /// Keeps the files of every message as they are until the callback returned
+  /// is called; see [AppOutbox.holdFiles].
+  final VoidCallback Function() holdFiles;
 
   final OutboxBinding Function(ChatDataSource source, DeliveryChat delivery)
   _makeBinding;
@@ -63,6 +81,9 @@ final class OutboxChat {
   final AccountSession _session;
   final ChatActions _actions;
   final OutgoingAttachments _attachments;
+  final OutgoingMedia _media;
+  final LostSources _lostSources;
+  final AttachSentEdits? Function() _sentEdits;
   final OutgoingReceipts? Function() _ownReceipts;
 
   ChatDataSource? _$source;
@@ -117,6 +138,7 @@ final class OutboxChat {
   /// tells a send's end itself; before [bind] there is no row to move, only
   /// the end to tell.
   void onStatusChanged(OutgoingMessage message) {
+    _tellLostEdit(message);
     if (_$binding case final binding?) return binding.onStatusChanged(message);
     switch (message.status) {
       case OutgoingStatus$Sent():
@@ -128,6 +150,29 @@ final class OutboxChat {
           OutgoingStatus$Publishing() ||
           OutgoingStatus$Cancelled():
         break;
+    }
+  }
+
+  // The messages seen on their way in this run.
+  final Set<ClientMessageId> _$underWay = {};
+
+  // Tells of a message that failed now for an edit that is lost; one a
+  // restart read back failed was told of then.
+  void _tellLostEdit(OutgoingMessage message) {
+    switch (message.status) {
+      case OutgoingStatus$Preparing() ||
+          OutgoingStatus$Uploading() ||
+          OutgoingStatus$Publishing():
+        _$underWay.add(message.clientMessageId);
+      case OutgoingStatus$Failed():
+        if (!_$underWay.remove(message.clientMessageId)) return;
+        unawaited(
+          _lostSources.isEditLost(message).then((lost) {
+            if (lost) _tell(OutboxNotice.editLost(message));
+          }),
+        );
+      case OutgoingStatus$Sent() || OutgoingStatus$Cancelled():
+        _$underWay.remove(message.clientMessageId);
     }
   }
 
@@ -226,7 +271,7 @@ final class OutboxChat {
       origins: staged.origins,
       itemOf: staged.itemOf,
     );
-    if (message != null) _tellStarted(message);
+    if (message != null) _tellStarted(message, staged.send);
     return message;
   }
 
@@ -256,8 +301,8 @@ final class OutboxChat {
           _staged(send, bodies[index], prepared, sources, origins?[index]),
       ],
       atBottom: atBottom,
-      onAccepted: (message) {
-        _tellStarted(message);
+      onAccepted: (message, staged) {
+        _tellStarted(message, staged.send);
         onAccepted?.call(message);
       },
       wait: OutgoingAttachments.previewWait,
@@ -311,8 +356,16 @@ final class OutboxChat {
     sentAt: sentAt,
   );
 
-  // The server shows the chat's peers that media is on its way.
-  void _tellStarted(OutgoingMessage message) {
+  // The server shows the chat's peers that media is on its way, and the edits
+  // of what [send] sends are kept until its job is over.
+  void _tellStarted(OutgoingMessage message, PlannedSend send) {
+    for (final item in switch (send) {
+      PlannedSend$Single(:final item) => [item],
+      PlannedSend$Group(:final items) => items,
+      PlannedSend$Text() => const <AttachItem>[],
+    }) {
+      unawaited(_sentEdits()?.keep(item));
+    }
     if (message.items.isNotEmpty) {
       _$remote?.sendStarted(message.clientMessageId);
     }
@@ -323,18 +376,188 @@ final class OutboxChat {
   /// Edits the message at [id]: its text becomes [body]; its media and
   /// payload stay. The row shows the edit at once, marked edited, with the
   /// clock until the server applies it. A message not sent yet is not edited.
-  void edit(int id, String body) => binding.edit(
+  ///
+  /// The items named by [spoilers] go behind a spoiler, or come from behind
+  /// it, with the same edit.
+  void edit(int id, String body, {Map<MediaItemId, bool> spoilers = const {}}) {
+    if (_$source?.getMessage(id) case final ChatMessage$User message) {
+      binding.edit(
+        id,
+        MessageEdit(
+          body: body,
+          editedAt: DateTime.now().toUtc(),
+          media: [
+            for (final item in _mediaUnderEdit(id, message))
+              switch (spoilers[item.shown.id]) {
+                final spoiler? => item.withSpoiler(spoiler: spoiler),
+                null => item,
+              },
+          ],
+        ),
+      );
+    }
+  }
+
+  /// Whether this chat's messages take new media ([replaceMedia]).
+  bool get takesMedia => _messages.takesMedia;
+
+  /// Puts [item] in the message at [id], in the place of its item
+  /// [replacing], and [body] as its text (its own unless given): one edit,
+  /// which prepares and uploads the item and is applied as one. The row shows
+  /// the new media at once, with its upload's progress, and the clock; a
+  /// failed upload, a refusal or a cancelled edit brings back the version
+  /// before. The date and the place in the album stay.
+  ///
+  /// The bytes come from [prepared], or from [source] (prepared in the
+  /// edit's own job), as an item of [sendPlanned]'s. [replacing] may be left
+  /// out for a message with one item, and is for one without any, which gets
+  /// its first.
+  ///
+  /// Null, and nothing changes, when the message cannot take the edit: it is
+  /// not sent yet, the item to replace is gone, the chat's limits refuse the
+  /// new one (the chat's denial feedback says so), or the server takes no
+  /// media ([takesMedia]). Whether the user may edit at all is asked before,
+  /// by the edit policy.
+  PendingEditOutcome? replaceMedia(
+    int id,
+    AttachItem item, {
+    MediaItemId? replacing,
+    String? body,
+    PreparedMedia? prepared,
+    PublishSource? source,
+    SendForm form = SendForm.media,
+  }) {
+    final binding = this.binding;
+    if (!takesMedia || binding.isSendingAt(id) || binding.isFailedAt(id)) {
+      return null;
+    }
+    final message = switch (_$source?.getMessage(id)) {
+      final ChatMessage$User message => message,
+      _ => null,
+    };
+    if (message == null) return null;
+    final place = switch ((replacing, message.media)) {
+      (final replacing?, final media)
+          when media.any((item) => item.id == replacing) =>
+        replacing,
+      (_?, _) => null,
+      (null, []) => MediaItemId('edit:${_media.mint().encoded}'),
+      (null, [final only]) => only.id,
+      (null, _) => throw ArgumentError.notNull('replacing'),
+    };
+    if (place == null || !binding.acceptsEditItem(item, form: form)) {
+      return null;
+    }
+    final files = {item.id: ?prepared};
+    final stage = _attachments.stage(
+      PlannedSend.single(item, form: form),
+      files,
+    );
+    final facts = stage.items.single;
+    if (facts.mediaDescriptor case final descriptor?) {
+      // Kept for the server's copy of the message.
+      unawaited(_media.readPreview(descriptor));
+    }
+    final sent = _attachments.sendItemOf(
+      item,
+      form,
+      prepared: files,
+      sources: {item.id: ?source},
+      keys: stage.keys,
+    );
+    final brought = MessageEditItem(
+      shown: facts.toMediaItem(id: place, localKey: sent.localKey),
+      outgoing: facts,
+      upload: MessageEditUpload(sent.source, fingerprint: sent.fingerprint),
+    );
+    final before = _mediaUnderEdit(id, message);
+    final edit = MessageEdit(
+      body: body ?? message.content,
+      editedAt: DateTime.now().toUtc(),
+      media: [
+        for (final item in before) item.shown.id == place ? brought : item,
+        if (!before.any((item) => item.shown.id == place)) brought,
+      ],
+    );
+    final outcome = binding.edit(
+      id,
+      edit,
+      // Every item the server has not confirmed: one an edit still on its
+      // way brought goes with this one, which takes that edit's place.
+      items: {
+        for (final item in edit.uploads)
+          if ((item.outgoing, item.upload) case (
+            final outgoing?,
+            final upload?,
+          ))
+            item.shown.id: OutgoingSendItem(
+              localKey: OutgoingMediaItem.localKeyOf(outgoing.mediaKey),
+              mediaKey: outgoing.mediaKey,
+              source: upload.source,
+              fingerprint: upload.fingerprint,
+              fileName: outgoing.fileName,
+            ),
+      },
+    );
+    if (binding.isEditPendingAt(id)) unawaited(_sentEdits()?.keep(item));
+    return outcome;
+  }
+
+  // The media the row at [id] shows now, with what a pending edit of it
+  // still has to bring.
+  List<MessageEditItem> _mediaUnderEdit(int id, ChatMessage$User message) {
+    final pending = binding.pendingEditAt(id)?.edit.media;
+    final kept = pending == null
+        ? keptMediaAt(id)
+        : const <MediaItemId, OutgoingMediaItem>{};
+    final byId = {
+      for (final item in pending ?? const <MessageEditItem>[])
+        item.shown.id: item,
+    };
+    return [
+      for (final item in message.media)
+        byId[item.id] ?? MessageEditItem(shown: item, outgoing: kept[item.id]),
+    ];
+  }
+
+  /// What the server keeps of the user's media items of the message at row
+  /// [id]; empty for a server that says nothing of it.
+  Map<MediaItemId, OutgoingMediaItem> keptMediaAt(int id) => switch ((
+    _$remote,
+    _$binding,
+  )) {
+    (final remote?, final binding?) => remote.mediaOf(binding.serverIdOf(id)),
+    _ => const {},
+  };
+
+  /// Retries the failed message at row [id]; null for any other row. One whose
+  /// source was lost asks the user for it through [askForSource] where it has
+  /// to ([LostSources]); null too when they gave none.
+  Future<OutgoingRetryOutcome?> retryAt(
+    int id, {
+    AskForLostSource? askForSource,
+  }) => binding.retryAt(
     id,
-    MessageEdit(body: body, editedAt: DateTime.now().toUtc()),
+    sourcesFor: switch (askForSource) {
+      final ask? => (message) => _lostSources.find(message, ask),
+      null => null,
+    },
   );
 
   /// Takes [item] out of the album at [id]; its other items and its caption
   /// stay, and a message left with nothing is deleted. A confirmed message's
-  /// change is the server's to keep.
-  ///
-  /// Not a pending edit: [MessageEdit] carries a text alone.
+  /// change is the server's to keep. An edit on its way that brings the item
+  /// is cancelled first.
   void removeItem(int id, MediaItemId item) {
     final binding = this.binding;
+    if (binding
+            .pendingEditAt(id)
+            ?.edit
+            .uploads
+            .any((brought) => brought.shown.id == item) ??
+        false) {
+      binding.cancelEditAt(id);
+    }
     if (_$source?.getMessage(id) case final ChatMessage$User message) {
       final rest = [
         for (final kept in message.media)

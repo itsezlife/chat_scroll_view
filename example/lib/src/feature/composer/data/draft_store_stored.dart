@@ -110,7 +110,9 @@ final class DraftStore$Stored implements DraftStore {
 /// A JSON object:
 ///
 /// ```text
-/// { body: markdown, editing?: id, linkPreview?: { url, media, removed },
+/// { body: markdown, editing?: id, editingItem?: item id,
+///   beneath?: the record of the draft under the edit,
+///   linkPreview?: { url, media, removed },
 ///   invertMedia?: true, dismissal?: { policy, dismissed?, urls? } }
 /// ```
 ///
@@ -137,6 +139,8 @@ final class ComposerDraftCodec extends Codec<ComposerDraft, String> {
 abstract final class _Key {
   static const String body = 'body';
   static const String editing = 'editing';
+  static const String editingItem = 'editingItem';
+  static const String beneath = 'beneath';
   static const String dismissal = 'dismissal';
 }
 
@@ -144,11 +148,24 @@ final class _Encoder extends Converter<ComposerDraft, String> {
   const _Encoder();
 
   @override
-  String convert(ComposerDraft input) {
-    final ComposerDraft(:markdown, :editing, :linkPreview) = input;
+  String convert(ComposerDraft input) => jsonEncode(_recordOf(input));
+
+  static Map<String, Object?> _recordOf(ComposerDraft input) {
+    final ComposerDraft(
+      :markdown,
+      :editing,
+      :editingItem,
+      :beneath,
+      :linkPreview,
+    ) = input;
     final record = <String, Object?>{
       _Key.body: markdown,
       _Key.editing: ?editing,
+      _Key.editingItem: ?editingItem?.toString(),
+      _Key.beneath: ?switch (beneath) {
+        final beneath? => _recordOf(beneath),
+        null => null,
+      },
     };
     LinkPreviewWire.write(
       record,
@@ -161,7 +178,7 @@ final class _Encoder extends Converter<ComposerDraft, String> {
     if (linkPreview.dismissal case final dismissal?) {
       record[_Key.dismissal] = dismissal.toJson();
     }
-    return jsonEncode(record);
+    return record;
   }
 }
 
@@ -185,22 +202,35 @@ final class _Decoder extends Converter<String, ComposerDraft> {
     };
   }
 
-  static ComposerDraft _draftOf(Map<String, Object?> record) => ComposerDraft(
-    markdown: switch (record[_Key.body]) {
-      final String body => body,
-      // The record holds what the user typed: never quoted in the error.
-      _ => throw const FormatException('draft: no "${_Key.body}" text'),
-    },
-    editing: switch (record[_Key.editing]) {
+  static ComposerDraft _draftOf(Map<String, Object?> record) {
+    final editing = switch (record[_Key.editing]) {
       final int id => id,
       _ => null,
-    },
-    linkPreview: ChatLinkPreviewDraft(
-      options: LinkPreviewWire.readLinkPreview(record)?.options,
-      invertMedia: LinkPreviewWire.readInvertMedia(record),
-      dismissal: LinkPreviewDismissalState.fromJson(record[_Key.dismissal]),
-    ),
-  );
+    };
+    return ComposerDraft(
+      markdown: switch (record[_Key.body]) {
+        final String body => body,
+        // The record holds what the user typed: never quoted in the error.
+        _ => throw const FormatException('draft: no "${_Key.body}" text'),
+      },
+      editing: editing,
+      editingItem: switch (record[_Key.editingItem]) {
+        final String item when editing != null => MediaItemId.tryParse(item),
+        _ => null,
+      },
+      beneath: switch (record[_Key.beneath]) {
+        {_Key.body: String()} && final Map<String, Object?> beneath
+            when editing != null && !beneath.containsKey(_Key.editing) =>
+          _draftOf(beneath),
+        _ => null,
+      },
+      linkPreview: ChatLinkPreviewDraft(
+        options: LinkPreviewWire.readLinkPreview(record)?.options,
+        invertMedia: LinkPreviewWire.readInvertMedia(record),
+        dismissal: LinkPreviewDismissalState.fromJson(record[_Key.dismissal]),
+      ),
+    );
+  }
 }
 
 // A record of [DraftStore$Stored.legacyVersion]; null for one that is not.

@@ -414,7 +414,13 @@ final class MessageMenuSession {
             endsSelection: request.overSelection,
           ),
           MessageMenuActionId.delete => actions.delete(targets),
-          MessageMenuActionId.edit => actions.beginEdit(messageId),
+          MessageMenuActionId.edit => actions.beginEdit(
+            messageId,
+            item: MessageMenuMediaRows.itemOf(
+              request,
+              lookup.mediaOf(messageId),
+            ),
+          ),
           MessageMenuActionId.emojiPacks => actions.library.openEmojiPacks(
             offer.emojiPacks,
           ),

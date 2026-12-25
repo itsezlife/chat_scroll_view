@@ -56,6 +56,7 @@ void main() {
             messageLength: AppConfig.defaultMessageLengthMax,
             fileSize: 2000 * 1024 * 1024,
           ),
+          editing: EditingCapabilities.unrestricted,
         ),
       );
     });
@@ -120,6 +121,23 @@ void main() {
       expect(value.slowMode.canSendAt(_now), isTrue);
     });
 
+    test('every chat lets every message be edited, which is not what a chat '
+        'has by default', () {
+      for (final rights in SeedChatRights.values) {
+        expect(
+          rights
+              .resolve(_now, messageLength: AppConfig.defaultMessageLengthMax)
+              .editing,
+          EditingCapabilities.unrestricted,
+          reason: '$rights',
+        );
+      }
+      expect(
+        const ChatCapabilities().editing,
+        isNot(EditingCapabilities.unrestricted),
+      );
+    });
+
     test('every value keeps the rules of a chat capabilities value', () {
       for (final rights in SeedChatRights.values) {
         expect(
@@ -131,6 +149,33 @@ void main() {
         );
       }
     });
+  });
+
+  test('a message that cannot be edited is told by what keeps it, in a '
+      'sentence of its own', () {
+    for (final strings in [
+      ChatDenialStrings.of(TestL10n.en),
+      ChatDenialStrings.of(TestL10n.ru),
+    ]) {
+      final texts = {
+        for (final obstacle in EditObstacle.values)
+          strings.text(
+            CapabilityAction.editMedia,
+            DenialReason.notEditable(obstacle),
+            now: _now,
+          ),
+      };
+      expect(texts, hasLength(EditObstacle.values.length));
+      expect(texts, isNot(contains('')));
+    }
+    expect(
+      _strings.text(
+        CapabilityAction.editMedia,
+        const DenialReason.notEditable(EditObstacle.notDownloaded),
+        now: _now,
+      ),
+      'Download the file first.',
+    );
   });
 
   group('the host', () {

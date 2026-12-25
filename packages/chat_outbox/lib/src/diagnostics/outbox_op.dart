@@ -133,7 +133,8 @@ enum OutboxOp implements DiagnosticOp {
   replayRebased,
 
   /// The server asked for an item's upload again (warning): one event per
-  /// item, its media item id in the ids, with `items`, their count.
+  /// item, its media item id in the ids, with `items`, their count. An
+  /// edit's items make one event.
   reuploadRequested,
 
   /// The server rejected the message (warning): `reason`'s form
@@ -259,11 +260,14 @@ enum OutboxOp implements DiagnosticOp {
 
   /// An edit became a pending action (info): `replaced`, whether it took
   /// the place of an edit of the same message still queued, and
-  /// `behindCall`, whether an earlier edit of it is in its server call.
+  /// `behindCall`, whether an earlier edit of it is in its server call; for
+  /// an edit with media `items`, their count, and `dependent` for a text
+  /// edit queued behind one whose media it shows.
   editQueued,
 
   /// An edit's server call goes out (debug): `waitedForSend`, whether it
-  /// waited for its message's own send first.
+  /// waited for its message's own send first, and `remoteRefs`, the items
+  /// of an edit with media.
   editAttempt,
 
   /// The server applied an edit (info): `superseded` when a later edit of

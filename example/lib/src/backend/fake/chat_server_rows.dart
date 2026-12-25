@@ -73,15 +73,38 @@ final class ChatServerRows {
     };
   }
 
-  OutgoingMediaItem? _itemOf(Map<String, Object?> stored) {
-    final OutgoingMediaItem item;
+  /// Tells the app where the pictures of [stored] come from: a message's
+  /// media, by item id, as the server keeps it.
+  void know(Map<String, Map<String, Object?>> stored) =>
+      stored.values.forEach(_itemOf);
+
+  /// The item kept as [stored]; null for one the codec cannot read.
+  ///
+  /// No job reads the edit of a video the server has any more, so it is known
+  /// by its cover alone and the edit's other files may go.
+  static OutgoingMediaItem? storedItem(Map<String, Object?> stored) {
     try {
-      item = const OutgoingMediaItemCodec().decode(stored);
+      final item = const OutgoingMediaItemCodec().decode(stored);
+      return switch (item.source) {
+        OutgoingSource$Edited(:final cover) => item.withSource(
+          OutgoingSource.edited(cover: cover, files: const []),
+        ),
+        _ => item,
+      };
     } on FormatException {
       return null;
     }
-    if (item.source case final source?) {
-      _media.know(item.mediaKey, source, descriptor: item.mediaDescriptor);
+  }
+
+  OutgoingMediaItem? _itemOf(Map<String, Object?> stored) {
+    final item = storedItem(stored);
+    if (item case OutgoingMediaItem(:final source?)) {
+      _media.know(
+        item.mediaKey,
+        source,
+        descriptor: item.mediaDescriptor,
+        isMade: item.isMade,
+      );
     }
     return item;
   }

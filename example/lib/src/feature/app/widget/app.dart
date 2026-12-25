@@ -142,6 +142,12 @@ class _AppState extends State<App> {
         localChanges: sync.localChanges,
         presence: presence?.chatList,
         isSaved: backend.chats.isSaved,
+        capabilitiesOf: (entry) => backend.chats.capabilitiesOf(
+          entry.id,
+          kind: entry.kind,
+          messageLength: _dependencies.config.messageLengthMax,
+          now: DateTime.now(),
+        ),
         stores: _dependencies.chatListStores,
         unsent: ChatListUnsent(
           statusOf: outbox.unsent.statusOf,
@@ -229,9 +235,20 @@ class _AppState extends State<App> {
         child: AppChrome(
           dependencies: _dependencies.chrome,
           child: _inAppNotices(
-            AppWallpaperScope(
-              wallpaper: AppWallpaper.of(_dependencies.config.wallpaper),
-              artwork: _dependencies.wallpaperArtwork,
+            ValueListenableBuilder(
+              valueListenable: _dependencies.editor.kept,
+              builder: (context, kept, child) => AppWallpaperScope(
+                wallpaper: AppWallpaper.of(
+                  _dependencies.config.wallpaper,
+                  kept.wallpaper,
+                ),
+                artwork: _dependencies.wallpaperArtwork,
+                pictures: {
+                  if (kept.wallpaper case final picture?)
+                    picture.file.name: _dependencies.pictures.imageOf(picture),
+                },
+                child: child!,
+              ),
               child: MessageMarkdownTheme(child: ChatWidthTheme(child: child!)),
             ),
           ),
@@ -291,6 +308,10 @@ class _AppState extends State<App> {
       NotificationsGroup$Unsynced() => null,
     },
     language: _dependencies.language,
+    pictures: PicturesSettingsGroup(
+      pictures: _dependencies.pictures,
+      name: _account.backend.session.user?.name ?? '',
+    ),
     data: DataSettingsGroup(
       journal: _dependencies.journal,
       // The whole account cache goes together: messages, chat list and sync

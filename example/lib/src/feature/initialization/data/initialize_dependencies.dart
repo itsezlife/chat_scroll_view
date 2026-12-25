@@ -32,6 +32,11 @@ import 'package:chat_scroll_view_example/src/feature/initialization/data/listene
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/lab_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/model/lab_dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/controller/app_pictures.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/controller/editor_content.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/data/media_editor_composition.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/data/moving_content.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/model/editor_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/device_files.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/controller/system_reduced_motion.dart';
@@ -410,6 +415,7 @@ _dependencySteps = <String, _InitializationStep>{
         corpus: context.corpus,
         giphy: giphy?.giphy,
         items: dependencies.lab.bundledItems,
+        kept: context.stores.keptEdits,
       );
   },
   // What the media reads of the device: the network class the
@@ -436,6 +442,20 @@ _dependencySteps = <String, _InitializationStep>{
       (source) => source.dispose(),
     );
   },
+  // Awaited: only the folder's name, which the pipeline reads the edited
+  // photos of the first frame's messages from; it is made with the first
+  // edit. Beside the app database, whose folder the platform keeps: the disk
+  // caches' may be purged under a draft. Without one, as without the database
+  // that names the files, nothing is edited.
+  'Place the edits': (dependencies, context) async {
+    final environment = context.environment;
+    final folder = environment.config.diskCache
+        ? await environment.databaseDirectory?.call()
+        : null;
+    context
+      ..keepsEdits = folder != null
+      ..editFiles = MediaEditorComposition.filesIn(folder);
+  },
   'Compose the media pipeline': (dependencies, context) {
     final teardowns = context.teardowns;
     // The device library for the attach sheet's Gallery, made on its
@@ -452,12 +472,14 @@ _dependencySteps = <String, _InitializationStep>{
       decoders: context.media.decoders,
       giphy: context.giphy,
       known: context.known,
+      edits: context.editFiles,
     );
     dependencies.chatStores = ChatStores(
       centerBands: context.stores.centerBands,
       drafts: context.stores.drafts,
       messages: context.stores.messages,
     );
+    context.fetcher = media.fetcher;
     context
       ..outgoingMedia = media.outgoingMedia
       ..pipeline = media.pipeline;
@@ -541,6 +563,8 @@ _dependencySteps = <String, _InitializationStep>{
   // cache: a cell's status control shows the engine's uploads through the
   // scope's tracked transfers.
   'Open the outbox': (dependencies, context) async {
+    // Before the engine: its jobs write at once.
+    context.workStartedAt = DateTime.now();
     final environment = context.environment;
     final outbox = await OutboxComposition.open(
       teardowns: context.teardowns,
@@ -562,14 +586,43 @@ _dependencySteps = <String, _InitializationStep>{
         final directory? => await directory('transfers'),
         null => null,
       },
+      edits: context.editFiles,
+      sentEdits: context.sentEdits.future,
       uploadServer: dependencies.config.uploadServer,
       uploadMiddleware: dependencies.lab.uploadMiddleware,
     );
     context
       ..outbox = outbox.outbox
       ..transfers = outbox.transfers
+      ..outboxTransfers = outbox.outboxTransfers
       ..envelope = outbox.envelope
-      ..sentFiles = outbox.sentFiles;
+      ..sentFiles = outbox.sentFiles
+      ..trackedTransfers = outbox.tracked;
+  },
+  // Beside the outbox, whose jobs may ask for the edits of what was sent.
+  'Open the edits': (dependencies, context) {
+    final opened = MediaEditorComposition.open(
+      teardowns: context.teardowns,
+      start: context.start,
+      storage: dependencies.keyValueStore,
+      files: context.editFiles,
+      keepsEdits: context.keepsEdits,
+      kept: context.stores.keptEdits,
+      outbox: context.outbox,
+      transfers: context.outboxTransfers,
+      messages: context.backend.messages,
+      sentFiles: context.sentFiles,
+      captures: CaptureCache(store: context.bytes),
+      library: () => context.deviceLibrary.library,
+      // Asked for by a job alone: the asset cache is there by then.
+      entityPicture: (key, maxSide) =>
+          EditorPictures(dependencies.assets).still(key, maxSide),
+      workFolder: (name) async =>
+          await context.environment.cacheDirectory?.call(name),
+      startedAt: context.workStartedAt,
+    );
+    context.edits = opened.edits;
+    context.sentEdits.complete(opened.sent);
   },
   // Awaited: the first screen's chat list is the sync's, read from the
   // device, and a cache another log filled must be dropped before it reads
@@ -655,7 +708,7 @@ _dependencySteps = <String, _InitializationStep>{
       pipeline: context.pipeline,
       stack: context.media,
       autoDownload: dependencies.autoDownload,
-      tracked: context.transfers?.tracked,
+      tracked: context.trackedTransfers,
     );
     dependencies.assets = opened.assets;
     context.glyphFontsReady = opened.fontsReady;
@@ -779,7 +832,7 @@ _dependencySteps = <String, _InitializationStep>{
   // they went out as (else their sources), the bundled content from the
   // bundle.
   'Start the saver': (dependencies, context) {
-    final tracked = switch (context.transfers?.tracked) {
+    final tracked = switch (context.trackedTransfers) {
       final engine? => ChatSaveWiring.withLocal(
         engine,
         sources: [
@@ -797,6 +850,23 @@ _dependencySteps = <String, _InitializationStep>{
     final opener =
         context.environment.fileOpener ?? PlatformFileOpener.create();
     final saver = context.environment.startSaver(transfers: tracked);
+    final environment = context.environment;
+    final editor = dependencies.editor = EditorDependencies(
+      edits: context.edits,
+      sent: context.outbox.sentEdits!,
+      kept: context.stores.keptEdits,
+      moving: MovingContentSource(
+        fetcher: context.fetcher,
+        startLottie: environment.startLottieEngine,
+        startVideo: environment.startVideoEngine,
+      ),
+      panel: dependencies.panel,
+      clipboard: dependencies.clipboard,
+    );
+    final pictures = dependencies.pictures = context.teardowns.own(
+      AppPictures(editor),
+      (pictures) => pictures.dispose(),
+    );
     dependencies
       ..files = DeviceFiles(saver: saver, localContent: tracked, opener: opener)
       // The last of what a chat takes is there.
@@ -805,6 +875,8 @@ _dependencySteps = <String, _InitializationStep>{
         notifications: dependencies.notifications,
         stores: dependencies.chatStores,
         panel: dependencies.panel,
+        editor: editor,
+        pictures: pictures,
         files: dependencies.files,
         assets: dependencies.assets,
         warmPreviews: context.pipeline.warmPreviews,

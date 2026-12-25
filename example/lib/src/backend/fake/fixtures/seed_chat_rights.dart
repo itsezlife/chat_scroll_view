@@ -59,6 +59,11 @@ enum SeedChatRights {
   static ChatLimits limitsOf({required int messageLength}) =>
       ChatLimits(messageLength: messageLength, fileSize: fileSizeLimit);
 
+  /// These chats let every message be edited, whoever sent it and however
+  /// old, so that every edit can be tried on the messages they start with. A
+  /// chat's default is the user's own messages, for a time.
+  static const EditingCapabilities editing = EditingCapabilities.unrestricted;
+
   /// The opaque kind of what lifts a [banned] chat's sticker ban: the
   /// chat's boosts.
   static const String boostUnlock = 'boost';
@@ -69,10 +74,11 @@ enum SeedChatRights {
   ChatCapabilities resolve(DateTime now, {required int messageLength}) {
     final limits = limitsOf(messageLength: messageLength);
     return switch (this) {
-      member => ChatCapabilities(limits: limits),
+      member => ChatCapabilities(limits: limits, editing: editing),
       readOnly => ChatCapabilities(
         writeAccess: const WriteAccess.readOnly(),
         limits: limits,
+        editing: editing,
       ),
       banned => ChatCapabilities(
         sending: SendingCapabilities(
@@ -95,10 +101,12 @@ enum SeedChatRights {
           ),
         ),
         limits: limits,
+        editing: editing,
       ),
       slowMode => ChatCapabilities(
         slowMode: const SlowMode.active(interval: slowModeInterval),
         limits: limits,
+        editing: editing,
       ),
     };
   }

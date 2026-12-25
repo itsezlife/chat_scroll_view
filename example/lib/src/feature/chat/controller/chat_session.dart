@@ -5,6 +5,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dar
 import 'package:chat_scroll_view_example/src/common/theme/glass_header_metrics.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
+import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_open_state.dart'
     show ChatOpenMissed;
@@ -162,6 +163,7 @@ final class ChatSession {
       // chat: what the user does in the viewport, an item's options, and what
       // a command run below came to.
       late final ChatSession$Commands commands;
+      late final ChatSession$Composer composer;
       final viewport = group(
         ChatSessionGroup.viewport,
         (teardowns) => ChatSession$Viewport(
@@ -234,6 +236,8 @@ final class ChatSession {
             clipboard: clipboard,
             library: library,
             describe: panel.describe,
+            isSelf: messages.isSelf,
+            editPolicy: AppPlatformPolicy.current().messageEditPolicy,
           ),
           (actions) => actions.dispose(),
         );
@@ -257,16 +261,19 @@ final class ChatSession {
           surfaces: surfaces,
           openItemMenu: (context, messageId, part, rect) =>
               commands.openItemMenu(context, messageId, part, rect),
+          viewerEditOf: (messageId, item) =>
+              composer.viewerEditOf(messageId, item),
         ),
       );
       // The draft's preview is drawn as the rows are, once it is asked for.
       late final ChatSession$Bodies bodies;
-      final composer = group(
+      composer = group(
         ChatSessionGroup.composer,
         (teardowns) => ChatSession$Composer(
           teardowns,
           chat: chat,
           title: title,
+          kind: kind,
           dependencies: dependencies,
           view: view,
           softKeyboard: softKeyboard,

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:attach_sheet/attach_sheet.dart' show AttachSentEdits;
 import 'package:chat_scroll_view_example/src/backend/fake/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
@@ -8,6 +9,10 @@ import 'package:chat_scroll_view_example/src/feature/app/model/app_chrome_depend
 import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/attach_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/data/attach_edits.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/data/moving_content.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/model/editor_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_stack_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
@@ -24,6 +29,8 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:mpx/testing.dart' show FakeDeviceSignals;
 import 'package:mpx_capture/mpx_capture.dart' show CaptureCache;
+import 'package:mpx_core/testing.dart' show FakePixelEncoder;
+import 'package:mpx_editor/mpx_editor.dart' show EditFiles;
 import 'package:mpx_library/testing.dart';
 import 'package:panel_pages/panel_pages.dart' show ContentPreviewController;
 
@@ -43,6 +50,16 @@ final class TestComposer {
     required this.drafts,
   });
 
+  /// The groups of [app], which stay the app's to free: for a test that has
+  /// the whole app beside its composer.
+  factory TestComposer.of(Dependencies app) => TestComposer._(
+    TeardownStack(),
+    composer: app.chat.composer,
+    attach: app.chat.attach,
+    assets: app.assets,
+    drafts: app.chatStores.drafts,
+  );
+
   final TeardownStack _teardowns;
 
   /// What the composer under test takes.
@@ -56,6 +73,9 @@ final class TestComposer {
 
   /// The drafts kept in the storage.
   final DraftStore drafts;
+
+  /// What the media editor takes.
+  EditorDependencies get editor => attach.editor;
 
   /// What the panel lists.
   PanelContent get panel => composer.panel;
@@ -153,6 +173,7 @@ final class TestComposer {
       (library) => library.dispose(),
     );
     final known = KnownContent(corpus: corpus, giphy: giphy?.giphy);
+    final editFiles = EditFiles.memory();
     final pipeline = MediaPipelineComposition.compose(
       teardowns: teardowns,
       deviceLibrary: library,
@@ -161,6 +182,7 @@ final class TestComposer {
       decoders: media.decoders,
       giphy: giphy?.giphy,
       known: known,
+      edits: editFiles,
     );
     final opened = MediaStackComposition.openAssets(
       teardowns: teardowns,
@@ -219,6 +241,28 @@ final class TestComposer {
       glyphs: glyphs,
       trace: trace,
     );
+    final edits = AttachEdits(
+      storage: storage,
+      directory: editFiles,
+      sent: () async => const {},
+    );
+    final clipboard = FakeRichClipboard();
+    final editor = EditorDependencies(
+      edits: edits,
+      sent: AttachSentEdits(
+        storage: storage,
+        files: edits.files,
+        encoder: FakePixelEncoder(),
+      ),
+      kept: stores.keptEdits,
+      moving: MovingContentSource(
+        fetcher: pipeline.fetcher,
+        startLottie: _noEngine,
+        startVideo: _noEngine,
+      ),
+      panel: panel,
+      clipboard: clipboard,
+    );
     // The panel's sections, loaded as the app loads them behind its first
     // frame.
     final page = panel.emoji.collections;
@@ -233,7 +277,7 @@ final class TestComposer {
       composer: ComposerDependencies(
         panel: panel,
         mentions: const MentionDirectory$Fake(),
-        clipboard: FakeRichClipboard(),
+        clipboard: clipboard,
       ),
       attach: AttachDependencies(
         library: library,
@@ -244,11 +288,14 @@ final class TestComposer {
         emoji: panel.emoji,
         recents: panel.recents,
         keyboardHeights: panel.keyboardHeights,
+        editor: editor,
       ),
       assets: opened.assets,
       drafts: stores.drafts,
     );
   }
+
+  static Future<Never> _noEngine() async => throw UnsupportedError('No engine');
 
   static Future<void> _start(
     String what,

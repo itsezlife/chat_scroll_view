@@ -24,12 +24,47 @@ void main() {
   }
 
   test('the stock families: Android the first item, iOS forced, desktop '
-      'and web shared only', () {
+      'the files, web shared only', () {
     expect(const AttachPolicy.android().itemCaptions, ItemCaptions.firstItem);
     expect(const AttachPolicy.ios().itemCaptions, ItemCaptions.forced);
-    expect(const AttachPolicy.desktop().itemCaptions, ItemCaptions.sharedOnly);
+    expect(const AttachPolicy.desktop().itemCaptions, ItemCaptions.files);
     expect(const AttachPolicy.web().itemCaptions, ItemCaptions.sharedOnly);
   });
+
+  group(
+    'desktop: the field is the last item\'s, other files have their own',
+    () {
+      const policy = AttachPolicy.desktop();
+      final f = AttachItems.file('f');
+      final g = AttachItems.file('g');
+
+      test('each keeps its own; the last edits the field', () {
+        final s = of(policy, [f, g])
+          ..setCaptionOf(f, _t('eff'))
+          ..setCaptionOf(g, _t('gee'));
+        expect(s.caption, _t('gee'));
+        expect(s.captionOf(f.id), _t('eff'));
+        expect(s.captionOf(g.id), _t('gee'));
+      });
+
+      test('the last removed, an empty field takes the caption of the one '
+          'before it', () {
+        final s = of(policy, [f, g])
+          ..setCaptionOf(f, _t('eff'))
+          ..remove(g.id);
+        expect(s.caption, _t('eff'));
+        expect(s.ownCaptionOf(f.id), isNull);
+      });
+
+      test('a text in the field stays', () {
+        final s = of(policy, [f, g])
+          ..setCaptionOf(f, _t('eff'))
+          ..caption = _t('field')
+          ..remove(g.id);
+        expect(s.caption, _t('field'));
+      });
+    },
+  );
 
   group('Android: the shared caption is the first item\'s', () {
     const policy = AttachPolicy.android();
@@ -161,5 +196,46 @@ void main() {
     s.setCaptionOf(b, _t('y'));
     expect(items, 0);
     expect(captions, 2);
+  });
+
+  group('a draft of the selection', () {
+    for (final policy in const [
+      AttachPolicy.android(),
+      AttachPolicy.ios(),
+      AttachPolicy.desktop(),
+      AttachPolicy.web(),
+    ]) {
+      test('restores the items and every caption (${policy.runtimeType})', () {
+        final s = of(policy, [a, b, c]);
+        s
+          ..setCaptionOf(b, _t('bee'))
+          ..caption = _t('shared');
+        final reopened = of(policy, [c])..restoreDraft(s.draft);
+
+        expect(reopened.items, s.items);
+        expect(reopened.caption, s.caption);
+        for (final item in [a, b, c]) {
+          expect(reopened.captionOf(item.id), s.captionOf(item.id));
+          expect(reopened.ownCaptionOf(item.id), s.ownCaptionOf(item.id));
+        }
+        expect(reopened.draft, s.draft);
+      });
+    }
+
+    test('signals the items and the captions once each', () {
+      final from = of(const AttachPolicy.android(), [a, b])
+        ..setCaptionOf(b, _t('bee'));
+      final s = of(const AttachPolicy.android());
+      var items = 0, captions = 0;
+      s.changes.addListener(() => items++);
+      s.captionChanges.addListener(() => captions++);
+      s.restoreDraft(from.draft);
+      expect((items, captions), (1, 1));
+    });
+
+    test('names an item once, the first of two', () {
+      final twice = AttachDraft(items: [a, b, a.copyWith(spoiler: true)]);
+      expect(twice.items, [a, b]);
+    });
   });
 }

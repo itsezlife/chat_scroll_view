@@ -94,6 +94,11 @@ final class ChromeIconRegistry {
     ChromeIconId.read: ChromeIconPainter.font(LucideIcons.checkCheck),
     ChromeIconId.muted: ChromeIconPainter.font(LucideIcons.volumeX),
     ChromeIconId.mention: ChromeIconPainter.font(LucideIcons.atSign),
+    ChromeIconId.video: ChromeIconPainter.font(LucideIcons.film),
+    ChromeIconId.music: ChromeIconPainter.font(LucideIcons.music),
+    ChromeIconId.file: ChromeIconPainter.font(LucideIcons.file),
+    ChromeIconId.timer: ChromeIconPainter.font(LucideIcons.timer),
+    ChromeIconId.spoiler: ChromeIconPainter.font(LucideIcons.eyeOff),
     // Filled marks Lucide has no glyph for; they cross-fade, never morph.
     ChromeIconId.pinned: ChromeIconPainter.paint(ChromePinnedGlyph.paint),
     ChromeIconId.reorder: ChromeIconPainter.paint(ChromeReorderGlyph.paint),

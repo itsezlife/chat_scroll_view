@@ -7,7 +7,11 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_link_preview.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:content_model/content_model.dart' show MediaItemId;
 import 'package:flutter/foundation.dart';
+
+/// What a draft keeps of an edit under way beside its text.
+typedef ChatDraftEdit = ({int id, MediaItemId? item, ComposerDraft? beneath});
 
 /// Keeps one chat's [DraftStore] record equal to its composer: written a
 /// moment after the text, the edit target or the link preview's draft fields
@@ -32,7 +36,7 @@ final class ChatDraftSync {
     required this.chatId,
     required this.composer,
     required this.editing,
-    required this.editingId,
+    required this.editOf,
     required ComposerDraft? saved,
     this.linkPreview,
     this.debounce = defaultDebounce,
@@ -59,8 +63,9 @@ final class ChatDraftSync {
   /// Notifies when the message being edited changes.
   final Listenable editing;
 
-  /// The id of the message being edited, or null; part of the draft.
-  final int? Function() editingId;
+  /// The message being edited, its album item and the draft beneath the edit;
+  /// null when none is. Part of the draft.
+  final ChatDraftEdit? Function() editOf;
 
   /// The link preview whose options and dismissal are part of the draft;
   /// null keeps none.
@@ -116,11 +121,13 @@ final class ChatDraftSync {
   // unicode emoji keeps its reference, so what comes back is what was there.
   ComposerDraft? _current() {
     final text = composer.richText;
-    final target = editingId();
-    if (text.isEmpty && target == null) return null;
+    final edit = editOf();
+    if (text.isEmpty && edit == null) return null;
     return ComposerDraft(
       markdown: ChatBodyMarkdown.encodeDraft(text),
-      editing: target,
+      editing: edit?.id,
+      editingItem: edit?.item,
+      beneath: edit?.beneath,
       linkPreview: linkPreview?.draft ?? ChatLinkPreviewDraft.empty,
     );
   }

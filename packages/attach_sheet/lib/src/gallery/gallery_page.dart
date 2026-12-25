@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/src/debug/attach_log.dart';
+import 'package:attach_sheet/src/edit/attach_editor.dart';
 import 'package:attach_sheet/src/files/intake_items.dart';
 import 'package:attach_sheet/src/gallery/attach_picker_selection.dart';
 import 'package:attach_sheet/src/gallery/gallery_captures.dart';
@@ -28,7 +29,8 @@ import 'package:flutter/material.dart' show Theme;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' hide RichText;
 import 'package:mpx_capture/mpx_capture.dart';
-import 'package:mpx_core/mpx_core.dart' show MediaKey, MediaKey$Local;
+import 'package:mpx_core/mpx_core.dart'
+    show MediaKey, MediaKey$Local, SourceCodec, SourceVideo;
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_player/mpx_player.dart' show PlayerPool;
 import 'package:mpx_ui/mpx_ui.dart';
@@ -250,6 +252,7 @@ class _GalleryViewState extends State<GalleryView> {
     onRefused: widget.panel.host.interaction,
     onItemRefused: widget.panel.refused,
     captures: _$shots,
+    editor: _editor,
   );
   final IntakeItems _$intake = IntakeItems();
 
@@ -261,6 +264,7 @@ class _GalleryViewState extends State<GalleryView> {
       release: (key) => unawaited(camera.cache.release(key)),
       onRefused: widget.panel.host.interaction,
       keepPoster: (shot) => _keepPoster(camera.cache, shot),
+      onRemoved: (key) => _editor?.dropKey(key),
     ),
     null => null,
   };
@@ -283,6 +287,8 @@ class _GalleryViewState extends State<GalleryView> {
   ScrollController? _$ownController;
 
   AttachSelection get _selection => widget.panel.selection;
+
+  AttachEditor? get _editor => widget.panel.editor;
 
   // Whether the host lets media in at all; the chat's rights are drawn
   // apart (the denied page, items not selectable), so they do not hide the
@@ -354,6 +360,7 @@ class _GalleryViewState extends State<GalleryView> {
   void initState() {
     super.initState();
     widget.panel.hostSelectionPreview(present: true);
+    _$shots?.restore();
     if (widget.camera case final camera? when _kinds != null) {
       unawaited(_openCamera(camera));
     }
@@ -707,7 +714,7 @@ class _GalleryViewState extends State<GalleryView> {
               key: const ValueKey('attach-viewer-slot'),
               controller: widget.panel,
               item: switch (item.asset) {
-                final asset? => AttachPickerSelection.itemOf(asset),
+                final asset? => _$picker.shownItemOf(asset),
                 null => null,
               },
               sheetRest: _restFocus,
@@ -729,7 +736,7 @@ class _GalleryViewState extends State<GalleryView> {
               beforeSend: () {
                 if (_selection.isNotEmpty) return;
                 if (item.asset case final asset?) {
-                  final shown = AttachPickerSelection.itemOf(asset);
+                  final shown = _$picker.shownItemOf(asset);
                   if (_selection.toggle(shown) case AttachToggle$Refused(
                     :final reason,
                   )) {
@@ -749,7 +756,7 @@ class _GalleryViewState extends State<GalleryView> {
     final index = _$picker.selectedIndexOf(key);
     if (index == null) return;
     final pages = LibraryPages(library: _$picker.library, album: album);
-    final source = LibraryGallerySource(pages);
+    final source = LibraryGallerySource(pages, editor: _editor?.picker);
     try {
       await PickerViewer.show(
         context,
@@ -781,6 +788,7 @@ class _GalleryViewState extends State<GalleryView> {
     gif: strings.libraryGif,
     camera: strings.libraryCamera,
     highQuality: strings.libraryHighQuality,
+    edited: strings.libraryEdited,
   );
 
   static LibraryGridTokens _tokens(BuildContext context) {
@@ -806,6 +814,7 @@ class _GalleryViewState extends State<GalleryView> {
     child: PickerSelectionPreview(
       key: const ValueKey('attach-gallery-preview'),
       selection: _$picker,
+      editor: _editor?.picker,
       labels: _labels(ChromeStringsScope.attachOf(context)),
       policy: widget.panel.policy.libraryGrid,
       tokens: _tokens(context),
@@ -999,6 +1008,9 @@ class _GalleryViewState extends State<GalleryView> {
       // The camera's shots, ahead of the library; the first opens the
       // viewer on it.
       captures: _$shots?.list,
+      // An edited photo shows edited in the grid, the strip and the viewer,
+      // whose page has the tools.
+      editor: _editor?.picker,
       labels: _labels(strings),
       stateLabels: LibraryPickerLabels(
         allMedia: strings.albumAllMedia,

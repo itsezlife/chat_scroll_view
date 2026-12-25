@@ -17,6 +17,7 @@ import 'package:chat_scroll_view_example/src/common/util/mapped_value_listenable
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_media.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/address_link_preview_resolver.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/chat_outgoing_message.dart';
@@ -36,6 +37,7 @@ import 'package:viewport_scroll/viewport_scroll.dart' show ViewportScrollRouter;
 import 'chat_actions_fake.dart';
 import 'soft_keyboard_port_fake.dart';
 import 'test_composer.dart';
+import 'test_l10n.dart';
 
 /// One chat's input set and bottom chrome under the app's scopes, as the chat
 /// screen lays them out, over a filler where the chat is.
@@ -61,6 +63,7 @@ final class InputRig {
   LinkPreviewDismissalPolicy? _linkPreviewDismissal;
   listen.ValueListenable<ChatCapabilities>? _capabilities;
   DraftOptionsPolicy? _draftOptionsPolicy;
+  Future<ContentKey?> Function()? _onCreateSticker;
   DraftOptionsBubbleBuilder? _draftBubble;
 
   /// Bodies sent.
@@ -71,6 +74,9 @@ final class InputRig {
 
   /// Edits saved, as `id:body`.
   final List<String> edited = <String>[];
+
+  /// Whether an edit may be saved; asked before each.
+  bool maySave = true;
 
   /// When set, every send is refused with it.
   ChatActionOutcome? sendDenied;
@@ -151,6 +157,7 @@ final class InputRig {
     DraftOptionsPolicy? draftOptionsPolicy,
     DraftOptionsBubbleBuilder? draftBubble,
     List<NavigatorObserver> navigatorObservers = const [],
+    Future<ContentKey?> Function()? onCreateSticker,
     ChatId chatId = const ChatId('rig-chat'),
     ChatDataSource? messages,
     ComposerDrafts? drafts,
@@ -167,6 +174,7 @@ final class InputRig {
           .._capabilities = capabilities
           .._draftOptionsPolicy = draftOptionsPolicy
           .._draftBubble = draftBubble
+          .._onCreateSticker = onCreateSticker
           .._chatId = chatId
           .._chatMessages = messages
           .._drafts = drafts;
@@ -262,7 +270,11 @@ final class _RigActions extends ChatActions$Fake {
   }
 
   @override
-  Future<ChatActionOutcome> edit(int messageId, String text) async {
+  Future<ChatActionOutcome> edit(
+    int messageId,
+    String text, {
+    Map<MediaItemId, bool> spoilers = const {},
+  }) async {
     rig.edited.add('$messageId:$text');
     return const ChatActionOutcome.quiet();
   }
@@ -324,7 +336,29 @@ final class _RigSurfaces extends Fake implements ChatSurfaces {
       LinkUrlDialog.promptOver(rig.dependencies.clipboard)(field, currentUrl);
 
   @override
+  AppLocalizations get l10n => TestL10n.ru;
+
+  @override
+  Future<ContentKey?> createSticker() async => rig._onCreateSticker?.call();
+
+  @override
   Future<bool> confirmPastedMedia(List<PastedMedia> media) async => true;
+}
+
+/// The media half of the rig's edits: none of it changes.
+final class _RigMedia implements ComposerMedia {
+  _RigMedia(this.rig);
+
+  final InputRig rig;
+
+  @override
+  bool maySaveText(int id) => rig.maySave;
+
+  @override
+  Map<MediaItemId, bool> spoilersOf(int id) => const {};
+
+  @override
+  Future<bool?> takePasted(List<PastedMedia> media) async => null;
 }
 
 class _Screen extends StatefulWidget {
@@ -364,6 +398,8 @@ class _ScreenState extends State<_Screen> {
       view: View.of(context),
       actions: _RigActions(_rig),
       surfaces: _RigSurfaces(_rig),
+      media: _RigMedia(_rig),
+      createsStickers: _rig._onCreateSticker != null,
       onOutcome: _rig._carryOut,
       keyboard: _rig.keyboard,
       policy: widget.policy,

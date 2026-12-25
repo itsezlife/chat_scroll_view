@@ -230,6 +230,9 @@ final class ChatServer$Fake {
     _persist();
   }
 
+  /// The chats open on the server.
+  Iterable<ChatId> get chatIds => _$chats.keys;
+
   /// Whether [chatId] is open on the server.
   bool isOpen(ChatId chatId) => _$chats.containsKey(chatId);
 
@@ -239,6 +242,17 @@ final class ChatServer$Fake {
       switch (_$chats[chatId]) {
         final chat? when chat.rows.containsKey(id) => chat.message(id),
         _ => null,
+      };
+
+  /// The media the server keeps of the message [id] of [chatId], stored or of
+  /// the client's shipped history, in the form the client sent it, by item id.
+  Map<String, Map<String, Object?>> storedMediaOf(ChatId chatId, int id) =>
+      switch (messageAt(chatId, id)) {
+        final message? => message.media,
+        null => switch (_$chats[chatId]?.changes.all[id]) {
+          HistoryChange$Revised(:final media) => media,
+          _ => const {},
+        },
       };
 
   /// Every change the server makes to a chat from now on, as it makes it
@@ -366,21 +380,24 @@ final class ChatServer$Fake {
   }
 
   /// Edits the message [id] of [chatId]: its text becomes [body] when
-  /// given, and the media items [removedItems] (by their `MediaItemId`
-  /// string form) leave it. A stored message changes in place; one the
-  /// server does not store keeps the edit in [historyChanges].
+  /// given, the media items [removedItems] (by their `MediaItemId` string
+  /// form) leave it, and each of [media] (by the same form) takes the place of
+  /// the item of its id. The date it was sent stays. A stored message changes
+  /// in place; one the server does not store keeps the edit in
+  /// [historyChanges].
   void editMessage(
     ChatId chatId,
     int id, {
     String? body,
     Set<String> removedItems = const {},
+    Map<String, Map<String, Object?>> media = const {},
   }) {
     final chat = _chat(chatId);
     final at = _serverNow();
     if (chat.rows.containsKey(id)) {
       final edited = chat
           .message(id)
-          .edited(at: at, body: body, removedItems: removedItems);
+          .edited(at: at, body: body, removedItems: removedItems, media: media);
       chat.add(edited);
       _changed(ChatServerChange.edited(chatId, edited));
     } else {
@@ -393,6 +410,7 @@ final class ChatServer$Fake {
           editedAt: at,
           body: body,
           removedItems: removedItems,
+          media: media,
         ),
       );
       _$journal.add((chat: chatId, id: id));
@@ -400,21 +418,27 @@ final class ChatServer$Fake {
     _persist();
   }
 
-  /// Answers a client's edit of message [id] of [chatId] to [body]: true
-  /// once applied ([editMessage]); false when it is refused, which a
+  /// Answers a client's edit of message [id] of [chatId] to [body], and to
+  /// [media] in the places of the items of those ids, together: true once
+  /// applied ([editMessage]); false when it is refused, which a
   /// [ChatServerScript.rejectEdit] armed for the chat makes the next edit.
   /// Applying the same body again changes nothing a client sees, so a
   /// resent edit is applied once in effect.
   ///
   /// Reports `fakeServer` (`rejectEdit`) for a refusal.
-  bool applyEdit(ChatId chatId, int id, {required String body}) {
+  bool applyEdit(
+    ChatId chatId,
+    int id, {
+    required String body,
+    Map<String, Map<String, Object?>> media = const {},
+  }) {
     final chat = _chat(chatId);
     if (chat.armed == ChatServerScript.rejectEdit) {
       chat.armed = null;
       _report(chatId, ChatServerScript.rejectEdit, null);
       return false;
     }
-    editMessage(chatId, id, body: body);
+    editMessage(chatId, id, body: body, media: media);
     return true;
   }
 

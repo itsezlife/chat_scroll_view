@@ -80,6 +80,22 @@ final class AccountMessages$Fake implements AccountMessages {
   @override
   final OutboxNumbering numbering;
 
+  @override
+  bool get takesMedia => true;
+
+  @override
+  Iterable<OutgoingMediaItem> get mediaOnDevice => [
+    for (final chatId in _server.chatIds) ...[
+      for (final message in _server.history(chatId))
+        for (final item in message.media.values)
+          const OutgoingMediaItemCodec().decode(item),
+      for (final change in _server.historyChanges(chatId).all.values)
+        if (change case HistoryChange$Revised(:final media))
+          for (final item in media.values)
+            const OutgoingMediaItemCodec().decode(item),
+    ],
+  ];
+
   /// The server's counter starts after the history [source] holds, and that
   /// history counts as read by the chat's peers.
   @override
@@ -91,7 +107,11 @@ final class AccountMessages$Fake implements AccountMessages {
     // The deletes and edits of the source's own history an earlier run made:
     // kept by the server, applied to each row the source reads.
     if (source case final HistoryChangesSource shipped) {
-      shipped.followHistoryChanges(_server.historyChanges(chatId));
+      final changes = _server.historyChanges(chatId);
+      for (final change in changes.all.values) {
+        if (change case HistoryChange$Revised(:final media)) _rows.know(media);
+      }
+      shipped.followHistoryChanges(changes);
     }
     return OpenChatRemote$Fake._(_server, _rows, chatId);
   }
@@ -119,6 +139,17 @@ final class OpenChatRemote$Fake implements OpenChatRemote {
   @override
   void sendStarted(ClientMessageId clientMessageId) =>
       _server.sendStarted(_chatId, clientMessageId);
+
+  @override
+  Map<MediaItemId, OutgoingMediaItem> mediaOf(int serverId) => {
+    for (final MapEntry(:key, :value)
+        in _server.storedMediaOf(_chatId, serverId).entries)
+      if ((MediaItemId.tryParse(key), ChatServerRows.storedItem(value)) case (
+        final id?,
+        final item?,
+      ))
+        id: item,
+  };
 
   @override
   void removeItem(int serverId, MediaItemId item) =>
@@ -205,7 +236,7 @@ final class OutgoingMessageSender$Fake
 ///
 /// | The server | Answer |
 /// | --- | --- |
-/// | applies it | applied |
+/// | applies it, its text and the media it brings together | applied |
 /// | refuses it, or no longer stores the message | rejected |
 final class OutgoingEditSender$Fake implements OutgoingEditSender<MessageEdit> {
   const OutgoingEditSender$Fake._(this._server, this._away, this._latency);
@@ -227,10 +258,29 @@ final class OutgoingEditSender$Fake implements OutgoingEditSender<MessageEdit> {
     final chatId = ChatId.ofOutbox(request.chatId);
     final id = request.target.idOn(_server, chatId);
     if (id == null) return const OutgoingEditAnswer.rejected(_notFoundCode);
-    return _server.applyEdit(chatId, id, body: request.edit.body)
+    final stored = _server.storedMediaOf(chatId, id);
+    final media = {
+      for (final item in request.edit.media ?? const <MessageEditItem>[])
+        if (item.outgoing case final outgoing?)
+          if (request.items.containsKey(item.shown.id) ||
+              _hidesOtherwise(item, stored['${item.shown.id}']))
+            '${item.shown.id}': const OutgoingMediaItemCodec().encode(outgoing),
+    };
+    return _server.applyEdit(chatId, id, body: request.edit.body, media: media)
         ? const OutgoingEditAnswer.applied()
         : const OutgoingEditAnswer.rejected(_refusedCode);
   }
+
+  // Whether the edit changes the spoiler alone of an item the server keeps.
+  static bool _hidesOtherwise(
+    MessageEditItem item,
+    Map<String, Object?>? stored,
+  ) =>
+      item.upload == null &&
+      switch (stored == null ? null : ChatServerRows.storedItem(stored)) {
+        final stored? => stored.spoiler != item.shown.spoiler,
+        null => false,
+      };
 }
 
 /// Sends a delete, a read mark or a chat list command; see

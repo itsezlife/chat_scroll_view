@@ -531,6 +531,65 @@ void main() {
     });
   });
 
+  group('files dragged over the rows', () {
+    testWidgets('the row at a position, as the list is scrolled; none under '
+        'the header, on the archive row and past the rows', (tester) async {
+      final rig = await pumpList(
+        tester,
+        cached: [
+          for (var n = 1; n <= 3; n++) chat(n, ago: n),
+          chat(9, folder: ChatFolder.archive),
+        ],
+        onOpenArchive: () {},
+        padding: const EdgeInsets.only(top: 56),
+      );
+      rig.controller.pinArchive();
+      await tester.pumpAndSettle();
+      final list = rig.controller;
+      for (final n in [1, 2, 3]) {
+        final row = tester.getRect(rowOf(n));
+        expect(list.chatAt(row.topLeft + const Offset(1, 1)), chatId(n));
+        expect(list.chatAt(row.bottomLeft - const Offset(0, 1)), chatId(n));
+      }
+      expect(list.chatAt(const Offset(10, 60)), null, reason: 'the archive');
+      expect(list.chatAt(const Offset(10, 20)), null, reason: 'the header');
+      expect(list.chatAt(const Offset(10, 600)), null, reason: 'no row');
+
+      final second = tester.getCenter(rowOf(2));
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -40));
+      await tester.pumpAndSettle();
+      expect(list.chatAt(tester.getCenter(rowOf(2))), chatId(2));
+      expect(tester.getCenter(rowOf(2)), isNot(second));
+
+      await tester.pumpWidget(const SizedBox());
+      expect(list.chatAt(second), null, reason: 'no list');
+    });
+
+    testWidgets('the named row alone is lit at once, in the token', (
+      tester,
+    ) async {
+      final rig = await pumpList(tester, cached: [chat(1), chat(2, ago: 2)]);
+      final tokens = ChromeThemeScope.chatListOf(tester.element(rowOf(1)));
+      Color fill(int n) => tester
+          .widget<ColoredBox>(
+            find
+                .descendant(of: rowOf(n), matching: find.byType(ColoredBox))
+                .first,
+          )
+          .color;
+      final lit = Color.alphaBlend(tokens.dropTarget, tokens.background);
+      rig.controller.lightDropTarget(chatId(1));
+      await tester.pump();
+      expect((fill(1), fill(2)), (lit, tokens.background));
+      rig.controller.lightDropTarget(chatId(2));
+      await tester.pump();
+      expect((fill(1), fill(2)), (tokens.background, lit));
+      rig.controller.lightDropTarget(null);
+      await tester.pump();
+      expect((fill(1), fill(2)), (tokens.background, tokens.background));
+    });
+  });
+
   testWidgets('a host builds its own row over the default one', (tester) async {
     final picked = <CachedChatId>{chatId(2)};
     final log = OpenLog();

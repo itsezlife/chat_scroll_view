@@ -1,21 +1,20 @@
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
-import 'package:content_model/content_model.dart' show MediaItemId;
+import 'package:chat_scroll_view_example/src/feature/outbox/model/lost_source.dart';
 import 'package:flutter/foundation.dart' show Listenable;
-import 'package:mpx_transfer/mpx_transfer.dart' show SourceBytes;
 
 /// The rows' [MessageDelivery] over a chat's outbox binding.
 final class MessageDelivery$Outbox implements MessageDelivery {
-  /// The delivery of [_binding]'s messages. [askForSource] asks the user for
+  /// The delivery of [_chat]'s messages. [askForSource] asks the user for
   /// the file of an item whose upload source was lost, for a retry.
-  const MessageDelivery$Outbox(
-    this._binding, {
-    Future<SourceBytes?> Function(MediaItemId item)? askForSource,
-  }) : _askForSource = askForSource;
+  const MessageDelivery$Outbox(this._chat, {AskForLostSource? askForSource})
+    : _askForSource = askForSource;
 
-  final OutboxBinding _binding;
-  final Future<SourceBytes?> Function(MediaItemId item)? _askForSource;
+  final OutboxChat _chat;
+  final AskForLostSource? _askForSource;
+
+  OutboxBinding get _binding => _chat.binding;
 
   @override
   Listenable get changes => _binding.deliveryChanges;
@@ -38,7 +37,7 @@ final class MessageDelivery$Outbox implements MessageDelivery {
 
   @override
   Future<void> retry(int messageId) =>
-      _binding.retryAt(messageId, askForSource: _askForSource);
+      _chat.retryAt(messageId, askForSource: _askForSource);
 
   @override
   OutgoingAppearance? entranceOf(

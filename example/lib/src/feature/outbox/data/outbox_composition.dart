@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:attach_sheet/attach_sheet.dart' show AttachMediaPreparation;
+import 'package:attach_sheet/attach_sheet.dart'
+    show AttachMediaPreparation, AttachSentEdits;
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
@@ -11,6 +12,7 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipe
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/app_transfers.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/send_progress.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/sent_files.dart';
 import 'package:content_model/content_model.dart' show KeyValueStore;
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -18,16 +20,19 @@ import 'package:http_bytes_cache/http_bytes_cache.dart';
 import 'package:mpx/mpx.dart' show NetworkClass;
 import 'package:mpx_capture/mpx_capture.dart' show CaptureCache;
 import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_editor/mpx_editor.dart' show EditFiles;
 import 'package:mpx_transfer/mpx_transfer.dart';
 
 /// What [OutboxComposition.open] makes: the outbox, the engine the debug panel
-/// reads, and the envelope whose notification permission is the message
-/// notices' too.
+/// reads, the envelope whose notification permission is the message notices'
+/// too, and the transfers as the cells show them.
 typedef OutboxParts = ({
   AppOutbox outbox,
+  OutboxTransfers outboxTransfers,
   Transfers? transfers,
   TransferEnvelope? envelope,
   SentFiles sentFiles,
+  TrackedTransfers? tracked,
 });
 
 /// Every chat's outgoing messages: the transfer engine their publish jobs
@@ -49,7 +54,9 @@ abstract final class OutboxComposition {
   /// device's connectivity, fed to the engine as it changes. Uploads go to
   /// [uploadServer], the dev upload server, before the backend's [uploads],
   /// when the build names one, each request through [uploadMiddleware] first
-  /// where one is given.
+  /// where one is given. An edited photo is prepared from its file in
+  /// [edits], made again by [sentEdits] when it is gone, an edited video with
+  /// its own there.
   static Future<OutboxParts> open({
     required TeardownStack teardowns,
     required KeyValueStore storage,
@@ -64,6 +71,8 @@ abstract final class OutboxComposition {
     required ValueListenable<NetworkClass> network,
     required OutboxTransfers? transfers,
     required String? directory,
+    required EditFiles edits,
+    required Future<AttachSentEdits> sentEdits,
     required AppLocalizations Function() l10n,
     required Uri? uploadServer,
     HttpBytesMiddleware? uploadMiddleware,
@@ -91,6 +100,8 @@ abstract final class OutboxComposition {
         await ChatAttach.workDirectory(),
         library: deviceLibrary.library,
         captures: CaptureCache(store: bytes),
+        edits: edits,
+        remakeEdited: (file) async => (await sentEdits).make(file),
         thumbnailFile: true,
       ),
     );
@@ -126,11 +137,28 @@ abstract final class OutboxComposition {
     // The file each item goes out as, learnt from its job and kept past
     // it: what a save of one's own item reads, not the original it was
     // picked as.
-    final sentFiles = SentFiles(storage);
+    final sentFiles = SentFiles(
+      storage,
+      workDirectory: ChatAttach.workDirectory,
+    );
+    outgoingMedia.sentFileOf = sentFiles.whenSent;
     final following = sentFiles.follow(
       outboxTransfers.watchJobs(const PublishJobFilter()),
     );
     teardowns.addAsync('the sent files', following.cancel);
+    final tracked = switch (engine?.tracked) {
+      final engine? => SendProgress(
+        engine,
+        madeBytesOf: outgoingMedia.madeBytesOf,
+      ),
+      null => null,
+    };
+    if (tracked != null) {
+      final watching = tracked.follow(
+        outboxTransfers.watchJobs(const PublishJobFilter()),
+      );
+      teardowns.addAsync('the send progress', watching.cancel);
+    }
     final outbox = AppOutbox(
       transfers: outboxTransfers,
       session: session,
@@ -138,14 +166,17 @@ abstract final class OutboxComposition {
       media: outgoingMedia,
       describe: describe,
       positions: OutgoingPositionStore(storage),
+      onMediaLetGo: (keys) => unawaited(sentFiles.letGo(keys)),
     );
     // It stops watching the jobs and frees the chats' message sources.
     teardowns.addAsync('the outbox', outbox.dispose);
     return (
       outbox: outbox,
+      outboxTransfers: outboxTransfers,
       transfers: engine,
       envelope: envelope,
       sentFiles: sentFiles,
+      tracked: tracked,
     );
   }
 }

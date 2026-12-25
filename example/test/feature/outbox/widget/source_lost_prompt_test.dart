@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/model/lost_source.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/widget/source_lost_prompt.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
@@ -16,7 +17,10 @@ void main() {
 
   setUp(() => intake = FakeFileIntake());
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(
+    WidgetTester tester, {
+    LostSource lost = LostSource.file,
+  }) async {
     await tester.pumpWidget(
       ChromeThemeScope(
         palette: const ChromePalette.dark(),
@@ -26,8 +30,11 @@ void main() {
           home: Builder(
             builder: (context) => Center(
               child: TextButton(
-                onPressed: () =>
-                    asked = SourceLostPrompt.ask(context, intake: intake),
+                onPressed: () => asked = SourceLostPrompt.ask(
+                  context,
+                  intake: intake,
+                  lost: lost,
+                ),
                 child: const Text('retry'),
               ),
             ),
@@ -53,6 +60,28 @@ void main() {
     );
     expectChromeText(tester, within: find.byType(ChromeAlert));
   });
+
+  for (final (lost, title, message) in [
+    (LostSource.edit, TestL10n.en.editLostTitle, TestL10n.en.editLostMessage),
+    (
+      LostSource.notAPhoto,
+      TestL10n.en.notAPhotoTitle,
+      TestL10n.en.notAPhotoMessage,
+    ),
+  ]) {
+    testWidgets('${lost.name}: says that the edit is lost before a photo is '
+        'picked, and offers photos only', (tester) async {
+      await open(tester, lost: lost);
+      expect(find.text(title), findsOneWidget);
+      expect(find.text(message), findsOneWidget);
+      expect(message, contains('goes without'));
+      expect(intake.pickRequests, isEmpty);
+
+      await tester.tap(find.byKey(const ValueKey('chrome-alert-confirm')));
+      await tester.pumpAndSettle();
+      expect(intake.pickRequests.single.filter, IntakeFilter.images);
+    });
+  }
 
   testWidgets('the picked file is the new source', (tester) async {
     intake.enqueuePick([

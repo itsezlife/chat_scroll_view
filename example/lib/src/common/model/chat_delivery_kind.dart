@@ -33,4 +33,10 @@ enum ChatDeliveryKind {
   /// The kind the delivery marks of the user's messages follow
   /// (`DeliveryMark.of`).
   final DeliveryChat delivery;
+
+  /// Whether a video sent here may have a cover of the sender's choice.
+  bool get takesCovers => switch (this) {
+    savedMessages || channel => true,
+    privateChat || group => false,
+  };
 }

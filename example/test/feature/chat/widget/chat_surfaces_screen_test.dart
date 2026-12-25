@@ -13,6 +13,7 @@ import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart'
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_surfaces_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/link_url_dialog.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/model/lost_source.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
@@ -71,6 +72,8 @@ void main() {
       packs: dependencies.panel.packs,
       journal: dependencies.journal,
       clipboard: dependencies.clipboard,
+      editor: dependencies.editor,
+      pictures: dependencies.pictures,
     );
   }
 
@@ -159,8 +162,14 @@ void main() {
   testWidgets('the question for a lost source, the second answered with '
       'none', (tester) async {
     final surfaces = await start(tester);
-    final first = surfaces.askForLostSource(const MediaItemId('item'));
-    final second = surfaces.askForLostSource(const MediaItemId('item'));
+    final first = surfaces.askForLostSource(
+      const MediaItemId('item'),
+      LostSource.file,
+    );
+    final second = surfaces.askForLostSource(
+      const MediaItemId('item'),
+      LostSource.file,
+    );
     await _settle(tester);
     expect(find.text(TestL10n.en.sourceLostTitle), findsOneWidget);
     expect(await second, isNull);

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
@@ -9,6 +10,7 @@ import 'package:chat_scroll_view_example/src/feature/chat_list/controller/chat_l
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_action_log.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_settings.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_entry.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_stores.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show PeekController;
@@ -78,6 +80,7 @@ final class ChatListRig {
     FakeOutboxTransfers? transfers,
     List<void Function(ActionSettlement settlement)>? settled,
     AccountCommands? server,
+    ChatCapabilities Function(ChatListEntry entry)? capabilitiesOf,
   }) async {
     final listeners = settled ?? [];
     final outbox = ChatOutbox<Object>(
@@ -116,6 +119,7 @@ final class ChatListRig {
       ),
       accountCommands: server ?? AccountCommands$Answering(),
       unsent: unsent,
+      capabilitiesOf: capabilitiesOf ?? (_) => const ChatCapabilities(),
       isSaved: (chat) => chat == saved,
       stores: ChatListStores(
         archiveHidden: hidden,

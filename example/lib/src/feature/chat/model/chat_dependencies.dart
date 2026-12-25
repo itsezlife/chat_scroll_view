@@ -4,6 +4,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/model/chat_stores.dart
 import 'package:chat_scroll_view_example/src/feature/composer/model/attach_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/controller/app_pictures.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/device_files.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
 import 'package:content_assets/content_assets.dart' show ContentAssetScope;
@@ -21,6 +22,7 @@ final class ChatDependencies {
     required this.stores,
     required this.composer,
     required this.attach,
+    required this.pictures,
     required this.files,
     required this.assets,
     required this.warmPreviews,
@@ -44,6 +46,9 @@ final class ChatDependencies {
 
   /// What attaching takes.
   final AttachDependencies attach;
+
+  /// How the user makes a sticker, in the media editor.
+  final AppPictures pictures;
 
   /// How the chat's media and files leave for the device.
   final DeviceFiles files;

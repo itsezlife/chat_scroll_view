@@ -551,6 +551,60 @@ there.
 | The accept came, the job not completed | Too late, as before (`tooLate`). |
 | Example | `AppOutbox` puts a delete of the copy in the action log and hides its row while the delete is pending, so a held answer leaves no row and no duplicate. |
 
+## Amendment (2026-12-24, proposed): edits that carry media
+
+Media editor spec, decision 22 and ticket 47; what the reference clients do
+is in the 2026-12-24 amendment of ADR 049 (*What happens meanwhile*).
+
+mpx's publish jobs were read for it first: a job's items, their
+preparation, upload, journal, progress and cancel know nothing of what the
+publisher does with them, so an edit's job carries items as it is. Nothing
+changes in mpx.
+
+**Step × event** (`ChatEdits`; table test
+`packages/chat_outbox/test/edits/chat_media_edits_test.dart`). *Preparing*
+and *uploading* are the engine's steps before the edit's first server call;
+*waiting* is an edit whose call the server could not hear.
+
+| Event | preparing | uploading | in its call | waiting |
+| --- | --- | --- | --- | --- |
+| the preparation or upload fails for good | `rejected`, back to the base | `rejected`, back to the base | cannot happen, everything is uploaded | cannot happen, as in the call |
+| the server applies it | cannot happen, no call was made | cannot happen, no call was made | `applied` | cannot happen until it goes again |
+| the server refuses it | cannot happen, as above | cannot happen, as above | `rejected`, back to the base | cannot happen until it goes again |
+| the server lost its uploads | cannot happen, as above | cannot happen, as above | the named items upload again, once; a second time is a refusal | cannot happen until it goes again |
+| Cancel editing | `cancelled` at once | `cancelled` at once | the answer decides, as for a text edit | `cancelled` at once |
+| the item is cancelled on its cell | as Cancel editing | as Cancel editing | cannot happen, the cell shows no upload | cannot happen, as in the call |
+| another edit with media | `replaced` | `replaced` | queued behind it, uploading meanwhile | `replaced` |
+| a text edit | the same job goes on with the new text (`replaced`) | the same job goes on with the new text (`replaced`) | queued behind it, depending on it | queued behind it, depending on it |
+| offline, or the app is killed | prepared again at the next start | resumed | goes again with the same `EditId`, applied once | goes again with the same `EditId`, applied once |
+
+| Area | Decision |
+| --- | --- |
+| API | `ChatEdits.edit(…, items:)`, a `Map<MediaItemId, OutgoingSendItem>`: the media the edit brings, a `remote` source for what the server has. Empty is a text edit. The sender reads the uploads in `OutgoingEditRequest.items`; empty means the message's media stays. |
+| One job | Body and media travel in one job and one server call, so they are applied or refused together. |
+| Text over media | A text edit made while a media edit is on its way must not lose the media. Before the first call the job's payload is replaced (`setPayload`) and the upload goes on. After it the server may hold the old payload under the `EditId`, so the text waits behind as an edit of its own. It shows media the server may still refuse, so it *depends* on the edit before it: that one refused, both go, told once. The record names it in `after` (record version 5). |
+| Base | When an edit is applied, the base of the one behind it is written to that one's record at once. Before, only memory had it, and a refusal after a restart went back one version too far. |
+| Cancel | Takes every edit of the message that has no call out. Before, an edit held behind the newest one stayed and was applied later. |
+| Unsent message | An edit with media is never folded into a send: it waits for it. The edit rule refuses one before the send is done (ADR 049, row 1); the job asks nothing. |
+| File size | `ChatOutbox.acceptsEditItem` holds an item against the chat's limits by the rule of a send (`SendCheck`), without slow mode: an edit is no send unit. The host asks it before the edit. |
+| Files | The outbox deletes none. `onLetGo` gives the host each content no longer needed (a replaced, refused or cancelled edit; the old base once an edit is applied) with the contents still in use, after `onSettled` and once no job on its way names it. Until then both sides are the host's to keep; the host's sweep at start covers an app that went in between. |
+| Failed while the chat was closed | An edit with media whose upload failed before its chat was restored is settled `rejected` at the restore. A text edit is still cleared silently: only the server refuses one, and that run told it. |
+
+**Rejected.** Uploading in a job of its own and editing in a second one (two
+records to keep in step over a restart, and an upload with no message once
+the edit is cancelled). Cancelling the media edit for a text edit and
+starting its upload again (a caption fixed twice would start a long upload
+three times).
+
+## Amendment: the files of edited media (2026-12-24)
+
+- **A retry of an edited item makes its file again**, from the recipe and the
+  original. It is never replaced by a picked file, which would go out without
+  the edits (mpx ADR 0012). One that cannot be made again is told as lost.
+- **"Send as new" owns its file**: the message's file is copied before the send,
+  so what ends with the original message, or with its edit, does not take it. It
+  is kept through a failed send and goes with the new message.
+
 ## Amendment (2026-12-25, proposed): each backend's own senders
 
 Replaces the row *Example (O3)* of the amendment of 2026-12-01, and what

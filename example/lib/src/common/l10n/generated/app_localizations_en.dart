@@ -797,16 +797,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get attachUngroupAll => 'Ungroup all media';
 
   @override
-  String get attachDropAsFiles =>
-      'Drop files here to send them without compression';
-
-  @override
-  String get attachDropAsMedia => 'Drop files here to send them quickly';
-
-  @override
-  String get attachDropAdd => 'Add items';
-
-  @override
   String attachPhotosSelected(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -1912,6 +1902,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'copy': 'copying',
       'forward': 'forwarding',
       'save': 'saving',
+      'editText': 'editing messages',
+      'editMedia': 'changing a message\'\'s media',
       'other': '$action',
     });
     return '$_temp0';
@@ -2948,4 +2940,720 @@ class AppLocalizationsEn extends AppLocalizations {
     });
     return '$_temp0';
   }
+
+  @override
+  String get editorDone => 'Done';
+
+  @override
+  String get editorCancel => 'Cancel';
+
+  @override
+  String get editorReset => 'Reset';
+
+  @override
+  String get editorAuto => 'Auto';
+
+  @override
+  String get editorUndo => 'Undo';
+
+  @override
+  String get editorRedo => 'Redo';
+
+  @override
+  String get editorDiscardTitle => 'Discard changes';
+
+  @override
+  String get editorDiscardText =>
+      'Are you sure you want to discard all changes?';
+
+  @override
+  String get editorDiscard => 'Discard';
+
+  @override
+  String get editorNotOpened => 'This item cannot be opened';
+
+  @override
+  String get editorNotEncodable => 'This device cannot edit this video';
+
+  @override
+  String get editorNotRestored => 'The earlier edit could not be opened';
+
+  @override
+  String get editorNotFinished => 'Could not finish the edit';
+
+  @override
+  String get editorVideoTooLarge => 'The video is too large to send';
+
+  @override
+  String get editorPaintFull => 'There is no room for more drawing';
+
+  @override
+  String get editorPhotoQuality => 'High quality';
+
+  @override
+  String get editorPhotoHd => 'HD';
+
+  @override
+  String get editorPhotoSd => 'SD';
+
+  @override
+  String get editorFrame => 'Crop';
+
+  @override
+  String get editorWheel => 'Straighten';
+
+  @override
+  String get editorTurn => 'Rotate';
+
+  @override
+  String get editorMirror => 'Mirror';
+
+  @override
+  String get editorRatios => 'Aspect ratio';
+
+  @override
+  String get editorRatioFree => 'Free';
+
+  @override
+  String get editorRatioOriginal => 'Original';
+
+  @override
+  String get editorRatioSquare => 'Square';
+
+  @override
+  String get editorCorners => 'Corners';
+
+  @override
+  String get editorCornersHint => 'Choose how rounded the corners should look.';
+
+  @override
+  String get editorCornersLarge => 'Large';
+
+  @override
+  String get editorCornersMedium => 'Medium';
+
+  @override
+  String get editorCornersSmall => 'Small';
+
+  @override
+  String get editorCornersNone => 'None';
+
+  @override
+  String get editorAdjust => 'Adjust';
+
+  @override
+  String get editorTints => 'Tints';
+
+  @override
+  String get editorBlur => 'Blur';
+
+  @override
+  String get editorCurves => 'Curves';
+
+  @override
+  String get editorSkin => 'Soften skin';
+
+  @override
+  String get editorEnhance => 'Enhance';
+
+  @override
+  String get editorExposure => 'Exposure';
+
+  @override
+  String get editorContrast => 'Contrast';
+
+  @override
+  String get editorSaturation => 'Saturation';
+
+  @override
+  String get editorWarmth => 'Warmth';
+
+  @override
+  String get editorFade => 'Fade';
+
+  @override
+  String get editorHighlights => 'Highlights';
+
+  @override
+  String get editorShadows => 'Shadows';
+
+  @override
+  String get editorVignette => 'Vignette';
+
+  @override
+  String get editorGrain => 'Grain';
+
+  @override
+  String get editorSharpen => 'Sharpen';
+
+  @override
+  String get editorBrightness => 'Brightness';
+
+  @override
+  String get editorTintShadows => 'Shadows';
+
+  @override
+  String get editorTintHighlights => 'Highlights';
+
+  @override
+  String get editorIntensity => 'Intensity';
+
+  @override
+  String get editorNone => 'None';
+
+  @override
+  String get editorBlurOff => 'Off';
+
+  @override
+  String get editorBlurRadial => 'Radial';
+
+  @override
+  String get editorBlurLinear => 'Linear';
+
+  @override
+  String get editorCurveAll => 'All';
+
+  @override
+  String get editorCurveRed => 'Red';
+
+  @override
+  String get editorCurveGreen => 'Green';
+
+  @override
+  String get editorCurveBlue => 'Blue';
+
+  @override
+  String get editorBrush => 'Draw';
+
+  @override
+  String get editorShapes => 'Shapes';
+
+  @override
+  String get editorText => 'Text';
+
+  @override
+  String get editorStickers => 'Stickers';
+
+  @override
+  String get editorAllColours => 'All colours';
+
+  @override
+  String get editorTrim => 'Trim';
+
+  @override
+  String get editorMute => 'Mute';
+
+  @override
+  String get editorQuality => 'Quality';
+
+  @override
+  String get editorCover => 'Cover';
+
+  @override
+  String get editorMuted => 'The video goes without sound';
+
+  @override
+  String get editorUnmuted => 'The video goes with its sound';
+
+  @override
+  String get editorQualityFixed => 'The video is too small for another quality';
+
+  @override
+  String get editorQualityLow => 'Low';
+
+  @override
+  String get editorQualityHigh => 'High';
+
+  @override
+  String get editorPlay => 'Play';
+
+  @override
+  String get editorPause => 'Pause';
+
+  @override
+  String get editorQualityWhole => 'Original';
+
+  @override
+  String get editorSetCover => 'Set cover';
+
+  @override
+  String get editorCoverFromPhotos => 'From photos';
+
+  @override
+  String get editorTrimStart => 'Start';
+
+  @override
+  String get editorTrimEnd => 'End';
+
+  @override
+  String get editorPosition => 'Position';
+
+  @override
+  String get editorCutout => 'Cut out';
+
+  @override
+  String get editorCutoutHint => 'Tap an object to cut it out';
+
+  @override
+  String get editorUndoCut => 'Undo cut';
+
+  @override
+  String get editorErase => 'Erase';
+
+  @override
+  String get editorRestore => 'Restore';
+
+  @override
+  String get editorOutline => 'Outline';
+
+  @override
+  String get editorBrushSize => 'Size';
+
+  @override
+  String get editorNotCutOut => 'Could not cut this out';
+
+  @override
+  String get editorMotionStill => 'Animated items will not move here';
+
+  @override
+  String get editorMotionReordered => 'Some items changed their order';
+
+  @override
+  String get editorColourGrid => 'Grid';
+
+  @override
+  String get editorColourSpectrum => 'Spectrum';
+
+  @override
+  String get editorColourSliders => 'Sliders';
+
+  @override
+  String get editorColourRed => 'Red';
+
+  @override
+  String get editorColourGreen => 'Green';
+
+  @override
+  String get editorColourBlue => 'Blue';
+
+  @override
+  String get editorColourOpacity => 'Opacity';
+
+  @override
+  String get editorColourHex => 'Hex colour #';
+
+  @override
+  String get editorColourEyedropper => 'Take a colour from the picture';
+
+  @override
+  String get editorColourDone => 'Done';
+
+  @override
+  String get editorColourCancel => 'Cancel';
+
+  @override
+  String get editorColourClose => 'Close';
+
+  @override
+  String get editorColourColor => 'Colour';
+
+  @override
+  String get editorDrawPen => 'Pen';
+
+  @override
+  String get editorDrawMarker => 'Marker';
+
+  @override
+  String get editorDrawNeon => 'Neon';
+
+  @override
+  String get editorDrawArrowBrush => 'Arrow brush';
+
+  @override
+  String get editorDrawEraser => 'Eraser';
+
+  @override
+  String get editorDrawBlur => 'Blur';
+
+  @override
+  String get editorDrawSize => 'Size';
+
+  @override
+  String get editorDrawColour => 'Colour';
+
+  @override
+  String get editorDrawClear => 'Clear drawing';
+
+  @override
+  String get editorDrawClearText => 'Clear';
+
+  @override
+  String get editorDrawAddShape => 'Add a shape';
+
+  @override
+  String get editorDrawRectangle => 'Rectangle';
+
+  @override
+  String get editorDrawEllipse => 'Circle';
+
+  @override
+  String get editorDrawStar => 'Star';
+
+  @override
+  String get editorDrawBubble => 'Bubble';
+
+  @override
+  String get editorDrawArrow => 'Arrow';
+
+  @override
+  String get editorDrawFilled => 'Filled';
+
+  @override
+  String get editorDrawAddText => 'Add text';
+
+  @override
+  String get editorDrawTextHint => 'Add text';
+
+  @override
+  String get editorDrawEmoji => 'Emoji';
+
+  @override
+  String get editorDrawKeyboard => 'Keyboard';
+
+  @override
+  String get editorDrawStyle => 'Style';
+
+  @override
+  String get editorDrawStyleFilled => 'Filled';
+
+  @override
+  String get editorDrawStyleSemi => 'Semi-transparent';
+
+  @override
+  String get editorDrawStyleFramed => 'Framed';
+
+  @override
+  String get editorDrawStylePlain => 'Plain';
+
+  @override
+  String get editorDrawTypeface => 'Font';
+
+  @override
+  String get editorDrawAlign => 'Alignment';
+
+  @override
+  String get editorDrawAlignStart => 'Start';
+
+  @override
+  String get editorDrawAlignCenter => 'Centre';
+
+  @override
+  String get editorDrawAlignEnd => 'End';
+
+  @override
+  String get editorDrawSticker => 'Sticker';
+
+  @override
+  String get editorDrawPhoto => 'Photo';
+
+  @override
+  String get editorDrawMenu => 'Actions';
+
+  @override
+  String get editorDrawBack => 'Back';
+
+  @override
+  String get editorDrawDelete => 'Delete';
+
+  @override
+  String get editorDrawEdit => 'Edit';
+
+  @override
+  String get editorDrawFlip => 'Flip';
+
+  @override
+  String get editorDrawBringForward => 'Move forward';
+
+  @override
+  String get editorDrawDuplicate => 'Duplicate';
+
+  @override
+  String editorTypeface(String typeface) {
+    String _temp0 = intl.Intl.selectLogic(typeface, {
+      'regular': 'Default',
+      'italic': 'Italic',
+      'serif': 'Serif',
+      'condensed': 'Condensed',
+      'mono': 'Monospace',
+      'hand': 'Handwriting',
+      'other': '$typeface',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get editorOpenFailedPhoto => 'The photo couldn\'t be opened';
+
+  @override
+  String get editorPickAnother => 'Choose another';
+
+  @override
+  String get editorUnavailableTitle => 'The editor is unavailable';
+
+  @override
+  String get editorUnavailableMessage =>
+      'The app has nowhere to keep edited photos here.';
+
+  @override
+  String get editorNotKept => 'The changes couldn\'t be saved';
+
+  @override
+  String get editorCreateSticker => 'Create a sticker';
+
+  @override
+  String get attachLibraryEdited => 'edited';
+
+  @override
+  String get attachReplacePhoto => 'Replace with a photo';
+
+  @override
+  String get attachReplaceVideo => 'Replace with a video';
+
+  @override
+  String get attachReplaceFile => 'Replace with a file';
+
+  @override
+  String get attachReplaceGif => 'Replace with a GIF';
+
+  @override
+  String get attachBoxSendAsDocument => 'Send as a document';
+
+  @override
+  String get attachBoxRenameFile => 'Rename';
+
+  @override
+  String get attachBoxRenameTitle => 'Rename file';
+
+  @override
+  String get attachBoxEditCaption => 'Edit caption';
+
+  @override
+  String get attachBoxSave => 'Save';
+
+  @override
+  String get attachBoxEditHint => 'Tap a photo to edit it.';
+
+  @override
+  String get attachBoxOneFile => 'A message can take only one file.';
+
+  @override
+  String get attachDropImagesHere => 'Drop images here';
+
+  @override
+  String get attachDropPhotosHere => 'Drop photos here';
+
+  @override
+  String get attachDropMediaHere => 'Drop photos and videos here';
+
+  @override
+  String get attachDropFilesHere => 'Drop files here';
+
+  @override
+  String get attachDropFolderHere => 'Drop a folder here';
+
+  @override
+  String get attachDropToSendUncompressed => 'to send them without compression';
+
+  @override
+  String get attachDropToSendQuick => 'to send them in a quick way';
+
+  @override
+  String get attachDropToSendAsMedia => 'to send them as media';
+
+  @override
+  String get attachDropToSendAsFiles => 'to send them as documents';
+
+  @override
+  String get attachDropToSendFolderFiles => 'to send all of its files';
+
+  @override
+  String get attachDropFilesHereToSend => 'Drop files here to send them';
+
+  @override
+  String get attachDropQuickly => 'in a quick way';
+
+  @override
+  String get attachDropUncompressed => 'without compression';
+
+  @override
+  String attachDropAddItems(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Add items',
+      one: 'Add item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get attachEditNotOpened => 'The file couldn\'t be opened';
+
+  @override
+  String get attachEditNotFinished => 'The changes weren\'t saved';
+
+  @override
+  String attachEditsLost(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'The edits of some photos were lost',
+      one: 'The edits of a photo were lost',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dropRefusedNotAFile => 'This can\'t be sent as files';
+
+  @override
+  String get dropRefusedTooLarge => 'The file is too large to send';
+
+  @override
+  String get dropRefusedUnreadable => 'The file couldn\'t be read';
+
+  @override
+  String get dropRefusedEmptyFolder => 'There are no files in the folder';
+
+  @override
+  String get dropRefusedNotHere => 'You can\'t send files to this chat';
+
+  @override
+  String get dropRefusedNotIntoMessage => 'This can\'t be put into a message';
+
+  @override
+  String get dropRefusedIsSending => 'The message is already on its way';
+
+  @override
+  String get messageEditAddMedia => 'Add media';
+
+  @override
+  String get messageEditAddMediaHint => 'Tap to add media';
+
+  @override
+  String messageEditMedia(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'photo': 'Edit photo',
+      'video': 'Edit video',
+      'animation': 'Edit GIF',
+      'audio': 'Edit audio',
+      'other': 'Edit file',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String messageEditMediaHint(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'photo': 'Tap to edit the photo',
+      'video': 'Tap to edit the video',
+      'animation': 'Tap to edit the GIF',
+      'audio': 'Tap to edit the audio',
+      'other': 'Tap to edit the file',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String messageEditReplace(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'photo': 'Replace photo',
+      'video': 'Replace video',
+      'animation': 'Replace GIF',
+      'audio': 'Replace audio',
+      'other': 'Replace file',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get messageEditSendAsNew => 'Send as new';
+
+  @override
+  String get messageEditGone => 'The message was deleted';
+
+  @override
+  String get messageEditNotReplaced => 'The message couldn\'t be edited';
+
+  @override
+  String get messageEditOnlyOneFile => 'A message can take only one file';
+
+  @override
+  String get messageEditNotSent => 'The message couldn\'t be sent';
+
+  @override
+  String get editLostTitle => 'The edits are gone';
+
+  @override
+  String get editLostMessage =>
+      'The edited photo is gone and its edits couldn\'t be made again. You can choose the photo again, but it goes without them.';
+
+  @override
+  String get notAPhotoTitle => 'This is no photo';
+
+  @override
+  String get notAPhotoMessage =>
+      'The edits are gone, and the chosen file didn\'t open as a photo. Choose another; it goes without the edits.';
+
+  @override
+  String get sourceLostPickPhoto => 'Choose photo';
+
+  @override
+  String get bulletinEditLost =>
+      'Not sent: the video or the edits made to it are gone. It is never sent without them.';
+
+  @override
+  String denialNotEditable(String obstacle) {
+    String _temp0 = intl.Intl.selectLogic(obstacle, {
+      'notSent': 'This message has not been sent yet.',
+      'forwarded': 'A forwarded message cannot be edited.',
+      'notOwn': 'You can only edit your own messages.',
+      'windowPassed': 'This message can no longer be edited.',
+      'albumKind': 'This file cannot be part of the album.',
+      'protectedContent': 'The content of this chat is protected from copying.',
+      'notDownloaded': 'Download the file first.',
+      'other': 'This cannot be edited.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsProfileSection => 'Profile';
+
+  @override
+  String get settingsAvatar => 'Profile photo';
+
+  @override
+  String get settingsPickPhoto => 'Choose photo';
+
+  @override
+  String get settingsCropOnly => 'Crop only';
+
+  @override
+  String get settingsRemovePhoto => 'Delete photo';
+
+  @override
+  String get settingsAppearanceSection => 'Appearance';
+
+  @override
+  String get settingsWallpaper => 'Chat wallpaper';
+
+  @override
+  String get settingsWallpaperDefault => 'Default';
+
+  @override
+  String get settingsWallpaperOwn => 'Your photo';
+
+  @override
+  String get settingsWallpaperReset => 'Reset to default';
 }

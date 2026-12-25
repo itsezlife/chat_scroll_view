@@ -101,7 +101,8 @@ base class ChatActions$Fake extends Fake implements ChatActions {
   }) async => _hear('send planned ${sends.length}');
 
   @override
-  ChatActionOutcome beginEdit(int messageId) => _hear('edit $messageId');
+  ChatActionOutcome beginEdit(int messageId, {MediaItem? item}) =>
+      _hear('edit $messageId${item == null ? '' : ' ${item.id}'}');
 
   @override
   ChatActionOutcome editSelected() => _hear('edit selected');

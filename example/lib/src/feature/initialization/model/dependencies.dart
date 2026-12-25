@@ -13,6 +13,8 @@ import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostic
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_context.dart'
     show InitializationContext;
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_metrics.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/controller/app_pictures.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/model/editor_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/device_files.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
@@ -107,6 +109,13 @@ class Dependencies {
   /// through. Glyphs are baked sprites where an atlas is registered with it
   /// and text where none is.
   late final ContentAssetScope assets;
+
+  /// What the media editor takes, the pictures the user made for the app
+  /// itself among it.
+  late final EditorDependencies editor;
+
+  /// How the user makes the app's own pictures, in the media editor.
+  late final AppPictures pictures;
 
   /// What decides whether missing media downloads by itself: the platform's
   /// limits per conversation class over the device's network class, weighed

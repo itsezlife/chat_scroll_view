@@ -4,6 +4,7 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/model/playback_
 import 'package:flutter/foundation.dart';
 import 'package:http_bytes_cache/http_bytes_cache.dart';
 import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_lottie/mpx_lottie.dart' show LottieEngine;
 import 'package:mpx_lottie/web.dart';
 
 /// The web hook behind [LottiePlayback.start]: starts the WebAssembly Lottie
@@ -27,9 +28,12 @@ Future<LottiePlayback?> $startLottiePlayback({
 }) => LottiePlayback.startPixel(
   clock: clock,
   memoryPressure: memoryPressure,
-  engineFactory: () => JsLottieWorker.spawnFromUrls(
-    workerUrl: Uri.parse('lottie/chat_lottie_worker.js'),
-    wasmUrl: Uri.parse('lottie/chat_lottie.wasm'),
-    wasmNoSimdUrl: Uri.parse('lottie/chat_lottie.nosimd.wasm'),
-  ),
+  engineFactory: $startLottieEngine,
+);
+
+/// The web hook behind [LottiePlayback.startEngine]: a worker of its own.
+Future<LottieEngine> $startLottieEngine() => JsLottieWorker.spawnFromUrls(
+  workerUrl: Uri.parse('lottie/chat_lottie_worker.js'),
+  wasmUrl: Uri.parse('lottie/chat_lottie.wasm'),
+  wasmNoSimdUrl: Uri.parse('lottie/chat_lottie.nosimd.wasm'),
 );

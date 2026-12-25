@@ -6,6 +6,34 @@ this package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (edited items)
+
+- A send of an edited item is held against the chat's file size limit by the
+  size the edit gives it, and refused as the kind it is sent as (a muted video
+  is an animation).
+
+### Added (edits that carry media)
+
+- `ChatEdits.edit(items:)`: an edit brings new media, prepared and uploaded in
+  its own job and applied together with the text. The sender reads the uploads
+  in `OutgoingEditRequest.items`, and may answer
+  `OutgoingEditAnswer.applied(serverKeys:)` or the new
+  `OutgoingEditAnswer.reuploadItems`. **Breaking**: a `switch` over the answers
+  gains that case.
+- `ChatOutbox.edits(onLetGo:)` with `EditLetGo`: which version of a message
+  nothing needs any more, so the host deletes its files.
+- `ChatOutbox.acceptsEditItem`: the chat's file size limit for an item an
+  edit brings, by the rule of a send.
+- A text edit made behind an edit with media whose call went out depends on
+  it (`PendingActionRecord.after`, record version 5): refused, both go.
+
+### Fixed (edits)
+
+- A refused edit after a restart goes back to the last version the server
+  applied, not to the one before it.
+- Cancel editing takes every edit of the message with no call out. An earlier
+  one waiting for the network used to stay and be applied later.
+
 ### Added (one chat's binding)
 
 - `OutboxChatBinding<M, E>`: one chat's `ChatDataSource` bound to the
@@ -27,6 +55,12 @@ this package is pre-1.0.
   at once when no restore is under way.
 - `OutboxOp.storedPlaced`, `historyReadFailed`, `idsReadFailed` and
   `idsWriteFailed`.
+- Edits that carry media, on the binding: `edit(items:)`, `pendingEditAt`,
+  `acceptsEditItem`, and `whenSettled`, which tells when nothing on its way
+  reads a file any more. `OutboxRowAdapter.showing` gets the `base` of the
+  edit, so a row keeps what the edit does not change.
+- `retry` and `retryAt` take `sourcesFor`, one call for the bytes of all lost
+  items (`OutboxLostSources`), in place of one question for each item.
 - `testing.dart`: `OutboxHistory$Fake` and `OutboxIdStore$Fake`.
 
 ### Added (a folder's pinned order)

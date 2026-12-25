@@ -90,6 +90,7 @@ import 'common/l10n/no_text_literals_test.dart' as no_text_literals_test;
 import 'common/model/chat_body_markdown_test.dart' as chat_body_markdown_test;
 import 'common/model/chat_bulletins_test.dart' as chat_bulletins_test;
 import 'common/model/chat_id_test.dart' as chat_id_test;
+import 'common/model/chat_kind_test.dart' as chat_kind_test;
 import 'common/model/chat_message_markdown_test.dart'
     as chat_message_markdown_test;
 import 'common/model/chat_message_preview_test.dart'
@@ -226,6 +227,8 @@ import 'feature/chat_list/widget/chat_list_archive_screen_test.dart'
     as chat_list_archive_screen_test;
 import 'feature/chat_list/widget/chat_list_commands_screen_test.dart'
     as chat_list_commands_screen_test;
+import 'feature/chat_list/widget/chat_list_drop_screen_test.dart'
+    as chat_list_drop_screen_test;
 import 'feature/chat_list/widget/chat_list_folders_screen_test.dart'
     as chat_list_folders_screen_test;
 import 'feature/chat_list/widget/chat_list_header_screen_test.dart'
@@ -271,6 +274,10 @@ import 'feature/composer/data/draft_store_stored_test.dart'
     as draft_store_stored_test;
 import 'feature/composer/data/http_open_graph_resolver_test.dart'
     as http_open_graph_resolver_test;
+import 'feature/composer/model/chat_drop_zones_test.dart'
+    as chat_drop_zones_test;
+import 'feature/composer/widget/chat_box_album_test.dart'
+    as chat_box_album_test;
 import 'feature/composer/widget/chat_composer_menu_test.dart'
     as chat_composer_menu_test;
 import 'feature/composer/widget/chat_composer_paste_toast_test.dart'
@@ -338,6 +345,23 @@ import 'feature/lab/widget/outbox_debug_panel_test.dart'
     as outbox_debug_panel_test;
 import 'feature/lab/widget/save_debug_panel_test.dart' as save_debug_panel_test;
 import 'feature/lab/widget/streaming_screen_test.dart' as streaming_screen_test;
+import 'feature/media_editor/controller/chat_attach_edit_test.dart'
+    as chat_attach_edit_test;
+import 'feature/media_editor/controller/chat_media_edit_test.dart'
+    as chat_media_edit_test;
+import 'feature/media_editor/controller/editor_content_test.dart'
+    as editor_content_test;
+import 'feature/media_editor/data/app_pictures_test.dart' as app_pictures_test;
+import 'feature/media_editor/data/attach_edits_test.dart' as attach_edits_test;
+import 'feature/media_editor/data/kept_edits_test.dart' as kept_edits_test;
+import 'feature/media_editor/data/moving_content_test.dart'
+    as moving_content_test;
+import 'feature/media_editor/widget/app_editor_skin_test.dart'
+    as app_editor_skin_test;
+import 'feature/media_editor/widget/chat_media_edit_screen_test.dart'
+    as chat_media_edit_screen_test;
+import 'feature/media_editor/widget/editor_emoji_panel_test.dart'
+    as editor_emoji_panel_test;
 import 'feature/media_save/controller/chat_media_saves_test.dart'
     as chat_media_saves_test;
 import 'feature/media_save/controller/chat_save_feedback_test.dart'
@@ -502,11 +526,21 @@ import 'feature/outbox/controller/app_outbox_sync_test.dart'
 import 'feature/outbox/controller/app_outbox_test.dart' as app_outbox_test;
 import 'feature/outbox/controller/backend_outbox_test.dart'
     as backend_outbox_test;
+import 'feature/outbox/controller/edited_photo_send_test.dart'
+    as edited_photo_send_test;
+import 'feature/outbox/controller/edited_video_send_test.dart'
+    as edited_video_send_test;
 import 'feature/outbox/controller/held_answer_test.dart' as held_answer_test;
 import 'feature/outbox/controller/library_upload_reuse_test.dart'
     as library_upload_reuse_test;
+import 'feature/outbox/controller/lost_photo_edit_test.dart'
+    as lost_photo_edit_test;
+import 'feature/outbox/controller/lost_video_edit_test.dart'
+    as lost_video_edit_test;
 import 'feature/outbox/controller/media_send_test.dart' as media_send_test;
 import 'feature/outbox/controller/outbox_chat_test.dart' as outbox_chat_test;
+import 'feature/outbox/controller/outbox_media_edits_test.dart'
+    as outbox_media_edits_test;
 import 'feature/outbox/controller/outbox_restart_test.dart'
     as outbox_restart_test;
 import 'feature/outbox/controller/outgoing_picture_test.dart'
@@ -518,9 +552,12 @@ import 'feature/outbox/controller/pending_edits_test.dart'
 import 'feature/outbox/controller/send_order_test.dart' as send_order_test;
 import 'feature/outbox/controller/unsent_messages_test.dart'
     as unsent_messages_test;
+import 'feature/outbox/controller/work_files_test.dart' as work_files_test;
 import 'feature/outbox/data/app_transfers_test.dart' as app_transfers_test;
 import 'feature/outbox/data/local_id_store_test.dart' as local_id_store_test;
 import 'feature/outbox/data/outgoing_media_test.dart' as outgoing_media_test;
+import 'feature/outbox/data/send_progress_test.dart' as send_progress_test;
+import 'feature/outbox/data/sent_files_test.dart' as sent_files_test;
 import 'feature/outbox/widget/source_lost_prompt_test.dart'
     as source_lost_prompt_test;
 import 'feature/packs/data/bundled_packs_test.dart' as bundled_packs_test;
@@ -1713,4 +1750,77 @@ void main() {
   group('backend/supabase/legacy_senders_test.dart', legacy_senders_test.main);
   group('feature/feature_layers_test.dart', feature_layers_test.main);
   group('common/widget/app_text_button_test.dart', app_text_button_test.main);
+  group('common/model/chat_kind_test.dart', chat_kind_test.main);
+  group(
+    'feature/chat_list/widget/chat_list_drop_screen_test.dart',
+    chat_list_drop_screen_test.main,
+  );
+  group(
+    'feature/composer/model/chat_drop_zones_test.dart',
+    chat_drop_zones_test.main,
+  );
+  group(
+    'feature/composer/widget/chat_box_album_test.dart',
+    chat_box_album_test.main,
+  );
+  group(
+    'feature/media_editor/controller/chat_attach_edit_test.dart',
+    chat_attach_edit_test.main,
+  );
+  group(
+    'feature/media_editor/controller/chat_media_edit_test.dart',
+    chat_media_edit_test.main,
+  );
+  group(
+    'feature/media_editor/controller/editor_content_test.dart',
+    editor_content_test.main,
+  );
+  group(
+    'feature/media_editor/data/app_pictures_test.dart',
+    app_pictures_test.main,
+  );
+  group(
+    'feature/media_editor/data/attach_edits_test.dart',
+    attach_edits_test.main,
+  );
+  group('feature/media_editor/data/kept_edits_test.dart', kept_edits_test.main);
+  group(
+    'feature/media_editor/data/moving_content_test.dart',
+    moving_content_test.main,
+  );
+  group(
+    'feature/media_editor/widget/app_editor_skin_test.dart',
+    app_editor_skin_test.main,
+  );
+  group(
+    'feature/media_editor/widget/chat_media_edit_screen_test.dart',
+    chat_media_edit_screen_test.main,
+  );
+  group(
+    'feature/media_editor/widget/editor_emoji_panel_test.dart',
+    editor_emoji_panel_test.main,
+  );
+  group(
+    'feature/outbox/controller/edited_photo_send_test.dart',
+    edited_photo_send_test.main,
+  );
+  group(
+    'feature/outbox/controller/edited_video_send_test.dart',
+    edited_video_send_test.main,
+  );
+  group(
+    'feature/outbox/controller/lost_photo_edit_test.dart',
+    lost_photo_edit_test.main,
+  );
+  group(
+    'feature/outbox/controller/lost_video_edit_test.dart',
+    lost_video_edit_test.main,
+  );
+  group(
+    'feature/outbox/controller/outbox_media_edits_test.dart',
+    outbox_media_edits_test.main,
+  );
+  group('feature/outbox/controller/work_files_test.dart', work_files_test.main);
+  group('feature/outbox/data/send_progress_test.dart', send_progress_test.main);
+  group('feature/outbox/data/sent_files_test.dart', sent_files_test.main);
 }

@@ -4,6 +4,8 @@
 /// **Seam:** [AppPlatformPolicy] directly; pure.
 library;
 
+import 'package:chat_capabilities/chat_capabilities.dart'
+    show MessageEditPolicy;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_look.dart';
@@ -14,6 +16,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:panel_shell/panel_shell.dart';
 
 void main() {
+  test('each platform edits sent messages by its own preset', () {
+    expect(
+      [
+        const AppPlatformPolicy.android().messageEditPolicy,
+        const AppPlatformPolicy.iOS().messageEditPolicy,
+        const AppPlatformPolicy.desktop().messageEditPolicy,
+        const AppPlatformPolicy.web().messageEditPolicy,
+      ],
+      [
+        MessageEditPolicy.android,
+        MessageEditPolicy.ios,
+        MessageEditPolicy.desktop,
+        MessageEditPolicy.web,
+      ],
+    );
+  });
+
   group('the family', () {
     test('is mobile on Android and iOS, a desktop on every other system', () {
       expect(

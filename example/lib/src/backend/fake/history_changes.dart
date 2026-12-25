@@ -2,6 +2,10 @@ import 'dart:convert';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
+import 'package:collection/collection.dart' show DeepCollectionEquality;
+import 'package:content_assets/content_assets.dart' show MediaKeyContent;
+import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 
 /// What the chat's server keeps of a change to a message it does not store:
@@ -20,17 +24,20 @@ sealed class HistoryChange {
   const factory HistoryChange.deleted() = HistoryChange$Deleted;
 
   /// The message was edited at [editedAt]: its text is [body] (null keeps
-  /// the shipped one) and the media items [removedItems] (by their
-  /// `MediaItemId` string form) are out of it.
+  /// the shipped one), the media items [removedItems] (by their
+  /// `MediaItemId` string form) are out of it, and each of [media] (by the
+  /// same form, as the client sent it: `OutgoingMediaItemCodec`'s form) is in
+  /// the place of the item of its id, or at the end when there is none.
   const factory HistoryChange.revised({
     required DateTime editedAt,
     String? body,
     Set<String> removedItems,
+    Map<String, Map<String, Object?>> media,
   }) = HistoryChange$Revised;
 
   /// This change followed by [next]: a delete wins over anything; a later
-  /// revision keeps an earlier text it does not replace and adds its
-  /// removed items to the earlier ones.
+  /// revision keeps an earlier text it does not replace, adds its removed
+  /// items to the earlier ones and puts its media over theirs.
   HistoryChange then(HistoryChange next) => switch ((this, next)) {
     (HistoryChange$Deleted(), _) ||
     (_, HistoryChange$Deleted()) => const HistoryChange.deleted(),
@@ -38,7 +45,19 @@ sealed class HistoryChange {
       HistoryChange.revised(
         editedAt: later.editedAt,
         body: later.body ?? earlier.body,
-        removedItems: {...earlier.removedItems, ...later.removedItems},
+        removedItems: {
+          ...earlier.removedItems,
+          ...later.removedItems,
+        }.difference({...later.media.keys}),
+        media: {
+          for (final MapEntry(:key, :value) in {
+            ...earlier.media,
+            ...later.media,
+          }.entries)
+            if (!later.removedItems.contains(key) ||
+                later.media.containsKey(key))
+              key: value,
+        },
       ),
   };
 }
@@ -65,6 +84,7 @@ final class HistoryChange$Revised extends HistoryChange {
     required this.editedAt,
     this.body,
     this.removedItems = const {},
+    this.media = const {},
   });
 
   /// When the message was last edited.
@@ -76,21 +96,32 @@ final class HistoryChange$Revised extends HistoryChange {
   /// The media items out of the message, by their `MediaItemId` string form.
   final Set<String> removedItems;
 
+  /// The media an edit put in the message, by item id.
+  final Map<String, Map<String, Object?>> media;
+
+  static const DeepCollectionEquality _mediaEquality = DeepCollectionEquality();
+
   @override
   bool operator ==(Object other) =>
       other is HistoryChange$Revised &&
       other.editedAt == editedAt &&
       other.body == body &&
-      setEquals(other.removedItems, removedItems);
+      setEquals(other.removedItems, removedItems) &&
+      _mediaEquality.equals(other.media, media);
 
   @override
-  int get hashCode =>
-      Object.hash(editedAt, body, Object.hashAllUnordered(removedItems));
+  int get hashCode => Object.hash(
+    editedAt,
+    body,
+    Object.hashAllUnordered(removedItems),
+    _mediaEquality.hash(media),
+  );
 
   // The body is user content: it stays out of logs.
   @override
   String toString() =>
-      'HistoryChange.revised($editedAt, ${removedItems.length} removed)';
+      'HistoryChange.revised($editedAt, ${removedItems.length} removed, '
+      '${media.length} items)';
 }
 
 /// [HistoryChange] to the map a store keeps, and back.
@@ -105,6 +136,7 @@ final class HistoryChange$Revised extends HistoryChange {
 /// | `editedAt` | [HistoryChange$Revised.editedAt], microseconds since the epoch, UTC; `revised` only |
 /// | `body` | [HistoryChange$Revised.body], a string; left out when null |
 /// | `removedItems` | [HistoryChange$Revised.removedItems], a list of strings; left out when empty |
+/// | `media` | [HistoryChange$Revised.media], an object of objects by item id; left out when empty |
 ///
 /// A map missing a field, holding a value of the wrong type or an unknown
 /// `kind` throws a [FormatException] naming the field.
@@ -127,6 +159,7 @@ abstract final class _Key {
   static const String editedAt = 'editedAt';
   static const String body = 'body';
   static const String removedItems = 'removedItems';
+  static const String media = 'media';
 }
 
 abstract final class _Kind {
@@ -141,13 +174,19 @@ final class _ChangeEncoder
   @override
   Map<String, Object?> convert(HistoryChange input) => switch (input) {
     HistoryChange$Deleted() => {_Key.kind: _Kind.deleted},
-    HistoryChange$Revised(:final editedAt, :final body, :final removedItems) =>
+    HistoryChange$Revised(
+      :final editedAt,
+      :final body,
+      :final removedItems,
+      :final media,
+    ) =>
       {
         _Key.kind: _Kind.revised,
         _Key.editedAt: editedAt.toUtc().microsecondsSinceEpoch,
         _Key.body: ?body,
         if (removedItems.isNotEmpty)
           _Key.removedItems: removedItems.toList()..sort(),
+        if (media.isNotEmpty) _Key.media: media,
       },
   };
 }
@@ -194,6 +233,22 @@ final class _ChangeDecoder
             },
             _ => throw const FormatException(
               'History change field "${_Key.removedItems}" is not a list',
+            ),
+          },
+          media: switch (input[_Key.media]) {
+            null => const {},
+            final Map<String, Object?> media => {
+              for (final MapEntry(:key, :value) in media.entries)
+                key: switch (value) {
+                  final Map<String, Object?> item => item,
+                  _ => throw FormatException(
+                    'History change field "${_Key.media}" item $key is not a '
+                    'map',
+                  ),
+                },
+            },
+            _ => throw const FormatException(
+              'History change field "${_Key.media}" is not a map',
             ),
           },
         ),
@@ -248,29 +303,44 @@ final class HistoryChanges {
   /// [message] as its kept change leaves it: null when it was deleted, its
   /// text, media and edit time replaced when it was revised, as it is
   /// otherwise.
-  IChatMessage? apply(IChatMessage message) => switch ((
-    _$changes[message.id],
-    message,
-  )) {
-    (null, _) => message,
-    (HistoryChange$Deleted(), _) => null,
-    (
-      HistoryChange$Revised(:final editedAt, :final body, :final removedItems),
-      final ChatMessage$User message,
-    ) =>
-      _revised(message, editedAt.toLocal(), body, removedItems),
-    (HistoryChange$Revised(), _) => message,
-  };
+  IChatMessage? apply(IChatMessage message) =>
+      switch ((_$changes[message.id], message)) {
+        (null, _) => message,
+        (HistoryChange$Deleted(), _) => null,
+        (final HistoryChange$Revised change, final ChatMessage$User message) =>
+          _revised(message, change),
+        (HistoryChange$Revised(), _) => message,
+      };
+
+  // An item the codec cannot read leaves the shipped one.
+  static MediaItem? _itemOf(String id, Map<String, Object?> stored) {
+    try {
+      final item = const OutgoingMediaItemCodec().decode(stored);
+      return switch ((MediaItemId.tryParse(id), item.mediaKey.contentKey)) {
+        (final id?, final key?) => item.toMediaItem(id: id, localKey: key),
+        _ => null,
+      };
+    } on FormatException {
+      return null;
+    }
+  }
 
   static ChatMessage$User _revised(
     ChatMessage$User message,
-    DateTime editedAt,
-    String? body,
-    Set<String> removedItems,
+    HistoryChange$Revised change,
   ) {
+    final HistoryChange$Revised(:body, :removedItems) = change;
+    final editedAt = change.editedAt.toLocal();
+    final edited = {
+      for (final MapEntry(:key, :value) in change.media.entries)
+        key: ?_itemOf(key, value),
+    };
+    final shipped = {for (final item in message.media) '${item.id}'};
     final media = [
       for (final item in message.media)
-        if (!removedItems.contains('${item.id}')) item,
+        if (!removedItems.contains('${item.id}')) edited['${item.id}'] ?? item,
+      for (final MapEntry(:key, :value) in edited.entries)
+        if (!shipped.contains(key)) value,
     ];
     return switch (body) {
       final body? => ChatMessage$User(

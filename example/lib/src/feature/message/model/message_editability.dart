@@ -1,13 +1,16 @@
+import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/data/created_stickers.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/giphy_content.dart';
 import 'package:chat_ui/chat_ui.dart' show MessageMenuDelivery;
 import 'package:content_model/content_model.dart';
 import 'package:content_model/markdown.dart' show RichTextMarkdown;
 
-/// Which messages the user may edit, decided by what the message is.
+/// Which messages the user may edit: the chat's editing capabilities and the
+/// platform's `MessageEditPolicy`, asked about this app's messages.
 ///
 /// A sticker or a GIF sent as a message has no text to change, so no edit
 /// action is offered on one: not in the message menu,
@@ -20,25 +23,60 @@ import 'package:content_model/markdown.dart' show RichTextMarkdown;
 /// Every door to edit mode asks here, so the rule lives in one place and a new
 /// door cannot forget it.
 abstract final class MessageEditability {
-  /// Whether [message] may be edited: unless its body is a sticker or a GIF,
-  /// or it is on its way ([delivery]): a message still sending or failed
-  /// has no sent text to edit; it is cancelled, retried or deleted instead.
-  ///
-  /// Who may edit what (a user's own messages) is the chat's policy and is not
-  /// decided here; this is only the rule by what the message is.
+  /// Whether the text of [message] may be edited in a chat with the
+  /// capabilities [chat], as [policy] answers for its [factsOf].
   static bool canEdit(
     IChatMessage message, {
+    required ChatCapabilities chat,
+    required MessageEditPolicy policy,
+    required DateTime now,
+    required bool isOwn,
     required DescribeContent describe,
     MessageMenuDelivery delivery = MessageMenuDelivery.sent,
-  }) =>
-      delivery == MessageMenuDelivery.sent &&
-      switch (message) {
-        ChatMessage$User(:final emojiOnly) => !_isStickerOrGif(
-          emojiOnly,
-          describe,
-        ),
-        _ => true,
-      };
+  }) => policy
+      .textEdit(
+        chat,
+        factsOf(message, isOwn: isOwn, describe: describe, delivery: delivery),
+        now: now,
+      )
+      .isAllowed;
+
+  /// What the edit policy needs to know of [message]: what it holds, when it
+  /// was sent, and whether it was ([delivery]). With several items the content
+  /// is the first one's, or [item]'s when one is named.
+  static EditableMessage factsOf(
+    IChatMessage message, {
+    required bool isOwn,
+    required DescribeContent describe,
+    MessageMenuDelivery delivery = MessageMenuDelivery.sent,
+    MediaItem? item,
+  }) => EditableMessage(
+    content: _contentOf(message, item, describe),
+    sentAt: message.createdAt,
+    isOwn: isOwn,
+    isSent: delivery == MessageMenuDelivery.sent,
+    isInAlbum: message.media.length > 1,
+    isProtected: message.isProtected,
+  );
+
+  static EditableContent _contentOf(
+    IChatMessage message,
+    MediaItem? item,
+    DescribeContent describe,
+  ) {
+    if (message case ChatMessage$User(
+      :final emojiOnly,
+    ) when _isStickerOrGif(emojiOnly, describe)) {
+      return EditableContent.sticker;
+    }
+    return switch ((item ?? message.media.firstOrNull)?.kind) {
+      null => EditableContent.text,
+      MediaItemKind.photo => EditableContent.photo,
+      MediaItemKind.video => EditableContent.video,
+      MediaItemKind.animation => EditableContent.animation,
+      _ => EditableContent.file,
+    };
+  }
 
   /// Whether editing [message] edits a caption: the message carries media
   /// items, so an emptied text is a valid edit (the media stays, uncaptioned).
@@ -58,7 +96,11 @@ abstract final class MessageEditability {
     if (key is! ContentKey$Document) return false;
     // Content the host lists but does not bundle is a sticker or a GIF by its
     // key alone: a restart has not described it yet.
-    if (GiphyContent.isKey(key) || CorpusStickerPack.isKey(key)) return true;
+    if (GiphyContent.isKey(key) ||
+        CorpusStickerPack.isKey(key) ||
+        CreatedStickers.isKey(key)) {
+      return true;
+    }
     return switch (describe(key)?.semanticKind) {
       SemanticKind.sticker || SemanticKind.gif => true,
       _ => false,

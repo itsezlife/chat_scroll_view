@@ -13,6 +13,8 @@ import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_poli
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_viewer_stage.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_viewer_stage_scope.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/controller/attach_surfaces.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/widget/attach_surfaces_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_draft_preview_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/link_url_dialog.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/pasted_media_sheet.dart';
@@ -20,6 +22,8 @@ import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostic
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_view.dart'
     show JournalFilter;
 import 'package:chat_scroll_view_example/src/feature/diagnostics/widget/diagnostics_page.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/controller/app_pictures.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/model/editor_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_save_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/widget/save_progress_dialog.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
@@ -28,6 +32,7 @@ import 'package:chat_scroll_view_example/src/feature/message/widget/link_actions
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_offer.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_presenter.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/model/lost_source.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/widget/source_lost_prompt.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/widget/chat_confirm_box.dart';
@@ -67,10 +72,14 @@ final class ChatSurfaces$Screen implements ChatSurfaces {
     required PackContent packs,
     required DiagnosticsJournal journal,
     required RichClipboard clipboard,
+    required EditorDependencies editor,
+    required AppPictures pictures,
   }) : _context = context,
        _l10n = l10n,
        _packs = packs,
        _journal = journal,
+       _pictures = pictures,
+       attach = AttachSurfaces$Screen(editor),
        _linkPrompt = LinkUrlDialog.promptOver(clipboard);
 
   final BuildContext? Function() _context;
@@ -78,6 +87,23 @@ final class ChatSurfaces$Screen implements ChatSurfaces {
   final PackContent _packs;
   final DiagnosticsJournal _journal;
   final ComposerLinkPrompt _linkPrompt;
+  final AppPictures _pictures;
+
+  @override
+  final AttachSurfaces attach;
+
+  @override
+  Future<T?> overChat<T>(
+    Future<T?> Function(BuildContext context) open,
+  ) async => switch (_context()) {
+    final context? when context.mounted => await open(context),
+    _ => null,
+  };
+
+  @override
+  Future<ContentKey?> createSticker() => overChat(
+    (context) => _pictures.createSticker(context, surfaces: attach.editor),
+  );
 
   @override
   AppLocalizations get l10n => _l10n();
@@ -257,20 +283,18 @@ final class ChatSurfaces$Screen implements ChatSurfaces {
   }
 
   @override
-  void openViewer(
+  Future<void> openViewer(
     BuildContext cell,
     MediaViewerRequest request,
     List<MediaItem> items, {
     required ChatMediaViewerContext Function(ChatViewerStage? stage) chat,
-  }) => unawaited(
-    AppNavigator.open<void>(
+  }) => AppNavigator.open<void>(
+    cell,
+    () => ChatMediaViewer.open(
       cell,
-      () => ChatMediaViewer.open(
-        cell,
-        request,
-        items,
-        chat: chat(ChatViewerStageScope.maybeOf(cell)),
-      ),
+      request,
+      items,
+      chat: chat(ChatViewerStageScope.maybeOf(cell)),
     ),
   );
 
@@ -282,12 +306,15 @@ final class ChatSurfaces$Screen implements ChatSurfaces {
       };
 
   @override
-  Future<SourceBytes?> askForLostSource(MediaItemId item) async {
+  Future<SourceBytes?> askForLostSource(
+    MediaItemId item,
+    LostSource lost,
+  ) async {
     final intake = await PlatformIntake.fileIntake();
     return switch (_context()) {
       final context? when context.mounted => await AppNavigator.open(
         context,
-        () => SourceLostPrompt.ask(context, intake: intake),
+        () => SourceLostPrompt.ask(context, intake: intake, lost: lost),
       ),
       _ => null,
     };

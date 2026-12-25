@@ -192,7 +192,7 @@ void main() {
       final done = host.binding.sendInTurn([
         staged('a', () => first.future),
         staged('b'),
-      ], onAccepted: accepted.add);
+      ], onAccepted: (message, _) => accepted.add(message));
       await pumpEventQueue();
       expect(host.rows, isEmpty);
 
@@ -301,16 +301,17 @@ void main() {
         const OutgoingStatus.failed(OutgoingFailure.sourceLost()),
       );
       var asked = 0;
-      final answer = Completer<SourceBytes?>();
-      Future<SourceBytes?> ask(MediaItemId item) {
+      final answer = Completer<Map<MediaItemId, SourceBytes>?>();
+      Future<Map<MediaItemId, SourceBytes>?> ask(OutgoingMessage failed) {
+        expect(failed.clientMessageId, message.clientMessageId);
         asked++;
         return answer.future;
       }
 
-      final first = host.binding.retryAt(3, askForSource: ask);
+      final first = host.binding.retryAt(3, sourcesFor: ask);
       await pumpEventQueue();
       expect(
-        await host.binding.retryAt(3, askForSource: ask),
+        await host.binding.retryAt(3, sourcesFor: ask),
         OutgoingRetryOutcome.dropped,
       );
       answer.complete(null);
@@ -510,6 +511,87 @@ void main() {
         expect(host.source.remembered, ['new']);
       },
     );
+
+    test('an edit that brings media hands it to the server with the text, '
+        'and is what is pending of the row until then', () async {
+      await host.open();
+      expect(
+        host.binding.edit(
+          1,
+          const Note(text: 'new'),
+          items: {
+            const MediaItemId('m1'): sendItemOf(
+              photo('remote-b'),
+              SendForm.media,
+            ),
+          },
+        ),
+        PendingEditOutcome.queued,
+      );
+      final pending = host.binding.pendingEditAt(1);
+      expect(pending?.edit, const Note(text: 'new'));
+      expect(pending?.base, const Note(text: 'h1'));
+      expect(host.binding.pendingEditAt(2), isNull);
+      expect(host.binding.pendingEditAt(99), isNull);
+
+      await pumpEventQueue();
+      expect(host.editSender.requests.single.items.keys, [
+        const MediaItemId('m1'),
+      ]);
+    });
+
+    test('an item over the chat\'s file size is not taken, and the denied '
+        'listeners hear it', () async {
+      await host.open();
+      final denied = <CapabilityAction>[];
+      host.binding
+        ..followCapabilities(
+          FakeChatCapabilitiesSource(
+            const ChatCapabilities(limits: ChatLimits(fileSize: 100)),
+          ),
+        )
+        ..addDeniedListener((action, _) => denied.add(action));
+      expect(host.binding.acceptsEditItem(photo('a', byteSize: 100)), isTrue);
+      expect(denied, isEmpty);
+      expect(host.binding.acceptsEditItem(photo('a', byteSize: 101)), isFalse);
+      expect(denied, [CapabilityAction.sendPhoto]);
+      host.binding.dispose();
+      expect(host.binding.acceptsEditItem(photo('a', byteSize: 100)), isFalse);
+    });
+
+    test('a file is let go once: when neither a send of the chat nor the '
+        'edit of its message is on its way', () async {
+      await host.open();
+      var idle = 0;
+      host.binding.whenSettled(() => idle++);
+      expect(idle, 1, reason: 'nothing is on its way');
+
+      final edited = Completer<OutgoingEditAnswer>();
+      host.editSender.script.add(edited.future);
+      host.binding.edit(1, const Note(text: 'new'));
+      var afterEdit = 0;
+      var other = 0;
+      host.binding
+        ..whenSettled(() => afterEdit++, edited: 1)
+        ..whenSettled(() => other++, edited: 2);
+      await pumpEventQueue();
+      expect(afterEdit, 0);
+      expect(other, 1, reason: "another message's edit does not hold it");
+      edited.complete(const OutgoingEditAnswer.applied());
+      await pumpEventQueue();
+      expect(afterEdit, 1);
+
+      final sent = Completer<OutgoingSendAnswer<Note>>();
+      host.sender.answerBy((_) => sent.future);
+      host.send('a');
+      var afterSend = 0;
+      host.binding.whenSettled(() => afterSend++);
+      await pumpEventQueue();
+      expect(afterSend, 0);
+      sent.complete(const OutgoingSendAnswer.sent(serverMessageId: 9));
+      await pumpEventQueue();
+      expect(afterSend, 1);
+    });
 
     test('an unsent message and one with no content are not edited', () async {
       await host.open();

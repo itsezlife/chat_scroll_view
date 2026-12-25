@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:attach_model/attach_model.dart';
+import 'package:attach_sheet/src/edit/attach_editor.dart';
 import 'package:attach_sheet/src/header/attach_selection_header_view.dart';
 import 'package:attach_sheet/src/host/attach_sheet_host.dart';
 import 'package:attach_sheet/src/limits/attach_capabilities.dart';
@@ -35,6 +36,7 @@ class AttachPagesSheet extends StatefulWidget {
     this.initialCaption = RichText.empty,
     this.optionStore,
     this.capabilities,
+    this.editor,
     super.key,
   });
 
@@ -47,6 +49,9 @@ class AttachPagesSheet extends StatefulWidget {
   /// The chat's rights over this open; null for the selection's limits
   /// alone.
   final AttachCapabilities? capabilities;
+
+  /// The open's photo editor; null for none.
+  final AttachEditor? editor;
 
   /// The sheet's policy.
   final AttachSheetPolicy policy;
@@ -78,6 +83,7 @@ class _AttachPagesSheetState extends State<AttachPagesSheet> {
     initialCaption: widget.initialCaption,
     store: widget.optionStore,
     capabilities: widget.capabilities,
+    editor: widget.editor,
     onSend: (request) => unawaited(
       _$model.sheet.close(
         AttachOutcome.send(request, origins: _$send.sentOrigins),
@@ -258,6 +264,9 @@ final class AttachPagesModel {
       // Back closes the caption's panel before anything of the page's.
       ..dismissGuard = () async {
         if (send.captionDock?.handleBack() ?? false) return false;
+        // An accepted edit still becoming a file is part of what the
+        // discard question asks about.
+        await send.editor?.settled;
         return guard == null || await guard();
       };
     header.value = slot._headerItems;

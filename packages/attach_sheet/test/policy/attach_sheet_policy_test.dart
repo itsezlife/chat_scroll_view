@@ -1,8 +1,8 @@
 import 'package:attach_sheet/attach_sheet.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/animation.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -338,6 +338,19 @@ void main() {
         AttachSheetPolicy.forPlatform(TargetPlatform.iOS, isWeb: false),
         isA<AttachSheetPolicy$IOS>(),
       );
+    });
+
+    test('macOS is a desktop with its own cursor on a held picture', () {
+      ConfirmBoxStyle? styleOf(TargetPlatform platform, {bool isWeb = false}) =>
+          AttachSheetPolicy.forPlatform(platform, isWeb: isWeb).confirmBox;
+      final mac = styleOf(TargetPlatform.macOS);
+      expect(mac?.group.heldCursor, SystemMouseCursors.grabbing);
+      for (final platform in [TargetPlatform.windows, TargetPlatform.linux]) {
+        final style = styleOf(platform);
+        expect(style?.group.heldCursor, SystemMouseCursors.move);
+        expect(style?.copyWith(group: mac?.group), mac);
+      }
+      expect(styleOf(TargetPlatform.macOS, isWeb: true), ConfirmBoxStyle.$Web);
     });
   });
 }

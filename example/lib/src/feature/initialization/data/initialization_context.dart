@@ -1,10 +1,13 @@
 import 'dart:async';
 
+import 'package:attach_sheet/attach_sheet.dart' show AttachSentEdits;
+import 'package:chat_outbox/chat_outbox.dart' show OutboxTransfers;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_connection.dart';
 import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/data/attach_edits.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart'
     show DeviceLibrary;
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_stack_composition.dart'
@@ -33,6 +36,7 @@ import 'package:http_bytes_cache/http_bytes_cache.dart';
 import 'package:l/l.dart';
 import 'package:mpx/mpx.dart' show IDeviceSignals, NetworkClass;
 import 'package:mpx_core/mpx_core.dart' hide DiagnosticOp;
+import 'package:mpx_editor/mpx_editor.dart' show EditFiles;
 import 'package:mpx_transfer/mpx_transfer.dart'
     show TransferEnvelope, Transfers;
 
@@ -180,9 +184,38 @@ final class InitializationContext {
   /// See [outgoingMedia].
   late final AssetPipeline pipeline;
 
+  /// What the pipeline fetches with: any content's bytes.
+  late final ContentFetcher fetcher;
+
+  /// Where the edits of picked photos are kept, and whether it outlives the
+  /// app.
+  late final EditFiles editFiles;
+
+  /// See [editFiles].
+  late final bool keepsEdits;
+
+  /// When this run began to write the files of its sends and edits: older ones
+  /// are an earlier run's.
+  late final DateTime workStartedAt;
+
+  /// The edits of picked photos and the chats' attach drafts, opened with the
+  /// outbox there.
+  late final AttachEdits edits;
+
+  /// The edits of what was sent, which the outbox's jobs may ask for before
+  /// the step that makes them has run.
+  final Completer<AttachSentEdits> sentEdits = Completer();
+
+  /// The jobs of the outbox, made with it.
+  late final OutboxTransfers outboxTransfers;
+
   /// The file each of the user's own items went out as, made with the
   /// outbox: the saver reads it before the item's source.
   late final SentFiles sentFiles;
+
+  /// The engine's transfers as the media cells show them; null without an
+  /// engine.
+  late final TrackedTransfers? trackedTransfers;
 
   /// The platform's transfer envelope, made with the outbox; on Android its
   /// notification permission is the message notices' too.

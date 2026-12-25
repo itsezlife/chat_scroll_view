@@ -6,6 +6,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_viewer_stage.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/controller/attach_surfaces.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_view.dart'
     show JournalFilter;
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_save_feedback.dart'
@@ -14,6 +15,7 @@ import 'package:chat_scroll_view_example/src/feature/message/model/message_body_
 import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart'
     show DeliveryGlyph;
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_offer.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/model/lost_source.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatMediaViewerContext;
 import 'package:chrome_foundation/chrome_foundation.dart' show PackSheetStrings;
 import 'package:content_model/content_model.dart'
@@ -115,7 +117,8 @@ abstract interface class ChatSurfaces {
   /// Opens the media viewer from the tapped cell at [cell] on [request], an
   /// item of [items]; [chat] describes the chat to it, over the stage of the
   /// list the cell is in (null outside one).
-  void openViewer(
+  /// Completes once it closed.
+  Future<void> openViewer(
     BuildContext cell,
     MediaViewerRequest request,
     List<MediaItem> items, {
@@ -125,8 +128,18 @@ abstract interface class ChatSurfaces {
   /// Shows [progress] of a save; the answer closes it.
   VoidCallback showSaveProgress(ChatSaveProgress progress);
 
-  /// Asks for the file of [item] again, whose upload source was lost.
-  Future<SourceBytes?> askForLostSource(MediaItemId item);
+  /// Asks for the file of [item] again, whose upload source was [lost].
+  Future<SourceBytes?> askForLostSource(MediaItemId item, LostSource lost);
+
+  /// What attaching shows of the app's own.
+  AttachSurfaces get attach;
+
+  /// Runs [open], which opens something over the chat, with the context the
+  /// chat stands at; null once the chat has left the screen.
+  Future<T?> overChat<T>(Future<T?> Function(BuildContext context) open);
+
+  /// Lets the user make a sticker; null when they made none.
+  Future<ContentKey?> createSticker();
 
   /// Opens the Logs screen on the events [filter] keeps, [capabilities] at
   /// its top.

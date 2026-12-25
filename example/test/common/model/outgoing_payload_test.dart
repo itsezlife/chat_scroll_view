@@ -148,6 +148,7 @@ void main() {
           source: OutgoingSource.key(
             MediaKey.local('00000000-0000-4000-8000-000000000001'),
           ),
+          isMade: true,
         ),
         const OutgoingMediaItem(
           mediaKey: MediaKey.remote('local:b'),
@@ -163,11 +164,40 @@ void main() {
         const OutgoingMediaItem(
           mediaKey: MediaKey.remote('local:c'),
           kind: MediaItemKind.photo,
+          spoiler: true,
         ),
       ],
     );
 
     expect(codec.decode(codec.encode(payload)), payload);
+  });
+
+  test('that a job makes the item, and its spoiler, are written only when set, '
+      'and read as no from before they were written', () {
+    const codec = OutgoingMediaItemCodec();
+    const item = OutgoingMediaItem(
+      mediaKey: MediaKey.remote('local:a'),
+      kind: MediaItemKind.video,
+    );
+    final stored = codec.encode(item);
+    expect(stored, isNot(contains('made')));
+    expect(stored, isNot(contains('spoiler')));
+    expect(codec.decode(stored).isMade, isFalse);
+    expect(codec.decode(stored).spoiler, isFalse);
+    expect(
+      () => codec.decode({...stored, 'spoiler': 1}),
+      throwsFormatException,
+    );
+    expect(
+      () => codec.decode({...stored, 'made': 1}),
+      throwsA(
+        isA<FormatException>().having(
+          (error) => error.message,
+          'message',
+          contains('"made"'),
+        ),
+      ),
+    );
   });
 
   test("an item's small preview round-trips and is its descriptor's "

@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/data/kept_edits.dart';
 import 'package:chat_scroll_view_example/src/feature/wallpaper/data/downloaded_pattern.dart';
 import 'package:chat_scroll_view_example/src/feature/wallpaper/model/wallpaper_tokens.dart';
 import 'package:chat_wallpaper/chat_wallpaper.dart';
@@ -65,19 +66,27 @@ abstract final class AppWallpaper {
     ),
   );
 
-  /// The wallpaper [choice] names; `null` for none.
-  static ChatWallpaper? of(WallpaperChoice choice) => switch (choice) {
-    WallpaperChoice.none => null,
-    WallpaperChoice.solid => const ChatWallpaper.solid(WallpaperTokens.second),
-    WallpaperChoice.linear => const ChatWallpaper.linear(
-      WallpaperTokens.first,
-      WallpaperTokens.fourth,
-    ),
-    WallpaperChoice.freeform => darkFill,
-    WallpaperChoice.softLight => const ChatWallpaper.patterned(
-      darkFill,
-      WallpaperPattern(careerPattern),
-    ),
-    WallpaperChoice.mask => dark,
-  };
+  /// The wallpaper [choice] names, or the user's own [picture] in its place;
+  /// `null` for none, whatever picture was chosen.
+  static ChatWallpaper? of(WallpaperChoice choice, [KeptPicture? picture]) =>
+      switch ((choice, picture)) {
+        (WallpaperChoice.none, _) => null,
+        (_, KeptPicture(:final file, :final color?)) => ChatWallpaper.picture(
+          file.name,
+          color,
+        ),
+        (WallpaperChoice.solid, _) => const ChatWallpaper.solid(
+          WallpaperTokens.second,
+        ),
+        (WallpaperChoice.linear, _) => const ChatWallpaper.linear(
+          WallpaperTokens.first,
+          WallpaperTokens.fourth,
+        ),
+        (WallpaperChoice.freeform, _) => darkFill,
+        (WallpaperChoice.softLight, _) => const ChatWallpaper.patterned(
+          darkFill,
+          WallpaperPattern(careerPattern),
+        ),
+        (WallpaperChoice.mask, _) => dark,
+      };
 }

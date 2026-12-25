@@ -16,6 +16,7 @@ void main() {
         slowMode: SlowMode$None(),
         protection: ChatProtection(),
         limits: ChatLimits(),
+        editing: EditingCapabilities(),
         custom: <String, Capability>{},
       );
       expect(built, const ChatCapabilities());
@@ -81,6 +82,18 @@ void main() {
         const ChatProtection(forward: false),
         isNot(const ChatProtection()),
       );
+      expect(
+        const EditingCapabilities(text: denied),
+        isNot(const EditingCapabilities()),
+      );
+      expect(
+        const EditingCapabilities(window: null),
+        isNot(const EditingCapabilities()),
+      );
+      expect(
+        const EditingCapabilities(everyMessage: true),
+        isNot(const EditingCapabilities()),
+      );
       expect(const ChatLimits(fileSize: 1), isNot(const ChatLimits()));
       expect(const ChatLimits(fileSize: 1), const ChatLimits(fileSize: 1));
     });
@@ -137,6 +150,10 @@ void main() {
         const ChatProtection().copyWith(captureBlocked: true),
         const ChatProtection(captureBlocked: true),
       );
+      final editing = const EditingCapabilities().copyWith(media: denied);
+      expect(editing.media, denied);
+      expect(editing.window, EditingCapabilities.defaultWindow);
+      expect(editing.copyWith(clearWindow: true).window, isNull);
       final limits = const ChatLimits().copyWith(fileSize: 100);
       expect(limits.fileSize, 100);
       expect(limits.copyWith(clearFileSize: true).fileSize, isNull);
@@ -166,6 +183,7 @@ void main() {
           fileSize: 0,
           albumSize: 0,
         ),
+        editing: const EditingCapabilities(window: Duration.zero),
         custom: {'': denied},
       );
       expect(value.brokenRules, [
@@ -175,6 +193,7 @@ void main() {
         CapabilitiesRule.captionLengthNegative,
         CapabilitiesRule.fileSizeBelowOne,
         CapabilitiesRule.albumSizeBelowOne,
+        CapabilitiesRule.editWindowNotPositive,
         CapabilitiesRule.customKeyEmpty,
       ]);
       expect(
@@ -247,6 +266,12 @@ void main() {
           'fileSize': 'unlimited',
           'albumSize': 10,
         },
+        'editing': {
+          'text': 'allowed',
+          'media': 'allowed',
+          'everyMessage': false,
+          'windowMs': 172800000,
+        },
         'custom': <String, Object>{},
       });
     });
@@ -311,6 +336,12 @@ void main() {
           'captionLength': 1024,
           'fileSize': 2048,
           'albumSize': 10,
+        },
+        'editing': {
+          'text': 'allowed',
+          'media': 'allowed',
+          'everyMessage': false,
+          'windowMs': 172800000,
         },
         'custom': {'hostRule': 'allowed'},
       });

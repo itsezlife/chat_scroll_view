@@ -57,7 +57,11 @@ final class _Actions extends ChatActions$Fake {
   }
 
   @override
-  Future<ChatActionOutcome> edit(int messageId, String text) async {
+  Future<ChatActionOutcome> edit(
+    int messageId,
+    String text, {
+    Map<MediaItemId, bool> spoilers = const {},
+  }) async {
     edited.add('$messageId:$text');
     return const ChatActionOutcome.quiet();
   }

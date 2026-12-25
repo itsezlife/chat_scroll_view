@@ -1,3 +1,4 @@
+import 'package:attach_model/src/draft/attach_draft.dart';
 import 'package:attach_model/src/item/attach_item.dart';
 import 'package:attach_model/src/item/attach_limits.dart';
 import 'package:attach_model/src/policy/attach_policy.dart';
@@ -181,6 +182,7 @@ final class AttachSelection with ChangeNotifier {
   /// caption on every item.
   bool get captionsPerItem => switch (_rule) {
     ItemCaptions.sharedOnly => false,
+    ItemCaptions.files => _$captions.isNotEmpty,
     ItemCaptions.forced => _$caption.isEmpty && _$captions.isNotEmpty,
     ItemCaptions.firstItem =>
       _$items.skip(1).any((item) => _$captions.containsKey(item.id)),
@@ -189,6 +191,8 @@ final class AttachSelection with ChangeNotifier {
   /// The caption the picker viewer shows for the item [id], selected or not.
   RichText captionOf(AttachItemId id) => switch (_rule) {
     ItemCaptions.sharedOnly => _$caption,
+    ItemCaptions.files when _isLast(id) && !_$caption.isEmpty => _$caption,
+    ItemCaptions.files => _$captions[id] ?? RichText.empty,
     ItemCaptions.forced when !_$caption.isEmpty => _$caption,
     ItemCaptions.forced => _$captions[id] ?? RichText.empty,
     ItemCaptions.firstItem when _isFirst(id) => _$caption,
@@ -205,6 +209,11 @@ final class AttachSelection with ChangeNotifier {
     switch (_rule) {
       case ItemCaptions.sharedOnly:
         caption = text;
+      case ItemCaptions.files when _isLast(item.id):
+        _$captions.remove(item.id);
+        caption = text;
+      case ItemCaptions.files:
+        _setOwn(item.id, text);
       case ItemCaptions.forced when !_$caption.isEmpty:
         caption = text;
       case ItemCaptions.forced:
@@ -237,6 +246,16 @@ final class AttachSelection with ChangeNotifier {
 
   bool _isFirst(AttachItemId id) =>
       _$items.isNotEmpty && _$items.first.id == id;
+
+  bool _isLast(AttachItemId id) => _$items.isNotEmpty && _$items.last.id == id;
+
+  /// Under [ItemCaptions.files] an empty field takes the caption of the item
+  /// left last: the field is that item's now.
+  void _lastRemoved() {
+    if (_rule != ItemCaptions.files || _$items.isEmpty) return;
+    if (!_$caption.isEmpty) return;
+    if (_$captions.remove(_$items.last.id) case final own?) caption = own;
+  }
 
   void _setOwn(AttachItemId id, RichText text) {
     final had = _$captions[id];
@@ -271,9 +290,10 @@ final class AttachSelection with ChangeNotifier {
   }
 
   /// Drops the own captions of items no longer selected, under
-  /// [ItemCaptions.firstItem]: deselecting clears an item's caption.
+  /// [ItemCaptions.firstItem] and [ItemCaptions.files]: deselecting clears an
+  /// item's caption.
   void _dropDeselected() {
-    if (_rule != ItemCaptions.firstItem) return;
+    if (_rule != ItemCaptions.firstItem && _rule != ItemCaptions.files) return;
     final selected = {for (final item in _$items) item.id};
     final before = _$captions.length;
     _$captions.removeWhere((id, _) => !selected.contains(id));
@@ -318,9 +338,9 @@ final class AttachSelection with ChangeNotifier {
   /// selected). What a picker reads to dim an item it would refuse.
   AttachRefusal? refusalOf(AttachItem item) {
     if (contains(item.id)) return null;
-    if (!limits.allows(item.kind)) return AttachRefusal.kindNotAllowed;
+    if (!limits.allows(item.effectiveKind)) return AttachRefusal.kindNotAllowed;
     if (item.facts.byteSize == 0) return AttachRefusal.emptyFile;
-    if ((limits.fileSizeLimit, item.facts.byteSize) case (
+    if ((limits.fileSizeLimit, item.effectiveByteSize) case (
       final limit?,
       final size?,
     ) when size > limit) {
@@ -393,6 +413,7 @@ final class AttachSelection with ChangeNotifier {
     final first = _firstId;
     _$items.removeAt(index);
     _afterChange(first);
+    if (index == _$items.length) _lastRemoved();
     notifyListeners();
   }
 
@@ -444,6 +465,28 @@ final class AttachSelection with ChangeNotifier {
       ..addAll(snapshot.items.where((item) => seen.add(item.id)));
     _dropDeselected();
     notifyListeners();
+  }
+
+  /// What there is to keep of the selection until it is sent: the items
+  /// with their own captions, and the shared one.
+  AttachDraft get draft => AttachDraft(items: itemsToSend, caption: caption);
+
+  /// Replaces the selection and every caption with [draft]'s. The cap and
+  /// gates are not applied, as in [restore]. Signals [changes] and
+  /// [captionChanges] once each.
+  void restoreDraft(AttachDraft draft) {
+    _$items
+      ..clear()
+      ..addAll([
+        for (final item in draft.items)
+          item.caption == null ? item : item.copyWith(clearCaption: true),
+      ]);
+    _$captions
+      ..clear()
+      ..addAll({for (final item in draft.items) item.id: ?item.caption});
+    _$caption = draft.caption;
+    notifyListeners();
+    _$captionChanges.notifyListeners();
   }
 
   // --- Machinery ---

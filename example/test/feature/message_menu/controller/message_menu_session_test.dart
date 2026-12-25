@@ -1,3 +1,4 @@
+import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/content/video_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
@@ -150,6 +151,12 @@ void main() {
           editable: (id) => switch (dataSource.getMessage(id)) {
             final message? => MessageEditability.canEdit(
               message,
+              chat: const ChatCapabilities(
+                editing: EditingCapabilities.unrestricted,
+              ),
+              policy: MessageEditPolicy.android,
+              now: DateTime(2026, 12, 24),
+              isOwn: false,
               describe: BundledPacks.describe,
             ),
             null => false,

@@ -25,6 +25,10 @@ sealed class OutboxNotice {
   const factory OutboxNotice.editSettled(
     EditSettlement<MessageEdit> settlement,
   ) = OutboxNotice$EditSettled;
+
+  /// See [OutboxNotice$EditLost].
+  const factory OutboxNotice.editLost(OutgoingMessage message) =
+      OutboxNotice$EditLost;
 }
 
 /// A send started or ended, a retry included.
@@ -58,4 +62,14 @@ final class OutboxNotice$EditSettled extends OutboxNotice {
 
   /// How it ended.
   final EditSettlement<MessageEdit> settlement;
+}
+
+/// A message failed because the file its edit makes cannot be made any more:
+/// it is never sent without the edit.
+final class OutboxNotice$EditLost extends OutboxNotice {
+  /// The edit of [message]'s media is lost.
+  const OutboxNotice$EditLost(this.message);
+
+  /// The message, as it failed.
+  final OutgoingMessage message;
 }

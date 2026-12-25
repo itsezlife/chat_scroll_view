@@ -56,11 +56,21 @@ abstract final class MediaPanelPages {
     );
   }
 
-  /// The stickers [PanelPage]: a strip of packs over the catalogue.
-  static PanelPage stickers({required MediaPanelContent content}) => PanelPage(
+  /// Id of the stickers page's action that makes a sticker from a photo.
+  static const String createStickerId = 'create-sticker';
+
+  /// The stickers [PanelPage]: a strip of packs over the catalogue, and with
+  /// [createLabel] the action [createStickerId] in the bottom bar, called that.
+  static PanelPage stickers({
+    required MediaPanelContent content,
+    String Function()? createLabel,
+  }) => PanelPage(
     id: stickersId,
     tab: const PanelTab(icon: ChromeIconId.stickers, labelKey: stickersId),
-    capabilities: StickersPagePolicy.pageCapabilities,
+    capabilities: switch (createLabel) {
+      final label? => _creating(label),
+      null => StickersPagePolicy.pageCapabilities,
+    },
     builder: (context, host) {
       // The same controller the page obtains.
       content.trace.followCatalog(
@@ -74,4 +84,19 @@ abstract final class MediaPanelPages {
       );
     },
   );
+
+  static PageCapabilities _creating(String Function() label) =>
+      PageCapabilities(
+        search: StickersPagePolicy.pageCapabilities.search,
+        searchPlacement: StickersPagePolicy.pageCapabilities.searchPlacement,
+        topStrip: StickersPagePolicy.pageCapabilities.topStrip,
+        actions: [
+          ...StickersPagePolicy.pageCapabilities.actions,
+          PageAction(
+            id: createStickerId,
+            icon: ChromeIconId.addPhoto,
+            semanticLabel: (_) => label(),
+          ),
+        ],
+      );
 }

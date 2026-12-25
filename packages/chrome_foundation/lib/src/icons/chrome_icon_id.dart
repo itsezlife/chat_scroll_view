@@ -195,6 +195,22 @@ extension type const ChromeIconId._(String value) {
   /// (a chat's in its list): a filled heart. A favourite is [favourite].
   static const ChromeIconId reaction = ChromeIconId('reaction');
 
+  /// A video, or a file that holds one: a strip of film.
+  static const ChromeIconId video = ChromeIconId('video');
+
+  /// Music, or a file that is played: a note.
+  static const ChromeIconId music = ChromeIconId('music');
+
+  /// A file with no picture of its own: a sheet with a folded corner.
+  static const ChromeIconId file = ChromeIconId('file');
+
+  /// What is gone some time after it is seen: a stopwatch.
+  static const ChromeIconId timer = ChromeIconId('timer');
+
+  /// Hide under a spoiler, such as a picture before it is sent: an eye
+  /// crossed out.
+  static const ChromeIconId spoiler = ChromeIconId('spoiler');
+
   /// Every id the stock registry paints.
   static const List<ChromeIconId> stockIds = [
     emoji,
@@ -257,6 +273,11 @@ extension type const ChromeIconId._(String value) {
     reorder,
     mention,
     reaction,
+    video,
+    music,
+    file,
+    timer,
+    spoiler,
   ];
 
   /// The stock ids painted as filled outlines rather than font glyphs:

@@ -59,5 +59,8 @@ final class AccountChats$Supabase implements AccountChats {
       ChatDeliveryKind.group => const WriteAccess.canWrite(),
     },
     limits: ChatLimits(messageLength: messageLength, fileSize: fileSizeLimit),
+    // The app lets every edit be tried, on whoever's message; the server
+    // refuses the ones it does not take.
+    editing: EditingCapabilities.unrestricted,
   );
 }

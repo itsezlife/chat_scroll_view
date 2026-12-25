@@ -152,6 +152,8 @@ final class OutgoingMediaItem {
     this.fileName,
     this.source,
     this.form,
+    this.isMade = false,
+    this.spoiler = false,
     this.preview,
   });
 
@@ -202,6 +204,14 @@ final class OutgoingMediaItem {
   /// picture, which only a picture's form decodes. Null takes [kind]'s form.
   final MediaForm? form;
 
+  /// Whether the publish job makes another file of the item than it was picked
+  /// as, applying an edit: its row shows how far that is. A video with a chosen
+  /// quality alone is told by nothing else ([source] is the original).
+  final bool isMade;
+
+  /// Whether the item is hidden behind a spoiler until revealed.
+  final bool spoiler;
+
   /// The item's small preview (`MiniThumbnail.encode`'s form: a PNG at most
   /// 40 px on its long edge, a few hundred bytes to a few KB), made from its
   /// thumbnail when it was sent; null until then, and for an item with no
@@ -211,7 +221,22 @@ final class OutgoingMediaItem {
   final Uint8List? preview;
 
   /// This item with [preview] as its small preview (none for null).
-  OutgoingMediaItem withPreview(Uint8List? preview) => OutgoingMediaItem(
+  OutgoingMediaItem withPreview(Uint8List? preview) =>
+      _with(source: source, preview: preview, spoiler: spoiler);
+
+  /// This item with [source] as its source.
+  OutgoingMediaItem withSource(OutgoingSource source) =>
+      _with(source: source, preview: preview, spoiler: spoiler);
+
+  /// This item behind a spoiler, or not.
+  OutgoingMediaItem withSpoiler({required bool spoiler}) =>
+      _with(source: source, preview: preview, spoiler: spoiler);
+
+  OutgoingMediaItem _with({
+    required OutgoingSource? source,
+    required Uint8List? preview,
+    required bool spoiler,
+  }) => OutgoingMediaItem(
     mediaKey: mediaKey,
     kind: kind,
     width: width,
@@ -221,6 +246,8 @@ final class OutgoingMediaItem {
     fileName: fileName,
     source: source,
     form: form,
+    isMade: isMade,
+    spoiler: spoiler,
     preview: preview,
   );
 
@@ -229,7 +256,12 @@ final class OutgoingMediaItem {
   MediaItem toMediaItem({
     required MediaItemId id,
     required ContentKey localKey,
-  }) => MediaItem(id: id, kind: kind, descriptor: _describedAs(localKey));
+  }) => MediaItem(
+    id: id,
+    kind: kind,
+    descriptor: _describedAs(localKey),
+    spoiler: spoiler,
+  );
 
   /// What the item is under its own key, as the app's asset pipeline must
   /// know it: no resolver describes an outgoing key, so without it the
@@ -256,6 +288,11 @@ final class OutgoingMediaItem {
   ContentDescriptor _describedAs(ContentKey localKey) => ContentDescriptor(
     key: localKey,
     mediaForm: _mediaForm,
+    // A video that is an animation plays without sound, over and over.
+    semanticKind:
+        kind == MediaItemKind.animation && _mediaForm == MediaForm.video
+        ? SemanticKind.gif
+        : SemanticKind.unknown,
     animated: kind == MediaItemKind.animation,
     size: switch ((width, height)) {
       (final w?, final h?) when w > 0 && h > 0 => ContentSize(w, h),
@@ -268,7 +305,9 @@ final class OutgoingMediaItem {
     // that names a thumbnail, which a document that is no picture would
     // leave empty in place of its icon.
     thumbnail: switch ((source, _mediaForm)) {
-      (null, _) || (_, MediaForm.unknown) => null,
+      (null, _) ||
+      (_, MediaForm.unknown) ||
+      (OutgoingSource$Edited(cover: null), _) => null,
       _ => const ThumbnailRef(thumbnailRef),
     },
     preview: switch (preview) {
@@ -289,6 +328,8 @@ final class OutgoingMediaItem {
       other.fileName == fileName &&
       other.source == source &&
       other.form == form &&
+      other.isMade == isMade &&
+      other.spoiler == spoiler &&
       _sameBytes(other.preview, preview);
 
   @override
@@ -302,6 +343,8 @@ final class OutgoingMediaItem {
     fileName,
     source,
     form,
+    isMade,
+    spoiler,
     preview?.length,
   );
 
@@ -464,11 +507,13 @@ final class _Decoder extends Converter<Uint8List, OutgoingPayload> {
 /// | `name` | the file name, a string; left out when unknown |
 /// | `source` | [OutgoingSource.encoded], a string; left out when none |
 /// | `form` | [OutgoingMediaItem.form]'s `MediaForm` name, a string; left out when none |
+/// | `made` | [OutgoingMediaItem.isMade], a bool; left out when false |
+/// | `spoiler` | [OutgoingMediaItem.spoiler], a bool; left out when false |
 /// | `preview` | [OutgoingMediaItem.preview], base64, a string; left out when none |
 ///
 /// A missing field, or a value of the wrong type, throws a
-/// [FormatException] naming the field. An item kept before `preview` was
-/// written reads as one without a preview.
+/// [FormatException] naming the field. An item kept before `preview`, `made`
+/// or `spoiler` was written reads as one without.
 final class OutgoingMediaItemCodec
     extends Codec<OutgoingMediaItem, Map<String, Object?>> {
   /// The codec.
@@ -493,6 +538,8 @@ abstract final class _ItemKey {
   static const String name = 'name';
   static const String source = 'source';
   static const String form = 'form';
+  static const String made = 'made';
+  static const String spoiler = 'spoiler';
   static const String preview = 'preview';
 }
 
@@ -511,6 +558,8 @@ final class _ItemEncoder
     _ItemKey.name: ?input.fileName,
     _ItemKey.source: ?input.source?.encoded,
     _ItemKey.form: ?input.form?.name,
+    if (input.isMade) _ItemKey.made: true,
+    if (input.spoiler) _ItemKey.spoiler: true,
     if (input.preview case final bytes?) _ItemKey.preview: base64Encode(bytes),
   };
 }
@@ -562,6 +611,20 @@ final class _ItemDecoder
           _ItemKey.form,
         ),
         null => null,
+      },
+      isMade: switch (input[_ItemKey.made]) {
+        null => false,
+        final bool value => value,
+        _ => throw const FormatException(
+          'Item "${_ItemKey.made}" is not a bool',
+        ),
+      },
+      spoiler: switch (input[_ItemKey.spoiler]) {
+        null => false,
+        final bool value => value,
+        _ => throw const FormatException(
+          'Item "${_ItemKey.spoiler}" is not a bool',
+        ),
       },
       preview: switch (optionalText(_ItemKey.preview)) {
         final encoded? => _parsed(

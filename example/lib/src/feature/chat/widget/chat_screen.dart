@@ -35,7 +35,9 @@ import 'package:chat_scroll_view_example/src/feature/chat/widget/side_controls/c
 import 'package:chat_scroll_view_example/src/feature/chat/widget/unread_separator.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/chat_drop_zones.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_bottom_chrome.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_dropped_files.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_save_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/body_prefill.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
@@ -303,14 +305,39 @@ class _ChatLayoutState extends State<_ChatLayout> {
     final drop = attach.dropSource;
     if (drop == null) return chat;
     // Desktop and web: files dragged over the chat open (or add to) the
-    // confirm box, by the zone they are dropped in.
-    return AttachDropOverlay(
-      source: drop,
-      policy: attach.policy,
-      boxOpen: attach.boxOpen,
-      maxFileBytes: _session.rights.host.value.limits.fileSize,
-      onDrop: (files, {required asFiles}) =>
-          unawaited(attach.openBox(context, files, asFiles: asFiles)),
+    // confirm box, by the card they are dropped on.
+    final composer = _session.composer;
+    final rights = _session.rights.host;
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        ValueListenableBridge(rights.capabilities),
+        _input.editing,
+        attach.boxOpen,
+      ]),
+      builder: (context, child) => AttachDropOverlay(
+        source: drop,
+        policy: attach.policy,
+        zones: ChatDropZones.of(
+          attach.policy,
+          capabilities: rights.value,
+          isEditing: _input.editing.value != null,
+          isBoxOpen: attach.boxOpen.value,
+        ),
+        maxFileBytes: rights.value.limits.fileSize,
+        onDrop: (files, zone) => unawaited(
+          composer.takeDropped(context, files, asFiles: zone.meaning.asFiles),
+        ),
+        onRefused: attach.boxOpen.value
+            ? null
+            : (reason, _) => composer.refuseDropped(reason),
+        // Files let go on the chat's row open the box as the user last sent.
+        child: ChatDroppedFilesReceiver(
+          onFiles: (context, files) =>
+              unawaited(composer.takeDropped(context, files, asFiles: null)),
+          onRefused: composer.refuseDropped,
+          child: child ?? const SizedBox.shrink(),
+        ),
+      ),
       child: chat,
     );
   }
@@ -655,6 +682,11 @@ class _ChatLayoutState extends State<_ChatLayout> {
                         unawaited(_session.composer.attach.open(context)),
                     onVoicePressed: () =>
                         _session.feedback.showNotBuilt(NotBuilt.voice),
+                    mediaEdit: _session.composer.mediaEdit,
+                    onOpenMessage: _session.commands.showMessage,
+                    onEditLast: AppPlatformPolicy.current().arrowUpEditsLast
+                        ? _session.commands.editLast
+                        : null,
                     searching: search.select((s) => !s.isClosed),
                     searchPanel: const ChatSearchPanel(),
                   ),
@@ -802,6 +834,10 @@ class _ChatLayoutState extends State<_ChatLayout> {
                 lastSeen: dependencies.account.lastSeen,
                 data: DataSettingsGroup(journal: dependencies.journal),
                 clipboard: dependencies.composer.clipboard,
+                pictures: PicturesSettingsGroup(
+                  pictures: dependencies.pictures,
+                  name: dependencies.account.backend.session.user?.name ?? '',
+                ),
               ),
             ),
           ),

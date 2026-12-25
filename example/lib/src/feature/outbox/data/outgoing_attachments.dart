@@ -1,4 +1,6 @@
 import 'package:attach_model/attach_model.dart';
+import 'package:attach_sheet/attach_sheet.dart'
+    show AttachEditResults, AttachPreparation;
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
 import 'package:chat_scroll_view_example/src/common/model/outgoing_source.dart';
@@ -62,6 +64,7 @@ final class OutgoingAttachments {
           source,
           thumbnail: prepared[attachItems[index].id]?.thumbnail,
           descriptor: item.mediaDescriptor,
+          isMade: item.isMade,
         );
       }
     }
@@ -99,10 +102,10 @@ final class OutgoingAttachments {
       mediaKey: mediaKey,
       source: source,
       fingerprint: switch (source) {
-        PublishSource$Prepare() => _fingerprintOf(item),
+        PublishSource$Prepare() => _fingerprintOf(item, mediaKey),
         PublishSource$Prepared() || PublishSource$Remote() => null,
       },
-      fileName: item.facts.name,
+      fileName: AttachPreparation.fileNameOf(item),
     );
   }
 
@@ -130,20 +133,27 @@ final class OutgoingAttachments {
   // taken for one sent compressed. A file prepared before the send carries
   // no intent, and keeps the file's own key.
   //
+  // An edited video is known by its own key alone: its job always makes its
+  // file, which the message plays.
+  //
   // None for an item with a timer (it must not be found by a later send)
-  // or an edited one (its output is not the asset), nor for an asset
+  // or an edited photo (its output is not the asset), nor for an asset
   // whose date the library does not tell: nothing would see its content
   // change. The value names an asset id, never user content, and no event
   // carries it.
-  static String? _fingerprintOf(AttachItem item) => switch (item) {
-    AttachItem(timer: _?) || AttachItem(isEdited: true) => null,
-    AttachItem(
-      source: AttachSource$Library(:final assetId),
-      facts: AttachFacts(modified: final modified?),
-    ) =>
-      'library:${modified.toUtc().microsecondsSinceEpoch}:$assetId',
-    _ => null,
-  };
+  static String? _fingerprintOf(AttachItem item, MediaKey mediaKey) =>
+      switch (item) {
+        AttachItem(timer: _?) => null,
+        _ when AttachEditResults.isPreparedWithEdits(item) =>
+          'edited:${mediaKey.encoded}',
+        AttachItem(isEdited: true) => null,
+        AttachItem(
+          source: AttachSource$Library(:final assetId),
+          facts: AttachFacts(modified: final modified?),
+        ) =>
+          'library:${modified.toUtc().microsecondsSinceEpoch}:$assetId',
+        _ => null,
+      };
 
   // What [item] is, for its row: sent as a file it is one, its picture
   // still described as the picture it is; its size the prepared file's,
@@ -155,45 +165,69 @@ final class OutgoingAttachments {
     PreparedMedia? prepared,
   ) {
     final facts = item.facts;
+    final kind = item.effectiveKind;
     return OutgoingMediaItem(
       mediaKey: mediaKey,
-      kind: switch ((form, item.kind)) {
+      kind: switch ((form, kind)) {
         (SendForm.file, _) => MediaItemKind.file,
         (_, AttachKind.photo) => MediaItemKind.photo,
         (_, AttachKind.video) => MediaItemKind.video,
         (_, AttachKind.animation) => MediaItemKind.animation,
         (_, AttachKind.audio || AttachKind.file) => MediaItemKind.file,
       },
-      width: prepared?.dimensions?.width ?? facts.dimensions?.width,
-      height: prepared?.dimensions?.height ?? facts.dimensions?.height,
-      byteSize: prepared?.byteSize ?? facts.byteSize,
-      duration: facts.duration,
-      fileName: facts.name,
+      width: prepared?.dimensions?.width ?? item.effectiveDimensions?.width,
+      height: prepared?.dimensions?.height ?? item.effectiveDimensions?.height,
+      // Of an edited video about what its job makes, of an edited photo not
+      // known: never the original's.
+      byteSize: prepared?.byteSize ?? item.effectiveByteSize,
+      duration: item.effectiveDuration,
+      fileName: AttachPreparation.fileNameOf(item),
       // A picture sent as a file is still that picture: its row's square
       // draws it, which needs its form. A document from the file system is
       // one when its type says so (an image or a video), however it was
       // picked: its square draws it from the file itself, as the item has
       // no thumbnail of its own.
-      form: switch ((form, item.kind)) {
+      // An animation its job makes is a video file, unlike one picked as a GIF.
+      form: switch ((form, kind)) {
+        (_, AttachKind.animation) when AttachEditResults.isMadeAsVideo(item) =>
+          MediaForm.video,
         (SendForm.file, AttachKind.photo) => MediaForm.still,
         (SendForm.file, AttachKind.video) => MediaForm.video,
         (SendForm.file, AttachKind.animation) => MediaForm.animatedImage,
         (_, AttachKind.file) => _pictureFormOf(facts),
         _ => null,
       },
-      source: switch (item.source) {
-        AttachSource$Library(:final assetId) => OutgoingSource.key(
-          LibraryKeys.keyOf(LibraryAssetId(assetId)),
-        ),
-        AttachSource$Captured(:final localKey) ||
-        AttachSource$Pasted(
-          :final localKey,
-        ) => OutgoingSource.key(MediaKey.parse(localKey)),
-        AttachSource$File(:final path) => OutgoingSource.file(path),
-        AttachSource$Blob() => null,
-      },
+      source: _sourceOf(item),
+      isMade: AttachEditResults.isPreparedWithEdits(item),
+      spoiler: item.spoiler && form == SendForm.media,
     );
   }
+
+  // Where the item's picture is: an edited one's rendered file, never the
+  // original it was made from; an edited video's cover, and its files. One
+  // with a chosen quality alone looks as it was picked.
+  static OutgoingSource? _sourceOf(AttachItem item) =>
+      switch ((item.derived?.localKey, item.source, item.edits?.files)) {
+        (final rendered?, _, _) => OutgoingSource.key(MediaKey.parse(rendered)),
+        (_, _, [_, ...] && final files)
+            when AttachEditResults.isPreparedWithEdits(item) =>
+          OutgoingSource.edited(
+            cover: AttachEditResults.fileOf(item.derived?.thumbnailKey),
+            files: [for (final file in files) RecipeAssetId(file.name)],
+          ),
+        (_, AttachSource$Library(:final assetId), _) => OutgoingSource.key(
+          LibraryKeys.keyOf(LibraryAssetId(assetId)),
+        ),
+        (
+          _,
+          AttachSource$Captured(:final localKey) ||
+              AttachSource$Pasted(:final localKey),
+          _,
+        ) =>
+          OutgoingSource.key(MediaKey.parse(localKey)),
+        (_, AttachSource$File(:final path), _) => OutgoingSource.file(path),
+        (_, AttachSource$Blob(), _) => null,
+      };
 
   // The picture form of a document of [facts]' type (its MIME type, else its
   // name's extension); null for one that is no picture.

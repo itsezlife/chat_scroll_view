@@ -110,6 +110,7 @@ class SettingsRow extends StatelessWidget {
   const SettingsRow({
     required this.title,
     this.icon,
+    this.leading,
     this.detail,
     this.trailing,
     this.onTap,
@@ -122,6 +123,9 @@ class SettingsRow extends StatelessWidget {
   /// The glyph before the name.
   final IconData? icon;
 
+  /// A picture before the name, in the glyph's place.
+  final Widget? leading;
+
   /// A second line under the name.
   final String? detail;
 
@@ -130,6 +134,12 @@ class SettingsRow extends StatelessWidget {
 
   /// What a tap on the row does; null for none.
   final VoidCallback? onTap;
+
+  Widget? _leading(ChromePalette palette) => switch ((leading, icon)) {
+    (final leading?, _) => leading,
+    (null, final icon?) => Icon(icon, size: 24, color: palette.onSurfaceMuted),
+    (null, null) => null,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -144,13 +154,13 @@ class SettingsRow extends StatelessWidget {
         ),
         child: Row(
           children: [
-            if (icon case final icon?) ...[
+            if (_leading(palette) case final leading?) ...[
               SizedBox(
                 width:
                     SettingsMetrics.iconTextInset - SettingsMetrics.sideInset,
                 child: Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: Icon(icon, size: 24, color: palette.onSurfaceMuted),
+                  child: leading,
                 ),
               ),
             ],

@@ -28,6 +28,7 @@ final class ChatBulletinStrings {
     required this.formatOffer,
     required this.notSent,
     required this.editFailed,
+    required this.editLost,
   });
 
   /// The texts of [l10n]'s language.
@@ -44,6 +45,7 @@ final class ChatBulletinStrings {
     formatOffer: l10n.bulletinFormatOffer,
     notSent: (rejection) => l10n.bulletinNotSent(rejection.name),
     editFailed: l10n.bulletinEditFailed,
+    editLost: l10n.bulletinEditLost,
   );
 
   /// A sticker became a favourite.
@@ -82,6 +84,10 @@ final class ChatBulletinStrings {
   /// The server refused an edit of a message, which went back to its text
   /// before the edit.
   final String editFailed;
+
+  /// An edited video could not be made again to be sent, and was not sent as
+  /// it was picked.
+  final String editLost;
 }
 
 /// The chat's bulletins: what each says, what leads it, and how long it
@@ -209,6 +215,11 @@ abstract final class ChatBulletins {
   /// An edit the server refused: an [error] in [strings]' words.
   static Bulletin editFailed(ChatBulletinStrings strings) =>
       error(strings.editFailed);
+
+  /// An edited video that cannot be sent any more: an [error] in [strings]'
+  /// words.
+  static Bulletin editLost(ChatBulletinStrings strings) =>
+      error(strings.editLost);
 
   /// A plain notice; the factory's length rule picks its duration.
   static Bulletin notice(String message) => Bulletin(message: message);

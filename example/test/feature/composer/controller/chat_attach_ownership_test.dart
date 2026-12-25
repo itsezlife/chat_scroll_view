@@ -15,6 +15,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/widget/attach_surfaces_screen.dart';
 import 'package:content_model/content_model.dart' show RichText;
 import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter/services.dart';
@@ -57,6 +58,8 @@ final class _Chat {
     addTearDown(composer.dispose);
     attach = ChatAttach(
       dependencies: dependencies.attach,
+      surfaces: AttachSurfaces$Screen(dependencies.editor),
+      drops: () => null,
       composer: composer,
       l10n: () => TestL10n.en,
       bulletins: BulletinSurfaces()..register(bulletins),

@@ -101,6 +101,8 @@ final class PlatformNotifications$VM implements PlatformNotifications {
       NoticeAnswers.replyAction,
       strings.reply,
       buttonTitle: strings.reply,
+      // The macOS plugin crashes without one.
+      placeholder: '',
     );
     final read = DarwinNotificationAction.plain(
       NoticeAnswers.readAction,

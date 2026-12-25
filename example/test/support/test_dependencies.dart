@@ -30,7 +30,9 @@ import 'package:mpx/testing.dart' show FakeDeviceSignals;
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_library/mpx_library.dart' show MediaLibrary, MediaSaver;
 import 'package:mpx_library/testing.dart';
+import 'package:mpx_lottie/mpx_lottie.dart' show LottieEngine;
 import 'package:mpx_transfer/mpx_transfer.dart' show TransferEnvelope;
+import 'package:mpx_video_decoder/mpx_video_decoder.dart' show VideoEngine;
 
 /// The configuration of a test that names none: the bundled comments, each
 /// chat of the list with its own history.
@@ -85,6 +87,8 @@ InitializationEnvironment testEnvironment({
   RichClipboard? clipboard,
   LottiePlaybackStarter startLottie = _noLottie,
   VideoPlaybackStarter startVideo = _noVideo,
+  Future<LottieEngine> Function() startLottieEngine = _noEngine,
+  Future<VideoEngine> Function() startVideoEngine = _noEngine,
   http.Client? giphyHttpClient,
   CorpusStickerPack corpus = CorpusStickerPack.none,
   IDeviceSignals? deviceSignals,
@@ -121,6 +125,8 @@ InitializationEnvironment testEnvironment({
   mediaLibrary: mediaLibrary,
   startLottie: startLottie,
   startVideo: startVideo,
+  startLottieEngine: startLottieEngine,
+  startVideoEngine: startVideoEngine,
   giphyHttpClient: giphyHttpClient,
   corpus: corpus,
   keyValueStore: storage ?? FakeKeyValueStore(),
@@ -145,11 +151,14 @@ Future<Dependencies> createTestDependencies({
   EmojiAssetLoader? loader,
   LottiePlaybackStarter startLottie = _noLottie,
   VideoPlaybackStarter startVideo = _noVideo,
+  Future<LottieEngine> Function() startLottieEngine = _noEngine,
+  Future<VideoEngine> Function() startVideoEngine = _noEngine,
   http.Client? giphyHttpClient,
   CorpusStickerPack corpus = CorpusStickerPack.none,
   FakeOutboxTransfers? outboxTransfers,
   MediaSaverStarter startSaver = _fakeSaver,
   MediaLibrary? Function()? mediaLibrary,
+  Future<String?> Function()? databaseDirectory,
   bool accountSync = false,
   bool presence = false,
   PlatformNotificationsStarter notifications = _fakeNotifications,
@@ -167,11 +176,14 @@ Future<Dependencies> createTestDependencies({
     loader: loader,
     startLottie: startLottie,
     startVideo: startVideo,
+    startLottieEngine: startLottieEngine,
+    startVideoEngine: startVideoEngine,
     giphyHttpClient: giphyHttpClient,
     corpus: corpus,
     outboxTransfers: outboxTransfers,
     startSaver: startSaver,
     mediaLibrary: mediaLibrary,
+    databaseDirectory: databaseDirectory,
   ),
 );
 
@@ -192,6 +204,8 @@ Future<LottiePlayback?> _noLottie({
   String? cacheDirectory,
   IBytesStore? bytesStore,
 }) async => null;
+
+Future<Never> _noEngine() async => throw UnsupportedError('No engine');
 
 Future<VideoPlayback?> _noVideo({
   required PlaybackClock clock,

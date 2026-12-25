@@ -1,3 +1,4 @@
+import 'package:chat_scroll_view_example/src/feature/media_editor/model/editor_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart'
     show DeviceLibrary;
 import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
@@ -21,6 +22,7 @@ final class AttachDependencies {
     required this.emoji,
     required this.recents,
     required this.keyboardHeights,
+    required this.editor,
   });
 
   /// The device's photo library and its players.
@@ -46,4 +48,8 @@ final class AttachDependencies {
 
   /// The keyboard height remembered per orientation.
   final KeyboardHeightStore keyboardHeights;
+
+  /// What the media editor over the sheet or the box takes: the drafts of the
+  /// picks among it.
+  final EditorDependencies editor;
 }

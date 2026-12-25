@@ -6,6 +6,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/data/chat_center_band_
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_settings.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store_stored.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/data/kept_edits.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/message_settings.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/shipped_packs_seed.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/model/settings_groups.dart';
@@ -23,6 +24,7 @@ typedef LoadedStores = ({
   ChatListStores chatList,
   StoredSetting<LastSeenPrivacy> lastSeen,
   StoredSetting<AppLanguage> language,
+  KeptEdits keptEdits,
   ChatCenterBandStore centerBands,
   DraftStore$Stored drafts,
   ShippedPacksSeed packSeed,
@@ -81,6 +83,9 @@ abstract final class AppStores {
       setting(ChatListSettings.swipeAction),
       setting(AppLanguage.setting),
     ).wait;
+    final keptEditsLoad = KeptEdits.load(
+      storage,
+    ).then((kept) => teardowns.own(kept, (kept) => kept.dispose()));
     final (
       recents,
       library,
@@ -119,6 +124,7 @@ abstract final class AppStores {
       swipeAction,
       language,
     ) = await settings;
+    final keptEdits = await keptEditsLoad;
     return (
       recents: recents,
       library: library,
@@ -138,6 +144,7 @@ abstract final class AppStores {
       ),
       lastSeen: lastSeen,
       language: language,
+      keptEdits: keptEdits,
       centerBands: ChatCenterBandStore(storage),
       drafts: DraftStore$Stored(storage),
       packSeed: packSeed,

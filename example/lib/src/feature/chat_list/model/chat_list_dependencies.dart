@@ -1,9 +1,11 @@
+import 'package:chat_capabilities/chat_capabilities.dart' show ChatCapabilities;
 import 'package:chat_outbox/chat_outbox.dart' show OutgoingStatus;
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatListLocalChanges;
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_action_log.dart';
+import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_entry.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_port.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatListPresence;
@@ -28,6 +30,7 @@ final class ChatListDependencies {
     required this.accountCommands,
     required this.unsent,
     required this.isSaved,
+    required this.capabilitiesOf,
     required this.stores,
     required this.peeks,
     required this.connection,
@@ -53,6 +56,10 @@ final class ChatListDependencies {
 
   /// Whether a chat is the user's own saved one.
   final bool Function(CachedChatId chat) isSaved;
+
+  /// What the user may do now in the chat an entry opens: whether its row
+  /// takes files dragged over it.
+  final ChatCapabilities Function(ChatListEntry entry) capabilitiesOf;
 
   /// The choices kept on the device.
   final ChatListStores stores;

@@ -784,15 +784,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get attachUngroupAll => 'Разгруппировать все';
 
   @override
-  String get attachDropAsFiles => 'Перетащите сюда, чтобы отправить без сжатия';
-
-  @override
-  String get attachDropAsMedia => 'Перетащите сюда для быстрой отправки';
-
-  @override
-  String get attachDropAdd => 'Добавить файлы';
-
-  @override
   String attachPhotosSelected(int count) {
     return 'Выбрано фото: $count';
   }
@@ -1883,6 +1874,8 @@ class AppLocalizationsRu extends AppLocalizations {
       'copy': 'копирование',
       'forward': 'пересылку',
       'save': 'сохранение',
+      'editText': 'изменение сообщений',
+      'editMedia': 'замену медиа в сообщениях',
       'other': '$action',
     });
     return '$_temp0';
@@ -2911,4 +2904,722 @@ class AppLocalizationsRu extends AppLocalizations {
     });
     return '$_temp0';
   }
+
+  @override
+  String get editorDone => 'Готово';
+
+  @override
+  String get editorCancel => 'Отмена';
+
+  @override
+  String get editorReset => 'Сбросить';
+
+  @override
+  String get editorAuto => 'Авто';
+
+  @override
+  String get editorUndo => 'Отменить';
+
+  @override
+  String get editorRedo => 'Повторить';
+
+  @override
+  String get editorDiscardTitle => 'Отменить изменения';
+
+  @override
+  String get editorDiscardText => 'Вы точно хотите отменить все изменения?';
+
+  @override
+  String get editorDiscard => 'Не сохранять';
+
+  @override
+  String get editorNotOpened => 'Не удалось открыть';
+
+  @override
+  String get editorNotEncodable =>
+      'На этом устройстве это видео нельзя изменить';
+
+  @override
+  String get editorNotRestored => 'Не удалось открыть прошлые изменения';
+
+  @override
+  String get editorNotFinished => 'Изменения не сохранены';
+
+  @override
+  String get editorVideoTooLarge => 'Видео слишком большое для отправки';
+
+  @override
+  String get editorPaintFull => 'Больше рисовать нельзя: нет места';
+
+  @override
+  String get editorPhotoQuality => 'Высокое качество';
+
+  @override
+  String get editorPhotoHd => 'HD';
+
+  @override
+  String get editorPhotoSd => 'SD';
+
+  @override
+  String get editorFrame => 'Обрезка';
+
+  @override
+  String get editorWheel => 'Выравнивание';
+
+  @override
+  String get editorTurn => 'Повернуть';
+
+  @override
+  String get editorMirror => 'Отразить';
+
+  @override
+  String get editorRatios => 'Соотношение сторон';
+
+  @override
+  String get editorRatioFree => 'Свободно';
+
+  @override
+  String get editorRatioOriginal => 'Оригинал';
+
+  @override
+  String get editorRatioSquare => 'Квадрат';
+
+  @override
+  String get editorCorners => 'Углы';
+
+  @override
+  String get editorCornersHint => 'Выберите, насколько скруглить углы.';
+
+  @override
+  String get editorCornersLarge => 'Большие';
+
+  @override
+  String get editorCornersMedium => 'Средние';
+
+  @override
+  String get editorCornersSmall => 'Маленькие';
+
+  @override
+  String get editorCornersNone => 'Без скругления';
+
+  @override
+  String get editorAdjust => 'Коррекция';
+
+  @override
+  String get editorTints => 'Оттенки';
+
+  @override
+  String get editorBlur => 'Размытие';
+
+  @override
+  String get editorCurves => 'Кривые';
+
+  @override
+  String get editorSkin => 'Сглаживание кожи';
+
+  @override
+  String get editorEnhance => 'Улучшение';
+
+  @override
+  String get editorExposure => 'Экспозиция';
+
+  @override
+  String get editorContrast => 'Контраст';
+
+  @override
+  String get editorSaturation => 'Насыщенность';
+
+  @override
+  String get editorWarmth => 'Теплота';
+
+  @override
+  String get editorFade => 'Выцветание';
+
+  @override
+  String get editorHighlights => 'Света';
+
+  @override
+  String get editorShadows => 'Тени';
+
+  @override
+  String get editorVignette => 'Виньетка';
+
+  @override
+  String get editorGrain => 'Зерно';
+
+  @override
+  String get editorSharpen => 'Резкость';
+
+  @override
+  String get editorBrightness => 'Яркость';
+
+  @override
+  String get editorTintShadows => 'Тени';
+
+  @override
+  String get editorTintHighlights => 'Света';
+
+  @override
+  String get editorIntensity => 'Интенсивность';
+
+  @override
+  String get editorNone => 'Нет';
+
+  @override
+  String get editorBlurOff => 'Выкл.';
+
+  @override
+  String get editorBlurRadial => 'Круговое';
+
+  @override
+  String get editorBlurLinear => 'Линейное';
+
+  @override
+  String get editorCurveAll => 'Все';
+
+  @override
+  String get editorCurveRed => 'Красный';
+
+  @override
+  String get editorCurveGreen => 'Зелёный';
+
+  @override
+  String get editorCurveBlue => 'Синий';
+
+  @override
+  String get editorBrush => 'Рисунок';
+
+  @override
+  String get editorShapes => 'Фигуры';
+
+  @override
+  String get editorText => 'Текст';
+
+  @override
+  String get editorStickers => 'Стикеры';
+
+  @override
+  String get editorAllColours => 'Все цвета';
+
+  @override
+  String get editorTrim => 'Обрезка по времени';
+
+  @override
+  String get editorMute => 'Без звука';
+
+  @override
+  String get editorQuality => 'Качество';
+
+  @override
+  String get editorCover => 'Обложка';
+
+  @override
+  String get editorMuted => 'Видео отправится без звука';
+
+  @override
+  String get editorUnmuted => 'Видео отправится со звуком';
+
+  @override
+  String get editorQualityFixed =>
+      'Видео слишком маленькое для выбора качества';
+
+  @override
+  String get editorQualityLow => 'Низкое';
+
+  @override
+  String get editorQualityHigh => 'Высокое';
+
+  @override
+  String get editorPlay => 'Воспроизвести';
+
+  @override
+  String get editorPause => 'Пауза';
+
+  @override
+  String get editorQualityWhole => 'Оригинал';
+
+  @override
+  String get editorSetCover => 'Выбрать обложку';
+
+  @override
+  String get editorCoverFromPhotos => 'Из галереи';
+
+  @override
+  String get editorTrimStart => 'Начало';
+
+  @override
+  String get editorTrimEnd => 'Конец';
+
+  @override
+  String get editorPosition => 'Позиция';
+
+  @override
+  String get editorCutout => 'Вырезать';
+
+  @override
+  String get editorCutoutHint => 'Нажмите на объект, чтобы вырезать его';
+
+  @override
+  String get editorUndoCut => 'Вернуть фон';
+
+  @override
+  String get editorErase => 'Стереть';
+
+  @override
+  String get editorRestore => 'Восстановить';
+
+  @override
+  String get editorOutline => 'Контур';
+
+  @override
+  String get editorBrushSize => 'Размер';
+
+  @override
+  String get editorNotCutOut => 'Не удалось вырезать объект';
+
+  @override
+  String get editorMotionStill => 'Анимация здесь не проигрывается';
+
+  @override
+  String get editorMotionReordered => 'Порядок некоторых элементов изменился';
+
+  @override
+  String get editorColourGrid => 'Сетка';
+
+  @override
+  String get editorColourSpectrum => 'Спектр';
+
+  @override
+  String get editorColourSliders => 'Ползунки';
+
+  @override
+  String get editorColourRed => 'Красный';
+
+  @override
+  String get editorColourGreen => 'Зелёный';
+
+  @override
+  String get editorColourBlue => 'Синий';
+
+  @override
+  String get editorColourOpacity => 'Непрозрачность';
+
+  @override
+  String get editorColourHex => 'Цвет в HEX #';
+
+  @override
+  String get editorColourEyedropper => 'Взять цвет с изображения';
+
+  @override
+  String get editorColourDone => 'Готово';
+
+  @override
+  String get editorColourCancel => 'Отмена';
+
+  @override
+  String get editorColourClose => 'Закрыть';
+
+  @override
+  String get editorColourColor => 'Цвет';
+
+  @override
+  String get editorDrawPen => 'Ручка';
+
+  @override
+  String get editorDrawMarker => 'Маркер';
+
+  @override
+  String get editorDrawNeon => 'Неон';
+
+  @override
+  String get editorDrawArrowBrush => 'Кисть-стрелка';
+
+  @override
+  String get editorDrawEraser => 'Ластик';
+
+  @override
+  String get editorDrawBlur => 'Размытие';
+
+  @override
+  String get editorDrawSize => 'Размер';
+
+  @override
+  String get editorDrawColour => 'Цвет';
+
+  @override
+  String get editorDrawClear => 'Очистить рисунок';
+
+  @override
+  String get editorDrawClearText => 'Очистить';
+
+  @override
+  String get editorDrawAddShape => 'Добавить фигуру';
+
+  @override
+  String get editorDrawRectangle => 'Прямоугольник';
+
+  @override
+  String get editorDrawEllipse => 'Круг';
+
+  @override
+  String get editorDrawStar => 'Звезда';
+
+  @override
+  String get editorDrawBubble => 'Облачко';
+
+  @override
+  String get editorDrawArrow => 'Стрелка';
+
+  @override
+  String get editorDrawFilled => 'С заливкой';
+
+  @override
+  String get editorDrawAddText => 'Добавить текст';
+
+  @override
+  String get editorDrawTextHint => 'Ваш текст';
+
+  @override
+  String get editorDrawEmoji => 'Эмодзи';
+
+  @override
+  String get editorDrawKeyboard => 'Клавиатура';
+
+  @override
+  String get editorDrawStyle => 'Стиль';
+
+  @override
+  String get editorDrawStyleFilled => 'С заливкой';
+
+  @override
+  String get editorDrawStyleSemi => 'Полупрозрачный';
+
+  @override
+  String get editorDrawStyleFramed => 'С обводкой';
+
+  @override
+  String get editorDrawStylePlain => 'Обычный';
+
+  @override
+  String get editorDrawTypeface => 'Шрифт';
+
+  @override
+  String get editorDrawAlign => 'Выравнивание';
+
+  @override
+  String get editorDrawAlignStart => 'По началу';
+
+  @override
+  String get editorDrawAlignCenter => 'По центру';
+
+  @override
+  String get editorDrawAlignEnd => 'По концу';
+
+  @override
+  String get editorDrawSticker => 'Стикер';
+
+  @override
+  String get editorDrawPhoto => 'Фото';
+
+  @override
+  String get editorDrawMenu => 'Действия';
+
+  @override
+  String get editorDrawBack => 'Назад';
+
+  @override
+  String get editorDrawDelete => 'Удалить';
+
+  @override
+  String get editorDrawEdit => 'Изменить';
+
+  @override
+  String get editorDrawFlip => 'Отразить';
+
+  @override
+  String get editorDrawBringForward => 'На передний план';
+
+  @override
+  String get editorDrawDuplicate => 'Дублировать';
+
+  @override
+  String editorTypeface(String typeface) {
+    String _temp0 = intl.Intl.selectLogic(typeface, {
+      'regular': 'Обычный',
+      'italic': 'Курсив',
+      'serif': 'С засечками',
+      'condensed': 'Узкий',
+      'mono': 'Моноширинный',
+      'hand': 'Рукописный',
+      'other': '$typeface',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get editorOpenFailedPhoto => 'Не удалось открыть фото';
+
+  @override
+  String get editorPickAnother => 'Выбрать другое';
+
+  @override
+  String get editorUnavailableTitle => 'Редактор недоступен';
+
+  @override
+  String get editorUnavailableMessage =>
+      'Здесь приложению негде хранить изменённые фото.';
+
+  @override
+  String get editorNotKept => 'Не удалось сохранить изменения';
+
+  @override
+  String get editorCreateSticker => 'Создать стикер';
+
+  @override
+  String get attachLibraryEdited => 'изменено';
+
+  @override
+  String get attachReplacePhoto => 'Заменить на фото';
+
+  @override
+  String get attachReplaceVideo => 'Заменить на видео';
+
+  @override
+  String get attachReplaceFile => 'Заменить на файл';
+
+  @override
+  String get attachReplaceGif => 'Заменить на GIF';
+
+  @override
+  String get attachBoxSendAsDocument => 'Отправить как документ';
+
+  @override
+  String get attachBoxRenameFile => 'Переименовать';
+
+  @override
+  String get attachBoxRenameTitle => 'Переименовать файл';
+
+  @override
+  String get attachBoxEditCaption => 'Изменить подпись';
+
+  @override
+  String get attachBoxSave => 'Сохранить';
+
+  @override
+  String get attachBoxEditHint => 'Нажмите на фото, чтобы изменить его.';
+
+  @override
+  String get attachBoxOneFile => 'В сообщение можно вставить только один файл.';
+
+  @override
+  String get attachDropImagesHere => 'Перетащите сюда изображения';
+
+  @override
+  String get attachDropPhotosHere => 'Перетащите сюда фото';
+
+  @override
+  String get attachDropMediaHere => 'Перетащите сюда фото и видео';
+
+  @override
+  String get attachDropFilesHere => 'Перетащите сюда файлы';
+
+  @override
+  String get attachDropFolderHere => 'Перетащите сюда папку';
+
+  @override
+  String get attachDropToSendUncompressed => 'чтобы отправить их без сжатия';
+
+  @override
+  String get attachDropToSendQuick => 'для быстрой отправки';
+
+  @override
+  String get attachDropToSendAsMedia => 'чтобы отправить их как медиа';
+
+  @override
+  String get attachDropToSendAsFiles => 'чтобы отправить их как документы';
+
+  @override
+  String get attachDropToSendFolderFiles => 'чтобы отправить все её файлы';
+
+  @override
+  String get attachDropFilesHereToSend => 'Перетащите файлы сюда для отправки';
+
+  @override
+  String get attachDropQuickly => 'быстрым способом';
+
+  @override
+  String get attachDropUncompressed => 'без сжатия';
+
+  @override
+  String attachDropAddItems(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Добавить файлы',
+      one: 'Добавить файл',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get attachEditNotOpened => 'Не удалось открыть файл';
+
+  @override
+  String get attachEditNotFinished => 'Изменения не сохранены';
+
+  @override
+  String attachEditsLost(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Правки некоторых фото не сохранились',
+      one: 'Правки фото не сохранились',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dropRefusedNotAFile => 'Это нельзя отправить файлами';
+
+  @override
+  String get dropRefusedTooLarge => 'Файл слишком большой для отправки';
+
+  @override
+  String get dropRefusedUnreadable => 'Не удалось прочитать файл';
+
+  @override
+  String get dropRefusedEmptyFolder => 'В папке нет файлов';
+
+  @override
+  String get dropRefusedNotHere => 'В этот чат нельзя отправлять файлы';
+
+  @override
+  String get dropRefusedNotIntoMessage => 'Это нельзя вставить в сообщение';
+
+  @override
+  String get dropRefusedIsSending => 'Сообщение уже отправляется';
+
+  @override
+  String get messageEditAddMedia => 'Добавить медиа';
+
+  @override
+  String get messageEditAddMediaHint => 'Нажмите, чтобы добавить медиа';
+
+  @override
+  String messageEditMedia(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'photo': 'Изменить фото',
+      'video': 'Изменить видео',
+      'animation': 'Изменить GIF',
+      'audio': 'Изменить аудио',
+      'other': 'Изменить файл',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String messageEditMediaHint(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'photo': 'Нажмите, чтобы изменить фото',
+      'video': 'Нажмите, чтобы изменить видео',
+      'animation': 'Нажмите, чтобы изменить GIF',
+      'audio': 'Нажмите, чтобы изменить аудио',
+      'other': 'Нажмите, чтобы изменить файл',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String messageEditReplace(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'photo': 'Заменить фото',
+      'video': 'Заменить видео',
+      'animation': 'Заменить GIF',
+      'audio': 'Заменить аудио',
+      'other': 'Заменить файл',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get messageEditSendAsNew => 'Отправить как новое';
+
+  @override
+  String get messageEditGone => 'Сообщение удалено';
+
+  @override
+  String get messageEditNotReplaced => 'Не удалось изменить сообщение';
+
+  @override
+  String get messageEditOnlyOneFile =>
+      'В сообщение можно вставить только один файл';
+
+  @override
+  String get messageEditNotSent => 'Не удалось отправить сообщение';
+
+  @override
+  String get editLostTitle => 'Правки потеряны';
+
+  @override
+  String get editLostMessage =>
+      'Отредактированного фото больше нет, и восстановить правки не удалось. Можно выбрать фото снова, но оно отправится без правок.';
+
+  @override
+  String get notAPhotoTitle => 'Это не фото';
+
+  @override
+  String get notAPhotoMessage =>
+      'Правки потеряны, а выбранный файл не открылся как фото. Выберите другое, оно отправится без правок.';
+
+  @override
+  String get sourceLostPickPhoto => 'Выбрать фото';
+
+  @override
+  String get bulletinEditLost =>
+      'Не отправлено: исходного видео или правок больше нет. Без правок оно не отправляется.';
+
+  @override
+  String denialNotEditable(String obstacle) {
+    String _temp0 = intl.Intl.selectLogic(obstacle, {
+      'notSent': 'Сообщение ещё не отправлено.',
+      'forwarded': 'Пересланное сообщение нельзя изменить.',
+      'notOwn': 'Изменять можно только свои сообщения.',
+      'windowPassed': 'Время на изменение сообщения истекло.',
+      'albumKind': 'Этот файл нельзя добавить в альбом.',
+      'protectedContent': 'Содержимое этого чата защищено от копирования.',
+      'notDownloaded': 'Сначала скачайте файл.',
+      'other': 'Это нельзя изменить.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsProfileSection => 'Профиль';
+
+  @override
+  String get settingsAvatar => 'Фото профиля';
+
+  @override
+  String get settingsPickPhoto => 'Выбрать фото';
+
+  @override
+  String get settingsCropOnly => 'Только обрезать';
+
+  @override
+  String get settingsRemovePhoto => 'Удалить фото';
+
+  @override
+  String get settingsAppearanceSection => 'Оформление';
+
+  @override
+  String get settingsWallpaper => 'Фон чатов';
+
+  @override
+  String get settingsWallpaperDefault => 'Стандартный';
+
+  @override
+  String get settingsWallpaperOwn => 'Своё фото';
+
+  @override
+  String get settingsWallpaperReset => 'Вернуть стандартный';
 }

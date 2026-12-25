@@ -142,7 +142,9 @@ void main() {
   });
 
   ChatActionsRig start({
-    ChatCapabilities initial = const ChatCapabilities(),
+    ChatCapabilities initial = const ChatCapabilities(
+      editing: EditingCapabilities.unrestricted,
+    ),
     ChatSelectionPolicy policy = const ChatSelectionPolicy.mobile(),
   }) {
     final selection = ChatSelectionController(policy: policy, chatId: 'chat-1');

@@ -2,6 +2,7 @@ import 'package:bulletins/bulletins.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
@@ -40,16 +41,19 @@ final class ChatActionsRig {
   ///
   /// [outbox] is the app's, over [transfers] unless given; [selection] and
   /// [clipboard] are the chat's own unless given. The chat starts with
-  /// [initial] rights; [packs] are the ones that can be opened.
+  /// [initial] rights, every message editable unless given; [packs] are the ones that can be opened.
   ChatActionsRig(
     this.source, {
-    ChatCapabilities initial = const ChatCapabilities(),
+    ChatCapabilities initial = const ChatCapabilities(
+      editing: EditingCapabilities.unrestricted,
+    ),
     ChatSelectionController? selection,
     FakeRichClipboard? clipboard,
     AppOutbox? outbox,
     ChatSaveEntries? entries,
     List<Pack> packs = const [],
     bool shares = false,
+    MessageEditPolicy editPolicy = MessageEditPolicy.android,
   }) : clipboard = clipboard ?? FakeRichClipboard(),
        packs = FakePackSource(packs) {
     this.selection = selection ?? ChatSelectionController(chatId: '$chat');
@@ -121,7 +125,7 @@ final class ChatActionsRig {
     actions = ChatActions(
       source: source,
       outbox: bound,
-      delivery: MessageDelivery$Outbox(bound.binding),
+      delivery: MessageDelivery$Outbox(bound),
       rights: rights,
       protection: protection,
       saves: saves,
@@ -131,6 +135,8 @@ final class ChatActionsRig {
       clipboard: this.clipboard,
       library: libraryActions,
       describe: BundledPacks.describe,
+      isSelf: (message) => message.isFrom(const AccountSession$Fake().user.id),
+      editPolicy: editPolicy,
     );
     addTearDown(() async {
       actions.dispose();

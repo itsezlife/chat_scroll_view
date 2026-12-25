@@ -4,7 +4,7 @@ import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
 import 'package:chat_scroll_view_example/src/common/util/chat_copy_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/controller/pack_edits.dart';
 import 'package:content_model/content_model.dart'
-    show AppliedEdit, ContentKey, PackId, PackKind;
+    show AppliedEdit, ContentKey, MediaItemId, PackId, PackKind;
 import 'package:flutter/foundation.dart';
 import 'package:panel_pages/panel_pages.dart' show PackEditRequest;
 
@@ -36,11 +36,13 @@ sealed class ChatActionOutcome {
       ChatActionOutcome$NotBuilt;
 
   /// The message [messageId] goes into the composer to be edited, its text
-  /// [content]; [caption] when that is a media message's caption.
+  /// [content]; [caption] when that is a media message's caption, [item] the
+  /// one of its media the edit is of.
   const factory ChatActionOutcome.edits(
     int messageId,
     String content, {
     required bool caption,
+    MediaItemId? item,
   }) = ChatActionOutcome$Edits;
 
   /// The page at [url] opens.
@@ -110,6 +112,7 @@ final class ChatActionOutcome$Edits extends ChatActionOutcome {
     this.messageId,
     this.content, {
     required this.caption,
+    this.item,
   }) : super._();
 
   /// The message edited.
@@ -120,6 +123,9 @@ final class ChatActionOutcome$Edits extends ChatActionOutcome {
 
   /// Whether the text is a media message's caption, which may be cleared.
   final bool caption;
+
+  /// The item the edit was opened on; null for the message.
+  final MediaItemId? item;
 }
 
 /// See [ChatActionOutcome.opensLink].

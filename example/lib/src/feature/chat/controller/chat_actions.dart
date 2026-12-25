@@ -28,6 +28,7 @@ import 'package:content_model/content_model.dart'
         LibraryEdit,
         LinkPreview,
         MediaItem,
+        MediaItemId,
         PastedMedia,
         RichClipboard,
         RichText;
@@ -66,7 +67,8 @@ interface class ChatActions {
   /// [rights] and [protection] say what the user may do; [saves] and [files]
   /// take its media to the device; [selection] and [scroll] are its list's.
   /// [library] are the commands on the user's packs and lists as this chat
-  /// runs them; [describe] tells a sticker from text.
+  /// runs them; [describe] tells a sticker from text. [isSelf] says which
+  /// messages are the user's own, and [editPolicy] which may be edited.
   ChatActions({
     required ChatDataSource source,
     required OutboxChat outbox,
@@ -80,6 +82,8 @@ interface class ChatActions {
     required RichClipboard clipboard,
     required this.library,
     required DescribeContent describe,
+    required bool Function(IChatMessage message) isSelf,
+    required MessageEditPolicy editPolicy,
   }) : _source = source,
        _outbox = outbox,
        _rights = rights,
@@ -89,7 +93,9 @@ interface class ChatActions {
        _selection = selection,
        _scroll = scroll,
        _clipboard = clipboard,
-       _describe = describe;
+       _describe = describe,
+       _isSelf = isSelf,
+       _editPolicy = editPolicy;
 
   final ChatDataSource _source;
   final OutboxChat _outbox;
@@ -101,6 +107,8 @@ interface class ChatActions {
   final ChatScrollController _scroll;
   final RichClipboard _clipboard;
   final DescribeContent _describe;
+  final bool Function(IChatMessage message) _isSelf;
+  final MessageEditPolicy _editPolicy;
 
   /// The commands on the user's packs and lists.
   final LibraryActions library;
@@ -125,15 +133,31 @@ interface class ChatActions {
   bool canCopy(Iterable<int> messageIds) =>
       messageIds.every(_protection.canCopy);
 
-  /// Whether the message [messageId] may be edited: not a sticker or a GIF.
+  /// Whether the text of the message [messageId] may be edited, by the chat's
+  /// capabilities and the platform's policy; never that of a sticker or a GIF.
   bool canEdit(int messageId) => switch (_source.getMessage(messageId)) {
     final message? => MessageEditability.canEdit(
       message,
+      chat: _rights.value,
+      policy: _editPolicy,
+      now: DateTime.now(),
+      isOwn: _isSelf(message),
       describe: _describe,
       delivery: delivery.menuDeliveryOf(messageId),
     ),
     null => false,
   };
+
+  /// What the edit policy needs to know of [message], for its [item] where
+  /// one is named.
+  EditableMessage editFactsOf(IChatMessage message, {MediaItem? item}) =>
+      MessageEditability.factsOf(
+        message,
+        isOwn: _isSelf(message),
+        describe: _describe,
+        delivery: delivery.menuDeliveryOf(message.id),
+        item: item,
+      );
 
   /// The per-item actions protection allows on [item] of the message
   /// [messageId].
@@ -307,8 +331,9 @@ interface class ChatActions {
   // --- Edit and delete -------------------------------------------------------
 
   /// Takes the message [messageId] to the composer; ends the selection.
-  /// Quiet for one that may not be edited ([canEdit]).
-  ChatActionOutcome beginEdit(int messageId) {
+  /// Quiet for one that may not be edited ([canEdit]). From the menu of one
+  /// of its media, the edit is of that [item].
+  ChatActionOutcome beginEdit(int messageId, {MediaItem? item}) {
     if (_closed || !canEdit(messageId)) return _quiet;
     final message = _source.getMessage(messageId);
     final content = message?.text;
@@ -318,7 +343,24 @@ interface class ChatActions {
       messageId,
       content,
       caption: MessageEditability.editsCaption(message),
+      item: item?.id,
     );
+  }
+
+  // How far up the last message to edit is looked for.
+  static const int _editLastReach = 100;
+
+  /// Takes the last message the user may edit to the composer; null when none
+  /// is near the chat's end.
+  ChatActionOutcome? editLast() {
+    final newest = _source.newestKnownId;
+    if (_closed || newest == null) return null;
+    for (var id = newest; id > newest - _editLastReach; id--) {
+      final message = _source.getMessage(id);
+      if (message == null || !_isSelf(message)) continue;
+      if (beginEdit(id) case final ChatActionOutcome$Edits begun) return begun;
+    }
+    return null;
   }
 
   /// Takes the one selected message to the composer.
@@ -327,9 +369,14 @@ interface class ChatActions {
     null => _quiet,
   };
 
-  /// Saves [text] as the message [messageId]'s; the server keeps the edit.
-  Future<ChatActionOutcome> edit(int messageId, String text) async {
-    if (!_closed) _outbox.edit(messageId, text);
+  /// Saves [text] as the message [messageId]'s, with the [spoilers] changed
+  /// of its media; the server keeps the edit.
+  Future<ChatActionOutcome> edit(
+    int messageId,
+    String text, {
+    Map<MediaItemId, bool> spoilers = const {},
+  }) async {
+    if (!_closed) _outbox.edit(messageId, text, spoilers: spoilers);
     return _quiet;
   }
 

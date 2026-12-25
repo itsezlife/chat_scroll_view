@@ -9,8 +9,13 @@ import 'package:chat_scroll_view_example/src/common/widget/listen_value_builder.
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_suggestion_bar.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/controller/chat_media_edit.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/model/chat_edit_strings.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/widget/chat_edit_picture.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' hide RichText;
 
 /// The chat's composer island: a [ComposerView] over the chat's
@@ -34,6 +39,9 @@ class ChatComposer extends StatefulWidget {
     this.bulletins,
     this.onAttachPressed,
     this.onVoicePressed,
+    this.mediaEdit,
+    this.onOpenMessage,
+    this.onEditLast,
     super.key,
   });
 
@@ -57,6 +65,17 @@ class ChatComposer extends StatefulWidget {
 
   /// Attach button.
   final VoidCallback? onAttachPressed;
+
+  /// What of the edited message's media may change, and the entries' ways:
+  /// null offers the text alone.
+  final ChatMediaEdit? mediaEdit;
+
+  /// Shows a message in the chat: where a press on the bar of its edit goes.
+  final ValueChanged<int>? onOpenMessage;
+
+  /// The up arrow in an empty field: true when it was taken. Null leaves the
+  /// key to the field.
+  final bool Function()? onEditLast;
 
   /// The voice button while the composer is empty.
   final VoidCallback? onVoicePressed;
@@ -198,7 +217,57 @@ class _ChatComposerState extends State<ChatComposer> {
     _input.anchorTo(origin & island.size);
   }
 
+  // The field has the arrow first where it holds text; in an empty one there
+  // is nowhere for the caret to go.
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    final onEditLast = widget.onEditLast;
+    final keyboard = HardwareKeyboard.instance;
+    if (onEditLast == null ||
+        event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.arrowUp ||
+        keyboard.isShiftPressed ||
+        keyboard.isAltPressed ||
+        keyboard.isControlPressed ||
+        keyboard.isMetaPressed ||
+        !_input.composer.hasFocus ||
+        _input.composer.text.text.isNotEmpty ||
+        _input.editing.value != null) {
+      return KeyEventResult.ignored;
+    }
+    return onEditLast() ? KeyEventResult.handled : KeyEventResult.ignored;
+  }
+
   // --- Build ----------------------------------------------------------------
+
+  // The bar of an edit on this platform; null keeps the strip.
+  static ComposerEditBarStyle? get _editBar =>
+      ComposerEditBarStyle.forPlatform(defaultTargetPlatform, isWeb: kIsWeb);
+
+  // The menu of the media under the edit. The field has the keys again after
+  // it, as before it.
+  Future<void> _openEditMenu(Offset at) async {
+    final media = widget.mediaEdit;
+    final offer = media?.offer.value;
+    if (media == null || offer == null || !offer.hides) return;
+    await ChromeMenu.show(
+      context,
+      anchor: at & const Size(1, 1),
+      // From the pointer on, as a context menu.
+      placement: const ChromeMenuPlacement(align: ChromeMenuAlign.start),
+      look: const ChromeMenuLook.classic(),
+      entries: [
+        ChromeMenuEntry.action(
+          id: 'edit-spoiler',
+          label: ChromeStringsScope.attachOf(context).enableSpoiler,
+          checked: offer.item?.spoiler ?? false,
+          onSelected: media.toggleSpoiler,
+        ),
+      ],
+    ).closed;
+    if (mounted && _input.editing.value != null) {
+      _input.composer.focusNode.requestFocus();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -216,10 +285,12 @@ class _ChatComposerState extends State<ChatComposer> {
         _input.shell.selectedPageId,
         composer.query,
         ListenableBridge(_input.linkPreview.card),
+        ?widget.mediaEdit?.offer,
       ]),
       builder: (context, _) {
         final spec = ChatComposerSpec.of(
           strings: strings,
+          editStrings: ChatEditStrings.of(context.l10n),
           editing: _input.editing.value,
           hasText: composer.text.text.trim().isNotEmpty,
           busy: _input.busy.value,
@@ -234,6 +305,21 @@ class _ChatComposerState extends State<ChatComposer> {
           onAttach: widget.onAttachPressed ?? () {},
           onVoice: widget.onVoicePressed ?? () {},
           onCancelEdit: _input.cancelEdit,
+          mediaEdit: widget.mediaEdit?.offer.value,
+          onEditMedia: () => unawaited(widget.mediaEdit?.edit(context)),
+          onReplaceMedia: () => unawaited(widget.mediaEdit?.replace(context)),
+          onOpenMessage: widget.onOpenMessage,
+          onEditMenu: (at) => unawaited(_openEditMenu(at)),
+          editPicture: (item, {required label, onEdit}) => switch (_editBar) {
+            final bar? => ChatEditPicture.of(
+              item,
+              side: bar.preview,
+              label: label,
+              onEdit: onEdit,
+            ),
+            null => null,
+          },
+          editBar: _editBar,
           suggestions: ChatSuggestions.header(
             composer.query.value,
             mentions: _input.mentions,
@@ -253,16 +339,21 @@ class _ChatComposerState extends State<ChatComposer> {
           backPriority: ComposerSession.claimBack,
         );
         Widget view(double? safeAreaBottom) => _input.keepPopupOpenOver(
-          ComposerView(
-            controller: composer,
-            spec: spec,
-            islandKey: widget.islandKey,
-            onFieldTap: _input.onFieldTap,
-            onFieldPointerDown: _input.onFieldPointerDown,
-            onFieldPointerEnd: _input.onFieldPointerEnd,
-            safeAreaBottom: safeAreaBottom,
-            capabilities: _input.capabilities,
-            accessAction: _input.accessAction,
+          Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onKeyEvent: _onKey,
+            child: ComposerView(
+              controller: composer,
+              spec: spec,
+              islandKey: widget.islandKey,
+              onFieldTap: _input.onFieldTap,
+              onFieldPointerDown: _input.onFieldPointerDown,
+              onFieldPointerEnd: _input.onFieldPointerEnd,
+              safeAreaBottom: safeAreaBottom,
+              capabilities: _input.capabilities,
+              accessAction: _input.accessAction,
+            ),
           ),
         );
         // The keyboard presentation owns the bottom band while it is up; the

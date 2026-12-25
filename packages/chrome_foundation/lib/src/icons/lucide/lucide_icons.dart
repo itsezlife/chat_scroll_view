@@ -147,6 +147,27 @@ abstract final class LucideIcons {
     fontPackage: 'chrome_foundation',
   );
 
+  /// Lucide `eye-off`.
+  static const IconData eyeOff = IconData(
+    0xe0bb,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `file`.
+  static const IconData file = IconData(
+    0xe0c0,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `film`.
+  static const IconData film = IconData(
+    0xe0d0,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
   /// Lucide `folder-open`.
   static const IconData folderOpen = IconData(
     0xe247,
@@ -248,6 +269,13 @@ abstract final class LucideIcons {
   /// Lucide `minimize-2`.
   static const IconData minimize2 = IconData(
     0xe11b,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `music`.
+  static const IconData music = IconData(
+    0xe122,
     fontFamily: 'Lucide',
     fontPackage: 'chrome_foundation',
   );
@@ -381,6 +409,13 @@ abstract final class LucideIcons {
   /// Lucide `text-cursor`.
   static const IconData textCursor = IconData(
     0xe264,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `timer`.
+  static const IconData timer = IconData(
+    0xe1e0,
     fontFamily: 'Lucide',
     fontPackage: 'chrome_foundation',
   );

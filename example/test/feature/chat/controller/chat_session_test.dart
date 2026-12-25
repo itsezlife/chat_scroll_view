@@ -19,6 +19,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_sessio
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_session_environment.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/controller/attach_surfaces.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/document_embed.dart';
@@ -43,12 +44,18 @@ final class _BlankSurfaces implements ChatSurfaces {
   AppLocalizations get l10n => TestL10n.en;
 
   @override
+  AttachSurfaces get attach => _BlankAttach();
+
+  @override
   void announce(DeliveryGlyph delivery) {}
 
   @override
   Object? noSuchMethod(Invocation invocation) =>
       throw UnsupportedError('${invocation.memberName} shows something');
 }
+
+/// What attaching shows, which these sessions never open.
+final class _BlankAttach extends Fake implements AttachSurfaces {}
 
 /// Hears the groups of a session, and fails as [failAt] is made.
 final class _Groups {

@@ -1,19 +1,20 @@
 /// One pending action of a chat as its publish job's payload carries it:
 /// the journal record of a user's change the server has not confirmed.
 ///
-/// ## Format (versions 1 to 4)
+/// ## Format (versions 1 to 5)
 ///
 /// UTF-8 JSON, one object:
 ///
 /// | Key | Type | Meaning |
 /// | --- | --- | --- |
-/// | `v` | int | the format version: the kind's [PendingActionKind.since] (`1` for an edit, `3` for `markUnread` and `deleteChat`, `4` for `pinnedOrder`, `2` for every other kind) |
+/// | `v` | int | the format version: the kind's [PendingActionKind.since] (`1` for an edit, `3` for `markUnread` and `deleteChat`, `4` for `pinnedOrder`, `2` for every other kind), or `5` for a record with an `after` |
 /// | `kind` | string | the action's kind ([PendingActionKind.name]); a version holds the kinds of its own and earlier versions (version 1 holds `edit` alone) |
 /// | `chat` | string | the chat's id |
 /// | `target` | string | what the action changes, in the kind's form (a message: `EditTarget.key`; the chat itself: `chat`) |
 /// | `id` | string | the action's id, its server calls' key; no `:` |
 /// | `payload` | string | the host's bytes of the change, base64 |
 /// | `base` | string or absent | the host's bytes of what the target goes back to when the server refuses the change, base64 |
+/// | `after` | string or absent | edits only, from version 5: the id of the edit this one builds on, refused with it |
 ///
 /// The record lives in the transfer engine's journal, which is never a
 /// cache: a record that does not decode is reported and its job left alone,
@@ -21,8 +22,9 @@
 /// version 2 added every kind but `edit` (an edit is still written as
 /// version 1, so a build that knew edits alone reads it); version 3 added
 /// `markUnread` and `deleteChat`, so a build of version 2 refuses them by
-/// their version. Each record is written at its kind's version, so a build
-/// that knew the kind reads it. This decoder refuses any other `v`, a kind
+/// their version; version 5 added `after`, so an older build never sends an
+/// edit apart from the one it builds on. Any other record is written at its
+/// kind's version, so a build that knew the kind reads it. This decoder refuses any other `v`, a kind
 /// its version does not hold, a missing or mistyped key, an unknown kind
 /// and bad base64, each with a [FormatException] naming the field.
 library;
@@ -95,7 +97,8 @@ enum PendingActionKind {
 /// One pending action as its journal holds it.
 @immutable
 final class PendingActionRecord {
-  /// A record; [payload] and [base] are copied.
+  /// A record; [payload] and [base] are copied. Only an edit has an
+  /// [after].
   PendingActionRecord({
     required this.kind,
     required this.chatId,
@@ -103,7 +106,12 @@ final class PendingActionRecord {
     required this.id,
     required Uint8List payload,
     Uint8List? base,
-  }) : payload = Uint8List.fromList(payload).asUnmodifiableView(),
+    this.after,
+  }) : assert(
+         after == null || kind == PendingActionKind.edit,
+         'Only an edit builds on another action.',
+       ),
+       payload = Uint8List.fromList(payload).asUnmodifiableView(),
        base = switch (base) {
          final base? => Uint8List.fromList(base).asUnmodifiableView(),
          null => null,
@@ -127,6 +135,10 @@ final class PendingActionRecord {
   /// The host's bytes of what the target goes back to, if the kind reverts.
   final Uint8List? base;
 
+  /// The id of the edit this one builds on: refused, it takes this one with
+  /// it. Null for an action that stands alone.
+  final String? after;
+
   @override
   bool operator ==(Object other) =>
       other is PendingActionRecord &&
@@ -135,7 +147,8 @@ final class PendingActionRecord {
       other.target == target &&
       other.id == id &&
       listEquals(other.payload, payload) &&
-      listEquals(other.base, base);
+      listEquals(other.base, base) &&
+      other.after == after;
 
   @override
   int get hashCode => Object.hash(
@@ -145,6 +158,7 @@ final class PendingActionRecord {
     id,
     Object.hashAll(payload),
     Object.hashAll(base ?? const <int>[]),
+    after,
   );
 
   // The payload and the base are the user's content: their lengths only.
@@ -172,8 +186,12 @@ final class PendingActionRecordCodec
   static const int chatListVersion = 3;
 
   /// The format version this codec writes for the kind version 4 added
-  /// (`pinnedOrder`), the newest it reads.
+  /// (`pinnedOrder`).
   static const int pinnedOrderVersion = 4;
+
+  /// The format version this codec writes for an edit that builds on
+  /// another ([PendingActionRecord.after]), the newest it reads.
+  static const int dependentEditVersion = 5;
 
   @override
   Converter<PendingActionRecord, Uint8List> get encoder => const _Encoder();
@@ -190,6 +208,7 @@ abstract final class _Key {
   static const String id = 'id';
   static const String payload = 'payload';
   static const String base = 'base';
+  static const String after = 'after';
 }
 
 final class _Encoder extends Converter<PendingActionRecord, Uint8List> {
@@ -198,13 +217,17 @@ final class _Encoder extends Converter<PendingActionRecord, Uint8List> {
   @override
   Uint8List convert(PendingActionRecord input) => utf8.encode(
     jsonEncode({
-      _Key.version: input.kind.since,
+      _Key.version: switch (input.after) {
+        null => input.kind.since,
+        _ => PendingActionRecordCodec.dependentEditVersion,
+      },
       _Key.kind: input.kind.name,
       _Key.chat: '${input.chatId}',
       _Key.target: input.target,
       _Key.id: input.id,
       _Key.payload: base64.encode(input.payload),
       if (input.base case final base?) _Key.base: base64.encode(base),
+      _Key.after: ?input.after,
     }),
   );
 }
@@ -226,7 +249,7 @@ final class _Decoder extends Converter<Uint8List, PendingActionRecord> {
     };
     final version = _int(json, _Key.version);
     if (version < PendingActionRecordCodec.version ||
-        version > PendingActionRecordCodec.pinnedOrderVersion) {
+        version > PendingActionRecordCodec.dependentEditVersion) {
       throw FormatException('Unknown pending action version', version);
     }
     final kindName = _string(json, _Key.kind);
@@ -250,6 +273,17 @@ final class _Decoder extends Converter<Uint8List, PendingActionRecord> {
     if (id.isEmpty || id.contains(':')) {
       throw FormatException('A pending action "id" is empty or holds ":"', id);
     }
+    final after = json.containsKey(_Key.after)
+        ? _string(json, _Key.after)
+        : null;
+    if (after != null &&
+        (kind != PendingActionKind.edit ||
+            version < PendingActionRecordCodec.dependentEditVersion)) {
+      throw FormatException(
+        'A version $version ${kind.name} does not hold "after"',
+        after,
+      );
+    }
     return PendingActionRecord(
       kind: kind,
       chatId: ChatId(_string(json, _Key.chat)),
@@ -257,6 +291,7 @@ final class _Decoder extends Converter<Uint8List, PendingActionRecord> {
       id: id,
       payload: _bytes(json, _Key.payload),
       base: json.containsKey(_Key.base) ? _bytes(json, _Key.base) : null,
+      after: after,
     );
   }
 

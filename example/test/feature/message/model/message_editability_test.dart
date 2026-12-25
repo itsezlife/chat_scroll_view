@@ -1,10 +1,14 @@
-/// Which messages the host lets the user edit: by what the message is, not by
-/// who sent it. A sticker or a GIF has no text to edit (no edit action is
+/// Which messages the host lets the user edit: by what the message is, and by
+/// the chat's rights, which in the demo let every message be edited. A sticker or a GIF has no text to edit (no edit action is
 /// offered on one); text, a custom emoji and unknown content do.
 ///
 /// **Seam:** [MessageEditability], over a body and over a message.
 library;
 
+import 'package:chat_capabilities/chat_capabilities.dart';
+import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_chat_rights.dart';
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/content/lottie_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/content/static_sticker_pack.dart';
@@ -23,6 +27,26 @@ ChatMessage$User _message(String content) => ChatMessage$User(
   createdAt: DateTime(2026),
   updatedAt: DateTime(2026),
   content: content,
+);
+
+// The demo's own chat: every message may be edited.
+bool _canEdit(
+  IChatMessage message, {
+  MessageMenuDelivery delivery = MessageMenuDelivery.sent,
+  ChatCapabilities? chat,
+}) => MessageEditability.canEdit(
+  message,
+  chat:
+      chat ??
+      SeedChatRights.member.resolve(
+        DateTime(2026),
+        messageLength: AppConfig.defaultMessageLengthMax,
+      ),
+  policy: MessageEditPolicy.android,
+  now: DateTime(2026, 12, 24),
+  isOwn: false,
+  describe: BundledPacks.describe,
+  delivery: delivery,
 );
 
 void main() {
@@ -121,18 +145,9 @@ void main() {
 
   group('MessageEditability.canEdit', () {
     test('follows the body of a user message', () {
+      expect(_canEdit(_message('hi')), isTrue);
       expect(
-        MessageEditability.canEdit(
-          _message('hi'),
-          describe: BundledPacks.describe,
-        ),
-        isTrue,
-      );
-      expect(
-        MessageEditability.canEdit(
-          _message(StickerMessageBody.of(VideoStickerPack.gifs.first)),
-          describe: BundledPacks.describe,
-        ),
+        _canEdit(_message(StickerMessageBody.of(VideoStickerPack.gifs.first))),
         isFalse,
       );
     });
@@ -140,35 +155,20 @@ void main() {
     test('only a message the server has: one sending or failed has '
         'nothing to edit yet, from the selection bar as from the menu', () {
       final text = _message('hi');
-      expect(
-        MessageEditability.canEdit(
-          text,
-          delivery: MessageMenuDelivery.sent,
-          describe: BundledPacks.describe,
-        ),
-        isTrue,
-      );
-      expect(
-        MessageEditability.canEdit(
-          text,
-          delivery: MessageMenuDelivery.sending,
-          describe: BundledPacks.describe,
-        ),
-        isFalse,
-      );
-      expect(
-        MessageEditability.canEdit(
-          text,
-          delivery: MessageMenuDelivery.failed,
-          describe: BundledPacks.describe,
-        ),
-        isFalse,
-      );
+      expect(_canEdit(text, delivery: MessageMenuDelivery.sent), isTrue);
+      expect(_canEdit(text, delivery: MessageMenuDelivery.sending), isFalse);
+      expect(_canEdit(text, delivery: MessageMenuDelivery.failed), isFalse);
+    });
+
+    test('by the chat, not by a rule of its own: an old message of someone '
+        "else's opens here and not in a chat with the default rights", () {
+      expect(_canEdit(_message('hi')), isTrue);
+      expect(_canEdit(_message('hi'), chat: const ChatCapabilities()), isFalse);
     });
 
     test('leaves the rest to the chat: a system message is text', () {
       expect(
-        MessageEditability.canEdit(
+        _canEdit(
           ChatMessage$System(
             id: 2,
             sender: 'system',
@@ -176,10 +176,61 @@ void main() {
             updatedAt: DateTime(2026),
             content: 'joined',
           ),
-          describe: BundledPacks.describe,
         ),
         isTrue,
       );
+    });
+  });
+
+  group('MessageEditability.factsOf', () {
+    EditableMessage factsOf(IChatMessage message, {MediaItem? item}) =>
+        MessageEditability.factsOf(
+          message,
+          isOwn: true,
+          item: item,
+          describe: BundledPacks.describe,
+        );
+
+    MediaItem media(int id, MediaItemKind kind) => MediaItem(
+      id: MediaItemId('$id'),
+      kind: kind,
+      descriptor: ContentDescriptor(key: ContentKey.document('m$id')),
+    );
+
+    ChatMessage$User carrying(List<MediaItem> items) => ChatMessage$User(
+      id: 1,
+      sender: 'me',
+      createdAt: DateTime(2026),
+      updatedAt: DateTime(2026),
+      content: '',
+      isProtected: true,
+      media: items,
+    );
+
+    test('text, sent when the message was made', () {
+      expect(
+        factsOf(_message('hi')),
+        EditableMessage(content: EditableContent.text, sentAt: DateTime(2026)),
+      );
+    });
+
+    test('one item: its kind, in no album', () {
+      expect(
+        factsOf(carrying([media(1, MediaItemKind.file)])),
+        EditableMessage(
+          content: EditableContent.file,
+          sentAt: DateTime(2026),
+          isProtected: true,
+        ),
+      );
+    });
+
+    test('several: the first, or the item named', () {
+      final video = media(2, MediaItemKind.video);
+      final album = carrying([media(1, MediaItemKind.photo), video]);
+      expect(factsOf(album).content, EditableContent.photo);
+      expect(factsOf(album).isInAlbum, isTrue);
+      expect(factsOf(album, item: video).content, EditableContent.video);
     });
   });
 

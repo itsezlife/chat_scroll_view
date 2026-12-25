@@ -1,6 +1,9 @@
 import 'dart:async';
 
+import 'package:attach_sheet/attach_sheet.dart'
+    show AttachVideoFiles, IntakeItems;
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/data/created_stickers.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/capture_media.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/platform/library_players.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
@@ -14,16 +17,20 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:http_bytes_cache/http_bytes_cache.dart';
 import 'package:mpx/mpx.dart';
 import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_editor/mpx_editor.dart' show EditFiles;
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_player/mpx_player.dart' show PlayerPool;
+import 'package:mpx_transfer/mpx_transfer.dart' show SourceBytes;
+import 'package:mpx_ui/mpx_ui.dart' show EditedFetcher;
 
 /// The asset pipeline of every picture the app draws, and the parts that
 /// feed it: where each key's bytes come from, and what is known of the
 /// content before anyone asks.
 ///
 /// The fetcher is a chain, each link taking its own keys and handing the
-/// rest on: the user's outgoing media, the device library, the camera's
-/// captures, then Giphy, the corpus and the bundle.
+/// rest on: the user's outgoing media, the edited photos, the device library,
+/// the camera's captures, the files picked in the confirm box, the stickers
+/// the user made, then Giphy, the corpus and the bundle.
 abstract final class MediaPipelineComposition {
   /// Composes the pipeline over [decoders] and the stores, and registers
   /// what it makes on [teardowns].
@@ -33,8 +40,13 @@ abstract final class MediaPipelineComposition {
   /// describes is told to the pipeline now, so it needs no content resolver
   /// for it, and fetched from where [known] says it is; what [known] learns
   /// later is fetched too, and told to the pipeline by whoever adds it
-  /// ([know]).
-  static ({AssetPipeline pipeline, OutgoingMedia outgoingMedia}) compose({
+  /// ([know]). [edits] holds the edited photos.
+  static ({
+    AssetPipeline pipeline,
+    ContentFetcher fetcher,
+    OutgoingMedia outgoingMedia,
+  })
+  compose({
     required TeardownStack teardowns,
     required DeviceLibrary deviceLibrary,
     required IBytesStore bytes,
@@ -42,6 +54,7 @@ abstract final class MediaPipelineComposition {
     required DecoderRegistry decoders,
     required GiphyContent? giphy,
     required KnownContent known,
+    required EditFiles edits,
   }) {
     // The camera's captures are kept in the bytes store under local keys:
     // the pipeline reads their pictures from there.
@@ -63,20 +76,30 @@ abstract final class MediaPipelineComposition {
     deviceLibrary
       ..captures = bytes
       ..outgoing = outgoingMedia;
-    pipeline = teardowns.own(
-      AssetPipeline(
-        // Giphy first, then the corpus, then the bundle: each takes its own
-        // keys and hands the rest on.
-        fetcher: outgoingMedia.route(
-          _LibraryRoute(
-            deviceLibrary,
-            CaptureMedia.fetcher(
-              store: bytes,
-              client: captureClient,
-              otherwise: known.fetcher(rootBundle),
+    // Giphy first, then the corpus, then the bundle: each takes its own
+    // keys and hands the rest on.
+    final fetcher = outgoingMedia.route(
+      _EditedRoute(
+        EditedFetcher(edits),
+        _LibraryRoute(
+          deviceLibrary,
+          CaptureMedia.fetcher(
+            store: bytes,
+            client: captureClient,
+            otherwise: deviceLibrary.picked.route(
+              CreatedStickers.fetcher(
+                edits,
+                otherwise: known.fetcher(rootBundle),
+              ),
+              readBlob: (handle) => SourceBytes.blob(handle).read(),
             ),
           ),
         ),
+      ),
+    );
+    pipeline = teardowns.own(
+      AssetPipeline(
+        fetcher: fetcher,
         decoders: decoders,
         // A chat of a few hundred media messages: each content's blurred
         // preview stays decoded (about 6 KB each, 6 MB in all), so content
@@ -93,7 +116,7 @@ abstract final class MediaPipelineComposition {
       (pipeline) => pipeline.dispose(),
     );
     know(pipeline, known.descriptors);
-    return (pipeline: pipeline, outgoingMedia: outgoingMedia);
+    return (pipeline: pipeline, fetcher: fetcher, outgoingMedia: outgoingMedia);
   }
 
   /// Tells [pipeline] of the media [descriptors] describe.
@@ -139,14 +162,26 @@ final class DeviceLibrary {
   /// The players the viewers play videos on: the [library]'s videos (each
   /// read in place), the camera's captures and the chat's clips; null
   /// without a library or a native player. Made with the first read.
-  PlayerPool? get players => switch (library) {
-    final library? => $libraryPlayers(
-      library,
-      captures: captures,
-      route: outgoing?.players,
-    ),
-    null => null,
-  };
+  PlayerPool? get players => library == null ? null : editorPlayers;
+
+  /// The same players for the media editor, which plays a picked file too
+  /// ([pickedVideos]): there without a library as well (a desktop); null
+  /// without a native player.
+  PlayerPool? get editorPlayers => $libraryPlayers(
+    library,
+    captures: captures,
+    route: (sourcesOf) =>
+        pickedVideos.route(outgoing?.players(sourcesOf) ?? sourcesOf),
+  );
+
+  /// Whether there are [editorPlayers], without making them.
+  bool get canEditVideos => $hasLibraryPlayers;
+
+  /// What was picked as files: the confirm box's items and their pictures.
+  final IntakeItems picked = IntakeItems();
+
+  /// The videos picked as files that are open in the editor.
+  final AttachVideoFiles pickedVideos = AttachVideoFiles();
 
   /// The capture cache's store, where the players read captured videos.
   IBytesStore? captures;
@@ -160,6 +195,24 @@ final class DeviceLibrary {
     $disposeLibraryPlayers();
     unawaited(_$library?.dispose());
   }
+}
+
+/// Sends the edited photos' keys to their files and every other key on.
+final class _EditedRoute implements ContentFetcher {
+  _EditedRoute(this._edited, this._otherwise);
+
+  final EditedFetcher _edited;
+  final ContentFetcher _otherwise;
+
+  ContentFetcher _of(MediaKey key) =>
+      EditedFetcher.handles(key) ? _edited : _otherwise;
+
+  @override
+  Future<FetchedContent> fetch(FetchRequest request) =>
+      _of(request.descriptor.key).fetch(request);
+
+  @override
+  bool needsDownload(MediaKey key) => _of(key).needsDownload(key);
 }
 
 /// Sends the device library's keys to its fetcher and every other key on.

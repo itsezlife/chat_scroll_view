@@ -1,5 +1,10 @@
 ## Unreleased
 
+### Chat list: files dragged over the rows
+- **ADDED**: `ChatListController.dropTarget` (`lightDropTarget`, its
+  listeners), the one row lit for a drag, and `chatAt`, the chat whose row is
+  at a position on the screen (a skin gives its rows with `attachRows`).
+
 ### Message cache: reads beside the viewport's
 - **ADDED**: `CachedChatHistory.cachedSpan` answers a span the cache holds
   whole, else null, and `rememberSpan` keeps the server's answer for one: a

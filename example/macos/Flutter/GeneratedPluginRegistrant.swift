@@ -16,6 +16,7 @@ import mpx_capture
 import mpx_core
 import mpx_library
 import mpx_player
+import mpx_segmentation
 import mpx_transfer
 import rich_clipboard
 import share_plus
@@ -35,6 +36,7 @@ func RegisterGeneratedPlugins(registry: FlutterPluginRegistry) {
   MpxCorePlugin.register(with: registry.registrar(forPlugin: "MpxCorePlugin"))
   MpxLibraryPlugin.register(with: registry.registrar(forPlugin: "MpxLibraryPlugin"))
   MpxPlayerPlugin.register(with: registry.registrar(forPlugin: "MpxPlayerPlugin"))
+  MpxSegmentationPlugin.register(with: registry.registrar(forPlugin: "MpxSegmentationPlugin"))
   MpxTransferPlugin.register(with: registry.registrar(forPlugin: "MpxTransferPlugin"))
   RichClipboardPlugin.register(with: registry.registrar(forPlugin: "RichClipboardPlugin"))
   SharePlusMacosPlugin.register(with: registry.registrar(forPlugin: "SharePlusMacosPlugin"))

@@ -1,3 +1,5 @@
+import 'package:attach_model/attach_model.dart' show EditFile;
+import 'package:attach_sheet/attach_sheet.dart' show AttachSentEdits;
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/chat_outbox.dart' as outbox_ids show ChatId;
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
@@ -9,10 +11,13 @@ import 'package:chat_scroll_view_example/src/common/model/message_edit.dart';
 import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/unsent_messages.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/lost_sources.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outbox_row_adapter.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_attachments.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:content_model/content_model.dart' show SyncEngine;
+import 'package:flutter/foundation.dart' show VoidCallback;
+import 'package:mpx_core/mpx_core.dart' show MediaKey, RecipeAssetId;
 
 /// The app's outbox: one `ChatOutbox` for every chat of the account, over
 /// the transfer engine's publish jobs, its messages, edits and deletes sent
@@ -34,6 +39,9 @@ final class AppOutbox {
   /// server stored it at. With [positions], a failed message is put back
   /// where it was after a restart. [describe] is what the app knows of a
   /// piece of content, for the chat list's preview of a message on its way.
+  ///
+  /// [onMediaLetGo] hears the keys of the user's items no message shows any
+  /// more: an edit replaced them, or brought them and came to nothing.
   AppOutbox({
     required OutboxTransfers transfers,
     required AccountSession session,
@@ -43,8 +51,11 @@ final class AppOutbox {
     OutgoingAppearancePolicy? appearance,
     OutgoingPositionStore? positions,
     OutgoingClock? clock,
+    void Function(Set<MediaKey> keys)? onMediaLetGo,
   }) : _session = session,
        _messages = messages,
+       _transfers = transfers,
+       _onMediaLetGo = onMediaLetGo,
        unsent = UnsentMessages(describe: describe),
        clock = clock ?? OutgoingClock(),
        media = media ?? OutgoingMedia() {
@@ -85,7 +96,8 @@ final class AppOutbox {
           throw StateError('An unsent message is not edited: $edit'),
       onSettled: (settlement) =>
           _bindingOf(settlement.pending.chatId)?.onEditSettled(settlement),
-    )..registerSender(messages.edits);
+      onLetGo: _onEditLetGo,
+    )..registerSender(_KeptPreviewsEditSender(messages.edits, _attachments));
     actions = outbox.actions(
       onSettled: (settlement) {
         _bindingOf(settlement.pending.chatId)?.onActionSettled(settlement);
@@ -94,6 +106,62 @@ final class AppOutbox {
         }
       },
     )..registerSender(messages.actions);
+  }
+
+  final OutboxTransfers _transfers;
+
+  final void Function(Set<MediaKey> keys)? _onMediaLetGo;
+
+  /// Keeps the edits of what is sent, and makes an edited photo's missing file
+  /// again; null (or before the app's edits are open) keeps none.
+  AttachSentEdits? sentEdits;
+
+  /// Lets go of the files of edited media no message reads any more, once
+  /// the app's edits are open.
+  void Function(Set<EditFile> files)? onEditFilesLetGo;
+
+  late final LostSources _lostSources = LostSources(
+    transfers: _transfers,
+    edits: () => sentEdits,
+  );
+
+  final Set<Object> _$fileHolds = {};
+  final List<EditLetGo<MessageEdit>> _$heldLetGos = [];
+
+  /// Keeps the files of every message as they are, a version an edit replaced
+  /// included, until the callback returned is called: for a surface that
+  /// shows or edits a message's media over the chat, whose file an edit
+  /// applied meanwhile would delete. Calling it again does nothing.
+  VoidCallback holdFiles() {
+    final hold = Object();
+    _$fileHolds.add(hold);
+    return () {
+      if (!_$fileHolds.remove(hold) || _$fileHolds.isNotEmpty) return;
+      final held = [..._$heldLetGos];
+      _$heldLetGos.clear();
+      held.forEach(_letGoOf);
+    };
+  }
+
+  void _onEditLetGo(EditLetGo<MessageEdit> letGo) =>
+      _$fileHolds.isEmpty ? _letGoOf(letGo) : _$heldLetGos.add(letGo);
+
+  // Takes the user's items that only the version let go showed out of the
+  // registry, and their files with them.
+  void _letGoOf(EditLetGo<MessageEdit> letGo) {
+    final inUse = {for (final version in letGo.inUse) ...version.outgoingKeys};
+    final keys = letGo.content.outgoingKeys.difference(inUse);
+    if (keys.isEmpty) return;
+    keys.forEach(media.forget);
+    _onMediaLetGo?.call(keys);
+    final files = {
+      for (final item in letGo.content.media ?? const <MessageEditItem>[])
+        if (keys.contains(item.outgoing?.mediaKey))
+          for (final file
+              in item.outgoing?.source?.editFiles ?? const <RecipeAssetId>{})
+            EditFile(file.value),
+    };
+    if (files.isNotEmpty) onEditFilesLetGo?.call(files);
   }
 
   /// The user's edits until the server confirms them: each shows at once
@@ -156,7 +224,11 @@ final class AppOutbox {
       session: _session,
       actions: actions,
       attachments: _attachments,
+      media: media,
+      lostSources: _lostSources,
+      sentEdits: () => sentEdits,
       ownReceipts: () => _ownReceipts,
+      holdFiles: holdFiles,
     ),
   );
 
@@ -181,7 +253,11 @@ final class AppOutbox {
       actions: actions,
       receipts: _$synced?.receipts ?? _ownReceipts!,
       clock: clock,
-      rows: OutboxRowAdapter$ChatMessage(session: _session, media: media),
+      rows: OutboxRowAdapter$ChatMessage(
+        session: _session,
+        media: media,
+        keptOf: chat(chatId).keptMediaAt,
+      ),
       numbering: _messages.numbering,
       sync: _$synced?.engine,
       delivery: delivery,
@@ -259,5 +335,43 @@ final class _DatedSender implements OutgoingMessageSender<OutgoingPayload> {
       _clock.observeServerTime(serverDate, requestedAt: asked);
     }
     return answer;
+  }
+}
+
+/// The server's edit sender as the outbox asks it: the media an edit brings
+/// goes with the small pictures its row made meanwhile.
+final class _KeptPreviewsEditSender implements OutgoingEditSender<MessageEdit> {
+  const _KeptPreviewsEditSender(this._sender, this._attachments);
+
+  final OutgoingEditSender<MessageEdit> _sender;
+  final OutgoingAttachments _attachments;
+
+  @override
+  Future<OutgoingEditAnswer> send(OutgoingEditRequest<MessageEdit> request) {
+    if (request.items.isEmpty) return _sender.send(request);
+    final edit = request.edit;
+    return _sender.send(
+      OutgoingEditRequest(
+        chatId: request.chatId,
+        target: request.target,
+        id: request.id,
+        items: request.items,
+        edit: MessageEdit(
+          body: edit.body,
+          editedAt: edit.editedAt,
+          media: [
+            for (final item in edit.media ?? const <MessageEditItem>[])
+              switch (item.outgoing) {
+                final outgoing? => MessageEditItem(
+                  shown: item.shown,
+                  outgoing: _attachments.withKeptPreviews([outgoing]).single,
+                  upload: item.upload,
+                ),
+                null => item,
+              },
+          ],
+        ),
+      ),
+    );
   }
 }

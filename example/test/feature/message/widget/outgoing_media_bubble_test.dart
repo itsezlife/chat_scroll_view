@@ -150,7 +150,7 @@ void main() {
                         message: message,
                         selection: selection,
                         host: host,
-                        delivery: MessageDelivery$Outbox(bound.binding),
+                        delivery: MessageDelivery$Outbox(bound),
                       ),
                       null => const SizedBox(height: 40),
                     },

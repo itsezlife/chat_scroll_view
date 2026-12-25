@@ -50,7 +50,11 @@ abstract interface class OutboxRowAdapter<M, E extends Object> {
   E? contentOf(IChatMessage row);
 
   /// [row] showing [content], or null when it shows it already.
-  IChatMessage? showing(IChatMessage row, E content);
+  ///
+  /// [base] is the version an edit's [content] was made from: what the two
+  /// share is not the edit's to change, and the row keeps its own of it. Null
+  /// for a row going back to the version before an edit.
+  IChatMessage? showing(IChatMessage row, E content, {E? base});
 
   /// The time [payload] was stamped with at its send, or null when it
   /// carries none.

@@ -6,6 +6,270 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Fixed
+
+- `AttachEditor` without a `textLook` starts a text as the platform's policy
+  has it, smaller on desktops. It gave every platform the phone's size.
+
+- While a box prepares a send no drop cards come over it, and files that arrive
+  then, dropped, promised, pasted or picked, are told to
+  `ConfirmBoxController.onDropRefused` (`DropRefusal.notHere`). They were lost
+  without a word.
+
+- A box that is given up while it prepares a send ends once: the preparation
+  that ended while the box was leaving closed the page under it.
+
+### Added (a box of the host's own)
+
+- `ConfirmBoxStyle.shortcuts` (`ConfirmBoxShortcut`, with `EditKeys` of
+  `mpx_editor`): the keys of the box, as `EditPolicy.shortcuts` are the
+  editor's. On a Mac Cmd+O adds, no longer Ctrl+O; elsewhere the other way
+  round.
+- `ConfirmBoxController.onOutcome` and `cancel`: the controller remembers the
+  options, prepares the items and ends the box, so a host's own box only
+  listens.
+- `ConfirmBoxAlbum` is exported, with `ConfirmBoxAlbumDrag`: the clock, the
+  scrolling at the edge of the list and the drop into the selection.
+- Breaking: `DropTargetsPolicy.copyWith(opensAfter:)` takes a getter, so that
+  `() => null` clears it.
+- Breaking: the full constructor of `ConfirmBoxStyle` takes `shortcuts`, that of
+  `ConfirmBoxGroupStyle` `heldCursor`, that of `ConfirmBoxColors` `selection`.
+
+### Changed (the parts of the box)
+
+- `AttachSheetPolicy.macOS`, which `forPlatform` picks there: the closed hand on a
+  held picture is its `ConfirmBoxGroupStyle.heldCursor`. A host that extends
+  `AttachSheetPolicy$Desktop` for macOS too extends `AttachSheetPolicy$MacOS` to
+  keep it.
+- The box is a box of a `ChromeBoxLayer`.
+- A finger that lands beside a button over a picture sees the button's press.
+- The icons are the chrome's (`ChromeIconId.image`, `video`, `music`, `file`,
+  `timer`, `spoiler`, `delete`), so a host's registry changes them.
+- The room beside a file's name follows the buttons there are: the box of an
+  edited message has one.
+- The web's options menu opens at its button, not at the corner of the window.
+
+### Changed (what the send box knows, and its numbers)
+
+- `ConfirmBoxController.readFacts` reads the size of a picture and the size and
+  length of a video that was dropped or pasted; `AttachFactsReader` does it for
+  files. The box waits for it for at most `ConfirmBoxStyle.wait` before it comes
+  in, so no picture changes its place as the box opens.
+- A photo smaller than the box is shown as large as it is; a video or a GIF is
+  still enlarged (`ConfirmBoxSingleStyle.fit`, `minWidth`).
+- The list scrolls while a picture is held near its edge
+  (`ConfirmBoxGroupStyle.scrollEdge`, `scrollSpeed`), and a held picture stays in
+  the hand when the wheel scrolls.
+- The scrollbar has a track (`ConfirmBoxColors.track`, `trackHover`). Lighter
+  plates on pictures and a lighter shadow; 13 for what is typed; corners of 4 on
+  the buttons.
+- The caption's caret and selection have the accent, not the app theme's colour.
+- Breaking: the full constructors of `ConfirmBoxStyle`, `ConfirmBoxSingleStyle`,
+  `ConfirmBoxGroupStyle` and `ConfirmBoxColors` take the new values.
+- Breaking: `ConfirmBoxDialogStyle.text` is `name` and `caption`.
+
+### Changed (the editor's form)
+
+- Breaking: `AttachEditor.skin` is nullable. Without one the editor opens in the
+  platform's own form: a window with floating bars on desktops, the phone's or
+  the web's form elsewhere. A host's skin starts from
+  `EditorLook.forEnvironment` to keep it.
+
+### Changed (the album in the send box)
+
+- A picture of a group is dragged both ways: all shrink, their buttons fade, the
+  two beside the gap go apart, and the drop settles into its place. It can be
+  caught again on its way. A finger holds it first.
+- Pictures and the box's height settle as a ratio gets known.
+- Pictures show play, their length, GIF, HD, the chosen quality, the timer and a
+  spoiler's blur; `ConfirmBoxSlots.spoiler` lays particles over it.
+- The words of the footer are cut only where they do not fit in the row.
+- `ConfirmBoxStyle.group`, `badges` and `spoiler` hold the values.
+- Breaking: `ConfirmBoxStyle.reorders`, `AttachSheetPolicy.boxReorder` and
+  `ConfirmBoxReorder` are `ConfirmBoxStyle.group` (`ConfirmBoxGroupStyle`).
+- Breaking: `ConfirmBoxGroup.nearest` is gone.
+
+### Changed (the desktop's box of an edited message)
+
+- With `isReplacing` the desktop's box says Save and has no title, no Add, no
+  delete and no send menu; `ConfirmBoxStyle.edit` (required;
+  `ConfirmBoxEditStyle`) holds its values, null keeps the titled box, as on
+  the web.
+- `ConfirmBoxController.saveDenial` is asked at Save: its words show under the
+  caption (`error`) and the box stays open.
+- One file dropped, pasted or picked takes the item's place under the same
+  spoiler; several take none. Ctrl/Cmd+E opens the editor, Ctrl/Cmd+O the
+  item's menu.
+- `ConfirmBoxController.submit` is the button that ends the box, as a value.
+
+### Changed (the send box on the desktop)
+
+- Files dropped on the open box and media pasted into its caption are added to
+  it (`ConfirmBoxController.dropSource`, `onDropRefused`,
+  `AttachSheetHost.captionClipboard`, `filesOfPasted`).
+- The footer is a line field with Add, Cancel and Send. `footer:
+  ConfirmBoxFooter.island` brings the island back; the web keeps it.
+- A photo or video on its own keeps its ratio. A file shows its size and own
+  caption; a click on its name renames it.
+- An item has a menu (its button or a right click): replace, edit, rename,
+  caption, spoiler, timer, delete, and a host's own entries. A click on a photo
+  or video edits it.
+- The dots at the top and a right click on Send open the send menu.
+- The title counts photos only when all are photos; else it counts files.
+- `AttachSheetHost.createCaptionPopup` gives the caption an emoji panel.
+- `hintStore` counts how often the editor was opened: the hint that a photo can
+  be edited goes after a few times.
+
+### Changed (the style of the box)
+
+- `ConfirmBoxStyle` holds every size, colour, text style and motion of the box,
+  in parts (`ConfirmBoxHeaderStyle`, `ConfirmBoxRowStyle`,
+  `ConfirmBoxFieldStyle` and others), each with `copyWith` and a `$Desktop`
+  preset.
+- Breaking: its `singleMediaMaxHeight` is `single.maxHeight`; `fileRowHeight`
+  and `fileThumb` are in `row`.
+- Breaking: `ConfirmBox.show` takes `slots: ConfirmBoxSlots(...)` in place of
+  `groupPreview` and `thumbnail`. `groupLayout` gives the places of a group's
+  pictures; the box draws them.
+- `AttachMenuEntry.checked` puts a tick on an entry.
+
+### Fixed (drops)
+
+- `AttachDropOverlay` lays its cards over its child, not over all the room the
+  child was offered.
+
+### Changed (the drop cards)
+
+- `AttachDropOverlay` shows the cards that fit what is dragged: two for photos
+  and videos, one for a file, mixed files or a folder, none for a link or a
+  file over the limit. They fade in and out from where they are, and hide at
+  once on a drop. Where the words of one do not fit, all cards' words shrink
+  alike.
+- `DropZonePolicy` picks the cards, `DropZoneStyle` their look and motion,
+  `cardBuilder` replaces a card. `AttachSheetPolicy` has the presets:
+  `dropZones`, `boxDropZones`, `dropZoneStyle`.
+- Breaking: `boxOpen` is gone (give `policy.boxDropZones(...)` as `zones`), and
+  `onDrop` gets the `DropZone`, whose `meaning.asFiles` is the former `asFiles`.
+- A picture without a file and a file its source writes only after the drop get
+  cards of their kind.
+- `AttachDropOverlay.onRefused` hears of every refusal: files let go where no
+  card takes them, too large ones and things that do not go together too. A
+  link is still refused by the pointer alone.
+
+### Added (files dragged over a chat list)
+
+- `AttachDropTargets`: the place under a drag is lit, opens when the drag rests
+  on it, and takes the files let go on it. `DropTargetsPolicy`
+  (`AttachSheetPolicy.dropTargets`) says whether and after how long;
+  `DropTargetsSession` is the same without widgets.
+
+### Fixed (edited videos)
+
+- The size of an edited video is held to the limit with the margin of the
+  policy its editor had, not always the phone's.
+- A muted video names no cover: it goes as an animation.
+
+### Fixed (the confirm box)
+
+- A file put in the place of an item is held against the size limit as it is
+  sent.
+- Under a finger an item's buttons take the touches around them.
+
+### Changed (a kept draft)
+
+- A draft that could not be read is left alone: the open neither writes over it
+  nor drops it.
+- `AttachDraftSession.read` asks `remake` for a photo whose file is gone
+  (`AttachSentEdits.makeOf`) and gives the items whose edit stays lost to
+  `onEditsLost`. With `AttachEditor.lostEdits` the sheet and the box tell it,
+  as `AttachInteraction.editsLost` (breaking for a host that switches over the
+  interactions).
+
+### Added (a photo with something moving)
+
+- A photo with an animated sticker or emoji over it goes as a short video
+  without sound: an animation in the limits, the albums and the confirm box.
+  It is made from the edit's own files, so its original may be gone.
+  `AttachEditResults.isMadeAsVideo` tells which items a publish job makes into
+  a video.
+- Without `AttachVideoEditing`, or where the selection takes no animations,
+  what moves stands still in the photo.
+  `AttachInteraction.motionLost` says so for the confirm box's editor
+  (breaking for a host that switches over the interactions).
+- `AttachEditor.onDisposed`: called once the editor is gone with its surfaces,
+  for what the host made for it.
+
+### Added (a lost edit)
+
+- `AttachSentEdits` keeps the edits of what is sent until it is uploaded, so an
+  edited photo whose rendered file is gone is made again from its recipe and
+  its original: give its `make` to `AttachPreparation` as `remakeEdited`. Where
+  it cannot be made it answers `lost`; ask for another photo only then, and say
+  that the edit is gone.
+
+### Added (the confirm box's pictures and titles)
+
+- The confirm box draws the picture of what was picked, photos, GIFs and
+  videos, sent as media or as files: give it an `IntakeItems` whose `route` is
+  in the asset pipeline's fetcher chain. Without one it shows an icon.
+- `ConfirmBoxController.isReplacing`: the title says what takes a sent item's
+  place.
+
+### Added (a chosen quality is shown)
+
+- `AttachVideoEditing.excerpts` shows a video in the quality the user chooses,
+  over the original while it plays; `AttachVideoFiles.route` finds its files.
+- `AttachWorkFiles.sweep` deletes the files an earlier run left in a work
+  folder, unless something names them.
+- The still of an edited video is the thumbnail of the prepared file.
+- `AttachEditor.onUnfinished` also tells of what was made in a tool still open
+  when its page went: say that the change was not kept.
+
+### Changed (a confirm box of one item)
+
+- `ConfirmBoxController.addFiles` takes the first file where the limits allow
+  one item, and takes a picture as a file where they allow no media.
+- `ConfirmBox.show(onGone:)` tells when the box is off the screen: dispose its
+  controller there. Disposed with the outcome, it could be drawn once more.
+
+### Added (video editor)
+
+- Videos are edited where they are picked too: an `AttachEditor` with
+  `AttachVideoEditing` (the viewer's players and a probe) takes videos of the
+  library, of the camera and of the confirm box (`AttachVideoFiles`).
+- `AttachPreparation` prepares an edited video from its source with its edits,
+  after a retry and a restart too, and fails it when they cannot be applied:
+  it is never sent as it was picked. `AttachPreparation.started` and
+  `startSource` tell the progress and take a cancel, and so does
+  `AttachMediaPreparation`; edited videos are prepared there one at a time,
+  beside the photos.
+- The confirm box leaves edited videos to the publish jobs
+  (`prepareAll(leavesEditedVideos: true)`): a host prepares the items that are
+  not among `AttachOutcome$Send.prepared`.
+- An edited item over the file size limit is refused at the send.
+- `AttachInteraction.editNotFinished` (a new case for exhaustive switches).
+
+### Changed
+
+- A chat's rights are read by what an item is sent as: a video muted in the
+  editor is an animation.
+
+### Added (photo editor)
+
+- Photos are edited where they are picked: in the Gallery's viewer, the
+  camera's viewer and the confirm box, through the `AttachEditor` a host
+  passes to `AttachSheet.show` or `ConfirmBoxController`. The grid, the
+  selected preview, the viewer and the box show the edited photo, and the
+  edited photo is what is sent.
+- Send and close wait for an edit still being finished; a send whose edit
+  failed does not go.
+- `AttachEditFiles`, `AttachDraftSession`, `AttachEditResults`,
+  `AttachEditOp`; `AttachPreparation.withPreparer(edits:)` and
+  `AttachPreparation.fileNameOf`.
+- `AttachInteraction.editNotOpened` (a new case for exhaustive switches).
+- The captures of a restored draft are listed ahead of the library.
+
+
 - The attach sheet's route opts out of the chrome sheet's default pull
   (`draggable: false`): the sheet's own drag moves it, and no second owner
   translates it under the same finger.

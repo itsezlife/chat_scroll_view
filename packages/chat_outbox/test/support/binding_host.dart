@@ -117,7 +117,7 @@ final class NoteRowAdapter implements OutboxRowAdapter<Note, Note> {
   };
 
   @override
-  IChatMessage? showing(IChatMessage row, Note content) =>
+  IChatMessage? showing(IChatMessage row, Note content, {Note? base}) =>
       _note(row).text == content.text
       ? null
       : _note(row).copy(text: content.text);

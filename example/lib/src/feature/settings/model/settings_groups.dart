@@ -3,6 +3,7 @@ import 'package:chat_scroll_view_example/src/common/l10n/app_language.dart';
 import 'package:chat_scroll_view_example/src/common/model/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/controller/app_pictures.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_port.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notification_settings_store.dart';
 import 'package:content_model/content_model.dart' show RichClipboard;
@@ -20,6 +21,7 @@ final class SettingsGroups {
     this.lastSeen,
     this.notifications,
     this.language,
+    this.pictures,
     this.data = const DataSettingsGroup(),
   });
 
@@ -38,11 +40,27 @@ final class SettingsGroups {
   /// The app's language.
   final StoredSetting<AppLanguage>? language;
 
+  /// The profile picture and the chats' background.
+  final PicturesSettingsGroup? pictures;
+
   /// The app's data and diagnostics.
   final DataSettingsGroup data;
 
   /// The clipboard of the notes field.
   final RichClipboard clipboard;
+}
+
+/// The pictures the user makes for the app.
+@immutable
+final class PicturesSettingsGroup {
+  /// The pictures of the user called [name].
+  const PicturesSettingsGroup({required this.pictures, required this.name});
+
+  /// What is kept, and how it is made.
+  final AppPictures pictures;
+
+  /// The user's name, whose initials stand without a picture.
+  final String name;
 }
 
 /// The settings of how messages look.

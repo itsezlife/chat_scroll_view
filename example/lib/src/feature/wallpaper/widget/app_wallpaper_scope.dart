@@ -17,11 +17,15 @@ class AppWallpaperScope extends StatelessWidget {
     required this.child,
     this.wallpaper,
     this.artwork = AppWallpaper.artwork,
+    this.pictures = const {},
     super.key,
   });
 
   /// The patterns' artwork by slug.
   final Map<String, BytesLoader> artwork;
+
+  /// The user's pictures by id.
+  final Map<String, ImageProvider> pictures;
 
   /// The wallpaper the chats below show; none when `null`.
   final ChatWallpaper? wallpaper;
@@ -34,9 +38,12 @@ class AppWallpaperScope extends StatelessWidget {
     child: switch (wallpaper) {
       final wallpaper? => ChatWallpaperPatterns(
         artwork: artwork,
-        child: ChatWallpaperTheme(
-          wallpaper: wallpaper,
-          child: ChatWallpaperWarmUp(wallpapers: [wallpaper], child: child),
+        child: ChatWallpaperPictures(
+          pictures: pictures,
+          child: ChatWallpaperTheme(
+            wallpaper: wallpaper,
+            child: ChatWallpaperWarmUp(wallpapers: [wallpaper], child: child),
+          ),
         ),
       ),
       null => child,

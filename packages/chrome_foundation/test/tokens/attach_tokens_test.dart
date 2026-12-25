@@ -45,6 +45,23 @@ void main() {
     }
   });
 
+  test('a drop card: the base surface, muted text, the accent under the '
+      'pointer, readable on both palettes', () {
+    for (final palette in [
+      const ChromePalette.light(),
+      const ChromePalette.dark(),
+    ]) {
+      final tokens = AttachTokens.fromPalette(palette);
+      expect(tokens.dropCard, palette.surface);
+      expect(tokens.dropText, palette.onSurfaceMuted);
+      expect(tokens.dropTextTarget, palette.accent);
+      final dark = tokens.copyWith(dropCard: const Color(0xFF000001));
+      expect(dark.dropCard, const Color(0xFF000001));
+      expect(dark.dropText, tokens.dropText);
+      expect(dark, isNot(tokens));
+    }
+  });
+
   test('copyWith replaces only the named fields', () {
     final base = AttachTokens.fromPalette(const ChromePalette.light());
     final next = base.copyWith(background: const Color(0xFF010203));

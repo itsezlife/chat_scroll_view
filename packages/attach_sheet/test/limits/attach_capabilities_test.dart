@@ -504,6 +504,39 @@ void main() {
       ]);
       expect(host.interactions, isEmpty);
     });
+
+    testWidgets('a video muted in the editor is refused where animations are '
+        'denied, one with its sound is not', (tester) async {
+      source.update(sending: _denying([MediaKind.animation]));
+      final box = ConfirmBoxController(
+        policy: const AttachSheetPolicy.desktop(),
+        selection: AttachSelection(
+          policy: const AttachPolicy.desktop(),
+          limits: const AttachLimits(),
+        ),
+        intake: intake,
+        host: host,
+        capabilities: capabilities(),
+      );
+      addTearDown(box.dispose);
+      box.addFiles([_file('a.mp4', mime: 'video/mp4')]);
+      AttachItem muted(AttachItem item, {required bool isMuted}) =>
+          item.copyWith(
+            edits: ItemEdits(recipe: const [1]),
+            derived: DerivedOutput(muted: isMuted),
+          );
+      final id = box.selection.items.single.id;
+
+      box.selection.update(id, (item) => muted(item, isMuted: true));
+      expect(box.panel.send(), isFalse);
+      expect(feedback.denials.map((d) => d.action), [
+        CapabilityAction.sendAnimation,
+      ]);
+
+      box.selection.update(id, (item) => muted(item, isMuted: false));
+      expect(box.panel.send(), isTrue);
+      await tester.pump(const Duration(seconds: 1));
+    });
   });
 
   group('one-send mode', () {

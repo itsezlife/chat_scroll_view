@@ -18,7 +18,7 @@ import 'package:chat_scroll_view_example/src/feature/message/model/message_deliv
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/message_delivery_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
-import 'package:content_model/content_model.dart' show MediaItemId;
+import 'package:chat_scroll_view_example/src/feature/outbox/model/lost_source.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
@@ -52,13 +52,11 @@ void main() {
     await demo.dispose();
   });
 
-  Future<OutboxChat> openChat({
-    Future<SourceBytes?> Function(MediaItemId item)? askForSource,
-  }) async {
+  Future<OutboxChat> openChat({AskForLostSource? askForSource}) async {
     final bound = demo.chat(chat);
     final binding = bound.bind(source)
       ..addSendPhaseListener((_, phase) => announced.add(phase));
-    delivery = MessageDelivery$Outbox(binding, askForSource: askForSource);
+    delivery = MessageDelivery$Outbox(bound, askForSource: askForSource);
     await binding.restore();
     return bound;
   }
@@ -220,7 +218,7 @@ void main() {
         var asked = 0;
         final answer = Completer<SourceBytes?>();
         final bound = await openChat(
-          askForSource: (_) {
+          askForSource: (_, _) {
             asked++;
             return answer.future;
           },

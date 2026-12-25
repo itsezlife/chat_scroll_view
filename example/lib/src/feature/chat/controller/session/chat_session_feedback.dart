@@ -130,4 +130,9 @@ final class ChatSession$Feedback {
   void showEditFailed() => bulletinSurfaces.show(
     ChatBulletins.editFailed(ChatBulletinStrings.of(l10n)),
   );
+
+  /// Says that what the user edited could not be sent with its edits.
+  void showEditLost() => bulletinSurfaces.show(
+    ChatBulletins.editLost(ChatBulletinStrings.of(l10n)),
+  );
 }

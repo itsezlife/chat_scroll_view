@@ -26,6 +26,7 @@ import 'package:flutter/foundation.dart' show ValueChanged, kIsWeb;
 import 'package:flutter/widgets.dart' show BuildContext, Rect;
 import 'package:http/http.dart' as http;
 import 'package:message_media/message_media.dart';
+import 'package:mpx_ui/mpx_ui.dart' show ViewerActionRequest;
 
 /// Opens the options of the item a part names in a message, over the item's
 /// global rect: the options' semantics action.
@@ -37,6 +38,15 @@ typedef ChatItemMenuOpener =
       Rect rect,
     );
 
+/// The way the viewer edits an item of the message [messageId]; null where it
+/// may not be edited there.
+typedef ChatViewerEditOf =
+    ChatViewerItemEdit? Function(int messageId, MediaItem item);
+
+/// Edits [item] over the open viewer, whose [request] closes it.
+typedef ChatViewerItemEdit =
+    FutureOr<void> Function(MediaItem item, ViewerActionRequest request);
+
 /// The open chat's media: what its cells remember, the lookups of its link
 /// previews, and the viewer over its lists.
 final class ChatSession$Media implements MessageMediaTaps {
@@ -44,7 +54,8 @@ final class ChatSession$Media implements MessageMediaTaps {
   /// [library]'s players. An item just sent flies in from [sendOrigin]; with
   /// [resolveHistoryLinkPreviews] a message that came without a page has its
   /// links looked up. A viewer's action is one of [actions], its outcome
-  /// heard by [onOutcome]; [openItemMenu] opens an item's options.
+  /// heard by [onOutcome]; [openItemMenu] opens an item's options, and
+  /// [viewerEditOf] its editor over the viewer.
   ChatSession$Media(
     TeardownStack teardowns, {
     required OpenedChat chat,
@@ -59,6 +70,7 @@ final class ChatSession$Media implements MessageMediaTaps {
     required ValueChanged<ChatActionOutcome> onOutcome,
     required ChatSurfaces surfaces,
     required ChatItemMenuOpener openItemMenu,
+    required ChatViewerEditOf viewerEditOf,
   }) : _chat = chat,
        _kind = kind,
        _library = library,
@@ -68,7 +80,8 @@ final class ChatSession$Media implements MessageMediaTaps {
        _actions = actions,
        _onOutcome = onOutcome,
        _surfaces = surfaces,
-       _openItemMenu = openItemMenu {
+       _openItemMenu = openItemMenu,
+       _viewerEditOf = viewerEditOf {
     final client = teardowns.own(http.Client(), (client) => client.close());
     linkPreviews = kIsWeb
         ? const AddressLinkPreviewResolver()
@@ -100,6 +113,7 @@ final class ChatSession$Media implements MessageMediaTaps {
   final ValueChanged<ChatActionOutcome> _onOutcome;
   final ChatSurfaces _surfaces;
   final ChatItemMenuOpener _openItemMenu;
+  final ChatViewerEditOf _viewerEditOf;
 
   /// Looks up link previews, for the composer's strip and for a received
   /// message that came without a page: the page's Open Graph tags, fetched
@@ -155,7 +169,9 @@ final class ChatSession$Media implements MessageMediaTaps {
     // entry each reports changes only when it changes.
     final saves = <int, ChatViewerSaves>{};
     final source = _chat.source;
-    _surfaces.openViewer(
+    // An edit applied while the viewer is up takes no picture from under it.
+    final letFilesGo = _chat.outbox.holdFiles();
+    final viewed = _surfaces.openViewer(
       cell,
       request,
       items,
@@ -195,12 +211,15 @@ final class ChatSession$Media implements MessageMediaTaps {
             canDelete: true,
             canShowInChat: true,
             canReply: true,
+            editLabel: _feedback.l10n.actionEdit,
+            onEdit: _viewerEditOf(entry.messageId, entry.item),
             onAction: (item, action) =>
                 _onViewerAction(viewerSaves, item, action),
           );
         },
       ),
     );
+    unawaited(viewed.whenComplete(letFilesGo));
   }
 
   // A viewer action on [item] of the viewer's message ([saves]'). What it

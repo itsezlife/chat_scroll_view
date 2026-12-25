@@ -9,6 +9,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
 import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_body_markdown.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
@@ -25,6 +26,7 @@ import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_dr
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_format_offer.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_link_preview.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_keyboard_intent_host.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_media.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_panel_field.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/ime_sample_feed.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/panel_playback_hold.dart';
@@ -59,6 +61,7 @@ final class ChatEditTarget {
     required this.id,
     required this.preview,
     this.caption = false,
+    this.item,
   });
 
   /// The message id.
@@ -71,6 +74,10 @@ final class ChatEditTarget {
   /// an empty edit is saved. Text alone keeps some text.
   final bool caption;
 
+  /// The album item the edit was opened on, whose media may be changed; null
+  /// for the message's one, or its first.
+  final MediaItemId? item;
+
   /// Whether [text] may be saved as the edit: any text, or none for a
   /// caption.
   bool accepts(String text) => caption || text.trim().isNotEmpty;
@@ -80,10 +87,11 @@ final class ChatEditTarget {
       other is ChatEditTarget &&
       other.id == id &&
       other.preview == preview &&
-      other.caption == caption;
+      other.caption == caption &&
+      other.item == item;
 
   @override
-  int get hashCode => Object.hash(id, preview, caption);
+  int get hashCode => Object.hash(id, preview, caption, item);
 }
 
 /// The per-chat controller set: everything one chat screen creates, wires to
@@ -125,10 +133,12 @@ final class ChatEditTarget {
 ///   resolve, detects URLs, names and tags, and encodes ([submit]); an edit
 ///   loads with the detected entities stripped ([beginEdit]); a text over
 ///   [messageLengthLimit] is refused, never cut. An edit whose message is
-///   deleted ends, its text with it ([ComposerChat.messages]).
+///   deleted ends, its text with it ([ComposerChat.messages]); one that
+///   changed nothing ends without a save.
 /// - **Drafts.** The set is made with the chat's unsent text in it
 ///   ([ComposerChat.drafts]), edit mode included, and keeps it saved while
-///   the user types.
+///   the user types. An edit stands over the text typed before it, which
+///   comes back however the edit ends.
 /// - **Soft keyboard.** While a keyboard-replacement panel is on screen the
 ///   composer declares no soft keyboard; every other time it does. A raised
 ///   keyboard is asked to lower when the panel takes its place, and is asked
@@ -152,7 +162,9 @@ final class ComposerSession implements AttachUnderlay {
   /// it asks first through [surfaces]. [policy] defaults to the one of the
   /// platform. The message length is [messageLengthLimit] where given, else
   /// that of the chat's capabilities. A link in the text is previewed as
-  /// [linkPreviews] say.
+  /// [linkPreviews] say. [media] is the media half of an edit, and takes what
+  /// is pasted; null edits text alone. With [createsStickers] the stickers
+  /// page has the button that makes one.
   factory ComposerSession({
     required ComposerDependencies dependencies,
     required FlutterView view,
@@ -164,9 +176,11 @@ final class ComposerSession implements AttachUnderlay {
     PanelPresentationPolicy? policy,
     int? messageLengthLimit,
     ComposerLinkPreviews linkPreviews = const ComposerLinkPreviews(),
+    ComposerMedia? media,
+    bool createsStickers = false,
   }) {
     final panel = dependencies.panel;
-    final PanelContent(:emoji, :media) = panel;
+    final PanelContent(:emoji, media: panelMedia) = panel;
     // What has been made so far, to free in reverse if a later step throws
     // (a constructor assertion, a keyboard that cannot be read): a half-built
     // set has no handle for anyone to dispose.
@@ -237,8 +251,13 @@ final class ComposerSession implements AttachUnderlay {
                   !keyboardStrategy.keyboardIsUp,
             ),
             // Type tabs in the order of the panel: emoji, GIFs, stickers.
-            MediaPanelPages.gif(content: media),
-            MediaPanelPages.stickers(content: media),
+            MediaPanelPages.gif(content: panelMedia),
+            MediaPanelPages.stickers(
+              content: panelMedia,
+              createLabel: createsStickers
+                  ? () => surfaces.l10n.editorCreateSticker
+                  : null,
+            ),
           ],
           preferences: emoji.preferences,
         ),
@@ -282,7 +301,7 @@ final class ComposerSession implements AttachUnderlay {
         ),
         (presentation) => presentation.dispose(),
       );
-      teardowns.add(media.trace.followPanel(presentation.state));
+      teardowns.add(panelMedia.trace.followPanel(presentation.state));
       final playbackHold = teardowns.own(
         PanelPlaybackHold(
           presentation: presentation.state,
@@ -308,6 +327,7 @@ final class ComposerSession implements AttachUnderlay {
         onOutcome: onOutcome,
         messageLengthLimit: messageLengthLimit,
         linkPreviews: linkPreviews,
+        media: media,
         ime: ime,
         window: window,
         text: text,
@@ -336,6 +356,7 @@ final class ComposerSession implements AttachUnderlay {
     required Future<void> Function(ChatActionOutcome outcome) onOutcome,
     required int? messageLengthLimit,
     required ComposerLinkPreviews linkPreviews,
+    required ComposerMedia? media,
     required this.ime,
     required ValueNotifier<PanelWindow> window,
     required ComposerTextController text,
@@ -356,6 +377,7 @@ final class ComposerSession implements AttachUnderlay {
        _keyboardPort = keyboardPort,
        _surfaces = surfaces,
        _onOutcome = onOutcome,
+       _media = media,
        onLinkPreviewOpen = linkPreviews.onOpen,
        _window = window,
        _text = text,
@@ -545,6 +567,10 @@ final class ComposerSession implements AttachUnderlay {
   // Carries an outcome out; its future completes when what it opened (a pack
   // sheet, a question) has closed.
   final Future<void> Function(ChatActionOutcome outcome) _onOutcome;
+  // What an edit changes of the message's media; null for text alone.
+  final ComposerMedia? _media;
+  // What the field held when the edit began.
+  ComposerDraft? _beneath;
   final ValueNotifier<PanelWindow> _window;
   final ComposerTextController _text;
 
@@ -707,10 +733,23 @@ final class ComposerSession implements AttachUnderlay {
   /// Does nothing for a body that is a sticker or a GIF
   /// ([MessageEditability]): this is the one door every way into edit mode
   /// goes through, so the rule holds for a door added later too.
-  void beginEdit(int id, String body, {bool caption = false}) {
+  ///
+  /// [item] is the album item the user opened the edit on. The text in the
+  /// field is kept beneath the edit, and comes back when it ends.
+  void beginEdit(
+    int id,
+    String body, {
+    bool caption = false,
+    MediaItemId? item,
+  }) {
     if (_disposed ||
-        !MessageEditability.canEditBody(body, describe: _panel.describe))
+        !MessageEditability.canEditBody(body, describe: _panel.describe)) {
       return;
+    }
+    if (_editing.value == null) {
+      _beneath = _fieldDraft();
+      linkPreview.sent();
+    }
     final text = ChatBodyMarkdown.decodeForEdit(body);
     composer.restore(
       text,
@@ -720,6 +759,7 @@ final class ComposerSession implements AttachUnderlay {
       id: id,
       preview: text.plain,
       caption: caption,
+      item: item,
     );
     composer.requestFocus();
     _raiseKeyboardForEdit();
@@ -761,14 +801,17 @@ final class ComposerSession implements AttachUnderlay {
       chatId: _chat.id,
       composer: composer,
       editing: _editing,
-      editingId: () => _editing.value?.id,
+      editOf: () => switch (_editing.value) {
+        final target? => (id: target.id, item: target.item, beneath: _beneath),
+        null => null,
+      },
       linkPreview: linkPreview,
       saved: drafts.saved,
     );
   }
 
   // The message being edited was deleted (by the user, or by a change that
-  // arrived): the edit ends and the composer empties, as [cancelEdit] does.
+  // arrived): the edit ends as [cancelEdit] ends it.
   void _onMessages(ChatMutation mutation) {
     if (mutation case RemoveBatchMutation(
       :final ids,
@@ -788,6 +831,7 @@ final class ComposerSession implements AttachUnderlay {
       selection: TextSelection.collapsed(offset: text.length),
     );
     if (draft.editing case final id?) {
+      _beneath = draft.beneath;
       _editing.value = ChatEditTarget(
         id: id,
         preview: text.plain,
@@ -795,24 +839,69 @@ final class ComposerSession implements AttachUnderlay {
           final message? => MessageEditability.editsCaption(message),
           null => false,
         },
+        item: draft.editingItem,
       );
     }
     // After the text: its arrival is an edit the dismissal would read.
     if (!draft.linkPreview.isEmpty) linkPreview.restore(draft.linkPreview);
   }
 
-  /// Leaves edit mode and empties the composer.
+  // The new message in the field, or null when it is empty.
+  ComposerDraft? _fieldDraft() => switch (composer.richText) {
+    final text when text.isEmpty => null,
+    final text => ComposerDraft(
+      markdown: ChatBodyMarkdown.encodeDraft(text),
+      linkPreview: linkPreview.draft,
+    ),
+  };
+
+  /// Leaves edit mode: the text typed before the edit comes back, or the
+  /// composer is emptied.
   void cancelEdit() {
     if (_disposed || _editing.value == null) return;
-    _editing.value = null;
-    composer.clear();
+    _leaveEdit();
   }
 
+  void _leaveEdit() {
+    final beneath = _beneath;
+    _beneath = null;
+    _editing.value = null;
+    linkPreview.sent();
+    composer.clear();
+    if (beneath != null) _restoreDraft(beneath);
+  }
+
+  /// Ends the edit of message [id], which was saved with its text by other
+  /// means than [submit] (new media, or a new message): as [submit] ends it.
+  /// Nothing when another edit, or none, is under way.
+  void endEdit(int id) {
+    if (_disposed || _editing.value?.id != id) return;
+    _draftSync?.discard();
+    _leaveEdit();
+  }
+
+  /// Puts [text], changed on a surface over the chat, back into the edit of
+  /// message [id]; nothing when that edit has ended meanwhile.
+  void returnEditText(int id, RichText text) {
+    if (_disposed || _editing.value?.id != id) return;
+    if (text != composer.richText) composer.restore(text);
+  }
+
+  // Whether [body] is what the message has already, as the composer would
+  // save it.
+  bool _isUnchanged(int id, String body) =>
+      switch (_chat.messages?.getMessage(id)?.text) {
+        final text? =>
+          body == ChatBodyMarkdown.send(ChatBodyMarkdown.decodeForEdit(text)),
+        null => false,
+      };
+
   /// Sends what the composer holds, or saves the edit; keeps the text when
-  /// that fails. Does nothing for a blank composer (but for an edit of a
-  /// caption, which may be cleared: [ChatEditTarget.accepts]), one over the
-  /// [messageLengthLimit] (nothing is cut to fit) or while a send is in
-  /// flight.
+  /// that fails, or when the edit may not be saved any more. An edit that
+  /// changed nothing just ends. Does nothing for a blank composer (but for an
+  /// edit of a caption, which may be cleared: [ChatEditTarget.accepts]), one
+  /// over the [messageLengthLimit] (nothing is cut to fit) or while a send is
+  /// in flight.
   ///
   /// The body is the composer's text with the mentions the host did not
   /// resolve downgraded to usernames, then detected and encoded
@@ -829,10 +918,20 @@ final class ComposerSession implements AttachUnderlay {
     final limit = messageLengthLimit;
     if (limit != null && composer.length > limit) return;
     final body = ChatBodyMarkdown.send(rich);
+    final spoilers = switch (target) {
+      final target? => _media?.spoilersOf(target.id) ?? const {},
+      null => const <MediaItemId, bool>{},
+    };
+    if (target != null) {
+      if (spoilers.isEmpty && _isUnchanged(target.id, body)) {
+        return endEdit(target.id);
+      }
+      if (!(_media?.maySaveText(target.id) ?? true)) return;
+    }
     _busy.value = true;
     try {
       final outcome = await switch (target) {
-        final target? => _actions.edit(target.id, body),
+        final target? => _actions.edit(target.id, body, spoilers: spoilers),
         null => _actions.sendComposed(
           ChatOutgoingMessage(
             body: body,
@@ -844,12 +943,12 @@ final class ComposerSession implements AttachUnderlay {
       if (_disposed) return;
       unawaited(_onOutcome(outcome));
       if (outcome case ChatActionOutcome$Denied()) return;
+      if (target != null) return endEdit(target.id);
       // The draft is a message now: drop its record before the emptied
       // composer would be written as one.
       _draftSync?.discard();
       linkPreview.sent();
       composer.clear();
-      _editing.value = null;
     } finally {
       if (!_disposed) _busy.value = false;
     }
@@ -1111,9 +1210,18 @@ final class ComposerSession implements AttachUnderlay {
         // The search field's keyboard goes with its focus; the composer takes
         // it back, still with no keyboard of its own while the panel is up.
         if (isPanelVisible) composer.requestFocus();
+      case ActionInvoked(actionId: MediaPanelPages.createStickerId):
+        unawaited(_createSticker());
       // A try on a dimmed page is the page availability's to report.
       case ActionInvoked() || PageChanged() || PageDenied() || SearchOpened():
         break;
+    }
+  }
+
+  // Makes a sticker from a photo and sends it, as a pick of it does.
+  Future<void> _createSticker() async {
+    if (await _surfaces.createSticker() case final key?) {
+      pickContent(key, kind: SemanticKind.sticker);
     }
   }
 
@@ -1209,6 +1317,7 @@ final class ComposerSession implements AttachUnderlay {
   // Pasted media is shown before it is sent. Cancelling pastes the text that
   // came with the media, if any.
   Future<bool> _onPastedMedia(List<PastedMedia> media) async {
+    if (await _media?.takePasted(media) case final taken?) return taken;
     final send = await _surfaces.confirmPastedMedia(media);
     if (send) unawaited(_onOutcome(_actions.sendPasted(media)));
     return send;

@@ -14,6 +14,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dar
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_view.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
@@ -511,9 +512,9 @@ void main() {
       await pumpEventQueue();
       final asked = <MediaItemId>[];
 
-      final outcome = await bound.binding.retry(
-        message.clientMessageId,
-        askForSource: (item) async {
+      final outcome = await bound.retryAt(
+        history,
+        askForSource: (item, _) async {
           asked.add(item);
           return SourceBytes.memory(Uint8List(3));
         },
@@ -686,6 +687,52 @@ void main() {
         const OutgoingStatus.sent(),
       );
       expect(mediaAt(history), hasLength(2));
+    });
+
+    test('what goes behind a spoiler is behind it in the row, sent and '
+        'stored; a file is not', () async {
+      final bound = await openChat();
+      final hidden = AttachItems.photo('p1').copyWith(spoiler: true);
+      final [album, file] = bound.sendPlanned(
+        [
+          PlannedSend.group([
+            hidden,
+            AttachItems.photo('p2'),
+          ], form: SendForm.media),
+          PlannedSend.single(hidden, form: SendForm.file),
+        ],
+        bodies: ['two', 'one'],
+        prepared: {
+          const AttachItemId('p1'): prepared('/p1.jpg'),
+          const AttachItemId('p2'): prepared('/p2.jpg'),
+        },
+      );
+      List<bool> spoilersAt(int id) => [
+        for (final item in mediaAt(id)) item.spoiler,
+      ];
+      expect(spoilersAt(album!.position), [true, false]);
+      expect(spoilersAt(file!.position), [false]);
+
+      await pumpEventQueue();
+      transfers.setState(
+        transfers.jobs.first.id,
+        const PublishJobState.publishing(),
+      );
+      await pumpEventQueue();
+      expect(
+        statusOf(bound, album.clientMessageId),
+        const OutgoingStatus.sent(),
+      );
+      expect(spoilersAt(history), [true, false]);
+      expect(
+        server
+            .history(chat)
+            .last
+            .media
+            .values
+            .map((item) => const OutgoingMediaItemCodec().decode(item).spoiler),
+        [true, false],
+      );
     });
 
     test('after a restart the row carries its items again', () async {

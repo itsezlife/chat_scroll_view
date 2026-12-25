@@ -1388,24 +1388,6 @@ abstract class AppLocalizations {
   /// **'Разгруппировать все'**
   String get attachUngroupAll;
 
-  /// No description provided for @attachDropAsFiles.
-  ///
-  /// In ru, this message translates to:
-  /// **'Перетащите сюда, чтобы отправить без сжатия'**
-  String get attachDropAsFiles;
-
-  /// No description provided for @attachDropAsMedia.
-  ///
-  /// In ru, this message translates to:
-  /// **'Перетащите сюда для быстрой отправки'**
-  String get attachDropAsMedia;
-
-  /// No description provided for @attachDropAdd.
-  ///
-  /// In ru, this message translates to:
-  /// **'Добавить файлы'**
-  String get attachDropAdd;
-
   /// No description provided for @attachPhotosSelected.
   ///
   /// In ru, this message translates to:
@@ -2849,7 +2831,7 @@ abstract class AppLocalizations {
   /// A denied action as the object of the sentences below.
   ///
   /// In ru, this message translates to:
-  /// **'{action, select, sendText{отправку сообщений} sendPhoto{отправку фото} sendVideo{отправку видео} sendAnimation{отправку GIF} sendFile{отправку файлов} sendAudio{отправку музыки} sendVoice{отправку голосовых сообщений} sendRoundVideo{отправку видеосообщений} sendSticker{отправку стикеров} sendLinkPreview{отправку превью ссылок} sendPoll{отправку опросов} sendInline{отправку инлайн-результатов} sendNow{отправку сейчас} copy{копирование} forward{пересылку} save{сохранение} other{{action}}}'**
+  /// **'{action, select, sendText{отправку сообщений} sendPhoto{отправку фото} sendVideo{отправку видео} sendAnimation{отправку GIF} sendFile{отправку файлов} sendAudio{отправку музыки} sendVoice{отправку голосовых сообщений} sendRoundVideo{отправку видеосообщений} sendSticker{отправку стикеров} sendLinkPreview{отправку превью ссылок} sendPoll{отправку опросов} sendInline{отправку инлайн-результатов} sendNow{отправку сейчас} copy{копирование} forward{пересылку} save{сохранение} editText{изменение сообщений} editMedia{замену медиа в сообщениях} other{{action}}}'**
   String denialSubject(String action);
 
   /// No description provided for @denialEveryone.
@@ -4099,6 +4081,1296 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'{state, select, clearing{Очищаем…} cleared{Очищено} failed{Не удалось очистить. Попробуйте ещё раз.} other{Все чаты снова прочитаются с сервера}}'**
   String settingsCacheState(String state);
+
+  /// No description provided for @editorDone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Готово'**
+  String get editorDone;
+
+  /// No description provided for @editorCancel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отмена'**
+  String get editorCancel;
+
+  /// No description provided for @editorReset.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сбросить'**
+  String get editorReset;
+
+  /// No description provided for @editorAuto.
+  ///
+  /// In ru, this message translates to:
+  /// **'Авто'**
+  String get editorAuto;
+
+  /// No description provided for @editorUndo.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отменить'**
+  String get editorUndo;
+
+  /// No description provided for @editorRedo.
+  ///
+  /// In ru, this message translates to:
+  /// **'Повторить'**
+  String get editorRedo;
+
+  /// No description provided for @editorDiscardTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отменить изменения'**
+  String get editorDiscardTitle;
+
+  /// No description provided for @editorDiscardText.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вы точно хотите отменить все изменения?'**
+  String get editorDiscardText;
+
+  /// No description provided for @editorDiscard.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не сохранять'**
+  String get editorDiscard;
+
+  /// No description provided for @editorNotOpened.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось открыть'**
+  String get editorNotOpened;
+
+  /// No description provided for @editorNotEncodable.
+  ///
+  /// In ru, this message translates to:
+  /// **'На этом устройстве это видео нельзя изменить'**
+  String get editorNotEncodable;
+
+  /// No description provided for @editorNotRestored.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось открыть прошлые изменения'**
+  String get editorNotRestored;
+
+  /// No description provided for @editorNotFinished.
+  ///
+  /// In ru, this message translates to:
+  /// **'Изменения не сохранены'**
+  String get editorNotFinished;
+
+  /// No description provided for @editorVideoTooLarge.
+  ///
+  /// In ru, this message translates to:
+  /// **'Видео слишком большое для отправки'**
+  String get editorVideoTooLarge;
+
+  /// No description provided for @editorPaintFull.
+  ///
+  /// In ru, this message translates to:
+  /// **'Больше рисовать нельзя: нет места'**
+  String get editorPaintFull;
+
+  /// No description provided for @editorPhotoQuality.
+  ///
+  /// In ru, this message translates to:
+  /// **'Высокое качество'**
+  String get editorPhotoQuality;
+
+  /// No description provided for @editorPhotoHd.
+  ///
+  /// In ru, this message translates to:
+  /// **'HD'**
+  String get editorPhotoHd;
+
+  /// No description provided for @editorPhotoSd.
+  ///
+  /// In ru, this message translates to:
+  /// **'SD'**
+  String get editorPhotoSd;
+
+  /// No description provided for @editorFrame.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обрезка'**
+  String get editorFrame;
+
+  /// No description provided for @editorWheel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выравнивание'**
+  String get editorWheel;
+
+  /// No description provided for @editorTurn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Повернуть'**
+  String get editorTurn;
+
+  /// No description provided for @editorMirror.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отразить'**
+  String get editorMirror;
+
+  /// No description provided for @editorRatios.
+  ///
+  /// In ru, this message translates to:
+  /// **'Соотношение сторон'**
+  String get editorRatios;
+
+  /// No description provided for @editorRatioFree.
+  ///
+  /// In ru, this message translates to:
+  /// **'Свободно'**
+  String get editorRatioFree;
+
+  /// No description provided for @editorRatioOriginal.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оригинал'**
+  String get editorRatioOriginal;
+
+  /// No description provided for @editorRatioSquare.
+  ///
+  /// In ru, this message translates to:
+  /// **'Квадрат'**
+  String get editorRatioSquare;
+
+  /// No description provided for @editorCorners.
+  ///
+  /// In ru, this message translates to:
+  /// **'Углы'**
+  String get editorCorners;
+
+  /// No description provided for @editorCornersHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выберите, насколько скруглить углы.'**
+  String get editorCornersHint;
+
+  /// No description provided for @editorCornersLarge.
+  ///
+  /// In ru, this message translates to:
+  /// **'Большие'**
+  String get editorCornersLarge;
+
+  /// No description provided for @editorCornersMedium.
+  ///
+  /// In ru, this message translates to:
+  /// **'Средние'**
+  String get editorCornersMedium;
+
+  /// No description provided for @editorCornersSmall.
+  ///
+  /// In ru, this message translates to:
+  /// **'Маленькие'**
+  String get editorCornersSmall;
+
+  /// No description provided for @editorCornersNone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Без скругления'**
+  String get editorCornersNone;
+
+  /// No description provided for @editorAdjust.
+  ///
+  /// In ru, this message translates to:
+  /// **'Коррекция'**
+  String get editorAdjust;
+
+  /// No description provided for @editorTints.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оттенки'**
+  String get editorTints;
+
+  /// No description provided for @editorBlur.
+  ///
+  /// In ru, this message translates to:
+  /// **'Размытие'**
+  String get editorBlur;
+
+  /// No description provided for @editorCurves.
+  ///
+  /// In ru, this message translates to:
+  /// **'Кривые'**
+  String get editorCurves;
+
+  /// No description provided for @editorSkin.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сглаживание кожи'**
+  String get editorSkin;
+
+  /// No description provided for @editorEnhance.
+  ///
+  /// In ru, this message translates to:
+  /// **'Улучшение'**
+  String get editorEnhance;
+
+  /// No description provided for @editorExposure.
+  ///
+  /// In ru, this message translates to:
+  /// **'Экспозиция'**
+  String get editorExposure;
+
+  /// No description provided for @editorContrast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Контраст'**
+  String get editorContrast;
+
+  /// No description provided for @editorSaturation.
+  ///
+  /// In ru, this message translates to:
+  /// **'Насыщенность'**
+  String get editorSaturation;
+
+  /// No description provided for @editorWarmth.
+  ///
+  /// In ru, this message translates to:
+  /// **'Теплота'**
+  String get editorWarmth;
+
+  /// No description provided for @editorFade.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выцветание'**
+  String get editorFade;
+
+  /// No description provided for @editorHighlights.
+  ///
+  /// In ru, this message translates to:
+  /// **'Света'**
+  String get editorHighlights;
+
+  /// No description provided for @editorShadows.
+  ///
+  /// In ru, this message translates to:
+  /// **'Тени'**
+  String get editorShadows;
+
+  /// No description provided for @editorVignette.
+  ///
+  /// In ru, this message translates to:
+  /// **'Виньетка'**
+  String get editorVignette;
+
+  /// No description provided for @editorGrain.
+  ///
+  /// In ru, this message translates to:
+  /// **'Зерно'**
+  String get editorGrain;
+
+  /// No description provided for @editorSharpen.
+  ///
+  /// In ru, this message translates to:
+  /// **'Резкость'**
+  String get editorSharpen;
+
+  /// No description provided for @editorBrightness.
+  ///
+  /// In ru, this message translates to:
+  /// **'Яркость'**
+  String get editorBrightness;
+
+  /// No description provided for @editorTintShadows.
+  ///
+  /// In ru, this message translates to:
+  /// **'Тени'**
+  String get editorTintShadows;
+
+  /// No description provided for @editorTintHighlights.
+  ///
+  /// In ru, this message translates to:
+  /// **'Света'**
+  String get editorTintHighlights;
+
+  /// No description provided for @editorIntensity.
+  ///
+  /// In ru, this message translates to:
+  /// **'Интенсивность'**
+  String get editorIntensity;
+
+  /// No description provided for @editorNone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет'**
+  String get editorNone;
+
+  /// No description provided for @editorBlurOff.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выкл.'**
+  String get editorBlurOff;
+
+  /// No description provided for @editorBlurRadial.
+  ///
+  /// In ru, this message translates to:
+  /// **'Круговое'**
+  String get editorBlurRadial;
+
+  /// No description provided for @editorBlurLinear.
+  ///
+  /// In ru, this message translates to:
+  /// **'Линейное'**
+  String get editorBlurLinear;
+
+  /// No description provided for @editorCurveAll.
+  ///
+  /// In ru, this message translates to:
+  /// **'Все'**
+  String get editorCurveAll;
+
+  /// No description provided for @editorCurveRed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Красный'**
+  String get editorCurveRed;
+
+  /// No description provided for @editorCurveGreen.
+  ///
+  /// In ru, this message translates to:
+  /// **'Зелёный'**
+  String get editorCurveGreen;
+
+  /// No description provided for @editorCurveBlue.
+  ///
+  /// In ru, this message translates to:
+  /// **'Синий'**
+  String get editorCurveBlue;
+
+  /// No description provided for @editorBrush.
+  ///
+  /// In ru, this message translates to:
+  /// **'Рисунок'**
+  String get editorBrush;
+
+  /// No description provided for @editorShapes.
+  ///
+  /// In ru, this message translates to:
+  /// **'Фигуры'**
+  String get editorShapes;
+
+  /// No description provided for @editorText.
+  ///
+  /// In ru, this message translates to:
+  /// **'Текст'**
+  String get editorText;
+
+  /// No description provided for @editorStickers.
+  ///
+  /// In ru, this message translates to:
+  /// **'Стикеры'**
+  String get editorStickers;
+
+  /// No description provided for @editorAllColours.
+  ///
+  /// In ru, this message translates to:
+  /// **'Все цвета'**
+  String get editorAllColours;
+
+  /// No description provided for @editorTrim.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обрезка по времени'**
+  String get editorTrim;
+
+  /// No description provided for @editorMute.
+  ///
+  /// In ru, this message translates to:
+  /// **'Без звука'**
+  String get editorMute;
+
+  /// No description provided for @editorQuality.
+  ///
+  /// In ru, this message translates to:
+  /// **'Качество'**
+  String get editorQuality;
+
+  /// No description provided for @editorCover.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обложка'**
+  String get editorCover;
+
+  /// No description provided for @editorMuted.
+  ///
+  /// In ru, this message translates to:
+  /// **'Видео отправится без звука'**
+  String get editorMuted;
+
+  /// No description provided for @editorUnmuted.
+  ///
+  /// In ru, this message translates to:
+  /// **'Видео отправится со звуком'**
+  String get editorUnmuted;
+
+  /// No description provided for @editorQualityFixed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Видео слишком маленькое для выбора качества'**
+  String get editorQualityFixed;
+
+  /// No description provided for @editorQualityLow.
+  ///
+  /// In ru, this message translates to:
+  /// **'Низкое'**
+  String get editorQualityLow;
+
+  /// No description provided for @editorQualityHigh.
+  ///
+  /// In ru, this message translates to:
+  /// **'Высокое'**
+  String get editorQualityHigh;
+
+  /// No description provided for @editorPlay.
+  ///
+  /// In ru, this message translates to:
+  /// **'Воспроизвести'**
+  String get editorPlay;
+
+  /// No description provided for @editorPause.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пауза'**
+  String get editorPause;
+
+  /// No description provided for @editorQualityWhole.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оригинал'**
+  String get editorQualityWhole;
+
+  /// No description provided for @editorSetCover.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрать обложку'**
+  String get editorSetCover;
+
+  /// No description provided for @editorCoverFromPhotos.
+  ///
+  /// In ru, this message translates to:
+  /// **'Из галереи'**
+  String get editorCoverFromPhotos;
+
+  /// No description provided for @editorTrimStart.
+  ///
+  /// In ru, this message translates to:
+  /// **'Начало'**
+  String get editorTrimStart;
+
+  /// No description provided for @editorTrimEnd.
+  ///
+  /// In ru, this message translates to:
+  /// **'Конец'**
+  String get editorTrimEnd;
+
+  /// No description provided for @editorPosition.
+  ///
+  /// In ru, this message translates to:
+  /// **'Позиция'**
+  String get editorPosition;
+
+  /// No description provided for @editorCutout.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вырезать'**
+  String get editorCutout;
+
+  /// No description provided for @editorCutoutHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нажмите на объект, чтобы вырезать его'**
+  String get editorCutoutHint;
+
+  /// No description provided for @editorUndoCut.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вернуть фон'**
+  String get editorUndoCut;
+
+  /// No description provided for @editorErase.
+  ///
+  /// In ru, this message translates to:
+  /// **'Стереть'**
+  String get editorErase;
+
+  /// No description provided for @editorRestore.
+  ///
+  /// In ru, this message translates to:
+  /// **'Восстановить'**
+  String get editorRestore;
+
+  /// No description provided for @editorOutline.
+  ///
+  /// In ru, this message translates to:
+  /// **'Контур'**
+  String get editorOutline;
+
+  /// No description provided for @editorBrushSize.
+  ///
+  /// In ru, this message translates to:
+  /// **'Размер'**
+  String get editorBrushSize;
+
+  /// No description provided for @editorNotCutOut.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось вырезать объект'**
+  String get editorNotCutOut;
+
+  /// No description provided for @editorMotionStill.
+  ///
+  /// In ru, this message translates to:
+  /// **'Анимация здесь не проигрывается'**
+  String get editorMotionStill;
+
+  /// No description provided for @editorMotionReordered.
+  ///
+  /// In ru, this message translates to:
+  /// **'Порядок некоторых элементов изменился'**
+  String get editorMotionReordered;
+
+  /// No description provided for @editorColourGrid.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сетка'**
+  String get editorColourGrid;
+
+  /// No description provided for @editorColourSpectrum.
+  ///
+  /// In ru, this message translates to:
+  /// **'Спектр'**
+  String get editorColourSpectrum;
+
+  /// No description provided for @editorColourSliders.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ползунки'**
+  String get editorColourSliders;
+
+  /// No description provided for @editorColourRed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Красный'**
+  String get editorColourRed;
+
+  /// No description provided for @editorColourGreen.
+  ///
+  /// In ru, this message translates to:
+  /// **'Зелёный'**
+  String get editorColourGreen;
+
+  /// No description provided for @editorColourBlue.
+  ///
+  /// In ru, this message translates to:
+  /// **'Синий'**
+  String get editorColourBlue;
+
+  /// No description provided for @editorColourOpacity.
+  ///
+  /// In ru, this message translates to:
+  /// **'Непрозрачность'**
+  String get editorColourOpacity;
+
+  /// No description provided for @editorColourHex.
+  ///
+  /// In ru, this message translates to:
+  /// **'Цвет в HEX #'**
+  String get editorColourHex;
+
+  /// No description provided for @editorColourEyedropper.
+  ///
+  /// In ru, this message translates to:
+  /// **'Взять цвет с изображения'**
+  String get editorColourEyedropper;
+
+  /// No description provided for @editorColourDone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Готово'**
+  String get editorColourDone;
+
+  /// No description provided for @editorColourCancel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отмена'**
+  String get editorColourCancel;
+
+  /// No description provided for @editorColourClose.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закрыть'**
+  String get editorColourClose;
+
+  /// No description provided for @editorColourColor.
+  ///
+  /// In ru, this message translates to:
+  /// **'Цвет'**
+  String get editorColourColor;
+
+  /// No description provided for @editorDrawPen.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ручка'**
+  String get editorDrawPen;
+
+  /// No description provided for @editorDrawMarker.
+  ///
+  /// In ru, this message translates to:
+  /// **'Маркер'**
+  String get editorDrawMarker;
+
+  /// No description provided for @editorDrawNeon.
+  ///
+  /// In ru, this message translates to:
+  /// **'Неон'**
+  String get editorDrawNeon;
+
+  /// No description provided for @editorDrawArrowBrush.
+  ///
+  /// In ru, this message translates to:
+  /// **'Кисть-стрелка'**
+  String get editorDrawArrowBrush;
+
+  /// No description provided for @editorDrawEraser.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ластик'**
+  String get editorDrawEraser;
+
+  /// No description provided for @editorDrawBlur.
+  ///
+  /// In ru, this message translates to:
+  /// **'Размытие'**
+  String get editorDrawBlur;
+
+  /// No description provided for @editorDrawSize.
+  ///
+  /// In ru, this message translates to:
+  /// **'Размер'**
+  String get editorDrawSize;
+
+  /// No description provided for @editorDrawColour.
+  ///
+  /// In ru, this message translates to:
+  /// **'Цвет'**
+  String get editorDrawColour;
+
+  /// No description provided for @editorDrawClear.
+  ///
+  /// In ru, this message translates to:
+  /// **'Очистить рисунок'**
+  String get editorDrawClear;
+
+  /// No description provided for @editorDrawClearText.
+  ///
+  /// In ru, this message translates to:
+  /// **'Очистить'**
+  String get editorDrawClearText;
+
+  /// No description provided for @editorDrawAddShape.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавить фигуру'**
+  String get editorDrawAddShape;
+
+  /// No description provided for @editorDrawRectangle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Прямоугольник'**
+  String get editorDrawRectangle;
+
+  /// No description provided for @editorDrawEllipse.
+  ///
+  /// In ru, this message translates to:
+  /// **'Круг'**
+  String get editorDrawEllipse;
+
+  /// No description provided for @editorDrawStar.
+  ///
+  /// In ru, this message translates to:
+  /// **'Звезда'**
+  String get editorDrawStar;
+
+  /// No description provided for @editorDrawBubble.
+  ///
+  /// In ru, this message translates to:
+  /// **'Облачко'**
+  String get editorDrawBubble;
+
+  /// No description provided for @editorDrawArrow.
+  ///
+  /// In ru, this message translates to:
+  /// **'Стрелка'**
+  String get editorDrawArrow;
+
+  /// No description provided for @editorDrawFilled.
+  ///
+  /// In ru, this message translates to:
+  /// **'С заливкой'**
+  String get editorDrawFilled;
+
+  /// No description provided for @editorDrawAddText.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавить текст'**
+  String get editorDrawAddText;
+
+  /// No description provided for @editorDrawTextHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ваш текст'**
+  String get editorDrawTextHint;
+
+  /// No description provided for @editorDrawEmoji.
+  ///
+  /// In ru, this message translates to:
+  /// **'Эмодзи'**
+  String get editorDrawEmoji;
+
+  /// No description provided for @editorDrawKeyboard.
+  ///
+  /// In ru, this message translates to:
+  /// **'Клавиатура'**
+  String get editorDrawKeyboard;
+
+  /// No description provided for @editorDrawStyle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Стиль'**
+  String get editorDrawStyle;
+
+  /// No description provided for @editorDrawStyleFilled.
+  ///
+  /// In ru, this message translates to:
+  /// **'С заливкой'**
+  String get editorDrawStyleFilled;
+
+  /// No description provided for @editorDrawStyleSemi.
+  ///
+  /// In ru, this message translates to:
+  /// **'Полупрозрачный'**
+  String get editorDrawStyleSemi;
+
+  /// No description provided for @editorDrawStyleFramed.
+  ///
+  /// In ru, this message translates to:
+  /// **'С обводкой'**
+  String get editorDrawStyleFramed;
+
+  /// No description provided for @editorDrawStylePlain.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обычный'**
+  String get editorDrawStylePlain;
+
+  /// No description provided for @editorDrawTypeface.
+  ///
+  /// In ru, this message translates to:
+  /// **'Шрифт'**
+  String get editorDrawTypeface;
+
+  /// No description provided for @editorDrawAlign.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выравнивание'**
+  String get editorDrawAlign;
+
+  /// No description provided for @editorDrawAlignStart.
+  ///
+  /// In ru, this message translates to:
+  /// **'По началу'**
+  String get editorDrawAlignStart;
+
+  /// No description provided for @editorDrawAlignCenter.
+  ///
+  /// In ru, this message translates to:
+  /// **'По центру'**
+  String get editorDrawAlignCenter;
+
+  /// No description provided for @editorDrawAlignEnd.
+  ///
+  /// In ru, this message translates to:
+  /// **'По концу'**
+  String get editorDrawAlignEnd;
+
+  /// No description provided for @editorDrawSticker.
+  ///
+  /// In ru, this message translates to:
+  /// **'Стикер'**
+  String get editorDrawSticker;
+
+  /// No description provided for @editorDrawPhoto.
+  ///
+  /// In ru, this message translates to:
+  /// **'Фото'**
+  String get editorDrawPhoto;
+
+  /// No description provided for @editorDrawMenu.
+  ///
+  /// In ru, this message translates to:
+  /// **'Действия'**
+  String get editorDrawMenu;
+
+  /// No description provided for @editorDrawBack.
+  ///
+  /// In ru, this message translates to:
+  /// **'Назад'**
+  String get editorDrawBack;
+
+  /// No description provided for @editorDrawDelete.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить'**
+  String get editorDrawDelete;
+
+  /// No description provided for @editorDrawEdit.
+  ///
+  /// In ru, this message translates to:
+  /// **'Изменить'**
+  String get editorDrawEdit;
+
+  /// No description provided for @editorDrawFlip.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отразить'**
+  String get editorDrawFlip;
+
+  /// No description provided for @editorDrawBringForward.
+  ///
+  /// In ru, this message translates to:
+  /// **'На передний план'**
+  String get editorDrawBringForward;
+
+  /// No description provided for @editorDrawDuplicate.
+  ///
+  /// In ru, this message translates to:
+  /// **'Дублировать'**
+  String get editorDrawDuplicate;
+
+  /// A typeface of the media editor by its id.
+  ///
+  /// In ru, this message translates to:
+  /// **'{typeface, select, regular{Обычный} italic{Курсив} serif{С засечками} condensed{Узкий} mono{Моноширинный} hand{Рукописный} other{{typeface}}}'**
+  String editorTypeface(String typeface);
+
+  /// No description provided for @editorOpenFailedPhoto.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось открыть фото'**
+  String get editorOpenFailedPhoto;
+
+  /// No description provided for @editorPickAnother.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрать другое'**
+  String get editorPickAnother;
+
+  /// No description provided for @editorUnavailableTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Редактор недоступен'**
+  String get editorUnavailableTitle;
+
+  /// No description provided for @editorUnavailableMessage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Здесь приложению негде хранить изменённые фото.'**
+  String get editorUnavailableMessage;
+
+  /// No description provided for @editorNotKept.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось сохранить изменения'**
+  String get editorNotKept;
+
+  /// No description provided for @editorCreateSticker.
+  ///
+  /// In ru, this message translates to:
+  /// **'Создать стикер'**
+  String get editorCreateSticker;
+
+  /// No description provided for @attachLibraryEdited.
+  ///
+  /// In ru, this message translates to:
+  /// **'изменено'**
+  String get attachLibraryEdited;
+
+  /// No description provided for @attachReplacePhoto.
+  ///
+  /// In ru, this message translates to:
+  /// **'Заменить на фото'**
+  String get attachReplacePhoto;
+
+  /// No description provided for @attachReplaceVideo.
+  ///
+  /// In ru, this message translates to:
+  /// **'Заменить на видео'**
+  String get attachReplaceVideo;
+
+  /// No description provided for @attachReplaceFile.
+  ///
+  /// In ru, this message translates to:
+  /// **'Заменить на файл'**
+  String get attachReplaceFile;
+
+  /// No description provided for @attachReplaceGif.
+  ///
+  /// In ru, this message translates to:
+  /// **'Заменить на GIF'**
+  String get attachReplaceGif;
+
+  /// No description provided for @attachBoxSendAsDocument.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отправить как документ'**
+  String get attachBoxSendAsDocument;
+
+  /// No description provided for @attachBoxRenameFile.
+  ///
+  /// In ru, this message translates to:
+  /// **'Переименовать'**
+  String get attachBoxRenameFile;
+
+  /// No description provided for @attachBoxRenameTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Переименовать файл'**
+  String get attachBoxRenameTitle;
+
+  /// No description provided for @attachBoxEditCaption.
+  ///
+  /// In ru, this message translates to:
+  /// **'Изменить подпись'**
+  String get attachBoxEditCaption;
+
+  /// No description provided for @attachBoxSave.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранить'**
+  String get attachBoxSave;
+
+  /// No description provided for @attachBoxEditHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нажмите на фото, чтобы изменить его.'**
+  String get attachBoxEditHint;
+
+  /// No description provided for @attachBoxOneFile.
+  ///
+  /// In ru, this message translates to:
+  /// **'В сообщение можно вставить только один файл.'**
+  String get attachBoxOneFile;
+
+  /// No description provided for @attachDropImagesHere.
+  ///
+  /// In ru, this message translates to:
+  /// **'Перетащите сюда изображения'**
+  String get attachDropImagesHere;
+
+  /// No description provided for @attachDropPhotosHere.
+  ///
+  /// In ru, this message translates to:
+  /// **'Перетащите сюда фото'**
+  String get attachDropPhotosHere;
+
+  /// No description provided for @attachDropMediaHere.
+  ///
+  /// In ru, this message translates to:
+  /// **'Перетащите сюда фото и видео'**
+  String get attachDropMediaHere;
+
+  /// No description provided for @attachDropFilesHere.
+  ///
+  /// In ru, this message translates to:
+  /// **'Перетащите сюда файлы'**
+  String get attachDropFilesHere;
+
+  /// No description provided for @attachDropFolderHere.
+  ///
+  /// In ru, this message translates to:
+  /// **'Перетащите сюда папку'**
+  String get attachDropFolderHere;
+
+  /// No description provided for @attachDropToSendUncompressed.
+  ///
+  /// In ru, this message translates to:
+  /// **'чтобы отправить их без сжатия'**
+  String get attachDropToSendUncompressed;
+
+  /// No description provided for @attachDropToSendQuick.
+  ///
+  /// In ru, this message translates to:
+  /// **'для быстрой отправки'**
+  String get attachDropToSendQuick;
+
+  /// No description provided for @attachDropToSendAsMedia.
+  ///
+  /// In ru, this message translates to:
+  /// **'чтобы отправить их как медиа'**
+  String get attachDropToSendAsMedia;
+
+  /// No description provided for @attachDropToSendAsFiles.
+  ///
+  /// In ru, this message translates to:
+  /// **'чтобы отправить их как документы'**
+  String get attachDropToSendAsFiles;
+
+  /// No description provided for @attachDropToSendFolderFiles.
+  ///
+  /// In ru, this message translates to:
+  /// **'чтобы отправить все её файлы'**
+  String get attachDropToSendFolderFiles;
+
+  /// No description provided for @attachDropFilesHereToSend.
+  ///
+  /// In ru, this message translates to:
+  /// **'Перетащите файлы сюда для отправки'**
+  String get attachDropFilesHereToSend;
+
+  /// No description provided for @attachDropQuickly.
+  ///
+  /// In ru, this message translates to:
+  /// **'быстрым способом'**
+  String get attachDropQuickly;
+
+  /// No description provided for @attachDropUncompressed.
+  ///
+  /// In ru, this message translates to:
+  /// **'без сжатия'**
+  String get attachDropUncompressed;
+
+  /// No description provided for @attachDropAddItems.
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, =1{Добавить файл} other{Добавить файлы}}'**
+  String attachDropAddItems(int count);
+
+  /// No description provided for @attachEditNotOpened.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось открыть файл'**
+  String get attachEditNotOpened;
+
+  /// No description provided for @attachEditNotFinished.
+  ///
+  /// In ru, this message translates to:
+  /// **'Изменения не сохранены'**
+  String get attachEditNotFinished;
+
+  /// No description provided for @attachEditsLost.
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, =1{Правки фото не сохранились} other{Правки некоторых фото не сохранились}}'**
+  String attachEditsLost(int count);
+
+  /// No description provided for @dropRefusedNotAFile.
+  ///
+  /// In ru, this message translates to:
+  /// **'Это нельзя отправить файлами'**
+  String get dropRefusedNotAFile;
+
+  /// No description provided for @dropRefusedTooLarge.
+  ///
+  /// In ru, this message translates to:
+  /// **'Файл слишком большой для отправки'**
+  String get dropRefusedTooLarge;
+
+  /// No description provided for @dropRefusedUnreadable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось прочитать файл'**
+  String get dropRefusedUnreadable;
+
+  /// No description provided for @dropRefusedEmptyFolder.
+  ///
+  /// In ru, this message translates to:
+  /// **'В папке нет файлов'**
+  String get dropRefusedEmptyFolder;
+
+  /// No description provided for @dropRefusedNotHere.
+  ///
+  /// In ru, this message translates to:
+  /// **'В этот чат нельзя отправлять файлы'**
+  String get dropRefusedNotHere;
+
+  /// No description provided for @dropRefusedNotIntoMessage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Это нельзя вставить в сообщение'**
+  String get dropRefusedNotIntoMessage;
+
+  /// No description provided for @dropRefusedIsSending.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сообщение уже отправляется'**
+  String get dropRefusedIsSending;
+
+  /// No description provided for @messageEditAddMedia.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавить медиа'**
+  String get messageEditAddMedia;
+
+  /// No description provided for @messageEditAddMediaHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нажмите, чтобы добавить медиа'**
+  String get messageEditAddMediaHint;
+
+  /// Opens the media of an edited message in the editor, by its kind.
+  ///
+  /// In ru, this message translates to:
+  /// **'{kind, select, photo{Изменить фото} video{Изменить видео} animation{Изменить GIF} audio{Изменить аудио} other{Изменить файл}}'**
+  String messageEditMedia(String kind);
+
+  /// No description provided for @messageEditMediaHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'{kind, select, photo{Нажмите, чтобы изменить фото} video{Нажмите, чтобы изменить видео} animation{Нажмите, чтобы изменить GIF} audio{Нажмите, чтобы изменить аудио} other{Нажмите, чтобы изменить файл}}'**
+  String messageEditMediaHint(String kind);
+
+  /// No description provided for @messageEditReplace.
+  ///
+  /// In ru, this message translates to:
+  /// **'{kind, select, photo{Заменить фото} video{Заменить видео} animation{Заменить GIF} audio{Заменить аудио} other{Заменить файл}}'**
+  String messageEditReplace(String kind);
+
+  /// No description provided for @messageEditSendAsNew.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отправить как новое'**
+  String get messageEditSendAsNew;
+
+  /// No description provided for @messageEditGone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сообщение удалено'**
+  String get messageEditGone;
+
+  /// No description provided for @messageEditNotReplaced.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось изменить сообщение'**
+  String get messageEditNotReplaced;
+
+  /// No description provided for @messageEditOnlyOneFile.
+  ///
+  /// In ru, this message translates to:
+  /// **'В сообщение можно вставить только один файл'**
+  String get messageEditOnlyOneFile;
+
+  /// No description provided for @messageEditNotSent.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось отправить сообщение'**
+  String get messageEditNotSent;
+
+  /// No description provided for @editLostTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Правки потеряны'**
+  String get editLostTitle;
+
+  /// No description provided for @editLostMessage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отредактированного фото больше нет, и восстановить правки не удалось. Можно выбрать фото снова, но оно отправится без правок.'**
+  String get editLostMessage;
+
+  /// No description provided for @notAPhotoTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Это не фото'**
+  String get notAPhotoTitle;
+
+  /// No description provided for @notAPhotoMessage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Правки потеряны, а выбранный файл не открылся как фото. Выберите другое, оно отправится без правок.'**
+  String get notAPhotoMessage;
+
+  /// No description provided for @sourceLostPickPhoto.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрать фото'**
+  String get sourceLostPickPhoto;
+
+  /// No description provided for @bulletinEditLost.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не отправлено: исходного видео или правок больше нет. Без правок оно не отправляется.'**
+  String get bulletinEditLost;
+
+  /// Why a message or its media cannot be edited.
+  ///
+  /// In ru, this message translates to:
+  /// **'{obstacle, select, notSent{Сообщение ещё не отправлено.} forwarded{Пересланное сообщение нельзя изменить.} notOwn{Изменять можно только свои сообщения.} windowPassed{Время на изменение сообщения истекло.} albumKind{Этот файл нельзя добавить в альбом.} protectedContent{Содержимое этого чата защищено от копирования.} notDownloaded{Сначала скачайте файл.} other{Это нельзя изменить.}}'**
+  String denialNotEditable(String obstacle);
+
+  /// No description provided for @settingsProfileSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Профиль'**
+  String get settingsProfileSection;
+
+  /// No description provided for @settingsAvatar.
+  ///
+  /// In ru, this message translates to:
+  /// **'Фото профиля'**
+  String get settingsAvatar;
+
+  /// No description provided for @settingsPickPhoto.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрать фото'**
+  String get settingsPickPhoto;
+
+  /// No description provided for @settingsCropOnly.
+  ///
+  /// In ru, this message translates to:
+  /// **'Только обрезать'**
+  String get settingsCropOnly;
+
+  /// No description provided for @settingsRemovePhoto.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить фото'**
+  String get settingsRemovePhoto;
+
+  /// No description provided for @settingsAppearanceSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оформление'**
+  String get settingsAppearanceSection;
+
+  /// No description provided for @settingsWallpaper.
+  ///
+  /// In ru, this message translates to:
+  /// **'Фон чатов'**
+  String get settingsWallpaper;
+
+  /// No description provided for @settingsWallpaperDefault.
+  ///
+  /// In ru, this message translates to:
+  /// **'Стандартный'**
+  String get settingsWallpaperDefault;
+
+  /// No description provided for @settingsWallpaperOwn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Своё фото'**
+  String get settingsWallpaperOwn;
+
+  /// No description provided for @settingsWallpaperReset.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вернуть стандартный'**
+  String get settingsWallpaperReset;
 }
 
 class _AppLocalizationsDelegate

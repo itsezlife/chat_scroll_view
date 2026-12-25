@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- A row that leaves the list under a held finger ends its preview after the frame: it used to throw in debug builds.
+
+- `ChatListView` lights the row files are dragged over (`ChatListController.dropTarget`, colour `ChatListTokens.dropTarget`); `ChatListRowCell` and `ChatListCell` take `dropTarget`.
+
+- `ChatViewerChrome.actionsFor` offers Edit with `onEdit` (and `editLabel`): the host gets the item and the open viewer, edits over it and closes it once the item was replaced.
+
 - `MessageMenuPolicy` (`android`, `iOS`, `desktop`, `web(touch:)`), the one table of the message menu: `outcomeOf` says what a gesture does at a point (the menu, a selection, nothing), and `answer` gives the ordered entries (`MessageMenuEntry`) and whether the reaction row shows, for a message's state (`MessageMenuSubject`), the press, the live selections, the chat's write access and its protection. Pure Dart: the host picks the platform and draws the entries. Depends on `chat_capabilities` for the rights it reads.
 - `ChatListFilterTabs` measures a tab's title at the text scale it is drawn at, `maxTextScale` at most; at a large text size the tabs overflowed.
 - The rules of an open chat with no widget, each over a seam with a fake in `testing.dart`: `UnreadBoundaryController`, `ChatReadingPositionKeeper` (`ChatReadingPositionStore`), `ChatReadTracker` (`ChatReadSink`), `PageDownController` with `PageDownState` and `PageDownReadPolicy` (`PageDownViewport`, `PageDownFrames`), `ChatBackLadder` with `ChatBackPolicy` (`ChatBackSurfaces`), `ChatHeaderController` with `HeaderTapGuard`, and `EmojiInteractionBatcher` (`EmojiInteractionSink`).

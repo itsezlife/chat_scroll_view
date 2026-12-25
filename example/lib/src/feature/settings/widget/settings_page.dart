@@ -28,6 +28,7 @@ import 'package:chat_scroll_view_example/src/feature/notifications/widget/notifi
 import 'package:chat_scroll_view_example/src/feature/settings/controller/cache_clear_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/model/settings_groups.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/notes_dialog.dart';
+import 'package:chat_scroll_view_example/src/feature/settings/widget/pictures_settings_section.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page_frame.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_rows.dart';
 import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/app_wallpaper_scope.dart';
@@ -136,6 +137,11 @@ class SettingsPage extends StatelessWidget {
     title: context.l10n.pageSettings,
     backKey: backKey,
     children: (context) => [
+      if (groups.pictures case final pictures?)
+        PicturesSettingsSections(
+          pictures: pictures.pictures,
+          name: pictures.name,
+        ),
       _messagesSection(context, groups.messages),
       if (groups.chatList case final chatList?) ...[
         ?_chatListSection(context, chatList),
@@ -305,11 +311,19 @@ class SettingsPage extends StatelessWidget {
             title: policy.offByDefault
                 ? context.l10n.settingsQuickActionOnSwipe
                 : context.l10n.settingsSwipeLeft,
-            trailing: Text(
-              _labelOf(context, action),
-              style: ChromeTypography.of(
-                context,
-              ).copyWith(fontSize: 15, color: palette.accent),
+            // Its words wrap rather than squeeze the title out, at a large
+            // text size.
+            trailing: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width * 0.45,
+              ),
+              child: Text(
+                _labelOf(context, action),
+                textAlign: TextAlign.end,
+                style: ChromeTypography.of(
+                  context,
+                ).copyWith(fontSize: 15, color: palette.accent),
+              ),
             ),
             onTap: () => unawaited(ChromeMenuAnchor.of(context).open()),
           ),

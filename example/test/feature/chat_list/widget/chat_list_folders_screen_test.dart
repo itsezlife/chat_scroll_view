@@ -37,6 +37,11 @@ void main() {
 
   late Dependencies dependencies;
 
+  Finder row(String id) => find.byKey(ValueKey<Object>(CachedChatId(id)));
+
+  Finder tab(ChatListScope scope) =>
+      find.byKey(ChatListFilterTabs.tabKey(scope));
+
   Future<void> pumpList(WidgetTester tester) async {
     final keyboard = SoftKeyboardPort$Fake();
     addTearDown(keyboard.dispose);
@@ -49,8 +54,14 @@ void main() {
         App(start: StartDestination.chatList, softKeyboard: keyboard),
       ),
     );
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 600)),
+    // The chats and the folders come with the account's first answer, whenever
+    // that is.
+    await _until(
+      tester,
+      () =>
+          tab(_unread).hitTestable().evaluate().isNotEmpty &&
+          row('design-review').hitTestable().evaluate().isNotEmpty,
+      what: 'the tabs and the chats',
     );
     await _settle(tester);
   }
@@ -65,11 +76,6 @@ void main() {
       await tester.pump();
     }
   }
-
-  Finder row(String id) => find.byKey(ValueKey<Object>(CachedChatId(id)));
-
-  Finder tab(ChatListScope scope) =>
-      find.byKey(ChatListFilterTabs.tabKey(scope));
 
   ChatListStrings stringsOf(WidgetTester tester) =>
       ChromeStringsScope.chatListOf(
@@ -115,14 +121,22 @@ void main() {
       'chats", then leaves', (tester) async {
     await pumpList(tester);
     await tester.tap(tab(_personal));
-    await _settle(tester);
-    expect(pagesOf(tester).current, _personal);
+    await _until(
+      tester,
+      () =>
+          pagesOf(tester).current == _personal &&
+          row('design-review').evaluate().isEmpty,
+      what: "the folder's page",
+    );
     // Direct chats only.
     expect(row('ada'), findsOneWidget);
     expect(row('design-review'), findsNothing);
     await tester.binding.handlePopRoute();
-    await _settle(tester);
-    expect(pagesOf(tester).current, ChatListScope.main);
+    await _until(
+      tester,
+      () => pagesOf(tester).current == ChatListScope.main,
+      what: 'all the chats again',
+    );
     expect(find.byType(ChatListScreen), findsOneWidget);
   });
 
@@ -283,6 +297,21 @@ void main() {
     await letServerAnswer(tester);
     expect(log.isContact(const ChatId('ada')), isTrue);
   });
+}
+
+// Frames, and real time between them for the server, until [isThere].
+Future<void> _until(
+  WidgetTester tester,
+  bool Function() isThere, {
+  required String what,
+}) async {
+  for (var i = 0; !isThere(); i++) {
+    if (i == 1000) fail('Never there: $what.');
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump(const Duration(milliseconds: 20));
+  }
 }
 
 // A few frames: the list's moves and the surfaces' opens run to their end.

@@ -53,6 +53,30 @@ sealed class ChromeIconPainter {
   /// painter, and the icon repaints when it changes.
   const factory ChromeIconPainter.paint(ChromeIconPaint paint) =
       ChromeIconPainter$Paint;
+
+  /// Draws the icon within `Offset.zero & size` in [color], where there is no
+  /// widget to do it: in a painter of the caller's own. Elsewhere it is
+  /// `ChromeIcon`.
+  void draw(Canvas canvas, Size size, Color color);
+
+  // Runs [draw] turned and scaled about the centre of [size].
+  static void _within(
+    Canvas canvas,
+    Size size, {
+    required double turn,
+    required double scale,
+    required VoidCallback draw,
+  }) {
+    final centre = size.center(Offset.zero);
+    canvas
+      ..save()
+      ..translate(centre.dx, centre.dy)
+      ..rotate(turn)
+      ..scale(scale)
+      ..translate(-centre.dx, -centre.dy);
+    draw();
+    canvas.restore();
+  }
 }
 
 /// A [ChromeIconPainter] backed by an icon-font glyph.
@@ -69,6 +93,37 @@ final class ChromeIconPainter$Font extends ChromeIconPainter {
 
   /// The drawn glyph's size as a fraction of the icon box.
   final double scale;
+
+  @override
+  void draw(Canvas canvas, Size size, Color color) => ChromeIconPainter._within(
+    canvas,
+    size,
+    turn: turn,
+    scale: scale,
+    draw: () {
+      final glyph = TextPainter(
+        textDirection: TextDirection.ltr,
+        text: TextSpan(
+          text: String.fromCharCode(icon.codePoint),
+          style: TextStyle(
+            inherit: false,
+            color: color,
+            fontSize: size.shortestSide,
+            height: 1,
+            leadingDistribution: TextLeadingDistribution.even,
+            fontFamily: icon.fontFamily,
+            package: icon.fontPackage,
+          ),
+        ),
+      )..layout();
+      glyph
+        ..paint(
+          canvas,
+          size.center(Offset.zero) - glyph.size.center(Offset.zero),
+        )
+        ..dispose();
+    },
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -106,6 +161,15 @@ final class ChromeIconPainter$Stroke extends ChromeIconPainter {
   final double scale;
 
   @override
+  void draw(Canvas canvas, Size size, Color color) => ChromeIconPainter._within(
+    canvas,
+    size,
+    turn: turn,
+    scale: scale,
+    draw: () => glyph.paint(canvas, size, color, weight: weight),
+  );
+
+  @override
   bool operator ==(Object other) =>
       other is ChromeIconPainter$Stroke &&
       other.glyph == glyph &&
@@ -124,6 +188,10 @@ final class ChromeIconPainter$Paint extends ChromeIconPainter {
 
   /// Draws the icon.
   final ChromeIconPaint paint;
+
+  @override
+  void draw(Canvas canvas, Size size, Color color) =>
+      paint(canvas, size, color);
 
   @override
   bool operator ==(Object other) =>

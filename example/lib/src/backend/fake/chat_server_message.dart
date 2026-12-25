@@ -51,11 +51,13 @@ final class ChatServerMessage {
   final DateTime? editedAt;
 
   /// This message edited at [at]: its body [body] when given, its media
-  /// without [removedItems].
+  /// without [removedItems], each of [media] in the place of the item of its
+  /// id, or at the end.
   ChatServerMessage edited({
     required DateTime at,
     String? body,
     Set<String> removedItems = const {},
+    Map<String, Map<String, Object?>> media = const {},
   }) => ChatServerMessage(
     id: id,
     sender: sender,
@@ -64,8 +66,9 @@ final class ChatServerMessage {
     extras: extras,
     clientMessageId: clientMessageId,
     media: {
-      for (final MapEntry(:key, :value) in media.entries)
+      for (final MapEntry(:key, :value) in this.media.entries)
         if (!removedItems.contains(key)) key: value,
+      ...media,
     },
     editedAt: at,
   );

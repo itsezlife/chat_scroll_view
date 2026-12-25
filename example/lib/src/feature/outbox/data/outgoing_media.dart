@@ -7,6 +7,7 @@ import 'package:chat_scroll_view_example/src/feature/outbox/data/local_content_s
 import 'package:chat_scroll_view_example/src/feature/outbox/platform/local_file.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_player/mpx_player.dart';
+import 'package:mpx_ui/mpx_ui.dart' show EditedKeys;
 import 'package:uuid/uuid.dart';
 
 /// The media of the user's outgoing messages before the server has it.
@@ -23,6 +24,10 @@ import 'package:uuid/uuid.dart';
 /// The item's whole content is its source's too ([localContentOf]): its
 /// bytes never enter the transfer engine's cache, so a save or an open of
 /// the user's own item reads them here.
+///
+/// An edited video has no content before its publish job made it: until then
+/// it is its cover alone, and its content is the file it went out as
+/// ([sentFileOf]), never the original it was made from.
 final class OutgoingMedia implements LocalContentSource, OutgoingMediaRegistry {
   /// An empty registry; [know] tells the host's asset pipeline what each
   /// item is (its descriptor) as it becomes known here, and [warmPreview]
@@ -44,8 +49,14 @@ final class OutgoingMedia implements LocalContentSource, OutgoingMediaRegistry {
   final Future<void> Function(MediaDescriptor descriptor)? _warm;
   final Future<Uint8List> Function(Uint8List thumbnail) _encodePreview;
 
+  /// The file the item [key] went out as, once its job made it; null when it
+  /// has none (the job ended without, the file is gone).
+  Future<String?> Function(MediaKey key)? sentFileOf;
+
   final Map<MediaKey, OutgoingSource> _$sources = {};
   final Map<MediaKey, MediaDescriptor> _$descriptors = {};
+  // The videos with nothing but a chosen quality: they look as picked.
+  final Set<MediaKey> _$made = {};
   final Map<MediaKey, Uint8List> _$thumbnails = {};
   final Map<MediaKey, MediaPreview> _$warmed = {};
   final Map<MediaKey, Uint8List> _$kept = {};
@@ -73,14 +84,19 @@ final class OutgoingMedia implements LocalContentSource, OutgoingMediaRegistry {
   /// pipeline. Without it the pipeline has nothing to fetch by: no resolver
   /// describes an outgoing key, so the cell's attempt fails before the
   /// route is ever asked and the cell stays empty.
+  ///
+  /// [isMade] says that the item's publish job makes another file of it than
+  /// it was picked as, for one whose [source] does not tell ([madeBytesOf]).
   @override
   void know(
     MediaKey key,
     OutgoingSource source, {
     Uint8List? thumbnail,
     MediaDescriptor? descriptor,
+    bool isMade = false,
   }) {
     _$sources[key] = source;
+    if (isMade) _$made.add(key);
     if (thumbnail != null) {
       _$thumbnails[key] = thumbnail;
       unawaited(_keep(key, thumbnail));
@@ -96,12 +112,44 @@ final class OutgoingMedia implements LocalContentSource, OutgoingMediaRegistry {
     });
   }
 
+  /// About how many bytes the publish job makes of the edited video under
+  /// [key]; null for any other item, or when it is not known.
+  int? madeBytesOf(MediaKey key) =>
+      _$made.contains(key) || _$sources[key] is OutgoingSource$Edited
+      ? _$descriptors[key]?.byteSize
+      : null;
+
+  /// Forgets the item under [key]: no message shows it any more. Its
+  /// source and its pictures are not held here from now on.
+  void forget(MediaKey key) {
+    _$sources.remove(key);
+    _$made.remove(key);
+    _$descriptors.remove(key);
+    _$thumbnails.remove(key);
+    _$warmed.remove(key);
+    _$kept.remove(key);
+    _$keeping.remove(key);
+  }
+
+  /// Whether the item under [key] is known to this run.
+  bool knows(MediaKey key) => _$sources.containsKey(key);
+
+  /// The keys of every item known to this run.
+  Iterable<MediaKey> get keys => _$sources.keys;
+
+  /// The sources of every item known to this run.
+  Iterable<OutgoingSource> get sources => _$sources.values;
+
   /// A fetcher that serves the outgoing items' pictures from their
   /// sources and hands every other request to [otherwise]. An outgoing key
   /// whose source is not known (an item restored from a journal the
   /// payload of which named none) fails for good: nothing else holds it.
-  ContentFetcher route(ContentFetcher otherwise) =>
-      _$route = _OutgoingRoute(_$sources, _$thumbnails, otherwise);
+  ContentFetcher route(ContentFetcher otherwise) => _$route = _OutgoingRoute(
+    _$sources,
+    _$thumbnails,
+    (key) async => sentFileOf?.call(key),
+    otherwise,
+  );
 
   /// Reads the preview of the outgoing item [descriptor] describes (its
   /// source's thumbnail, the part its cell draws first) and holds it as
@@ -120,8 +168,18 @@ final class OutgoingMedia implements LocalContentSource, OutgoingMediaRegistry {
   Future<void> readPreview(MediaDescriptor descriptor) async {
     final key = descriptor.key;
     final route = _$route;
-    if (route == null || _$thumbnails.containsKey(key)) return;
-    if (_$sources[key] case OutgoingSource$File() || null) return;
+    if (route == null ||
+        _$thumbnails.containsKey(key) ||
+        _$warmed.containsKey(key)) {
+      return;
+    }
+    final source = _$sources[key];
+    if (source
+        case OutgoingSource$File() ||
+            OutgoingSource$Edited(cover: null) ||
+            null) {
+      return;
+    }
     try {
       final fetched = await route.fetch(
         FetchRequest(
@@ -131,28 +189,40 @@ final class OutgoingMedia implements LocalContentSource, OutgoingMediaRegistry {
           cancellation: CancellationToken(),
         ),
       );
-      final Uint8List? thumbnail;
-      if (fetched case FetchedBytes(:final bytes)) {
-        thumbnail = _$thumbnails.putIfAbsent(key, () => bytes);
-      } else {
-        thumbnail = null;
+      final Uint8List? preview;
+      try {
+        switch (fetched) {
+          case FetchedBytes(:final bytes):
+            final thumbnail = _$thumbnails.putIfAbsent(key, () => bytes);
+            unawaited(_keep(key, thumbnail));
+            preview = thumbnail;
+          // An edited item has no smaller picture than its file: only its
+          // small preview is held, never the file's bytes.
+          case FetchedFile(:final path) when source.editedFile != null:
+            await _keep(key, await $readLocalFile(path));
+            preview = _$kept[key];
+          case FetchedFile() || FetchedRanged():
+            preview = null;
+        }
+      } finally {
+        fetched.release();
       }
-      fetched.release();
-      if (thumbnail case final bytes?) {
+      if (preview case final bytes?) {
         await Future.wait([
-          _keep(key, bytes),
-          if (_warm case final warm?)
-            warm(
-              _withPreview(
-                descriptor,
-                _$warmed[key] = MediaPreview.raster(bytes),
-              ),
+          ?_$keeping[key],
+          ?_warm?.call(
+            _withPreview(
+              descriptor,
+              _$warmed[key] = MediaPreview.raster(bytes),
             ),
+          ),
         ]);
       }
     } on FetchFailure {
       // The source has no thumbnail now (gone, refused): the row does not
       // wait on it, and the cell's own fetch fails and reports it.
+    } on Object {
+      // The file went between the fetch and the read: as above.
     }
   }
 
@@ -206,15 +276,17 @@ final class OutgoingMedia implements LocalContentSource, OutgoingMediaRegistry {
           // capture evicted): no local content.
           return null;
         }
-      case null:
+      // What it went out as is known elsewhere ([SentFiles]).
+      case OutgoingSource$Edited() || null:
         return null;
     }
   }
 
   /// Where a player reads each key's video: an outgoing item plays from its
   /// source, a key one as [otherwise] plays that key (a library asset in
-  /// place, a capture from its cache) and a file in place; an outgoing key
-  /// whose source is not known has none. Every other key goes to
+  /// place, a capture from its cache), a file in place, and an edited video
+  /// from the file it went out as, waited for; an outgoing key whose source is
+  /// not known has none. Every other key goes to
   /// [otherwise].
   PlayerSourcesOf players(PlayerSourcesOf otherwise) =>
       (key) => switch (OutgoingMedia.isOutgoing(key) ? _$sources[key] : null) {
@@ -222,9 +294,15 @@ final class OutgoingMedia implements LocalContentSource, OutgoingMediaRegistry {
         OutgoingSource$File(:final path) => [
           PlayerSource.local(Uri.file(path)),
         ],
+        OutgoingSource$Edited() => _sentSourcesOf(key),
         null when OutgoingMedia.isOutgoing(key) => const [],
         null => otherwise(key),
       };
+
+  Future<List<PlayerSource>> _sentSourcesOf(MediaKey key) async => [
+    if (await sentFileOf?.call(key) case final path?)
+      PlayerSource.local(Uri.file(path)),
+  ];
 
   // [descriptor] carrying [preview].
   static MediaDescriptor _withPreview(
@@ -247,10 +325,16 @@ final class OutgoingMedia implements LocalContentSource, OutgoingMediaRegistry {
 }
 
 final class _OutgoingRoute implements ContentFetcher {
-  _OutgoingRoute(this._sources, this._thumbnails, this._otherwise);
+  _OutgoingRoute(
+    this._sources,
+    this._thumbnails,
+    this._sentFileOf,
+    this._otherwise,
+  );
 
   final Map<MediaKey, OutgoingSource> _sources;
   final Map<MediaKey, Uint8List> _thumbnails;
+  final Future<String?> Function(MediaKey key) _sentFileOf;
   final ContentFetcher _otherwise;
 
   @override
@@ -271,6 +355,16 @@ final class _OutgoingRoute implements ContentFetcher {
         FetchedContent.file(path),
       (OutgoingSource$File(), FetchPart.thumbnail) =>
         throw const FetchFailure.permanent('a file item has no thumbnail'),
+      (OutgoingSource$Edited(:final cover?), FetchPart.thumbnail) =>
+        _otherwise.fetch(_withKey(request, EditedKeys.keyOf(cover))),
+      (OutgoingSource$Edited(), FetchPart.thumbnail) =>
+        throw const FetchFailure.permanent('the edit has no picture'),
+      (OutgoingSource$Edited(), FetchPart.content) => switch (await _sentFileOf(
+        key,
+      )) {
+        final path? => FetchedContent.file(path),
+        null => throw const FetchFailure.permanent('no sent file'),
+      },
       (null, _) => throw const FetchFailure.permanent(
         'outgoing item not known',
       ),

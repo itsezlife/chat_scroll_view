@@ -10,7 +10,8 @@ import 'package:meta/meta.dart';
 /// The packages never carry a denial text: the reason says why, and the
 /// host words it. The reason's form picks the sentence and the action its
 /// subject; the packages' own reasons (`noWriteAccess` for the write-access
-/// bars, `sendPending` for a pending slow-mode send) have sentences of their
+/// bars, `sendPending` for a pending slow-mode send, `notEditable` for a
+/// message that cannot be edited this way) have sentences of their
 /// own.
 @immutable
 final class ChatDenialStrings {
@@ -27,6 +28,7 @@ final class ChatDenialStrings {
     required this.requestToJoin,
     required this.slowModeWait,
     required this.slowModePending,
+    required this.notEditable,
     required this.unlockAction,
   });
 
@@ -43,6 +45,7 @@ final class ChatDenialStrings {
     requestToJoin: l10n.denialRequestToJoin,
     slowModeWait: l10n.denialSlowModeWait,
     slowModePending: l10n.denialSlowModePending,
+    notEditable: (obstacle) => l10n.denialNotEditable(obstacle.name),
     unlockAction: l10n.denialUnlockAction,
   );
 
@@ -82,6 +85,9 @@ final class ChatDenialStrings {
   /// An early send while the last message is still sending.
   final String slowModePending;
 
+  /// A sent message that cannot be edited this way, by what keeps it.
+  final String Function(EditObstacle obstacle) notEditable;
+
   /// The label of the action that lifts an `unlockable` restriction.
   final String Function(String kind) unlockAction;
 
@@ -96,6 +102,7 @@ final class ChatDenialStrings {
         when action == CapabilityAction.sendNow =>
       slowModeWait(ComposerStrings.minutesSeconds(until.difference(now))),
     DenialReason$SendPending() => slowModePending,
+    DenialReason$NotEditable(:final obstacle) => notEditable(obstacle),
     DenialReason$NoWriteAccess(access: WriteAccess$ReadOnly()) => readOnly,
     DenialReason$NoWriteAccess(access: WriteAccess$Join()) => join,
     DenialReason$NoWriteAccess(access: WriteAccess$RequestToJoin()) =>

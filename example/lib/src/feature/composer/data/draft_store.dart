@@ -18,8 +18,8 @@ abstract interface class DraftStore {
 }
 
 /// The unsent state of one chat's composer: the markdown the wire would
-/// carry, the message being edited when the composer was in edit mode, and
-/// the link preview fields.
+/// carry, the message being edited when the composer was in edit mode (with
+/// the draft it stands over), and the link preview fields.
 @immutable
 final class ComposerDraft {
   /// A draft of [markdown], for editing message [editing] when it is not
@@ -27,14 +27,26 @@ final class ComposerDraft {
   const ComposerDraft({
     required this.markdown,
     this.editing,
+    this.editingItem,
+    this.beneath,
     this.linkPreview = ChatLinkPreviewDraft.empty,
-  });
+  }) : assert(
+         editing != null || (editingItem == null && beneath == null),
+         'Only an edit has an item and a draft beneath it.',
+       );
 
   /// The composer's text as markdown, with the blanks the user left in it.
   final String markdown;
 
   /// The id of the message the draft edits, or null for a new message.
   final int? editing;
+
+  /// The album item the edit was opened on, or null for none.
+  final MediaItemId? editingItem;
+
+  /// The new message's draft the edit stands over: it comes back once the
+  /// edit ends.
+  final ComposerDraft? beneath;
 
   /// The link preview's options, the message's `invertMedia` and the
   /// dismissal state.
@@ -45,10 +57,13 @@ final class ComposerDraft {
       other is ComposerDraft &&
       other.markdown == markdown &&
       other.editing == editing &&
+      other.editingItem == editingItem &&
+      other.beneath == beneath &&
       other.linkPreview == linkPreview;
 
   @override
-  int get hashCode => Object.hash(markdown, editing, linkPreview);
+  int get hashCode =>
+      Object.hash(markdown, editing, editingItem, beneath, linkPreview);
 
   @override
   String toString() =>

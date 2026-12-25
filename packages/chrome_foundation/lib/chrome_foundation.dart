@@ -112,6 +112,8 @@ export 'src/sheet/chrome_sheet.dart';
 export 'src/sheet/chrome_sheet_content_pull.dart';
 export 'src/sheet/chrome_sheet_pull.dart';
 export 'src/sheet/chrome_sheet_route.dart';
+export 'src/strings/attach_box_strings.dart';
+export 'src/strings/attach_drop_strings.dart';
 export 'src/strings/attach_strings.dart';
 export 'src/strings/bulletin_strings.dart';
 export 'src/strings/chat_list_strings.dart';

@@ -389,6 +389,60 @@ void main() {
         ),
       ]);
     });
+
+    test('an edited video is held against the limits as what it is sent '
+        'as', () {
+      OutgoingMessage? send(DerivedOutput derived) => outbox.send(
+        const ChatId('c1'),
+        PlannedSend.single(
+          video(
+            'a',
+          ).copyWith(facts: const AttachFacts(byteSize: 500), derived: derived),
+          form: SendForm.media,
+        ),
+        payload: const Note(text: ''),
+      );
+      capabilities.set(
+        const ChatCapabilities(limits: ChatLimits(fileSize: 100)),
+      );
+
+      expect(send(const DerivedOutput(byteSize: 90)), isNotNull);
+      expect(send(const DerivedOutput(byteSize: 101)), isNull);
+      expect(send(const DerivedOutput(byteSize: 101, muted: true)), isNull);
+      expect(
+        [for (final denial in feedback.denials) denial.action],
+        [CapabilityAction.sendVideo, CapabilityAction.sendAnimation],
+      );
+    });
+  });
+
+  test('an edit may bring an item within the limits, slow mode or not', () {
+    capabilities.set(
+      ChatCapabilities(
+        limits: const ChatLimits(fileSize: 100),
+        slowMode: SlowMode.active(
+          interval: const Duration(seconds: 30),
+          nextSendAt: DateTime.now().add(const Duration(minutes: 1)),
+        ),
+      ),
+    );
+
+    bool accepts(int size) =>
+        outbox.acceptsEditItem(const ChatId('c1'), photo('a', byteSize: size));
+    expect(accepts(100), isTrue);
+    expect(feedback.denials, isEmpty);
+    expect(accepts(101), isFalse);
+    expect(feedback.denials.single.action, CapabilityAction.sendPhoto);
+    // An edited one by what its edit makes of it, whatever was picked.
+    bool acceptsEdited(int size) => outbox.acceptsEditItem(
+      const ChatId('c1'),
+      video('a').copyWith(
+        facts: const AttachFacts(byteSize: 500),
+        derived: DerivedOutput(byteSize: size),
+      ),
+    );
+    expect(acceptsEdited(100), isTrue);
+    expect(acceptsEdited(101), isFalse);
   });
 
   test('a refusal reports refusedBeforeJob and capabilities denied '

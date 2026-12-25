@@ -12,8 +12,11 @@ import 'package:mpx_ui/mpx_ui.dart';
 
 _LibraryPlayers? _$made;
 
-/// The platform's players for [library]'s videos, the camera's and the
-/// chat's: a library key plays its file in place
+/// Whether [$libraryPlayers] can make players here.
+bool get $hasLibraryPlayers => NativeRangedReaders.isAvailable;
+
+/// The platform's players for [library]'s videos (null has none), the
+/// camera's and the chat's: a library key plays its file in place
 /// (`LibraryPlayerSources.of`), a capture's local key its ranged resource in
 /// [captures] (the capture cache's store, read natively), a chat clip of the
 /// demo's bundle its copied file ([BundledVideoSources]); every other key has no
@@ -22,7 +25,7 @@ _LibraryPlayers? _$made;
 /// the native reader the backend is built over is not built. One per
 /// process (the native reader and the backend's channels are).
 PlayerPool? $libraryPlayers(
-  MediaLibrary library, {
+  MediaLibrary? library, {
   IBytesStore? captures,
   PlayerSourcesOf Function(PlayerSourcesOf sourcesOf)? route,
 }) {
@@ -37,7 +40,7 @@ PlayerPool? $libraryPlayers(
   final readers = NativeRangedReaders(ranged);
   final chatVideos = BundledVideoSources();
   FutureOr<List<PlayerSource>> sourcesOf(MediaKey key) {
-    if (LibraryFetcher.handles(key)) {
+    if (library != null && LibraryFetcher.handles(key)) {
       return LibraryPlayerSources.of(library, key);
     }
     final captured = CaptureMedia.playerSourcesOf(key);

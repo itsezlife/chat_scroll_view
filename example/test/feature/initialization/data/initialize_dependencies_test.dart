@@ -93,10 +93,12 @@ const _steps = [
   'Start the media decoders',
   'Load the corpus and Giphy',
   'Follow the device',
+  'Place the edits',
   'Compose the media pipeline',
   'Follow the connection',
   'Connect the backend',
   'Open the outbox',
+  'Open the edits',
   'Sync the account',
   'Show the notifications',
   'Open the asset cache',
@@ -1218,6 +1220,12 @@ void main() {
       ];
     }
 
+    // The start does not wait for the sweeps, so neither for a fixed time.
+    Future<void> gone(String name) async {
+      for (var i = 0; i < 250 && (await files()).contains(name); i++) {}
+      expect(await files(), isNot(contains(name)));
+    }
+
     test('keep what was fetched when on', () async {
       final dependencies = await create(diskCache: true);
 
@@ -1247,6 +1255,29 @@ void main() {
         expect(await files(), isEmpty);
       },
     );
+
+    test('lose the prepared files a killed run left', () async {
+      File('${dir.path}/attach/kept-1.mp4')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('of an earlier run');
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+
+      await create(diskCache: true);
+
+      await gone('/attach/kept-1.mp4');
+    });
+
+    test('lose the excerpts a killed run left', () async {
+      File('${dir.path}/excerpts/excerpt-1.mp4')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('of an earlier run');
+      // As old as another run's file is.
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+
+      await create(diskCache: true);
+
+      await gone('/excerpts/excerpt-1.mp4');
+    });
 
     test('keep the message cache in a SQLite file of its folder', () async {
       final dependencies = await create(diskCache: true);

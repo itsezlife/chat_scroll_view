@@ -36,7 +36,7 @@ final class ChatSession$Messages {
     rights.host.followSendInFlight(binding.sendInFlight);
     teardowns.add(binding.followCapabilities(rights.host.capabilities));
     delivery = MessageDelivery$Outbox(
-      binding,
+      chat.outbox,
       askForSource: surfaces.askForLostSource,
     );
     chat.outbox.addNoticeListener(_onNotice);
@@ -80,6 +80,8 @@ final class ChatSession$Messages {
         _feedback.showEditFailed();
       case OutboxNotice$EditSettled():
         break;
+      case OutboxNotice$EditLost():
+        _feedback.showEditLost();
     }
   }
 }

@@ -43,6 +43,12 @@ typedef OutboxSendPhaseListener =
 typedef OutboxDeniedListener =
     void Function(CapabilityAction action, DenialReason reason);
 
+/// Finds the bytes of the items of [message], which failed as their sources
+/// were lost, for a retry ([OutboxChatBinding.retry]): by item id, an item
+/// left out being tried from where it was. Null gives the retry up.
+typedef OutboxLostSources =
+    Future<Map<MediaItemId, SourceBytes>?> Function(OutgoingMessage message);
+
 /// Hears a pending edit end ([OutboxChatBinding.addEditSettledListener]).
 typedef OutboxEditSettledListener<E> =
     void Function(EditSettlement<E> settlement);
@@ -694,7 +700,8 @@ final class OutboxChatBinding<M, E extends Object> {
   Future<List<OutgoingMessage?>> sendInTurn(
     List<OutboxStagedSend<M>> sends, {
     bool? Function()? atBottom,
-    void Function(OutgoingMessage message)? onAccepted,
+    void Function(OutgoingMessage message, OutboxStagedSend<M> staged)?
+    onAccepted,
     Duration wait = const Duration(seconds: 1),
   }) async {
     final messages = List<OutgoingMessage?>.filled(sends.length, null);
@@ -711,7 +718,7 @@ final class OutboxChatBinding<M, E extends Object> {
           itemOf: staged.itemOf,
           atBottom: atBottom?.call(),
         );
-        if (message != null) onAccepted?.call(message);
+        if (message != null) onAccepted?.call(message, staged);
       },
     );
     return messages;
@@ -739,32 +746,32 @@ final class OutboxChatBinding<M, E extends Object> {
     return _clock.stamp(chatId);
   }
 
-  /// Retries the failed message [id]. One whose source was lost asks
-  /// [askForSource] for each item's bytes first; null when the user gave
-  /// none, and nothing is retried.
+  /// Retries the failed message [id]. One whose source was lost calls
+  /// [sourcesFor] first, for the bytes of the items that failed (asked from
+  /// the user, or made again); null when it has none, and nothing is retried.
   ///
   /// While a retry of the message is under way (the user is choosing a
   /// file), another is dropped ([OutgoingRetryOutcome.dropped]).
   Future<OutgoingRetryOutcome?> retry(
     ClientMessageId id, {
-    Future<SourceBytes?> Function(MediaItemId item)? askForSource,
+    OutboxLostSources? sourcesFor,
   }) async {
     if (_gone) return null;
     if (!_$retrying.add(id)) return OutgoingRetryOutcome.dropped;
     try {
-      final sources = <MediaItemId, SourceBytes>{};
-      if ((_outbox.byClientMessageId(chatId, id), askForSource) case (
-        OutgoingMessage(
-          status: OutgoingStatus$Failed(failure: OutgoingFailure$SourceLost()),
-          :final items,
-        ),
-        final ask?,
+      var sources = const <MediaItemId, SourceBytes>{};
+      if ((_outbox.byClientMessageId(chatId, id), sourcesFor) case (
+        final OutgoingMessage message &&
+            OutgoingMessage(
+              status: OutgoingStatus$Failed(
+                failure: OutgoingFailure$SourceLost(),
+              ),
+            ),
+        final sourcesFor?,
       )) {
-        for (final item in items) {
-          final bytes = await ask(item.id);
-          if (bytes == null || _gone) return null;
-          sources[item.id] = bytes;
-        }
+        final found = await sourcesFor(message);
+        if (found == null || _gone) return null;
+        sources = found;
       }
       final outcome = _outbox.retry(chatId, id, sources: sources);
       if (outcome == OutgoingRetryOutcome.retried) {
@@ -781,9 +788,9 @@ final class OutboxChatBinding<M, E extends Object> {
   /// [retry] of the outgoing message at row [id]; null for any other row.
   Future<OutgoingRetryOutcome?> retryAt(
     int id, {
-    Future<SourceBytes?> Function(MediaItemId item)? askForSource,
+    OutboxLostSources? sourcesFor,
   }) async => switch (_outgoingAt(id)) {
-    final outgoing? => retry(outgoing, askForSource: askForSource),
+    final outgoing? => retry(outgoing, sourcesFor: sourcesFor),
     null => null,
   };
 
@@ -874,7 +881,13 @@ final class OutboxChatBinding<M, E extends Object> {
   /// and [isEditPendingAt] holds until the server answers. A refusal takes
   /// the row back. Null, and nothing happens, for a row not sent yet or one
   /// the adapter has no content of.
-  PendingEditOutcome? edit(int id, E content) {
+  ///
+  /// [items] is the media the edit brings, by item id ([ChatEdits.edit]).
+  PendingEditOutcome? edit(
+    int id,
+    E content, {
+    Map<MediaItemId, OutgoingSendItem> items = const {},
+  }) {
     if (_gone || _outgoingAt(id) != null) return null;
     final base = switch (_source.getMessage(id)) {
       final row? => _rows.contentOf(row),
@@ -886,10 +899,44 @@ final class OutboxChatBinding<M, E extends Object> {
       _targetOf(id),
       edit: content,
       base: base,
+      items: items,
     );
-    _show(id, content);
+    if (pendingEditAt(id) case final pending?) {
+      _show(id, pending.edit, base: pending.base);
+    }
     _changed();
     return outcome;
+  }
+
+  /// Whether the chat takes [item], sent in [form], as what an edit brings; a
+  /// refusal goes to the denied listeners.
+  bool acceptsEditItem(AttachItem item, {SendForm form = SendForm.media}) =>
+      !_gone && _outbox.acceptsEditItem(chatId, item, form: form);
+
+  /// The edit of the message at row [id] the server has not applied yet, or
+  /// null.
+  PendingEdit<E>? pendingEditAt(int id) => _source.getMessage(id) == null
+      ? null
+      : _edits.pendingOf(chatId, _targetOf(id));
+
+  /// Calls [release] once no send of the chat is on its way, nor an edit of
+  /// the message at row [edited]: for a file they are prepared from.
+  void whenSettled(VoidCallback release, {int? edited}) {
+    final target = edited == null ? null : _targetOf(edited);
+    final sending = _outbox.sendInFlight(chatId);
+    final changes = Listenable.merge([sending, _$revision]);
+    void look() {
+      if (!_$disposed &&
+          (sending.value ||
+              target != null && _edits.isPending(chatId, target))) {
+        return;
+      }
+      changes.removeListener(look);
+      release();
+    }
+
+    changes.addListener(look);
+    look();
   }
 
   /// Whether the message at row [id] has an edit the server has not applied
@@ -933,9 +980,9 @@ final class OutboxChatBinding<M, E extends Object> {
       _sentRowOf(id) ?? idStrategy.positionOf(id) ?? idStrategy.held[id],
   };
 
-  void _show(int id, E content) {
+  void _show(int id, E content, {E? base}) {
     if (_source.getMessage(id) case final row?) {
-      if (_rows.showing(row, content) case final changed?) {
+      if (_rows.showing(row, content, base: base) case final changed?) {
         _source.updateMessage(
           _identified(changed, _$identities[row]),
           reason: 'edit',
@@ -945,8 +992,8 @@ final class OutboxChatBinding<M, E extends Object> {
   }
 
   void _showPendingEdits() {
-    for (final PendingEdit(:target, :edit) in _edits.pendingIn(chatId)) {
-      if (_rowIdOf(target) case final id?) _show(id, edit);
+    for (final PendingEdit(:target, :edit, :base) in _edits.pendingIn(chatId)) {
+      if (_rowIdOf(target) case final id?) _show(id, edit, base: base);
     }
   }
 
@@ -1184,7 +1231,7 @@ final class OutboxChatBinding<M, E extends Object> {
     final id = _rowIdOf(settlement.pending.target);
     switch (settlement) {
       case EditSettlement$Applied(:final pending) when id != null:
-        _show(id, pending.edit);
+        _show(id, pending.edit, base: pending.base);
         // The server holds it now: a cached history may keep it.
         if (_source case final CachedChatHistory cached) {
           cached.rememberMessages([?cached.getMessage(id)]);

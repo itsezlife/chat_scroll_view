@@ -10,11 +10,13 @@ import 'package:bulletins/bulletins.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatDataSource, ChatMutation, ChatSelectionPolicy;
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/content/lottie_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/content/static_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/content/video_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
@@ -58,10 +60,12 @@ PanelVisibility _state(InputRig rig) => rig.set.presentation.state.value;
 Future<InputRig> _mobileRig(
   WidgetTester tester, {
   TestComposer? dependencies,
+  ChatDataSource? messages,
 }) async => InputRig.pump(
   tester,
   dependencies: dependencies ?? await _services(tester),
   policy: _mobile,
+  messages: messages,
 );
 
 /// Opens the panel with the button and lets it settle.
@@ -1982,6 +1986,43 @@ void main() {
       expect(rig.set.editing.value, isNull);
       expect(rig.set.composer.text.text, isEmpty);
       expect(find.byType(ComposerView), findsNothing);
+    });
+  });
+
+  group('saving an edit', () {
+    testWidgets('that changed nothing saves nothing and ends the edit', (
+      tester,
+    ) async {
+      final messages = GeneratedChatDataSource(messageCount: 40);
+      addTearDown(messages.dispose);
+      messages.upsertMessages(await messages.messagesBetween(17, 17));
+      final rig = await _mobileRig(tester, messages: messages);
+      rig.set.beginEdit(17, messages.getMessage(17)!.text!);
+      await tester.pump();
+
+      await rig.set.submit();
+      expect(rig.edited, isEmpty);
+      expect(rig.set.editing.value, isNull);
+
+      rig.set.beginEdit(17, messages.getMessage(17)!.text!);
+      rig.set.composer.insertText('!');
+      await rig.set.submit();
+      expect(rig.edited, hasLength(1));
+    });
+
+    testWidgets('that may not be saved any more keeps the edit and its text', (
+      tester,
+    ) async {
+      final rig = await _mobileRig(tester);
+      rig
+        ..maySave = false
+        ..set.beginEdit(7, 'hello');
+      await tester.pump();
+
+      await rig.set.submit();
+      expect(rig.edited, isEmpty);
+      expect(rig.set.editing.value?.id, 7);
+      expect(rig.set.composer.text.text, 'hello');
     });
   });
 

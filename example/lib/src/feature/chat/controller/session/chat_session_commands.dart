@@ -124,9 +124,15 @@ final class ChatSession$Commands {
         :final messageId,
         :final content,
         :final caption,
+        :final item,
       ):
         if (_feedback.isClosed) return;
-        _composer.input.beginEdit(messageId, content, caption: caption);
+        _composer.input.beginEdit(
+          messageId,
+          content,
+          caption: caption,
+          item: item,
+        );
       case ChatActionOutcome$OpensLink(:final url):
         _feedback.showLink(url);
       case ChatActionOutcome$OpensPack():
@@ -195,6 +201,20 @@ final class ChatSession$Commands {
     if (menu.isPresenting) return true;
     return menu.takesLongPress(context, request);
   }
+
+  /// Takes the last message the user may edit to the composer; false when
+  /// there is none.
+  bool editLast() => switch (_actions.editLast()) {
+    final outcome? => () {
+      unawaited(carryOut(outcome));
+      return true;
+    }(),
+    null => false,
+  };
+
+  /// Goes to the message [messageId].
+  void showMessage(int messageId) =>
+      unawaited(carryOut(_actions.showMessage(messageId)));
 
   /// Opens the options of the item [part] names in the message [messageId]:
   /// the per-item rows over the item's [rect].

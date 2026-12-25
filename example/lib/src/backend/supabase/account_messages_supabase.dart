@@ -33,7 +33,8 @@ import 'package:content_model/content_model.dart' show MediaItemKind;
 /// | a timeout, no connection, an HTTP 5xx / 408 / 429, a transient slug, an answer that is not the function's | unreachable, with the wait the backend asked for |
 /// | any other slug | refused with the slug |
 ///
-/// The backend takes text alone: a message with media is denied.
+/// The backend takes text alone: a message with media is denied, and an edit
+/// that brings media refused.
 final class AccountMessages$Supabase implements AccountMessages {
   /// The senders over [client], as [session]'s user. [writeTag] marks this
   /// client's read marks; a random one unless given.
@@ -70,6 +71,12 @@ final class AccountMessages$Supabase implements AccountMessages {
 
   @override
   OutboxNumbering get numbering => const OutboxNumbering.server();
+
+  @override
+  bool get takesMedia => false;
+
+  @override
+  Iterable<OutgoingMediaItem> get mediaOnDevice => const [];
 
   /// Null: the chat's source and account sync hear the server themselves.
   @override
@@ -175,26 +182,31 @@ final class OutgoingEditSender$Supabase
   final BackendClient _client;
   final AccountSession _session;
 
+  static const String _unsupportedCode = 'demo.media_unsupported';
+
   @override
-  Future<OutgoingEditAnswer> send(OutgoingEditRequest<MessageEdit> request) =>
-      AccountMessages$Supabase._asked(
-        ChatId.ofOutbox(request.chatId),
-        (chat) async {
-          final target = request.target;
-          await _client.editMessage(
-            chat,
-            senderId: (await _session.signIn()).id.value,
-            content: request.edit.body,
-            editId: request.id,
-            messageId: target.sentId,
-            clientMessageId: target.outgoingId,
-          );
-          return const OutgoingEditAnswer.applied();
-        },
-        unreachable: (retryAfter) =>
-            OutgoingEditAnswer.unreachable(retryAfter: retryAfter),
-        refused: OutgoingEditAnswer.rejected,
-      );
+  Future<OutgoingEditAnswer> send(
+    OutgoingEditRequest<MessageEdit> request,
+  ) async => request.items.isNotEmpty
+      ? const OutgoingEditAnswer.rejected(_unsupportedCode)
+      : AccountMessages$Supabase._asked(
+          ChatId.ofOutbox(request.chatId),
+          (chat) async {
+            final target = request.target;
+            await _client.editMessage(
+              chat,
+              senderId: (await _session.signIn()).id.value,
+              content: request.edit.body,
+              editId: request.id,
+              messageId: target.sentId,
+              clientMessageId: target.outgoingId,
+            );
+            return const OutgoingEditAnswer.applied();
+          },
+          unreachable: (retryAfter) =>
+              OutgoingEditAnswer.unreachable(retryAfter: retryAfter),
+          refused: OutgoingEditAnswer.rejected,
+        );
 }
 
 /// Sends a delete, a read mark or a chat list command; see

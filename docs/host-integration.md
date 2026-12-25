@@ -1248,6 +1248,132 @@ The outbox keeps no store, so its lifetime is the app's; the jobs run on in
 the engine after `dispose()`. A chat's data source outlives its screen while a
 publish can still settle a row.
 
+An edit may bring media (`ChatEdits.edit(items: ...)`, from `outbox.edits`):
+the edit's own job prepares and uploads it. The edit's codec then carries the
+message's whole media, so a revert is exact; the server applies text and media
+in one call, idempotent by the request's id; and files go only once `onLetGo`
+says so. Ask the edit policy and `acceptsEditItem` first.
+
+The entries are the host's: the strip's buttons (`ComposerHeader.edit`), the
+viewer's (`ChatViewerChrome.actionsFor(onEdit:)`), a picker held to one item
+(`AttachLimits.singleSelect`) and what is pasted or dropped while a message is
+edited (`DropZonePolicy.edit`; several files at once are the host's to refuse). Ask `MessageEditPolicy` as each shows and again at Done; hold the
+message's file from the entry until its job has ended; keep the attach draft of
+an ordinary send out of it. On a desktop give the strip a
+`ComposerEditBarStyle` and the picture, and let the editor's Done open the
+confirm box with the result (`isReplacing`): its Save makes the edit, and
+`saveDenial` says there why it cannot. "Send as new" is a send, so it asks `sending` and
+slow mode, not `editing`.
+
+### Files dragged to a chat
+
+One `PlatformIntake.dropSource(directory:)` per region (the chat, each chat
+list): pictures without a file are written into `directory`, so give the attach
+work folder, whose sweep deletes them. Over a chat list wrap the rows in
+`AttachDropTargets`; open the chat at `onRelease` and hand it the files of
+`onDrop` when it can show its confirm box, as a promised file may come seconds
+later. Tell every `onRefused`, on the surface on top: once a drop has opened the
+chat, in the chat. The web preset takes no drops on rows, as a browser tells its
+drags to the whole page.
+
+### Editing picked photos and videos
+
+A host whose attach sheet edits media ([ADR 060](adr/060-media-editor-wiring.md))
+depends on `mpx_editor` itself, or its shaders are not bundled, and wires:
+
+1. **A folder that outlives the app**, holding nothing else, as mpx's
+   `EditFiles.directory`. One `AttachEditFiles` over it for the app; its `sent`
+   answers every file a publish job or a message still reads, and throws when
+   it cannot tell.
+2. **The pictures**: `EditedFetcher(files)` in the pipeline's fetcher chain,
+   for the keys `EditedFetcher.handles` accepts.
+3. **The preparation**: `AttachPreparation.withPreparer(edits: files)`, for
+   the attach host and for the publish jobs alike.
+4. **An outgoing row** reads `AttachItem.derived.localKey` before the item's
+   source, the `effective*` getters, and `AttachPreparation.fileNameOf`.
+5. **Each open of the picker**: read the `AttachDraftSession` with `remake`
+   (`AttachSentEdits.makeOf`) and `onEditsLost`, restore the selection, make
+   the `AttachEditor`, then `follow`. Its `skin` has labels in your language
+   over `EditorLook.forEnvironment`, which picks the platform's form (no skin:
+   the editor picks it itself); your stickers go through `slots.pickEntity` and
+   `entityPicture`, the lost count through `lostEdits`, which the picker tells.
+   After the close `discard`, or, once every message is journaled, `handOver`;
+   then dispose the editor.
+6. **At start**, `AttachEditFiles.sweep` with the files of every chat's draft.
+   A key-value store lists no keys: keep the chats that have drafts yourself.
+7. **Videos**, optionally: `AttachEditor(video: AttachVideoEditing(...))` over
+   the pool the viewer plays on, its sources wrapped by
+   `AttachVideoFiles.route`, and a transcoder's `probe`. A publish job applies
+   the edit: give the engine an `AttachMediaPreparation` and send every item
+   that is not among `AttachOutcome$Send.prepared` with
+   `AttachPreparation.inputOf` and `intentOf`. Until the job is done the row
+   shows `derived.thumbnailKey`; its content is the file the job made, never
+   the source. `sent` names every file of a job, not only the cover.
+   `allowsCover` says whether this chat takes covers.
+   With `excerpts` (mpx's `CaptureVideoExcerpts` on the same transcoder, in a
+   folder of the cache; Android, iOS and macOS) a chosen quality is shown.
+   Sweep that folder at start: `AttachWorkFiles(folder).sweep()`.
+   The folder the preparation writes to is swept the same way, with every path
+   a draft (`AttachDraftStore.pathsOf`), a job or a message names; fail when one
+   cannot be read, and nothing is deleted. Give both the moment before the
+   transfer engine opened as `startedAt`.
+8. **A photo's file that goes missing**: one `AttachSentEdits` for the app.
+   `keep` each edited item as its message goes in, `drop` its files once its job
+   is over, add `filesOf` to what `sent` answers while it runs, and give `make`
+   to the preparation as `remakeEdited`. On a retry of a lost source call `make`
+   first; only for `lost` ask for another photo, saying that the edit is gone,
+   and put it in place with `replace`.
+9. **Content that moves**: `entityPicture` answers `HostPicture.animated` for
+   it, drawn by renderers of the editor's own: the chat's playback drops frames
+   that come late, an export needs each. Count the pictures given out and end
+   the renderers when the last one is back, which may be after the editor
+   (`AttachEditor.onDisposed`). A photo it lies over goes as a muted video, an
+   animation in every rule; in the outgoing row it is a video in the form of a
+   GIF (`AttachEditResults.isMadeAsVideo`).
+10. **The emoji of a text**: your panel as `EditSlots.textPanel`, one for each
+    editor, over the same keyboard replacement as under the composer
+    (`KeyboardPanelDock` with the text as its field).
+
+The confirm box of a desktop or the web draws what was picked through the same
+pipeline: one `IntakeItems` for the app, its `route` in the fetcher chain and
+itself in every `ConfirmBoxController`.
+Give the controller `readFacts` (`AttachFactsReader(probe: transcoder.probe).read`):
+files come without a size or a length, and with it no picture moves as the box
+opens and a video shows how long it is.
+
+#### On a desktop: what a host changes, and where
+
+| To change | Where |
+| --- | --- |
+| The drop cards | `DropZoneStyle`, and which zones there are in `DropZonePolicy` |
+| The send box: sizes, motion | `ConfirmBoxStyle.$Desktop.copyWith(...)` from your `AttachSheetPolicy.confirmBox`, part by part (`single`, `group`, `pill`, `field`, `buttons`, `edit`, ...) |
+| Its colours | `ConfirmBoxStyle.colors`, over `ConfirmBoxColors.desktop` |
+| The footer as an island, an album in your own layout, particles on a spoiler | `ConfirmBoxStyle.footer`, `ConfirmBoxSlots.groupLayout`, `ConfirmBoxSlots.spoiler` |
+| The list scrolling under a held picture | `ConfirmBoxGroupStyle.scrollEdge`, `scrollSpeed` (0 is off) |
+| The strip of an edited message | `ComposerEditBarStyle` |
+| The editor's window: bars, signs, colours | `EditorLook.$Desktop.copyWith(tokens: ...)` in the skin |
+| Its keys, menus and behaviour | `EditPolicy.$Desktop.copyWith(...)` |
+| Another button beside Done | `EditorEndSlot` |
+| Pasting a picture into the editor | `EditSlots.paste`: read your clipboard, answer `EntityPick.photo` |
+| Your stickers beside their button | `EditSlots.pickEntity`: `request.anchor` is the button on the screen; null, open a sheet |
+
+Not there: keys held during a drop that change how the files go; more than one
+sticker or text selected at once in the editor; folders and several files sent
+as one archive; the caption above the picture; the editing of videos on Windows
+and Linux, where mpx has neither a player nor an encoder (`mpx_player` and
+`mpx_capture` have Android, iOS and macOS): `VideoEditPolicy.forEnvironment` is
+null there, a video opens no editor and goes as it is.
+
+A picture edited for the app itself (a profile picture, a wallpaper, a sticker)
+goes through `MediaEditor.open` with its `EditScenario`. Give it a hold of the
+same folder (`AttachEditFiles.hold`), store the result's `stillFile` in a record
+of yours, dispose the hold after that, and let `sent` answer the record's files
+too. As a wallpaper it is a `ChatWallpaper.picture`, whose image
+`ChatWallpaperPictures` holds. A sticker that moves needs an
+`animationEncoder`: read `EditResult.kind`, keep `animationFile` beside the
+still, which is its thumbnail, and show `EditResult.motionLoss` yourself, as the
+editor is closed by then.
+
 ### Saving media
 
 A host that saves photos, videos, GIFs and files to the device adds mpx's

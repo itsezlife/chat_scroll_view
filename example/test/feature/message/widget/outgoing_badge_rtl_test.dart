@@ -58,7 +58,7 @@ void main() {
                   isOutgoing: true,
                   message: source.getMessage(message.position)!,
                   selection: selection,
-                  delivery: MessageDelivery$Outbox(bound.binding),
+                  delivery: MessageDelivery$Outbox(bound),
                 ),
               ),
             ),

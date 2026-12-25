@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show Offset;
 
 import 'package:chat_scroll_view/src/chat_list/chat_list_actions.dart';
 import 'package:chat_scroll_view/src/chat_list/chat_list_archive.dart';
@@ -247,6 +248,7 @@ final class ChatListController {
   bool _$disposed = false;
   ChatListReorder? _$reorder;
   final List<ValueChanged<ChatListReorder?>> _$reorderListeners = [];
+  final List<ValueChanged<CachedChatId?>> _$dropTargetListeners = [];
 
   final List<ValueChanged<ChatSummary>> _$openListeners = [];
   final List<ValueChanged<ChatFolder>> _$folderListeners = [];
@@ -508,6 +510,46 @@ final class ChatListController {
   /// Stops [listener] hearing [reorder].
   void removeReorderListener(ValueChanged<ChatListReorder?> listener) =>
       _$reorderListeners.remove(listener);
+
+  // --- Files dragged over the rows ------------------------------------------
+
+  CachedChatId? _$dropTarget;
+  CachedChatId? Function(Offset position)? _$rowAt;
+
+  /// The chat whose row is lit because files dragged over it may be let go
+  /// there; null for none.
+  CachedChatId? get dropTarget => _$dropTarget;
+
+  /// Lights [chat]'s row, and it alone; null for none.
+  void lightDropTarget(CachedChatId? chat) {
+    if (_$disposed || chat == _$dropTarget) return;
+    _$dropTarget = chat;
+    _notify(_$dropTargetListeners, chat);
+  }
+
+  /// Hears each change of [dropTarget].
+  void addDropTargetListener(ValueChanged<CachedChatId?> listener) =>
+      _add(_$dropTargetListeners, listener);
+
+  /// Stops [listener] hearing [dropTarget].
+  void removeDropTargetListener(ValueChanged<CachedChatId?> listener) =>
+      _$dropTargetListeners.remove(listener);
+
+  /// The chat whose row is at [position] (global) on the screen; null for the
+  /// archive row, past the rows, and while no list shows them.
+  CachedChatId? chatAt(Offset position) => _$rowAt?.call(position);
+
+  /// Called by the list's skin, which knows where its rows are: [chatAt] asks
+  /// [rowAt] until [detachRows].
+  void attachRows(CachedChatId? Function(Offset position) rowAt) {
+    if (_$disposed) return;
+    _$rowAt = rowAt;
+  }
+
+  /// Called by the list's skin as it goes, with what it gave [attachRows].
+  void detachRows(CachedChatId? Function(Offset position) rowAt) {
+    if (_$rowAt == rowAt) _$rowAt = null;
+  }
 
   // --- Swiping a row -------------------------------------------------------
 
@@ -794,6 +836,9 @@ final class ChatListController {
     _$reorderListeners.clear();
     _$archiveListeners.clear();
     _$swipeListeners.clear();
+    _$dropTargetListeners.clear();
+    _$rowAt = null;
+    _$dropTarget = null;
     _$reorder = null;
     _$swipe = null;
   }

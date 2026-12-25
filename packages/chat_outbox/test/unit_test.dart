@@ -22,6 +22,7 @@ import 'binding/outbox_chat_binding_test.dart'
 import 'diagnostics/outbox_debug_snapshot_test.dart'
     as diagnostics_outbox_debug_snapshot_test;
 import 'edits/chat_edits_test.dart' as edits_chat_edits_test;
+import 'edits/chat_media_edits_test.dart' as edits_chat_media_edits_test;
 import 'edits/pending_action_record_test.dart'
     as edits_pending_action_record_test;
 import 'ids/data_source_tail_test.dart' as ids_data_source_tail_test;
@@ -92,6 +93,7 @@ void main() {
     diagnostics_outbox_debug_snapshot_test.main,
   );
   group('edits/chat_edits_test.dart', edits_chat_edits_test.main);
+  group('edits/chat_media_edits_test.dart', edits_chat_media_edits_test.main);
   group(
     'edits/pending_action_record_test.dart',
     edits_pending_action_record_test.main,

@@ -106,7 +106,7 @@ void main() {
                         isOutgoing: message.isFrom(AccountSession$Fake.me.id),
                         message: message,
                         selection: selection,
-                        delivery: MessageDelivery$Outbox(bound.binding),
+                        delivery: MessageDelivery$Outbox(bound),
                       ),
                       null => const SizedBox(height: 40),
                     },

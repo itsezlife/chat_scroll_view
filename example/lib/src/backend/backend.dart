@@ -224,6 +224,17 @@ abstract interface class AccountMessages {
   /// Whether a sent row sits at the server's id or at one of the device's.
   OutboxNumbering get numbering;
 
+  /// Whether the server takes a message's media, sent or brought by an edit;
+  /// a message with media is denied where it does not.
+  bool get takesMedia;
+
+  /// Every media item of the user's messages the server names by what the
+  /// device sent, for one that keeps no bytes of them: the device's files the
+  /// messages are still read from. Empty for a server with copies of its own.
+  /// Throws a [FormatException] when an item cannot be read: what it names is
+  /// then not known.
+  Iterable<OutgoingMediaItem> get mediaOnDevice;
+
   /// Opens [chatId], shown from [source], and answers what the server says
   /// in it beside its messages. Called once per chat, before anything is sent
   /// from it; null for a server whose chat needs no such thing.
@@ -247,6 +258,10 @@ abstract interface class OpenChatRemote {
   /// The outbox took a message with media: the chat's peers may be told that
   /// it is on its way.
   void sendStarted(ClientMessageId clientMessageId);
+
+  /// The user's media items of the message [serverId] as the server keeps
+  /// them; empty for a message with none, or not known.
+  Map<MediaItemId, OutgoingMediaItem> mediaOf(int serverId);
 
   /// Takes [item] out of the stored message [serverId].
   void removeItem(int serverId, MediaItemId item);
