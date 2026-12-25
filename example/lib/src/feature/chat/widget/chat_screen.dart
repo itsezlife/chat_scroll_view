@@ -13,7 +13,6 @@ import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart
 import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_search_controller.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_search_state.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_session.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_viewport_insets.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_repository.dart';
@@ -358,47 +357,43 @@ class _ChatLayoutState extends State<_ChatLayout> {
           ),
           child: Scaffold(
             resizeToAvoidBottomInset: false,
-            body: StateConsumer<ChatSearchController, ChatSearchState>(
-              listener: (context, _, previous, current) =>
-                  _session.search.onStateChanged(previous, current),
-              child: DemoChatSurface(
-                // Above the chat, the composer and the panel: the copy
-                // shortcut reaches here from any one's focus. The
-                // composer's own copy sits below and wins when it has a
-                // selection; otherwise its action is disabled and the
-                // intent comes up to this one.
-                child: Actions(
-                  actions: <Type, Action<Intent>>{
-                    CopySelectionTextIntent: _CopySelectedAction(
-                      selection: _selection,
-                      onCopy: _session.commands.copySelected,
-                    ),
+            body: DemoChatSurface(
+              // Above the chat, the composer and the panel: the copy
+              // shortcut reaches here from any one's focus. The
+              // composer's own copy sits below and wins when it has a
+              // selection; otherwise its action is disabled and the
+              // intent comes up to this one.
+              child: Actions(
+                actions: <Type, Action<Intent>>{
+                  CopySelectionTextIntent: _CopySelectedAction(
+                    selection: _selection,
+                    onCopy: _session.commands.copySelected,
+                  ),
+                },
+                // Every scroll key has an owner (ADR 012, desktop key
+                // routing): the field keeps those it edits with, the
+                // panel under the mouse takes the rest, else the chat.
+                // On a desktop nobody is left with the focus: the router
+                // takes it when the field is left.
+                // The field is that fallback: it has the focus when the
+                // chat shows and keeps it while the history is clicked;
+                // with messages selected the history holds the keys (the
+                // router's own node, under the copy action).
+                child: ViewportScrollRouter(
+                  holdsFocus: switch (AppPlatformPolicy.current()) {
+                    AppPlatformPolicy$Desktop() => true,
+                    _ => false,
                   },
-                  // Every scroll key has an owner (ADR 012, desktop key
-                  // routing): the field keeps those it edits with, the
-                  // panel under the mouse takes the rest, else the chat.
-                  // On a desktop nobody is left with the focus: the router
-                  // takes it when the field is left.
-                  // The field is that fallback: it has the focus when the
-                  // chat shows and keeps it while the history is clicked;
-                  // with messages selected the history holds the keys (the
-                  // router's own node, under the copy action).
-                  child: ViewportScrollRouter(
-                    holdsFocus: switch (AppPlatformPolicy.current()) {
-                      AppPlatformPolicy$Desktop() => true,
-                      _ => false,
-                    },
-                    focusFallback: () =>
-                        _previewing.value ||
-                            _selection.isSelectionMode ||
-                            _selection.isTextSelectionActive
-                        ? null
-                        : _input.composer.focusNode,
-                    refocusOn: _selection,
-                    child: _buildScreenBody(
-                      search: search,
-                      mobilePanel: mobilePanel,
-                    ),
+                  focusFallback: () =>
+                      _previewing.value ||
+                          _selection.isSelectionMode ||
+                          _selection.isTextSelectionActive
+                      ? null
+                      : _input.composer.focusNode,
+                  refocusOn: _selection,
+                  child: _buildScreenBody(
+                    search: search,
+                    mobilePanel: mobilePanel,
                   ),
                 ),
               ),
@@ -602,7 +597,7 @@ class _ChatLayoutState extends State<_ChatLayout> {
           _ChatSideControlsHost(
             pageDownShown: _session.reading.pageDownShown,
             bottomInset: insets.bottomPadding,
-            onSearchStep: _session.search.step,
+            onSearchStep: _session.search.controller.step,
             pageDown: ChatScrollToBottomButton(
               embedded: true,
               controller: _session.reading.pageDown,
@@ -664,10 +659,7 @@ class _ChatLayoutState extends State<_ChatLayout> {
                         unawaited(_session.composer.attach.open(context)),
                     onVoicePressed: () =>
                         _session.feedback.showNotBuilt(NotBuilt.voice),
-                    searching: search.select(
-                      (s) =>
-                          s.maybeMap(closed: (_) => false, orElse: () => true),
-                    ),
+                    searching: search.select((s) => !s.isClosed),
                     searchPanel: const ChatSearchPanel(),
                   ),
                 ),
@@ -844,7 +836,7 @@ class _ChatSideControlsHost extends StatelessWidget {
     return ValueListenableBuilder(
       valueListenable: search.select(
         (s) => (
-          searching: s.maybeMap(closed: (_) => false, orElse: () => true),
+          searching: !s.isClosed,
           hitCount: s.maybeMap(
             populated: (p) => p.hits.length,
             orElse: () => 0,

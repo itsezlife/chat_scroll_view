@@ -4,6 +4,8 @@
 /// guarded against a burst of taps.
 library;
 
+import 'package:chat_scroll_view/chat_scroll_view.dart'
+    show ChatScrollController;
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/widget/glass_header.dart';
@@ -592,7 +594,10 @@ void main() {
 
   testWidgets("the search field's clear X winds into a ring while a query "
       'runs, and back once the ring has come round', (tester) async {
+    final scroll = ChatScrollController();
+    addTearDown(scroll.dispose);
     final search = ChatSearchController(
+      scroll: scroll,
       dataSource: GeneratedChatDataSource(messageCount: 1),
       // A query in flight from the start: the test holds it there.
       initialState: const ChatSearchState.searching(query: 'design'),

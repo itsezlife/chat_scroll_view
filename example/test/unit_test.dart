@@ -135,6 +135,9 @@ import 'feature/chat/controller/chat_open_at_last_read_test.dart'
     as chat_open_at_last_read_test;
 import 'feature/chat/controller/chat_open_controller_test.dart'
     as chat_open_controller_test;
+import 'feature/chat/controller/chat_reader_test.dart' as chat_reader_test;
+import 'feature/chat/controller/chat_search_controller_test.dart'
+    as chat_search_controller_test;
 import 'feature/chat/controller/chat_session_test.dart' as chat_session_test;
 import 'feature/chat/controller/chat_texture_warmer_test.dart'
     as chat_texture_warmer_test;
@@ -1171,6 +1174,11 @@ void main() {
   group(
     'feature/chat/controller/chat_open_controller_test.dart',
     chat_open_controller_test.main,
+  );
+  group('feature/chat/controller/chat_reader_test.dart', chat_reader_test.main);
+  group(
+    'feature/chat/controller/chat_search_controller_test.dart',
+    chat_search_controller_test.main,
   );
   group(
     'feature/chat/controller/chat_session_test.dart',
