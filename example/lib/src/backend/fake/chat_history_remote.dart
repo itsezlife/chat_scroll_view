@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:chat_outbox/chat_outbox.dart' as outbox show ChatId;
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
@@ -93,17 +91,13 @@ final class ChatHistoryRemote$Fake implements ChatHistoryRemote {
     );
   }
 
-  // The log keeps the server's stored form, a history the app's own; only the
-  // first names its id in the body.
+  // The log's rows keep the server's stored form, a history's the app's own.
   @override
-  IChatMessage rowOf(CachedMessage row) => switch (jsonDecode(row.body)) {
-    final Map<String, Object?> stored when stored.containsKey('id') =>
-      _rows.rowOf(
-        const ChatServerMessageCodec().decode(stored),
-        reactions: row.reactions,
-      ),
-    _ => const ChatMessageCacheCodec().decode(row),
-  };
+  IChatMessage rowOf(CachedMessage row) =>
+      switch (ChatServerBody.tryDecode(row.body)) {
+        final stored? => _rows.rowOf(stored, reactions: row.reactions),
+        null => const ChatMessageCacheCodec().decode(row),
+      };
 
   /// Also the start of an open: the reads right after it are the open's.
   @override

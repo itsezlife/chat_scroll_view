@@ -1,16 +1,15 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_change.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_message.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/sync_source_state.dart';
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message_preview.dart';
 import 'package:chat_scroll_view_example/src/common/model/self_user.dart';
-import 'package:chat_scroll_view_example/src/common/storage/notify_settings_codec.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' as foundation;
 import 'package:l/l.dart';
@@ -134,37 +133,34 @@ final class SyncSource$Fake implements SyncSource {
     required this.latency,
     required DateTime Function() now,
     required DescribeContent describe,
-    required int pts,
-    required Map<ChatId, int> readMarks,
-    required List<ChatId> pinned,
-    required Set<ChatId> muted,
-    required Set<ChatId> markedUnread,
-    required Set<ChatId> archived,
-    required Set<ChatId> left,
-    required Map<ChatId, int> cleared,
+    required SyncSourceState kept,
     required Map<ChatId, ChatDraft> drafts,
-    required ChatFilters filters,
-    required Set<ChatId> contacts,
-    required AccountNotifySettings notifySettings,
   }) : _server = server,
        _describe = describe,
-       _$filters = filters,
-       _$contacts = contacts,
-       _$notifySettings = notifySettings,
-       _$pinned = pinned,
-       _$muted = muted,
-       _$markedUnread = markedUnread,
-       _$archived = archived,
-       _$left = left,
-       _$cleared = cleared,
-       _$drafts = drafts,
+       _$filters = kept.filters ?? seedFilters,
+       _$contacts = {
+         ...kept.contacts ??
+             [
+               for (final chat in chats)
+                 if (chat.contact) chat.id,
+             ],
+       },
+       _$notifySettings = kept.notifySettings,
+       _$pinned = [...kept.pinned],
+       _$muted = {...kept.muted},
+       _$markedUnread = {...kept.markedUnread},
+       _$archived = {...kept.archived},
+       _$left = {...kept.left},
+       _$cleared = {...kept.cleared},
+       _$seeded = kept.seeded,
+       _$drafts = {...drafts},
        _chats = {for (final chat in chats) chat.id: chat},
        _reachable = reachable,
        _store = store,
        _now = now,
-       _$pts = pts,
-       _$horizon = pts,
-       _$readMarks = readMarks {
+       _$pts = kept.pts,
+       _$horizon = kept.pts,
+       _$readMarks = {...kept.readMarks} {
     _$subscription = server.changes.listen(_onChange);
     _$feedUp = _feedUpNow();
     reachable?.addListener(_followFeed);
@@ -202,82 +198,7 @@ final class SyncSource$Fake implements SyncSource {
     Duration latency = defaultLatency,
     DateTime Function() now = DateTime.now,
   }) async {
-    var pts = 0;
-    var readMarks = <ChatId, int>{};
-    var pinned = <ChatId>[];
-    var muted = <ChatId>{};
-    var markedUnread = <ChatId>{};
-    var archived = <ChatId>{};
-    var left = <ChatId>{};
-    var cleared = <ChatId, int>{};
-    ChatFilters? filters;
-    Set<ChatId>? contacts;
-    var seeded = false;
-    var notifySettings = AccountNotifySettings.standard;
-    if (store != null) {
-      if (await store.read(namespace, _stateKey) case StoredValue(
-        version: _stateVersion,
-        :final value,
-      )) {
-        final state = jsonDecode(value);
-        switch (state) {
-          case {
-            'pts': final int stored,
-            'read': final Map<String, Object?> read,
-          }:
-            pts = stored;
-            readMarks = {
-              for (final MapEntry(:key, :value) in read.entries)
-                if (value case final int mark) ChatId(key): mark,
-            };
-            // Kept since the chat list's pins and mutes: absent before.
-            if (state case {'pinned': final List<Object?> kept}) {
-              pinned = _idsIn(kept);
-            }
-            if (state case {'muted': final List<Object?> kept}) {
-              muted = {..._idsIn(kept)};
-            }
-            // Kept since the chat list's commands: absent before.
-            if (state case {'markedUnread': final List<Object?> kept}) {
-              markedUnread = {..._idsIn(kept)};
-            }
-            if (state case {'archived': final List<Object?> kept}) {
-              archived = {..._idsIn(kept)};
-            }
-            if (state case {'left': final List<Object?> kept}) {
-              left = {..._idsIn(kept)};
-            }
-            // Kept since the demo's seed: absent before.
-            if (state case {'seeded': true}) seeded = true;
-            if (state case {'cleared': final Map<String, Object?> kept}) {
-              cleared = {
-                for (final MapEntry(:key, :value) in kept.entries)
-                  if (value case final int id) ChatId(key): id,
-              };
-            }
-            // Kept since the chat filters: absent before.
-            if (state case {'filters': final List<Object?> kept}) {
-              filters = _FilterJson.decodeAll(kept);
-            }
-            if (state case {'contacts': final List<Object?> kept}) {
-              contacts = {..._idsIn(kept)};
-            }
-            // Kept since the notification settings: absent before.
-            if (state case {'notify': final Map<String, Object?> kept}) {
-              try {
-                notifySettings = const NotifySettingsCodec().decode(kept);
-              } on FormatException catch (error) {
-                l.w('The demo notification settings did not decode: $error');
-              }
-            }
-          case _:
-            l.w('The demo update log state did not decode; starting over');
-        }
-      }
-    }
-    final seeds = seeded ? const <ChatId>{} : {...seedArchived, ...seedUnread};
-    archived.addAll(seeds.intersection(seedArchived));
-    markedUnread.addAll(seeds.intersection(seedUnread));
+    final kept = await _read(store);
     final log = SyncSource$Fake._(
       server: server,
       chats: chats,
@@ -287,30 +208,23 @@ final class SyncSource$Fake implements SyncSource {
       latency: latency,
       now: now,
       describe: describe,
-      pts: pts,
-      readMarks: readMarks,
-      pinned: pinned,
-      muted: muted,
-      markedUnread: markedUnread,
-      archived: archived,
-      left: left,
-      cleared: cleared,
-      drafts: {...drafts},
-      filters: filters ?? seedFilters,
-      contacts:
-          contacts ??
-          {
-            for (final chat in chats)
-              if (chat.contact) chat.id,
-          },
-      notifySettings: notifySettings,
-    ).._$seeded = seeded || seeds.isNotEmpty;
+      kept: kept,
+      drafts: drafts,
+    );
+    final seeds = kept.seeded
+        ? const <ChatId>{}
+        : {...seedArchived, ...seedUnread};
+    if (seeds.isNotEmpty) {
+      log._$archived.addAll(seedArchived);
+      log._$markedUnread.addAll(seedUnread);
+      log._$seeded = true;
+    }
     // A first run's filters reach a device that kept its cursor too.
-    if (filters == null) log._append(SyncUpdate.filters(log._$filters));
+    if (kept.filters == null) log._append(SyncUpdate.filters(log._$filters));
     if (seeds.isEmpty) return log;
     // A log that already has updates: a device may follow it, and hears of
     // the seeded chats only through it.
-    if (pts > 0) {
+    if (kept.pts > 0) {
       for (final chat in seeds) {
         if (log._chats.containsKey(chat)) {
           log._append(SyncUpdate.chatSummary(log._summaryOf(chat)));
@@ -321,9 +235,23 @@ final class SyncSource$Fake implements SyncSource {
     return log;
   }
 
-  static List<ChatId> _idsIn(List<Object?> kept) => [
-    for (final id in kept.whereType<String>()) ChatId(id),
-  ];
+  // What an earlier run kept in [store]; the first run's when it kept nothing
+  // or nothing that decodes.
+  static Future<SyncSourceState> _read(KeyValueStore? store) async {
+    final stored = await store?.read(namespace, _stateKey);
+    if (stored == null || stored.version != SyncSourceStateCodec.version) {
+      return const SyncSourceState();
+    }
+    try {
+      return const SyncSourceStateCodec().decode(stored.value);
+    } on FormatException catch (error) {
+      l.w(
+        'The demo update log state did not decode; starting over: '
+        '${error.message}',
+      );
+      return const SyncSourceState();
+    }
+  }
 
   /// The chat filters a first run starts with: "Personal" (direct chats,
   /// the archive left out) and "Unread" (every kind, read chats left out).
@@ -349,7 +277,6 @@ final class SyncSource$Fake implements SyncSource {
   /// under.
   static const String namespace = 'demo_sync';
   static const String _stateKey = 'state';
-  static const int _stateVersion = 1;
 
   /// The [latency] unless given.
   static const Duration defaultLatency = Duration(milliseconds: 250);
@@ -393,7 +320,7 @@ final class SyncSource$Fake implements SyncSource {
   final Set<ChatId> _$contacts;
 
   /// Whether the demo's seed went in ([load]): kept, so it goes in once.
-  bool _$seeded = false;
+  bool _$seeded;
   AccountNotifySettings _$notifySettings;
 
   /// The chat whose next peer message mentions the user ([postPeer]).
@@ -886,21 +813,23 @@ final class SyncSource$Fake implements SyncSource {
     final store = _store;
     if (store == null || _$disposed) return;
     final value = StoredValue(
-      jsonEncode({
-        'pts': _$pts,
-        'read': _$readMarks,
-        'pinned': _$pinned,
-        'muted': [..._$muted],
-        'markedUnread': [..._$markedUnread],
-        'archived': [..._$archived],
-        'left': [..._$left],
-        'cleared': _$cleared,
-        'filters': _FilterJson.encodeAll(_$filters),
-        'contacts': [..._$contacts],
-        if (_$seeded) 'seeded': true,
-        'notify': const NotifySettingsCodec().encode(_$notifySettings),
-      }),
-      version: _stateVersion,
+      const SyncSourceStateCodec().encode(
+        SyncSourceState(
+          pts: _$pts,
+          readMarks: _$readMarks,
+          pinned: _$pinned,
+          muted: _$muted,
+          markedUnread: _$markedUnread,
+          archived: _$archived,
+          left: _$left,
+          cleared: _$cleared,
+          filters: _$filters,
+          contacts: _$contacts,
+          seeded: _$seeded,
+          notifySettings: _$notifySettings,
+        ),
+      ),
+      version: SyncSourceStateCodec.version,
     );
     // Each write waits for the one before it; a failed one loses this
     // change for the next run only.
@@ -992,7 +921,7 @@ final class SyncSource$Fake implements SyncSource {
         sender: message.sender,
         createdAt: message.sentAt,
         updatedAt: message.editedAt ?? message.sentAt,
-        body: jsonEncode(const ChatServerMessageCodec().encode(message)),
+        body: ChatServerBody.encode(message),
         reactions: _server.reactionsOf(chatId, message.id),
       );
 
@@ -1105,51 +1034,6 @@ final class SyncSource$Fake implements SyncSource {
     }
     _$listeners.clear();
   }
-}
-
-// The demo log's own keeping of the chat filters: one JSON object each.
-abstract final class _FilterJson {
-  static List<Object?> encodeAll(ChatFilters filters) => [
-    for (final filter in filters.all)
-      {
-        'id': filter.id.value,
-        'title': filter.title,
-        'kinds': filter.kinds.value,
-        'excludeMuted': filter.excludeMuted,
-        'excludeRead': filter.excludeRead,
-        'excludeArchived': filter.excludeArchived,
-        'always': [for (final chat in filter.always) chat.value],
-        'never': [for (final chat in filter.never) chat.value],
-        'pinned': [for (final chat in filter.pinned) chat.value],
-      },
-  ];
-
-  // A filter that does not decode is dropped.
-  static ChatFilters decodeAll(List<Object?> json) => ChatFilters([
-    for (final item in json)
-      if (item case {
-        'id': final int id,
-        'title': final String title,
-        'kinds': final int kinds,
-        'excludeMuted': final bool excludeMuted,
-        'excludeRead': final bool excludeRead,
-        'excludeArchived': final bool excludeArchived,
-        'always': final List<Object?> always,
-        'never': final List<Object?> never,
-        'pinned': final List<Object?> pinned,
-      } when kinds & ~ChatFilterKinds.all.value == 0)
-        ChatFilter(
-          id: ChatFilterId(id),
-          title: title,
-          kinds: ChatFilterKinds(kinds),
-          excludeMuted: excludeMuted,
-          excludeRead: excludeRead,
-          excludeArchived: excludeArchived,
-          always: SyncSource$Fake._idsIn(always),
-          never: SyncSource$Fake._idsIn(never),
-          pinned: SyncSource$Fake._idsIn(pinned),
-        ),
-  ]);
 }
 
 final class _Listener {

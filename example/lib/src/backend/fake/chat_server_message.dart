@@ -228,3 +228,25 @@ final class _RowDecoder
     _ => throw FormatException('Stored message field "$key" is not a $T'),
   };
 }
+
+/// [ChatServerMessage] ↔ the body of a cached row, for a row the account's
+/// update log carries: [ChatServerMessageCodec]'s object as JSON text.
+///
+/// Not a `Codec`: a device's rows are of two forms, and [tryDecode] is where
+/// they are told apart.
+abstract final class ChatServerBody {
+  /// The body of [message]'s row.
+  static String encode(ChatServerMessage message) =>
+      json.encode(const ChatServerMessageCodec().encode(message));
+
+  /// The message [body] holds; null for a body in the app's own form
+  /// (`ChatMessageCacheCodec`), which does not name the message's id. Text
+  /// that is no JSON, or an object of this form with a bad field, throws a
+  /// [FormatException].
+  static ChatServerMessage? tryDecode(String body) =>
+      switch (json.decode(body)) {
+        final Map<String, Object?> stored when stored.containsKey(_Key.id) =>
+          const ChatServerMessageCodec().decode(stored),
+        _ => null,
+      };
+}

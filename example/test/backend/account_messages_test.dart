@@ -6,8 +6,6 @@
 /// read back through its `SyncSource`; then what the Supabase one alone does.
 library;
 
-import 'dart:convert';
-
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
@@ -140,9 +138,8 @@ Future<_Rig> _fake() async {
     source: log,
     chat: chat,
     user: AccountSession$Fake.me.name,
-    textOf: (CachedMessage message) => const ChatServerMessageCodec()
-        .decode(jsonDecode(message.body) as Map<String, Object?>)
-        .body,
+    textOf: (CachedMessage message) =>
+        ChatServerBody.tryDecode(message.body)!.body,
     reach: ({required bool reachable}) => up = reachable,
     refuseNext: (_Call call) => server.script(chat, switch (call) {
       _Call.send => ChatServerScript.reject,

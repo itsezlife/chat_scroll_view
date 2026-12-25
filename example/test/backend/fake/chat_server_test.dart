@@ -271,6 +271,37 @@ void main() {
       expect(codec.decode(codec.encode(message)), message);
     });
 
+    // As the account's log left it in the caches on devices.
+    const body =
+        '{"id":11,"sender":"me",'
+        '"body":"привет \\"**all**\\"\\n😀",'
+        '"sentAt":1796117400000000,"extras":{"invertMedia":true},'
+        '"clientMessageId":"c-1","media":{"item:1.0":{"key":"r:local:a",'
+        '"kind":"photo","w":4}},"editedAt":1796117460000000}';
+
+    test('the body of a row kept on devices decodes, and is written the '
+        'same', () {
+      final message = ChatServerBody.tryDecode(body)!;
+
+      expect(message.id, 11);
+      expect(message.body, 'привет "**all**"\n😀');
+      expect(message.sentAt, DateTime.utc(2026, 12, 1, 9, 30));
+      expect(message.media['item:1.0'], {
+        'key': 'r:local:a',
+        'kind': 'photo',
+        'w': 4,
+      });
+      expect(ChatServerBody.encode(message), body);
+    });
+
+    test('a body in the app\'s own form is not the server\'s', () {
+      expect(
+        ChatServerBody.tryDecode('{"v":3,"kind":"user","content":"x"}'),
+        isNull,
+      );
+      expect(() => ChatServerBody.tryDecode('nope'), throwsFormatException);
+    });
+
     test('a row missing a field throws a FormatException naming it', () {
       expect(
         () => codec.decode({'id': 1, 'sender': 'a', 'body': 'b'}),
