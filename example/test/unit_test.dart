@@ -374,6 +374,8 @@ import 'feature/media_editor/data/attach_edits_test.dart' as attach_edits_test;
 import 'feature/media_editor/data/kept_edits_test.dart' as kept_edits_test;
 import 'feature/media_editor/data/moving_content_test.dart'
     as moving_content_test;
+import 'feature/media_editor/model/editor_typefaces_test.dart'
+    as editor_typefaces_test;
 import 'feature/media_editor/widget/app_editor_skin_test.dart'
     as app_editor_skin_test;
 import 'feature/media_editor/widget/chat_media_edit_screen_test.dart'
@@ -1827,6 +1829,10 @@ void main() {
   group(
     'feature/media_editor/data/moving_content_test.dart',
     moving_content_test.main,
+  );
+  group(
+    'feature/media_editor/model/editor_typefaces_test.dart',
+    editor_typefaces_test.main,
   );
   group(
     'feature/media_editor/widget/app_editor_skin_test.dart',

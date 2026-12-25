@@ -7,6 +7,7 @@ import 'package:chat_scroll_view_example/src/feature/app/model/app_chrome_depend
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_media_loading_style.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_surface_bulletins.dart';
+import 'package:chat_scroll_view_example/src/feature/media_editor/model/editor_typefaces.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_tokens.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
 import 'package:chat_ui/chat_ui.dart'
@@ -21,6 +22,7 @@ import 'package:content_assets/content_assets.dart';
 import 'package:flutter/material.dart' show Theme;
 import 'package:flutter/widgets.dart';
 import 'package:mpx_core/mpx_core.dart' show AssetCacheProvider;
+import 'package:mpx_editor/mpx_editor.dart' show EditPolicyScope;
 import 'package:panel_pages/panel_pages.dart';
 
 /// The app-level scopes every chrome widget reads, over [child].
@@ -161,7 +163,12 @@ class _AppChromeState extends State<AppChrome> {
                         tokens: _messageTokens,
                         child: ReactionStyleScope(
                           style: _reactions,
-                          child: ChromeTextRoot(child: widget.child),
+                          // Every editor of the app: the attach sheet's, a
+                          // sent message's, the settings' pictures.
+                          child: EditPolicyScope(
+                            policy: EditorTypefaces.apply,
+                            child: ChromeTextRoot(child: widget.child),
+                          ),
                         ),
                       ),
                     ),
