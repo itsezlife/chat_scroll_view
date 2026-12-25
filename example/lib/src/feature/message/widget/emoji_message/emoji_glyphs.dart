@@ -19,7 +19,8 @@ class EmojiTicksPainter extends CustomPainter {
     required this.state,
     required this.color,
     required this.vector,
-    this.errorColor = const Color(0xFFDB3535),
+    required this.errorColor,
+    required this.errorMark,
   });
 
   /// What to draw.
@@ -33,6 +34,9 @@ class EmojiTicksPainter extends CustomPainter {
 
   /// The error square's fill.
   final Color errorColor;
+
+  /// The mark on the error square.
+  final Color errorMark;
 
   // Android: the check, in a 12 x 12 box.
   static final Path _androidFull = Path()
@@ -147,7 +151,7 @@ class EmojiTicksPainter extends CustomPainter {
       Paint()..color = errorColor,
     );
     final mark = Paint()
-      ..color = const Color(0xFFFFFFFF)
+      ..color = errorMark
       ..strokeWidth = 1.5
       ..strokeCap = StrokeCap.round;
     final x = size.width / 2;
@@ -165,7 +169,8 @@ class EmojiTicksPainter extends CustomPainter {
       oldDelegate.state != state ||
       oldDelegate.color != color ||
       oldDelegate.vector != vector ||
-      oldDelegate.errorColor != errorColor;
+      oldDelegate.errorColor != errorColor ||
+      oldDelegate.errorMark != errorMark;
 }
 
 /// Paints the views icon (an eye) in [color]: a 17 x 12 almond with a ring
