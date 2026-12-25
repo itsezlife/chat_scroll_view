@@ -78,6 +78,7 @@ import 'feature/app/controller/overlay_pause_observer_test.dart'
     as overlay_pause_observer_test;
 import 'feature/app/controller/pre_ime_back_native_test.dart'
     as pre_ime_back_native_test;
+import 'feature/app/data/app_stores_test.dart' as app_stores_test;
 import 'feature/app/model/app_platform_policy_test.dart'
     as app_platform_policy_test;
 import 'feature/app/widget/app_chrome_text_test.dart' as app_chrome_text_test;
@@ -621,6 +622,7 @@ void main() {
     'feature/app/widget/app_chrome_text_test.dart',
     app_chrome_text_test.main,
   );
+  group('feature/app/data/app_stores_test.dart', app_stores_test.main);
   group(
     'feature/app/model/app_platform_policy_test.dart',
     app_platform_policy_test.main,
