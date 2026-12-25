@@ -10,6 +10,7 @@ import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_label.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page.dart';
@@ -51,8 +52,10 @@ void main() {
         ChatDemoApp(
           start: start,
           softKeyboard: keyboard,
-          chatDataSourceLoader: () async =>
-              GeneratedChatDataSource(messageCount: 20),
+          chats: ChatRepository$Lab(
+            dependencies,
+            source: () async => GeneratedChatDataSource(messageCount: 20),
+          ),
         ),
       ),
     );

@@ -17,6 +17,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dar
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/debug_tools_lab.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/lab_backend.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_debug_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/outbox_debug_panel.dart';
@@ -66,7 +67,7 @@ void main() {
       dependencies.inject(
         ChatDemoApp(
           softKeyboard: keyboard,
-          chatDataSourceLoader: () async => source,
+          chats: ChatRepository$Lab(dependencies, source: () async => source),
         ),
       ),
     );

@@ -265,7 +265,7 @@ void main() {
         chat ?? dependencies.backend.chats.start,
         backend: dependencies.backend,
         cache: dependencies.messageCache,
-      )();
+      );
       addTearDown(history.dispose);
       return history;
     }

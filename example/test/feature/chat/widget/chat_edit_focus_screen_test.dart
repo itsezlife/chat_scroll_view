@@ -12,6 +12,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_cha
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_selection_actions.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -35,8 +36,10 @@ Future<void> _openChat(WidgetTester tester) async {
     dependencies.inject(
       ChatDemoApp(
         softKeyboard: keyboard,
-        chatDataSourceLoader: () async =>
-            GeneratedChatDataSource(messageCount: 200),
+        chats: ChatRepository$Lab(
+          dependencies,
+          source: () async => GeneratedChatDataSource(messageCount: 200),
+        ),
       ),
     ),
   );

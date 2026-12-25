@@ -1,5 +1,5 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/data/chat_data_source_extension.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_open_position.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleListener, WidgetsBinding;
 
@@ -40,8 +40,8 @@ import 'package:flutter/widgets.dart' show AppLifecycleListener, WidgetsBinding;
 ///
 /// On show, if the span placed the boundary, the boundary still stands
 /// there, and [ChatScrollController.isAtTail] was `true` on hide, the
-/// controller jumps to it at [ChatDataSourceX.unreadBoundaryAlignment] with
-/// [ChatDataSourceX.unreadBoundaryPixelOffset], the same placement as
+/// controller jumps to it at [ChatOpenPosition.unreadBoundaryAlignment] with
+/// [ChatOpenPosition.unreadBoundaryPixelOffset], the same placement as
 /// opening at the first unread message. A reader who was
 /// scrolled up keeps the position, with the boundary moved below.
 ///
@@ -391,8 +391,8 @@ final class UnreadBoundaryController implements ValueListenable<int?> {
     if (span.standingPlacement(value) case final placed?) {
       _controller.jumpTo(
         placed,
-        alignment: ChatDataSourceX.unreadBoundaryAlignment,
-        pixelOffset: ChatDataSourceX.unreadBoundaryPixelOffset,
+        alignment: ChatOpenPosition.unreadBoundaryAlignment,
+        pixelOffset: ChatOpenPosition.unreadBoundaryPixelOffset,
       );
     }
   }

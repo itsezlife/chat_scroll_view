@@ -8,6 +8,7 @@ import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_compos
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialize_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_wallpaper/chat_wallpaper.dart';
 import 'package:content_model/testing.dart';
@@ -53,8 +54,11 @@ final class WallpaperHarness {
       dependencies.inject(
         ChatDemoApp(
           start: start,
-          chatDataSourceLoader: () async =>
-              GeneratedChatDataSource(messageCount: kWallpaperPerfMessages),
+          chats: ChatRepository$Lab(
+            dependencies,
+            source: () async =>
+                GeneratedChatDataSource(messageCount: kWallpaperPerfMessages),
+          ),
         ),
       ),
     );

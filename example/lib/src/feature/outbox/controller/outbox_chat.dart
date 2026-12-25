@@ -99,8 +99,9 @@ final class OutboxChat {
       }
       return binding..delivery = delivery;
     }
-    _$source = source;
+    // Held once bound: a source the outbox refused stays the caller's.
     final binding = _$binding = _makeBinding(source, delivery);
+    _$source = source;
     // Before the restore puts any row in: the server counts on from the
     // history the source holds.
     final remote = _$remote = _messages.openChat(chatId, source);

@@ -12,6 +12,7 @@ import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/video_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/playback_tuning.dart';
@@ -82,10 +83,13 @@ void main() {
       dependencies.inject(
         ChatDemoApp(
           softKeyboard: keyboard,
-          chatDataSourceLoader: () async => GeneratedChatDataSource(
-            messageCount: 4,
-            style: GeneratedMessageStyle.showcase,
-            showcase: [StickerMessageBody.of(clip)],
+          chats: ChatRepository$Lab(
+            dependencies,
+            source: () async => GeneratedChatDataSource(
+              messageCount: 4,
+              style: GeneratedMessageStyle.showcase,
+              showcase: [StickerMessageBody.of(clip)],
+            ),
           ),
         ),
       ),

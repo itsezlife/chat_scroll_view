@@ -41,15 +41,16 @@ import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_viewpo
 import 'package:chat_scroll_view_example/src/feature/chat/controller/emoji_interaction_batcher.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/unread_boundary_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/android_clipboard_toast.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/data/chat_data_source_extension.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/data/chat_history.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_open_window.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/data/chat_repository.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_back_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_copy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_messages_copy_format.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_open_position.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/debug_tools.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/demo_chat_counts.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/link_activation_labels.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/unread_boundary_sender_run_layout.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_dialogs.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
@@ -162,9 +163,6 @@ import 'package:mpx_ui/mpx_ui.dart'
 import 'package:panel_presentation/panel_presentation.dart';
 import 'package:viewport_scroll/viewport_scroll.dart' show ViewportScrollRouter;
 
-/// Supplies the message source of a [WidgetChatScreen].
-typedef ChatDataSourceLoader = Future<ChatDataSource> Function();
-
 /// Demo screen for the widget-based [ChatScrollView] — the chat viewport,
 /// a bottom composer, the emoji panel and a contextual selection bar, wired
 /// together.
@@ -176,12 +174,11 @@ class WidgetChatScreen extends StatefulWidget {
   const WidgetChatScreen({
     required this.dependencies,
     required this.chatId,
-    required this.dataSourceLoader,
+    required this.chats,
     this.softKeyboard = const PlatformSoftKeyboard(),
     this.presentationPolicy,
     this.kind = ChatDeliveryKind.standard,
     this.title,
-    this.outlivesLaunch = true,
     this.rights,
     this.attachPicker,
     super.key,
@@ -203,12 +200,8 @@ class WidgetChatScreen extends StatefulWidget {
   /// The app's long-lived dependencies; the screen disposes none of them.
   final Dependencies dependencies;
 
-  /// Makes the chat's message source: its history on the account's server
-  /// (`ChatComposition.history`), or a harness's own.
-  ///
-  /// The screen owns the returned source and disposes it, unless the outbox's
-  /// binding keeps it.
-  final ChatDataSourceLoader dataSourceLoader;
+  /// Opens the chat, by [chatId].
+  final ChatRepository chats;
 
   /// The soft keyboard's readings and commands.
   final SoftKeyboardPort softKeyboard;
@@ -231,18 +224,21 @@ class WidgetChatScreen extends StatefulWidget {
   /// for the rights of its [kind] (`DemoChatRights.forKind`).
   final DemoChatRights? rights;
 
-  /// Whether [chatId] names the same conversation at the next launch: its
-  /// reading position and unsent text are then kept on the device. False
-  /// for a history made anew each time, whose ids say nothing the next
-  /// time.
-  final bool outlivesLaunch;
-
   @override
   State<WidgetChatScreen> createState() => _WidgetChatScreenState();
 }
 
 class _WidgetChatScreenState extends State<WidgetChatScreen> {
-  ChatDataSource? _dataSource;
+  /// The chat once its data is ready; null while it opens and after an open
+  /// that failed.
+  OpenedChat? _opened;
+
+  ChatDataSource? get _dataSource => _opened?.source;
+
+  /// The chat's side of the outbox: its sends, and the server's messages
+  /// delivered into the chat.
+  OutboxChat? get _outboxChat => _opened?.outbox;
+
   late final ChatScrollController _controller;
 
   /// Stops reporting [_controller]'s motion to the app's scrolling surfaces.
@@ -272,11 +268,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   late final MessageMediaState _mediaState = MessageMediaState(
     sendOrigin: widget.dependencies.outbox.outbox.takeSendOrigin,
   );
-
-  /// The chat's side of the outbox: its sends, the server's messages
-  /// delivered into the chat, and the message source it keeps for the app's
-  /// run. Null until the chat's source is loaded.
-  OutboxChat? _outboxChat;
 
   /// How the user's own messages are on their way, for the rows and the
   /// menu.
@@ -395,20 +386,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// The server's unread count of this chat, for the page-down counter
   /// (account sync's; null for a chat not on it).
   MappedValueListenable<List<ChatSummary>, int?>? _serverUnread;
-
-  /// Whether this chat follows account sync: every chat while the app runs
-  /// it (the demo chats over the demo server's log, the backend's chat
-  /// over the backend's).
-  bool get _onAccountSync => widget.dependencies.accountSync != null;
-
-  /// Whether what is read here goes to the server: to the account's list, or
-  /// to a server that keeps the chat's read mark itself.
-  bool get _sendsReadMarks =>
-      _onAccountSync ||
-      switch (_dataSource) {
-        final ChatReadMarkSource source => source.keepsReadMark,
-        _ => false,
-      };
 
   /// Page-down chrome show-intent — drives [ChatSideControlsBar] stack slot.
   ///
@@ -623,9 +600,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         _inputSet?.flushDraft();
         // A read mark still held in the action log's delay goes now, as
         // the app may not come back.
-        if (_sendsReadMarks) {
-          _outboxChat?.binding.flushActions();
-        }
+        _flushReadMark();
       },
       // What shows now is seen: the gate opens and the read mark catches
       // up with it.
@@ -1258,9 +1233,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     // was while it was attached.
     _readingPosition?.dispose();
     // A read mark still held in the action log's delay goes now.
-    if (_sendsReadMarks) {
-      _outboxChat?.binding.flushActions();
-    }
+    _flushReadMark();
     _pillLastSeenBaseline.dispose();
     widget.dependencies.notifications?.visibleChat.hidden(widget.chatId);
     _readGate
@@ -1299,7 +1272,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _presenceFeed?.dispose();
     _inputSet?.dispose();
     _leaveOutbox();
-    _disposeOwnSource();
     _messageMenu = null;
     _bulletinObstruction?.dispose();
     _attach.dispose();
@@ -1308,11 +1280,10 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     super.dispose();
   }
 
-  /// Frees the message source unless the outbox's binding keeps it.
-  void _disposeOwnSource() {
-    final source = _dataSource;
-    if (source == null || (_outboxChat?.holds(source) ?? false)) return;
-    source.dispose();
+  void _flushReadMark() {
+    if (_opened case OpenedChat(sendsReadMarks: true, :final outbox)) {
+      outbox.binding.flushActions();
+    }
   }
 
   Future<void> _init() async {
@@ -1328,78 +1299,25 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     });
 
     try {
-      // A chat the outbox sends for keeps its source in the outbox's binding
-      // across opens: its outgoing rows and sent messages are there.
-      final outboxChat = widget.dependencies.outbox.chat(widget.chatId);
-      final backend = outboxChat.source ?? await widget.dataSourceLoader();
-
-      // The screen may have been popped while `load()` was in flight. The
-      // `dispose()` above already ran with `_dataSource == null`, so we
-      // would otherwise assign the newly-loaded source into the dead State
-      // and never free it.
-      if (!mounted) {
-        if (!outboxChat.holds(backend)) backend.dispose();
-        return;
-      }
-      // Owned from here on: `dispose()` and the catch below free it, unless
-      // the outbox's binding holds it.
-      _dataSource = backend;
-      // Every chat sends through the outbox, the backend's too: a send shows
-      // at once with the clock, outlives a restart and goes again, with the
-      // same client message id, until the server answers.
-      final outbox = outboxChat.bind(backend, delivery: widget.kind.delivery);
-      _outboxChat = outboxChat;
-      _rights.followSendInFlight(outbox.sendInFlight);
-      _enterOutbox(outbox);
-      // Messages an earlier run left sending come back first.
-      await outbox.restore();
+      final opened = await widget.chats.open(widget.chatId, kind: widget.kind);
+      // Popped while the chat was read: the outbox holds what was opened.
       if (!mounted) return;
+      _opened = opened;
+      final OpenedChat(source: backend, :position) = opened;
+      final outbox = opened.outbox.binding;
+      _rights.followSendInFlight(outbox.sendInFlight);
+      _enterOutbox(opened);
       // An edit ends when its message is deleted.
       _input.bindMessages(backend);
       // The composer keeps this chat's unsent text; a chat that does not
       // outlive a relaunch keeps none.
-      if (widget.outlivesLaunch) {
-        unawaited(_input.bindDrafts(widget.dependencies.drafts, widget.chatId));
+      if (opened.outlivesLaunch) {
+        _input.keepDraft(
+          widget.dependencies.drafts,
+          widget.chatId,
+          saved: opened.draft,
+        );
       }
-
-      // The chat opens at the read mark: the server's (the backend's own
-      // call, or the account's chat list), with a read mark of this device
-      // the server has not confirmed yet over it. A chat with no known mark
-      // (the bundled sources off account sync, a thread the account's list
-      // does not have) opens without one and reads nothing it has not
-      // shown.
-      final account = switch (widget.dependencies.accountSync) {
-        final sync? when _onAccountSync => sync.readMarkOf(widget.chatId),
-        _ => null,
-      };
-      final stored = switch (backend) {
-        final ChatReadMarkSource source => await source.openingReadMark(),
-        _ => null,
-      };
-      final lastRead = !_sendsReadMarks
-          ? null
-          : switch (_later(_later(stored, account), outbox.pendingReadMark)) {
-              final mark? => outbox.rowOfReadMark(mark),
-              null => null,
-            };
-      final centerBands = widget.dependencies.centerBands;
-      final savedCenterBand = widget.outlivesLaunch
-          ? await centerBands.read(widget.chatId)
-          : null;
-      final openPosition = await backend.resolveOpenPosition(
-        storedLastRead: lastRead,
-        isSelfMessage: _isSelfMessage,
-        // No row is loaded yet to walk back through: a saved message the
-        // server keeps deleted lands on the nearest older one here.
-        savedCenterBand: switch ((savedCenterBand, _outboxChat)) {
-          (final band?, final chat?) => ChatCenterBand(
-            messageId: chat.keptAtOrBefore(band.messageId),
-            offsetFromMessageTop: band.offsetFromMessageTop,
-          ),
-          (final band, _) => band,
-        },
-      );
-      if (!mounted) return;
 
       _messageMenu = MessageMenu(
         dataSource: backend,
@@ -1470,6 +1388,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       _search?.dispose();
       _search = ChatSearchController(dataSource: backend);
       final newest = backend.newestKnownId;
+      final lastRead = opened.readMark;
       // The baseline the chat opens with is where its reads start from,
       // not a read itself.
       _readSent = null;
@@ -1483,18 +1402,19 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         dataSource: backend,
         controller: _controller,
         isSelfMessage: _isSelfMessage,
-        boundary: switch (openPosition) {
-          MessageOpenPosition(:final unreadBoundary) => unreadBoundary,
-          CenterBandOpenPosition() => null,
+        readElsewhere: opened.readElsewhere,
+        boundary: switch (position) {
+          ChatOpenPosition$Message(:final unreadBoundary) => unreadBoundary,
+          ChatOpenPosition$CenterBand() => null,
         },
       );
-      if (_onAccountSync) {
+      if (opened.followsAccount) {
         _serverUnread ??= widget.dependencies.accountSync?.unreadOf(
           widget.chatId,
         );
       }
-      switch (openPosition) {
-        case MessageOpenPosition(
+      switch (position) {
+        case ChatOpenPosition$Message(
           :final anchor,
           :final alignment,
           :final tailFitFraction,
@@ -1506,7 +1426,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
             tailFitFraction: tailFitFraction,
             pixelOffset: pixelOffset,
           );
-        case CenterBandOpenPosition(
+        case ChatOpenPosition$CenterBand(
           :final centerBand,
           :final pendingBoundaryFrom,
         ):
@@ -1519,11 +1439,11 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           );
       }
       _readingPosition?.dispose();
-      _readingPosition = widget.outlivesLaunch
+      _readingPosition = opened.outlivesLaunch
           ? ChatReadingPositionKeeper(
-              store: centerBands,
+              store: widget.dependencies.centerBands,
               chatId: widget.chatId,
-              saved: savedCenterBand,
+              saved: opened.centerBand,
               centerBand: _controller.centerBand,
               isAtTail: _controller.isAtTail,
               readMark: _pillLastSeenBaseline,
@@ -1532,13 +1452,11 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       // The rows the chat opens at, and their media's previews, before it
       // shows: each media cell draws its preview on its first frame.
       await ChatOpenWindow.prepare(
-        source: switch (backend) {
-          final ChatOpenWindowSource source => source,
-          _ => null,
-        },
-        anchor: switch (openPosition) {
-          MessageOpenPosition(:final anchor) => anchor,
-          CenterBandOpenPosition(:final centerBand) => centerBand.messageId,
+        source: opened.window,
+        anchor: switch (position) {
+          ChatOpenPosition$Message(:final anchor) => anchor,
+          ChatOpenPosition$CenterBand(:final centerBand) =>
+            centerBand.messageId,
         },
         warmPreviews: widget.dependencies.warmPreviews,
         sinceOpen: sinceOpen,
@@ -1555,8 +1473,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       _unreadBoundary = null;
       _readingPosition?.dispose();
       _readingPosition = null;
-      _disposeOwnSource();
-      _dataSource = null;
+      _leaveOutbox();
+      _opened = null;
       _messageMenu = null;
       _errorMessage = error.toString();
     }
@@ -1567,11 +1485,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     // A chat pushed held slides in now, its rows built in this frame.
     HeldOpenScope.ready(context);
   }
-
-  static int? _later(int? a, int? b) => switch ((a, b)) {
-    (final a?, final b?) => math.max(a, b),
-    (final a, final b) => a ?? b,
-  };
 
   /// The most rows one read counts off the chat list's unread count.
   static const int _readCountSpan = 4096;
@@ -1608,26 +1521,26 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     }
     if (baseline <= sent || _dataSource?.newestKnownId == null) return;
     if (!_readGate.value) return;
-    final chat = _outboxChat;
-    if (chat == null || !_sendsReadMarks) return;
-    final upTo = chat.binding.serverReadMarkAt(baseline);
-    final read = _readIncoming(
-      sent,
-      baseline,
-      serverIdOf: chat.binding.serverIdOf,
-    );
-    _readSent = baseline;
-    chat.markRead(upTo);
-    widget.dependencies.accountSync?.localChanges.put(
-      widget.chatId,
-      ChatListLocalChange.readUpTo(upTo, read: read),
-    );
-    // The read's notifications go at once too, not when the server's read
-    // comes back.
-    widget.dependencies.notifications?.notifications.readHere(
-      widget.chatId,
-      upTo,
-    );
+    if (_opened case OpenedChat(sendsReadMarks: true, outbox: final chat)) {
+      final upTo = chat.binding.serverReadMarkAt(baseline);
+      final read = _readIncoming(
+        sent,
+        baseline,
+        serverIdOf: chat.binding.serverIdOf,
+      );
+      _readSent = baseline;
+      chat.markRead(upTo);
+      widget.dependencies.accountSync?.localChanges.put(
+        widget.chatId,
+        ChatListLocalChange.readUpTo(upTo, read: read),
+      );
+      // The read's notifications go at once too, not when the server's read
+      // comes back.
+      widget.dependencies.notifications?.notifications.readHere(
+        widget.chatId,
+        upTo,
+      );
+    }
   }
 
   // The server ids of the incoming messages among the rows after [from] up
@@ -1688,8 +1601,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     unawaited(
       _controller.animateTo(
         fromId,
-        alignment: ChatDataSourceX.unreadBoundaryAlignment,
-        pixelOffset: ChatDataSourceX.unreadBoundaryPixelOffset,
+        alignment: ChatOpenPosition.unreadBoundaryAlignment,
+        pixelOffset: ChatOpenPosition.unreadBoundaryPixelOffset,
         highlight: false,
       ),
     );
@@ -1772,78 +1685,21 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   Future<void> _sendComposed(ChatOutgoingMessage message) =>
       _sendInChat(message.body, payload: message.toJson()..remove('body'));
 
-  // A chat the outbox sends for deletes through it: the server keeps the
-  // delete, so the message stays gone after a restart.
+  // Through the outbox: the server keeps the delete, so the message stays gone
+  // after a restart.
   void _handleDeleteSelected(Iterable<int> ids) {
-    final toDelete = ids.toList();
-    switch (_outboxChat) {
-      case final chat?:
-        chat.binding.deleteMessages(toDelete);
-      case null:
-        _dataSource?.removeMessages(toDelete);
-    }
+    _outboxChat?.binding.deleteMessages(ids.toList());
     _selection.clear();
   }
 
   // Takes [item] out of the album [messageId]; its other items and its
   // caption stay.
-  void _deleteMediaItem(int messageId, MediaItem item) {
-    if (_outboxChat case final chat?) {
-      chat.removeItem(messageId, item.id);
-      return;
-    }
-    final ds = _dataSource;
-    if (ds?.getMessage(messageId) case final UserChatMessage message?) {
-      final rest = [
-        for (final kept in message.media)
-          if (kept.id != item.id) kept,
-      ];
-      if (rest.isEmpty) {
-        _handleDeleteSelected([messageId]);
-        return;
-      }
-      ds!.updateMessage(
-        UserChatMessage.preParsed(
-          id: message.id,
-          sender: message.sender,
-          senderId: message.senderId,
-          createdAt: message.createdAt,
-          updatedAt: DateTime.now(),
-          body: message.body,
-          isProtected: message.isProtected,
-          media: rest,
-          payload: message.payload,
-        ),
-      );
-    }
-  }
+  void _deleteMediaItem(int messageId, MediaItem item) =>
+      _outboxChat?.removeItem(messageId, item.id);
 
-  Future<void> _handleEditSelected(int messageId, String text) async {
-    // The server keeps the edit of a chat the outbox sends for.
-    if (_outboxChat case final chat?) {
-      chat.edit(messageId, text);
-      return;
-    }
-    final ds = _dataSource;
-    final message = ds?.getMessage(messageId);
-    if (message != null) {
-      ds?.updateMessage(
-        UserChatMessage(
-          id: message.id,
-          sender: message.sender,
-          senderId: message.senderId,
-          createdAt: message.createdAt,
-          updatedAt: DateTime.now(),
-          content: text,
-          media: message.media,
-          payload: switch (message) {
-            UserChatMessage(:final payload) => payload,
-            _ => const {},
-          },
-        ),
-      );
-    }
-  }
+  // The server keeps the edit.
+  Future<void> _handleEditSelected(int messageId, String text) async =>
+      _outboxChat?.edit(messageId, text);
 
   /// Host message-menu seam for a primary tap and a secondary click (the
   /// request's gesture): the menu's policy says which of them open it on the
@@ -1882,7 +1738,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
 
   // What this screen hears of the chat's outbox while it is open; safe to
   // call again on a retried open.
-  void _enterOutbox(OutboxBinding outbox) {
+  void _enterOutbox(OpenedChat opened) {
+    final outbox = opened.outbox.binding;
     _stopCapabilities?.call();
     _stopCapabilities = outbox.followCapabilities(_rights.capabilities);
     _delivery = MessageDelivery$Outbox(outbox, askForSource: _askForLostSource);
@@ -1890,21 +1747,18 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       ..addDeniedListener(_rights.showDenied)
       ..addSendPhaseListener(_announceOutgoing)
       ..addEditSettledListener(_onEditSettled);
-    if (_onAccountSync) {
-      outbox
-        ..addReadElsewhereListener(_onReadElsewhere)
-        ..addHistoryStaleListener(_onHistoryStale);
-    }
+    opened.historyStale.addListener(_onHistoryStale);
   }
 
   void _leaveOutbox() {
     _stopCapabilities?.call();
-    _outboxChat?.binding
-      ?..removeDeniedListener(_rights.showDenied)
+    final opened = _opened;
+    if (opened == null) return;
+    opened.historyStale.removeListener(_onHistoryStale);
+    opened.outbox.binding
+      ..removeDeniedListener(_rights.showDenied)
       ..removeSendPhaseListener(_announceOutgoing)
-      ..removeEditSettledListener(_onEditSettled)
-      ..removeReadElsewhereListener(_onReadElsewhere)
-      ..removeHistoryStaleListener(_onHistoryStale);
+      ..removeEditSettledListener(_onEditSettled);
   }
 
   // A refused edit: the message went back to its text; the notice shows on
@@ -1914,8 +1768,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       _surfaces.show(ChatBulletins.editFailed(ChatBulletinStrings.of(_l10n)));
     }
   }
-
-  void _onReadElsewhere(int upTo) => _unreadBoundary?.clear();
 
   // A send's start and end, spoken by assistive technology.
   void _announceOutgoing(OutgoingMessage _, OutboxSendPhase phase) {

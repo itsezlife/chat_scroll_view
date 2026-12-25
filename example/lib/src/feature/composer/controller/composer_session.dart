@@ -836,9 +836,20 @@ final class ChatInputSet {
         stackTrace: stackTrace,
       );
     }
-    if (_disposed) return;
-    if (stored != null && composer.richText.isEmpty && _editing.value == null) {
-      _restoreDraft(stored);
+    keepDraft(store, chatId, saved: stored);
+  }
+
+  /// As [bindDrafts], with the draft [store] holds of [chatId] already read:
+  /// [saved], null for none.
+  void keepDraft(
+    ChatDraftStore store,
+    ChatId chatId, {
+    required ComposerDraft? saved,
+  }) {
+    if (_disposed || _draftSync != null) return;
+    _bindingDrafts = true;
+    if (saved != null && composer.richText.isEmpty && _editing.value == null) {
+      _restoreDraft(saved);
     }
     _draftSync = ChatDraftSync(
       store: store,
@@ -847,7 +858,7 @@ final class ChatInputSet {
       editing: _editing,
       editingId: () => _editing.value?.id,
       linkPreview: linkPreview,
-      saved: stored,
+      saved: saved,
     );
   }
 

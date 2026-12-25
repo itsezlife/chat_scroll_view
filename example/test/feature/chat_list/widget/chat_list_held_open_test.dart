@@ -6,6 +6,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_cha
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_ui/chat_ui.dart' show HeldOpenPolicy;
 import 'package:content_model/content_model.dart' show CachedChatId;
@@ -29,7 +30,7 @@ void main() {
 
   Future<void> pumpList(
     WidgetTester tester,
-    ChatDataSourceLoader load, {
+    ChatFixtureLoader load, {
     CachedChatId? requested,
   }) async {
     final dependencies = (await tester.runAsync(
@@ -44,7 +45,7 @@ void main() {
         ChatDemoApp(
           start: StartDestination.chatList,
           softKeyboard: keyboard,
-          chatDataSourceLoader: load,
+          chats: ChatRepository$Lab(dependencies, source: load),
         ),
       ),
     );

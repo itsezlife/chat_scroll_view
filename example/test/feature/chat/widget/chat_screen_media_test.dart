@@ -10,6 +10,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_me
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/demo_photos.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
@@ -90,7 +91,7 @@ void main() {
         ChatDemoApp(
           start: StartDestination.chatList,
           softKeyboard: keyboard,
-          chatDataSourceLoader: () async => _chat(),
+          chats: ChatRepository$Lab(dependencies, source: () async => _chat()),
         ),
       ),
     );

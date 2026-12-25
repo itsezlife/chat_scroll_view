@@ -5,6 +5,7 @@ import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_compos
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialize_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
@@ -128,8 +129,11 @@ final class _ChatHarness {
     await tester.pumpWidget(
       dependencies.inject(
         ChatDemoApp(
-          chatDataSourceLoader: () async =>
-              GeneratedChatDataSource(messageCount: _messageCount),
+          chats: ChatRepository$Lab(
+            dependencies,
+            source: () async =>
+                GeneratedChatDataSource(messageCount: _messageCount),
+          ),
         ),
       ),
     );
