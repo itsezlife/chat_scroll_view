@@ -59,6 +59,8 @@ import 'common/model/chat_message_markdown_test.dart'
     as chat_message_markdown_test;
 import 'common/platform/cache_directory_test.dart' as cache_directory_test;
 import 'common/router/app_sheet_test.dart' as app_sheet_test;
+import 'common/router/app_surface_keyboard_test.dart'
+    as app_surface_keyboard_test;
 import 'common/storage/database_test.dart' as database_test;
 import 'common/storage/drift_web_assets_test.dart' as drift_web_assets_test;
 import 'common/util/mapped_value_listenable_test.dart'
@@ -70,8 +72,6 @@ import 'feature/account/controller/backend_account_sync_test.dart'
     as backend_account_sync_test;
 import 'feature/account/controller/connection_status_test.dart'
     as connection_status_test;
-import 'feature/app/controller/app_surface_keyboard_test.dart'
-    as app_surface_keyboard_test;
 import 'feature/app/controller/frame_rate_boost_test.dart'
     as frame_rate_boost_test;
 import 'feature/app/controller/overlay_pause_observer_test.dart'
@@ -630,7 +630,7 @@ void main() {
     initialize_dependencies_test.main,
   );
   group(
-    'feature/app/controller/app_surface_keyboard_test.dart',
+    'common/router/app_surface_keyboard_test.dart',
     app_surface_keyboard_test.main,
   );
   group(

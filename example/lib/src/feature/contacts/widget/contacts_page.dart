@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:bulletins/bulletins.dart' show BulletinScope;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatListDataSource;
-import 'package:chat_scroll_view_example/src/common/router/chat_page_route.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/contacts/data/contact_writer.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page_frame.dart';
