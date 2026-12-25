@@ -22,6 +22,7 @@ import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_v
     show JournalFilter;
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_media_saves.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_editability.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
@@ -30,7 +31,6 @@ import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_emoji_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_media.dart'
     show MessageMenuMediaRows;
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/chat_pack_targets.dart';
 import 'package:content_model/content_model.dart'
     show

@@ -1,8 +1,8 @@
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/row_entrance.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ChromeInputClass, ChromeWidthClass;
 import 'package:flutter/widgets.dart';

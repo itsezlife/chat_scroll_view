@@ -1,6 +1,6 @@
 import 'package:chat_outbox/chat_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/widget/delivery_mark_motion.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/delivery_mark_motion.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';

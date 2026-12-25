@@ -4,8 +4,8 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/showcase_bodi
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/document_embed.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/demo_documents.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier;

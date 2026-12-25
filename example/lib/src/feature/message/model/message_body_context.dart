@@ -13,9 +13,9 @@ import 'package:chat_scroll_view_example/src/feature/message/model/reference_med
 import 'package:chat_scroll_view_example/src/feature/message/model/sticker_play_memory.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/document_embed.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart'
     show DescribeContent;
-import 'package:chat_scroll_view_example/src/feature/packs/data/demo_documents.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';

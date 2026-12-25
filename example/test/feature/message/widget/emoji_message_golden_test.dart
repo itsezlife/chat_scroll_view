@@ -3,7 +3,7 @@ import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizat
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_tokens.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/demo_emoji_message.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_header_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_reactions_row.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
@@ -57,7 +57,7 @@ const _reactions = [
 
 void main() {
   useGoldenBaselines(
-    'test/feature/message/widget/demo_emoji_message_golden_test.dart',
+    'test/feature/message/widget/emoji_message_golden_test.dart',
     tolerance: 0.005,
   );
   TestWidgetsFlutterBinding.ensureInitialized();

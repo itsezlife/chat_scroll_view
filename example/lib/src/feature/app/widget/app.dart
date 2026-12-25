@@ -29,7 +29,7 @@ import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart'
     show AttachPicker;
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/demo_markdown_theme.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_markdown_theme.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/widget/notification_prompt_gate.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/model/settings_groups.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page.dart';

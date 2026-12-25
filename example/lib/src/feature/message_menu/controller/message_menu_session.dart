@@ -12,14 +12,14 @@ import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_poli
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_copy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_messages_copy_format.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart'
+    show FailedBadgePart, MessageDelivery;
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_icons.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_label.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_emoji_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_media.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart'
-    show FailedBadgePart, MessageDelivery;
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ChromeIconId, ChromeInputClass;
 import 'package:content_model/content_model.dart'

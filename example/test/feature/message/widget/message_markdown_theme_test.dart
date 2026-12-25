@@ -1,4 +1,4 @@
-import 'package:chat_scroll_view_example/src/feature/message/widget/demo_markdown_theme.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_markdown_theme.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';

@@ -55,7 +55,7 @@ Widget _box({
 
 void main() {
   useGoldenBaselines(
-    'test/feature/message/widget/demo_widgets_golden_test.dart',
+    'test/feature/message/widget/message_widgets_golden_test.dart',
   );
   // Goldens sit next to this file, also when test/unit_test.dart runs it.
   group('demo widget goldens', () {

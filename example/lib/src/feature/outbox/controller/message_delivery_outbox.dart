@@ -1,6 +1,6 @@
 import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
 import 'package:content_model/content_model.dart' show MediaItemId;
 import 'package:flutter/foundation.dart' show Listenable;
 import 'package:mpx_transfer/mpx_transfer.dart' show SourceBytes;
