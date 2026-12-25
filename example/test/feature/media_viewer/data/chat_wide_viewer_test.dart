@@ -2,8 +2,8 @@
 /// whole chat's list of the tapped item's kind, at the item's place in it,
 /// paging from message to message, with each message's chrome.
 ///
-/// **Seam:** a tap on a `DemoMessageBubble` cell of a mounted
-/// `ChatScrollView` whose `ChatMediaHost` opens `ChatMediaViewer.open` with
+/// **Seam:** a tap on a `MessageBubble` cell of a mounted
+/// `ChatScrollView` whose `MessageMediaBinding` opens `ChatMediaViewer.open` with
 /// a `ChatMediaViewerContext.forSource` over the chat's data source (a
 /// `ChatMessageArchive`), a `ScanningChatMediaHistory` and the chat's
 /// `MessageMediaState`, composed as the chat screen composes them; over a
@@ -14,17 +14,19 @@ import 'dart:async';
 
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
+import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/common/content/video_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/media_viewer/data/chat_media_entries.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_time.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/video_sticker_pack.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
@@ -36,6 +38,9 @@ import 'package:message_media/message_media.dart';
 import 'package:mpx_core/mpx_core.dart' show AssetCacheProvider;
 import 'package:mpx_core/testing.dart' show FakeAssetProducer;
 import 'package:mpx_ui/mpx_ui.dart';
+
+import '../../../support/message_media_taps_fake.dart';
+import '../../../support/test_l10n.dart';
 
 final class _Source extends ChatDataSource implements ChatMessageArchive {
   _Source(List<IChatMessage> messages) {
@@ -60,13 +65,13 @@ final class _Source extends ChatDataSource implements ChatMessageArchive {
   ];
 }
 
-DemoMediaPart _photo(DemoPhoto photo) =>
+SeedMediaPart _photo(BundledPhoto photo) =>
     (descriptor: photo.descriptor, kind: null, spoiler: false);
 
-UserChatMessage _message(
+ChatMessage$User _message(
   int id,
   String sender,
-  DemoMediaMessage media, {
+  SeedMediaMessage media, {
   bool protected = false,
 }) {
   final message = media.toMessage(
@@ -74,7 +79,7 @@ UserChatMessage _message(
     sender: sender,
     time: DateTime.utc(2026, 1, 1, 12, id),
   );
-  return UserChatMessage.preParsed(
+  return ChatMessage$User.preParsed(
     id: message.id,
     sender: message.sender,
     createdAt: message.createdAt,
@@ -130,24 +135,27 @@ void main() {
       _message(
         0,
         'Alice',
-        DemoMediaMessage(parts: [_photo(DemoPhotos.harbour)]),
+        SeedMediaMessage(parts: [_photo(BundledPhotos.harbour)]),
       ),
       _message(
         1,
         'Bob',
-        DemoMediaMessage(body: 'The tower', parts: [_photo(DemoPhotos.tower)]),
+        SeedMediaMessage(
+          body: 'The tower',
+          parts: [_photo(BundledPhotos.tower)],
+        ),
       ),
       _message(
         2,
         'Carol',
-        DemoMediaMessage(
-          parts: [_photo(DemoPhotos.cliff), _photo(DemoPhotos.meadow)],
+        SeedMediaMessage(
+          parts: [_photo(BundledPhotos.cliff), _photo(BundledPhotos.meadow)],
         ),
       ),
       _message(
         3,
         'Dan',
-        DemoMediaMessage(
+        SeedMediaMessage(
           parts: [
             (
               descriptor: VideoStickerPack.gifs.first.descriptor,
@@ -160,11 +168,15 @@ void main() {
       _message(
         4,
         'Eve',
-        DemoMediaMessage(parts: [_photo(DemoPhotos.skyline)]),
+        SeedMediaMessage(parts: [_photo(BundledPhotos.skyline)]),
         protected: true,
       ),
       if (sending)
-        _message(5, 'Ada', DemoMediaMessage(parts: [_photo(DemoPhotos.dunes)])),
+        _message(
+          5,
+          'Ada',
+          SeedMediaMessage(parts: [_photo(BundledPhotos.dunes)]),
+        ),
     ]);
     if (sending) {
       source.identityOf = (message) => message.id == 5 ? 'client-5' : null;
@@ -175,27 +187,30 @@ void main() {
     );
     addTearDown(source.dispose);
     addTearDown(history.dispose);
-    final media = ChatMediaHost(
-      chatId: 'chat-1',
+    final media = MessageMediaBinding(
+      chatId: const ChatId('chat-1'),
       resolver: FakeLinkPreviewResolver(),
       policy: const MessageMediaPolicy.android(),
-      onOpenViewer: (context, request, items) => ChatMediaViewer.open(
-        context,
-        request,
-        items,
-        chat: ChatMediaViewerContext.forSource(
+      taps: _OpensViewer(
+        () => ChatMediaViewerContext.forSource(
           source,
           chatId: 'chat-1',
           entriesOf: ChatMediaEntries.of,
           history: history,
           state: state,
-          dateOf: DemoMessageMeta.formatTime,
+          dateOf: MessageTime.clock,
           actionsOf: actionsOf,
         ),
       ),
     );
     addTearDown(media.dispose);
-    final host = ChatBodyHost(assets: scope, policy: emoji, media: media);
+    final host = MessageBodyContext(
+      documents: BundledDocuments.document,
+      stickerFor: AnimatedEmojiPack.stickerFor,
+      assets: scope,
+      policy: emoji,
+      media: media,
+    );
     final selection = ChatSelectionController(chatId: 'chat-1');
     final controller = ChatScrollController()..jumpTo(sending ? 5 : 4);
     addTearDown(selection.dispose);
@@ -208,7 +223,7 @@ void main() {
       MaterialApp(
         builder: (context, child) => ChromeThemeScope(
           palette: const ChromePalette.dark(),
-          child: ChromeStringsScope(strings: demoChromeStrings, child: child!),
+          child: ChromeStringsScope(strings: TestL10n.chrome, child: child!),
         ),
         home: ContentAssetProvider(
           scope: scope,
@@ -223,7 +238,8 @@ void main() {
                   selectionController: selection,
                   messageBuilder: (context, id, message, status, runLayout) =>
                       switch (message) {
-                        final message? => DemoMessageBubble(
+                        final message? => MessageBubble(
+                          isOutgoing: false,
                           message: message,
                           selection: selection,
                           host: host,
@@ -391,7 +407,7 @@ void main() {
 
     final photo = MediaItem(
       id: const MediaItemId('9.0'),
-      descriptor: DemoPhotos.harbour.descriptor,
+      descriptor: BundledPhotos.harbour.descriptor,
     );
     var closed = false;
     final opening = ChatMediaViewer.open(
@@ -418,4 +434,18 @@ void main() {
     expect(find.byType(MediaViewer), findsNothing);
     expect(focus.hasFocus, isFalse);
   });
+}
+
+/// Opens the viewer of the chat [chat] gives.
+final class _OpensViewer extends MessageMediaTaps$Fake {
+  _OpensViewer(this.chat);
+
+  final ChatMediaViewerContext Function() chat;
+
+  @override
+  void openViewer(
+    BuildContext cell,
+    MediaViewerRequest request,
+    List<MediaItem> items,
+  ) => ChatMediaViewer.open(cell, request, items, chat: chat());
 }

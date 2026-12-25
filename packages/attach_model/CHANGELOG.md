@@ -18,6 +18,62 @@ package is pre-1.0.
 - The send plan clears a timer and a spoiler set on an item of kind file:
   neither applies to it, so it groups with files and can be scheduled.
 
+### Added
+
+- `AttachFacts.measured`: the same facts with the size and the length read out of
+  the file, where the pick did not tell them.
+
+### Added (captions of files on the desktop)
+
+- `ItemCaptions.files`, the desktop family's rule now: the box's field is the
+  last item's caption, the other items that go as files keep their own.
+  **Breaking**: a `switch` over `ItemCaptions` gains the case.
+- `AttachFacts.renamed`: the same facts under another name.
+
+### Changed (a draft that cannot be read)
+
+- `AttachDraftStore` no longer takes a record of another version or with
+  damage for "no draft": every call on it fails with a `FormatException`, a
+  `write` too, so its files are not swept. A `discard` still ends it.
+- `AttachDraftStore.read` gives the items whose recipe file is gone to
+  `onEditsLost`.
+- The files seam is named `DraftFiles` (was `EditFiles`), its fake
+  `FakeDraftFiles` and its contract `DraftFilesContract` (breaking).
+
+### Added (what moves in an edit)
+
+- `ItemEdits.motion`: the encoded description of what moves over a photo or a
+  video, kept in the drafts.
+
+### Added (attach drafts)
+
+- `AttachDraftStore` keeps an unsent `AttachDraft` (items, captions, edits)
+  per chat across restarts; `AttachSelection.draft` and `restoreDraft` make
+  and take one. Recipes over 16 KB go to files in the host's `EditFiles`, and
+  a result's files are deleted once no draft names them.
+- `AttachDraftStore.pathsOf` names the files a draft's items were picked as,
+  and fails when the draft cannot be read.
+
+### Added (edited videos)
+
+- A video muted by an edit counts as an animation (`AttachItem.effectiveKind`):
+  it leaves its album on every platform, its order and caption kept.
+- `AttachItem.effectiveByteSize` and `DerivedOutput.byteSize`: the size limit
+  and the allowed kinds are held against what an edit makes of an item, so a
+  long video trimmed below the limit can be picked.
+- `ItemEdits.overlay` names the file with what is drawn over a video.
+
+### Changed (edited items, breaking)
+
+- `ItemEdits` holds the encoded recipe and settings as bytes, equal by
+  content, and the files the result owns; `version` is gone, the encoded form
+  carries its own.
+- `DerivedOutput` gains `thumbnailKey`, `coverKey` and `kind` (the kind after
+  the edit); `localKey` may be null, for a video rendered only at the send.
+- The send plan and the option visibility read `AttachItem.effectiveKind`, so
+  an item counts as what its edit made of it. `AttachItem.withoutEdits` goes
+  back to the source.
+
 ### Added (camera shots in the gallery)
 
 - `CaptureGallerySave` and `AttachPolicy.captureGallerySave`: which camera

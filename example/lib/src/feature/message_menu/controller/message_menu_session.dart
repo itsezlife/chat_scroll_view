@@ -1,481 +1,61 @@
 import 'dart:async';
 
-import 'package:bulletins/bulletins.dart' show BulletinSurfaces;
-import 'package:chat_capabilities/chat_capabilities.dart'
-    show ProtectionFlags, WriteAccess;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/common/util/chat_copy_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/model/chat_copy.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_actions.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_messages_copy_format.dart';
-import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_icons.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_policy.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_emoji_packs.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_chrome.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_media.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart'
-    show DemoErrorBadgePart;
-import 'package:chrome_foundation/chrome_foundation.dart'
-    show ChromeIconId, ChromeInputClass;
+import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_media_saves.dart'
+    show ChatSaveSource;
+import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/data/message_menu_lookup.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_emoji_packs.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_action_id.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_catalog.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_delivery.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_media.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_offer.dart';
+import 'package:chat_ui/chat_ui.dart'
+    show
+        MessageMenuContent$Gif,
+        MessageMenuContent$Sticker,
+        MessageMenuEntry,
+        MessageMenuGesture,
+        MessageMenuGestureOutcome,
+        MessageMenuInlineHit,
+        MessageMenuPoint,
+        MessageMenuPolicy,
+        MessageMenuQuery,
+        MessageMenuSelection,
+        MessageMenuSubject,
+        MessageMenuTextSelection;
+import 'package:chrome_foundation/chrome_foundation.dart' show ChromeInputClass;
 import 'package:content_model/content_model.dart'
-    show LibraryEdit, MediaItem, MediaItemKind, PackId, RichClipboard;
-import 'package:content_model/content_model.dart' as model show RichText;
+    show LibraryEdit, MediaItem, MediaItemKind;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:message_media/message_media.dart'
     show LinkPreviewHitPart, MediaHitPart, MediaItemAction, MediaPart;
 
-/// Stable action ids of the message menu's rows.
+/// The **message menu** of an open chat.
 ///
-/// String values match [ChatMessageMenuAction.id] on the package presenter.
-/// Labels change with the platform and with bulk vs single; **ids** stay
-/// stable for [MessageMenu] dispatch and [MessageMenu.excludeActionIds].
-abstract final class MessageMenuActionId {
-  /// Reply to the target message.
-  static const reply = 'reply';
-
-  /// Copy message body / selected set as text (label varies).
-  static const copy = 'copy';
-
-  /// Copy the live **text selection** snapshot from the request.
-  static const copySelected = 'copy_selected';
-
-  /// Copy the URL from an inline link hit on the request.
-  static const copyLink = 'copy_link';
-
-  /// Copy the code payload from an inline code hit on the request.
-  static const copyCode = 'copy_code';
-
-  /// Pin the target message.
-  static const pin = 'pin';
-
-  /// Forward the target message or selected set (label varies).
-  static const forward = 'forward';
-
-  /// Edit the target message.
-  static const edit = 'edit';
-
-  /// Delete the target message or selected set (label varies).
-  static const delete = 'delete';
-
-  /// Enter **message selection** starting at the target.
-  static const select = 'select';
-
-  /// Extend **message selection** from the nearest selected id through
-  /// [ChatMessageMenuRequest.selectUpToIds].
-  static const selectUpTo = 'select_up_to';
-
-  /// Clear the selected set.
-  static const clearSelection = 'clear_selection';
-
-  /// Open the packs of the message's custom emoji: the "contains emoji from
-  /// N packs" entry under the actions ([MessageEmojiPacks]).
-  static const emojiPacks = 'emoji_packs';
-
-  /// Open the pack sheet of the message's sticker.
-  static const viewPack = 'view_pack';
-
-  /// Mark the message's sticker as a favourite.
-  static const addFavourite = 'add_favourite';
-
-  /// Take the message's sticker out of the favourites.
-  static const removeFavourite = 'remove_favourite';
-
-  /// Save the message's GIF.
-  static const saveGif = 'save_gif';
-
-  /// Open the Logs screen on the message's events (debug builds; see
-  /// [MessageMenuActions.onMessageLogs]).
-  static const messageLogs = 'message_logs';
-
-  /// Send a failed message again ([MessageMenuActions.onRetry]).
-  static const retry = 'retry';
-
-  /// Delete a message the server does not have: its send is cancelled and
-  /// its row goes ([MessageMenuActions.onDeleteUnsent]).
-  static const deleteUnsent = 'delete_unsent';
-
-  /// Cancel the sending of the one item the press was on
-  /// ([MessageMenuActions.onCancelSending]).
-  static const cancelSending = 'cancel_sending';
-
-  /// Cancel the sending of the whole message on its way
-  /// ([MessageMenuActions.onDeleteUnsent]).
-  static const cancelSendingMessage = 'cancel_sending_message';
-
-  /// Cancel an edit on its way: the message goes back to its text before
-  /// ([MessageMenuActions.onCancelEditing]).
-  static const cancelEditing = 'cancel_editing';
-
-  /// Forward the one item of an album the press was on
-  /// ([MessageMenuActions.onForwardItem]).
-  static const forwardItem = 'forward_item';
-
-  /// Delete the one item of an album the press was on
-  /// ([MessageMenuActions.onDeleteItem]).
-  static const deleteItem = 'delete_item';
-}
-
-/// The rows of the message menu's entries: each [MessageMenuEntry] as the
-/// platform labels it. Which entries a menu has, and in which order, is
-/// [MessageMenuPolicy]'s.
-abstract final class MessageMenuCatalog {
-  /// Default reaction glyphs for the reaction row.
-  static const List<String> mobileReactions = <String>[
-    '👍',
-    '❤️',
-    '🔥',
-    '🥰',
-    '👏',
-    '😁',
-    '🤔',
-    '🎉',
-  ];
-
-  /// The id of [entry]'s row; null for [MessageMenuEntry.media], which the
-  /// per-item rows fill ([MessageMenuMediaRows]).
-  static String? idOf(MessageMenuEntry entry) => switch (entry) {
-    MessageMenuEntry.retry => MessageMenuActionId.retry,
-    MessageMenuEntry.reply => MessageMenuActionId.reply,
-    MessageMenuEntry.copy ||
-    MessageMenuEntry.copySelectedMessages => MessageMenuActionId.copy,
-    MessageMenuEntry.copySelectedText => MessageMenuActionId.copySelected,
-    MessageMenuEntry.copyLink => MessageMenuActionId.copyLink,
-    MessageMenuEntry.copyCode => MessageMenuActionId.copyCode,
-    MessageMenuEntry.addFavourite => MessageMenuActionId.addFavourite,
-    MessageMenuEntry.removeFavourite => MessageMenuActionId.removeFavourite,
-    MessageMenuEntry.viewPack => MessageMenuActionId.viewPack,
-    MessageMenuEntry.saveGif => MessageMenuActionId.saveGif,
-    MessageMenuEntry.media => null,
-    MessageMenuEntry.edit => MessageMenuActionId.edit,
-    MessageMenuEntry.pin => MessageMenuActionId.pin,
-    MessageMenuEntry.forward ||
-    MessageMenuEntry.forwardSelected => MessageMenuActionId.forward,
-    MessageMenuEntry.forwardItem => MessageMenuActionId.forwardItem,
-    MessageMenuEntry.deleteItem => MessageMenuActionId.deleteItem,
-    MessageMenuEntry.cancelSending => MessageMenuActionId.cancelSendingMessage,
-    MessageMenuEntry.cancelSendingItem => MessageMenuActionId.cancelSending,
-    MessageMenuEntry.cancelEditing => MessageMenuActionId.cancelEditing,
-    MessageMenuEntry.deleteUnsent => MessageMenuActionId.deleteUnsent,
-    MessageMenuEntry.delete ||
-    MessageMenuEntry.deleteSelected => MessageMenuActionId.delete,
-    MessageMenuEntry.select => MessageMenuActionId.select,
-    MessageMenuEntry.selectUpTo => MessageMenuActionId.selectUpTo,
-    MessageMenuEntry.clearSelection => MessageMenuActionId.clearSelection,
-  };
-
-  /// The row of [entry] under [policy], [content] the message's sticker
-  /// (whose pack row reads by whether it is installed); null for
-  /// [MessageMenuEntry.media].
-  static ChatMessageMenuItem? rowOf(
-    MessageMenuEntry entry,
-    MessageMenuPolicy policy, {
-    MessageMenuContent? content,
-  }) {
-    final id = idOf(entry);
-    if (id == null) return null;
-    final (label, icon) = _lookOf(entry, policy, content);
-    return ChatMessageMenuItem(id: id, label: label, icon: icon);
-  }
-
-  static (String, IconData) _lookOf(
-    MessageMenuEntry entry,
-    MessageMenuPolicy policy,
-    MessageMenuContent? content,
-  ) => switch (entry) {
-    MessageMenuEntry.retry => (
-      'Retry',
-      MessageMenuIcons.of(ChromeIconId.retry),
-    ),
-    MessageMenuEntry.reply => (
-      'Reply',
-      MessageMenuIcons.of(ChromeIconId.reply),
-    ),
-    MessageMenuEntry.copy => ('Copy', MessageMenuIcons.of(ChromeIconId.copy)),
-    MessageMenuEntry.copySelectedMessages => (
-      'Copy Selected as Text',
-      MessageMenuIcons.of(ChromeIconId.copy),
-    ),
-    MessageMenuEntry.copySelectedText => (
-      'Copy Selected Text',
-      MessageMenuIcons.of(ChromeIconId.copy),
-    ),
-    MessageMenuEntry.copyLink => (
-      'Copy link',
-      MessageMenuIcons.of(ChromeIconId.link),
-    ),
-    MessageMenuEntry.copyCode => (
-      'Copy code',
-      MessageMenuIcons.of(ChromeIconId.code),
-    ),
-    MessageMenuEntry.addFavourite => (
-      'Add to Favorites',
-      MessageMenuIcons.of(ChromeIconId.favourite),
-    ),
-    MessageMenuEntry.removeFavourite => (
-      switch (policy) {
-        MessageMenuPolicy$Android() ||
-        MessageMenuPolicy$Web() => 'Delete from Favorites',
-        MessageMenuPolicy$IOS() ||
-        MessageMenuPolicy$Desktop() => 'Remove from Favorites',
-      },
-      MessageMenuIcons.of(ChromeIconId.unfavourite),
-    ),
-    MessageMenuEntry.viewPack => (
-      switch ((policy, content)) {
-        (MessageMenuPolicy$Android(), _) => 'Add to Stickers',
-        (
-          MessageMenuPolicy$Desktop(),
-          MessageMenuContent$Sticker(packInstalled: false),
-        ) =>
-          'Add stickers',
-        (MessageMenuPolicy$Desktop(), _) => 'View sticker set',
-        (MessageMenuPolicy$IOS() || MessageMenuPolicy$Web(), _) => 'View Pack',
-      },
-      MessageMenuIcons.of(ChromeIconId.stickers),
-    ),
-    MessageMenuEntry.saveGif => (
-      switch (policy) {
-        MessageMenuPolicy$Android() ||
-        MessageMenuPolicy$Web() => 'Save to GIFs',
-        MessageMenuPolicy$IOS() || MessageMenuPolicy$Desktop() => 'Save GIF',
-      },
-      MessageMenuIcons.of(ChromeIconId.gif),
-    ),
-    MessageMenuEntry.media => ('', MessageMenuIcons.of(ChromeIconId.image)),
-    MessageMenuEntry.edit => ('Edit', MessageMenuIcons.of(ChromeIconId.edit)),
-    MessageMenuEntry.pin => ('Pin', MessageMenuIcons.of(ChromeIconId.pin)),
-    MessageMenuEntry.forward || MessageMenuEntry.forwardItem => (
-      'Forward',
-      MessageMenuIcons.of(ChromeIconId.forward),
-    ),
-    MessageMenuEntry.forwardSelected => (
-      'Forward Selected',
-      MessageMenuIcons.of(ChromeIconId.forward),
-    ),
-    MessageMenuEntry.cancelSending || MessageMenuEntry.cancelSendingItem => (
-      switch (policy) {
-        MessageMenuPolicy$Android() ||
-        MessageMenuPolicy$Web() => 'Cancel sending',
-        MessageMenuPolicy$IOS() => 'Cancel Sending',
-        MessageMenuPolicy$Desktop() => 'Cancel upload',
-      },
-      MessageMenuIcons.of(ChromeIconId.delete),
-    ),
-    // Android names the cancel of an edit as the cancel of a send.
-    MessageMenuEntry.cancelEditing => (
-      switch (policy) {
-        MessageMenuPolicy$Android() => 'Cancel sending',
-        MessageMenuPolicy$IOS() => 'Cancel Editing',
-        MessageMenuPolicy$Desktop() ||
-        MessageMenuPolicy$Web() => 'Cancel editing',
-      },
-      MessageMenuIcons.of(ChromeIconId.close),
-    ),
-    MessageMenuEntry.deleteUnsent ||
-    MessageMenuEntry.delete ||
-    MessageMenuEntry.deleteItem => (
-      'Delete',
-      MessageMenuIcons.of(ChromeIconId.delete),
-    ),
-    MessageMenuEntry.deleteSelected => (
-      'Delete Selected',
-      MessageMenuIcons.of(ChromeIconId.delete),
-    ),
-    MessageMenuEntry.select => (
-      'Select',
-      MessageMenuIcons.of(ChromeIconId.select),
-    ),
-    MessageMenuEntry.selectUpTo => (
-      'Select up to this message',
-      MessageMenuIcons.of(ChromeIconId.selectUpTo),
-    ),
-    MessageMenuEntry.clearSelection => (
-      'Clear Selection',
-      MessageMenuIcons.of(ChromeIconId.deselect),
-    ),
-  };
-
-  /// The rows that copy something of the message.
-  static const Set<String> _copyActionIds = {
-    MessageMenuActionId.copy,
-    MessageMenuActionId.copySelected,
-    MessageMenuActionId.copyLink,
-    MessageMenuActionId.copyCode,
-  };
-
-  /// Whether the row [actionId] copies something of the message.
-  static bool isCopyAction(String actionId) =>
-      _copyActionIds.contains(actionId);
-
-  /// Drops rows whose [ChatMessageMenuItem.id] is in [excludeActionIds].
-  static List<ChatMessageMenuItem> excluding(
-    List<ChatMessageMenuItem> items,
-    Iterable<String>? excludeActionIds,
-  ) {
-    if (excludeActionIds == null) return items;
-    final banned = excludeActionIds is Set<String>
-        ? excludeActionIds
-        : excludeActionIds.toSet();
-    if (banned.isEmpty) return items;
-    return [
-      for (final item in items)
-        if (item is! ChatMessageMenuAction || !banned.contains(item.id)) item,
-    ];
-  }
-}
-
-/// Host verbs applied when a [MessageMenu] session chooses an action.
-@immutable
-final class MessageMenuActions {
-  /// Creates the host action bundle.
-  const MessageMenuActions({
-    required this.onDelete,
-    required this.onEdit,
-    this.onDeleteSelected,
-    this.onReply,
-    this.onPin,
-    this.onForward,
-    this.onReact,
-    this.onCopy,
-    this.onCopySelected,
-    this.onCopyLink,
-    this.onCopyCode,
-    this.onEmojiPacks,
-    this.onViewPack,
-    this.onLibraryEdit,
-    this.onNotice,
-    this.onMessageLogs,
-    this.onDenied,
-    this.onMediaAction,
-    this.onMediaSave,
-    this.onRetry,
-    this.onDeleteUnsent,
-    this.onCancelSending,
-    this.onCancelEditing,
-    this.onForwardItem,
-    this.onDeleteItem,
-  });
-
-  /// Forwards [item] alone of the album with the given id: the item the
-  /// press was on ([MessageMenuActionId.forwardItem]). Null shows the
-  /// default notice.
-  final void Function(int messageId, MediaItem item)? onForwardItem;
-
-  /// Deletes [item] alone of the album with the given id, which keeps its
-  /// other items ([MessageMenuActionId.deleteItem]).
-  final void Function(int messageId, MediaItem item)? onDeleteItem;
-
-  /// Cancels the sending of [item] of the message with the given id, which
-  /// is on its way: the item the press was on
-  /// ([MessageMenuActionId.cancelSending]).
-  final void Function(int messageId, MediaItem item)? onCancelSending;
-
-  /// Cancels the edit on its way of the message with the given id, which
-  /// goes back to its text before ([MessageMenuActionId.cancelEditing]).
-  final ValueChanged<int>? onCancelEditing;
-
-  /// Sends the failed message with the given id again
-  /// ([MessageMenuActionId.retry]).
-  final ValueChanged<int>? onRetry;
-
-  /// Deletes the message with the given id that the server does not have:
-  /// a failed one, or one on its way, whose send is cancelled
-  /// ([MessageMenuActionId.deleteUnsent],
-  /// [MessageMenuActionId.cancelSendingMessage]).
-  final ValueChanged<int>? onDeleteUnsent;
-
-  /// A per-item row chosen on a media item of the message with the given
-  /// id: the item and its action (save, copy, share).
-  final void Function(int messageId, MediaItem item, MediaItemAction action)?
-  onMediaAction;
-
-  /// The save entry chosen on media of the message with the given id: the
-  /// items it saves (one, or a whole album) and the entry, which says where.
-  /// Protection is the saver's to check again: it may have changed while
-  /// the menu was up.
-  final void Function(
-    int messageId,
-    List<MediaItem> items,
-    ChatSaveEntry entry,
-  )?
-  onMediaSave;
-
-  /// Delete one message.
-  final ValueChanged<int> onDelete;
-
-  /// Edit one message.
-  final ValueChanged<int> onEdit;
-
-  /// Delete the selected set (preferred over repeated [onDelete] when set).
-  final ValueChanged<Iterable<int>>? onDeleteSelected;
-
-  /// Optional reply handler; default feedback when null.
-  final ValueChanged<int>? onReply;
-
-  /// Optional pin handler; default feedback when null.
-  final ValueChanged<int>? onPin;
-
-  /// Optional forward handler; receives target id and selected ids when
-  /// over-selection.
-  final void Function(int messageId, List<int> selectedIds)? onForward;
-
-  /// Optional reaction handler; default feedback when null.
-  final ValueChanged<String>? onReact;
-
-  /// After [MessageMenuActionId.copy] wrote the clipboard (message body or
-  /// selected set as text). Receives the copied plain text.
-  final ValueChanged<String>? onCopy;
-
-  /// After [MessageMenuActionId.copySelected] wrote the live text-selection
-  /// snapshot.
-  final ValueChanged<String>? onCopySelected;
-
-  /// After [MessageMenuActionId.copyLink] wrote the inline link URL.
-  final ValueChanged<String>? onCopyLink;
-
-  /// After [MessageMenuActionId.copyCode] wrote the inline code payload.
-  final ValueChanged<String>? onCopyCode;
-
-  /// Opens the packs of the message's custom emoji, each once, in order
-  /// ([MessageMenuActionId.emojiPacks]).
-  final ValueChanged<List<PackId>>? onEmojiPacks;
-
-  /// Opens the pack of the message's sticker ([MessageMenuActionId.viewPack]).
-  final ValueChanged<PackId>? onViewPack;
-
-  /// Applies the library edit a content row asks for: a favourite added or
-  /// taken away, a GIF saved.
-  final ValueChanged<LibraryEdit>? onLibraryEdit;
-
-  /// Shows what a demo row with no handler would do (a reaction, a reply, a
-  /// pin, a forward): the host's bulletin. Nothing shows when null.
-  final ValueChanged<String>? onNotice;
-
-  /// A row chosen while the menu was up whose entry protection took away
-  /// meanwhile (Forward, Save GIF; `MessageMenuPolicy.deniedBy`): the row's
-  /// id and the message's. A copy row is refused through the selection
-  /// facade instead (`ChatSelectionController.refusesCopy`), which reports
-  /// it.
-  final void Function(String actionId, int messageId)? onDenied;
-
-  /// Opens the Logs screen on the events of the message with the given id
-  /// ([MessageMenuActionId.messageLogs]). The row is in the menu of one
-  /// message while this is set; the host sets it in debug builds only.
-  final ValueChanged<int>? onMessageLogs;
-}
-
-/// Host-owned **message menu** session.
+/// Created once with the chat's messages, its selection and its
+/// [ChatActions]. Every trigger asks it, and it asks the one
+/// [MessageMenuPolicy], so no menu is assembled anywhere else:
 ///
-/// Wire once with data source, selection, and [MessageMenuActions]. Present
-/// each [ChatMessageMenuRequest] via [present] (and an item's options from
-/// their semantics action via [presentItem]): every trigger asks the one
-/// [MessageMenuPolicy] for its entries and the reaction row, so no menu is
-/// assembled anywhere else. Chrome stays on package [ChatMessageMenu.show].
-final class MessageMenu {
-  /// Creates a host message menu bound to [dataSource] and [actions].
+/// * [offerOf] reads what the policy needs of a request ([queryOf]) and
+///   answers what the menu offers, each entry with what it acts on;
+/// * [present] shows the offer ([ChatSurfaces.openMessageMenu]) and runs the
+///   choice;
+/// * [run] runs a chosen row's command, which checks the rights again (they
+///   may have changed while the menu was up), and tells [onOutcome] what it
+///   came to.
+///
+/// A host with a menu of its own takes [offerOf] and [run] and draws the
+/// rest.
+final class MessageMenuSession {
+  /// The menu of the messages of [dataSource], running [actions].
   ///
   /// [policy] picks the entries' platform for a present; null picks the
   /// running one ([policyOf]). [reactions] `null` shows
@@ -484,41 +64,38 @@ final class MessageMenu {
   ///
   /// [excludeActionIds] drops rows by id after the policy answered (e.g.
   /// omit Reply / Forward where the chat cannot support them).
-  MessageMenu({
+  MessageMenuSession({
     required this.dataSource,
     required this.actions,
-    required this.clipboard,
+    required this.onOutcome,
+    required this.surfaces,
     this.selection,
     this.policy,
     List<String>? reactions,
     this.excludeActionIds,
-    this.canEdit,
     this.emojiPacks,
-    this.contentOf,
-    this.protectionOf,
-    this.writeAccess,
-    this.mediaOf,
-    this.itemActionsOf,
-    this.saveEntryOf,
-    this.cardMediaOf,
-    this.linkPreviewUrlOf,
-    this.isFailed,
-    this.isSending,
-    this.isEditPending,
-  }) : _reactionsOverride = reactions;
+    MessageMenuLookup? lookup,
+    this.onLogs,
+  }) : lookup = lookup ?? MessageMenuLookup(dataSource),
+       _reactionsOverride = reactions;
 
-  /// Presence + copy text source.
+  /// The messages the menu opens on.
   final ChatDataSource dataSource;
 
-  /// Outcome handlers for chosen rows / reactions.
-  final MessageMenuActions actions;
+  /// The chat's commands the rows run, and what the user may do now.
+  final ChatActions actions;
 
-  /// Where the copy rows write: messages and code as rich text, so a paste
-  /// into the composer brings back their entities (ADR 032).
-  final RichClipboard clipboard;
+  /// Hears what each chosen row came to.
+  final ValueChanged<ChatActionOutcome> onOutcome;
+
+  /// Where the menu is shown.
+  final ChatSurfaces surfaces;
+
+  /// What the menu reads of a message.
+  final MessageMenuLookup lookup;
 
   /// Optional selection facade for Select / Clear / bulk membership and
-  /// **selection policy** (presentation and copy format).
+  /// **selection policy** (the presentation's platform family).
   final ChatSelectionController? selection;
 
   /// The entries' platform for the present at the given context; null for
@@ -528,64 +105,14 @@ final class MessageMenu {
   /// Action ids to omit from every present (capability / chat policy).
   final Iterable<String>? excludeActionIds;
 
-  /// Whether the message with the given id may be edited (whose it is, what
-  /// it is), or null for every message.
-  final bool Function(int messageId)? canEdit;
-
   /// The packs of a message's custom emoji, offered under the actions of a
   /// sent message that is not part of a selection; null offers none.
   final MessageEmojiPacks? emojiPacks;
 
-  /// The sticker or GIF the message with the given id is, or null.
-  final MessageMenuContent? Function(int messageId)? contentOf;
-
-  /// What protection denies for the messages with the given ids, read as
-  /// the menu opens and again when a row is chosen; null denies nothing.
-  final ProtectionFlags Function(Iterable<int> messageIds)? protectionOf;
-
-  /// Whether the user may write in the chat, read as the menu opens; null
-  /// may.
-  final WriteAccess Function()? writeAccess;
-
-  /// The media items of the message with the given id; null offers no
-  /// per-item rows.
-  final List<MediaItem> Function(int messageId)? mediaOf;
-
-  /// The per-item actions the chat allows on an item of the message with
-  /// the given id (`MediaItemAction.allowedItemActions` over its
-  /// protection), read as the menu opens on the item; null allows none.
-  final Set<MediaItemAction> Function(int messageId, MediaItem item)?
-  itemActionsOf;
-
-  /// The save entry a menu of the message with the given id offers over its
-  /// media targets, [part] the request's touched part
-  /// (`ChatMediaSaves.entryFor`); null offers none. Read as the menu opens.
-  final ChatSaveEntry? Function(
-    int messageId,
-    List<MediaItem> targets, {
-    Object? part,
-  })?
-  saveEntryOf;
-
-  /// The media item of the link preview card of the message with the given
-  /// id, which a press on the card's media reaches; null for none.
-  final MediaItem? Function(int messageId)? cardMediaOf;
-
-  /// The address of the link preview card of the message with the given
-  /// id, which Copy link on the card writes; null leaves the row inert.
-  final Uri? Function(int messageId)? linkPreviewUrlOf;
-
-  /// Whether the message with the given id is the user's own that failed
-  /// to send. Null fails none.
-  final bool Function(int messageId)? isFailed;
-
-  /// Whether the message with the given id is the user's own on its way.
-  /// Null sends none.
-  final bool Function(int messageId)? isSending;
-
-  /// Whether the message with the given id has an edit the server has not
-  /// applied yet. Null has none.
-  final bool Function(int messageId)? isEditPending;
+  /// Opens the Logs screen on the events of the message with the given id
+  /// ([MessageMenuEntry.logs]). The entry is in the menu of one message
+  /// while this is set; the host sets it in debug builds only.
+  final ValueChanged<int>? onLogs;
 
   final List<String>? _reactionsOverride;
 
@@ -594,7 +121,7 @@ final class MessageMenu {
   /// Whether a session is currently presenting.
   bool get isPresenting => _sessionOpen;
 
-  /// **Selection policy** used for presentation and the copy format.
+  /// **Selection policy** used for presentation.
   ChatSelectionPolicy get selectionPolicy =>
       selection?.selectionPolicy ?? ChatSelectionPolicy.forPlatform();
 
@@ -626,12 +153,21 @@ final class MessageMenu {
     ChatMessageMenuRequest request,
   ) async {
     if (_sessionOpen) return;
-    final menuPolicy = (policy ?? policyOf)(context);
-    final query = queryOf(request);
-    if (!_opens(menuPolicy, gestureOf(request), query)) return;
+    final offer = offerOf(request, (policy ?? policyOf)(context));
+    if (offer == null) return;
     _sessionOpen = true;
     try {
-      await _present(context, request, menuPolicy, query);
+      final result = await surfaces.openMessageMenu(
+        context,
+        offer,
+        selectionPolicy: selectionPolicy,
+        // Closes when the row's message leaves or moves (a provisional
+        // outgoing row the tail move shifts).
+        row: dataSource.rowPresence(request.messageId),
+        packs: emojiPacks?.source,
+      );
+      if (!context.mounted || result == null) return;
+      await run(offer, result);
     } finally {
       _sessionOpen = false;
     }
@@ -708,22 +244,24 @@ final class MessageMenu {
   /// The question [request] asks the policy.
   MessageMenuQuery queryOf(ChatMessageMenuRequest request) {
     final id = request.messageId;
-    final media = mediaOf?.call(id) ?? const <MediaItem>[];
+    final media = lookup.mediaOf(id);
     final idle = request.membership == ChatMessageMenuMembership.idle;
     return MessageMenuQuery(
       subject: MessageMenuSubject(
-        delivery: _deliveryOf(id),
+        delivery: actions.delivery.menuDeliveryOf(id),
         hasText: ChatCopiedMessage.of([
           id,
         ], dataSource).any((message) => message.markdown.trim().isNotEmpty),
         hasMedia: media.isNotEmpty,
         album: media.length > 1,
-        editable: canEdit?.call(id) ?? true,
-        editPending: isEditPending?.call(id) ?? false,
-        content: idle ? contentOf?.call(id) : null,
+        editable: actions.canEdit(id),
+        editPending: actions.delivery.isEditPending(id),
+        hasEmojiPacks: idle && (emojiPacks?.of(id).isNotEmpty ?? false),
+        content: idle ? lookup.contentOf(id) : null,
       ),
       point: switch (request.partId) {
-        DemoErrorBadgePart() => MessageMenuPoint.statusBadge,
+        final part when MessageDelivery.isFailedBadge(part) =>
+          MessageMenuPoint.statusBadge,
         MediaHitPart(part: MediaPart.options) => MessageMenuPoint.options,
         MediaHitPart() => MessageMenuPoint.media,
         _ when request.pointState == ChatMessageMenuPointState.outside =>
@@ -753,449 +291,237 @@ final class MessageMenu {
           MessageMenuTextSelection.elsewhere,
         _ => MessageMenuTextSelection.none,
       },
-      protection:
-          protectionOf?.call(_targetsOf(request, _selectedOf(request))) ??
-          ProtectionFlags.none,
-      writeAccess: writeAccess?.call() ?? const WriteAccess.canWrite(),
+      protection: actions.protectionOf(_targetsOf(request)),
+      writeAccess: actions.writeAccess,
       pressedPhoto: switch (MessageMenuMediaRows.itemOf(request, media)) {
         MediaItem(kind: MediaItemKind.photo) => true,
         _ => false,
       },
+      selectsByPointer: selectionPolicy is ChatSelectionPolicy$Desktop,
+      hasLogs: onLogs != null,
     );
   }
 
-  Future<void> _present(
-    BuildContext context,
+  /// What the menu of [request] offers under [policy]; null when it opens
+  /// none: the gesture opens none there, or there is nothing to offer.
+  MessageMenuOffer? offerOf(
     ChatMessageMenuRequest request,
-    MessageMenuPolicy menuPolicy,
-    MessageMenuQuery query,
-  ) async {
-    final answer = menuPolicy.answer(query);
-    if (!answer.opens) return;
-
-    final selectPolicy = selectionPolicy;
-    final selectedSnapshot = _selectedOf(request);
-    final idle = request.membership == ChatMessageMenuMembership.idle;
-    final content = idle ? contentOf?.call(request.messageId) : null;
-    final packs = _deliveryOf(request.messageId) == MessageMenuDelivery.sent
-        ? _emojiPacksFor(request, selectPolicy)
-        : const <PackId>[];
-    // The media the menu reaches, where the policy puts its rows: the
-    // pressed item, or beside the media what the platform's reach says (the
-    // whole album, the first item or none).
+    MessageMenuPolicy policy,
+  ) {
+    final query = queryOf(request);
+    if (!_opens(policy, gestureOf(request), query)) return null;
+    final answer = policy.answer(query);
+    final id = request.messageId;
     final mediaTargets = answer.entries.contains(MessageMenuEntry.media)
         ? _mediaTargetsOf(request)
         : const <MediaItem>[];
-    final saveEntry = mediaTargets.isEmpty
-        ? null
-        : saveEntryOf?.call(
-            request.messageId,
-            mediaTargets,
-            part: request.partId,
-          );
-    final mediaRows = switch (itemActionsOf) {
-      final actionsOf? => MessageMenuMediaRows.rowsForTargets(
-        mediaTargets,
-        (item) => actionsOf(request.messageId, item),
-        saveEntry: saveEntry,
-      ),
-      null => const <ChatMessageMenuItem>[],
-    };
-    // Each row's entry, for the protection check when it is chosen.
-    final entryOf = <String, MessageMenuEntry>{};
-    final rows = <ChatMessageMenuItem>[
-      for (final entry in answer.entries)
-        if (entry == MessageMenuEntry.media)
-          ...mediaRows
-        else if (MessageMenuCatalog.rowOf(entry, menuPolicy, content: content)
-            case final row?) ...[
-          row,
-        ],
-    ];
-    for (final entry in answer.entries) {
-      if (MessageMenuCatalog.idOf(entry) case final id?) entryOf[id] = entry;
-    }
-    final presentation = AppPlatformPolicy.current().messageMenuPresentationFor(
-      selectPolicy,
-    );
-    final surfaceBuilder = MessageMenuChrome.surfaceBuilderFor(presentation);
-    // The Android menu holds the contains-emoji entry in its own card,
-    // under a gap band, and the desktop menu under a separator; elsewhere
-    // it is a card under the menu.
-    final packsLook = switch (presentation) {
-      _ when MessageMenuChrome.isAndroidSheet(presentation) =>
-        MessageContainsEmojiLook.androidRow,
-      _ when MessageMenuChrome.isDesktopPopup(presentation) =>
-        MessageContainsEmojiLook.pointerRow,
-      _ => MessageContainsEmojiLook.card,
-    };
-    final packsInCard = packsLook != MessageContainsEmojiLook.card;
-    final packsSource = emojiPacks?.source;
-    final reactions = answer.reactions
-        ? (_reactionsOverride ?? MessageMenuCatalog.mobileReactions)
-        : const <String>[];
-
-    // Closes when the row's message leaves or moves (a provisional
-    // outgoing row the tail move shifts).
-    final row = dataSource.rowPresence(request.messageId);
-    final surface = MessageMenuSurface();
-    final surfaces = BulletinSurfaces.maybeOf(context);
-    final result = await ChatMessageMenu.show(
-      context: context,
-      presentation: presentation,
-      messageRect: request.slotGlobal,
-      tapGlobal: request.tapGlobal,
-      surfaceRect: request.surfaceGlobal,
-      surfaceShape: request.surfaceShape,
-      visibleRect: request.bandGlobal,
-      items: [
-        ...MessageMenuCatalog.excluding(rows, excludeActionIds),
-        if (actions.onMessageLogs != null && idle)
-          ChatMessageMenuItem(
-            id: MessageMenuActionId.messageLogs,
-            label: 'Logs of this message',
-            icon: MessageMenuIcons.of(ChromeIconId.log),
-          ),
-        if (packsInCard && packs.isNotEmpty && packsSource != null) ...[
-          ChatMessageMenuItem.custom(
-            builder: (_) => switch (packsLook) {
-              MessageContainsEmojiLook.pointerRow =>
-                const MessageMenuPointerSeparator(),
-              _ => const MessageMenuGapBand(),
-            },
-          ),
-          ChatMessageMenuItem.entry(
-            id: MessageMenuActionId.emojiPacks,
-            // Wraps to the card's width; it does not widen it.
-            builder: (context, onSelect) => _NoIntrinsicWidth(
-              child: MessageContainsEmojiButton(
-                packs: packs,
-                source: packsSource,
-                onTap: onSelect,
-                look: packsLook,
-              ),
-            ),
-          ),
-        ],
-      ],
-      reactions: reactions,
-      selectionPolicy: selectPolicy,
-      menuBuilder: switch ((packs, emojiPacks)) {
-        _ when packsInCard => null,
-        ([_, ...], final emojiPacks?) => (context, slots) => _WithEmojiPacks(
-          slots: slots,
-          button: MessageContainsEmojiButton(
-            packs: packs,
-            source: emojiPacks.source,
-            onTap: () => slots.onSelectItem(MessageMenuActionId.emojiPacks),
-            surfaceBuilder: surfaceBuilder,
-          ),
-        ),
-        _ => null,
-      },
-      // The chrome's rows, surface and appear motion, as every other menu
-      // and overlay of the app moves (MessageMenuChrome).
-      itemBuilder: MessageMenuChrome.itemBuilderFor(presentation),
-      surfaceBuilder: surfaceBuilder,
-      // The menu is a surface of its own (MessageMenuSurface).
-      transitionBuilder: surface.transition,
-      presence: row,
-      isPresent: () => row.isPresent,
-    );
-    surface.leave(surfaces);
-    if (!context.mounted || result == null) return;
-    await _dispatch(
+    return MessageMenuOffer(
       request: request,
-      result: result,
-      selectedSnapshot: selectedSnapshot,
-      emojiPacks: packs,
-      content: content,
+      policy: policy,
+      entries: answer.entries,
+      reactions: answer.reactions
+          ? (_reactionsOverride ?? MessageMenuCatalog.mobileReactions)
+          : const [],
+      targets: _targetsOf(request),
+      content: query.subject.content,
+      emojiPacks: answer.entries.contains(MessageMenuEntry.emojiPacks)
+          ? (emojiPacks?.of(id) ?? const [])
+          : const [],
       mediaTargets: mediaTargets,
-      saveEntry: saveEntry,
-      entryOf: entryOf,
+      itemActions: switch (mediaTargets) {
+        [final item] => _itemActionsOf(id, item),
+        _ => const {},
+      },
+      saveEntry: mediaTargets.isEmpty
+          ? null
+          : actions.saveEntryOf(id, mediaTargets, part: request.partId),
+      excluded: {...?excludeActionIds},
     );
   }
 
-  MessageMenuDelivery _deliveryOf(int id) =>
-      switch ((isFailed?.call(id) ?? false, isSending?.call(id) ?? false)) {
-        (true, _) => MessageMenuDelivery.failed,
-        (_, true) => MessageMenuDelivery.sending,
-        _ => MessageMenuDelivery.sent,
-      };
+  // The per-item rows offered on [item]: what protection allows, and on a
+  // file only the rows of the platform's table that have a file to act on.
+  Set<MediaItemAction> _itemActionsOf(int messageId, MediaItem item) =>
+      MessageMenuMediaRows.offeredOf(
+        item,
+        actions.itemActionsOf(messageId, item),
+        fileRows: AppPlatformPolicy.current().fileRowActions,
+        canShare: actions.canShareFiles,
+        canReveal: actions.canReveal(item),
+      );
 
-  List<int> _selectedOf(ChatMessageMenuRequest request) => request.overSelection
+  // The messages an entry of the whole menu acts on.
+  List<int> _targetsOf(ChatMessageMenuRequest request) => request.overSelection
       ? (selection?.selectedIds.toList(growable: false) ?? const <int>[])
-      : const <int>[];
+      : [request.messageId];
 
-  List<int> _targetsOf(ChatMessageMenuRequest request, List<int> selected) =>
-      request.overSelection ? selected : [request.messageId];
-
-  Future<void> _dispatch({
-    required ChatMessageMenuRequest request,
-    required ChatMessageMenuResult result,
-    required List<int> selectedSnapshot,
-    required List<PackId> emojiPacks,
-    required MessageMenuContent? content,
-    required List<MediaItem> mediaTargets,
-    required ChatSaveEntry? saveEntry,
-    required Map<String, MessageMenuEntry> entryOf,
-  }) async {
+  /// Runs what the user chose of [offer], and tells [onOutcome] what it came
+  /// to.
+  Future<void> run(MessageMenuOffer offer, ChatMessageMenuResult result) async {
+    final MessageMenuOffer(
+      :request,
+      :targets,
+      :content,
+      :mediaTargets,
+      :saveEntry,
+    ) = offer;
+    final messageId = request.messageId;
     switch (result) {
       case ChatMessageMenuReactionResult(:final reaction):
-        if (actions.onReact case final onReact?) {
-          onReact(reaction);
-          return;
-        }
-        actions.onNotice?.call('Reacted $reaction');
+        onOutcome(actions.react(messageId, reaction));
       case ChatMessageMenuItemResult(:final itemId):
-        // Protection may have changed while the menu was up.
-        final targets = _targetsOf(request, selectedSnapshot);
-        if ((entryOf[itemId], protectionOf?.call(targets)) case (
-          final entry?,
-          final flags?,
-        ) when MessageMenuPolicy.deniedBy(flags, entry)) {
-          if (MessageMenuCatalog.isCopyAction(itemId)) {
-            selection?.refusesCopy(targets);
-          } else {
-            actions.onDenied?.call(itemId, request.messageId);
-          }
-          return;
-        }
-        switch (itemId) {
-          case MessageMenuActionId.retry:
-            actions.onRetry?.call(request.messageId);
-          case MessageMenuActionId.deleteUnsent ||
-              MessageMenuActionId.cancelSendingMessage:
-            actions.onDeleteUnsent?.call(request.messageId);
-          case MessageMenuActionId.cancelSending:
-            if (_pressedItemOf(request) case final item?) {
-              actions.onCancelSending?.call(request.messageId, item);
-            }
-          case MessageMenuActionId.cancelEditing:
-            actions.onCancelEditing?.call(request.messageId);
-          case MessageMenuActionId.forwardItem:
-            if (_pressedItemOf(request) case final item?) {
-              if (actions.onForwardItem case final onForwardItem?) {
-                onForwardItem(request.messageId, item);
-                return;
-              }
-              actions.onNotice?.call(MessageMenuActionId.forwardItem);
-            }
-          case MessageMenuActionId.deleteItem:
-            if (_pressedItemOf(request) case final item?) {
-              actions.onDeleteItem?.call(request.messageId, item);
-            }
-          case MessageMenuActionId.copySelected:
-            final text = request.selectedTextSnapshot;
-            if (text == null || text.isEmpty) return;
-            // The live selection with its spans; its plain snapshot when the
-            // selection has gone since the menu opened.
-            await clipboard.write(switch (selection?.textSelectionContent()) {
-              final content? => ChatCopy.selection(content),
-              null => model.RichText.plain(text),
-            });
-            ChatCopyFeedback.endSelection(selection);
-            actions.onCopySelected?.call(text);
-          case MessageMenuActionId.copyLink:
-            final url = switch (request.inlineHit) {
-              ChatInlineHit$Link(:final url) => url,
-              ChatInlineHit$BodyPart(partId: LinkPreviewHitPart()) =>
-                linkPreviewUrlOf?.call(request.messageId)?.toString(),
+        final outcome = switch (itemId) {
+          MessageMenuActionId.retry => actions.retry(messageId),
+          MessageMenuActionId.deleteUnsent ||
+          MessageMenuActionId.cancelSendingMessage => actions.deleteUnsent(
+            messageId,
+          ),
+          MessageMenuActionId.cancelSending => _onPressedItem(
+            request,
+            (item) => actions.cancelSending(messageId, item),
+          ),
+          MessageMenuActionId.cancelEditing => actions.cancelEditing(messageId),
+          MessageMenuActionId.forwardItem => _onPressedItem(
+            request,
+            (item) => actions.forward([messageId]),
+          ),
+          MessageMenuActionId.deleteItem => _onPressedItem(
+            request,
+            (item) => actions.deleteItem(messageId, item),
+          ),
+          MessageMenuActionId.copySelected => await actions.copyTextSelection(
+            messageId,
+            request.selectedTextSnapshot ?? '',
+          ),
+          MessageMenuActionId.copyLink => switch (request.inlineHit) {
+            ChatInlineHit$Link(:final url) => await actions.copyLink(url),
+            ChatInlineHit$BodyPart(partId: LinkPreviewHitPart()) =>
+              switch (lookup.linkPreviewUrlOf(messageId)) {
+                final url? => await actions.copyLink('$url'),
+                null => null,
+              },
+            _ => null,
+          },
+          MessageMenuActionId.copyCode => switch (request.inlineHit) {
+            ChatInlineHit$Code(:final code) => await actions.copyCode(
+              messageId,
+              code,
+            ),
+            _ => null,
+          },
+          MessageMenuActionId.copy => await actions.copyMessages(
+            targets,
+            endsSelection: request.overSelection,
+          ),
+          MessageMenuActionId.delete => actions.delete(targets),
+          MessageMenuActionId.edit => actions.beginEdit(
+            messageId,
+            item: MessageMenuMediaRows.itemOf(
+              request,
+              lookup.mediaOf(messageId),
+            ),
+          ),
+          MessageMenuActionId.emojiPacks => actions.library.openEmojiPacks(
+            offer.emojiPacks,
+          ),
+          MessageMenuActionId.viewPack => await actions.library.openPack(
+            switch (content) {
+              MessageMenuContent$Sticker(:final pack) => pack,
               _ => null,
-            };
-            if (url == null) return;
-            await clipboard.write(model.RichText.plain(url));
-            actions.onCopyLink?.call(url);
-          case MessageMenuActionId.copyCode:
-            final hit = request.inlineHit;
-            if (hit is! ChatInlineHit$Code) return;
-            await clipboard.write(ChatCopy.code(hit.code));
-            actions.onCopyCode?.call(hit.code);
-          case MessageMenuActionId.copy:
-            final copied = ChatMessagesCopyFormat.forPolicy(
-              selectionPolicy,
-            ).compose(ChatCopiedMessage.of(targets, dataSource));
-            if (copied.isEmpty) return;
-            await clipboard.write(copied);
-            if (request.overSelection) ChatCopyFeedback.endSelection(selection);
-            actions.onCopy?.call(copied.plain);
-          case MessageMenuActionId.delete:
-            if (request.overSelection) {
-              if (actions.onDeleteSelected case final deleteSelected?) {
-                deleteSelected(selectedSnapshot);
-              } else {
-                selectedSnapshot.forEach(actions.onDelete);
-              }
-              selection?.clear();
-              return;
-            }
-            actions.onDelete(request.messageId);
-          case MessageMenuActionId.edit:
-            actions.onEdit(request.messageId);
-          case MessageMenuActionId.select:
-            selection?.startSelection(request.messageId);
-          case MessageMenuActionId.selectUpTo:
-            final chain = request.selectUpToIds;
-            if (chain == null || chain.isEmpty || selection == null) return;
-            selection!.replaceSelectedIds({
-              ...selection!.selectedIds,
-              ...chain,
-            });
-          case MessageMenuActionId.emojiPacks:
-            actions.onEmojiPacks?.call(emojiPacks);
-          case MessageMenuActionId.viewPack:
-            if (content case MessageMenuContent$Sticker(:final pack?)) {
-              actions.onViewPack?.call(pack);
-            }
-          case MessageMenuActionId.addFavourite:
-            if (content case MessageMenuContent$Sticker(:final key)) {
-              actions.onLibraryEdit?.call(LibraryEdit.favouriteSticker(key));
-            }
-          case MessageMenuActionId.removeFavourite:
-            if (content case MessageMenuContent$Sticker(:final key)) {
-              actions.onLibraryEdit?.call(LibraryEdit.unfavouriteSticker(key));
-            }
-          case MessageMenuActionId.saveGif:
-            if (content case MessageMenuContent$Gif(:final key)) {
-              actions.onLibraryEdit?.call(LibraryEdit.saveGif(key));
-            }
-          case MessageMenuActionId.clearSelection:
-            selection?.clear();
-          case MessageMenuActionId.messageLogs:
-            actions.onMessageLogs?.call(request.messageId);
-          case MessageMenuMediaRows.saveId:
-            if (saveEntry != null) {
-              actions.onMediaSave?.call(
-                request.messageId,
-                mediaTargets,
-                saveEntry,
-              );
-            }
-          case MessageMenuActionId.reply:
-            if (actions.onReply case final onReply?) {
-              onReply(request.messageId);
-              return;
-            }
-            actions.onNotice?.call(MessageMenuActionId.reply);
-          case MessageMenuActionId.pin:
-            if (actions.onPin case final onPin?) {
-              onPin(request.messageId);
-              return;
-            }
-            actions.onNotice?.call(MessageMenuActionId.pin);
-          case MessageMenuActionId.forward:
-            if (actions.onForward case final onForward?) {
-              onForward(request.messageId, selectedSnapshot);
-              return;
-            }
-            actions.onNotice?.call(
-              request.overSelection
-                  ? 'forward ${selectedSnapshot.length}'
-                  : MessageMenuActionId.forward,
-            );
-          default:
-            if (MessageMenuMediaRows.actionOf(itemId) case final action?) {
-              for (final item in mediaTargets) {
-                // Protection may have changed while the menu was up.
-                if (itemActionsOf
-                        ?.call(request.messageId, item)
-                        .contains(action) ??
-                    false) {
-                  actions.onMediaAction?.call(request.messageId, item, action);
-                }
-              }
-            }
+            },
+          ),
+          MessageMenuActionId.addFavourite => switch (content) {
+            MessageMenuContent$Sticker(:final key) => actions.library.edit(
+              LibraryEdit.favouriteSticker(key),
+            ),
+            _ => null,
+          },
+          MessageMenuActionId.removeFavourite => switch (content) {
+            MessageMenuContent$Sticker(:final key) => actions.library.edit(
+              LibraryEdit.unfavouriteSticker(key),
+            ),
+            _ => null,
+          },
+          MessageMenuActionId.saveGif => switch (content) {
+            MessageMenuContent$Gif(:final key) => actions.saveGif(
+              messageId,
+              key,
+            ),
+            _ => null,
+          },
+          MessageMenuMediaRows.saveId => switch (saveEntry) {
+            final entry? => actions.save(
+              messageId,
+              mediaTargets,
+              entry,
+              source: mediaTargets.length > 1
+                  ? ChatSaveSource.album
+                  : ChatSaveSource.menu,
+            ),
+            null => null,
+          },
+          MessageMenuActionId.reply => actions.reply(messageId),
+          MessageMenuActionId.pin => actions.pin(messageId),
+          MessageMenuActionId.forward => actions.forward(targets),
+          _ => null,
+        };
+        if (outcome != null) return onOutcome(outcome);
+        _applyHere(request, itemId, mediaTargets);
+    }
+  }
+
+  // The rows that are the menu's own: the selection's, the Logs, and the
+  // per-item actions, one outcome per item they reach.
+  void _applyHere(
+    ChatMessageMenuRequest request,
+    String itemId,
+    List<MediaItem> mediaTargets,
+  ) {
+    final messageId = request.messageId;
+    switch (itemId) {
+      case MessageMenuActionId.select:
+        selection?.startSelection(messageId);
+      case MessageMenuActionId.selectUpTo:
+        if ((selection, request.selectUpToIds) case (
+          final selection?,
+          final chain? && [_, ...],
+        )) {
+          selection.replaceSelectedIds({...selection.selectedIds, ...chain});
+        }
+      case MessageMenuActionId.clearSelection:
+        selection?.clear();
+      case MessageMenuActionId.messageLogs:
+        onLogs?.call(messageId);
+      default:
+        if (MessageMenuMediaRows.actionOf(itemId) case final action?) {
+          for (final item in mediaTargets) {
+            final outcome = actions.actOn(messageId, item, action);
+            onOutcome(outcome);
+            // Told once for the whole album.
+            if (outcome case ChatActionOutcome$Denied()) return;
+          }
         }
     }
   }
+
+  // Runs [command] on the item the press was on; null when it was on none.
+  ChatActionOutcome? _onPressedItem(
+    ChatMessageMenuRequest request,
+    ChatActionOutcome Function(MediaItem item) command,
+  ) => switch (_pressedItemOf(request)) {
+    final item? => command(item),
+    null => null,
+  };
 
   // The item the press was on (its options or its media), or null.
   MediaItem? _pressedItemOf(ChatMessageMenuRequest request) =>
-      switch (mediaOf) {
-        final of? => MessageMenuMediaRows.itemOf(
-          request,
-          of(request.messageId),
-        ),
-        null => null,
-      };
+      MessageMenuMediaRows.itemOf(request, lookup.mediaOf(request.messageId));
 
   List<MediaItem> _mediaTargetsOf(ChatMessageMenuRequest request) =>
-      switch (mediaOf) {
-        final of? => MessageMenuMediaRows.targetsOf(
-          request,
-          of(request.messageId),
-          reach: AppPlatformPolicy.current().mediaMenuReach,
-          card: cardMediaOf?.call(request.messageId),
-        ),
-        null => const [],
-      };
-
-  // Offered on the message alone: the button is built only for the menu of
-  // one message, not over a selection, and not beside the
-  // bubble on desktop, where the menu is Select alone.
-  List<PackId> _emojiPacksFor(
-    ChatMessageMenuRequest request,
-    ChatSelectionPolicy policy,
-  ) {
-    final emojiPacks = this.emojiPacks;
-    if (emojiPacks == null ||
-        request.membership != ChatMessageMenuMembership.idle) {
-      return const [];
-    }
-    return switch ((request.pointState, policy)) {
-      (ChatMessageMenuPointState.outside, ChatSelectionPolicy$Desktop()) =>
-        const [],
-      _ => emojiPacks.of(request.messageId),
-    };
-  }
-}
-
-/// The default menu column with the contains-emoji entry under the action
-/// card, 8 px apart.
-///
-/// As wide as the column: the entry wraps its text to the card's width and
-/// does not widen the menu.
-class _WithEmojiPacks extends StatelessWidget {
-  const _WithEmojiPacks({required this.slots, required this.button});
-
-  final ChatMessageMenuSlots slots;
-  final Widget button;
-
-  @override
-  Widget build(BuildContext context) => IntrinsicWidth(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ChatMessageMenuColumn(slots: slots),
-        const SizedBox(height: 8),
-        _NoIntrinsicWidth(
-          child: Padding(
-            padding: const EdgeInsets.only(
-              left: ChatMessageMenuReactions.startOverhang,
-              right: ChatMessageMenuReactions.endOverhang,
-            ),
-            child: button,
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-/// Reports no intrinsic width, so [child] takes the width the others set.
-class _NoIntrinsicWidth extends SingleChildRenderObjectWidget {
-  const _NoIntrinsicWidth({required super.child});
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderNoIntrinsicWidth();
-}
-
-class _RenderNoIntrinsicWidth extends RenderProxyBox {
-  @override
-  double computeMinIntrinsicWidth(double height) => 0;
-
-  @override
-  double computeMaxIntrinsicWidth(double height) => 0;
+      MessageMenuMediaRows.targetsOf(
+        request,
+        lookup.mediaOf(request.messageId),
+        reach: AppPlatformPolicy.current().mediaMenuReach,
+        card: lookup.cardMediaOf(request.messageId),
+      );
 }

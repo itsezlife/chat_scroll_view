@@ -1,4 +1,5 @@
 import 'package:chat_capabilities/chat_capabilities.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ComposerStrings;
 import 'package:meta/meta.dart';
 
@@ -9,11 +10,9 @@ import 'package:meta/meta.dart';
 /// The packages never carry a denial text: the reason says why, and the
 /// host words it. The reason's form picks the sentence and the action its
 /// subject; the packages' own reasons (`noWriteAccess` for the write-access
-/// bars, `sendPending` for a pending slow-mode send) have sentences of their
+/// bars, `sendPending` for a pending slow-mode send, `notEditable` for a
+/// message that cannot be edited this way) have sentences of their
 /// own.
-///
-/// [english] holds the English texts; [russian] is the demo's language, as
-/// `demoChromeStrings` is.
 @immutable
 final class ChatDenialStrings {
   /// A set of every text.
@@ -29,44 +28,26 @@ final class ChatDenialStrings {
     required this.requestToJoin,
     required this.slowModeWait,
     required this.slowModePending,
+    required this.notEditable,
     required this.unlockAction,
   });
 
-  /// The English texts.
-  static const ChatDenialStrings english = ChatDenialStrings(
-    subject: _englishSubject,
-    everyone: _englishEveryone,
-    restricted: _englishRestricted,
-    restrictedUntil: _englishRestrictedUntil,
-    unlockable: _englishUnlockable,
-    unavailable: _englishUnavailable,
-    readOnly: 'Only admins can post in this channel.',
-    join: 'Join the chat to write here.',
-    requestToJoin: 'Ask to join the chat to write here.',
-    slowModeWait: _englishSlowModeWait,
-    slowModePending: 'Slow mode: wait until your last message is sent.',
-    unlockAction: _englishUnlockAction,
+  /// The texts of [l10n]'s language.
+  factory ChatDenialStrings.of(AppLocalizations l10n) => ChatDenialStrings(
+    subject: (action) => l10n.denialSubject(action.name),
+    everyone: l10n.denialEveryone,
+    restricted: l10n.denialRestricted,
+    restrictedUntil: l10n.denialRestrictedUntil,
+    unlockable: (subject, kind) => l10n.denialUnlockable(kind, subject),
+    unavailable: l10n.denialUnavailable,
+    readOnly: l10n.denialReadOnly,
+    join: l10n.denialJoin,
+    requestToJoin: l10n.denialRequestToJoin,
+    slowModeWait: l10n.denialSlowModeWait,
+    slowModePending: l10n.denialSlowModePending,
+    notEditable: (obstacle) => l10n.denialNotEditable(obstacle.name),
+    unlockAction: l10n.denialUnlockAction,
   );
-
-  /// The demo's Russian.
-  static const ChatDenialStrings russian = ChatDenialStrings(
-    subject: _russianSubject,
-    everyone: _russianEveryone,
-    restricted: _russianRestricted,
-    restrictedUntil: _russianRestrictedUntil,
-    unlockable: _russianUnlockable,
-    unavailable: _russianUnavailable,
-    readOnly: 'Писать в этом канале могут только администраторы.',
-    join: 'Вступите в чат, чтобы писать.',
-    requestToJoin: 'Подайте заявку на вступление, чтобы писать.',
-    slowModeWait: _russianSlowModeWait,
-    slowModePending:
-        'Медленный режим: дождитесь отправки предыдущего сообщения.',
-    unlockAction: _russianUnlockAction,
-  );
-
-  /// The set the demo shows: [russian], the language of its chrome strings.
-  static const ChatDenialStrings demo = russian;
 
   /// What [CapabilityAction] names, as the object of a sentence: "sending
   /// stickers", "copying".
@@ -104,6 +85,9 @@ final class ChatDenialStrings {
   /// An early send while the last message is still sending.
   final String slowModePending;
 
+  /// A sent message that cannot be edited this way, by what keeps it.
+  final String Function(EditObstacle obstacle) notEditable;
+
   /// The label of the action that lifts an `unlockable` restriction.
   final String Function(String kind) unlockAction;
 
@@ -118,6 +102,7 @@ final class ChatDenialStrings {
         when action == CapabilityAction.sendNow =>
       slowModeWait(ComposerStrings.minutesSeconds(until.difference(now))),
     DenialReason$SendPending() => slowModePending,
+    DenialReason$NotEditable(:final obstacle) => notEditable(obstacle),
     DenialReason$NoWriteAccess(access: WriteAccess$ReadOnly()) => readOnly,
     DenialReason$NoWriteAccess(access: WriteAccess$Join()) => join,
     DenialReason$NoWriteAccess(access: WriteAccess$RequestToJoin()) =>
@@ -139,98 +124,3 @@ final class ChatDenialStrings {
     return '${two(at.day)}.${two(at.month)} ${two(at.hour)}:${two(at.minute)}';
   }
 }
-
-// --- English ---------------------------------------------------------------
-
-String _englishSubject(CapabilityAction action) => switch (action) {
-  CapabilityAction.sendText => 'sending messages',
-  CapabilityAction.sendPhoto => 'sending photos',
-  CapabilityAction.sendVideo => 'sending videos',
-  CapabilityAction.sendAnimation => 'sending GIFs',
-  CapabilityAction.sendFile => 'sending files',
-  CapabilityAction.sendAudio => 'sending music',
-  CapabilityAction.sendVoice => 'sending voice messages',
-  CapabilityAction.sendRoundVideo => 'sending video messages',
-  CapabilityAction.sendSticker => 'sending stickers',
-  CapabilityAction.sendLinkPreview => 'sending link previews',
-  CapabilityAction.sendPoll => 'sending polls',
-  CapabilityAction.sendInline => 'sending inline results',
-  CapabilityAction.sendNow => 'sending now',
-  CapabilityAction.copy => 'copying',
-  CapabilityAction.forward => 'forwarding',
-  CapabilityAction.save => 'saving',
-};
-
-String _capitalised(String text) =>
-    text.isEmpty ? text : text[0].toUpperCase() + text.substring(1);
-
-String _englishEveryone(String subject) =>
-    'The admins of this chat have turned off $subject.';
-
-String _englishRestricted(String subject) =>
-    'The admins of this chat have restricted you from $subject.';
-
-String _englishRestrictedUntil(String subject, String until) =>
-    'The admins of this chat have restricted you from $subject until $until.';
-
-String _englishUnlockable(String subject, String kind) => switch (kind) {
-  'boost' => '${_capitalised(subject)} opens once you boost this chat.',
-  _ => '${_capitalised(subject)} is locked; you can unlock it.',
-};
-
-String _englishUnavailable(String subject) =>
-    '${_capitalised(subject)} is not available here.';
-
-String _englishSlowModeWait(String countdown) =>
-    'Slow mode is on. You can send again in $countdown.';
-
-String _englishUnlockAction(String kind) => switch (kind) {
-  'boost' => 'Boost to lift',
-  _ => 'Unlock',
-};
-
-// --- Russian ---------------------------------------------------------------
-
-String _russianSubject(CapabilityAction action) => switch (action) {
-  CapabilityAction.sendText => 'отправку сообщений',
-  CapabilityAction.sendPhoto => 'отправку фото',
-  CapabilityAction.sendVideo => 'отправку видео',
-  CapabilityAction.sendAnimation => 'отправку GIF',
-  CapabilityAction.sendFile => 'отправку файлов',
-  CapabilityAction.sendAudio => 'отправку музыки',
-  CapabilityAction.sendVoice => 'отправку голосовых сообщений',
-  CapabilityAction.sendRoundVideo => 'отправку видеосообщений',
-  CapabilityAction.sendSticker => 'отправку стикеров',
-  CapabilityAction.sendLinkPreview => 'отправку превью ссылок',
-  CapabilityAction.sendPoll => 'отправку опросов',
-  CapabilityAction.sendInline => 'отправку инлайн-результатов',
-  CapabilityAction.sendNow => 'отправку сейчас',
-  CapabilityAction.copy => 'копирование',
-  CapabilityAction.forward => 'пересылку',
-  CapabilityAction.save => 'сохранение',
-};
-
-String _russianEveryone(String subject) =>
-    'Администраторы запретили $subject в этом чате.';
-
-String _russianRestricted(String subject) =>
-    'Администраторы ограничили вам $subject.';
-
-String _russianRestrictedUntil(String subject, String until) =>
-    'Администраторы ограничили вам $subject до $until.';
-
-String _russianUnlockable(String subject, String kind) => switch (kind) {
-  'boost' => 'Бустните чат, чтобы снять запрет на $subject.',
-  _ => 'Снимите ограничение на $subject.',
-};
-
-String _russianUnavailable(String subject) =>
-    'В этом чате не разрешили $subject.';
-
-String _russianSlowModeWait(String countdown) =>
-    'Включён медленный режим. Отправить снова можно через $countdown.';
-
-String _russianUnlockAction(String kind) => switch (kind) {
-  'boost' => 'Бустнуть, чтобы снять',
-  _ => 'Снять ограничение',
-};

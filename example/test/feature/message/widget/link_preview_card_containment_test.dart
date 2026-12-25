@@ -2,15 +2,18 @@
 /// length, with or without media, on every platform's policy, the card is
 /// laid out within the bubble's width and keeps its trailing inset.
 ///
-/// **Seam:** `DemoMessageBubble` rows of a mounted `ChatScrollView`, each a
+/// **Seam:** `MessageBubble` rows of a mounted `ChatScrollView`, each a
 /// text message with a card the sender attached; the card's rect against
 /// the bubble's painted rect.
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
+import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
@@ -23,6 +26,8 @@ import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 import 'package:mpx_core/testing.dart';
+
+import '../../../support/test_l10n.dart';
 
 final class _Source extends ChatDataSource {
   _Source(IChatMessage message) {
@@ -85,17 +90,23 @@ void main() {
     required LinkPreview page,
     required double width,
   }) async {
-    final media = ChatMediaHost(
-      chatId: 'chat-1',
+    final media = MessageMediaBinding(
+      chatId: const ChatId('chat-1'),
       resolver: FakeLinkPreviewResolver(),
       policy: policy,
     );
     addTearDown(media.dispose);
-    final host = ChatBodyHost(assets: scope, policy: emoji, media: media);
+    final host = MessageBodyContext(
+      documents: BundledDocuments.document,
+      stickerFor: AnimatedEmojiPack.stickerFor,
+      assets: scope,
+      policy: emoji,
+      media: media,
+    );
     final selection = ChatSelectionController(chatId: 'chat-1');
     final controller = ChatScrollController()..jumpTo(0);
     final source = _Source(
-      DemoMediaMessage(
+      SeedMediaMessage(
         body: page.url.toString(),
         linkPreview: MessageLinkPreview(
           options: LinkPreviewOptions(url: page.url),
@@ -112,9 +123,11 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => ChromeThemeScope(
           palette: const ChromePalette.dark(),
-          child: ChromeStringsScope(strings: demoChromeStrings, child: child!),
+          child: ChromeStringsScope(strings: TestL10n.chrome, child: child!),
         ),
         home: ContentAssetProvider(
           scope: scope,
@@ -127,7 +140,8 @@ void main() {
                 selectionController: selection,
                 messageBuilder: (context, id, message, status, runLayout) =>
                     switch (message) {
-                      final message? => DemoMessageBubble(
+                      final message? => MessageBubble(
+                        isOutgoing: message.sender == 'Hixie',
                         message: message,
                         selection: selection,
                         host: host,
@@ -181,7 +195,7 @@ void main() {
                 description: RichText.plain(text.description),
                 photo: media == _Media.none
                     ? null
-                    : DemoPhotos.harbour.descriptor,
+                    : BundledPhotos.harbour.descriptor,
                 hasLargeMedia: switch (media) {
                   _Media.none => null,
                   _Media.small => false,

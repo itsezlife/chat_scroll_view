@@ -1,3 +1,4 @@
+import 'package:chat_scroll_view_example/src/feature/chat/model/side_control_tokens.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
@@ -25,12 +26,9 @@ class ChatSideControlCounter extends StatelessWidget {
   /// Painted pill height (logical px).
   static const double height = 23;
 
-  static const Color _background = Color(0xFF229AF0);
-  static const Color _foreground = Color(0xFFFFFFFF);
-
   static TextStyle get _textStyle {
     const base = TextStyle(
-      color: _foreground,
+      color: SideControlTokens.onCounter,
       fontSize: 13,
       fontWeight: FontWeight.w500,
     );
@@ -52,7 +50,7 @@ class ChatSideControlCounter extends StatelessWidget {
       children: [
         ChromeCounterBadge(
           count: count,
-          fill: _background,
+          fill: SideControlTokens.counter,
           textStyle: _textStyle,
           height: height,
           // The pill is the digits' slot (at least 12) and 11 more.
@@ -66,7 +64,7 @@ class ChatSideControlCounter extends StatelessWidget {
             child: Text(
               '$count',
               key: seamKey,
-              style: _textStyle.copyWith(color: const Color(0x00000000)),
+              style: _textStyle.copyWith(color: Colors.transparent),
             ),
           ),
       ],

@@ -43,6 +43,7 @@ class ChatListRowCell extends StatelessWidget {
     this.onLongPress,
     this.selected = false,
     this.reordering = false,
+    this.dropTarget = false,
     this.saved = false,
     this.activity,
     this.online,
@@ -90,6 +91,9 @@ class ChatListRowCell extends StatelessWidget {
   /// Whether the list is selecting, so a pinned chat shows its reorder
   /// handle.
   final bool reordering;
+
+  /// Whether the row is lit for the files dragged over it.
+  final bool dropTarget;
 
   Widget _withOnline(Widget picture) => switch (online) {
     final online? => ChatListOnlineDot(online: online, child: picture),
@@ -164,6 +168,7 @@ class ChatListRowCell extends StatelessWidget {
       date: date,
       pinned: row.pinned,
       reordering: reordering,
+      dropTarget: dropTarget,
       delivery: row.delivery,
       badges: badges,
       subject: summary.chat,

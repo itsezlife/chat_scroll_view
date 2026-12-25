@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_search_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_search_state.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header_motion.dart';
@@ -110,7 +112,7 @@ class _ChatSearchFieldState extends State<ChatSearchField>
               textInputAction: TextInputAction.search,
               onSubmitted: controller.submit,
               decoration: InputDecoration.collapsed(
-                hintText: 'Search',
+                hintText: context.l10n.actionSearch,
                 hintStyle: style.copyWith(color: palette.onSurfaceMuted),
               ).copyWith(border: InputBorder.none),
             ),
@@ -119,9 +121,7 @@ class _ChatSearchFieldState extends State<ChatSearchField>
             width: ChatSearchField.clearExtent,
             child: _clearButton(
               palette,
-              controller.select(
-                (s) => s.maybeMap(searching: (_) => true, orElse: () => false),
-              ),
+              controller.select((s) => s.isSearching),
             ),
           ),
         ],
@@ -148,7 +148,7 @@ class _ChatSearchFieldState extends State<ChatSearchField>
         },
         child: Semantics(
           button: true,
-          label: 'Clear',
+          label: context.l10n.actionClear,
           excludeSemantics: true,
           child: ChromeInk(
             color: ChromeButtonInks.pressOf(palette),
@@ -198,18 +198,22 @@ class ChatSearchPanel extends StatelessWidget {
   /// The words' start inside the island.
   static const double textInset = 18;
 
-  /// What the panel says in [state]: the active result's place, counted
-  /// from the newest, among them all; nothing until a query has run.
-  static String lineOf(ChatSearchState state) => state.maybeMap(
-    populated: (s) => '${s.hits.length - s.index} of ${s.hits.length}',
-    empty: (_) => 'No results',
-    orElse: () => '',
-  );
+  /// What the panel says in [state], in [l10n]'s language: the active
+  /// result's place, counted from the newest, among them all; nothing until
+  /// a query has run.
+  static String lineOf(ChatSearchState state, AppLocalizations l10n) =>
+      state.maybeMap(
+        populated: (s) =>
+            l10n.chatSearchPlace(s.hits.length - s.index, s.hits.length),
+        empty: (_) => l10n.chatSearchEmpty,
+        orElse: () => '',
+      );
 
   @override
   Widget build(BuildContext context) {
     final palette = ChromeThemeScope.paletteOf(context);
     final controller = context.controllerOf<ChatSearchController>();
+    final l10n = context.l10n;
     return Padding(
       padding: const EdgeInsets.fromLTRB(sideInset, 0, sideInset, bottomGap),
       child: GlassSurface(
@@ -222,7 +226,7 @@ class ChatSearchPanel extends StatelessWidget {
             child: Align(
               alignment: AlignmentDirectional.centerStart,
               child: ValueListenableBuilder<String>(
-                valueListenable: controller.select(lineOf),
+                valueListenable: controller.select((s) => lineOf(s, l10n)),
                 builder: (context, line, _) => ChromeRollingText(
                   text: line,
                   motion: ChatHeaderMotion.searchCountRoll,

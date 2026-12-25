@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
+import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_header_tokens.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
 
@@ -305,6 +306,14 @@ class ChatListHeaderBar extends StatelessWidget {
   /// What sits over the bar's end, [ChatListHeaderMetrics.doneEnd] in.
   final Widget? overlay;
 
+  /// The bar's words at [size], medium, in the text colour.
+  static TextStyle titleStyleOf(BuildContext context, double size) =>
+      ChromeTypography.of(context).copyWith(
+        fontSize: size,
+        fontWeight: FontWeight.w500,
+        color: ChromeThemeScope.paletteOf(context).onSurface,
+      );
+
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.only(top: MediaQuery.viewPaddingOf(context).top),
@@ -493,9 +502,7 @@ class ChatListSearchField extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = ChromeThemeScope.paletteOf(context);
     final text = palette.onSurface;
-    final fill = text.withValues(
-      alpha: palette.brightness == Brightness.dark ? 0.07 : 0.05,
-    );
+    final fill = ChatListHeaderTokens.fieldFill(palette);
     const radius = BorderRadius.all(
       Radius.circular(ChatListHeaderMetrics.fieldHeight / 2),
     );

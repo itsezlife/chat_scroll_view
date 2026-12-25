@@ -29,7 +29,7 @@ const _autoHide = ChatScrollbarVisibility.autoHide(
   curve: Curves.linear,
 );
 
-IChatMessage _msg(int id, {String sender = 'User'}) => UserChatMessage(
+IChatMessage _msg(int id, {String sender = 'User'}) => ChatMessage$User(
   id: id,
   sender: sender,
   createdAt: DateTime(2026),

@@ -2,7 +2,7 @@
 /// id, opens on one message's events, and exports a file of plain records.
 ///
 /// **Seams:** [JournalViewController] over a [DiagnosticsJournal] (filters,
-/// export), [JournalPage] as its route pushes it (chrome text, the export
+/// export), [DiagnosticsPage] as its route pushes it (chrome text, the export
 /// button's guard, the capabilities at the top), and the message menu's
 /// "Logs of this message" row.
 library;
@@ -12,6 +12,7 @@ import 'dart:convert';
 
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/controller/journal_view_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
@@ -27,6 +28,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_bytes_cache/http_bytes_cache.dart';
 import 'package:listen/listen.dart' as listen;
+
+import '../../../support/chat_actions_fake.dart';
+import '../../../support/menu_surfaces.dart';
 
 enum _Op implements DiagnosticOp { shown, failed }
 
@@ -189,6 +193,49 @@ void main() {
     });
   });
 
+  testWidgets('each fact is heard alone, and nothing after dispose', (
+    tester,
+  ) async {
+    final journal = DiagnosticsJournal.memory();
+    addTearDown(journal.dispose);
+    final controller = JournalViewController(
+      journal: journal,
+      share: (_, {origin}) async {},
+    );
+    final heard = <String>[];
+    controller.view.addListener(() => heard.add('view'));
+    controller.paused.addListener(() => heard.add('paused'));
+    controller.newRecords.addListener(() => heard.add('new'));
+    controller.exporting.addListener(() => heard.add('exporting'));
+
+    controller
+      ..pause()
+      ..pause();
+    expect(heard, ['paused']);
+    _emit(journal);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(heard, ['paused', 'new']);
+    heard.clear();
+    controller.soloLevel(ChatEventLevel.info);
+    expect(heard, ['view', 'new']);
+    heard.clear();
+    await controller.export();
+    expect(heard, ['exporting', 'exporting']);
+
+    heard.clear();
+    controller
+      ..dispose()
+      ..dispose()
+      ..pause()
+      ..resume()
+      ..toggleLevel(ChatEventLevel.info);
+    await controller.export();
+    _emit(journal);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(heard, isEmpty);
+    journal.flush();
+  });
+
   group('the export', () {
     test('is a header line, then one JSON line per visible record, oldest '
         'first', () async {
@@ -335,6 +382,8 @@ void main() {
         ChromeThemeScope(
           palette: const ChromePalette.dark(),
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             navigatorKey: navigator,
             home: const SizedBox.expand(),
           ),
@@ -342,7 +391,7 @@ void main() {
       );
       unawaited(
         navigator.currentState!.push(
-          JournalPage.route(
+          DiagnosticsPage.route(
             journal: journal,
             filter: filter,
             capabilities: capabilities,
@@ -359,7 +408,7 @@ void main() {
       await pushLogs(tester);
 
       expect(find.text('media.shown'), findsNWidgets(2));
-      expectChromeText(tester, within: find.byType(JournalPage));
+      expectChromeText(tester, within: find.byType(DiagnosticsPage));
 
       await tester.tap(find.text('media.shown').first);
       await tester.pumpAndSettle();
@@ -428,19 +477,19 @@ void main() {
       addTearDown(dataSource.dispose);
       final opened = <int>[];
       Future<void> open({ValueChanged<int>? onMessageLogs}) async {
-        final menu = MessageMenu(
+        final menu = MessageMenuSession(
           dataSource: dataSource,
-          actions: MessageMenuActions(
-            onDelete: (_) {},
-            onEdit: (_) {},
-            onMessageLogs: onMessageLogs,
-          ),
-          clipboard: FakeRichClipboard(),
+          actions: ChatActions$Fake(),
+          onOutcome: (_) {},
+          onLogs: onMessageLogs,
+          surfaces: MenuSurfaces(),
         );
         await tester.pumpWidget(
           ChromeThemeScope(
             palette: const ChromePalette.dark(),
             child: MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
               home: Scaffold(
                 body: Builder(
                   builder: (context) => TextButton(
@@ -481,7 +530,7 @@ void main() {
 class _OneMessageSource extends ChatDataSource {
   _OneMessageSource() {
     upsertMessages(<IChatMessage>[
-      UserChatMessage(
+      ChatMessage$User(
         id: 1,
         sender: 'User',
         createdAt: DateTime(2026),

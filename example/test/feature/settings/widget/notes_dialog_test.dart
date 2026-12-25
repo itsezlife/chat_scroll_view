@@ -8,8 +8,8 @@ library;
 import 'dart:async';
 
 import 'package:chat_composer/chat_composer.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/notes_dialog.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
@@ -18,10 +18,10 @@ import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/input_harness.dart';
-import '../../../support/test_dependencies.dart';
+import '../../../support/test_composer.dart';
 
-Future<Dependencies> _services(WidgetTester tester) async {
-  final dependencies = (await tester.runAsync(createTestDependencies))!;
+Future<TestComposer> _services(WidgetTester tester) async {
+  final dependencies = (await tester.runAsync(TestComposer.open))!;
   addTearDown(dependencies.dispose);
   return dependencies;
 }
@@ -39,8 +39,10 @@ void main() {
     late BuildContext context;
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) =>
-            AppChrome(dependencies: dependencies, child: child!),
+            AppChrome(dependencies: dependencies.chrome, child: child!),
         home: Builder(
           builder: (c) {
             context = c;
@@ -49,7 +51,7 @@ void main() {
         ),
       ),
     );
-    unawaited(showNotesDialog(context, clipboard: dependencies.clipboard));
+    unawaited(NotesDialog.show(context, clipboard: dependencies.clipboard));
     await tester.pumpAndSettle();
     expect(find.byType(ChromeBox), findsOneWidget);
     expect(find.byType(Dialog), findsNothing);

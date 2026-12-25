@@ -17,7 +17,7 @@ import '../chat_message.dart';
 /// Messages per calendar day: ids 0, 8, 16, … start a day.
 const int _perDay = 8;
 
-IChatMessage _msg(int i) => UserChatMessage(
+IChatMessage _msg(int i) => ChatMessage$User(
   id: i,
   sender: 'User',
   createdAt: DateTime(2026, 1, 1 + i ~/ _perDay, 9, i % _perDay),

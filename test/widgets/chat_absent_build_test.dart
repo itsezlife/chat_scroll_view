@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../chat_message.dart';
 
-IChatMessage _msg(int id, {String content = ''}) => UserChatMessage(
+IChatMessage _msg(int id, {String content = ''}) => ChatMessage$User(
   id: id,
   sender: 'User',
   createdAt: DateTime(2026, 5, 29, 10, id),

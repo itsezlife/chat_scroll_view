@@ -1,18 +1,23 @@
 /// The chat list's commands from the selection's header, composed with
 /// account sync: shown at once over the server's list, sent through the
-/// outbox's action log to the demo server's account log, and the reference's
-/// refusal and Undo.
+/// outbox's action log to the demo server's account log, with the
+/// refusal and the Undo.
 ///
 /// **Seam:** the app's own initialization with account sync on, the chat
 /// list screen it opens on, and the demo server's update log behind it.
 library;
 
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatListLocalSlot, ChatListWrite;
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_action_log.dart';
+import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
@@ -22,7 +27,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_md/flutter_md.dart' show MarkdownWidget;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/chat_list_rig.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/test_dependencies.dart';
 
 void main() {
@@ -93,7 +99,7 @@ void main() {
     late Dependencies dependencies;
 
     Future<void> pumpList(WidgetTester tester) async {
-      final keyboard = FakeSoftKeyboard();
+      final keyboard = SoftKeyboardPort$Fake();
       addTearDown(keyboard.dispose);
       dependencies = (await tester.runAsync(
         () => createTestDependencies(accountSync: true),
@@ -101,7 +107,7 @@ void main() {
       addTearDown(dependencies.dispose);
       await tester.pumpWidget(
         dependencies.inject(
-          ChatDemoApp(start: DemoStart.chatList, softKeyboard: keyboard),
+          App(start: StartDestination.chatList, softKeyboard: keyboard),
         ),
       );
       await tester.runAsync(
@@ -135,7 +141,7 @@ void main() {
     testWidgets('pinning past the limit: refused with a notice, nothing '
         'pinned, the selection kept', (tester) async {
       await pumpList(tester);
-      final ids = [for (final e in ChatListScreen.demoEntries.take(6)) e.id];
+      final ids = [for (final e in BundledAccount.chats.take(6)) e.id];
       await select(tester, ids);
       await tester.tap(find.byKey(ChatListScreen.actionKey('pin')));
       await _settle(tester);
@@ -144,14 +150,14 @@ void main() {
         tester.element(find.byType(ChatListScreen)),
       ).actions;
       expect(find.text(strings.pinLimitReached), findsOneWidget);
-      expect(dependencies.accountSync!.log!.isPinned(ids.first), isFalse);
+      expect(dependencies.serverLog.isPinned(ids.first), isFalse);
       expect(find.byKey(ChatListScreen.actionKey('pin')), findsOneWidget);
     });
 
-    testWidgets('delete: the reference\'s question, the row gone at once, '
+    testWidgets('delete: asked first, the row gone at once, '
         'Undo brings it back', (tester) async {
       await pumpList(tester);
-      final ada = ChatListScreen.demoEntries[1].id;
+      final ada = BundledAccount.chats[1].id;
       await select(tester, [ada]);
       await tester.tap(find.byKey(ChatListScreen.actionKey('delete')));
       await _settle(tester);
@@ -169,17 +175,14 @@ void main() {
       await tester.tap(find.text(strings.undo).last);
       await _settle(tester);
       expect(row(ada), findsOneWidget);
-      expect(dependencies.accountSync!.log!.isGone(ada), isFalse);
+      expect(dependencies.serverLog.isGone(ada), isFalse);
     });
 
     testWidgets('mute from the header: shown at once, the server mutes it', (
       tester,
     ) async {
       await pumpList(tester);
-      final ids = [
-        ChatListScreen.demoEntries[0].id,
-        ChatListScreen.demoEntries[2].id,
-      ];
+      final ids = [BundledAccount.chats[0].id, BundledAccount.chats[2].id];
       await select(tester, ids);
       await tester.tap(find.byKey(ChatListScreen.actionKey('mute')));
       await _settle(tester);
@@ -189,7 +192,7 @@ void main() {
       expect(find.text(strings.notificationsMuted), findsOneWidget);
 
       await letServerAnswer(tester);
-      final log = dependencies.accountSync!.log!;
+      final log = dependencies.serverLog;
       expect(log.isMuted(ids.first), isTrue);
       expect(log.isMuted(ids.last), isTrue);
       await _settle(tester);
@@ -215,7 +218,7 @@ void main() {
         tester,
       ) async {
         await pumpList(tester);
-        await select(tester, [ChatListScreen.demoEntries[1].id]);
+        await select(tester, [BundledAccount.chats[1].id]);
         expect(find.byKey(ChatListScreen.selectedCountKey), findsOneWidget);
         await back(tester);
         await _settle(tester);
@@ -227,9 +230,9 @@ void main() {
     testWidgets('a pinned chat dragged while selecting: shown at once, the '
         'server takes the order', (tester) async {
       await pumpList(tester);
-      final log = dependencies.accountSync!.log!;
-      final first = ChatListScreen.demoEntries[3].id;
-      final second = ChatListScreen.demoEntries[4].id;
+      final log = dependencies.serverLog;
+      final first = BundledAccount.chats[3].id;
+      final second = BundledAccount.chats[4].id;
       log
         ..setPinned(first, pinned: true)
         ..setPinned(second, pinned: true);
@@ -238,7 +241,7 @@ void main() {
       expect(log.pinned.take(2), [second, first]);
 
       // A chat on screen under the folder tabs.
-      await select(tester, [ChatListScreen.demoEntries[0].id]);
+      await select(tester, [BundledAccount.chats[0].id]);
       final extent = tester.getSize(row(second)).height;
       final gesture = await tester.startGesture(tester.getCenter(row(second)));
       await tester.pump(PeekTiming.rowHold);
@@ -262,24 +265,30 @@ void main() {
     testWidgets('a message on its way is the row\'s top message, with the '
         'clock, until the server\'s copy takes its place', (tester) async {
       await pumpList(tester);
-      final chat = ChatListScreen.demoEntries[1].id;
-      final tops = ValueNotifier<Map<String, ChatTopMessage>>({});
+      final chat = BundledAccount.chats[1].id;
+      final tops = ValueNotifier<Map<ChatId, ChatTopMessage>>({});
       addTearDown(tops.dispose);
       final sent = <String>{};
       await tester.pumpWidget(
         dependencies.inject(
           MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             builder: (context, child) =>
-                AppChrome(dependencies: dependencies, child: child!),
+                AppChrome(dependencies: dependencies.chrome, child: child!),
             home: ChatListScreen(
               chat: (_, _) => const SizedBox(),
-              chatList: dependencies.accountSync!.chatList,
-              unsentStatusOf: (id) => tops.value.containsKey(id)
-                  ? const OutgoingStatus.publishing()
-                  : null,
-              unsentTops: () => tops.value,
-              unsentWasSent: sent.contains,
-              unsentChanges: tops,
+              dependencies: await ChatListRig.dependenciesOver(
+                chatList: dependencies.accountSync.chatList,
+                unsent: ChatListUnsent(
+                  statusOf: (id) => tops.value.containsKey(id)
+                      ? const OutgoingStatus.publishing()
+                      : null,
+                  tops: () => tops.value,
+                  wasSent: sent.contains,
+                  changes: tops,
+                ),
+              ),
             ),
           ),
         ),

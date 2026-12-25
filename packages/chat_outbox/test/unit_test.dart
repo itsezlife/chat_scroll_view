@@ -15,9 +15,14 @@ import 'appearance/outgoing_appearance_policy_test.dart'
     as appearance_outgoing_appearance_policy_test;
 import 'appearance/outgoing_batch_pace_test.dart'
     as appearance_outgoing_batch_pace_test;
+import 'binding/outbox_chat_binding_restore_test.dart'
+    as binding_outbox_chat_binding_restore_test;
+import 'binding/outbox_chat_binding_test.dart'
+    as binding_outbox_chat_binding_test;
 import 'diagnostics/outbox_debug_snapshot_test.dart'
     as diagnostics_outbox_debug_snapshot_test;
 import 'edits/chat_edits_test.dart' as edits_chat_edits_test;
+import 'edits/chat_media_edits_test.dart' as edits_chat_media_edits_test;
 import 'edits/pending_action_record_test.dart'
     as edits_pending_action_record_test;
 import 'ids/data_source_tail_test.dart' as ids_data_source_tail_test;
@@ -76,10 +81,19 @@ void main() {
     appearance_outgoing_batch_pace_test.main,
   );
   group(
+    'binding/outbox_chat_binding_restore_test.dart',
+    binding_outbox_chat_binding_restore_test.main,
+  );
+  group(
+    'binding/outbox_chat_binding_test.dart',
+    binding_outbox_chat_binding_test.main,
+  );
+  group(
     'diagnostics/outbox_debug_snapshot_test.dart',
     diagnostics_outbox_debug_snapshot_test.main,
   );
   group('edits/chat_edits_test.dart', edits_chat_edits_test.main);
+  group('edits/chat_media_edits_test.dart', edits_chat_media_edits_test.main);
   group(
     'edits/pending_action_record_test.dart',
     edits_pending_action_record_test.main,

@@ -2,13 +2,18 @@ import 'dart:async';
 import 'dart:developer' as dev;
 
 import 'package:chat_composer/chat_composer.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_body_markdown.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_link_preview.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/data/chat_draft_store.dart';
-import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:content_model/content_model.dart' show MediaItemId;
 import 'package:flutter/foundation.dart';
 
-/// Keeps one chat's [ChatDraftStore] record equal to its composer: written a
+/// What a draft keeps of an edit under way beside its text.
+typedef ChatDraftEdit = ({int id, MediaItemId? item, ComposerDraft? beneath});
+
+/// Keeps one chat's [DraftStore] record equal to its composer: written a
 /// moment after the text, the edit target or the link preview's draft fields
 /// change, removed when the composer is empty and not editing.
 ///
@@ -21,18 +26,18 @@ import 'package:flutter/foundation.dart';
 /// A write that fails is logged and retried on the next change or flush; the
 /// composer never waits on storage.
 final class ChatDraftSync {
-  /// Starts keeping [chatKey]'s record equal to [composer], [editing] and
+  /// Starts keeping [chatId]'s record equal to [composer], [editing] and
   /// [linkPreview].
   ///
   /// [saved] is what the store holds now, so a draft just restored is not
   /// written back unchanged.
   ChatDraftSync({
     required this.store,
-    required this.chatKey,
+    required this.chatId,
     required this.composer,
     required this.editing,
-    required this.editingId,
-    required ChatDraft? saved,
+    required this.editOf,
+    required ComposerDraft? saved,
     this.linkPreview,
     this.debounce = defaultDebounce,
   }) : _saved = saved {
@@ -47,10 +52,10 @@ final class ChatDraftSync {
   static const Duration defaultDebounce = Duration(milliseconds: 500);
 
   /// The store written to.
-  final ChatDraftStore store;
+  final DraftStore store;
 
   /// The chat the record belongs to.
-  final String chatKey;
+  final ChatId chatId;
 
   /// The composer whose text is the draft.
   final ComposerController composer;
@@ -58,8 +63,9 @@ final class ChatDraftSync {
   /// Notifies when the message being edited changes.
   final Listenable editing;
 
-  /// The id of the message being edited, or null; part of the draft.
-  final int? Function() editingId;
+  /// The message being edited, its album item and the draft beneath the edit;
+  /// null when none is. Part of the draft.
+  final ChatDraftEdit? Function() editOf;
 
   /// The link preview whose options and dismissal are part of the draft;
   /// null keeps none.
@@ -74,7 +80,7 @@ final class ChatDraftSync {
   final Duration debounce;
 
   Timer? _timer;
-  ChatDraft? _saved;
+  ComposerDraft? _saved;
   var _failed = false;
   var _disposed = false;
 
@@ -113,23 +119,25 @@ final class ChatDraftSync {
 
   // Drafts are composer state, not a wire body: no detection, no trim, and a
   // unicode emoji keeps its reference, so what comes back is what was there.
-  ChatDraft? _current() {
+  ComposerDraft? _current() {
     final text = composer.richText;
-    final target = editingId();
-    if (text.isEmpty && target == null) return null;
-    return ChatDraft(
+    final edit = editOf();
+    if (text.isEmpty && edit == null) return null;
+    return ComposerDraft(
       markdown: ChatBodyMarkdown.encodeDraft(text),
-      editing: target,
+      editing: edit?.id,
+      editingItem: edit?.item,
+      beneath: edit?.beneath,
       linkPreview: linkPreview?.draft ?? ChatLinkPreviewDraft.empty,
     );
   }
 
-  void _save(ChatDraft? draft) {
+  void _save(ComposerDraft? draft) {
     if (draft == _saved && !_failed) return;
     _saved = draft;
     _failed = false;
     unawaited(
-      store.write(chatKey, draft).catchError((Object error, StackTrace stack) {
+      store.write(chatId, draft).catchError((Object error, StackTrace stack) {
         _failed = true;
         dev.log(
           'Saving the draft failed',

@@ -5,15 +5,17 @@ library;
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/showcase_bodies.dart';
+import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/common/content/lottie_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/common/content/static_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/common/content/video_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/data/frame_counter_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/lottie_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/static_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/video_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeMenuRow;
 import 'package:content_model/content_model.dart';
@@ -22,8 +24,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:panel_pages/panel_pages.dart';
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/test_dependencies.dart';
+import '../../../support/test_l10n.dart';
 
 /// Global point over rendered-text `[from, to)` of block 0 of [messageId].
 Offset _pointOn(
@@ -42,10 +45,10 @@ void main() {
 
   late Dependencies dependencies;
   late GeneratedChatDataSource source;
-  late FakeSoftKeyboard keyboard;
+  late SoftKeyboardPort$Fake keyboard;
 
   setUp(() {
-    keyboard = FakeSoftKeyboard();
+    keyboard = SoftKeyboardPort$Fake();
     source = GeneratedChatDataSource(
       messageCount: ShowcaseBodies.all.length,
       style: GeneratedMessageStyle.showcase,
@@ -75,9 +78,12 @@ void main() {
     addTearDown(dependencies.dispose);
     await tester.pumpWidget(
       dependencies.inject(
-        ChatDemoApp(
+        App(
           softKeyboard: keyboard,
-          chatDataSourceLoader: () async => source,
+          chats: ChatRepository$Lab(
+            dependencies.chat,
+            source: () async => source,
+          ),
         ),
       ),
     );
@@ -157,13 +163,17 @@ void main() {
       await tapAndRead(tester, tester.getCenter(sticker));
 
       // The tap is a direct interaction: the stub batches it and, after the
-      // debounce, shows what would be broadcast (nothing is sent).
-      expect(find.textContaining('Would broadcast'), findsNothing);
+      // debounce, says that nothing is sent yet.
+      expect(
+        find.text(TestL10n.en.notBuilt(NotBuilt.emojiEffect.name)),
+        findsNothing,
+      );
       await tester.pump(const Duration(milliseconds: 600));
 
-      expect(find.textContaining('Would broadcast'), findsOneWidget);
-      expect(find.textContaining('msg_id: 10'), findsOneWidget);
-      expect(find.textContaining('"v":1'), findsOneWidget);
+      expect(
+        find.text(TestL10n.en.notBuilt(NotBuilt.emojiEffect.name)),
+        findsOneWidget,
+      );
       expect(find.textContaining('Sticker pack'), findsNothing);
     });
 
@@ -285,15 +295,13 @@ void main() {
     ) async {
       await openChat(tester);
       // Six messages of emoji, and one sticker each of the Lottie pack and of
-      // the static one, and one item each of the video pack and of the frame
-      // counter clips.
+      // the static one, and one item each of the video pack.
       final emojiOnly =
           6 +
           LottieStickerPack.stickers.length +
           StaticStickerPack.stickers.length +
-          VideoStickerPack.items.length +
-          FrameCounterPack.items.length;
-      expect(emojiOnly, 33);
+          VideoStickerPack.items.length;
+      expect(emojiOnly, 24);
       expect(find.byType(ChatEmojiBody), findsNWidgets(emojiOnly));
 
       // From the chat's menu, in the settings.
@@ -318,7 +326,7 @@ void main() {
       await flip();
 
       expect(find.byType(ChatEmojiBody), findsNothing);
-      expect(dependencies.largeEmoji.enabled.value, isFalse);
+      expect(dependencies.chatStores.messages.largeEmoji.value.value, isFalse);
 
       await flip();
 

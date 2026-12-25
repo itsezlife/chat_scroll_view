@@ -1,24 +1,23 @@
 /// The composer's text crossing the wire contract: what a send carries, what
 /// the budget refuses, which mentions survive, and what an edit loads.
 ///
-/// Drives the real [ChatInputSet] and its composer; the markdown is checked
+/// Drives the real [ComposerSession] and its composer; the markdown is checked
 /// by decoding it back, so a dialect drift shows here.
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
-import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_md/flutter_md.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/input_harness.dart';
-import '../../../support/test_dependencies.dart';
+import '../../../support/test_composer.dart';
 
-Future<Dependencies> _services(WidgetTester tester) async {
-  final dependencies = (await tester.runAsync(createTestDependencies))!;
+Future<TestComposer> _services(WidgetTester tester) async {
+  final dependencies = (await tester.runAsync(TestComposer.open))!;
   addTearDown(dependencies.dispose);
   return dependencies;
 }
@@ -204,7 +203,7 @@ void main() {
         tester,
         dependencies: await _services(tester),
       );
-      final text = _heavy(DemoConfig.messageLengthMax);
+      final text = _heavy(AppConfig.defaultMessageLengthMax);
       rig.set.composer.restore(text);
 
       await rig.set.submit();
@@ -221,7 +220,7 @@ void main() {
         tester,
         dependencies: await _services(tester),
       );
-      final text = _heavy(DemoConfig.messageLengthMax + 1);
+      final text = _heavy(AppConfig.defaultMessageLengthMax + 1);
       rig.set.composer.restore(text);
 
       await rig.set.submit();
@@ -260,8 +259,8 @@ void main() {
         dependencies: await _services(tester),
       );
 
-      expect(rig.set.messageLengthLimit, DemoConfig.messageLengthMax);
-      expect(DemoConfig.messageLengthMax, 4096);
+      expect(rig.set.messageLengthLimit, AppConfig.defaultMessageLengthMax);
+      expect(AppConfig.defaultMessageLengthMax, 4096);
     });
   });
 

@@ -5,6 +5,7 @@ import 'dart:ui' show lerpDouble;
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/src/debug/attach_log.dart';
 import 'package:attach_sheet/src/debug/attach_send_op.dart';
+import 'package:attach_sheet/src/edit/attach_editor.dart';
 import 'package:attach_sheet/src/host/attach_sheet_host.dart';
 import 'package:attach_sheet/src/limits/attach_capabilities.dart';
 import 'package:attach_sheet/src/page/attach_page.dart';
@@ -101,7 +102,8 @@ class AttachSheet extends StatefulWidget {
   /// cancel returns the caption as it is then. [optionStore] remembers the
   /// send options per the selection's attach policy. [capabilities] are
   /// the chat's rights, applied over the selection's limits while the sheet
-  /// is up (`AttachCapabilities`).
+  /// is up (`AttachCapabilities`). [editor] edits photos in the pages'
+  /// viewers; the host disposes it once what was sent is journaled.
   static Future<AttachOutcome> show(
     BuildContext context, {
     required AttachSheetPolicy policy,
@@ -112,6 +114,7 @@ class AttachSheet extends StatefulWidget {
     RichText initialCaption = RichText.empty,
     SendOptionStore? optionStore,
     AttachCapabilities? capabilities,
+    AttachEditor? editor,
   }) async {
     final outcome = await Navigator.of(context).push(
       _attachSheetRoute(
@@ -124,6 +127,7 @@ class AttachSheet extends StatefulWidget {
           initialCaption: initialCaption,
           optionStore: optionStore,
           capabilities: capabilities,
+          editor: editor,
           onClosed: (outcome) => _closeRoute(context, outcome),
         ),
       ),

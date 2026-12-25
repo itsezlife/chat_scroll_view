@@ -182,6 +182,13 @@ abstract final class LucideIcons {
     fontPackage: 'chrome_foundation',
   );
 
+  /// Lucide `eye-off`.
+  static const IconData eyeOff = IconData(
+    0xe0bb,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
   /// Lucide `file`.
   static const IconData file = IconData(
     0xe0c0,
@@ -451,6 +458,13 @@ abstract final class LucideIcons {
   /// Lucide `text-cursor`.
   static const IconData textCursor = IconData(
     0xe264,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `timer`.
+  static const IconData timer = IconData(
+    0xe1e0,
     fontFamily: 'Lucide',
     fontPackage: 'chrome_foundation',
   );

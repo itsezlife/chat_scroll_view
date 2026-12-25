@@ -369,7 +369,7 @@ void main() {
                 child: ChatScrollView(
                   dataSource: _LoadedSource(<IChatMessage>[
                     for (var i = 0; i < count; i++)
-                      UserChatMessage(
+                      ChatMessage$User(
                         id: i,
                         sender: 'User',
                         createdAt: DateTime(2026, 1, 1 + i ~/ 4, 9, i % 4),

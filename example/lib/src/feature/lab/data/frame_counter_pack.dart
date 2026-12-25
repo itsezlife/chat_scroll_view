@@ -1,4 +1,6 @@
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_pack_source.dart';
+import 'package:chat_scroll_view_example/src/common/content/bundled_pack_source.dart';
+import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
+import 'package:chat_scroll_view_example/src/common/model/sticker_message_body.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 
@@ -39,8 +41,8 @@ final class FrameCounterItem implements BundledItem {
 /// them (`make`), and its header has the frame's layout.
 ///
 /// A GIF, a WebP and an MP4 at 10, 15 and 25 fps, generated from a synthetic
-/// source (no third-party artwork). The showcase chat shows them after a
-/// "Frame counter" line, and the panel's GIF page lists them first in a
+/// source (no third-party artwork). In a build with the lab the showcase
+/// chat shows them after a "Frame counter" line, and the panel's GIF page lists them first in a
 /// build with `--dart-define=FRAME_COUNTER_GIFS=true`.
 abstract final class FrameCounterPack {
   /// The collection the GIF page lists them as.
@@ -58,16 +60,12 @@ abstract final class FrameCounterPack {
       for (final fps in [10, 15, 25]) FrameCounterItem._(fps, extension),
   ]);
 
-  static final Map<ContentKey, FrameCounterItem> _byKey = {
-    for (final item in items) item.key: item,
-  };
-
-  /// The clip of [key], or null for content that is not one.
-  static FrameCounterItem? of(ContentKey key) => _byKey[key];
-
-  /// The descriptor of every clip, for the host's asset pipeline.
-  static Iterable<ContentDescriptor> get descriptors =>
-      items.map((item) => item.descriptor);
+  /// The message bodies the showcase chat shows of the clips: the title,
+  /// then each clip as it is sent.
+  static final List<String> bodies = List.unmodifiable([
+    title,
+    for (final item in items) StickerMessageBody.of(item),
+  ]);
 
   /// A source that lists the clips as one collection, loaded from the start.
   static CollectionSource source() =>

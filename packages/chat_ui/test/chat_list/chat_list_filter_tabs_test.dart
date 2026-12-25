@@ -136,6 +136,32 @@ void main() {
   }
 
   group('the strip', () {
+    testWidgets(
+      'at a large text size each title is drawn in the width kept for '
+      'it, grown as far as the pill lets it',
+      (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await pump(tester);
+
+        expect(tester.takeException(), isNull);
+        for (final title in ['Groups', 'Unread']) {
+          final text = tester.renderObject<RenderParagraph>(
+            find.descendant(
+              of: find.byType(ChatListFilterTabs),
+              matching: find.text(title),
+            ),
+          );
+          expect(text.size.width, closeTo(title.length * 14 * 1.3, 1));
+          expect(text.didExceedMaxLines, isFalse);
+          expect(
+            text.size.height,
+            lessThan(ChatListFilterTabs.indicatorHeight),
+          );
+        }
+      },
+    );
+
     testWidgets('"All chats" and each folder, in the chrome text', (
       tester,
     ) async {

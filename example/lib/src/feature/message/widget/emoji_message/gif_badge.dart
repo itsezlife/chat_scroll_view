@@ -1,11 +1,13 @@
+import 'package:chat_scroll_view_example/src/feature/message/model/message_tokens.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
 import 'package:flutter/material.dart';
 
 /// The label a desktop chat shows over a GIF message while the pointer is on
 /// it (and over the user's own last one): "GIF" in a dark pill at the GIF's
 /// top start corner.
 ///
-/// 13 px regular white text, padded 8 by 2, on black at `0x54`, its corners
-/// half its height, [inset] in from the GIF's corner.
+/// 13 px regular text, padded 8 by 2, its corners half its height, [inset] in
+/// from the GIF's corner, in the colours of [MessageMediaTokens].
 class GifBadge extends StatelessWidget {
   /// The badge.
   const GifBadge({super.key});
@@ -15,12 +17,6 @@ class GifBadge extends StatelessWidget {
 
   /// The text.
   static const String label = 'GIF';
-
-  /// The pill's fill.
-  static const Color background = Color(0x54000000);
-
-  /// The text's colour.
-  static const Color foreground = Color(0xFFFFFFFF);
 
   /// The text's size.
   static const double fontSize = 13;
@@ -32,25 +28,28 @@ class GifBadge extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) => IgnorePointer(
-    child: DecoratedBox(
-      decoration: const ShapeDecoration(
-        color: background,
-        shape: StadiumBorder(),
-      ),
-      child: Padding(
-        padding: padding,
-        child: Text(
-          label,
-          maxLines: 1,
-          style: DefaultTextStyle.of(context).style.copyWith(
-            fontSize: fontSize,
-            fontWeight: FontWeight.w400,
-            color: foreground,
-            decoration: TextDecoration.none,
+  Widget build(BuildContext context) {
+    final tokens = MessageTokensScope.of(context).media;
+    return IgnorePointer(
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: tokens.gifBadge,
+          shape: const StadiumBorder(),
+        ),
+        child: Padding(
+          padding: padding,
+          child: Text(
+            label,
+            maxLines: 1,
+            style: DefaultTextStyle.of(context).style.copyWith(
+              fontSize: fontSize,
+              fontWeight: FontWeight.w400,
+              color: tokens.foreground,
+              decoration: TextDecoration.none,
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

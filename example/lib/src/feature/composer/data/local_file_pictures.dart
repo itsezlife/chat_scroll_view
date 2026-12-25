@@ -1,4 +1,5 @@
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_source.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:mpx_core/mpx_core.dart'
     show MediaDescriptor, MediaKey, MediaKind;
 import 'package:mpx_library/mpx_library.dart';
@@ -13,7 +14,7 @@ final class LocalFilePictures {
   /// Pictures drawn through [media].
   LocalFilePictures(this._media);
 
-  final DemoOutgoingMedia _media;
+  final OutgoingMedia _media;
 
   // By the file's state too: one written over at its place is another picture.
   final Map<({IntakeSource source, int size, DateTime? modified}), MediaKey>
@@ -38,7 +39,7 @@ final class LocalFilePictures {
     final key = _media.mint();
     _media.know(
       key,
-      DemoOutgoingSource.file(path),
+      OutgoingSource.file(path),
       descriptor: MediaDescriptor(
         key: key,
         kind: MediaKind.still,

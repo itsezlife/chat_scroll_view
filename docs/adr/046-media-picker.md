@@ -17,10 +17,10 @@ what a message is.
 
 **Status**: Accepted (decided with the maintainer 2026-11-20; package split
 revised the same day, see *Resolved questions*; amended by
-[ADR 060](060-file-browser-on-the-files-page.md) on 2026-12-24: the Files
+[ADR 062](062-file-browser-on-the-files-page.md) on 2026-12-24: the Files
 page hosts mpx's file browser, and "send as file" is also an item's own
 kind)  
-**Date**: 2026-11-20  
+**Date**: 2026-11-20, amended 2026-12-24 (the media editor)  
 **Relates to**: [ADR 012](012-cross-platform-selection-policies.md) (policy shape),
 [ADR 020](020-package-topology.md) (two packages added, below),
 [ADR 023](023-data-layering-and-persistence.md) (`KeyValueStore` for send
@@ -172,7 +172,7 @@ open from its rights; the package registers Gallery and Files as stock pages.
 | Page | Decision |
 | ---- | -------- |
 | Gallery | Hosts `mpx_ui`'s library grid with `LibraryGridPolicy.forPlatform`. Implements the grid's picker selection seam over the attach selection, so library picks, captures and files share one order; the gate refuses by the attach limits and the policy's cap and raises attach interactions. Fills the camera slot with `mpx_capture`'s session preview; a tap opens the capture surface, a long-press (Android) or an unavailable session opens the system camera through `mpx_library`; captured items join the selection first. Fills the picker-mode viewer's bottom slot with the panel's caption and send button; Send with nothing checked sends the current item. |
-| Files | Rows "Choose from gallery" (the Gallery page in file mode: picks send as files) and "Choose from files" (`mpx_library`'s file dialog, multi-select unless single select); a recent-files section from a host `RecentFilesSource`, which the example leaves empty. Amended by [ADR 060](060-file-browser-on-the-files-page.md): the page hosts mpx's file browser. |
+| Files | Rows "Choose from gallery" (the Gallery page in file mode: picks send as files) and "Choose from files" (`mpx_library`'s file dialog, multi-select unless single select); a recent-files section from a host `RecentFilesSource`, which the example leaves empty. Amended by [ADR 062](062-file-browser-on-the-files-page.md): the page hosts mpx's file browser. |
 
 ### What stays in the host
 
@@ -286,3 +286,47 @@ of focus) are its policy's, the stacking of claims is the host's.
   lands, the example passes it to the confirm box as the group preview.
 - The edited-item slot is in the model from v1, so an editor adds a writer
   and no model change.
+
+## Amendment: edits and the editor's entries (2026-12-24)
+
+[ADR 060](060-media-editor-wiring.md) adds the editor v1 left out.
+
+- An item's `edits` is the editor's encoded result, opaque to the model;
+  `derived` describes what preparation sends in its place.
+- Preparation reads `derived` in place of the source, as this ADR already
+  requires.
+- The picker's viewer page, the camera's review and the confirm box are the
+  editor's entries. No picker package imports the panel (unchanged): the host
+  bridges.
+- Edited items show their edited thumbnail and a mark in the grid, the strip
+  and the box. A reuse fingerprint is never taken for an edited item.
+
+## Amendment: the desktop's confirm box as it is (2026-12-25)
+
+- **The box waits for what it shows, not the other way round.** A picked file has
+  no size and no length. The box asks for them (`ConfirmBoxController.readFacts`)
+  and comes in when they are there, or after 200 ms; what comes later takes its
+  place at once, together with all read with it. Settling, which moves pictures
+  across one another, is for an edit and for a drop. Rejected: settling as each
+  ratio gets known, which crossed pictures for the first 200 ms of every album.
+- **A photo is never enlarged, what moves is.** The reference shows a small photo
+  as it is and draws a video or a GIF as large as the box lets it. The least
+  width of either is 20.
+- **The list scrolls under a held picture**, near its edge, up to 600 a second.
+  The desktop reference scrolls only by the wheel there; in a long album a
+  picture could not be carried from one end to the other.
+- **A press on a checkbox shows on the box and its words**, not in a circle around
+  the box: both are pressed.
+- **A video says how long it is** in the box, which the reference does not.
+- **On macOS a held picture has the closed hand** (`AttachSheetPolicy.macOS`). The
+  four arrows of the other desktops do not exist there.
+- **A click on a picture shows no press**, as in the reference: the cursor tells
+  that it opens the editor. The buttons over it show theirs, also when a finger
+  lands beside one.
+- **What arrives while the box prepares a send is refused aloud.** The reference
+  takes such files along, as its send waits for them. Ours is fixed at the
+  press, and preparing one can take long.
+- **The box is a box of the chrome's layer** (`ChromeBoxLayer`), with a transition,
+  a barrier curve and a time out of its own.
+- Not built: keys held during a drop, folders and archives, the caption above the
+  picture (a message of ours has no such place).

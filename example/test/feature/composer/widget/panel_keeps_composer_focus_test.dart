@@ -17,7 +17,7 @@ import 'package:panel_catalog/panel_catalog.dart';
 import 'package:panel_presentation/panel_presentation.dart';
 
 import '../../../support/input_harness.dart';
-import '../../../support/test_dependencies.dart';
+import '../../../support/test_composer.dart';
 
 const _thumbsUp = '\u{1F44D}';
 final _macOS = TargetPlatformVariant.only(TargetPlatform.macOS);
@@ -29,9 +29,9 @@ void main() {
     WidgetTester tester, {
     required bool docked,
   }) async {
-    final dependencies = (await tester.runAsync(createTestDependencies))!;
+    final dependencies = (await tester.runAsync(TestComposer.open))!;
     addTearDown(dependencies.dispose);
-    await dependencies.recents.record(
+    await dependencies.panel.recents.record(
       emojiKey(_thumbsUp),
       kind: SemanticKind.unicodeEmoji,
     );

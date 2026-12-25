@@ -25,7 +25,7 @@ import 'package:mpx_core/mpx_core.dart';
 // of the feed with prefix `p` at position `n` is `p<n>`; `overlap` makes each
 // page repeat the last clip of the one before. Each clip has a still at
 // `https://media.example/<id>.still.gif`, held while [stillGate] is.
-final class _FakeGiphy {
+final class _GiphyServer {
   bool failFirst = false;
   bool failLater = false;
   bool overlap = false;
@@ -73,12 +73,12 @@ final class _FakeGiphy {
 }
 
 void main() {
-  late _FakeGiphy giphy;
+  late _GiphyServer giphy;
   late GiphyClient client;
   late GiphyContent content;
 
   setUp(() {
-    giphy = _FakeGiphy();
+    giphy = _GiphyServer();
     client = GiphyClient(apiKey: 'k', client: giphy.client, pageSize: 2);
     content = _contentOver(client, giphy.client);
   });
@@ -90,7 +90,7 @@ void main() {
 
   group('trending', () {
     CollectionSourceContract.run(() async {
-      final giphy = _FakeGiphy();
+      final giphy = _GiphyServer();
       final client = GiphyClient(
         apiKey: 'k',
         client: giphy.client,
@@ -300,7 +300,7 @@ void main() {
 
   group('search', () {
     SearchSourceContract.run(() async {
-      final giphy = _FakeGiphy();
+      final giphy = _GiphyServer();
       final client = GiphyClient(
         apiKey: 'k',
         client: giphy.client,

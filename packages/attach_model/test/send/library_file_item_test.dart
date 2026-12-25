@@ -60,7 +60,7 @@ void main() {
           derived: const DerivedOutput(localKey: 'local:v', muted: true),
         ).copyWith(
           caption: _caption,
-          edits: const ItemEdits(version: 1, recipe: 'trim'),
+          edits: ItemEdits(recipe: const [1]),
         );
 
     final file = media.asFile();

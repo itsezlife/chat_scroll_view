@@ -402,9 +402,7 @@ class _AttachSendButtonState extends State<AttachSendButton>
 
   void _openMenu() {
     final send = widget.controller;
-    final items = send.sendMenu;
-    if (items.isEmpty) return;
-    final strings = ChromeStringsScope.attachOf(context);
+    if (send.sendMenu.isEmpty) return;
     final box = context.findRenderObject()! as RenderBox;
     final anchor = box.localToGlobal(Offset.zero) & box.size;
     unawaited(
@@ -412,41 +410,7 @@ class _AttachSendButtonState extends State<AttachSendButton>
         context,
         anchor: anchor,
         look: AttachMenu.sendLook,
-        entries: [
-          for (final item in items)
-            AttachMenuEntry(
-              id: 'send-${item.name}',
-              icon: switch (item) {
-                AttachSendMenuItem.silent => ChromeIconId.mute,
-                AttachSendMenuItem.schedule ||
-                AttachSendMenuItem.whenOnline => ChromeIconId.sending,
-                AttachSendMenuItem.captionAbove =>
-                  send.options.value.captionAbove
-                      ? ChromeIconId.moveDown
-                      : ChromeIconId.moveUp,
-                AttachSendMenuItem.highQuality => ChromeIconId.highQuality,
-                AttachSendMenuItem.spoiler => ChromeIconId.spoiler,
-              },
-              label: switch (item) {
-                AttachSendMenuItem.silent => strings.sendSilently,
-                AttachSendMenuItem.schedule => strings.schedule,
-                AttachSendMenuItem.whenOnline => strings.sendWhenOnline,
-                AttachSendMenuItem.captionAbove =>
-                  send.options.value.captionAbove
-                      ? strings.captionBelow
-                      : strings.captionAbove,
-                AttachSendMenuItem.highQuality =>
-                  send.options.value.highQuality
-                      ? strings.standardQuality
-                      : strings.highQuality,
-                AttachSendMenuItem.spoiler =>
-                  send.allSpoilered
-                      ? strings.disableSpoiler
-                      : strings.enableSpoiler,
-              },
-              onSelected: (context) => send.runSendMenu(item, context),
-            ),
-        ],
+        entries: AttachMenu.sendEntries(context, send),
       ),
     );
   }
@@ -875,6 +839,7 @@ final class AttachMenuEntry {
     required this.onSelected,
     this.icon,
     this.startsGroup = false,
+    this.checked,
   });
 
   /// Its name; its row's key is `ChromeMenuRow.keyOf('attach-menu-<id>')`.
@@ -888,6 +853,10 @@ final class AttachMenuEntry {
 
   /// Whether a gap stands between it and the entry before it.
   final bool startsGroup;
+
+  /// Whether it is on, for an entry that turns something on and off; null for
+  /// one that acts.
+  final bool? checked;
 
   /// Runs when it is chosen, as the menu starts to close, with the context
   /// the menu was opened from.
@@ -909,6 +878,55 @@ abstract final class AttachMenu {
   /// An overflow button's menu: the popup dropped over the button from its
   /// end corner.
   static const ChromeMenuLook overflowLook = ChromeMenuLook.classic();
+
+  /// The entries of [send]'s send menu, in the policy's order; empty when none
+  /// is offered now.
+  static List<AttachMenuEntry> sendEntries(
+    BuildContext context,
+    AttachSendController send, {
+    Set<AttachSendMenuItem>? only,
+  }) {
+    final strings = ChromeStringsScope.attachOf(context);
+    return [
+      for (final item in send.sendMenu)
+        if (only?.contains(item) ?? true)
+          AttachMenuEntry(
+            id: 'send-${item.name}',
+            // One among the entries of an item, which have none.
+            icon: only != null
+                ? null
+                : switch (item) {
+                    AttachSendMenuItem.silent => ChromeIconId.mute,
+                    AttachSendMenuItem.schedule ||
+                    AttachSendMenuItem.whenOnline => ChromeIconId.sending,
+                    AttachSendMenuItem.captionAbove =>
+                      send.options.value.captionAbove
+                          ? ChromeIconId.moveDown
+                          : ChromeIconId.moveUp,
+                    AttachSendMenuItem.highQuality => ChromeIconId.highQuality,
+                    AttachSendMenuItem.spoiler => ChromeIconId.spoiler,
+                  },
+            label: switch (item) {
+              AttachSendMenuItem.silent => strings.sendSilently,
+              AttachSendMenuItem.schedule => strings.schedule,
+              AttachSendMenuItem.whenOnline => strings.sendWhenOnline,
+              AttachSendMenuItem.captionAbove =>
+                send.options.value.captionAbove
+                    ? strings.captionBelow
+                    : strings.captionAbove,
+              AttachSendMenuItem.highQuality =>
+                send.options.value.highQuality
+                    ? strings.standardQuality
+                    : strings.highQuality,
+              AttachSendMenuItem.spoiler =>
+                send.allSpoilered
+                    ? strings.disableSpoiler
+                    : strings.enableSpoiler,
+            },
+            onSelected: (context) => send.runSendMenu(item, context),
+          ),
+    ];
+  }
 
   /// Shows [entries] against [anchor] (global) in [look] and runs the chosen
   /// one with [context] as its menu starts to close; completes once the
@@ -942,6 +960,7 @@ abstract final class AttachMenu {
               final icon? => ChromeIcon(icon),
               null => null,
             },
+            checked: entry.checked,
             onSelected: () {
               if (context.mounted) unawaited(entry.onSelected(context));
             },

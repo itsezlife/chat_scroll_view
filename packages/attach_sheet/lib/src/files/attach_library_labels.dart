@@ -12,6 +12,7 @@ abstract final class AttachLibraryLabels {
     select: strings.librarySelect,
     camera: strings.libraryCamera,
     highQuality: strings.libraryHighQuality,
+    edited: strings.libraryEdited,
   );
 
   /// The words of the library's access states, banners and albums.

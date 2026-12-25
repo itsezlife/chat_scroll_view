@@ -5,9 +5,15 @@ import 'package:attach_model/testing.dart';
 import 'package:attach_sheet/attach_sheet.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mpx_capture/mpx_capture.dart';
+import 'package:mpx_capture/testing.dart';
 import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_editor/mpx_editor.dart' show EditFiles;
+import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_library/testing.dart';
+import 'package:mpx_ui/mpx_ui.dart' show EditedKeys;
 
 void main() {
   late Directory output;
@@ -147,5 +153,99 @@ void main() {
       ],
     );
     expect(events.every((e) => e.category == ChatEventCategory.attach), isTrue);
+  });
+
+  group('an edited photo', () {
+    late Directory edits;
+    late AttachEditFiles files;
+    final name = RecipeAssetId('edit-1.jpg');
+
+    setUp(() {
+      edits = Directory('${output.path}/edits')..createSync();
+      files = AttachEditFiles(EditFiles.directory(edits.path));
+      File('${edits.path}/${name.value}').writeAsStringSync('rendered');
+    });
+
+    AttachItem edited() => AttachItems.photo(idAt(0).value).copyWith(
+      edits: ItemEdits(recipe: const [1], files: [EditFile(name.value)]),
+      derived: DerivedOutput(
+        localKey: EditedKeys.keyOf(name).encoded,
+        thumbnailKey: EditedKeys.keyOf(name).encoded,
+        dimensions: const AttachDimensions(640, 480),
+      ),
+    );
+
+    AttachPreparation real() => AttachPreparation.withPreparer(
+      MediaPreparer(
+        codec: FakePreparationCodec(
+          stills: {
+            '${edits.path}/${name.value}': const StillSource(
+              // Far over every send size: still sent as it is.
+              dimensions: MediaDimensions(9000, 6000),
+              byteSize: 90000000,
+              mimeType: 'image/jpeg',
+            ),
+          },
+        ),
+        transcoder: FakeTranscoder(),
+        outputDirectory: output.path,
+      ),
+      PreparationPolicy.forPlatform(TargetPlatform.android),
+      // No library: a read of the original would leave the item out.
+      edits: files.directory,
+    );
+
+    for (final options in const [
+      SendOptions(),
+      SendOptions(highQuality: true),
+      SendOptions(asFiles: true),
+    ]) {
+      test('goes as the editor made it, byte for byte, without a read of its '
+          'original: $options', () async {
+        final done = await real().prepareAll(
+          SendRequest(
+            items: [edited()],
+            caption: RichText.empty,
+            options: options,
+          ),
+        );
+        final media = done[idAt(0)]!;
+        expect(File(media.path).readAsStringSync(), 'rendered');
+        expect(media.isOriginal, isTrue, reason: 'not an output to delete');
+      });
+    }
+
+    test('whose file is gone is not sent as its original', () async {
+      File('${edits.path}/${name.value}').deleteSync();
+      await expectLater(
+        real().prepareSource(
+          real().inputOf(edited())!,
+          const PreparationIntent.photo(),
+        ),
+        throwsA(
+          isA<PreparationFailed>().having((e) => e.code, 'code', 'sourceLost'),
+        ),
+      );
+    });
+
+    test('goes under its name with the ending of what it became', () {
+      AttachItem named(String? name) =>
+          edited().copyWith(facts: AttachFacts(name: name));
+      expect(AttachPreparation.fileNameOf(named('IMG_1.HEIC')), 'IMG_1.jpg');
+      expect(AttachPreparation.fileNameOf(named('photo')), 'photo.jpg');
+      expect(AttachPreparation.fileNameOf(named(null)), isNull);
+      expect(
+        AttachPreparation.fileNameOf(named('IMG_1.HEIC').withoutEdits()),
+        'IMG_1.HEIC',
+      );
+    });
+  });
+
+  test('a photo that is not edited is named by its source, as ever', () {
+    final preparation = AttachPreparation(prepare: prepare, library: library);
+    expect(
+      preparation.inputOf(AttachItems.photo(idAt(0).value))!.path,
+      LibraryKeys.keyOf(FakeMediaLibrary.assetAt(0).id).encoded,
+    );
   });
 }

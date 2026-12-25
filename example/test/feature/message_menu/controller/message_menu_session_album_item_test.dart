@@ -2,36 +2,39 @@
 /// and Delete act on the pressed item alone; anywhere else on the message
 /// they act on the whole album.
 ///
-/// **Seam:** a presented [MessageMenu] over a message with two media items,
-/// observed through its forward and delete verbs; and its query of a press.
+/// **Seam:** a presented [MessageMenuSession] over a message with two media items,
+/// observed through the commands its rows run; and its query of a press.
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
-import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 
+import '../../../support/chat_actions_fake.dart';
+import '../../../support/menu_surfaces.dart';
+
 final _photo = MediaItem(
   id: const MediaItemId('1.0'),
-  descriptor: DemoPhotos.harbour.descriptor,
+  descriptor: BundledPhotos.harbour.descriptor,
 );
 final _video = MediaItem(
   id: const MediaItemId('1.1'),
-  descriptor: DemoPhotos.meadow.descriptor,
+  descriptor: BundledPhotos.meadow.descriptor,
   kind: MediaItemKind.video,
 );
 
 class _Source extends ChatDataSource {
   _Source() {
     upsertMessages(<IChatMessage>[
-      UserChatMessage(
+      ChatMessage$User(
         id: 1,
         sender: 'User',
         createdAt: DateTime(2026),
@@ -68,27 +71,18 @@ ChatMessageMenuRequest _on(MediaItem? item, {MediaPart? part}) =>
 
 void main() {
   late _Source source;
-  late MessageMenu menu;
-  late List<Object> heard;
+  late MessageMenuSession menu;
+  late ChatActions$Fake actions;
 
   setUp(() {
     source = _Source();
     addTearDown(source.dispose);
-    heard = [];
-    menu = MessageMenu(
+    actions = ChatActions$Fake();
+    menu = MessageMenuSession(
       dataSource: source,
-      actions: MessageMenuActions(
-        onDelete: (id) => heard.add('delete $id'),
-        onEdit: (_) {},
-        onForward: (id, _) => heard.add('forward $id'),
-        onForwardItem: (id, item) => heard.add(
-          'forward $id ${item.id == _photo.id ? 'photo' : 'video'}',
-        ),
-        onDeleteItem: (id, item) =>
-            heard.add('delete $id ${item.id == _photo.id ? 'photo' : 'video'}'),
-      ),
-      clipboard: FakeRichClipboard(),
-      mediaOf: (id) => source.getMessage(id)?.media ?? const [],
+      actions: actions,
+      onOutcome: (_) {},
+      surfaces: MenuSurfaces(),
     );
   });
 
@@ -104,6 +98,8 @@ void main() {
       ChromeThemeScope(
         palette: const ChromePalette.dark(),
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: Builder(
               builder: (context) => TextButton(
@@ -132,20 +128,20 @@ void main() {
   });
 
   for (final (platform, request, label, expected) in [
-    (TargetPlatform.macOS, _on(_photo), 'Delete', 'delete 1 photo'),
-    (TargetPlatform.macOS, _on(_photo), 'Forward', 'forward 1 photo'),
+    (TargetPlatform.macOS, _on(_photo), 'Delete', 'delete 1 item:1.0'),
+    (TargetPlatform.macOS, _on(_photo), 'Forward', 'forward 1'),
     (TargetPlatform.macOS, _on(null), 'Delete', 'delete 1'),
     (
       TargetPlatform.android,
       _on(_video, part: MediaPart.options),
       'Delete',
-      'delete 1 video',
+      'delete 1 item:1.1',
     ),
     (
       TargetPlatform.android,
       _on(_video, part: MediaPart.options),
       'Forward',
-      'forward 1 video',
+      'forward 1',
     ),
     (TargetPlatform.android, _on(null), 'Delete', 'delete 1'),
     (TargetPlatform.android, _on(null), 'Forward', 'forward 1'),
@@ -153,7 +149,7 @@ void main() {
     testWidgets('${platform.name}: $label from '
         '${request.partId ?? 'beside the media'} -> $expected', (tester) async {
       await choose(tester, platform, request, label);
-      expect(heard, [expected]);
+      expect(actions.heard, [expected]);
     });
   }
 }

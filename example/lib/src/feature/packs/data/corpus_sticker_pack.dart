@@ -1,4 +1,5 @@
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_pack_source.dart';
+import 'package:chat_scroll_view_example/src/common/content/bundled_pack_source.dart';
+import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/platform/corpus_files.dart'
     as environment_specific;
 import 'package:content_assets/content_assets.dart';
@@ -118,11 +119,6 @@ final class CorpusPack {
 /// is told, and [fetcher] reads the files.
 final class CorpusStickerPack {
   const CorpusStickerPack._(this.packs, [this._bundle]);
-
-  /// The directory of pack folders the build was given, or empty.
-  static const String directoryDefine = String.fromEnvironment(
-    'CHAT_CORPUS_DIR',
-  );
 
   static const String _assetDirectory = 'assets/sticker_corpus/';
   static final RegExp _assetName = RegExp(

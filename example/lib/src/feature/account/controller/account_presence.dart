@@ -37,7 +37,8 @@ final class AccountPresence {
     required UserId self,
     required PresencePolicy policy,
     required ChatSummary? Function(CachedChatId chat) summaryOf,
-    required UserId? Function(CachedChatId chat, String sender) senderOf,
+    required UserId? Function(CachedChatId chat, CachedMessage message)
+    senderOf,
     SyncEngine? engine,
     bool Function(CachedChatId chat)? isSaved,
     this.blurHides = false,
@@ -69,7 +70,7 @@ final class AccountPresence {
   final bool blurHides;
 
   final ChatSummary? Function(CachedChatId chat) _summaryOf;
-  final UserId? Function(CachedChatId chat, String sender) _senderOf;
+  final UserId? Function(CachedChatId chat, CachedMessage message) _senderOf;
   final bool Function(CachedChatId chat)? _isSaved;
 
   void Function()? _$stopCommits;
@@ -141,7 +142,7 @@ final class AccountPresence {
         :final message,
         outgoing: false,
       )) {
-        if (_senderOf(chat, message.sender) case final user?) {
+        if (_senderOf(chat, message) case final user?) {
           presence.heardMessage(chat, user);
         }
       }
@@ -163,9 +164,6 @@ final class AccountPresence {
     ChatSummary(kind: ChatKind.direct, :final peer) => peer,
     _ => null,
   };
-
-  /// The kind of [chat] as the list knows it; null while unknown.
-  ChatKind? kindOf(CachedChatId chat) => _summaryOf(chat)?.kind;
 
   /// The user does [kind] in [chat] now; nothing while the app is hidden
   /// (a panel left open behind it is not the user acting).

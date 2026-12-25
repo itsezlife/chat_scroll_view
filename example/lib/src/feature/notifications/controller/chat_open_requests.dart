@@ -1,9 +1,9 @@
 import 'package:content_model/content_model.dart' show CachedChatId;
 
 /// Chats to open from outside the chat list: a tapped notification, the
-/// in-app banner. The chat list opens them the way a row does (one route
-/// path, held until its first frame); a request made before it listens (a
-/// tap that launched the app) waits for it.
+/// in-app banner. A navigation intent: the app's router opens them the way a
+/// row does; a request made before it listens (a tap that launched the app)
+/// waits for it.
 final class ChatOpenRequests {
   void Function(CachedChatId chat)? _$opener;
   CachedChatId? _$waiting;

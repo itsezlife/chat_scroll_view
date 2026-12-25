@@ -5,7 +5,8 @@
 library;
 
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/data/chat_message_cache_codec.dart';
+import 'package:chat_scroll_view_example/src/common/model/self_user.dart';
+import 'package:chat_scroll_view_example/src/common/storage/chat_message_cache_codec.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/sent_document_history.dart';
 import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
 import 'package:content_model/content_model.dart';
@@ -15,7 +16,7 @@ import 'package:mpx_core/mpx_core.dart' show MediaKey;
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_library/testing.dart';
 
-const _me = 'me';
+const _me = SelfUser(UserId(1), 'me');
 const _work = CachedChatId('work');
 const _home = CachedChatId('home');
 const _codec = ChatMessageCacheCodec();
@@ -40,11 +41,12 @@ CachedMessage _message(
   int id,
   DateTime at,
   List<MediaItem> media, {
-  String sender = _me,
+  SelfUser sender = _me,
 }) => _codec.encode(
-  UserChatMessage(
+  ChatMessage$User(
     id: id,
-    sender: sender,
+    sender: sender.name,
+    senderId: sender.id,
     createdAt: at,
     updatedAt: at,
     content: '',
@@ -64,11 +66,8 @@ void main() {
 
   SentDocumentHistory sent() => SentDocumentHistory(
     cache: cache,
-    sender: _me,
-    mediaOf: (row) => switch (_codec.decode(row)) {
-      UserChatMessage(:final media) => media,
-      _ => const [],
-    },
+    user: () => _me,
+    rowOf: _codec.decode,
     pathOf: (key) async =>
         places.containsKey(key) ? places[key] : '/sent/${key.encoded}',
     monthOf: (date) => '${date.year}-${date.month}',
@@ -147,7 +146,9 @@ void main() {
         _item('second.pdf'),
         _item('unknown.pdf', size: null),
       ]),
-      _message(2, DateTime(2026), [_item('theirs.pdf')], sender: 'peer'),
+      _message(2, DateTime(2026), [
+        _item('theirs.pdf'),
+      ], sender: const SelfUser(UserId(2), 'me')),
       _message(3, DateTime(2026), [_item('deleted.pdf')]),
     ]);
     await cache.delete(_work, [3]);
@@ -178,7 +179,7 @@ void main() {
       _message(1, DateTime(2026), [_item('good.pdf')]),
       CachedMessage(
         id: 2,
-        sender: _me,
+        sender: _me.name,
         createdAt: DateTime(2026),
         updatedAt: DateTime(2026),
         body: 'not json',

@@ -4,13 +4,20 @@
 /// guarded against a burst of taps.
 library;
 
+import 'package:chat_scroll_view/chat_scroll_view.dart'
+    show ChatScrollController;
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/theme/glass_header_metrics.dart';
 import 'package:chat_scroll_view_example/src/common/widget/glass_header.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_header_commands.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_search_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_search_state.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_header_action.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header_motion.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_search_field.dart';
+import 'package:chat_ui/chat_ui.dart' show ChatHeaderController;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart' show ConnectionStatus;
@@ -18,13 +25,38 @@ import 'package:control/control.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/test_l10n.dart';
+
 const _fieldKey = ValueKey<String>('field');
+
+final class _Commands implements ChatHeaderCommands {
+  _Commands(this._back, this._search);
+
+  final Future<bool> Function()? _back;
+  final VoidCallback? _search;
+
+  @override
+  Future<bool> back() async => await _back?.call() ?? false;
+
+  @override
+  void openSearch() => _search?.call();
+
+  @override
+  void onMenu({required bool open}) {}
+}
 
 void main() {
   late ValueNotifier<ConnectionStatus> status;
+  late ChatHeaderController<ChatHeaderAction> header;
 
-  setUp(() => status = ValueNotifier(ConnectionStatus.online));
-  tearDown(() => status.dispose());
+  setUp(() {
+    status = ValueNotifier(ConnectionStatus.online);
+    header = ChatHeaderController();
+  });
+  tearDown(() {
+    header.dispose();
+    status.dispose();
+  });
 
   ChatHeaderAction action(String id, List<String> log) => ChatHeaderAction(
     id: id,
@@ -53,12 +85,17 @@ void main() {
       ..physicalSize = size
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    header
+      ..setSearchOpen(open: searchOpen)
+      ..setSelection(selectionCount, actions: selectionActions);
     await tester.pumpWidget(
       ChromeThemeScope(
         palette: const ChromePalette.dark(),
         child: ChromeStringsScope(
           strings: ChromeStringsPresets.english,
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             builder: (context, child) => MediaQuery(
               data: MediaQuery.of(
                 context,
@@ -72,18 +109,19 @@ void main() {
                   left: 0,
                   right: 0,
                   child: ChatHeader(
+                    controller: header,
                     title: title,
                     subtitle: subtitle,
                     status: status,
                     chat: 'chat',
-                    onBack: onBack,
+                    commands: onBack == null && onSearch == null
+                        ? null
+                        : _Commands(onBack, onSearch),
                     backInChat: backInChat,
-                    onSearch: onSearch,
-                    searchOpen: searchOpen,
-                    searchField: const SizedBox.expand(key: _fieldKey),
+                    searchField: onSearch == null && !searchOpen
+                        ? null
+                        : const SizedBox.expand(key: _fieldKey),
                     menu: menu,
-                    selectionCount: selectionCount,
-                    selectionActions: selectionActions,
                   ),
                 ),
               ],
@@ -576,22 +614,12 @@ void main() {
     });
   });
 
-  test('the mode: the selection over the search over the chat', () {
-    ChatHeader header({int count = 0, bool search = false}) => ChatHeader(
-      title: '',
-      status: ValueNotifier(ConnectionStatus.online),
-      chat: 'chat',
-      selectionCount: count,
-      searchOpen: search,
-    );
-    expect(header().mode, ChatHeaderMode.chat);
-    expect(header(search: true).mode, ChatHeaderMode.search);
-    expect(header(count: 2, search: true).mode, ChatHeaderMode.selection);
-  });
-
   testWidgets("the search field's clear X winds into a ring while a query "
       'runs, and back once the ring has come round', (tester) async {
+    final scroll = ChatScrollController();
+    addTearDown(scroll.dispose);
     final search = ChatSearchController(
+      scroll: scroll,
       dataSource: GeneratedChatDataSource(messageCount: 1),
       // A query in flight from the start: the test holds it there.
       initialState: const ChatSearchState.searching(query: 'design'),
@@ -603,6 +631,8 @@ void main() {
         child: ChromeStringsScope(
           strings: ChromeStringsPresets.english,
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: ControllerScope<ChatSearchController>.value(
               search,
               child: const Center(
@@ -638,25 +668,36 @@ void main() {
 
   test("the search panel's line: the active result counted from the newest, "
       'or none found', () {
-    expect(ChatSearchPanel.lineOf(const ChatSearchState.idle()), '');
     expect(
-      ChatSearchPanel.lineOf(const ChatSearchState.searching(query: 'a')),
+      ChatSearchPanel.lineOf(const ChatSearchState.idle(), TestL10n.en),
+      '',
+    );
+    expect(
+      ChatSearchPanel.lineOf(
+        const ChatSearchState.searching(query: 'a'),
+        TestL10n.en,
+      ),
       '',
     );
     expect(
       ChatSearchPanel.lineOf(
         const ChatSearchState.populated(query: 'a', hits: [3, 8, 12], index: 2),
+        TestL10n.en,
       ),
       '1 of 3',
     );
     expect(
       ChatSearchPanel.lineOf(
         const ChatSearchState.populated(query: 'a', hits: [3, 8, 12], index: 0),
+        TestL10n.en,
       ),
       '3 of 3',
     );
     expect(
-      ChatSearchPanel.lineOf(const ChatSearchState.empty(query: 'a')),
+      ChatSearchPanel.lineOf(
+        const ChatSearchState.empty(query: 'a'),
+        TestL10n.en,
+      ),
       'No results',
     );
   });

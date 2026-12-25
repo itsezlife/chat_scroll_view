@@ -267,7 +267,7 @@ row). `readOutbox(maxId)` marks every own message up to it read.
   clears the unread boundary; at or below it, it is this device's own mark
   coming back.
 - The demo host (S8) runs the engine over an in-process update log
-  (`DemoUpdateLog`, written from every change the demo server makes, its
+  (`SyncSource$Fake`, written from every change the demo server makes, its
   counters the server's) and the app database's account cache. The log's
   updates last the run and its cursor and read marks outlive it, so a
   device cursor from before the run is answered too long, as a log purged
@@ -279,17 +279,18 @@ row). `readOutbox(maxId)` marks every own message up to it read.
 
 **Amendment (2026-12-08, S9).** The backend on the engine, as built:
 
-- `BackendSyncSource` (example, `features/chat/sync/backend/`) is the
+- `SyncSource$Supabase` (example, `backend/supabase/`) is the
   Supabase `SyncSource`: DTOs decoded by generated, checked code
   (`json_serializable`; a missing field or a wrong type throws, keys added
   later are ignored), one DTO for a log row from `get_difference` and from
   Realtime, a payload union by `kind` whose unknown kinds are
-  `SyncUpdate.unknown`, and `BackendSyncAdapter` mapping fields to the
+  `SyncUpdate.unknown`, and `BackendAdapter` mapping fields to the
   domain (counters taken as sent; preview, `muted`, avatar version and zero
-  unread reactions derived). Calls go through a `BackendTransport` seam (the
-  session, Edge Functions and RPCs as the signed-in user, Realtime inserts)
-  whose failures are `BackendUnreachable` (`SyncUnreachable` to the engine)
-  or `BackendRefused`; the contract suite runs over an in-memory backend.
+  unread reactions derived). Calls go through `BackendClient`, one method
+  each, which decodes over a `BackendTransport` seam (the session, Edge
+  Functions and RPCs as the signed-in user, Realtime inserts); a call's one
+  failure is `BackendFailure`, `$Unreachable` (`SyncUnreachable` to the
+  engine) or `$Refused`; the contract suite runs over an in-memory backend.
   A count cutoff below 1 (which the server refuses) is answered from
   `get_state`: anything past the cursor is too long.
 - The session (`BackendSession`) signs in anonymously and joins once as
@@ -455,8 +456,8 @@ reconnect backoff, the web's check period up to 15 s).
   network going takes it down and stops probing; the network coming back
   probes at once (its last answer predates the change). The monitor's table
   and the platform grace are unchanged.
-- The backend's calls go through `ObservedBackendTransport`, which feeds the
-  backend's `TransportLink`; `BackendUnreachable.answered` (a 5xx, a
+- The backend's calls go through `BackendTransport$Observed`, which feeds the
+  backend's `TransportLink`; `BackendFailure$Unreachable.answered` (a 5xx, a
   transient slug, a database error) counts as reached. The probe is Auth's
   health endpoint with the publishable key. The live feed keeps its own
   link.

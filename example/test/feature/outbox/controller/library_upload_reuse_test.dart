@@ -2,10 +2,12 @@ import 'dart:io';
 
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/attach_sheet.dart';
-import 'package:chat_outbox/chat_outbox.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/upload_transport.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
 import 'package:flutter/widgets.dart' show AppLifecycleState;
@@ -17,6 +19,8 @@ import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_library/testing.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
+import '../../../support/test_outbox.dart';
+
 /// A library item sent again is not uploaded again: the host names it by
 /// the library's asset and its modification date, which hold across picks
 /// and restarts, so the transfer engine finds the first upload and reuses
@@ -24,14 +28,14 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 /// once and prepared in its publish job from the library's leased
 /// original (a fresh copy on every lease).
 void main() {
-  const chat = 'c1';
+  const chat = ChatId('c1');
 
   late Directory directory;
   late FakeMediaLibrary library;
   late RecordingDiagnostics diagnostics;
   late _CountingTransport transport;
   Transfers? transfers;
-  DemoOutbox? demo;
+  AppOutbox? demo;
 
   // What the platform preparer answers: a photo encoded into the output
   // folder, a new file each time.
@@ -52,7 +56,7 @@ void main() {
 
   late AttachPreparation preparation;
 
-  Future<DemoOutbox> open() async {
+  Future<AppOutbox> open() async {
     final opened = transfers = await Transfers.open(
       cache: const TransferBytesCache(keyOf: MpxStack.cacheKeyOf),
       directory: '${directory.path}/transfers',
@@ -63,11 +67,15 @@ void main() {
       preparation: AttachMediaPreparation(() => preparation),
       online: true,
     );
-    final made = demo = DemoOutbox(
-      transfers: OutboxTransfers.of(opened),
-      server: DemoChatServer(peerDelay: Duration.zero),
+    final made = demo = TestOutbox.over(
+      OutboxTransfers.of(opened),
+      server: ChatServer$Fake(peerDelay: Duration.zero),
+      latency: AccountMessages$Fake.defaultLatency,
     );
-    await made.chat(chat).attach(GeneratedChatDataSource(messageCount: 3));
+    await made
+        .chat(chat)
+        .bind(GeneratedChatDataSource(messageCount: 3))
+        .restore();
     return made;
   }
 
@@ -83,7 +91,7 @@ void main() {
     library = FakeMediaLibrary(assets: 1);
     diagnostics = RecordingDiagnostics.install();
     transport = _CountingTransport(
-      DemoUploadTransport(latency: Duration.zero, partBytes: 1 << 20),
+      UploadTransport$Fake(latency: Duration.zero, partBytes: 1 << 20),
     );
     preparation = AttachPreparation(
       prepare: prepare,
@@ -98,11 +106,9 @@ void main() {
     directory.deleteSync(recursive: true);
   });
 
-  Future<OutgoingStatus> settled(DemoOutbox demo, ClientMessageId id) async {
+  Future<OutgoingStatus> settled(AppOutbox demo, ClientMessageId id) async {
     for (var i = 0; i < 300; i++) {
-      final status = demo.outbox
-          .byClientMessageId(const ChatId(chat), id)!
-          .status;
+      final status = demo.outbox.byClientMessageId(chat, id)!.status;
       if (status case OutgoingStatus$Sent() || OutgoingStatus$Failed()) {
         return status;
       }
@@ -113,7 +119,7 @@ void main() {
 
   // [asset] picked in the sheet and sent at once, as the chat sends a
   // pick: the item named by its library key, prepared in its job.
-  Future<void> send(DemoOutbox demo, LibraryAsset asset) async {
+  Future<void> send(AppOutbox demo, LibraryAsset asset) async {
     final item = AttachPickerSelection.itemOf(asset);
     final message = demo
         .chat(chat)

@@ -220,7 +220,7 @@ Migrations are applied by the user, never by an agent.
 | account_cache_drift | `chat_summaries.contact` / `.bot`, `chat_filters` (in the cache group: a failed step drops it with the rest) |
 | root | `ChatListScope` (`folder`, `filter`, `main`, `archive`, `select`); `ChatFilterCounter(countMuted:).count(scope, chats, filters:)`; `ChatListDataSource.filters`, `chatsOf(scope)`, `addFiltersListener`; `ChatListController.scope`, `showScope`, `addScopeListener`, `ChatListBackStep.allChats`; `ChatListCommands.saveFilter`, `deleteFilter`, `reorderFilters`, `addToFilter`, `removeFromFilter`, and `setPinned` / `reorderPinned` with `scope:`; `ChatFilterWrite`; `ChatListLocalChanges.putFilters` / `settleFilters` / `applyFilters`; `ChatListActionPolicy.filterLimit` / `filterChatLimit` |
 | chat_ui | `ChatListView` shows the controller's scope (the archive row only on the main list) |
-| example | `BackendSyncAdapter.filtersOf`, `BackendSyncSource.filters` (`get_chat_filters`), `BackendChatFilterWriter` (the five RPCs); `DemoUpdateLog` filters (`demoFilters`, "Personal" and "Unread", appended as a `filters` update on a first run), contacts (`setContact`), the bot chat "Helper Bot"; `ChatFilterWriter` (+ `settling`), `Dependencies.chatFilters`, `ChatListScreen.filterWriter`; the app database at version 4 |
+| example | `BackendAdapter.filtersOf`, `SyncSource$Supabase.filters` (`get_chat_filters`), `AccountCommands$Supabase.filter` (the five RPCs); `SyncSource$Fake` filters (`demoFilters`, "Personal" and "Unread", appended as a `filters` update on a first run), contacts (`setContact`), the bot chat "Helper Bot"; `AccountCommands.filter`, settled by `ChatListFilterWrites`, `ChatListDependencies.accountCommands`; the app database at version 4 |
 
 How the tabs (L10) and the pager (L11) use it:
 
@@ -248,7 +248,7 @@ How the tabs (L10) and the pager (L11) use it:
   form checks it first.
 - **Demo**: `ChatFilterKinds.contacts` and `.bots` already sort the demo's
   chats (Ada and the saved chat are contacts, "Helper Bot" is a bot); a
-  contact is added or removed by `DemoUpdateLog.setContact`, by
+  contact is added or removed by `SyncSource$Fake.setContact`, by
   `add_contact` / `remove_contact` on the backend.
 
 Filter notes (deviations and choices):
@@ -470,7 +470,7 @@ bulletins over the rows.
 | swipe_pager | `SwipePager.swipes`: false leaves every drag to the pages, `animateTo` still pages |
 | chrome_foundation | `ChatListFolderStrings` (`ChatListStrings.folders`), tokens `tabActive` / `tabInactive` / `onTabCounter`, `ChromeFilterTabsTiming` |
 | chat_ui | `ChatListFilterTabs` (+ `ChatListFilterTabActions`), `ChatListFilterPager`, `ChatListFilterEmpty`; `ChatListView` reads the swipe with the folders and the place (unread filter) |
-| example | the main page pages through `ChatListPages` with the strip on the header's band (L12); the header's "Done" and the system back end the edit mode; back on a folder shows "All chats"; "Add to folder" in the selection's "more"; the settings' "Chat folders" (presets Personal / Groups / Channels / Unread, rename on its own page, reorder by handle, delete after a question) and "Contacts" (`ContactWriter`: the demo log's `setContact`, the backend's `add_contact` / `remove_contact`); `SettingsPage(folders:)` from the list's links |
+| example | the main page pages through `ChatListPages` with the strip on the header's band (L12); the header's "Done" and the system back end the edit mode; back on a folder shows "All chats"; "Add to folder" in the selection's "more"; the settings' "Chat folders" (presets Personal / Groups / Channels / Unread, rename on its own page, reorder by handle, delete after a question) and "Contacts" (`AccountCommands.contact`: the demo log's `setContact`, the backend's `add_contact` / `remove_contact`); `SettingsPage(folders:)` over the list's session (`ChatListRoutes`) |
 
 The metrics, traced (research §3.1–3.3, re-read in FTV for the tab and
 the indicator):

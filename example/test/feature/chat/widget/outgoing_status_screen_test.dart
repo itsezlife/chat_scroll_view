@@ -4,23 +4,25 @@
 /// guarded against a burst.
 library;
 
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/content/static_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/common/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
-import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
-import 'package:chat_scroll_view_example/src/feature/message/widget/demo_emoji_message.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/lab_backend.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/emoji_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/failed_badge.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/static_sticker_pack.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -29,21 +31,22 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/test_dependencies.dart';
+import '../../../support/test_l10n.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const chat = 'chat';
+  const chat = ChatId('chat');
   const history = 200;
 
-  late FakeSoftKeyboard keyboard;
+  late SoftKeyboardPort$Fake keyboard;
   late FakeOutboxTransfers transfers;
   late GeneratedChatDataSource source;
 
   setUp(() {
-    keyboard = FakeSoftKeyboard();
+    keyboard = SoftKeyboardPort$Fake();
     transfers = FakeOutboxTransfers();
     source = GeneratedChatDataSource(messageCount: history);
   });
@@ -65,9 +68,12 @@ void main() {
     addTearDown(dependencies.dispose);
     await tester.pumpWidget(
       dependencies.inject(
-        ChatDemoApp(
+        App(
           softKeyboard: keyboard,
-          chatDataSourceLoader: () async => source,
+          chats: ChatRepository$Lab(
+            dependencies.chat,
+            source: () async => source,
+          ),
         ),
       ),
     );
@@ -94,30 +100,28 @@ void main() {
 
   Finder bubbleOf(String text) => find.byWidgetPredicate(
     (widget) => switch (widget) {
-      DemoMessageBubble(message: UserChatMessage(:final content)) =>
+      MessageBubble(message: ChatMessage$User(:final content)) =>
         content.contains(text),
       _ => false,
     },
   );
 
-  Finder metaOf(String text) => find.descendant(
-    of: bubbleOf(text),
-    matching: find.byType(DemoMessageMeta),
-  );
+  Finder metaOf(String text) =>
+      find.descendant(of: bubbleOf(text), matching: find.byType(MessageMeta));
 
-  Finder badgeOf(String text) => find.descendant(
-    of: bubbleOf(text),
-    matching: find.byType(DemoErrorBadge),
-  );
+  Finder badgeOf(String text) =>
+      find.descendant(of: bubbleOf(text), matching: find.byType(FailedBadge));
 
-  DemoDelivery? deliveryOf(WidgetTester tester, String text) =>
-      tester.widget<DemoMessageMeta>(metaOf(text)).delivery;
+  DeliveryGlyph? deliveryOf(WidgetTester tester, String text) =>
+      tester.widget<MessageMeta>(metaOf(text)).delivery;
 
   Future<void> sendFailed(
     WidgetTester tester,
     Dependencies dependencies,
   ) async {
-    dependencies.outbox.server.script(chat, DemoServerScript.reject);
+    LabBackend(
+      dependencies.account,
+    ).server!.script(chat, ChatServerScript.reject);
     await sendFromComposer(tester, 'not this time');
   }
 
@@ -125,32 +129,32 @@ void main() {
       'the second only when the server says it was read', (tester) async {
     final semantics = tester.ensureSemantics();
     final dependencies = await pumpApp(tester);
-    final outbox = dependencies.outbox.chat(chat);
+    final outbox = dependencies.account.outbox.chat(chat);
 
     final message = outbox.sendText('on its way')!;
     await tester.pump();
-    expect(deliveryOf(tester, 'on its way'), DemoDelivery.sending);
+    expect(deliveryOf(tester, 'on its way'), DeliveryGlyph.sending);
     expect(
       tester.getSemantics(metaOf('on its way')).label,
-      contains(DemoOutgoingStrings.sending),
+      contains(TestL10n.en.deliveryStatus('sending')),
     );
 
     await settle(tester);
     expect(
-      dependencies.outbox.outbox
-          .byClientMessageId(const ChatId(chat), message.clientMessageId)
+      dependencies.account.outbox.outbox
+          .byClientMessageId(chat, message.clientMessageId)
           ?.status,
       const OutgoingStatus.sent(),
     );
-    expect(deliveryOf(tester, 'on its way'), DemoDelivery.sent);
+    expect(deliveryOf(tester, 'on its way'), DeliveryGlyph.sent);
     expect(
       tester.getSemantics(metaOf('on its way')).label,
-      contains(DemoOutgoingStrings.sent),
+      contains(TestL10n.en.deliveryStatus('sent')),
     );
 
-    dependencies.outbox.server.markRead(chat, history);
+    LabBackend(dependencies.account).server!.markRead(chat, history);
     await tester.pump();
-    expect(deliveryOf(tester, 'on its way'), DemoDelivery.read);
+    expect(deliveryOf(tester, 'on its way'), DeliveryGlyph.read);
     semantics.dispose();
   });
 
@@ -159,17 +163,17 @@ void main() {
   EmojiSendState markOf(WidgetTester tester, String body) {
     final emoji = find.descendant(
       of: bubbleOf(body),
-      matching: find.byType(DemoEmojiMessage),
+      matching: find.byType(EmojiMessage),
     );
     if (emoji.evaluate().isNotEmpty) {
-      return tester.widget<DemoEmojiMessage>(emoji).sendState ??
+      return tester.widget<EmojiMessage>(emoji).sendState ??
           EmojiSendState.read;
     }
     return switch (deliveryOf(tester, body)) {
-      DemoDelivery.sending => EmojiSendState.sending,
-      DemoDelivery.sent => EmojiSendState.sent,
-      DemoDelivery.read => EmojiSendState.read,
-      DemoDelivery.notSent => EmojiSendState.error,
+      DeliveryGlyph.sending => EmojiSendState.sending,
+      DeliveryGlyph.sent => EmojiSendState.sent,
+      DeliveryGlyph.read => EmojiSendState.read,
+      DeliveryGlyph.notSent => EmojiSendState.error,
       null => EmojiSendState.none,
     };
   }
@@ -182,7 +186,7 @@ void main() {
     testWidgets('$kind shows the clock while sending, one check once sent '
         'and two once read', (tester) async {
       final dependencies = await pumpApp(tester);
-      final outbox = dependencies.outbox.chat(chat);
+      final outbox = dependencies.account.outbox.chat(chat);
 
       outbox.sendText(body);
       await tester.pump();
@@ -191,7 +195,7 @@ void main() {
       await settle(tester);
       expect(markOf(tester, body), EmojiSendState.sent);
 
-      dependencies.outbox.server.markRead(chat, history);
+      LabBackend(dependencies.account).server!.markRead(chat, history);
       await tester.pump();
       expect(markOf(tester, body), EmojiSendState.read);
     });
@@ -205,14 +209,14 @@ void main() {
     await sendFailed(tester, dependencies);
 
     expect(badgeOf('not this time'), findsOneWidget);
-    expect(deliveryOf(tester, 'not this time'), DemoDelivery.notSent);
+    expect(deliveryOf(tester, 'not this time'), DeliveryGlyph.notSent);
     expect(
       tester.getSemantics(metaOf('not this time')).label,
-      contains(DemoOutgoingStrings.notSent),
+      contains(TestL10n.en.deliveryStatus('notSent')),
     );
     final badge = tester.getSemantics(badgeOf('not this time'));
-    expect(badge.hint, DemoOutgoingStrings.retryHint);
-    const retry = CustomSemanticsAction(label: DemoOutgoingStrings.retry);
+    expect(badge.hint, TestL10n.en.deliveryRetryHint);
+    final retry = CustomSemanticsAction(label: TestL10n.en.deliveryRetry);
     expect(
       badge.getSemanticsData().customSemanticsActionIds,
       contains(CustomSemanticsAction.getIdentifier(retry)),
@@ -243,7 +247,7 @@ void main() {
     expect(find.text('Retry'), findsOneWidget);
     expect(find.text('Delete'), findsOneWidget);
     expect(find.text('Reply'), findsNothing);
-    expect(diagnostics.whereOp(DemoOutgoingOp.badgeMenuOpened), [
+    expect(diagnostics.whereOp(OutgoingRowOp.badgeMenuOpened), [
       isChatEvent(
         level: ChatEventLevel.debug,
         category: ChatEventCategory.outbox,
@@ -303,7 +307,7 @@ void main() {
     await tester.tap(badgeOf('not this time'), kind: PointerDeviceKind.mouse);
     await settle(tester);
     expect(find.text('Delete'), findsNothing, reason: 'no menu on a click');
-    expect(diagnostics.whereOp(DemoOutgoingOp.badgeMenuOpened), isEmpty);
+    expect(diagnostics.whereOp(OutgoingRowOp.badgeMenuOpened), isEmpty);
 
     await tester.tap(
       bubbleOf('not this time'),
@@ -342,7 +346,7 @@ void main() {
   ) async {
     await pumpApp(tester);
     await tester.longPress(
-      find.byType(DemoMessageBubble).last,
+      find.byType(MessageBubble).last,
       warnIfMissed: false,
     );
     await settle(tester);
@@ -361,7 +365,7 @@ void main() {
     final dependencies = await pumpApp(tester);
     tester.takeAnnouncements();
 
-    dependencies.outbox.chat(chat).sendText('announced');
+    dependencies.account.outbox.chat(chat).sendText('announced');
     await settle(tester);
 
     expect(
@@ -369,7 +373,10 @@ void main() {
         for (final announcement in tester.takeAnnouncements())
           announcement.message,
       ],
-      [DemoOutgoingStrings.sending, DemoOutgoingStrings.sent],
+      [
+        TestL10n.en.deliveryStatus('sending'),
+        TestL10n.en.deliveryStatus('sent'),
+      ],
     );
   });
 }

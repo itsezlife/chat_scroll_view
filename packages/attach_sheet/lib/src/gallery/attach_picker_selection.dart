@@ -1,4 +1,5 @@
 import 'package:attach_model/attach_model.dart';
+import 'package:attach_sheet/src/edit/attach_editor.dart';
 import 'package:attach_sheet/src/gallery/gallery_captures.dart';
 import 'package:attach_sheet/src/panel/attach_interaction.dart';
 import 'package:flutter/foundation.dart';
@@ -21,6 +22,7 @@ final class AttachPickerSelection implements PickerSelection {
     this.onRefused,
     this.onItemRefused,
     this.captures,
+    this.editor,
   }) : _recording = _RecordingLibrary(source) {
     _recording
       .._selection = selection
@@ -41,6 +43,10 @@ final class AttachPickerSelection implements PickerSelection {
   /// The camera's captures, whose keys the grid also checks; null for
   /// none.
   final GalleryCaptures? captures;
+
+  /// The open's editor: an item edited before joins with its edit. Null for
+  /// none.
+  final AttachEditor? editor;
 
   final _RecordingLibrary _recording;
 
@@ -121,6 +127,7 @@ final class AttachPickerSelection implements PickerSelection {
         }
       }
       _recording.assets.remove(target.asset);
+      editor?.dropKey(key);
     }
   }
 
@@ -135,8 +142,31 @@ final class AttachPickerSelection implements PickerSelection {
     },
   };
 
-  /// The attach item of a library asset.
-  static AttachItem itemOf(LibraryAsset asset) => AttachItem(
+  /// The attach item of an [asset] the picker shows, as it joins the
+  /// selection: a library asset or a capture's, with its edit on.
+  AttachItem shownItemOf(LibraryAsset asset) {
+    final item = itemOf(asset);
+    return editor?.edited(item) ?? item;
+  }
+
+  /// The attach item of an [asset] the picker shows, as it was picked: a
+  /// library asset, or a capture's (`PickerCapture.asset`).
+  static AttachItem itemOf(LibraryAsset asset) =>
+      switch (PickerCaptureKeys.keyOf(asset)) {
+        final MediaKey$Local key => GalleryCaptures.itemOf(
+          PickerCapture(
+            key: key,
+            kind: asset.kind,
+            dimensions: asset.dimensions,
+            duration: asset.duration,
+            byteSize: asset.byteSize,
+            created: asset.created,
+          ),
+        ),
+        _ => _libraryItemOf(asset),
+      };
+
+  static AttachItem _libraryItemOf(LibraryAsset asset) => AttachItem(
     id: idOf(asset.id),
     source: AttachSource.library(asset.id.value),
     kind: switch (asset.kind) {
@@ -165,6 +195,11 @@ final class AttachPickerSelection implements PickerSelection {
       AttachItemId('library:${id.value}');
 
   AttachItem? _itemOf(MediaKey key) {
+    final item = _pickedItemOf(key);
+    return item == null ? null : editor?.edited(item) ?? item;
+  }
+
+  AttachItem? _pickedItemOf(MediaKey key) {
     if (key case final MediaKey$Local local) {
       if (captures?.captureOf(local) case final capture?) {
         return GalleryCaptures.itemOf(capture);

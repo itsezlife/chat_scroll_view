@@ -5,18 +5,20 @@ import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_controller.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_events.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_sender_run_layout.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_reading_position.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/controller/unread_boundary_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_center_band_store.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/data/chat_data_source_extension.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/data/chat_open_position_resolver.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_open_position.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/unread_boundary_sender_run_layout.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/scroll_to_bottom_button.dart';
+import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../../support/page_down_rig.dart';
 
 // ---------------------------------------------------------------------------
 // Test data
@@ -24,7 +26,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 const _selfSender = 'Me';
 
-IChatMessage _msg(int i, {bool self = false}) => UserChatMessage(
+IChatMessage _msg(int i, {bool self = false}) => ChatMessage$User(
   id: i,
   sender: self ? _selfSender : 'User',
   createdAt: DateTime(2026),
@@ -35,7 +37,7 @@ IChatMessage _msg(int i, {bool self = false}) => UserChatMessage(
 bool _isSelf(IChatMessage message) => message.sender == _selfSender;
 
 /// Stands in for the backend's "read on another client" signal.
-class _FakeReadElsewhere extends ChangeNotifier {
+class _ReadElsewhere extends ChangeNotifier {
   void fire() => notifyListeners();
 }
 
@@ -67,7 +69,7 @@ class _PreloadedDataSource extends ChatDataSource {
   }) async => const <IChatMessage>[];
 }
 
-/// Metadata-only at connect — like [BackendChatDataSource.connect] before the
+/// Metadata-only at connect — like `ChatHistory.open` before the
 /// first [fetchRange]; exercises open-anchor resolution without cached bodies.
 class _MetadataOnlyDataSource extends ChatDataSource {
   _MetadataOnlyDataSource(
@@ -147,7 +149,7 @@ Widget _harness({
               unreadSeparatorBuilder: (context) =>
                   const SizedBox(height: 32, child: Text('unread')),
             ),
-            ChatScrollToBottomButton(
+            PageDownRig(
               controller: controller,
               dataSource: dataSource,
               bottomInset: bottomPadding,
@@ -186,24 +188,22 @@ Future<void> _pumpOpenSettled(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 16));
 }
 
+ChatOpenPositionResolver _resolver(ChatDataSource ds) =>
+    ChatOpenPositionResolver(ds, isSelfMessage: _isSelf);
+
 int _openAnchor({required ChatDataSource ds, int? storedLastRead}) =>
-    ds.resolveOpenAnchor(
-      storedLastRead: storedLastRead,
-      newestKnownId: ds.newestKnownId,
-      oldestKnownId: ds.oldestKnownId,
-    );
+    _resolver(ds).anchorOf(storedLastRead);
 
 /// The open position of [ds] without a saved Center Band — always an open
 /// at a message.
-Future<MessageOpenPosition> _openAtMessage(
+Future<ChatOpenPosition$Message> _openAtMessage(
   ChatDataSource ds, {
   required int? storedLastRead,
-}) async => switch (await ds.resolveOpenPosition(
-  storedLastRead: storedLastRead,
-  isSelfMessage: _isSelf,
-)) {
-  final MessageOpenPosition position => position,
-  CenterBandOpenPosition() => throw StateError('opened at a Center Band'),
+}) async => switch (await _resolver(
+  ds,
+).resolve(storedLastRead: storedLastRead)) {
+  final ChatOpenPosition$Message position => position,
+  ChatOpenPosition$CenterBand() => throw StateError('opened at a Center Band'),
 };
 
 void main() {
@@ -216,11 +216,7 @@ void main() {
         final ds = _MetadataOnlyDataSource(count);
         addTearDown(ds.dispose);
 
-        final anchor = ds.resolveOpenAnchor(
-          storedLastRead: lastRead,
-          newestKnownId: ds.newestKnownId,
-          oldestKnownId: ds.oldestKnownId,
-        );
+        final anchor = _resolver(ds).anchorOf(lastRead);
         expect(anchor, lastRead);
       },
     );
@@ -443,11 +439,7 @@ void main() {
       const deletedId = 50;
       final ds = _PreloadedDataSource(count, omitIds: {deletedId});
 
-      final anchor = ds.resolveOpenAnchor(
-        storedLastRead: deletedId,
-        newestKnownId: ds.newestKnownId,
-        oldestKnownId: ds.oldestKnownId,
-      );
+      final anchor = _resolver(ds).anchorOf(deletedId);
       expect(anchor, deletedId - 1);
 
       final controller = ChatScrollController()..jumpTo(anchor);
@@ -465,11 +457,7 @@ void main() {
       const newest = count - 1;
       final ds = _PreloadedDataSource(count);
 
-      final anchor = ds.resolveOpenAnchor(
-        storedLastRead: newest + 10,
-        newestKnownId: ds.newestKnownId,
-        oldestKnownId: ds.oldestKnownId,
-      );
+      final anchor = _resolver(ds).anchorOf(newest + 10);
       expect(anchor, newest);
 
       final controller = ChatScrollController()..jumpTo(anchor);
@@ -487,11 +475,7 @@ void main() {
       const count = 100;
       final ds = _PreloadedDataSource(count);
 
-      final anchor = ds.resolveOpenAnchor(
-        storedLastRead: -5,
-        newestKnownId: ds.newestKnownId,
-        oldestKnownId: ds.oldestKnownId,
-      );
+      final anchor = _resolver(ds).anchorOf(-5);
       expect(anchor, 0);
 
       final controller = ChatScrollController()..jumpTo(anchor);
@@ -507,10 +491,7 @@ void main() {
 
   group('unread boundary', () {
     Future<int?> boundary(ChatDataSource ds, int? storedLastRead) =>
-        ds.resolveUnreadBoundary(
-          storedLastRead: storedLastRead,
-          isSelfMessage: _isSelf,
-        );
+        _resolver(ds).unreadBoundary(storedLastRead);
 
     test('is the first incoming message after last-read, skipping own '
         'messages', () async {
@@ -721,7 +702,7 @@ void main() {
         final separatorTop = tester.getTopLeft(find.text('unread')).dy;
         expect(
           separatorTop,
-          bandTop(tester) + ChatDataSourceX.unreadBoundaryPixelOffset,
+          bandTop(tester) + UnreadBoundaryController.rowPixelOffset,
         );
         expect(
           tester.getTopLeft(find.text('msg-${lastRead + 1}')).dy,
@@ -764,7 +745,7 @@ void main() {
 
       final bandTop = tester.getTopLeft(find.byType(ChatScrollView)).dy;
       final separatorTop = tester.getTopLeft(find.text('unread')).dy;
-      expect(separatorTop, bandTop + ChatDataSourceX.unreadBoundaryPixelOffset);
+      expect(separatorTop, bandTop + UnreadBoundaryController.rowPixelOffset);
       expect(
         tester.getTopLeft(find.text('msg-${lastRead + 1}')).dy,
         separatorTop + 32,
@@ -782,7 +763,7 @@ void main() {
       const count = 151;
       const lastRead = 50;
       const boundaryId = lastRead + 1;
-      late _FakeReadElsewhere readElsewhere;
+      late _ReadElsewhere readElsewhere;
 
       Future<
         ({
@@ -802,7 +783,7 @@ void main() {
             tailFitFraction: position.tailFitFraction,
             pixelOffset: position.pixelOffset,
           );
-        readElsewhere = _FakeReadElsewhere();
+        readElsewhere = _ReadElsewhere();
         final boundary = UnreadBoundaryController(
           dataSource: ds,
           controller: controller,
@@ -1073,7 +1054,7 @@ void main() {
       const count = 151;
       const boundaryId = 51;
 
-      late _FakeReadElsewhere readElsewhere;
+      late _ReadElsewhere readElsewhere;
 
       ({
         _PreloadedDataSource ds,
@@ -1091,7 +1072,7 @@ void main() {
           selfIds: selfIds,
         );
         final controller = ChatScrollController();
-        readElsewhere = _FakeReadElsewhere();
+        readElsewhere = _ReadElsewhere();
         final boundary = UnreadBoundaryController(
           dataSource: ds,
           controller: controller,
@@ -1528,17 +1509,15 @@ void main() {
         ({ChatScrollController controller, UnreadBoundaryController boundary})
       >
       reopen(WidgetTester tester, ChatDataSource ds) async {
-        final position = await ds.resolveOpenPosition(
-          storedLastRead: lastRead,
-          isSelfMessage: _isSelf,
-          savedCenterBand: saved,
-        );
-        final CenterBandOpenPosition(
+        final position = await _resolver(
+          ds,
+        ).resolve(storedLastRead: lastRead, savedCenterBand: saved);
+        final ChatOpenPosition$CenterBand(
           :centerBand,
           :pendingBoundaryFrom,
         ) = switch (position) {
-          final CenterBandOpenPosition restore => restore,
-          MessageOpenPosition() => throw StateError('opened at a message'),
+          final ChatOpenPosition$CenterBand restore => restore,
+          ChatOpenPosition$Message() => throw StateError('opened at a message'),
         };
         final controller = ChatScrollController()
           ..jumpToCenterBand(
@@ -1572,8 +1551,8 @@ void main() {
               if (fromId == null) return false;
               controller.animateTo(
                 fromId,
-                alignment: ChatDataSourceX.unreadBoundaryAlignment,
-                pixelOffset: ChatDataSourceX.unreadBoundaryPixelOffset,
+                alignment: UnreadBoundaryController.rowAlignment,
+                pixelOffset: UnreadBoundaryController.rowPixelOffset,
                 highlight: false,
               );
               return true;
@@ -1608,8 +1587,10 @@ void main() {
           await _pumpOpenSettled(tester);
           return ChatReadingPositionKeeper(
             store: ChatCenterBandStore(storage),
-            chatKey: 'comments',
-            saved: await ChatCenterBandStore(storage).read('comments'),
+            chatKey: const ChatId('comments'),
+            saved: await ChatCenterBandStore(
+              storage,
+            ).read(const ChatId('comments')),
             centerBand: controller.centerBand,
             isAtTail: controller.isAtTail,
             readMark: readMark,
@@ -1632,14 +1613,20 @@ void main() {
           isNot(const ChatCenterBand(messageId: 100, offsetFromMessageTop: 30)),
         );
         await leave(keeper);
-        expect(await ChatCenterBandStore(storage).read('comments'), left);
+        expect(
+          await ChatCenterBandStore(storage).read(const ChatId('comments')),
+          left,
+        );
 
         keeper = await open();
         controller.jumpTo(newest);
         await _pumpOpenSettled(tester);
         expect(controller.isAtTail.value, isTrue);
         await leave(keeper);
-        expect(await ChatCenterBandStore(storage).read('comments'), isNull);
+        expect(
+          await ChatCenterBandStore(storage).read(const ChatId('comments')),
+          isNull,
+        );
       });
 
       test('a saved Center Band past last-read is not restored: the open '
@@ -1647,9 +1634,8 @@ void main() {
         final ds = _PreloadedDataSource(count);
         addTearDown(ds.dispose);
 
-        final position = await ds.resolveOpenPosition(
+        final position = await _resolver(ds).resolve(
           storedLastRead: lastRead,
-          isSelfMessage: _isSelf,
           savedCenterBand: const ChatCenterBand(
             messageId: firstUnread + 3,
             offsetFromMessageTop: 10,
@@ -1658,7 +1644,7 @@ void main() {
 
         expect(
           position,
-          isA<MessageOpenPosition>()
+          isA<ChatOpenPosition$Message>()
               .having((p) => p.anchor, 'anchor', firstUnread)
               .having((p) => p.unreadBoundary, 'unreadBoundary', firstUnread),
         );
@@ -1669,15 +1655,13 @@ void main() {
         final ds = _PreloadedDataSource(count)..removeMessages([99, 100]);
         addTearDown(ds.dispose);
 
-        final position = await ds.resolveOpenPosition(
-          storedLastRead: lastRead,
-          isSelfMessage: _isSelf,
-          savedCenterBand: saved,
-        );
+        final position = await _resolver(
+          ds,
+        ).resolve(storedLastRead: lastRead, savedCenterBand: saved);
 
         expect(
           position,
-          isA<CenterBandOpenPosition>().having(
+          isA<ChatOpenPosition$CenterBand>().having(
             (p) => p.centerBand,
             'centerBand',
             const ChatCenterBand(messageId: 98, offsetFromMessageTop: 10),
@@ -1690,14 +1674,12 @@ void main() {
         final ds = _MetadataOnlyDataSource(count);
         addTearDown(ds.dispose);
 
-        final restore = await ds.resolveOpenPosition(
-          storedLastRead: lastRead,
-          isSelfMessage: _isSelf,
-          savedCenterBand: saved,
-        );
+        final restore = await _resolver(
+          ds,
+        ).resolve(storedLastRead: lastRead, savedCenterBand: saved);
         expect(
           restore,
-          isA<CenterBandOpenPosition>()
+          isA<ChatOpenPosition$CenterBand>()
               .having((p) => p.centerBand, 'centerBand', saved)
               .having(
                 (p) => p.pendingBoundaryFrom,
@@ -1707,14 +1689,12 @@ void main() {
         );
         expect(ds.fetches, isEmpty);
 
-        final caughtUp = await ds.resolveOpenPosition(
-          storedLastRead: newest,
-          isSelfMessage: _isSelf,
-          savedCenterBand: saved,
-        );
+        final caughtUp = await _resolver(
+          ds,
+        ).resolve(storedLastRead: newest, savedCenterBand: saved);
         expect(
           caughtUp,
-          isA<CenterBandOpenPosition>().having(
+          isA<ChatOpenPosition$CenterBand>().having(
             (p) => p.pendingBoundaryFrom,
             'pendingBoundaryFrom',
             isNull,
@@ -1724,8 +1704,8 @@ void main() {
         final fresh = await _openAtMessage(ds, storedLastRead: lastRead);
         expect(fresh.unreadBoundary, firstUnread);
         expect(fresh.anchor, firstUnread);
-        expect(fresh.alignment, ChatDataSourceX.unreadBoundaryAlignment);
-        expect(fresh.pixelOffset, ChatDataSourceX.unreadBoundaryPixelOffset);
+        expect(fresh.alignment, UnreadBoundaryController.rowAlignment);
+        expect(fresh.pixelOffset, UnreadBoundaryController.rowPixelOffset);
       });
 
       testWidgets('reopening restores the Center Band; the separator paints '
@@ -1776,8 +1756,7 @@ void main() {
         await pumpNavigation(tester);
 
         final bandTop = tester.getTopLeft(find.byType(ChatScrollView)).dy;
-        final separatorTop =
-            bandTop + ChatDataSourceX.unreadBoundaryPixelOffset;
+        final separatorTop = bandTop + UnreadBoundaryController.rowPixelOffset;
         expect(tester.getTopLeft(find.text('unread')).dy, separatorTop);
         expect(
           tester.getTopLeft(find.text('msg-$firstUnread')).dy,
@@ -1812,7 +1791,7 @@ void main() {
         expect(boundary.value, firstUnread);
         expect(
           tester.getTopLeft(find.text('unread')).dy,
-          bandTop + ChatDataSourceX.unreadBoundaryPixelOffset,
+          bandTop + UnreadBoundaryController.rowPixelOffset,
         );
         expect(boundary.separatorSeen, isTrue);
         expect(controller.isAtTail.value, isFalse);

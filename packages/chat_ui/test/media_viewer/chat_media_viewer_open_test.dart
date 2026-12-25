@@ -1,4 +1,4 @@
-/// The viewer opens at once on the item tapped, as the reference does: the
+/// The viewer opens at once on the item tapped: the
 /// route is up on the tap's frame, with no wait for the chat's list, and
 /// the item's neighbours and the list's count arrive in the background
 /// without moving the item shown or starting its open again. The "N of M"

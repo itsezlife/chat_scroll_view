@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/model/playback_tuning.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/platform/lottie_playback.dart'
     as environment_specific;
 import 'package:flutter/foundation.dart';
@@ -27,7 +29,32 @@ final class LottiePlayback {
   /// The decoder to register for vector animation.
   final Decoder decoder;
 
-  /// The platform's [LottiePlaybackStarter]: the native library behind
+  /// The platform's [LottiePlaybackStarter] of a build: [workers] render
+  /// isolates (0 for the device's default), following [tuning] and reporting
+  /// to [trace].
+  static LottiePlaybackStarter starter({
+    required int workers,
+    required PlaybackTuning tuning,
+    required MediaTrace trace,
+  }) =>
+      ({
+        required clock,
+        required memoryPressure,
+        textures,
+        cacheDirectory,
+        bytesStore,
+      }) => start(
+        clock: clock,
+        memoryPressure: memoryPressure,
+        textures: textures,
+        cacheDirectory: cacheDirectory,
+        bytesStore: bytesStore,
+        workers: workers,
+        tuning: tuning,
+        trace: trace,
+      );
+
+  /// Starts the platform's decoder: the native library behind
   /// `dart:ffi` where there is one, the WebAssembly worker behind
   /// `dart:js_interop` on the web.
   ///
@@ -40,13 +67,24 @@ final class LottiePlayback {
     FrameTexturePool? textures,
     String? cacheDirectory,
     IBytesStore? bytesStore,
+    int workers = 0,
+    PlaybackTuning tuning = PlaybackTuning.standard,
+    MediaTrace trace = MediaTrace.none,
   }) => environment_specific.$startLottiePlayback(
     clock: clock,
     memoryPressure: memoryPressure,
     textures: textures,
     cacheDirectory: cacheDirectory,
     bytesStore: bytesStore,
+    workers: workers,
+    tuning: tuning,
+    trace: trace,
   );
+
+  /// Starts a renderer apart from any playback's, for frames asked for one by
+  /// one: the caller ends it. Fails where the platform has none.
+  static Future<LottieEngine> startEngine() =>
+      environment_specific.$startLottieEngine();
 
   /// Starts the Lottie decoder over a pixel-returning [LottieEngine], the form
   /// of every host without native memory (the web), or answers null.

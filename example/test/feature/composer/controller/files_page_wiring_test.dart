@@ -1,5 +1,5 @@
-/// The Files page as the demo's attach sheet wires it: the files the user
-/// sent, their search, the demo's empty states.
+/// The Files page as the app's attach sheet wires it: the files the user
+/// sent, their search, the app's empty states.
 ///
 /// **Seam:** [ChatAttach.open] over the app's test dependencies and message
 /// cache, on both sheet platforms. The device's own sources are the
@@ -14,24 +14,56 @@ import 'package:bulletins/bulletins.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatPreImeBackBinding;
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_message.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_source.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/widget/attach_surfaces_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/files_notice_sticker.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/outgoing_payload.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart' hide RichText;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mpx_core/mpx_core.dart' show MediaKey;
+import 'package:mpx_core/mpx_core.dart' show MediaKey, PreparedMedia;
 import 'package:mpx_library/mpx_library.dart';
+import 'package:mpx_transfer/mpx_transfer.dart' show PublishSource;
 import 'package:mpx_ui/mpx_ui.dart';
 
+import '../../../support/chat_actions_fake.dart';
 import '../../../support/test_dependencies.dart';
+import '../../../support/test_l10n.dart';
+
+/// Notes the names of the files each send goes out with.
+final class _Sends extends ChatActions$Fake {
+  _Sends(this.sent);
+
+  final List<List<String?>> sent;
+
+  @override
+  Future<ChatActionOutcome> sendPlanned(
+    List<PlannedSend> sends, {
+    required Map<AttachItemId, PreparedMedia> prepared,
+    required Map<AttachItemId, PublishSource> sources,
+    required List<List<Rect?>> origins,
+  }) async {
+    sent.addAll([
+      for (final send in sends)
+        switch (send) {
+          PlannedSend$Single(:final item) => [item.facts.name],
+          PlannedSend$Group(:final items) => [
+            for (final item in items) item.facts.name,
+          ],
+          PlannedSend$Text() => const [],
+        },
+    ]);
+    return const ChatActionOutcome.quiet();
+  }
+}
 
 /// The chat's attach host with its Files page open.
 final class _Rig {
@@ -87,34 +119,21 @@ final class _Rig {
     addTearDown(composer.dispose);
     final sent = <List<String?>>[];
     final attach = ChatAttach(
-      dependencies: dependencies,
+      dependencies: dependencies.chat.attach,
+      surfaces: AttachSurfaces$Screen(dependencies.editor),
       composer: composer,
+      l10n: () => TestL10n.en,
       bulletins: BulletinSurfaces()..register(bulletins),
-      send: (_) async {},
-      sendPlanned:
-          (
-            sends, {
-            required bodies,
-            required prepared,
-            required sources,
-            required origins,
-          }) => sent.addAll([
-            for (final send in sends)
-              switch (send) {
-                PlannedSend$Single(:final item) => [item.facts.name],
-                PlannedSend$Group(:final items) => [
-                  for (final item in items) item.facts.name,
-                ],
-                PlannedSend$Text() => const [],
-              },
-          ]),
+      actions: _Sends(sent),
     );
     addTearDown(attach.dispose);
     late BuildContext home;
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) =>
-            AppChrome(dependencies: dependencies, child: child!),
+            AppChrome(dependencies: dependencies.chrome, child: child!),
         home: Scaffold(
           body: Builder(
             builder: (context) {
@@ -131,29 +150,29 @@ final class _Rig {
     return rig;
   }
 
-  // As the account sync keeps a message of the demo server.
+  // As the account sync keeps a message of the in-process server.
   static CachedMessage _row(int id, String name, String path) {
     final at = DateTime.utc(2026, 1, id);
     return CachedMessage(
       id: id,
-      sender: DemoOutbox.defaultSender,
+      sender: AccountSession$Fake.me.name,
       createdAt: at,
       updatedAt: at,
       body: jsonEncode(
-        const DemoServerMessageCodec().encode(
-          DemoServerMessage(
+        const ChatServerMessageCodec().encode(
+          ChatServerMessage(
             id: id,
-            sender: DemoOutbox.defaultSender,
+            sender: AccountSession$Fake.me.name,
             body: '',
             sentAt: at,
             media: {
-              '${MediaItemId('m$id')}': const DemoOutgoingItemCodec().encode(
-                DemoOutgoingItem(
+              '${MediaItemId('m$id')}': const OutgoingMediaItemCodec().encode(
+                OutgoingMediaItem(
                   mediaKey: MediaKey.remote('local:$id'),
                   kind: MediaItemKind.file,
                   byteSize: 1500,
                   fileName: name,
-                  source: DemoOutgoingSource.file(path),
+                  source: OutgoingSource.file(path),
                 ),
               ),
             },
@@ -220,12 +239,12 @@ void main() {
     expect(results.remote, isA<FileRemotePhase$Ready>());
   }, variant: platforms);
 
-  testWidgets("no sent file is the demo's sticker with the page's words", (
+  testWidgets("no sent file is the app's sticker with the page's words", (
     tester,
   ) async {
     await _Rig.open(tester, const []);
     expect(find.byType(FilesNoticeSticker), findsOneWidget);
-    final words = demoChromeStrings.attach.files.noFiles;
+    final words = TestL10n.chrome.attach.files.noFiles;
     expect(find.text(words.title), findsOneWidget);
     expect(find.text(words.text), findsOneWidget);
     expectChromeText(tester, within: find.byType(FileBrowserList));
@@ -260,7 +279,7 @@ void main() {
     }
   });
 
-  testWidgets("a search without a match is the demo's sticker", (tester) async {
+  testWidgets("a search without a match is the app's sticker", (tester) async {
     final rig = await _Rig.open(tester, ['notes.txt']);
     await rig.search(tester, 'zzz');
     expect(find.byType(FilesNoticeSticker), findsOneWidget);

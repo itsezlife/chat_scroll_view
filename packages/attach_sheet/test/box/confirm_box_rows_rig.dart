@@ -71,7 +71,10 @@ abstract final class ConfirmBoxRowsRig {
           ),
         ),
         home: ChromeTextRoot(
-          child: ConfirmBoxView(controller: box, thumbnail: thumbnail),
+          child: ConfirmBoxView(
+            controller: box,
+            slots: ConfirmBoxSlots(thumbnail: thumbnail),
+          ),
         ),
       ),
     );

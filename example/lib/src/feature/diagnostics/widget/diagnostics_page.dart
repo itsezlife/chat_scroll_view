@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:chat_capabilities/chat_capabilities.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/widget/listen_value_builder.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/controller/journal_view_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
@@ -19,9 +21,9 @@ import 'package:share_plus/share_plus.dart';
 ///
 /// Opened from a chat with [capabilities], it shows the chat's capabilities
 /// at the top, so a log of a denial reads beside the rights that caused it.
-class JournalPage extends StatefulWidget {
+class DiagnosticsPage extends StatefulWidget {
   /// The screen over [journal], starting at [filter] (everything when null).
-  const JournalPage({
+  const DiagnosticsPage({
     required this.journal,
     this.filter,
     this.capabilities,
@@ -48,9 +50,10 @@ class JournalPage extends StatefulWidget {
     JournalFilter? filter,
     listen.ValueListenable<ChatCapabilities>? capabilities,
     JournalShare share = shareSheet,
-  }) => MaterialPageRoute<void>(
+  }) => AppPageRoute<void>(
+    overChat: true,
     builder: (_) => ChromeTextRoot(
-      child: JournalPage(
+      child: DiagnosticsPage(
         journal: journal,
         filter: filter,
         capabilities: capabilities,
@@ -76,10 +79,10 @@ class JournalPage extends StatefulWidget {
       );
 
   @override
-  State<JournalPage> createState() => _JournalPageState();
+  State<DiagnosticsPage> createState() => _DiagnosticsPageState();
 }
 
-class _JournalPageState extends State<JournalPage> {
+class _DiagnosticsPageState extends State<DiagnosticsPage> {
   late final JournalViewController _controller = JournalViewController(
     journal: widget.journal,
     share: widget.share,
@@ -138,6 +141,7 @@ class _JournalPageState extends State<JournalPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final base = ChromeTypography.of(context).copyWith(
       color: theme.colorScheme.onSurface,
@@ -152,37 +156,32 @@ class _JournalPageState extends State<JournalPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          'Logs',
+          l10n.pageLogs,
           style: base.copyWith(fontSize: 20, fontWeight: FontWeight.w600),
         ),
         actions: [
+          ValueListenableBuilder(
+            valueListenable: _controller.paused,
+            builder: (context, paused, _) => IconButton(
+              tooltip: paused ? l10n.logsResume : l10n.logsPause,
+              onPressed: paused ? _showNew : _controller.pause,
+              icon: Icon(paused ? Icons.play_arrow : Icons.pause),
+            ),
+          ),
           ListenableBuilder(
-            listenable: _controller,
-            builder: (context, _) => Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  tooltip: _controller.isPaused ? 'Resume' : 'Pause',
-                  onPressed: _controller.isPaused
-                      ? _showNew
-                      : _controller.pause,
-                  icon: Icon(
-                    _controller.isPaused ? Icons.play_arrow : Icons.pause,
-                  ),
-                ),
-                Builder(
-                  builder: (buttonContext) => IconButton(
-                    key: const ValueKey('journal-export'),
-                    tooltip: 'Export',
-                    onPressed:
-                        _controller.isExporting ||
-                            _controller.snapshot.visible.isEmpty
-                        ? null
-                        : () => _export(buttonContext),
-                    icon: const Icon(Icons.ios_share),
-                  ),
-                ),
-              ],
+            listenable: Listenable.merge([
+              _controller.exporting,
+              _controller.view,
+            ]),
+            builder: (buttonContext, _) => IconButton(
+              key: const ValueKey('journal-export'),
+              tooltip: l10n.logsExport,
+              onPressed:
+                  _controller.isExporting ||
+                      _controller.snapshot.visible.isEmpty
+                  ? null
+                  : () => _export(buttonContext),
+              icon: const Icon(Icons.ios_share),
             ),
           ),
         ],
@@ -198,9 +197,9 @@ class _JournalPageState extends State<JournalPage> {
           if (widget.capabilities case final capabilities?)
             _CapabilitiesHeader(capabilities: capabilities),
           _IdFilterBar(controller: _controller),
-          ListenableBuilder(
-            listenable: _controller,
-            builder: (context, _) => Column(
+          ValueListenableBuilder(
+            valueListenable: _controller.view,
+            builder: (context, _, _) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _LevelFilterBar(controller: _controller),
@@ -209,18 +208,20 @@ class _JournalPageState extends State<JournalPage> {
             ),
           ),
           Expanded(
-            child: ListenableBuilder(
-              listenable: _controller,
-              builder: (context, _) {
-                final snapshot = _controller.snapshot;
+            child: ValueListenableBuilder(
+              valueListenable: _controller.view,
+              builder: (context, view, _) {
+                final snapshot = view.snapshot;
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                       child: Text(
-                        'Showing ${snapshot.visible.length} of '
-                        '${snapshot.total}',
+                        l10n.logsShowing(
+                          snapshot.visible.length,
+                          snapshot.total,
+                        ),
                         style: count,
                       ),
                     ),
@@ -254,9 +255,8 @@ class _RecordList extends StatelessWidget {
           padding: const EdgeInsets.all(24),
           child: Text(
             snapshot.total == 0
-                ? 'No events yet. What the chat reports shows up here.'
-                : 'No matches. Turn more levels or categories on, or clear '
-                      'the id.',
+                ? context.l10n.logsEmpty
+                : context.l10n.logsNoMatches,
             textAlign: TextAlign.center,
             style: ChromeTypography.of(
               context,
@@ -384,7 +384,7 @@ class _IdFilterBarState extends State<_IdFilterBar> {
                   style: base,
                   decoration: InputDecoration(
                     isDense: true,
-                    hintText: 'Filter by id',
+                    hintText: context.l10n.logsFilterHint,
                     hintStyle: base.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -394,13 +394,12 @@ class _IdFilterBarState extends State<_IdFilterBar> {
               ),
             ],
           ),
-          ListenableBuilder(
-            listenable: widget.controller,
-            builder: (context, _) => Wrap(
+          ValueListenableBuilder(
+            valueListenable: widget.controller.view,
+            builder: (context, view, _) => Wrap(
               spacing: 8,
               children: [
-                for (final MapEntry(:key, :value)
-                    in widget.controller.filter.ids.entries)
+                for (final MapEntry(:key, :value) in view.filter.ids.entries)
                   InputChip(
                     label: Text('${key.name}=$value', style: base),
                     onDeleted: () => widget.controller.filterById(key, ''),
@@ -504,22 +503,22 @@ class _NewRecordsButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: controller,
-    builder: (context, _) => AnimatedSwitcher(
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: controller.newRecords,
+    builder: (context, held, _) => AnimatedSwitcher(
       duration: Durations.short4,
       transitionBuilder: (child, animation) => ScaleTransition(
         scale: animation,
         child: FadeTransition(opacity: animation, child: child),
       ),
-      child: switch (controller.newCount) {
+      child: switch (held) {
         0 => const SizedBox.shrink(),
         final count => FilledButton.icon(
           key: const ValueKey('journal-new'),
           onPressed: onPressed,
           icon: const Icon(Icons.arrow_upward, size: 18),
           label: Text(
-            '$count new',
+            context.l10n.logsNew(count),
             style: ChromeTypography.of(context).copyWith(
               color: Theme.of(context).colorScheme.onPrimary,
               fontWeight: FontWeight.w600,

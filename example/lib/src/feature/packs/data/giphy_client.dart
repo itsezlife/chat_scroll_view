@@ -183,11 +183,6 @@ final class GiphyClient {
   }) : _apiKey = apiKey,
        _client = client;
 
-  /// The Giphy API key the build was given with
-  /// `--dart-define=GIPHY_API_KEY=...`, or empty. It is only ever read by the
-  /// initialization, handed to the client, and never logged.
-  static const String apiKeyDefine = String.fromEnvironment('GIPHY_API_KEY');
-
   /// The line Giphy's terms ask to be shown with its content.
   static const String attribution = 'Powered by GIPHY';
 

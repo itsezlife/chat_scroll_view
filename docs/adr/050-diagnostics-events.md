@@ -209,9 +209,27 @@ a library id. What follows an accepted send stays the outbox's (`accepted`,
 | `captureStored` | debug | `kind` (`photo`, `video`), `poster`, `captures` | the capture's media key |
 | `captureSelected` | debug | `result` (`selected`, `deselected`, `refused`), `reason`, `selected` | the capture's media key |
 | `captureReleased` | debug | `why` (`takenBack`, `removed`, `unsent`, `afterClose`) | the capture's media key |
-| `sendPressed` | info | `result` (`accepted`, `alreadySent`, `empty`, `captionTooLong`, `denied`, `oneSend`), `items`, `captures` | none |
+| `sendPressed` | info | `result` (`accepted`, `alreadySent`, `empty`, `captionTooLong`, `denied`, `oneSend`, `waiting`), `items`, `captures` | none |
 | `sheetClosing` | debug | `outcome` (`send`, `cancelled`, `custom`), `covered` (surfaces over the sheet closed first) | none |
-| `sourceResolved` | debug; warning when the source is gone or would not download | `source` (`library`, `capture`, `other`), `result` (`leased`, `missing`, `downloadFailed`, `noLibrary`, `asIs`) | a capture's media key |
+| `sourceResolved` | debug; warning when the source is gone or would not download | `source` (`library`, `capture`, `edited`, `other`), `result` (`leased`, `missing`, `downloadFailed`, `noLibrary`, `asIs`) | a capture's media key |
+
+The attach editor and the draft session emit under the same category with
+their own closed enum `AttachEditOp` (2026-12-24,
+[ADR 060](060-media-editor-wiring.md)). Never a file name, a path or a recipe:
+
+| Event | Level | Fields |
+| ----- | ----- | ------ |
+| `itemEdited` | debug | `result` (`edited`, `untouched`), `selected` |
+| `filesSwept` | debug | `files` |
+| `fileNotDeleted` | warning | the error |
+| `draftNotKept` | warning | the error |
+| `draftRestored` | debug | `lost`, `unedited` |
+
+`attach_model`'s draft store emits under the same category with its own closed
+enum `AttachDraftOp` (2026-12-24, [ADR 060](060-media-editor-wiring.md)), all
+warnings, correlated by the draft's chat key: `draftDecodeFailed` (`reason`,
+the field at fault; the record stays until it is discarded),
+`recipeMissing`, `fileNotReleased` (the error).
 
 ## Amendment (2026-11-30, proposed): the `presentation` category
 

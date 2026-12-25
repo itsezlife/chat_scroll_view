@@ -70,7 +70,7 @@ class ChatPresenceSubtitle extends StatefulWidget {
   /// How the line changes.
   final StatusLineMotion motion;
 
-  /// The words' style.
+  /// The words' style; the [DefaultTextStyle]'s without one.
   final TextStyle? style;
 
   @override
@@ -211,7 +211,7 @@ class _ChatPresenceSubtitleState extends State<ChatPresenceSubtitle> {
       subtitle: subtitle,
       connection: widget.connection,
       motion: widget.motion,
-      style: widget.style,
+      style: widget.style ?? DefaultTextStyle.of(context).style,
       group: widget.kind == ChatKind.group,
     );
   }

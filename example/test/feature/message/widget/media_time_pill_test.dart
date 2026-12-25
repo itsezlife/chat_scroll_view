@@ -12,18 +12,19 @@
 /// | fill | black at 0.24 | black at 0.3 | black at 0.33 |
 /// | corners | 8 | 9 | half the height |
 ///
-/// **Seam:** `DemoMediaBubble` over a `ContentAssetScope` with a
-/// `FakeAssetProducer`, its time pill found around its `DemoDeliveryMeta`.
+/// **Seam:** `MediaBubble` over a `ContentAssetScope` with a
+/// `FakeAssetProducer`, its time pill found around its `DeliveryMeta`.
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/delivery_mark_motion.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/failed_badge.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/media_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/widget/delivery_mark_motion.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
@@ -32,6 +33,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 import 'package:mpx_core/testing.dart';
+
+import '../../../support/test_l10n.dart';
 
 void main() {
   final photo = MediaItem(
@@ -48,7 +51,7 @@ void main() {
       'android',
       TargetPlatform.android,
       const MessageMediaPolicy.android(),
-      const DemoErrorBadgeStyle.android(),
+      const FailedBadgeStyle.android(),
       6.0,
       const Color(0x3D000000),
       20.0,
@@ -57,7 +60,7 @@ void main() {
       'ios',
       TargetPlatform.iOS,
       const MessageMediaPolicy.ios(),
-      const DemoErrorBadgeStyle.ios(),
+      const FailedBadgeStyle.ios(),
       7.0,
       const Color(0x4D000000),
       null,
@@ -66,7 +69,7 @@ void main() {
       'desktop',
       TargetPlatform.macOS,
       const MessageMediaPolicy.desktop(),
-      const DemoErrorBadgeStyle.desktop(),
+      const FailedBadgeStyle.desktop(),
       8.0,
       const Color(0x54000000),
       null,
@@ -74,10 +77,10 @@ void main() {
   ]) {
     group(name, () {
       for (final (state, delivery, edited) in [
-        ('sent', DemoDelivery.sent, false),
-        ('sending', DemoDelivery.sending, false),
-        ('failed', DemoDelivery.notSent, false),
-        ('edited', DemoDelivery.read, true),
+        ('sent', DeliveryGlyph.sent, false),
+        ('sending', DeliveryGlyph.sending, false),
+        ('failed', DeliveryGlyph.notSent, false),
+        ('edited', DeliveryGlyph.read, true),
       ]) {
         testWidgets('a $state message: the pill is its meta plus the '
             'padding a side', (tester) async {
@@ -85,8 +88,8 @@ void main() {
             producer: FakeAssetProducer(),
           );
           addTearDown(scope.dispose);
-          final host = ChatMediaHost(
-            chatId: 'chat-1',
+          final host = MessageMediaBinding(
+            chatId: const ChatId('chat-1'),
             resolver: FakeLinkPreviewResolver(),
             policy: policy,
           );
@@ -96,11 +99,13 @@ void main() {
           final createdAt = DateTime(2026, 11, 29, 5, 9);
           await tester.pumpWidget(
             MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
               theme: ThemeData(platform: platform),
               builder: (context, child) => ChromeThemeScope(
                 palette: const ChromePalette.dark(),
                 child: ChromeStringsScope(
-                  strings: demoChromeStrings,
+                  strings: TestL10n.chrome,
                   child: child!,
                 ),
               ),
@@ -111,7 +116,7 @@ void main() {
                     alignment: Alignment.topRight,
                     child: SizedBox(
                       width: 320,
-                      child: DemoMediaBubble(
+                      child: MediaBubble(
                         messageId: 1,
                         items: [photo],
                         payload: const {},
@@ -138,26 +143,26 @@ void main() {
           );
           await tester.pump(const Duration(seconds: 1));
 
-          final meta = find.byType(DemoDeliveryMeta);
+          final meta = find.byType(DeliveryMeta);
           final pill = find
               .ancestor(of: meta, matching: find.byType(DecoratedBox))
               .first;
           final drawnMeta = tester.getSize(meta);
           final inPill =
-              delivery == DemoDelivery.notSent &&
-              badge.placement == DemoErrorBadgePlacement.time;
+              delivery == DeliveryGlyph.notSent &&
+              badge.placement == FailedBadgePlacement.time;
           // What the meta shows: its time (and "edited") and, but for a
           // failed message, its status glyph after a gap.
-          final glyph = delivery == DemoDelivery.notSent
+          final glyph = delivery == DeliveryGlyph.notSent
               ? 0.0
-              : DemoMessageMeta.statusWidth;
+              : MessageMeta.statusWidth;
           final content = switch (statusSlot) {
             // Android keeps a slot of its own for the status, the failed
             // badge's place too.
             final slot? => drawnMeta.width - glyph + slot,
             null =>
               drawnMeta.width +
-                  (inPill ? DemoMessageMeta.statusGap + badge.size : 0),
+                  (inPill ? MessageMeta.statusGap + badge.size : 0),
           };
           final drawn = tester.getRect(pill);
           expect(drawn.width, moreOrLessEquals(content + 2 * padding));

@@ -106,6 +106,7 @@ import 'view/composer_bottom_fade_test.dart' as composer_bottom_fade_test;
 import 'view/composer_capabilities_test.dart' as composer_capabilities_test;
 import 'view/composer_caret_reveal_test.dart' as composer_caret_reveal_test;
 import 'view/composer_clipboard_test.dart' as view_composer_clipboard_test;
+import 'view/composer_edit_strip_test.dart' as composer_edit_strip_test;
 import 'view/composer_field_editable_test.dart' as composer_field_editable_test;
 import 'view/composer_form_field_test.dart' as composer_form_field_test;
 import 'view/composer_formatting_shortcuts_test.dart'
@@ -351,6 +352,7 @@ void main() {
     'view/composer_length_budget_test.dart',
     composer_length_budget_test.main,
   );
+  group('view/composer_edit_strip_test.dart', composer_edit_strip_test.main);
   group(
     'view/composer_link_preview_strip_test.dart',
     composer_link_preview_strip_test.main,

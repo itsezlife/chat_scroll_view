@@ -1,10 +1,10 @@
-import 'package:chat_scroll_view_example/src/feature/packs/data/lottie_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/common/content/lottie_sticker_pack.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart' show ContentKey;
 import 'package:flutter/widgets.dart';
 import 'package:mpx_ui/mpx_ui.dart';
 
-/// The demo's picture over the attach pages' empty states: a sticker of the
+/// The app's picture over the attach pages' empty states: a sticker of the
 /// bundled pack, in the square the page gives it.
 class FilesNoticeSticker extends StatelessWidget {
   /// The [sticker]; [of] and [ofGallery] pick it by the state.

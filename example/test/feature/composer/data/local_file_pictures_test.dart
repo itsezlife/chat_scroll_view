@@ -4,7 +4,7 @@
 library;
 
 import 'package:chat_scroll_view_example/src/feature/composer/data/local_file_pictures.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_library/mpx_library.dart';
@@ -27,12 +27,12 @@ final class _NothingElse implements ContentFetcher {
 
 void main() {
   late List<MediaDescriptor> known;
-  late DemoOutgoingMedia media;
+  late OutgoingMedia media;
   late LocalFilePictures pictures;
 
   setUp(() {
     known = [];
-    media = DemoOutgoingMedia(know: known.add);
+    media = OutgoingMedia(know: known.add);
     pictures = LocalFilePictures(media);
   });
 

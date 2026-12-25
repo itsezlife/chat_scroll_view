@@ -1,8 +1,8 @@
+import 'package:chat_capabilities/chat_capabilities.dart'
+    show MessageEditPolicy;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_chrome.dart'
-    show MessageMenuLook;
-import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_media.dart'
-    show MediaMenuReach;
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/media_menu_reach.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_look.dart';
 import 'package:chat_ui/chat_ui.dart' show StatusLineMotion;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart'
@@ -139,6 +139,14 @@ sealed class AppPlatformPolicy {
   /// web's, whatever its width).
   PresencePolicy get presencePolicy;
 
+  /// What may be edited in a sent message: the platform's own preset (a
+  /// browser always the web's, whatever its width or input).
+  MessageEditPolicy get messageEditPolicy;
+
+  /// Whether the up arrow in an empty message field edits the last message
+  /// the user may edit: everywhere but on Android.
+  bool get arrowUpEditsLast;
+
   /// How a chat header's subtitle changes (status, typing, the connection
   /// status): the words at once with the line's width easing on Android,
   /// a desktop and the web; a slide and fade on an iPhone.
@@ -210,6 +218,13 @@ final class AppPlatformPolicy$Mobile extends AppPlatformPolicy {
   @override
   PresencePolicy get presencePolicy =>
       android ? PresencePolicy.android : PresencePolicy.ios;
+
+  @override
+  MessageEditPolicy get messageEditPolicy =>
+      android ? MessageEditPolicy.android : MessageEditPolicy.ios;
+
+  @override
+  bool get arrowUpEditsLast => !android;
 
   @override
   bool get presenceBlurHides => false;
@@ -300,6 +315,13 @@ final class AppPlatformPolicy$Desktop extends AppPlatformPolicy {
   @override
   PresencePolicy get presencePolicy =>
       web ? PresencePolicy.web : PresencePolicy.desktop;
+
+  @override
+  MessageEditPolicy get messageEditPolicy =>
+      web ? MessageEditPolicy.web : MessageEditPolicy.desktop;
+
+  @override
+  bool get arrowUpEditsLast => true;
 
   @override
   bool get presenceBlurHides => true;

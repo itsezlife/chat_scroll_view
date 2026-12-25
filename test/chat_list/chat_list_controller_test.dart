@@ -58,6 +58,39 @@ void main() {
       expect(controller.offset, 300);
     });
 
+    test('one row is lit for a drag at a time, each change heard once', () {
+      final controller = ChatListController();
+      final heard = <CachedChatId?>[];
+      controller
+        ..addDropTargetListener(heard.add)
+        ..lightDropTarget(null)
+        ..lightDropTarget(chat(1).chat)
+        ..lightDropTarget(chat(1).chat)
+        ..lightDropTarget(chat(2).chat);
+      expect(controller.dropTarget, chat(2).chat);
+      controller.lightDropTarget(null);
+      expect(heard, [chat(1).chat, chat(2).chat, null]);
+      controller
+        ..dispose()
+        ..lightDropTarget(chat(1).chat);
+      expect(controller.dropTarget, isNull);
+      expect(heard, hasLength(3));
+    });
+
+    test('a position is asked of the rows on screen, until they go', () {
+      final controller = ChatListController();
+      expect(controller.chatAt(Offset.zero), isNull);
+      CachedChatId? first(Offset _) => chat(1).chat;
+      CachedChatId? second(Offset _) => chat(2).chat;
+      controller
+        ..attachRows(first)
+        ..attachRows(second)
+        ..detachRows(first);
+      expect(controller.chatAt(Offset.zero), chat(2).chat);
+      controller.detachRows(second);
+      expect(controller.chatAt(Offset.zero), isNull);
+    });
+
     test('after dispose every call is silent', () {
       final controller = ChatListController(onOpen: (_) {});
       final heard = <Object>[];

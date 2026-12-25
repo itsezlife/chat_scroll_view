@@ -11,6 +11,8 @@ import 'dart:async';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatListLocalChange$ReadUpTo, ChatListLocalSlot, ChatScrollView;
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
@@ -23,19 +25,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
+import '../../../support/synced_chat_list.dart';
 import '../../../support/test_dependencies.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const chatId = 'ada';
-  const chat = CachedChatId(chatId);
+  const chatId = ChatId('ada');
+  const chat = chatId;
   const posted = 30;
 
   late Dependencies dependencies;
 
-  AccountSync sync() => dependencies.accountSync!;
+  AccountSync sync() => dependencies.accountSync;
 
   // The chat's summary as the list shows it: the server's, the user's
   // changes not confirmed yet over it.
@@ -65,7 +68,7 @@ void main() {
       ..physicalSize = const Size(400, 860)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final keyboard = FakeSoftKeyboard();
+    final keyboard = SoftKeyboardPort$Fake();
     addTearDown(keyboard.dispose);
     dependencies = (await tester.runAsync(
       () => createTestDependencies(accountSync: true),
@@ -73,15 +76,26 @@ void main() {
     addTearDown(dependencies.dispose);
     await tester.pumpWidget(
       dependencies.inject(
-        ChatDemoApp(start: DemoStart.chatList, softKeyboard: keyboard),
+        App(start: StartDestination.chatList, softKeyboard: keyboard),
       ),
     );
-    await idle(tester, const Duration(milliseconds: 600));
+    await SyncedChatList.until(
+      tester,
+      'the account',
+      () => sync().summaries.value.any((summary) => summary.chat == chat),
+    );
+    await _settle(tester);
+    final unread = server().unreadCount;
     // A peer posts more than a screen of messages while the chat is shut.
     for (var i = 0; i < posted; i++) {
-      sync().log!.postPeer(chatId, body: 'Unread ${i + 1}');
+      dependencies.serverLog.postPeer(chatId, body: 'Unread ${i + 1}');
     }
-    await idle(tester, const Duration(milliseconds: 300));
+    await SyncedChatList.until(
+      tester,
+      'the posted messages',
+      () => server().unreadCount == unread + posted,
+    );
+    await _settle(tester);
   }
 
   Future<void> open(WidgetTester tester) async {
@@ -100,7 +114,7 @@ void main() {
     final top = server().topMessage!.id;
 
     await open(tester);
-    expect(find.byType(WidgetChatScreen), findsOneWidget);
+    expect(find.byType(ChatScreen), findsOneWidget);
     await idle(tester, const Duration(seconds: 1));
     // The rows on screen are read, and the list shows it before the server
     // has it; the newest messages were never on screen and stay unread.
@@ -129,11 +143,13 @@ void main() {
     await _settle(tester);
     expect(find.byType(ChatListScreen), findsOneWidget);
     expect(shown().unreadCount, 0);
-    await idle(tester, const Duration(seconds: 1));
-    expect(server().readInboxMaxId, top);
+    await SyncedChatList.until(
+      tester,
+      'the read on the server',
+      () => server().readInboxMaxId == top && sync().localChanges.isEmpty,
+    );
     expect(server().unreadCount, 0);
     expect(shown().unreadCount, 0);
-    expect(sync().localChanges.isEmpty, isTrue);
   });
 
   testWidgets('a message that comes while a sheet covers the chat at its '
@@ -153,13 +169,13 @@ void main() {
 
     // A sheet over the chat: the chat cannot be read under it.
     unawaited(
-      ExampleSheet.show<void>(
-        tester.element(find.byType(WidgetChatScreen)),
+      AppSheet.show<void>(
+        tester.element(find.byType(ChatScreen)),
         builder: (_) => const SizedBox(height: 200),
       ),
     );
     await _settle(tester);
-    sync().log!.postPeer(chatId, body: 'While the sheet is up');
+    dependencies.serverLog.postPeer(chatId, body: 'While the sheet is up');
     await idle(tester, const Duration(seconds: 1));
     expect(shown().unreadCount, 1, reason: 'not seen under the sheet');
 
@@ -186,7 +202,7 @@ void main() {
     await idle(tester, const Duration(milliseconds: 300));
     await gesture.up();
     await idle(tester, const Duration(seconds: 1));
-    expect(find.byType(WidgetChatScreen), findsOneWidget);
+    expect(find.byType(ChatScreen), findsOneWidget);
     expect(readUpTo(), isNull, reason: 'a preview is not read');
     expect(shown().unreadCount, before);
 

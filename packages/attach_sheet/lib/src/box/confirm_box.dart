@@ -3,25 +3,20 @@ import 'dart:math' as math;
 
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/src/box/confirm_box_controller.dart';
-import 'package:attach_sheet/src/files/attach_file_skin.dart';
+import 'package:attach_sheet/src/box/confirm_box_controls.dart';
+import 'package:attach_sheet/src/box/confirm_box_previews.dart';
+import 'package:attach_sheet/src/box/confirm_box_slots.dart';
+import 'package:attach_sheet/src/drop/attach_drop_overlay.dart';
 import 'package:attach_sheet/src/panel/attach_panel.dart';
 import 'package:attach_sheet/src/policy/attach_panel_style.dart';
+import 'package:attach_sheet/src/policy/confirm_box_shortcut.dart';
 import 'package:attach_sheet/src/policy/confirm_box_style.dart';
+import 'package:attach_sheet/src/policy/drop_zone_policy.dart';
 import 'package:attach_sheet/src/sheet/attach_outcome.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
-import 'package:content_model/content_model.dart';
-import 'package:flutter/material.dart' hide RichText;
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:mpx_ui/mpx_ui.dart' show FileRow;
-
-/// Draws a send group's media in the box: the host's album layout (the
-/// chat's message mosaic) for [items] laid out [width] wide.
-typedef GroupPreviewBuilder =
-    Widget Function(BuildContext context, List<AttachItem> items, double width);
-
-/// Draws one item's picture in the box; the host's (from the intake file).
-typedef ItemThumbnailBuilder =
-    Widget Function(BuildContext context, AttachItem item);
+import 'package:mpx_editor/mpx_editor.dart' show EditShortcut;
 
 /// The **confirm box**: the desktop and web modal every intake route leads
 /// to, with the family's previews, options, reorder, per-item actions,
@@ -34,57 +29,83 @@ abstract final class ConfirmBox {
   /// when it closes ([SurfaceKeyboard.closeForOpen]): the host refocuses
   /// its field on purpose if it wants typing to go on.
   ///
+  /// The outcome comes as the box starts to leave, and the box draws
+  /// [controller] until it is off the screen: dispose it in [onGone].
+  ///
+  /// Where the controller reads facts the box comes in once they are read, at
+  /// most `ConfirmBoxStyle.wait` later.
+  ///
   /// Nothing opens over an empty selection (each file was refused): it is
   /// cancelled at once, as when the last item is removed from the box.
   static Future<AttachOutcome> show(
     BuildContext context, {
     required ConfirmBoxController controller,
-    GroupPreviewBuilder? groupPreview,
-    ItemThumbnailBuilder? thumbnail,
+    ConfirmBoxSlots slots = const ConfirmBoxSlots(),
+    VoidCallback? onGone,
   }) async {
     if (controller.selection.isEmpty) {
+      onGone?.call();
       return AttachOutcome.cancelled(controller.panel.caption.richText);
     }
     final style = controller.style;
-    final speed = ChromeMotionScope.of(context).speed;
     SurfaceKeyboard.closeForOpen();
-    final outcome = await Navigator.of(context).push<AttachOutcome>(
-      PageRouteBuilder<AttachOutcome>(
-        opaque: false,
-        barrierDismissible: style.dismissesOnOutsideTap,
-        barrierColor: Color.fromRGBO(0, 0, 0, style.dimOpacity),
-        transitionDuration: speed.scale(style.open.duration),
-        reverseTransitionDuration: speed.scale(style.close.duration),
-        transitionsBuilder: (context, animation, _, child) {
-          final curved = CurvedAnimation(
-            parent: animation,
-            curve: style.open.curve,
-            reverseCurve: style.close.curve,
-          );
-          final rise = speed.isInstant ? 0.0 : style.rise;
-          return FadeTransition(
-            opacity: curved,
-            child: AnimatedBuilder(
-              animation: curved,
+    if (controller.isReadingFacts) {
+      controller.isOpening = true;
+      await controller.factsRead.timeout(style.wait, onTimeout: () {});
+      controller.isOpening = false;
+      if (!context.mounted) {
+        onGone?.call();
+        return AttachOutcome.cancelled(controller.panel.caption.richText);
+      }
+    }
+    final speed = ChromeMotionScope.of(context).speed;
+    // A layer: what the host raises while the box is up shows over it, and a box
+    // of the host's own may take its place.
+    final layer = ChromeBoxLayer(
+      barrierCurve: style.dimCurve,
+      barrierDismissible: style.dismissesOnOutsideTap,
+      barrierColor: Color.fromRGBO(0, 0, 0, style.dimOpacity),
+      transitionDuration: speed.scale(style.open.duration),
+      reverseTransitionDuration: speed.scale(style.close.duration),
+      transition: (context, animation, _, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: style.open.curve,
+          reverseCurve: style.close.curve,
+        );
+        final rise = speed.isInstant ? 0.0 : style.rise;
+        return FadeTransition(
+          opacity: curved,
+          child: AnimatedBuilder(
+            animation: curved,
+            child: child,
+            builder: (context, child) => Transform.translate(
+              offset: Offset(0, rise * (1 - curved.value)),
               child: child,
-              builder: (context, child) => Transform.translate(
-                offset: Offset(0, rise * (1 - curved.value)),
-                child: child,
-              ),
             ),
-          );
-        },
-        pageBuilder: (context, _, _) => ChromeTextRoot(
-          child: ConfirmBoxView(
-            controller: controller,
-            groupPreview: groupPreview,
-            thumbnail: thumbnail,
           ),
-        ),
+        );
+      },
+      builder: (context) => ChromeTextRoot(
+        child: ConfirmBoxView(controller: controller, slots: slots),
       ),
     );
-    return outcome ??
-        AttachOutcome.cancelled(controller.panel.caption.richText);
+    if (onGone != null) {
+      // The route completes in the frame that takes its page off the tree: the
+      // page lets go of the controller at that frame's end.
+      layer.completed
+          .whenComplete(
+            () => WidgetsBinding.instance
+              ..addPostFrameCallback((_) => onGone())
+              ..ensureVisualUpdate(),
+          )
+          .ignore();
+    }
+    final outcome = await Navigator.of(context).push(layer);
+    return switch (outcome) {
+      final AttachOutcome outcome => outcome,
+      _ => AttachOutcome.cancelled(controller.panel.caption.richText),
+    };
   }
 }
 
@@ -93,20 +114,15 @@ class ConfirmBoxView extends StatefulWidget {
   /// The box of [controller].
   const ConfirmBoxView({
     required this.controller,
-    this.groupPreview,
-    this.thumbnail,
+    this.slots = const ConfirmBoxSlots(),
     super.key,
   });
 
   /// The box's state.
   final ConfirmBoxController controller;
 
-  /// The host's media group layout; null for a plain thumbnail strip.
-  final GroupPreviewBuilder? groupPreview;
-
-  /// The host's item pictures; null for a placeholder by kind. A file row
-  /// asks for media only: a document shows its badge.
-  final ItemThumbnailBuilder? thumbnail;
+  /// The host's parts.
+  final ConfirmBoxSlots slots;
 
   @override
   State<ConfirmBoxView> createState() => _ConfirmBoxViewState();
@@ -114,6 +130,7 @@ class ConfirmBoxView extends StatefulWidget {
 
 class _ConfirmBoxViewState extends State<ConfirmBoxView> {
   final FocusNode _$keys = FocusNode(debugLabel: 'ConfirmBox');
+  final GlobalKey _$scope = GlobalKey();
 
   ConfirmBoxController get _box => widget.controller;
   ConfirmBoxStyle get _style => _box.style;
@@ -121,7 +138,7 @@ class _ConfirmBoxViewState extends State<ConfirmBoxView> {
   @override
   void initState() {
     super.initState();
-    _box.sendHandler = (request) => unawaited(_sent(request));
+    _box.onOutcome = _close;
     _box.selection.changes.addListener(_selectionChanged);
     _box.panel.options.addListener(_rebuild);
     _box.remember.addListener(_rebuild);
@@ -132,7 +149,7 @@ class _ConfirmBoxViewState extends State<ConfirmBoxView> {
 
   @override
   void dispose() {
-    _box.sendHandler = null;
+    _box.onOutcome = null;
     _box.selection.changes.removeListener(_selectionChanged);
     _box.panel.options.removeListener(_rebuild);
     _box.remember.removeListener(_rebuild);
@@ -148,36 +165,15 @@ class _ConfirmBoxViewState extends State<ConfirmBoxView> {
     if (!mounted) return;
     // Deleting the last item closes the box and returns the caption.
     if (_box.selection.isEmpty) {
-      _cancel();
+      _box.cancel();
       return;
     }
     setState(() {});
   }
 
-  Future<void> _sent(SendRequest request) async {
-    if (_box.preparing.value != null) return;
-    _box.remembered(request.options);
-    final preparation = _box.preparation;
-    if (preparation == null) {
-      Navigator.of(context).pop(AttachOutcome.send(request));
-      return;
-    }
-    // Send waits for every item to be prepared.
-    _box.preparing.value = 0;
-    final prepared = await preparation.prepareAll(
-      request,
-      onProgress: (share) {
-        if (mounted) _box.preparing.value = share;
-      },
-    );
-    if (!mounted) return;
-    _box.preparing.value = null;
-    Navigator.of(context).pop(AttachOutcome.send(request, prepared: prepared));
-  }
-
-  void _cancel() => Navigator.of(
-    context,
-  ).pop(AttachOutcome.cancelled(_box.panel.caption.richText));
+  void _close(AttachOutcome outcome) => ChromeBoxLayer.maybeOf(context) == null
+      ? Navigator.of(context).pop(outcome)
+      : ChromeBoxLayer.closeBox(context, outcome);
 
   bool get _composing {
     final value = _box.panel.caption.text.value;
@@ -185,57 +181,94 @@ class _ConfirmBoxViewState extends State<ConfirmBoxView> {
   }
 
   KeyEventResult _key(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
-    final key = event.logicalKey;
     final keys = HardwareKeyboard.instance;
-    if (key == LogicalKeyboardKey.escape) {
-      _cancel();
-      return KeyEventResult.handled;
-    }
-    if ((key == LogicalKeyboardKey.enter ||
-            key == LogicalKeyboardKey.numpadEnter) &&
-        !keys.isShiftPressed) {
-      // Never while an input method is composing.
-      if (_composing) return KeyEventResult.ignored;
-      _box.panel.send();
-      return KeyEventResult.handled;
-    }
-    if (key == LogicalKeyboardKey.keyO &&
-        (keys.isControlPressed || keys.isMetaPressed)) {
-      unawaited(_box.pickAndAdd());
-      return KeyEventResult.handled;
-    }
-    if (_style.printableKeyFocusesCaption &&
-        !_box.panel.caption.focusNode.hasFocus &&
-        (event.character?.trim().isNotEmpty ?? false) &&
-        !keys.isControlPressed &&
-        !keys.isMetaPressed) {
+    final asked = ConfirmBoxShortcut.of(
+      event,
+      held: keys.logicalKeysPressed,
+      isApple: EditShortcut.isOnApple,
+      shortcuts: _style.shortcuts,
+    );
+    // The first of them that the box offers now.
+    if (asked.any(_does)) return KeyEventResult.handled;
+    if (event case KeyDownEvent(:final character?)
+        when _style.printableKeyFocusesCaption &&
+            !_box.panel.caption.focusNode.hasFocus &&
+            character.trim().isNotEmpty &&
+            !keys.isControlPressed &&
+            !keys.isMetaPressed) {
       _box.panel.caption.focusNode.requestFocus();
     }
     return KeyEventResult.ignored;
   }
 
+  // Whether the box offers [shortcut], done if so.
+  bool _does(ConfirmBoxShortcut shortcut) {
+    final isEdit = _box.editStyle != null;
+    switch (shortcut) {
+      case ConfirmBoxShortcut.cancel:
+        if (!(_box.popup?.close() ?? false)) _box.cancel();
+        return true;
+      case ConfirmBoxShortcut.submit:
+        if (_composing) return false;
+        _box.submit.run();
+        return true;
+      case ConfirmBoxShortcut.add:
+        if (isEdit) return false;
+        unawaited(_box.pickAndAdd());
+        return true;
+      case ConfirmBoxShortcut.itemMenu:
+        if (!isEdit) return false;
+        _box.itemMenu?.call();
+        return true;
+      case ConfirmBoxShortcut.editItem:
+        final item = _box.selection.items.firstOrNull;
+        if (!isEdit || item == null || !_box.canEdit(item)) return false;
+        unawaited(_edit(item));
+        return true;
+    }
+  }
+
+  // The parts are under the box's scope, which this state's context is not.
+  Future<void> _edit(AttachItem item) => switch (_$scope.currentContext) {
+    final context? => ConfirmBoxScope.over(
+      context,
+      () => _box.edit(context, item),
+    ),
+    null => Future.value(),
+  };
+
   String _title(AttachStrings strings) {
     final items = _box.selection.items;
     final n = items.length;
     final asFiles = _box.panel.options.value.asFiles;
-    final allMedia = !asFiles && items.every((i) => i.kind.isMedia);
     final allPhotos =
-        !asFiles && items.every((i) => i.kind == AttachKind.photo);
+        !asFiles && items.every((i) => i.effectiveKind == AttachKind.photo);
     final allVideos =
-        !asFiles && items.every((i) => i.kind == AttachKind.video);
+        !asFiles && items.every((i) => i.effectiveKind == AttachKind.video);
+    if (_box.isReplacing && n == 1) {
+      return switch (asFiles ? AttachKind.file : items.single.effectiveKind) {
+        AttachKind.photo => strings.replacePhoto,
+        AttachKind.video => strings.replaceVideo,
+        AttachKind.animation => strings.replaceGif,
+        AttachKind.audio || AttachKind.file => strings.replaceFile,
+      };
+    }
     switch (_style.titles) {
       case ConfirmBoxTitles.selected:
         if (n == 1) {
-          return switch (asFiles ? AttachKind.file : items.single.kind) {
+          return switch (asFiles
+              ? AttachKind.file
+              : items.single.effectiveKind) {
             AttachKind.photo => strings.sendPhoto,
             AttachKind.video || AttachKind.animation => strings.sendVideo,
             AttachKind.audio || AttachKind.file => strings.sendFile,
           };
         }
-        return allMedia ? strings.photosSelected(n) : strings.filesSelected(n);
+        return allPhotos ? strings.photosSelected(n) : strings.filesSelected(n);
       case ConfirmBoxTitles.sendCount:
-        if (n == 1 && !asFiles && items.single.kind == AttachKind.animation) {
+        if (n == 1 &&
+            !asFiles &&
+            items.single.effectiveKind == AttachKind.animation) {
           return strings.sendGif;
         }
         if (n == 1) {
@@ -253,117 +286,256 @@ class _ConfirmBoxViewState extends State<ConfirmBoxView> {
 
   @override
   Widget build(BuildContext context) {
-    final strings = ChromeStringsScope.attachOf(context);
-    final palette = ChromeThemeScope.paletteOf(context);
-    final tokens = ChromeThemeScope.attachOf(context);
+    final colors = _style.colors(
+      ChromeThemeScope.paletteOf(context),
+      ChromeThemeScope.attachOf(context),
+    );
     final size = MediaQuery.sizeOf(context);
+    final width = math.min(_style.width, size.width - 2 * _style.windowSide);
     final maxHeight = math.min(
       _style.maxHeight ?? double.infinity,
-      size.height - 48,
+      size.height - 2 * _style.windowInset,
     );
-    return Focus(
+    Widget box = Container(
+      key: const ValueKey('confirm-box'),
+      width: width,
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(_style.radius),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: _content(context, colors, width: width),
+    );
+    if (_box.dropSource case final source?) {
+      box = ValueListenableBuilder<double?>(
+        valueListenable: _box.preparing,
+        child: box,
+        builder: (context, share, child) => AttachDropOverlay(
+          source: source,
+          policy: _box.policy,
+          zones: share == null
+              ? _box.policy.boxDropZones(
+                  sendsMedia: !_box.panel.options.value.asFiles,
+                )
+              : const DropZonePolicy.none(),
+          maxFileBytes: _box.selection.limits.fileSizeLimit,
+          onDrop: (files, _) => _box.addFiles(files),
+          onRefused: _box.onDropRefused,
+          child: child ?? const SizedBox.shrink(),
+        ),
+      );
+    }
+    Widget page = Focus(
       focusNode: _$keys,
       onKeyEvent: _key,
       child: Center(
         // The box's text is the chrome face over whatever theme the route
-        // finds; the Material is for the checkboxes' and the bar's inks.
+        // finds; the Material is for the inks.
         child: Material(
           type: MaterialType.transparency,
           child: ChromeSheetRoot(
             avoidsKeyboard: false,
-            child: Container(
-              key: const ValueKey('confirm-box'),
-              width: math.min(_style.width, size.width - 16),
-              constraints: BoxConstraints(maxHeight: maxHeight),
+            child: DecoratedBox(
               decoration: BoxDecoration(
-                color: tokens.background,
                 borderRadius: BorderRadius.circular(_style.radius),
-                boxShadow: [BoxShadow(color: palette.shadow, blurRadius: 24)],
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _header(strings, palette),
-                  Flexible(
-                    child: SingleChildScrollView(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: (_style.width - _style.previewWidth) / 2,
-                      ),
-                      child: _Blocks(
-                        box: _box,
-                        groupPreview: widget.groupPreview,
-                        thumbnail: widget.thumbnail,
-                      ),
-                    ),
+                boxShadow: [
+                  BoxShadow(
+                    color: colors.shadow,
+                    blurRadius: _style.shadowBlur,
+                    offset: _style.shadowOffset,
                   ),
-                  if (_style.options == ConfirmBoxOptions.checkboxes)
-                    _Checkboxes(box: _box, strings: strings, palette: palette),
-                  ValueListenableBuilder<double?>(
-                    valueListenable: _box.preparing,
-                    builder: (context, share, _) => share == null
-                        ? const SizedBox.shrink()
-                        : LinearProgressIndicator(
-                            key: const ValueKey('confirm-box-preparing'),
-                            value: share,
-                            minHeight: 2,
-                            color: palette.accent,
-                            backgroundColor: palette.surfaceDim,
-                          ),
-                  ),
-                  AttachCaptionBar(controller: _box.panel),
-                  if (_style.options == ConfirmBoxOptions.checkboxes)
-                    Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: _TextButton(
-                        key: const ValueKey('confirm-box-cancel'),
-                        label: strings.cancelAction,
-                        palette: palette,
-                        onTap: _cancel,
-                      ),
-                    ),
                 ],
               ),
+              child: box,
             ),
           ),
         ),
       ),
     );
+    // A click anywhere in the window leaves the caption the keys.
+    if (_style.footer == ConfirmBoxFooter.line) {
+      page = TapRegion(
+        groupId: EditableText,
+        behavior: HitTestBehavior.translucent,
+        child: page,
+      );
+    }
+    return ConfirmBoxScope(
+      box: _box,
+      colors: colors,
+      child: _box.popup?.wrapPage(context, page) ?? page,
+    );
   }
 
-  Widget _header(AttachStrings strings, ChromePalette palette) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 16, 8, 8),
-    child: Row(
+  Widget _content(
+    BuildContext context,
+    ConfirmBoxColors colors, {
+    required double width,
+  }) {
+    final sides = (_style.width - _style.previewWidth) / 2;
+    final previews = math.max(0, width - 2 * sides).toDouble();
+    final hasChecks = _style.options == ConfirmBoxOptions.checkboxes;
+    final isLine = _style.footer == ConfirmBoxFooter.line;
+    return Stack(
+      key: _$scope,
       children: [
-        Expanded(
-          child: Text(
-            _title(strings),
-            key: const ValueKey('confirm-box-title'),
-            style: ChromeTypography.of(context).copyWith(
-              color: palette.onSurface,
-              fontSize: 17,
-              fontWeight: FontWeight.w600,
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_box.editStyle case final edit?)
+              SizedBox(height: edit.top)
+            else
+              _header(context, colors),
+            ?widget.slots.header?.call(context),
+            Flexible(
+              child: ConfirmBoxList(
+                padding: EdgeInsets.symmetric(horizontal: sides),
+                child: ConfirmBoxPreviews(width: previews, slots: widget.slots),
+              ),
             ),
-          ),
+            if ((_box.editHint, _style.hint) case (
+              final hint?,
+              final style?,
+            ) when _box.selection.items.any(_isPhotoToEdit))
+              ValueListenableBuilder<bool>(
+                valueListenable: hint.isShown,
+                builder: (context, isShown, _) => isShown
+                    ? Padding(
+                        padding: EdgeInsets.only(
+                          left: sides,
+                          right: sides,
+                          top: style.top,
+                        ),
+                        child: Text(
+                          ChromeStringsScope.attachOf(context).box.editHint,
+                          key: const ValueKey('confirm-box-hint'),
+                          style: ChromeTypography.of(
+                            context,
+                          ).copyWith(color: colors.muted).merge(style.text),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            if (hasChecks)
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: sides),
+                child: const ConfirmBoxChecks(),
+              ),
+            if (isLine) ...[
+              Padding(
+                padding: EdgeInsets.only(
+                  left: sides,
+                  right: sides,
+                  top: _style.field.skip,
+                ),
+                child: const ConfirmBoxField(),
+              ),
+              if (_box.editStyle != null)
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: sides),
+                  child: const ConfirmBoxError(),
+                ),
+              ConfirmBoxButtons(onCancel: _box.cancel),
+            ] else ...[
+              _progress(colors),
+              AttachCaptionBar(controller: _box.panel),
+            ],
+          ],
         ),
-        if (_style.options == ConfirmBoxOptions.moreMenu)
-          ChromeInk(
-            key: const ValueKey('confirm-box-more'),
-            color: ChromeButtonInks.pressOf(palette),
-            hoverColor: ChromeButtonInks.hoverOf(palette),
-            circleRadius: 20,
-            onTap: () => _openMore(strings),
-            child: Padding(
-              padding: const EdgeInsets.all(8),
-              child: ChromeIcon(ChromeIconId.more, color: palette.iconIdle),
-            ),
-          ),
+        // Under Send.
+        if (isLine)
+          Positioned(left: 0, right: 0, bottom: 0, child: _progress(colors)),
       ],
-    ),
+    );
+  }
+
+  bool _isPhotoToEdit(AttachItem item) =>
+      item.effectiveKind == AttachKind.photo && _box.canEdit(item);
+
+  Widget _progress(ConfirmBoxColors colors) => ValueListenableBuilder<double?>(
+    valueListenable: _box.preparing,
+    builder: (context, share, _) => share == null
+        ? const SizedBox.shrink()
+        : LinearProgressIndicator(
+            key: const ValueKey('confirm-box-preparing'),
+            value: share,
+            minHeight: _style.progress,
+            color: colors.accent,
+            backgroundColor: colors.strip,
+          ),
   );
 
-  void _openMore(AttachStrings strings) {
+  Widget _header(BuildContext context, ConfirmBoxColors colors) {
+    final strings = ChromeStringsScope.attachOf(context);
+    final style = _style.header;
+    final hasButton = switch (_style.options) {
+      ConfirmBoxOptions.moreMenu => true,
+      ConfirmBoxOptions.checkboxes => _box.panel.sendMenu.isNotEmpty,
+    };
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: style.height),
+      child: Stack(
+        children: [
+          Padding(
+            padding: style.padding,
+            child: Text(
+              _title(strings),
+              key: const ValueKey('confirm-box-title'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ChromeTypography.of(
+                context,
+              ).copyWith(color: colors.title).merge(style.title),
+            ),
+          ),
+          if (hasButton)
+            PositionedDirectional(
+              top: 0,
+              end: 0,
+              child: Builder(
+                builder: (context) => Semantics(
+                  button: true,
+                  label: strings.moreOptions,
+                  child: ChromeInk(
+                    key: const ValueKey('confirm-box-more'),
+                    color: colors.press,
+                    circleRadius: style.buttonInk,
+                    onTap: () => _openMenu(context, strings),
+                    child: SizedBox.fromSize(
+                      size: style.button,
+                      child: Center(
+                        child: ChromeIcon(
+                          ChromeIconId.more,
+                          size: style.iconSize,
+                          color: colors.icon,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // The options of the send: the desktop's send menu, or the web's own.
+  void _openMenu(BuildContext button, AttachStrings strings) {
+    if (_style.options == ConfirmBoxOptions.moreMenu)
+      return _openMore(button, strings);
+    unawaited(
+      ConfirmBoxScope.menu(
+        button,
+        anchor: button.globalRect,
+        entries: AttachMenu.sendEntries(button, _box.panel),
+      ),
+    );
+  }
+
+  void _openMore(BuildContext button, AttachStrings strings) {
     final box = _box;
     final options = box.panel.options.value;
     final shown = box.visibility;
@@ -372,14 +544,13 @@ class _ConfirmBoxViewState extends State<ConfirmBoxView> {
     final groupable =
         box.selection.length > 1 &&
         box.selection.limits.groupingAllowed &&
-        !box.selection.items.any((i) => i.kind == AttachKind.animation);
-    final anchor =
-        (context.findRenderObject()! as RenderBox).localToGlobal(Offset.zero) &
-        const Size(1, 1);
+        !box.selection.items.any(
+          (i) => i.effectiveKind == AttachKind.animation,
+        );
     unawaited(
       AttachMenu.show(
         context,
-        anchor: anchor.translate(_style.width - 8, 40),
+        anchor: button.globalRect,
         entries: [
           AttachMenuEntry(
             id: 'more-add',
@@ -423,585 +594,6 @@ class _ConfirmBoxViewState extends State<ConfirmBoxView> {
                   box.panel.runOverflow(AttachOverflowItem.captionAbove),
             ),
         ],
-      ),
-    );
-  }
-}
-
-class _Checkboxes extends StatelessWidget {
-  const _Checkboxes({
-    required this.box,
-    required this.strings,
-    required this.palette,
-  });
-
-  final ConfirmBoxController box;
-  final AttachStrings strings;
-  final ChromePalette palette;
-
-  @override
-  Widget build(BuildContext context) {
-    final shown = box.visibility;
-    final options = box.panel.options.value;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (shown.groupCheckbox)
-            _Check(
-              key: const ValueKey('confirm-box-group'),
-              label: strings.groupItems,
-              value: options.grouped,
-              palette: palette,
-              onChanged: (v) => box.grouped = v,
-            ),
-          if (shown.asDocumentsCheckbox)
-            _Check(
-              key: const ValueKey('confirm-box-as-documents'),
-              label: strings.sendAsDocuments,
-              value: options.asFiles,
-              palette: palette,
-              onChanged: (v) => box.asFiles = v,
-            ),
-          if (shown.remember)
-            _Check(
-              key: const ValueKey('confirm-box-remember'),
-              label: strings.remember,
-              value: box.remember.value,
-              palette: palette,
-              onChanged: (v) => box.remember.value = v,
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Check extends StatelessWidget {
-  const _Check({
-    required this.label,
-    required this.value,
-    required this.palette,
-    required this.onChanged,
-    super.key,
-  });
-
-  final String label;
-  final bool value;
-  final ChromePalette palette;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    checked: value,
-    child: ChromeInk(
-      color: ChromeButtonInks.pressOf(palette),
-      hoverColor: ChromeButtonInks.hoverOf(palette),
-      borderRadius: BorderRadius.circular(4),
-      onTap: () => onChanged(!value),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 18,
-              height: 18,
-              decoration: BoxDecoration(
-                color: value ? palette.accent : null,
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: palette.accent, width: 1.5),
-              ),
-              child: value
-                  ? ChromeIcon(
-                      ChromeIconId.confirm,
-                      size: 14,
-                      color: palette.onAccent,
-                    )
-                  : null,
-            ),
-            const SizedBox(width: 10),
-            Text(
-              label,
-              style: ChromeTypography.of(
-                context,
-              ).copyWith(color: palette.onSurface, fontSize: 14),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-class _TextButton extends StatelessWidget {
-  const _TextButton({
-    required this.label,
-    required this.palette,
-    required this.onTap,
-    super.key,
-  });
-
-  final String label;
-  final ChromePalette palette;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => ChromeInk(
-    color: ChromeButtonInks.pressOf(palette),
-    hoverColor: ChromeButtonInks.hoverOf(palette),
-    borderRadius: BorderRadius.circular(4),
-    onTap: onTap,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 20, 14),
-      child: Text(
-        label,
-        style: ChromeTypography.of(
-          context,
-        ).copyWith(color: palette.accent, fontSize: 15),
-      ),
-    ),
-  );
-}
-
-/// The previews: the send plan's groups as the box draws them.
-class _Blocks extends StatelessWidget {
-  const _Blocks({
-    required this.box,
-    required this.groupPreview,
-    required this.thumbnail,
-  });
-
-  final ConfirmBoxController box;
-  final GroupPreviewBuilder? groupPreview;
-  final ItemThumbnailBuilder? thumbnail;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = box.style;
-    final plan = planSend(
-      SendRequest(
-        items: box.selection.items,
-        caption: RichText.empty,
-        options: box.panel.options.value,
-      ),
-      box.selection.policy,
-      box.selection.limits,
-    );
-    final sends = switch (plan) {
-      SendPlan$Ready(:final sends) => sends,
-      SendPlan$Rejected() => const <PlannedSend>[],
-    };
-    final children = <Widget>[];
-    for (final send in sends) {
-      if (children.isNotEmpty)
-        children.add(SizedBox(height: style.blockSpacing));
-      switch (send) {
-        case PlannedSend$Group(:final items, form: SendForm.media):
-          children.add(
-            groupPreview?.call(context, items, style.previewWidth) ??
-                _Strip(box: box, items: items, thumbnail: thumbnail),
-          );
-        case PlannedSend$Single(:final item, form: SendForm.media):
-          final cap = math.min(
-            style.singleMediaMaxHeight.widthShare * style.previewWidth,
-            style.singleMediaMaxHeight.cap,
-          );
-          children.add(
-            _ItemFrame(
-              box: box,
-              item: item,
-              child: SizedBox(
-                key: ValueKey('confirm-box-single-${item.id}'),
-                width: style.previewWidth,
-                height: cap,
-                child: _thumb(context, thumbnail, item),
-              ),
-            ),
-          );
-        case PlannedSend$Group(:final items):
-          for (final item in items) {
-            children.add(_FileRow(box: box, item: item, thumbnail: thumbnail));
-          }
-        case PlannedSend$Single(:final item):
-          children.add(_FileRow(box: box, item: item, thumbnail: thumbnail));
-        case PlannedSend$Text():
-          break;
-      }
-    }
-    return Column(
-      key: const ValueKey('confirm-box-blocks'),
-      mainAxisSize: MainAxisSize.min,
-      children: children,
-    );
-  }
-}
-
-Widget _thumb(
-  BuildContext context,
-  ItemThumbnailBuilder? builder,
-  AttachItem item,
-) {
-  if (builder != null) return builder(context, item);
-  final palette = ChromeThemeScope.paletteOf(context);
-  return ColoredBox(
-    color: palette.surfaceDim,
-    child: Center(
-      child: ChromeIcon(switch (item.kind) {
-        AttachKind.photo => ChromeIconId.image,
-        AttachKind.video || AttachKind.animation => ChromeIconId.video,
-        AttachKind.audio => ChromeIconId.audio,
-        AttachKind.file => ChromeIconId.file,
-      }, color: palette.iconIdle),
-    ),
-  );
-}
-
-/// A media group without the host's layout: a strip of square thumbs, which
-/// reorder by drag where the family allows.
-class _Strip extends StatefulWidget {
-  const _Strip({
-    required this.box,
-    required this.items,
-    required this.thumbnail,
-  });
-
-  final ConfirmBoxController box;
-  final List<AttachItem> items;
-  final ItemThumbnailBuilder? thumbnail;
-
-  @override
-  State<_Strip> createState() => _StripState();
-}
-
-class _StripState extends State<_Strip> {
-  int? _from;
-  double _dx = 0;
-  int? _settling;
-
-  static const double _gap = 2;
-
-  double get _extent {
-    final width = widget.box.style.previewWidth;
-    final n = math.min(widget.items.length, 5);
-    return (width - _gap * (n - 1)) / n;
-  }
-
-  int _target(int from) => (from + (_dx / (_extent + _gap)).round()).clamp(
-    0,
-    widget.items.length - 1,
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    final reorder = widget.box.policy.boxReorder;
-    final extent = _extent;
-    final rows = (widget.items.length / 5).ceil();
-    final from = _from;
-    final to = from == null ? null : _target(from);
-    double leftOf(int slot) => (slot % 5) * (extent + _gap);
-    double topOf(int slot) => (slot ~/ 5) * (extent + _gap);
-    int slotOf(int index) {
-      if (from == null || to == null || index == from) return index;
-      if (from < to && index > from && index <= to) return index - 1;
-      if (from > to && index < from && index >= to) return index + 1;
-      return index;
-    }
-
-    return SizedBox(
-      key: const ValueKey('confirm-box-strip'),
-      width: widget.box.style.previewWidth,
-      height: rows * extent + (rows - 1) * _gap,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          for (var i = 0; i < widget.items.length; i++)
-            if (i == from)
-              Positioned(
-                left: leftOf(i) + _dx,
-                top: topOf(i),
-                width: extent,
-                height: extent,
-                child: _thumbAt(i, reorder, dragging: true),
-              )
-            else
-              AnimatedPositioned(
-                duration: _settling == i
-                    ? (reorder?.settle.duration ?? Duration.zero)
-                    : (reorder?.neighbours.duration ?? Duration.zero),
-                curve: reorder?.neighbours.curve ?? Curves.linear,
-                left: leftOf(slotOf(i)),
-                top: topOf(slotOf(i)),
-                width: extent,
-                height: extent,
-                child: _thumbAt(i, reorder, dragging: false),
-              ),
-        ],
-      ),
-    );
-  }
-
-  Widget _thumbAt(int i, ConfirmBoxReorder? reorder, {required bool dragging}) {
-    final item = widget.items[i];
-    final shrink = dragging ? (reorder?.shrink ?? 0) : 0.0;
-    Widget thumb = _ItemFrame(
-      box: widget.box,
-      item: item,
-      child: AnimatedPadding(
-        duration: reorder?.lift.duration ?? Duration.zero,
-        curve: reorder?.lift.curve ?? Curves.linear,
-        padding: EdgeInsets.all(shrink),
-        child: SizedBox.expand(
-          key: ValueKey('confirm-box-thumb-${item.id}'),
-          child: _thumb(context, widget.thumbnail, item),
-        ),
-      ),
-    );
-    if (reorder != null && widget.box.style.reorders) {
-      thumb = GestureDetector(
-        onHorizontalDragStart: (_) => setState(() {
-          _from = i;
-          _dx = 0;
-        }),
-        onHorizontalDragUpdate: (d) => setState(() => _dx += d.delta.dx),
-        onHorizontalDragEnd: (_) => _drop(),
-        onHorizontalDragCancel: _drop,
-        child: thumb,
-      );
-    }
-    return thumb;
-  }
-
-  void _drop() {
-    final from = _from;
-    if (from == null) return;
-    final to = _target(from);
-    setState(() {
-      _from = null;
-      _dx = 0;
-      _settling = to;
-    });
-    if (to == from) return;
-    // The strip is one group; move by the items' places in the selection.
-    final selection = widget.box.selection;
-    final ids = [for (final item in selection.items) item.id];
-    selection.reorder(
-      ids.indexOf(widget.items[from].id),
-      ids.indexOf(widget.items[to].id),
-    );
-  }
-}
-
-/// A preview with its actions: the family's pill (delete; the editor is not
-/// in v1) and, on desktop, a right-click menu.
-class _ItemFrame extends StatefulWidget {
-  const _ItemFrame({
-    required this.box,
-    required this.item,
-    required this.child,
-  });
-
-  final ConfirmBoxController box;
-  final AttachItem item;
-  final Widget child;
-
-  @override
-  State<_ItemFrame> createState() => _ItemFrameState();
-}
-
-class _ItemFrameState extends State<_ItemFrame> {
-  bool _hover = false;
-
-  ConfirmBoxController get _box => widget.box;
-
-  void _delete() => _box.selection.remove(widget.item.id);
-
-  void _menu(Offset at) {
-    final strings = ChromeStringsScope.attachOf(context);
-    final item = widget.item;
-    unawaited(
-      AttachMenu.show(
-        context,
-        anchor: at & const Size(1, 1),
-        entries: [
-          AttachMenuEntry(
-            id: 'item-delete',
-            label: strings.deleteItem,
-            onSelected: (_) async => _delete(),
-          ),
-          AttachMenuEntry(
-            id: 'item-replace',
-            label: strings.replaceItem,
-            onSelected: (_) => _box.replace(item.id),
-          ),
-          if (item.kind.isMedia && _box.selection.limits.spoilerAllowed)
-            AttachMenuEntry(
-              id: 'item-spoiler',
-              label: item.spoiler
-                  ? strings.disableSpoiler
-                  : strings.enableSpoiler,
-              onSelected: (_) async => _box.selection.update(
-                item.id,
-                (i) => i.copyWith(spoiler: !i.spoiler),
-              ),
-            ),
-          if (item.kind.isMedia && _box.selection.limits.timerAllowed)
-            AttachMenuEntry(
-              id: 'item-timer',
-              label: strings.setTimer,
-              onSelected: (context) async {
-                final timer = await _box.host.pickTimer(context);
-                if (timer == null) return;
-                _box.selection.update(item.id, (i) => i.copyWith(timer: timer));
-              },
-            ),
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = ChromeThemeScope.paletteOf(context);
-    final style = _box.style;
-    final pill = switch (style.itemActions) {
-      ConfirmBoxItemActions.pillAndMenu => true,
-      ConfirmBoxItemActions.hoverPill => _hover,
-    };
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        onSecondaryTapUp: style.itemActions == ConfirmBoxItemActions.pillAndMenu
-            ? (d) => _menu(d.globalPosition)
-            : null,
-        child: Stack(
-          children: [
-            widget.child,
-            if (pill)
-              PositionedDirectional(
-                top: 5,
-                end: 5,
-                child: LayoutBuilder(
-                  builder: (context, _) => Container(
-                    height: 26,
-                    decoration: BoxDecoration(
-                      color: palette.shadow,
-                      borderRadius: BorderRadius.circular(13),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (style.itemActions ==
-                                ConfirmBoxItemActions.hoverPill &&
-                            widget.item.kind.isMedia)
-                          _PillButton(
-                            key: ValueKey(
-                              'confirm-box-spoiler-${widget.item.id}',
-                            ),
-                            icon: ChromeIconId.spoiler,
-                            onTap: () => _box.selection.update(
-                              widget.item.id,
-                              (i) => i.copyWith(spoiler: !i.spoiler),
-                            ),
-                          ),
-                        _PillButton(
-                          key: ValueKey('confirm-box-delete-${widget.item.id}'),
-                          icon: ChromeIconId.delete,
-                          onTap: _delete,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PillButton extends StatelessWidget {
-  const _PillButton({required this.icon, required this.onTap, super.key});
-
-  final ChromeIconId icon;
-  final VoidCallback onTap;
-
-  /// The button's width in the pill.
-  static const double width = 24;
-
-  @override
-  Widget build(BuildContext context) => ChromeInk(
-    color: const Color(0x33FFFFFF),
-    hoverColor: const Color(0x1FFFFFFF),
-    borderRadius: BorderRadius.circular(13),
-    onTap: onTap,
-    child: SizedBox(
-      width: width,
-      height: 26,
-      child: ChromeIcon(icon, size: 16, color: const Color(0xFFFFFFFF)),
-    ),
-  );
-}
-
-/// A file, or media that goes as one, on the media set's file row, with the
-/// actions every preview has.
-class _FileRow extends StatelessWidget {
-  const _FileRow({
-    required this.box,
-    required this.item,
-    required this.thumbnail,
-  });
-
-  final ConfirmBoxController box;
-  final AttachItem item;
-  final ItemThumbnailBuilder? thumbnail;
-
-  // What the item's pill covers at the row's end: its buttons, its inset and
-  // as much before it. Kept clear in every row, so a name's extension is
-  // never under the pill, nor the name cut anew as it shows.
-  double get _pillExtent {
-    final hasSpoiler =
-        box.style.itemActions == ConfirmBoxItemActions.hoverPill &&
-        item.kind.isMedia;
-    return _PillButton.width * (hasSpoiler ? 2 : 1) + 5 * 2;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final style = box.style.fileRow.copyWith(endInset: _pillExtent);
-    return KeyedSubtree(
-      key: ValueKey('confirm-box-row-${item.id}'),
-      child: _ItemFrame(
-        box: box,
-        item: item,
-        child: Stack(
-          children: [
-            FileRow(
-              name: item.facts.name ?? '',
-              subtitle: switch (item.facts.byteSize) {
-                final size? => ChromeStringsScope.mediaOf(context).size(size),
-                null => null,
-              },
-              style: style,
-              tokens: AttachFileSkin.rowTokensOf(context),
-            ),
-            // The host draws the pictures of media; a document has none.
-            if (thumbnail != null && item.kind.isMedia)
-              PositionedDirectional(
-                start: style.badgeStart,
-                top: style.badgeTop,
-                width: style.badgeExtent,
-                height: style.badgeExtent,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(style.badgeRadius),
-                  child: _thumb(context, thumbnail, item),
-                ),
-              ),
-          ],
-        ),
       ),
     );
   }

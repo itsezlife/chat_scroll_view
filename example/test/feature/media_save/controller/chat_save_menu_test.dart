@@ -2,13 +2,14 @@
 /// the item pressed (or the album, on Android), one job per save, none once
 /// protection turned on while the menu was up.
 ///
-/// **Seam:** a presented [MessageMenu] whose save entry and save are a
+/// **Seam:** a presented [MessageMenuSession] whose save entry and save are a
 /// [ChatMediaSaves] over a [FakeMediaSaver].
 library;
 
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_media_saves.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
@@ -23,19 +24,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 import 'package:mpx_library/testing.dart';
 
+import '../../../support/chat_actions_rig.dart';
+import '../../../support/menu_surfaces.dart';
+import '../../../support/test_l10n.dart';
+
 final _photo = MediaItem(
   id: const MediaItemId('1.0'),
-  descriptor: DemoPhotos.harbour.descriptor,
+  descriptor: BundledPhotos.harbour.descriptor,
 );
 final _second = MediaItem(
   id: const MediaItemId('1.1'),
-  descriptor: DemoPhotos.meadow.descriptor,
+  descriptor: BundledPhotos.meadow.descriptor,
 );
 
 class _Source extends ChatDataSource {
   _Source() {
     upsertMessages(<IChatMessage>[
-      UserChatMessage(
+      ChatMessage$User(
         id: 1,
         sender: 'User',
         createdAt: DateTime(2026),
@@ -73,16 +78,13 @@ ChatMessageMenuRequest _on(MediaItem? item) => ChatMessageMenuRequest(
 void main() {
   late _Source source;
   late FakeMediaSaver saver;
-  late ChatProtection protection;
-  late ChatMediaSaves saves;
-  late MessageMenu menu;
+  late ChatActionsRig rig;
+  late MessageMenuSession menu;
 
   setUp(() {
     RecordingDiagnostics.install();
     source = _Source();
     addTearDown(source.dispose);
-    saver = FakeMediaSaver();
-    protection = const ChatProtection();
   });
 
   // The saves and the menu on [platform], which the entries and the menu's
@@ -90,37 +92,13 @@ void main() {
   void build(TargetPlatform platform) {
     debugDefaultTargetPlatformOverride = platform;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    Set<MediaItemAction> allowedOf(int id, MediaItem item) =>
-        MediaItemAction.allowedItemActions(
-          item,
-          protection: protection,
-          messageProtected: false,
-        );
-    saves = ChatMediaSaves(
-      saver: saver,
-      chatId: 'chat-1',
-      entries: ChatSaveEntries.current(),
-      mediaOf: (id) => source.getMessage(id)?.media ?? const [],
-      allowedOf: allowedOf,
-      reportDenied: (_) {},
-    );
-    addTearDown(saves.dispose);
-    menu = MessageMenu(
+    rig = ChatActionsRig(source, entries: ChatSaveEntries.current());
+    saver = rig.saver;
+    menu = MessageMenuSession(
       dataSource: source,
-      actions: MessageMenuActions(
-        onDelete: (_) {},
-        onEdit: (_) {},
-        onMediaSave: (id, items, entry) => saves.save(
-          id,
-          items,
-          entry,
-          source: items.length > 1 ? ChatSaveSource.album : ChatSaveSource.menu,
-        ),
-      ),
-      clipboard: FakeRichClipboard(),
-      mediaOf: (id) => source.getMessage(id)?.media ?? const [],
-      itemActionsOf: allowedOf,
-      saveEntryOf: saves.entryFor,
+      actions: rig.actions,
+      onOutcome: rig.hear,
+      surfaces: MenuSurfaces(),
     );
   }
 
@@ -129,6 +107,8 @@ void main() {
       ChromeThemeScope(
         palette: const ChromePalette.dark(),
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: Builder(
               builder: (context) => TextButton(
@@ -145,9 +125,9 @@ void main() {
   }
 
   for (final (platform, label) in [
-    (TargetPlatform.android, _demo(ChatSaveLabel.saveToGallery)),
-    (TargetPlatform.iOS, _demo(ChatSaveLabel.saveImage)),
-    (TargetPlatform.macOS, _demo(ChatSaveLabel.saveImageAs)),
+    (TargetPlatform.android, _textOf(ChatSaveLabel.saveToGallery)),
+    (TargetPlatform.iOS, _textOf(ChatSaveLabel.saveImage)),
+    (TargetPlatform.macOS, _textOf(ChatSaveLabel.saveImageAs)),
   ]) {
     testWidgets('the menu on a photo offers "$label" on ${platform.name}, '
         'which saves it', (tester) async {
@@ -160,7 +140,7 @@ void main() {
       expect(saver.contentBatches.single.requests.single.key, isNotNull);
       expect(
         saver.contentBatches.single.requests.single.name,
-        DemoPhotos.meadow.fileName,
+        BundledPhotos.meadow.fileName,
       );
       // The input guard's window runs out.
       await tester.pump(ChatMediaSaves.guardWindow);
@@ -172,7 +152,7 @@ void main() {
       'job', (tester) async {
     build(TargetPlatform.android);
     await open(tester, _on(null));
-    await tester.tap(find.text(_demo(ChatSaveLabel.saveToGallery)));
+    await tester.tap(find.text(_textOf(ChatSaveLabel.saveToGallery)));
     await tester.pumpAndSettle();
     expect(saver.contentBatches.single.requests, hasLength(2));
     await tester.pump(ChatMediaSaves.guardWindow);
@@ -184,16 +164,17 @@ void main() {
   ) async {
     build(TargetPlatform.android);
     await open(tester, _on(_photo));
-    protection = const ChatProtection(save: false);
-    await tester.tap(find.text(_demo(ChatSaveLabel.saveToGallery)));
+    rig.rights.set(
+      const ChatCapabilities(protection: ChatProtection(save: false)),
+    );
+    await tester.tap(find.text(_textOf(ChatSaveLabel.saveToGallery)));
     await tester.pumpAndSettle();
     expect(saver.contentBatches, isEmpty);
 
     await open(tester, _on(_photo));
-    expect(find.text(_demo(ChatSaveLabel.saveToGallery)), findsNothing);
+    expect(find.text(_textOf(ChatSaveLabel.saveToGallery)), findsNothing);
     debugDefaultTargetPlatformOverride = null;
   });
 }
 
-// The running app's entries speak the demo's strings.
-String _demo(ChatSaveLabel label) => ChatSaveStrings.demo.label(label);
+String _textOf(ChatSaveLabel label) => label.text(TestL10n.en);

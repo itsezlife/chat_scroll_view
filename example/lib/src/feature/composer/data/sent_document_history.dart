@@ -1,3 +1,6 @@
+import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
+import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/model/self_user.dart';
 import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
 import 'package:content_model/content_model.dart';
 import 'package:l/l.dart';
@@ -20,21 +23,22 @@ import 'package:mpx_library/mpx_library.dart';
 ///   contracts want; one message that does not decode costs its own files
 ///   only.
 final class SentDocumentHistory implements RecentFiles, FileSearchSource {
-  /// The files [sender] sent, from the messages in [cache].
+  /// The files [user] sent, from the messages in [cache]; none while the user
+  /// is not known.
   ///
-  /// [mediaOf] reads the media of a cached message (a [FormatException] for
-  /// one it cannot read), [pathOf] answers where an item's file is on the
+  /// [rowOf] reads a cached message (a [FormatException] for one it cannot
+  /// read), [pathOf] answers where an item's file is on the
   /// device, null when it is nowhere, and [monthOf] names the month of a
   /// local date, a search section's header.
   SentDocumentHistory({
     required MessageCache cache,
-    required String sender,
-    required List<MediaItem> Function(CachedMessage message) mediaOf,
+    required SelfUser? Function() user,
+    required IChatMessage Function(CachedMessage message) rowOf,
     required Future<String?> Function(MediaKey key) pathOf,
     required String Function(DateTime local) monthOf,
   }) : _cache = cache,
-       _sender = sender,
-       _mediaOf = mediaOf,
+       _user = user,
+       _rowOf = rowOf,
        _pathOf = pathOf,
        _monthOf = monthOf;
 
@@ -45,8 +49,8 @@ final class SentDocumentHistory implements RecentFiles, FileSearchSource {
   static const int _lastId = 0x1FFFFFFFFFFFFF;
 
   final MessageCache _cache;
-  final String _sender;
-  final List<MediaItem> Function(CachedMessage message) _mediaOf;
+  final SelfUser? Function() _user;
+  final IChatMessage Function(CachedMessage message) _rowOf;
   final Future<String?> Function(MediaKey key) _pathOf;
   final String Function(DateTime local) _monthOf;
 
@@ -162,12 +166,13 @@ final class SentDocumentHistory implements RecentFiles, FileSearchSource {
 
   // Newest first.
   Future<List<_SentFile>> _read() async {
+    final user = _user()?.id;
+    if (user == null) return const [];
     final sent = <({String id, DateTime date, MediaItem item})>[];
     for (final chat in await _cache.readChats()) {
       final span = await _cache.read(chat, 0, _lastId);
       for (final message in span.messages) {
-        if (message.sender != _sender) continue;
-        for (final item in _filesOf(message)) {
+        for (final item in _filesOf(message, of: user)) {
           sent.add((
             id: '$chat/${message.id}/${item.id}',
             date: message.createdAt,
@@ -213,9 +218,13 @@ final class SentDocumentHistory implements RecentFiles, FileSearchSource {
     return listing..sort((a, b) => a.compareTo(b, FileSort.date));
   }
 
-  Iterable<MediaItem> _filesOf(CachedMessage message) {
+  Iterable<MediaItem> _filesOf(CachedMessage message, {required UserId of}) {
     try {
-      return _mediaOf(message).where((item) => item.kind == MediaItemKind.file);
+      return switch (_rowOf(message)) {
+        ChatMessage$User(:final media) && final row when row.isFrom(of) =>
+          media.where((item) => item.kind == MediaItemKind.file),
+        _ => const [],
+      };
     } on FormatException {
       // The message's text is the user's: only its id is said.
       l.d('Sent documents: message ${message.id} does not decode');

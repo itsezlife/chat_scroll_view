@@ -67,13 +67,16 @@ final class PagesRig {
     Widget Function(Widget app)? wrap,
     bool viewBottomPadding = false,
     AttachCapabilities? capabilities,
+    AttachSelection? selection,
+    AttachEditor? editor,
   }) async {
     tester.view
       ..physicalSize = size * 3
       ..devicePixelRatio = 3;
     addTearDown(tester.view.reset);
-    final selection = AttachSelection(policy: attachPolicy, limits: limits);
-    final rig = PagesRig._(tester, selection);
+    final picked =
+        selection ?? AttachSelection(policy: attachPolicy, limits: limits);
+    final rig = PagesRig._(tester, picked);
     await tester.pumpWidget(
       MaterialApp(
         builder: (context, child) => MediaQuery(
@@ -104,7 +107,8 @@ final class PagesRig {
                 rig.outcome = await AttachSheet.show(
                   context,
                   policy: policy,
-                  selection: selection,
+                  selection: picked,
+                  editor: editor,
                   pages: AttachPageRegistry(pages, initial: initial),
                   host: host,
                   initialCaption: initialCaption,

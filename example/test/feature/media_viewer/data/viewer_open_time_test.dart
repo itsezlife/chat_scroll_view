@@ -14,7 +14,7 @@ import 'dart:async';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_data_source.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/media_viewer/data/chat_media_entries.dart';
 import 'package:chat_ui/chat_ui.dart';
@@ -52,7 +52,7 @@ void main() {
   test('the whole chat indexed in the background, timed: what the open '
       'used to wait for; after it the counts are known', () async {
     final source = await CommentsDataSource.load(
-      tailMedia: DemoMediaMessages.all,
+      tailMedia: SeedMediaMessages.all,
       fetchDelay: Duration.zero,
     );
     addTearDown(source.dispose);
@@ -97,7 +97,7 @@ void main() {
     addTearDown(tester.view.reset);
     final source = (await tester.runAsync(
       () => CommentsDataSource.load(
-        tailMedia: DemoMediaMessages.all,
+        tailMedia: SeedMediaMessages.all,
         fetchDelay: Duration.zero,
       ),
     ))!;
@@ -121,7 +121,7 @@ void main() {
         (await tester.runAsync(
               () => source.messagesBetween(album, album),
             ))!.single
-            as UserChatMessage;
+            as ChatMessage$User;
     final items = message.media;
 
     late BuildContext context;

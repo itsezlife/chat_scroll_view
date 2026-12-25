@@ -152,8 +152,7 @@ abstract final class ChatSaveWiring {
   /// engine for the rest.
   ///
   /// The engine lends only what it cached. The user's own outgoing items
-  /// live in their local files, the sent documents where they were picked,
-  /// the bundled content inside the app's package: asked to save one, the
+  /// live in their local files, the bundled content inside the app's package: asked to save one, the
   /// saver found no file to lease, downloaded (the engine ends at once, with
   /// nothing), tried once more and failed `noLease`. A source's file is lent
   /// as it is (its release gives the source's own lease back, never deletes

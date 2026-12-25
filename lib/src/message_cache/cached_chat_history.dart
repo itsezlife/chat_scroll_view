@@ -185,6 +185,26 @@ mixin CachedChatHistory on ChatDataSource {
     return [for (final row in span.messages) ?_decode(cache, row)];
   }
 
+  /// The messages of `[fromId, toId]` when the cache holds the span whole
+  /// ([CachedSpan.complete]) and every row decodes, else null: for a read of
+  /// the chat beside the viewport's (a search, a media list), which asks the
+  /// server itself otherwise and hands the answer to [rememberSpan]. No
+  /// refresh follows. Null without a cache or when it cannot be read.
+  Future<List<IChatMessage>?> cachedSpan(int fromId, int toId) async =>
+      switch (_$cache) {
+        final cache? => (await _readComplete(cache, fromId, toId))?.messages,
+        null => null,
+      };
+
+  /// Writes [messages], the server's whole answer for `[fromId, toId]`, to
+  /// the cache as a fetch of the span would: the span becomes complete.
+  /// No-op without a cache.
+  void rememberSpan(int fromId, int toId, List<IChatMessage> messages) {
+    if (_$cache case final cache?) {
+      unawaited(_write(cache, fromId, toId, messages));
+    }
+  }
+
   /// Brings what the chat shows up to date with one catch-up of its chat
   /// ([MessageCatchUp]), whose changes are in the cache already. Called by
   /// [followCatchUp]; a host that runs catch-ups its own way calls it.

@@ -62,6 +62,8 @@ final class AttachOutcome$Send extends AttachOutcome {
   final SendRequest request;
 
   /// The prepared outputs by item; empty when the host prepares itself.
+  /// An edited video is never among them: the host prepares it in its publish
+  /// job (`AttachPreparation.inputOf`), where the message shows how far it is.
   final Map<AttachItemId, PreparedMedia> prepared;
 
   /// The **send origins**: the global rect of each item's thumbnail as the

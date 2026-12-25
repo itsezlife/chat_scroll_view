@@ -11,8 +11,8 @@ final class ChatSaveEntry {
   /// An entry saying [label] that saves to [destination].
   const ChatSaveEntry(this.label, this.destination);
 
-  /// The row's text.
-  final String label;
+  /// What the row says; worded where it shows ([ChatSaveLabel.text]).
+  final ChatSaveLabel label;
 
   /// Where the save goes.
   final SaveDestination destination;
@@ -27,7 +27,7 @@ final class ChatSaveEntry {
   int get hashCode => Object.hash(label, destination);
 
   @override
-  String toString() => 'ChatSaveEntry($label, ${destination.name})';
+  String toString() => 'ChatSaveEntry(${label.name}, ${destination.name})';
 }
 
 /// The platform family whose save entries a chat offers.
@@ -52,8 +52,8 @@ enum ChatSavePlatform {
 /// The defaults of the media-save spec's per-item table, held here because
 /// menus are the host's: the message media package says only which actions
 /// protection allows and cannot name a save destination. A host changes an
-/// entry by building its own value. The rows' texts are [ChatSaveStrings]'
-/// labels, so a menu speaks the language of the save's feedback.
+/// entry by building its own value. A row names its text by a
+/// [ChatSaveLabel]; the menu words it.
 ///
 /// | Kind | Android | iOS | Desktop, web |
 /// | --- | --- | --- | --- |
@@ -79,21 +79,16 @@ final class ChatSaveEntries {
     this.selection,
   });
 
-  /// The defaults of [platform], their rows in [strings].
-  factory ChatSaveEntries.of(
-    ChatSavePlatform platform, {
-    required ChatSaveStrings strings,
-  }) {
-    ChatSaveEntry entry(ChatSaveLabel label, SaveDestination destination) =>
-        ChatSaveEntry(strings.label(label), destination);
+  /// The defaults of [platform].
+  factory ChatSaveEntries.of(ChatSavePlatform platform) {
     switch (platform) {
       case ChatSavePlatform.android:
         // A selection of files saves to Downloads.
-        final gallery = entry(
+        const gallery = ChatSaveEntry(
           ChatSaveLabel.saveToGallery,
-          const SaveDestination.gallery(album: ChatSaveWiring.subfolder),
+          SaveDestination.gallery(album: ChatSaveWiring.subfolder),
         );
-        final downloads = entry(
+        const downloads = ChatSaveEntry(
           ChatSaveLabel.saveToDownloads,
           ChatSaveWiring.downloads,
         );
@@ -110,75 +105,62 @@ final class ChatSaveEntries {
         // entry.
         return ChatSaveEntries(
           platform: platform,
-          photo: entry(
+          photo: const ChatSaveEntry(
             ChatSaveLabel.saveImage,
-            const SaveDestination.gallery(),
+            SaveDestination.gallery(),
           ),
-          video: entry(
+          video: const ChatSaveEntry(
             ChatSaveLabel.saveVideo,
-            const SaveDestination.gallery(),
+            SaveDestination.gallery(),
           ),
-          animation: entry(
+          animation: const ChatSaveEntry(
             ChatSaveLabel.saveGif,
-            const SaveDestination.gallery(),
+            SaveDestination.gallery(),
           ),
-          file: entry(ChatSaveLabel.saveToFiles, ChatSaveWiring.downloads),
+          file: const ChatSaveEntry(
+            ChatSaveLabel.saveToFiles,
+            ChatSaveWiring.downloads,
+          ),
         );
       // Every save asks where; on the web the dialog is the browser's
       // picker or a download.
       case ChatSavePlatform.desktop || ChatSavePlatform.web:
         const ask = SaveDestination.ask();
-        final saveAs = entry(ChatSaveLabel.saveAs, ask);
+        const saveAs = ChatSaveEntry(ChatSaveLabel.saveAs, ask);
         return ChatSaveEntries(
           platform: platform,
-          photo: entry(ChatSaveLabel.saveImageAs, ask),
+          photo: const ChatSaveEntry(ChatSaveLabel.saveImageAs, ask),
           video: saveAs,
-          animation: entry(ChatSaveLabel.saveGif, ask),
+          animation: const ChatSaveEntry(ChatSaveLabel.saveGif, ask),
           file: saveAs,
         );
     }
   }
 
-  /// The entries of [policy]'s platform family, in [strings].
-  factory ChatSaveEntries.forPlatform(
-    AppPlatformPolicy policy, {
-    required ChatSaveStrings strings,
-  }) => ChatSaveEntries.of(switch (policy) {
-    AppPlatformPolicy$Mobile(android: true) => ChatSavePlatform.android,
-    AppPlatformPolicy$Mobile() => ChatSavePlatform.iOS,
-    AppPlatformPolicy$Desktop(web: false) => ChatSavePlatform.desktop,
-    AppPlatformPolicy$Desktop() => ChatSavePlatform.web,
-  }, strings: strings);
+  /// The entries of [policy]'s platform family.
+  factory ChatSaveEntries.forPlatform(AppPlatformPolicy policy) =>
+      switch (policy) {
+        AppPlatformPolicy$Mobile(android: true) => android,
+        AppPlatformPolicy$Mobile() => iOS,
+        AppPlatformPolicy$Desktop(web: false) => desktop,
+        AppPlatformPolicy$Desktop() => web,
+      };
 
-  /// The entries of the running app, in the demo's language.
-  factory ChatSaveEntries.current() => ChatSaveEntries.forPlatform(
-    AppPlatformPolicy.current(),
-    strings: ChatSaveStrings.demo,
-  );
+  /// The entries of the running app.
+  factory ChatSaveEntries.current() =>
+      ChatSaveEntries.forPlatform(AppPlatformPolicy.current());
 
-  /// An Android phone's, in English.
-  static final android = ChatSaveEntries.of(
-    ChatSavePlatform.android,
-    strings: ChatSaveStrings.english,
-  );
+  /// An Android phone's.
+  static final android = ChatSaveEntries.of(ChatSavePlatform.android);
 
-  /// An iPhone's, in English.
-  static final iOS = ChatSaveEntries.of(
-    ChatSavePlatform.iOS,
-    strings: ChatSaveStrings.english,
-  );
+  /// An iPhone's.
+  static final iOS = ChatSaveEntries.of(ChatSavePlatform.iOS);
 
-  /// A desktop app's, in English.
-  static final desktop = ChatSaveEntries.of(
-    ChatSavePlatform.desktop,
-    strings: ChatSaveStrings.english,
-  );
+  /// A desktop app's.
+  static final desktop = ChatSaveEntries.of(ChatSavePlatform.desktop);
 
-  /// A browser's, in English.
-  static final web = ChatSaveEntries.of(
-    ChatSavePlatform.web,
-    strings: ChatSaveStrings.english,
-  );
+  /// A browser's.
+  static final web = ChatSaveEntries.of(ChatSavePlatform.web);
 
   /// The platform family, by its name in diagnostics.
   final ChatSavePlatform platform;

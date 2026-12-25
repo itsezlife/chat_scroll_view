@@ -8,9 +8,9 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatSwipeAction;
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
-import 'package:chat_scroll_view_example/src/feature/chat_list/data/archive_hint_setting.dart';
-import 'package:chat_scroll_view_example/src/feature/chat_list/data/swipe_action_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page.dart';
@@ -19,63 +19,20 @@ import 'package:chat_ui/chat_ui.dart'
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
-import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/test_dependencies.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('SwipeActionSetting', () {
-    test('the default until picked; the choice is kept', () async {
-      final store = FakeKeyValueStore();
-      final setting = await SwipeActionSetting.load(store);
-      expect(setting.action.value, isNull);
-      await setting.set(ChatSwipeAction.mute);
-      setting.dispose();
-      final again = await SwipeActionSetting.load(store);
-      expect(again.action.value, ChatSwipeAction.mute);
-      again.dispose();
-    });
-
-    test('a record of another version or naming no action is the '
-        'default', () async {
-      for (final record in const [
-        StoredValue('mute', version: 99),
-        StoredValue('spin', version: SwipeActionSetting.version),
-      ]) {
-        final store = FakeKeyValueStore();
-        await store.write(
-          SwipeActionSetting.namespace,
-          SwipeActionSetting.key,
-          record,
-        );
-        final setting = await SwipeActionSetting.load(store);
-        expect(setting.action.value, isNull);
-        setting.dispose();
-      }
-    });
-  });
-
-  group('ArchiveHintSetting', () {
-    test('not shown until marked; kept', () async {
-      final store = FakeKeyValueStore();
-      final hint = await ArchiveHintSetting.load(store);
-      expect(hint.shown, isFalse);
-      await hint.markShown();
-      expect(hint.shown, isTrue);
-      expect((await ArchiveHintSetting.load(store)).shown, isTrue);
-    });
-  });
-
   group('the swipe', () {
     late Dependencies dependencies;
 
     Future<void> pumpList(WidgetTester tester) async {
-      final keyboard = FakeSoftKeyboard();
+      final keyboard = SoftKeyboardPort$Fake();
       addTearDown(keyboard.dispose);
       dependencies = (await tester.runAsync(
         () => createTestDependencies(accountSync: true),
@@ -83,7 +40,7 @@ void main() {
       addTearDown(dependencies.dispose);
       await tester.pumpWidget(
         dependencies.inject(
-          ChatDemoApp(start: DemoStart.chatList, softKeyboard: keyboard),
+          App(start: StartDestination.chatList, softKeyboard: keyboard),
         ),
       );
       await tester.runAsync(
@@ -123,24 +80,26 @@ void main() {
       }
     }
 
-    final first = ChatListScreen.demoEntries[0].id;
-    final second = ChatListScreen.demoEntries[1].id;
+    final first = BundledAccount.chats[0].id;
+    final second = BundledAccount.chats[1].id;
 
     testWidgets('the demo starts with its archived chats under the archive '
         'row, one unread', (tester) async {
       await pumpList(tester);
       expect(find.byType(ChatListArchiveCell), findsOneWidget);
-      for (final entry in ChatListScreen.archivedDemoEntries) {
+      for (final entry in BundledAccount.chats.where((chat) => chat.archived)) {
         expect(row(entry.id), findsNothing, reason: 'in the archive');
-        expect(dependencies.accountSync!.log!.isArchived(entry.id), isTrue);
+        expect(dependencies.serverLog.isArchived(entry.id), isTrue);
       }
-      final log = dependencies.accountSync!.log!;
+      final log = dependencies.serverLog;
       expect(
         [
-          for (final entry in ChatListScreen.archivedDemoEntries)
+          for (final entry in BundledAccount.chats.where(
+            (chat) => chat.archived,
+          ))
             if (log.isMarkedUnread(entry.id)) entry.id,
         ],
-        [ChatListScreen.archivedUnreadDemoEntry],
+        ['weekly-digest'],
       );
     });
 
@@ -148,14 +107,16 @@ void main() {
         'Undo; Undo brings the chat back', (tester) async {
       await pumpList(tester);
       // The demo has folders: the default pages them; archive is picked.
-      await dependencies.swipeAction.set(ChatSwipeAction.archive);
+      await dependencies.chatListStores.swipeAction.set(
+        ChatSwipeAction.archive,
+      );
       final strings = stringsOf(tester);
       await swipe(tester, first);
       expect(row(first), findsNothing);
       expect(find.text(strings.actions.archived(1)), findsOneWidget);
       expect(find.text(strings.archive.swipeToHide), findsOneWidget);
       expect(find.text(strings.actions.undo), findsNothing);
-      expect(dependencies.archiveHint.shown, isTrue);
+      expect(dependencies.chatListStores.archiveHintShown.value.value, isTrue);
 
       await letServerAnswer(tester);
       await swipe(tester, second);
@@ -168,7 +129,7 @@ void main() {
 
     testWidgets('mute: for good, noticed, the server mutes it', (tester) async {
       await pumpList(tester);
-      await dependencies.swipeAction.set(ChatSwipeAction.mute);
+      await dependencies.chatListStores.swipeAction.set(ChatSwipeAction.mute);
       await swipe(tester, second);
       expect(row(second), findsOneWidget, reason: 'springs back');
       expect(
@@ -176,20 +137,20 @@ void main() {
         findsOneWidget,
       );
       await letServerAnswer(tester);
-      expect(dependencies.accountSync!.log!.isMuted(second), isTrue);
+      expect(dependencies.serverLog.isMuted(second), isTrue);
       await _settle(tester);
     });
 
     testWidgets('pin: pinned without a notice', (tester) async {
       await pumpList(tester);
-      await dependencies.swipeAction.set(ChatSwipeAction.pin);
+      await dependencies.chatListStores.swipeAction.set(ChatSwipeAction.pin);
       await swipe(tester, second);
       expect(
         find.text(stringsOf(tester).actions.pinLimitReached),
         findsNothing,
       );
       await letServerAnswer(tester);
-      expect(dependencies.accountSync!.log!.isPinned(second), isTrue);
+      expect(dependencies.serverLog.isPinned(second), isTrue);
       await _settle(tester);
     });
 
@@ -197,7 +158,7 @@ void main() {
       tester,
     ) async {
       await pumpList(tester);
-      await dependencies.swipeAction.set(ChatSwipeAction.delete);
+      await dependencies.chatListStores.swipeAction.set(ChatSwipeAction.delete);
       await swipe(tester, second);
       expect(find.byType(ChromeAlert), findsOneWidget);
       expect(find.byType(AlertDialog), findsNothing);
@@ -205,7 +166,9 @@ void main() {
 
     testWidgets('the archive row\'s own swipe hides it', (tester) async {
       await pumpList(tester);
-      await dependencies.swipeAction.set(ChatSwipeAction.archive);
+      await dependencies.chatListStores.swipeAction.set(
+        ChatSwipeAction.archive,
+      );
       await _settle(tester);
       final width = tester.getSize(find.byType(ChatListArchiveCell)).width;
       final gesture = await tester.startGesture(
@@ -217,7 +180,7 @@ void main() {
       }
       await gesture.up();
       await _settle(tester);
-      expect(dependencies.archiveHidden.hidden.value, isTrue);
+      expect(dependencies.chatListStores.archiveHidden.value.value, isTrue);
       expect(find.text(stringsOf(tester).archive.hidden), findsOneWidget);
     });
 
@@ -229,6 +192,16 @@ void main() {
       final preview = find.descendant(
         of: find.byKey(SettingsPage.swipePreviewKey),
         matching: find.byType(ChatListSwipePreview),
+      );
+      await tester.scrollUntilVisible(
+        preview,
+        120,
+        scrollable: find
+            .descendant(
+              of: find.byType(SettingsPage),
+              matching: find.byType(Scrollable),
+            )
+            .first,
       );
       expect(preview, findsOneWidget);
       // Change folder, the default with the demo's folders: the rows
@@ -263,7 +236,10 @@ void main() {
       ).swipe;
       await tester.tap(find.text(strings.mute).last);
       await _settle(tester);
-      expect(dependencies.swipeAction.action.value, ChatSwipeAction.mute);
+      expect(
+        dependencies.chatListStores.swipeAction.value.value,
+        ChatSwipeAction.mute,
+      );
       expect(
         find.descendant(
           of: preview,

@@ -2,8 +2,7 @@ import 'dart:math' as math;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatCopyOrigin, ChatTextCopy;
-import 'package:content_model/content_model.dart' as model;
-import 'package:content_model/content_model.dart' hide RichText;
+import 'package:content_model/content_model.dart';
 import 'package:flutter/services.dart' show TextRange;
 import 'package:flutter_md/flutter_md.dart';
 
@@ -12,31 +11,31 @@ import 'package:flutter_md/flutter_md.dart';
 abstract final class ChatCopy {
   /// Inline content [key] over [alternativeText], the text other apps
   /// paste; a unicode emoji is its own text.
-  static model.RichText content(ContentKey key, String alternativeText) =>
+  static RichText content(ContentKey key, String alternativeText) =>
       switch (key) {
-        ContentKey$Unicode() => model.RichText.plain(alternativeText),
-        _ => model.RichText(alternativeText, [
+        ContentKey$Unicode() => RichText.plain(alternativeText),
+        _ => RichText(alternativeText, [
           Entity(0, alternativeText.length, EntityKind.inlineContent(key)),
         ]),
       };
 
   /// What the viewport copies, as rich text: a text selection with what its
   /// spans say ([selection]), a tapped code block as code ([code]).
-  static model.RichText of(ChatTextCopy copy) => switch (copy) {
+  static RichText of(ChatTextCopy copy) => switch (copy) {
     ChatTextCopy(:final content?) => selection(content),
     ChatTextCopy(origin: ChatCopyOrigin.codeTap) => code(
       copy.plainText,
       language: copy.codeLanguage,
     ),
-    _ => model.RichText.plain(copy.plainText),
+    _ => RichText.plain(copy.plainText),
   };
 
   /// Tapped [code]: a block of code (it names a [language] or spans lines)
   /// as a code block, a snippet as inline code.
-  static model.RichText code(String code, {String? language}) {
-    if (code.isEmpty) return model.RichText.empty;
+  static RichText code(String code, {String? language}) {
+    if (code.isEmpty) return RichText.empty;
     final block = language != null || code.contains('\n');
-    return model.RichText(code, [
+    return RichText(code, [
       Entity(
         0,
         code.length,
@@ -60,7 +59,7 @@ abstract final class ChatCopy {
   ///
   /// A custom emoji cut through by the selection keeps only the text it
   /// covers, and what entities cannot hold together falls back to the text.
-  static model.RichText selection(MarkdownSelectedContent content) {
+  static RichText selection(MarkdownSelectedContent content) {
     final out = _RichTextBuilder();
     for (final document in content.documents) {
       if (!out.isEmpty) out.text('\n\n');
@@ -215,7 +214,7 @@ final class _RichTextBuilder {
 
   // The text with its entities; entities that cannot coexist are dropped,
   // the styles first.
-  model.RichText build() {
+  RichText build() {
     final plain = _text.toString();
     for (final keep in <bool Function(Entity)>[
       (_) => true,
@@ -223,7 +222,7 @@ final class _RichTextBuilder {
           entity.kind is! EntityKind$Style || entity.kind == EntityKind.quote,
     ]) {
       try {
-        return model.RichText(plain, [
+        return RichText(plain, [
           for (final entity in _entities)
             if (keep(entity)) entity,
         ]);
@@ -234,6 +233,6 @@ final class _RichTextBuilder {
         continue;
       }
     }
-    return model.RichText.plain(plain);
+    return RichText.plain(plain);
   }
 }

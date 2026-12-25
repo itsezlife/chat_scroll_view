@@ -5,6 +5,9 @@ import 'package:attach_sheet/src/policy/attach_panel_style.dart';
 import 'package:attach_sheet/src/policy/attach_selection_header_style.dart';
 import 'package:attach_sheet/src/policy/attach_tab_bar_style.dart';
 import 'package:attach_sheet/src/policy/confirm_box_style.dart';
+import 'package:attach_sheet/src/policy/drop_targets_policy.dart';
+import 'package:attach_sheet/src/policy/drop_zone_policy.dart';
+import 'package:attach_sheet/src/policy/drop_zone_style.dart';
 import 'package:chat_composer/chat_composer.dart' show ComposerIslandStyle;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/animation.dart';
@@ -291,11 +294,14 @@ abstract base class AttachSheetPolicy {
   /// The desktop family; see [AttachSheetPolicy$Desktop].
   const factory AttachSheetPolicy.desktop() = AttachSheetPolicy$Desktop;
 
+  /// The desktop family on macOS; see [AttachSheetPolicy$MacOS].
+  const factory AttachSheetPolicy.macOS() = AttachSheetPolicy$MacOS;
+
   /// The web family; see [AttachSheetPolicy$Web].
   const factory AttachSheetPolicy.web() = AttachSheetPolicy$Web;
 
-  /// The family of [platform]: Android and iOS their own, every other system
-  /// the desktop family, and a browser ([isWeb] wins) the web family on
+  /// The family of [platform]: Android, iOS and macOS their own, every other
+  /// system the desktop family, and a browser ([isWeb] wins) the web family on
   /// every device.
   factory AttachSheetPolicy.forPlatform(
     TargetPlatform platform, {
@@ -305,7 +311,7 @@ abstract base class AttachSheetPolicy {
     return switch (platform) {
       TargetPlatform.android => const AttachSheetPolicy.android(),
       TargetPlatform.iOS => const AttachSheetPolicy.ios(),
-      TargetPlatform.macOS ||
+      TargetPlatform.macOS => const AttachSheetPolicy.macOS(),
       TargetPlatform.windows ||
       TargetPlatform.linux ||
       TargetPlatform.fuchsia => const AttachSheetPolicy.desktop(),
@@ -540,8 +546,23 @@ abstract base class AttachSheetPolicy {
   /// picks through the sheet.
   ConfirmBoxStyle? get confirmBox => null;
 
-  /// How a media group's thumbs reorder in the box; null for no reorder.
-  ConfirmBoxReorder? get boxReorder => null;
+  // --- Drop ---
+
+  /// The cards files dragged over the chat get; none on a family that is not
+  /// dragged to.
+  DropZonePolicy get dropZones => const DropZonePolicy.none();
+
+  /// The cards they get over an open confirm box, which sends photos and
+  /// videos as media or not ([sendsMedia]).
+  DropZonePolicy boxDropZones({required bool sendsMedia}) =>
+      const DropZonePolicy.none();
+
+  /// How the cards look, lie and move.
+  DropZoneStyle get dropZoneStyle => const DropZoneStyle.desktop();
+
+  /// Whether the rows of a chat list take files dragged over them, and when
+  /// one opens.
+  DropTargetsPolicy get dropTargets => DropTargetsPolicy.none;
 }
 
 // --- Stock families ---
@@ -1264,43 +1285,33 @@ base class AttachSheetPolicy$Desktop extends AttachSheetPolicy$Android {
     ),
   );
 
-  /// 364 wide, previews 308, blocks 10 apart, at most 1280 tall, a click
-  /// outside does nothing, 200 ms in and out; checkboxes; an edit / delete
-  /// pill and a right-click menu per thumb; single media at most
-  /// min(1.5 w, 245); file rows 64 with 44 thumbs.
+  /// [ConfirmBoxStyle.$Desktop].
   @override
-  ConfirmBoxStyle? get confirmBox => const ConfirmBoxStyle(
-    width: 364,
-    previewWidth: 308,
-    blockSpacing: 10,
-    maxHeight: 1280,
-    radius: 12,
-    dimOpacity: 0.4,
-    open: MotionSpec(Duration(milliseconds: 200), Curves.easeOut),
-    close: MotionSpec(Duration(milliseconds: 200), Curves.easeIn),
-    rise: 0,
-    dismissesOnOutsideTap: false,
-    options: ConfirmBoxOptions.checkboxes,
-    itemActions: ConfirmBoxItemActions.pillAndMenu,
-    titles: ConfirmBoxTitles.selected,
-    reorders: true,
-    singleMediaMaxHeight: (widthShare: 1.5, cap: 245),
-    fileRowHeight: 64,
-    fileThumb: 44,
-    dedupesByFacts: false,
-    printableKeyFocusesCaption: false,
-    analysedAtOnce: 10,
-  );
+  ConfirmBoxStyle? get confirmBox => ConfirmBoxStyle.$Desktop;
 
-  /// The dragged thumb shrinks 5 a side over 150 ms, neighbours slide over
-  /// 150 ms, the drop settles over 200 ms.
+  /// One or two cards, by what is dragged.
   @override
-  ConfirmBoxReorder? get boxReorder => const ConfirmBoxReorder(
-    shrink: 5,
-    lift: MotionSpec(Duration(milliseconds: 150), Curves.easeOut),
-    neighbours: MotionSpec(Duration(milliseconds: 150), Curves.easeOut),
-    settle: MotionSpec(Duration(milliseconds: 200), Curves.easeOut),
-  );
+  DropZonePolicy get dropZones => const DropZonePolicy.desktop();
+
+  /// One card, in the way the box sends.
+  @override
+  DropZonePolicy boxDropZones({required bool sendsMedia}) =>
+      DropZonePolicy.openBox(sendsMedia: sendsMedia);
+
+  /// Rows light up, open after a second and take drops.
+  @override
+  DropTargetsPolicy get dropTargets => DropTargetsPolicy.$Desktop;
+}
+
+/// The desktop family on macOS: [AttachSheetPolicy$Desktop] with the system's
+/// own cursor on a held picture.
+base class AttachSheetPolicy$MacOS extends AttachSheetPolicy$Desktop {
+  /// The desktop family on macOS.
+  const AttachSheetPolicy$MacOS();
+
+  /// [ConfirmBoxStyle.$MacOS].
+  @override
+  ConfirmBoxStyle? get confirmBox => ConfirmBoxStyle.$MacOS;
 }
 
 /// The web family: no sheet; the file input, a drop and a paste all lead to
@@ -1337,33 +1348,22 @@ base class AttachSheetPolicy$Web extends AttachSheetPolicy$Android {
     ),
   );
 
-  /// 420 wide, radius 40, previews 384, groups 8 apart, a 30 % overlay that
-  /// closes it, a 3rem rise over 0.15 s (0.4, 0, 0.2, 1); a More menu; a
-  /// hover pill per item; single media fitted into 384 x 320; document rows
-  /// 56 with 48 icons; an item already in the box is not added again.
+  /// [ConfirmBoxStyle.$Web].
   @override
-  ConfirmBoxStyle? get confirmBox => const ConfirmBoxStyle(
-    width: 420,
-    previewWidth: 384,
-    blockSpacing: 8,
-    maxHeight: null,
-    radius: 40,
-    dimOpacity: 0.3,
-    open: MotionSpec(Duration(milliseconds: 150), Cubic(0.4, 0, 0.2, 1)),
-    close: MotionSpec(Duration(milliseconds: 150), Cubic(0.4, 0, 0.2, 1)),
-    rise: 48,
-    dismissesOnOutsideTap: true,
-    options: ConfirmBoxOptions.moreMenu,
-    itemActions: ConfirmBoxItemActions.hoverPill,
-    titles: ConfirmBoxTitles.sendCount,
-    reorders: false,
-    singleMediaMaxHeight: (widthShare: 320 / 384, cap: 320),
-    fileRowHeight: 56,
-    fileThumb: 48,
-    dedupesByFacts: true,
-    printableKeyFocusesCaption: true,
-    analysedAtOnce: 10,
-  );
+  ConfirmBoxStyle? get confirmBox => ConfirmBoxStyle.$Web;
+
+  /// "Without compression" and, for a photo or a video, "in a quick way".
+  @override
+  DropZonePolicy get dropZones => const DropZonePolicy.web();
+
+  /// One "Add items" card.
+  @override
+  DropZonePolicy boxDropZones({required bool sendsMedia}) =>
+      const DropZonePolicy.openBoxWeb();
+
+  /// Cards inside a dashed line.
+  @override
+  DropZoneStyle get dropZoneStyle => const DropZoneStyle.web();
 }
 
 /// The iOS tabs: the shown one in the accent, the others muted; the lens

@@ -25,7 +25,8 @@ import 'package:flutter/widgets.dart';
 /// future (from `Navigator.push`, or [open]) completes when the layer goes,
 /// with the result its first box closed with.
 ///
-/// The layer centres the shown box over its barrier; a box sizes itself.
+/// The layer centres the shown box over its barrier, above a raised keyboard;
+/// a box sizes itself, and reads no keyboard in its `MediaQuery`.
 ///
 /// Why one route rather than a route per box: a route per box stacks a
 /// barrier per box (the dim darkens with each), animates every swap, and
@@ -35,17 +36,23 @@ import 'package:flutter/widgets.dart';
 /// `Navigator.maybePop` all close the shown box first.
 final class ChromeBoxLayer extends PopupRoute<Object?> {
   /// A layer whose first box [builder] builds, over [barrierColor], coming in
-  /// and going out over [transitionDuration].
+  /// over [transitionDuration] and going out over [reverseTransitionDuration],
+  /// the same when null.
   ChromeBoxLayer({
     required WidgetBuilder builder,
     required this.barrierColor,
     required this.transitionDuration,
     this.barrierLabel,
     this.barrierDismissible = true,
+    this.barrierCurve = Curves.linear,
+    this.transition,
     this.overlay,
+    Duration? reverseTransitionDuration,
     super.requestFocus,
     super.settings,
-  }) : _first = _LayerBox(builder) {
+  }) : reverseTransitionDuration =
+           reverseTransitionDuration ?? transitionDuration,
+       _first = _LayerBox(builder) {
     _boxes.value = [_first];
   }
 
@@ -124,7 +131,17 @@ final class ChromeBoxLayer extends PopupRoute<Object?> {
   final bool barrierDismissible;
 
   @override
+  final Curve barrierCurve;
+
+  @override
   final Duration transitionDuration;
+
+  @override
+  final Duration reverseTransitionDuration;
+
+  /// How the layer's boxes come in and go out, for a look that does more than
+  /// fade; null for a fade. The barrier has its own way ([barrierCurve]).
+  final RouteTransitionsBuilder? transition;
 
   /// What the host lays over the layer's whole area, above the barrier and
   /// the shown box: given the faded boxes as its child, it returns them
@@ -231,7 +248,10 @@ final class ChromeBoxLayer extends PopupRoute<Object?> {
   @override
   Widget buildModalBarrier() => AnimatedModalBarrier(
     color: animation!.drive(
-      ColorTween(begin: barrierColor.withValues(alpha: 0), end: barrierColor),
+      ColorTween(
+        begin: barrierColor.withValues(alpha: 0),
+        end: barrierColor,
+      ).chain(CurveTween(curve: barrierCurve)),
     ),
     dismissible: barrierDismissible,
     semanticsLabel: barrierLabel,
@@ -248,26 +268,35 @@ final class ChromeBoxLayer extends PopupRoute<Object?> {
     // it is up shows over it, not on the screen under its barrier.
     child: ValueListenableBuilder(
       valueListenable: _boxes,
-      // A box with a field stays above the keyboard.
+      // A box with a field stays above the keyboard. The layer has made the
+      // room, so the boxes are told of none: one that makes room itself (a
+      // `ChromeSheetRoot`) would be lifted twice.
       builder: (context, boxes, _) => AnimatedPadding(
         duration: transitionDuration,
         padding: MediaQuery.viewInsetsOf(context),
-        child: Center(
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              for (final (index, box) in boxes.indexed)
-                Visibility(
-                  key: ObjectKey(box),
-                  visible: index == boxes.length - 1,
-                  maintainState: true,
-                  child: _BoxScope(
-                    layer: this,
-                    box: box,
-                    child: Builder(builder: box.builder),
+        child: MediaQuery.removeViewInsets(
+          context: context,
+          removeLeft: true,
+          removeTop: true,
+          removeRight: true,
+          removeBottom: true,
+          child: Center(
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                for (final (index, box) in boxes.indexed)
+                  Visibility(
+                    key: ObjectKey(box),
+                    visible: index == boxes.length - 1,
+                    maintainState: true,
+                    child: _BoxScope(
+                      layer: this,
+                      box: box,
+                      child: Builder(builder: box.builder),
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -280,13 +309,18 @@ final class ChromeBoxLayer extends PopupRoute<Object?> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
-  ) => switch (overlay) {
-    final overlay? => overlay(
-      context,
-      FadeTransition(opacity: animation, child: child),
-    ),
-    null => FadeTransition(opacity: animation, child: child),
-  };
+  ) {
+    final boxes = switch (transition) {
+      final transition? => transition(
+        context,
+        animation,
+        secondaryAnimation,
+        child,
+      ),
+      null => FadeTransition(opacity: animation, child: child),
+    };
+    return overlay?.call(context, boxes) ?? boxes;
+  }
 }
 
 final class _LayerBox {

@@ -3,10 +3,12 @@ import 'dart:io';
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
 import 'package:attach_sheet/attach_sheet.dart';
-import 'package:chat_outbox/chat_outbox.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
+import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/upload_transport.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
 import 'package:content_model/content_model.dart';
@@ -18,17 +20,19 @@ import 'package:mpx_core/testing.dart';
 import 'package:mpx_library/testing.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
+import '../../../support/test_outbox.dart';
+
 /// A send of media picked from the device library, as the app composes it:
 /// the attach preparation over the library's leased originals, the demo
 /// outbox, and the real transfer engine uploading to the in-process
 /// transport.
 void main() {
-  const chat = 'c1';
+  const chat = ChatId('c1');
 
   late Directory directory;
   late FakeMediaLibrary library;
   late Transfers transfers;
-  late DemoOutbox demo;
+  late AppOutbox demo;
 
   setUp(() async {
     directory = Directory.systemTemp.createTempSync('media_send_');
@@ -39,12 +43,13 @@ void main() {
       lifecycle: ManualPlaybackLifecycleSource(
         initial: AppLifecycleState.resumed,
       ),
-      transports: [DemoUploadTransport(latency: Duration.zero, partBytes: 4)],
+      transports: [UploadTransport$Fake(latency: Duration.zero, partBytes: 4)],
       online: true,
     );
-    demo = DemoOutbox(
-      transfers: OutboxTransfers.of(transfers),
-      server: DemoChatServer(peerDelay: Duration.zero),
+    demo = TestOutbox.over(
+      OutboxTransfers.of(transfers),
+      server: ChatServer$Fake(peerDelay: Duration.zero),
+      latency: AccountMessages$Fake.defaultLatency,
     );
   });
 
@@ -82,9 +87,7 @@ void main() {
 
   Future<OutgoingStatus> settled(ClientMessageId id) async {
     for (var i = 0; i < 200; i++) {
-      final status = demo.outbox
-          .byClientMessageId(const ChatId(chat), id)!
-          .status;
+      final status = demo.outbox.byClientMessageId(chat, id)!.status;
       if (status case OutgoingStatus$Sent() || OutgoingStatus$Failed()) {
         return status;
       }
@@ -96,7 +99,7 @@ void main() {
   test('a picked photo and video, prepared and sent, upload from files that '
       'outlive the library leases', () async {
     final bound = demo.chat(chat);
-    await bound.attach(GeneratedChatDataSource(messageCount: 5));
+    await bound.bind(GeneratedChatDataSource(messageCount: 5)).restore();
     final request = SendRequest(
       items: [
         AttachItems.photo(FakeMediaLibrary.assetAt(0).id.value),
@@ -130,7 +133,7 @@ void main() {
   test("an item's upload reads as sending with the bytes sent so far, then "
       'sent, under the key its cell watches', () async {
     final bound = demo.chat(chat);
-    await bound.attach(GeneratedChatDataSource(messageCount: 5));
+    await bound.bind(GeneratedChatDataSource(messageCount: 5)).restore();
     final file = File('${directory.path}/clip.mp4')
       ..writeAsStringSync('0123456789ab');
 
