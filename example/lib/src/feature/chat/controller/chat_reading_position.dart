@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:developer' as dev;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_center_band_store.dart';
 import 'package:flutter/foundation.dart';
 
@@ -135,7 +136,7 @@ final class ChatReadingPositionKeeper {
   /// Keeps the position of [chatId] in [store], which holds [saved] now.
   ChatReadingPositionKeeper({
     required ChatCenterBandStore store,
-    required String chatId,
+    required ChatId chatId,
     required ChatCenterBand? saved,
     required ValueListenable<ChatCenterBand?> centerBand,
     required ValueListenable<bool> isAtTail,
@@ -155,7 +156,7 @@ final class ChatReadingPositionKeeper {
   static const Duration idle = Duration(milliseconds: 300);
 
   final ChatCenterBandStore _store;
-  final String _chatId;
+  final ChatId _chatId;
   final ValueListenable<ChatCenterBand?> _centerBand;
   final ValueListenable<bool> _isAtTail;
   final ValueListenable<int?> _readMark;

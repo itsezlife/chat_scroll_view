@@ -14,9 +14,12 @@ import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
@@ -41,7 +44,7 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 import '../../../support/test_l10n.dart';
 
 void main() {
-  const chat = 'c1';
+  const chat = ChatId('c1');
   const history = 3;
 
   late ContentAssetScope scope;
@@ -67,7 +70,11 @@ void main() {
     state = MessageMediaState();
     transfers = FakeOutboxTransfers();
     server = DemoChatServer(peerDelay: Duration.zero);
-    demo = DemoOutbox(transfers: transfers, server: server);
+    demo = DemoOutbox(
+      transfers: transfers,
+      server: server,
+      session: const AccountSession$Fake(),
+    );
     source = GeneratedChatDataSource(messageCount: history);
     addTearDown(scope.dispose);
     addTearDown(emoji.dispose);
@@ -125,6 +132,7 @@ void main() {
                 messageBuilder: (context, id, message, status, runLayout) =>
                     switch (message) {
                       final message? => DemoMessageBubble(
+                        isOutgoing: message.isFrom(AccountSession$Fake.me.id),
                         message: message,
                         selection: selection,
                         host: host,

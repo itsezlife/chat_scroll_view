@@ -11,6 +11,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
@@ -69,7 +70,7 @@ void main() {
     required double width,
   }) async {
     final media = ChatMediaHost(
-      chatId: 'chat-1',
+      chatId: const ChatId('chat-1'),
       resolver: FakeLinkPreviewResolver(),
       policy: policy,
     );
@@ -107,6 +108,7 @@ void main() {
                 messageBuilder: (context, id, message, status, runLayout) =>
                     switch (message) {
                       final message? => DemoMessageBubble(
+                        isOutgoing: message.sender == 'Hixie',
                         message: message,
                         selection: selection,
                         host: host,

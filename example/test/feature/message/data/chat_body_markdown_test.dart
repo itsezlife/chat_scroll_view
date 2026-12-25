@@ -10,13 +10,12 @@
 library;
 
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
-import 'package:content_model/content_model.dart' hide RichText;
-import 'package:content_model/content_model.dart' as model show RichText;
+import 'package:content_model/content_model.dart';
 import 'package:content_model/markdown.dart';
 import 'package:flutter_md/flutter_md.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-typedef _Rich = model.RichText;
+typedef _Rich = RichText;
 
 const _thumbsUp = '\u{1F44D}';
 

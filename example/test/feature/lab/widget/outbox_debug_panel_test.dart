@@ -1,8 +1,10 @@
 import 'package:chat_outbox/testing.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_view.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/widget/diagnostics_page.dart';
@@ -18,7 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
 void main() {
-  const chat = 'c1';
+  const chat = ChatId('c1');
   const secret = 'meet me at the usual place';
   const url = 'https://example.com/private/path';
 
@@ -35,7 +37,11 @@ void main() {
   setUp(() {
     diagnostics = RecordingDiagnostics.install();
     server = DemoChatServer(peerDelay: Duration.zero);
-    demo = DemoOutbox(transfers: FakeOutboxTransfers(), server: server);
+    demo = DemoOutbox(
+      transfers: FakeOutboxTransfers(),
+      server: server,
+      session: const AccountSession$Fake(),
+    );
     engine = _FakeEngine();
     exits = 0;
     actions = OutboxDebugActions(engine: engine, exit: () => exits++);

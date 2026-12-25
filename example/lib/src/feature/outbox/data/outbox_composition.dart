@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:attach_sheet/attach_sheet.dart' show AttachMediaPreparation;
 import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
@@ -43,6 +44,8 @@ abstract final class OutboxComposition {
   /// does) and the outbox over it, and registers both on [teardowns]: the
   /// outbox closes first, the engine once it has, its jobs journaled.
   ///
+  /// Every message goes out as [session]'s user.
+  ///
   /// The engine journals in [directory] whatever the disk switch says: the
   /// journal is the outbox's only store, not a cache. [network] is the
   /// device's connectivity, fed to the engine as it changes; the debug
@@ -52,6 +55,7 @@ abstract final class OutboxComposition {
   static Future<OutboxParts> open({
     required TeardownStack teardowns,
     required KeyValueStore storage,
+    required AccountSession session,
     required DemoChatServer server,
     required UploadTransport uploads,
     required DemoNetworkCut networkCut,
@@ -134,6 +138,7 @@ abstract final class OutboxComposition {
     teardowns.addAsync('the sent files', following.cancel);
     final outbox = DemoOutbox(
       transfers: outboxTransfers,
+      session: session,
       server: server,
       media: outgoingMedia,
       positions: OutgoingPositionStore(storage),

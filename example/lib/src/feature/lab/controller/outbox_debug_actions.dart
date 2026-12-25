@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/platform/process_kill.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_transfers.dart';
 import 'package:content_model/content_model.dart';
@@ -115,7 +116,7 @@ final class OutboxDebugActions {
   bool _$disposed = false;
 
   /// Ends the process [killDelay] from now, as the system would kill it.
-  void killIn(String chatId) {
+  void killIn(ChatId chatId) {
     if (_$kill != null || !_admit(_Guarded.kill)) return;
     _report(chatId, 'killIn3s');
     _$kill = Timer(killDelay, _exit);
@@ -131,12 +132,12 @@ final class OutboxDebugActions {
   }
 
   /// Cuts the engine's network: its requests fail and it reads offline.
-  void cutNetwork(String chatId) => _setCut(chatId, cut: true);
+  void cutNetwork(ChatId chatId) => _setCut(chatId, cut: true);
 
   /// Gives the engine its network back.
-  void restoreNetwork(String chatId) => _setCut(chatId, cut: false);
+  void restoreNetwork(ChatId chatId) => _setCut(chatId, cut: false);
 
-  void _setCut(String chatId, {required bool cut}) {
+  void _setCut(ChatId chatId, {required bool cut}) {
     final engine = _engine;
     if (engine == null || _$networkCut.value == cut) return;
     if (!_admit(_Guarded.network)) return;
@@ -152,7 +153,7 @@ final class OutboxDebugActions {
   /// Silences the demo server ([silent] true): the device keeps its
   /// network, and the status reads connecting until a probe after
   /// [silent] false finds it again.
-  void silenceServer(String chatId, {required bool silent}) {
+  void silenceServer(ChatId chatId, {required bool silent}) {
     final switch_ = _serverSilent;
     if (switch_ == null || switch_.value == silent) return;
     if (!_admit(_Guarded.server)) return;
@@ -162,7 +163,7 @@ final class OutboxDebugActions {
 
   /// Acts as if the system ended the OS envelope now; answers how many
   /// jobs paused (0 when the tap was dropped or there is no engine).
-  int simulateSystemInterruption(String chatId) {
+  int simulateSystemInterruption(ChatId chatId) {
     final engine = _engine;
     if (engine == null || !_admit(_Guarded.interruption)) return 0;
     _report(chatId, 'systemInterruption');
@@ -177,7 +178,7 @@ final class OutboxDebugActions {
     return true;
   }
 
-  static void _report(String chatId, String action) =>
+  static void _report(ChatId chatId, String action) =>
       ChatDiagnostics.current.emit(
         ChatEventLevel.warning,
         ChatEventCategory.outbox,

@@ -13,6 +13,7 @@ import 'package:chat_composer/chat_composer.dart'
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatScrollView;
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/widget/glass_header.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/demo_chat_theme.dart';
@@ -60,6 +61,7 @@ void main() {
             controller: preview,
             child: WidgetChatScreen(
               dependencies: dependencies,
+              chatId: const ChatId('chat'),
               dataSourceLoader: () async => source,
               softKeyboard: keyboard,
               title: 'Ada',

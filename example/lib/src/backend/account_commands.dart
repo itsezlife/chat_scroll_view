@@ -1,5 +1,6 @@
 import 'package:chat_outbox/chat_outbox.dart' show ChatAction;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatFilterWrite;
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart' show ChatSummary, RichText;
 import 'package:meta/meta.dart';
 
@@ -15,7 +16,7 @@ abstract interface class AccountCommands {
   /// id); null when it is not the account's to take: a message's action, a
   /// chat of another source, or a read mark of a server that takes it with
   /// the chat's messages.
-  Future<AccountCommandOutcome>? chatState(String chatId, ChatAction action);
+  Future<AccountCommandOutcome>? chatState(ChatId chatId, ChatAction action);
 
   /// Applies [write] to the user's chat filters.
   ///
@@ -32,7 +33,7 @@ abstract interface class AccountCommands {
 
   /// Keeps [text] as the user's draft of the chat [chatId]; null or blank
   /// text clears it.
-  Future<AccountCommandOutcome> draft(String chatId, RichText? text);
+  Future<AccountCommandOutcome> draft(ChatId chatId, RichText? text);
 }
 
 /// How a command ended.

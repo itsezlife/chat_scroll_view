@@ -42,6 +42,7 @@ void main() {
             child: SizedBox(
               width: 400,
               child: DemoMessageBubble(
+                isOutgoing: false,
                 message: message,
                 selection: ChatSelectionController(),
                 host: ChatBodyHost(assets: scope, policy: policy),

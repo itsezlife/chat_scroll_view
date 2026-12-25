@@ -11,6 +11,7 @@ import 'dart:typed_data';
 
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_save_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_strings.dart';
@@ -58,7 +59,7 @@ void main() {
     ChatSaveProgressPresenter? present,
   }) {
     final feedback = ChatSaveFeedback(
-      chatId: 'chat-1',
+      chatId: const ChatId('chat-1'),
       bulletins: BulletinSurfaces()..register(bulletins),
       strings: () => strings,
       present:

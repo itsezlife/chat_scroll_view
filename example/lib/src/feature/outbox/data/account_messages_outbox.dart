@@ -1,5 +1,7 @@
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' as outbox show ChatId;
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/local_id_store.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_edit.dart';
@@ -42,9 +44,10 @@ final class OutboxIdStore$Stored implements OutboxIdStore {
   final DemoLocalIdStore _store;
 
   @override
-  Future<Map<int, int>> read(ChatId chatId) => _store.read('$chatId');
+  Future<Map<int, int>> read(outbox.ChatId chatId) =>
+      _store.read(ChatId.ofOutbox(chatId));
 
   @override
-  Future<void> write(ChatId chatId, Map<int, int> localIds) =>
-      _store.write('$chatId', localIds);
+  Future<void> write(outbox.ChatId chatId, Map<int, int> localIds) =>
+      _store.write(ChatId.ofOutbox(chatId), localIds);
 }

@@ -2,13 +2,14 @@ import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  const chat = 'c1';
+  const chat = ChatId('c1');
 
   DemoServerSend sendOf(
     String clientMessageId, {

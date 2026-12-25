@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
+import 'package:chat_scroll_view_example/src/backend/supabase/account_session_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_sync_dto.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
@@ -217,7 +218,7 @@ final class BackendSyncAdapter {
   /// A chat's top message.
   ChatTopMessage topOf(BackendTopMessageDto dto) => ChatTopMessage(
     id: dto.id,
-    sender: _senderOf(dto.senderId),
+    sender: AccountSession$Supabase.nameOf(dto.senderId),
     date: _seconds(dto.createdAt),
     preview: MessagePreview.text(dto.contentPreview),
     outgoing: dto.senderId == userId,
@@ -234,7 +235,13 @@ final class BackendSyncAdapter {
     return codec.encode(
       UserChatMessage(
         id: dto.id,
-        sender: dto.extra?.legacySender ?? _senderOf(dto.senderId),
+        sender:
+            dto.extra?.legacySender ??
+            AccountSession$Supabase.nameOf(dto.senderId),
+        senderId: BackendChatDataSource.senderIdOf(
+          dto.senderId,
+          legacySender: dto.extra?.legacySender,
+        ),
         createdAt: createdAt,
         updatedAt: _seconds(dto.updatedAt),
         // Receive fallback, as the chat's own fetch does.
@@ -248,9 +255,6 @@ final class BackendSyncAdapter {
   /// lone sticker named by its emoji).
   static MessagePreview previewOf(String content) =>
       ChatMessagePreview.ofBody(content);
-
-  // The sender's name as the backend chat shows it.
-  static String _senderOf(int senderId) => 'user$senderId';
 
   static DateTime _seconds(int seconds) =>
       DateTime.fromMillisecondsSinceEpoch(seconds * 1000, isUtc: true);

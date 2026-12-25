@@ -9,10 +9,12 @@
 /// `DemoChatServer`; `networkCut` is the debug panel's switch.
 library;
 
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier;
@@ -20,7 +22,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
 void main() {
-  const chat = 'c1';
+  const chat = ChatId('c1');
   const history = 20;
 
   late FakeOutboxTransfers transfers;
@@ -33,6 +35,7 @@ void main() {
     server: server,
     networkCut: cut,
     editLatency: Duration.zero,
+    session: const AccountSession$Fake(),
   );
 
   Future<DemoOutboxChat> open(DemoOutbox demo, GeneratedChatDataSource on) {
@@ -137,7 +140,7 @@ void main() {
     await pumpEventQueue();
     expect(source.getMessage(history), isNull);
     expect(stored(serverId), isTrue);
-    expect(demo.actions.pendingIn(const ChatId(chat)), isEmpty);
+    expect(demo.actions.pendingIn(chat), isEmpty);
   });
 
   test('a message of the shipped history deleted offline is kept deleted by '
@@ -170,7 +173,7 @@ void main() {
     await pumpEventQueue();
     expect(source.getMessage(history), isNull);
     expect(actionJobs(), isEmpty);
-    expect(demo.actions.pendingIn(const ChatId(chat)), isEmpty);
+    expect(demo.actions.pendingIn(chat), isEmpty);
   });
 
   test('a message under a pending edit deleted: the edit never goes, the '
@@ -186,7 +189,7 @@ void main() {
 
     bound.deleteMessages([history]);
     expect(
-      demo.edits.pendingIn(const ChatId(chat)),
+      demo.edits.pendingIn(chat),
       isEmpty,
       reason: 'the edit is cancelled',
     );

@@ -27,6 +27,7 @@ class BodyPrefill extends StatefulWidget {
     required this.controller,
     required this.dataSource,
     required this.selection,
+    required this.isOutgoing,
     required this.child,
     this.embedResolver,
     super.key,
@@ -43,6 +44,10 @@ class BodyPrefill extends StatefulWidget {
 
   /// The selection the bodies register with.
   final ChatSelectionController selection;
+
+  /// Whether a message is the user's own: its bubble has another theme and
+  /// width.
+  final bool Function(IChatMessage message) isOutgoing;
 
   /// The bodies' inline embed resolver.
   final InlineEmbedResolver? embedResolver;
@@ -127,7 +132,7 @@ class _BodyPrefillState extends State<BodyPrefill> {
         :final markdownBody?,
         emojiOnly: null,
       ) when !widget.cache.holds(markdownBody)) {
-        final outgoing = isDemoOutgoing(message.sender);
+        final outgoing = widget.isOutgoing(message);
         final done = widget.cache.prepare(
           markdownBody,
           theme: ChatMarkdownBody.resolvedTheme(

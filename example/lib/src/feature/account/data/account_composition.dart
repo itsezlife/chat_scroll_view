@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:account_cache_drift/account_cache_drift.dart'
     show DriftSyncStore;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/storage/database.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_presence.dart';
@@ -12,8 +13,7 @@ import 'package:chat_scroll_view_example/src/feature/account/data/account_cache_
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/chat_draft_store.dart'
-    as composer
-    show ChatDraft, ChatDraftStore;
+    show ChatDraftStore, ComposerDraft;
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_transfers.dart';
@@ -69,8 +69,8 @@ abstract final class AccountComposition {
   /// The account's draft of a chat whose composer holds [draft]: its text,
   /// or null for none, and for one that edits a message, which is not a
   /// draft of the list.
-  static RichText? draftOf(composer.ChatDraft? draft) => switch (draft) {
-    composer.ChatDraft(:final markdown, editing: null) =>
+  static RichText? draftOf(ComposerDraft? draft) => switch (draft) {
+    ComposerDraft(:final markdown, editing: null) =>
       ChatBodyMarkdown.decodeDraft(markdown),
     _ => null,
   };
@@ -92,7 +92,7 @@ abstract final class AccountComposition {
     required Database database,
     required MessageCache messageCache,
     required KeyValueStore storage,
-    required composer.ChatDraftStore drafts,
+    required ChatDraftStore drafts,
     required foundation.ValueListenable<LastSeenPrivacy> lastSeen,
     required DemoConnection connection,
     required DemoOutbox outbox,
@@ -104,9 +104,11 @@ abstract final class AccountComposition {
     await AccountCacheOwner.claim(
       storage,
       store,
-      AccountCacheOwner(backend.session.account, user: storedUser?.value),
+      AccountCacheOwner(backend.session.account, user: storedUser?.id.value),
     );
-    final bundled = {for (final chat in backend.chats.bundled) chat.chat.value};
+    final bundled = {
+      for (final chat in backend.chats.bundled) ChatId.ofAccount(chat.chat),
+    };
     // The user's own media in the chats' newest messages comes from where it
     // was picked: told again now, the chat list's thumbs of it draw and warm
     // before any chat is opened.
@@ -117,7 +119,7 @@ abstract final class AccountComposition {
       ..commands = backend.commands;
     // The composer's draft of a bundled chat is the account's draft of it:
     // the row shows it, dates the chat by it, and a send clears it.
-    void onDraft(String chatId, composer.ChatDraft? draft) {
+    void onDraft(ChatId chatId, ComposerDraft? draft) {
       if (!bundled.contains(chatId)) return;
       unawaited(backend.commands.draft(chatId, draftOf(draft)));
     }
@@ -157,7 +159,7 @@ abstract final class AccountComposition {
             outbox: outbox,
             // The user's own actions never come back to them; before the
             // first join the id is unknown and nothing is the user's.
-            self: backend.session.user ?? storedUser ?? const UserId(-1),
+            self: (backend.session.user ?? storedUser)?.id ?? const UserId(-1),
           )
         : null;
     if (withPresence) {

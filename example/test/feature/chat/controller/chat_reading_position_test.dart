@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_reading_position.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_center_band_store.dart';
 import 'package:content_model/testing.dart';
@@ -94,7 +95,7 @@ void main() {
   });
 
   group('keeper', () {
-    const chatId = 'backend.1';
+    const chatId = ChatId('backend.1');
     const other = ChatCenterBand(messageId: 120, offsetFromMessageTop: 4);
 
     late FakeKeyValueStore storage;
