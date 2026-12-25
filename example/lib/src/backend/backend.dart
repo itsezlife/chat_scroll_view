@@ -146,6 +146,10 @@ abstract interface class AccountChats {
   /// The chat the app opens where none is named.
   String get start;
 
+  /// Whether a chat's id names the same conversation at the next launch, so
+  /// that its reading position and unsent text are worth keeping.
+  bool get outliveLaunch;
+
   /// Makes the source of [chatId]; null where the chat screen's own is the
   /// chat's. [sync] keeps it current and [catchUp] brings it up to date
   /// after the log could not.

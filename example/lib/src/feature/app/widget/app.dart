@@ -4,16 +4,16 @@ import 'package:chat_composer/chat_composer.dart' show ComposerView;
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_kind.dart';
-import 'package:chat_scroll_view_example/src/common/router/chat_page_route.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_surface_keyboard.dart';
+import 'package:chat_scroll_view_example/src/common/theme/app_theme.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
-import 'package:chat_scroll_view_example/src/feature/app/controller/app_surface_keyboard.dart';
 import 'package:chat_scroll_view_example/src/feature/app/controller/overlay_pause_observer.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/demo_chat_theme.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/glyph_warmup.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/mouse_back_button.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/unread_separator.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_action_log.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart'
@@ -43,6 +43,7 @@ class ChatDemoApp extends StatefulWidget {
   /// {@macro chat_demo_app}
   const ChatDemoApp({
     this.chatDataSourceLoader,
+    this.chatsOutliveLaunch,
     this.softKeyboard = const PlatformSoftKeyboard(),
     this.presentationPolicy,
     this.start = StartDestination.chat,
@@ -65,6 +66,11 @@ class ChatDemoApp extends StatefulWidget {
   /// [WidgetChatScreen.dataSourceLoader]. The app leaves this null.
   final ChatDataSourceLoader? chatDataSourceLoader;
 
+  /// Whether the chats of the replaced source are the same conversations at
+  /// the next launch (see [WidgetChatScreen.outlivesLaunch]); null for what
+  /// the backend says of its chats.
+  final bool? chatsOutliveLaunch;
+
   /// The soft keyboard's readings and commands; a test passes a fake.
   final SoftKeyboardPort softKeyboard;
 
@@ -85,9 +91,9 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
   late final PlaybackOverlayPauseObserver _overlays =
       PlaybackOverlayPauseObserver(
         _dependencies.activity,
-        // The chat list pushes the chat as a ChatPageRoute: that page is the
-        // chat, not an overlay laid over it.
-        isChat: (route) => route is ChatPageRoute<dynamic>,
+        // The chat list pushes the chat as an AppPageRoute: that page is the
+        // chat, not an overlay laid over it, unless it says it is one.
+        isChat: (route) => route is AppPageRoute<dynamic> && !route.overChat,
       );
 
   // Closes the keyboard for every surface opened on the navigator; one per
@@ -113,13 +119,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'Chat Scroll View',
-    theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: Colors.blue,
-        brightness: Brightness.dark,
-      ),
-      extensions: const <ThemeExtension<dynamic>>[UnreadSeparatorColors.dark],
-    ),
+    theme: AppTheme.material(AppTheme.palette),
     // Above the navigator, as a product mounts them: every chat shares the
     // wallpaper's motion, rasters and last composite.
     builder: (context, child) {
@@ -169,7 +169,8 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
           localChanges: _dependencies.accountSync?.localChanges,
           presence: _dependencies.presence?.chatList,
           archiveHidden: _dependencies.archiveHidden,
-          archiveHint: _dependencies.archiveHint,
+          archiveHintShown: _dependencies.archiveHintShown,
+          archiveHelpShown: _dependencies.archiveHelpShown,
           swipeAction: _dependencies.swipeAction,
           unsentStatusOf: _dependencies.outbox.unsentStatusOf,
           unsentTops: () => _dependencies.outbox.unsentTops,
@@ -200,6 +201,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
           settings: (links) => SettingsPage.route(
             lastSeen: _dependencies.lastSeen,
             largeEmoji: _dependencies.largeEmoji,
+            largeEmojiDesktopLimit: _dependencies.largeEmojiDesktopLimit,
             messageCorners: _dependencies.messageCorners,
             swipeAction: _dependencies.swipeAction,
             clipboard: _dependencies.clipboard,
@@ -263,6 +265,9 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
       kind: kind,
       title: title,
       chatId: chatId ?? _dependencies.backend.chats.start,
+      outlivesLaunch:
+          widget.chatsOutliveLaunch ??
+          _dependencies.backend.chats.outliveLaunch,
       rights: rights,
       attachPicker: widget.attachPicker,
     ),

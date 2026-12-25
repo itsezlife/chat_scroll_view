@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/cached_label.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -277,7 +278,6 @@ class MessageAvatar extends LeafRenderObjectWidget {
   final VoidCallback? onTap;
 
   static const TextStyle _initialStyle = TextStyle(
-    color: Color(0xFFFFFFFF),
     fontWeight: FontWeight.w700,
     fontSize: 14,
     height: 1,
@@ -285,7 +285,9 @@ class MessageAvatar extends LeafRenderObjectWidget {
 
   TextPainter _initial(BuildContext context) => CachedLabel.painterFor(
     sender.isEmpty ? '?' : sender.characters.first.toUpperCase(),
-    DefaultTextStyle.of(context).style.merge(_initialStyle),
+    DefaultTextStyle.of(context).style
+        .merge(_initialStyle)
+        .copyWith(color: MessageTokensScope.of(context).onAvatar),
     scaler: MediaQuery.textScalerOf(context),
     direction: Directionality.of(context),
   );

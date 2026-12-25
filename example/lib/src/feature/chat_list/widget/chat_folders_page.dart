@@ -10,9 +10,9 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatListCommandResult$PinLimit,
         ChatListCommands,
         ChatListDataSource;
-import 'package:chat_scroll_view_example/src/common/router/chat_page_route.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
-import 'package:chat_scroll_view_example/src/common/widget/glass_header.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page_frame.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_rows.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -128,7 +128,7 @@ class ChatFoldersPage extends StatefulWidget {
     required ChatListDataSource data,
     required ChatListCommands commands,
     Route<void> Function()? contactsPage,
-  }) => ChatPageRoute<void>(
+  }) => AppPageRoute<void>(
     settings: const RouteSettings(name: 'folders'),
     builder: (context) => ChatFoldersPage(
       data: data,
@@ -142,9 +142,6 @@ class ChatFoldersPage extends StatefulWidget {
 }
 
 class _ChatFoldersPageState extends State<ChatFoldersPage> {
-  final HeaderTapGuard _guard = HeaderTapGuard();
-  bool _asking = false;
-
   @override
   void initState() {
     super.initState();
@@ -184,27 +181,24 @@ class _ChatFoldersPageState extends State<ChatFoldersPage> {
   }
 
   Future<void> _delete(BuildContext context, ChatFilter filter) async {
-    if (_asking) return;
     final strings = ChromeStringsScope.chatListOf(context);
-    _asking = true;
-    final confirmed = await ChromeAlert.show(
+    final confirmed = await AppNavigator.open(
       context,
-      title: strings.folders.deleteTitle,
-      message: strings.folders.deleteQuestion,
-      confirm: strings.folders.delete,
-      cancel: strings.actions.cancel,
+      () => ChromeAlert.show(
+        context,
+        title: strings.folders.deleteTitle,
+        message: strings.folders.deleteQuestion,
+        confirm: strings.folders.delete,
+        cancel: strings.actions.cancel,
+      ),
     );
-    _asking = false;
     if (confirmed ?? false) widget.commands.deleteFilter(filter.id);
   }
 
-  void _rename(ChatFilter filter) => _guard.run(
-    () => Navigator.of(context).push(
-      ChatPageRoute<void>(
-        settings: const RouteSettings(name: 'folder-name'),
-        builder: (context) =>
-            ChatFolderNamePage(filter: filter, commands: widget.commands),
-      ),
+  void _rename(ChatFilter filter) => unawaited(
+    AppNavigator.push(
+      context,
+      ChatFolderNamePage.route(filter: filter, commands: widget.commands),
     ),
   );
 
@@ -367,9 +361,8 @@ class _ChatFoldersPageState extends State<ChatFoldersPage> {
               SettingsRow(
                 key: ChatFoldersPage.contactsKey,
                 title: 'Contacts',
-                onTap: () => _guard.run(
-                  () => Navigator.of(context).push(contactsPage()),
-                ),
+                onTap: () =>
+                    unawaited(AppNavigator.push(context, contactsPage())),
               ),
             ],
           ),
@@ -400,6 +393,16 @@ class ChatFolderNamePage extends StatefulWidget {
 
   /// Where the rename goes.
   final ChatListCommands commands;
+
+  /// The page as a route that slides in.
+  static Route<void> route({
+    required ChatFilter filter,
+    required ChatListCommands commands,
+  }) => AppPageRoute<void>(
+    settings: const RouteSettings(name: 'folder-name'),
+    builder: (context) =>
+        ChatFolderNamePage(filter: filter, commands: commands),
+  );
 
   @override
   State<ChatFolderNamePage> createState() => _ChatFolderNamePageState();

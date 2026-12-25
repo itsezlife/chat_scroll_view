@@ -9,8 +9,6 @@ library;
 
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
-import 'package:chat_scroll_view_example/src/feature/chat_list/data/archive_hidden_setting.dart';
-import 'package:chat_scroll_view_example/src/feature/chat_list/data/archive_hint_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_ui/chat_ui.dart'
@@ -18,7 +16,6 @@ import 'package:chat_ui/chat_ui.dart'
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
-import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -27,41 +24,6 @@ import '../../../support/test_dependencies.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-
-  group('ArchiveHiddenSetting', () {
-    test('pinned until hidden; the choice is kept', () async {
-      final store = FakeKeyValueStore();
-      final setting = await ArchiveHiddenSetting.load(store);
-      expect(setting.hidden.value, isFalse);
-      await setting.set(hidden: true);
-      setting.dispose();
-      final again = await ArchiveHiddenSetting.load(store);
-      expect(again.hidden.value, isTrue);
-      again.dispose();
-    });
-
-    test('a record of another version leaves it pinned', () async {
-      final store = FakeKeyValueStore();
-      await store.write(
-        ArchiveHiddenSetting.namespace,
-        ArchiveHiddenSetting.key,
-        const StoredValue('hidden', version: 99),
-      );
-      final setting = await ArchiveHiddenSetting.load(store);
-      expect(setting.hidden.value, isFalse);
-      setting.dispose();
-    });
-  });
-
-  test("ArchiveHintSetting: the help sheet's flag is kept apart", () async {
-    final store = FakeKeyValueStore();
-    final setting = await ArchiveHintSetting.load(store);
-    expect(setting.helpShown, isFalse);
-    await setting.markHelpShown();
-    final again = await ArchiveHintSetting.load(store);
-    expect(again.helpShown, isTrue);
-    expect(again.shown, isFalse);
-  });
 
   group('the archive', () {
     late Dependencies dependencies;
@@ -143,7 +105,7 @@ void main() {
       // The first time on the device, the help sheet says what it is.
       expect(find.byType(ChatListArchiveHelp), findsOneWidget);
       expectChromeText(tester, within: find.byType(ChatListArchiveHelp));
-      expect(dependencies.archiveHint.helpShown, isTrue);
+      expect(dependencies.archiveHelpShown.value.value, isTrue);
       await tester.tap(find.byKey(ChatListArchiveHelp.doneKey));
       await _settle(tester);
       expect(find.byType(ChatListArchiveHelp), findsNothing);
@@ -185,7 +147,7 @@ void main() {
       expect(find.text(strings.hide), findsOneWidget);
       await tester.tap(find.text(strings.hide));
       await _settle(tester);
-      expect(dependencies.archiveHidden.hidden.value, isTrue);
+      expect(dependencies.archiveHidden.value.value, isTrue);
       expect(find.text(strings.hidden), findsOneWidget);
       expect(find.text(strings.hiddenHint), findsOneWidget);
     });

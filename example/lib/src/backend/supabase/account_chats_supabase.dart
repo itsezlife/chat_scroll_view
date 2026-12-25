@@ -34,6 +34,9 @@ final class AccountChats$Supabase implements AccountChats {
   String get start => BackendChatDataSource.cacheIdOf(startChatId).value;
 
   @override
+  bool get outliveLaunch => true;
+
+  @override
   Future<ChatDataSource> Function() loaderOf(
     String chatId, {
     SyncEngine? sync,

@@ -1,4 +1,6 @@
 import 'package:chat_scroll_view_example/src/feature/chat/widget/unread_separator.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_tokens.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -6,19 +8,23 @@ const _label = 'Непрочитанные сообщения';
 const _width = 400.0;
 
 Widget _harness({
-  UnreadSeparatorColors? colors,
-  Brightness brightness = Brightness.light,
+  MessageTokens tokens = MessageTokens.light,
   double width = _width,
   TextScaler textScaler = TextScaler.noScaling,
 }) => MaterialApp(
-  theme: ThemeData(brightness: brightness, extensions: [?colors]),
   home: Builder(
     builder: (context) => MediaQuery(
       data: MediaQuery.of(context).copyWith(textScaler: textScaler),
       child: Scaffold(
         body: Align(
           alignment: Alignment.topLeft,
-          child: SizedBox(width: width, child: const UnreadSeparator()),
+          child: SizedBox(
+            width: width,
+            child: MessageTokensScope(
+              tokens: tokens,
+              child: const UnreadSeparator(),
+            ),
+          ),
         ),
       ),
     ),
@@ -120,7 +126,7 @@ void main() {
   });
 
   group('UnreadSeparator colors', () {
-    testWidgets('light theme, no extension: light palette', (tester) async {
+    testWidgets('light tokens', (tester) async {
       await tester.pumpWidget(_harness());
 
       final text = tester.widget<Text>(find.text(_label));
@@ -131,16 +137,8 @@ void main() {
       expect(_coloredBox(const Color(0x140C202C)), findsOneWidget);
     });
 
-    testWidgets('dark theme, no extension: dark palette', (tester) async {
-      await tester.pumpWidget(_harness(brightness: Brightness.dark));
-
-      final text = tester.widget<Text>(find.text(_label));
-      expect(text.style!.color, UnreadSeparatorColors.dark.text);
-      expect(_coloredBox(const Color(0xF5212122)), findsOneWidget);
-    });
-
-    testWidgets('registered extension wins over brightness', (tester) async {
-      await tester.pumpWidget(_harness(colors: UnreadSeparatorColors.dark));
+    testWidgets('dark tokens', (tester) async {
+      await tester.pumpWidget(_harness(tokens: MessageTokens.dark));
 
       final text = tester.widget<Text>(find.text(_label));
       final arrow = tester.widget<Icon>(_arrow);
@@ -165,10 +163,10 @@ void main() {
     });
 
     test('lerp blends every role', () {
-      const light = UnreadSeparatorColors.light;
-      const dark = UnreadSeparatorColors.dark;
-      final mid = light.lerp(dark, 0.5);
-      expect(mid.background, Color.lerp(light.background, dark.background, .5));
+      const light = UnreadSeparatorTokens.light;
+      const dark = UnreadSeparatorTokens.dark;
+      final mid = UnreadSeparatorTokens.lerp(light, dark, 0.5);
+      expect(mid.tint, Color.lerp(light.tint, dark.tint, .5));
       expect(mid.text, Color.lerp(light.text, dark.text, .5));
       expect(mid.arrow, Color.lerp(light.arrow, dark.arrow, .5));
     });

@@ -27,6 +27,13 @@ final class AccountChats$Fake implements AccountChats {
   @override
   String get start => 'chat';
 
+  // The generated messages are made anew at each open.
+  @override
+  bool get outliveLaunch => switch (messages) {
+    BundledMessages.showcase || BundledMessages.sizes => false,
+    BundledMessages.comments || BundledMessages.commentsWithShowcase => true,
+  };
+
   @override
   Future<ChatDataSource> Function()? loaderOf(
     String chatId, {

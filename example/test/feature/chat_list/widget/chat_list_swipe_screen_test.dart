@@ -10,8 +10,6 @@ library;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatSwipeAction;
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
-import 'package:chat_scroll_view_example/src/feature/chat_list/data/archive_hint_setting.dart';
-import 'package:chat_scroll_view_example/src/feature/chat_list/data/swipe_action_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page.dart';
@@ -20,7 +18,6 @@ import 'package:chat_ui/chat_ui.dart'
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
-import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -29,48 +26,6 @@ import '../../../support/test_dependencies.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-
-  group('SwipeActionSetting', () {
-    test('the default until picked; the choice is kept', () async {
-      final store = FakeKeyValueStore();
-      final setting = await SwipeActionSetting.load(store);
-      expect(setting.action.value, isNull);
-      await setting.set(ChatSwipeAction.mute);
-      setting.dispose();
-      final again = await SwipeActionSetting.load(store);
-      expect(again.action.value, ChatSwipeAction.mute);
-      again.dispose();
-    });
-
-    test('a record of another version or naming no action is the '
-        'default', () async {
-      for (final record in const [
-        StoredValue('mute', version: 99),
-        StoredValue('spin', version: SwipeActionSetting.version),
-      ]) {
-        final store = FakeKeyValueStore();
-        await store.write(
-          SwipeActionSetting.namespace,
-          SwipeActionSetting.key,
-          record,
-        );
-        final setting = await SwipeActionSetting.load(store);
-        expect(setting.action.value, isNull);
-        setting.dispose();
-      }
-    });
-  });
-
-  group('ArchiveHintSetting', () {
-    test('not shown until marked; kept', () async {
-      final store = FakeKeyValueStore();
-      final hint = await ArchiveHintSetting.load(store);
-      expect(hint.shown, isFalse);
-      await hint.markShown();
-      expect(hint.shown, isTrue);
-      expect((await ArchiveHintSetting.load(store)).shown, isTrue);
-    });
-  });
 
   group('the swipe', () {
     late Dependencies dependencies;
@@ -156,7 +111,7 @@ void main() {
       expect(find.text(strings.actions.archived(1)), findsOneWidget);
       expect(find.text(strings.archive.swipeToHide), findsOneWidget);
       expect(find.text(strings.actions.undo), findsNothing);
-      expect(dependencies.archiveHint.shown, isTrue);
+      expect(dependencies.archiveHintShown.value.value, isTrue);
 
       await letServerAnswer(tester);
       await swipe(tester, second);
@@ -218,7 +173,7 @@ void main() {
       }
       await gesture.up();
       await _settle(tester);
-      expect(dependencies.archiveHidden.hidden.value, isTrue);
+      expect(dependencies.archiveHidden.value.value, isTrue);
       expect(find.text(stringsOf(tester).archive.hidden), findsOneWidget);
     });
 
@@ -264,7 +219,7 @@ void main() {
       ).swipe;
       await tester.tap(find.text(strings.mute).last);
       await _settle(tester);
-      expect(dependencies.swipeAction.action.value, ChatSwipeAction.mute);
+      expect(dependencies.swipeAction.value.value, ChatSwipeAction.mute);
       expect(
         find.descendant(
           of: preview,

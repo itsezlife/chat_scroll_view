@@ -1,3 +1,4 @@
+import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_export.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_record.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/widget/journal_record_row.dart';
@@ -16,10 +17,13 @@ class JournalRecordDetailsDialog extends StatelessWidget {
 
   /// Opens the dialog of [record] as a chrome alert on a box layer.
   static Future<void> show(BuildContext context, JournalRecord record) =>
-      ChromeAlert.open<void>(
+      AppNavigator.open(
         context,
-        barrierLabel: 'Close',
-        builder: (_) => JournalRecordDetailsDialog(record: record),
+        () => ChromeAlert.open<void>(
+          context,
+          barrierLabel: 'Close',
+          builder: (_) => JournalRecordDetailsDialog(record: record),
+        ),
       );
 
   @override

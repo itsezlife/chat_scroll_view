@@ -53,14 +53,14 @@ class NotificationsDebugSheet extends StatelessWidget {
   static ValueKey<String> driveKey(String id) =>
       ValueKey('notifications-drive-$id');
 
-  /// Shows the sheet over [context]'s navigator ([ExampleSheet]).
+  /// Shows the sheet over [context]'s navigator ([AppSheet]).
   static Future<void> show(
     BuildContext context, {
     required AccountNotifications notifications,
     required DemoUpdateLog log,
     required DemoChatServer server,
     required String chatId,
-  }) => ExampleSheet.show<void>(
+  }) => AppSheet.show<void>(
     context,
     builder: (_) => NotificationsDebugSheet(
       notifications: notifications,

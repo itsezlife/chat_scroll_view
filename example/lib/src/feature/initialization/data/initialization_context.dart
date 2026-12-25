@@ -152,11 +152,11 @@ final class InitializationContext {
   /// the engine's network feed and the dev server's client read it.
   late final DemoNetworkCut networkCut;
 
-  /// The chats the in-process server's account lists, by the key the
-  /// composer keeps each one's draft under; empty over another backend.
+  /// The chats the in-process server's account lists; empty over another
+  /// backend.
   ///
   /// Ticket 09 moves them into that server's own fixtures.
-  Map<String, String> bundledChats = const {};
+  Set<String> bundledChats = const {};
 
   /// The file each of the user's own items went out as, made with the
   /// outbox: the saver reads it before the item's source.

@@ -220,6 +220,14 @@ void main() {
           reason: '$messages',
         );
         expect(loaderOf(backend, 'ada'), isNotNull, reason: '$messages');
+        // Messages generated at each open are no conversation to come back
+        // to.
+        expect(
+          backend.chats.outliveLaunch,
+          messages != BundledMessages.showcase &&
+              messages != BundledMessages.sizes,
+          reason: '$messages',
+        );
       }
     });
 

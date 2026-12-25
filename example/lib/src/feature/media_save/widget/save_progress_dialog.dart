@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_save_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_strings.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -29,7 +30,7 @@ abstract final class SaveProgressDialog {
       builder: (context) =>
           ChromeTextRoot(child: _SaveProgressBody(progress, strings)),
     );
-    unawaited(navigator.push(route));
+    unawaited(AppNavigator.raise(navigator, route));
     return () {
       if (!route.isActive) return;
       if (route.isCurrent) {

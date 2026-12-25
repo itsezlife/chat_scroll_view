@@ -55,8 +55,8 @@ final class EmojiHeaderMeasure {
     required double maxLine,
     required TextDirection direction,
   }) {
-    final name = _nameStyle(chrome, const Color(0xFFFFFFFF));
-    final plain = _textStyle(chrome, const Color(0xFFFFFFFF));
+    final name = _nameStyle(chrome);
+    final plain = _textStyle(chrome);
     double line(String? text, TextStyle style) => text == null
         ? 0
         : measureEmojiLine(text, style, direction).width.clamp(0, maxLine);
@@ -93,7 +93,7 @@ final class EmojiHeaderMeasure {
   final Size size;
 }
 
-TextStyle _nameStyle(EmojiChrome chrome, Color color) => TextStyle(
+TextStyle _nameStyle(EmojiChrome chrome, [Color? color]) => TextStyle(
   color: color,
   fontSize: chrome.headerFontSize,
   height: 1.2,
@@ -101,7 +101,7 @@ TextStyle _nameStyle(EmojiChrome chrome, Color color) => TextStyle(
   decoration: TextDecoration.none,
 );
 
-TextStyle _textStyle(EmojiChrome chrome, Color color) => TextStyle(
+TextStyle _textStyle(EmojiChrome chrome, [Color? color]) => TextStyle(
   color: color,
   fontSize: chrome.headerFontSize,
   height: 1.2,

@@ -17,7 +17,6 @@ import 'package:flutter_test/flutter_test.dart';
 /// import is gone.
 const Map<(String file, String import), String> _owed = {
   ('account/controller/account_sync.dart', 'fake/sync_source_fake.dart'): '03',
-  ('app/data/app_stores.dart', 'fake/chat_server_fake.dart'): '12',
   ('app/widget/app.dart', 'fake/fixtures/demo_chat_rights.dart'): '17',
   (
     'capabilities/controller/chat_capabilities_binding.dart',

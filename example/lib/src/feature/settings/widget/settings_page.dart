@@ -13,19 +13,20 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatSwipeOffer,
         MessageRunLayout;
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/common/router/chat_page_route.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
+import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
+import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
 import 'package:chat_scroll_view_example/src/common/widget/glass_header.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
-import 'package:chat_scroll_view_example/src/feature/chat_list/data/swipe_action_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/widget/diagnostics_page.dart';
-import 'package:chat_scroll_view_example/src/feature/message/data/large_emoji_setting.dart';
-import 'package:chat_scroll_view_example/src/feature/message/data/message_corner_setting.dart';
+import 'package:chat_scroll_view_example/src/feature/message/data/message_settings.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notification_settings_store.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/widget/notification_settings_section.dart';
+import 'package:chat_scroll_view_example/src/feature/settings/model/settings_tokens.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/notes_dialog.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_rows.dart';
 import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/demo_wallpaper.dart';
@@ -40,8 +41,7 @@ import 'package:flutter/widgets.dart';
 /// The demo's settings: how messages look, the demos that have no place in
 /// a chat, and the app's data and diagnostics.
 ///
-/// Every value is the app's store's ([LargeEmojiSetting],
-/// [MessageCornerSetting], [SwipeActionSetting]): a change shows at once,
+/// Every value is one of the app's [StoredSetting]s: a change shows at once,
 /// here and in every chat, and is kept across launches.
 ///
 /// The chat list's swipe action is picked from a menu under a row held
@@ -53,6 +53,7 @@ class SettingsPage extends StatefulWidget {
   /// The settings over the stores.
   const SettingsPage({
     required this.largeEmoji,
+    required this.largeEmojiDesktopLimit,
     required this.messageCorners,
     required this.clipboard,
     this.journal,
@@ -94,7 +95,7 @@ class SettingsPage extends StatefulWidget {
   );
 
   /// The chat list's swipe action; no section when null.
-  final SwipeActionSetting? swipeAction;
+  final StoredSetting<ChatSwipeAction?>? swipeAction;
 
   /// Whether the account has folders: "Change folder" is offered, and is
   /// the default.
@@ -121,7 +122,7 @@ class SettingsPage extends StatefulWidget {
 
   /// Who sees the user's last seen time and online status; no row when
   /// null.
-  final LastSeenPrivacySetting? lastSeen;
+  final StoredSetting<LastSeenPrivacy>? lastSeen;
 
   /// The page's title, in its header.
   static const String title = 'Settings';
@@ -156,10 +157,14 @@ class SettingsPage extends StatefulWidget {
   );
 
   /// Whether an emoji-only message is enlarged.
-  final LargeEmojiSetting largeEmoji;
+  final StoredSetting<bool> largeEmoji;
+
+  /// How many regular emoji a message may hold and still be enlarged on
+  /// desktop.
+  final StoredSetting<int> largeEmojiDesktopLimit;
 
   /// How round the bubbles' corners are.
-  final MessageCornerSetting messageCorners;
+  final StoredSetting<int> messageCorners;
 
   /// The clipboard of the notes field.
   final RichClipboard clipboard;
@@ -172,22 +177,24 @@ class SettingsPage extends StatefulWidget {
 
   /// The page as a route that slides in, as a chat does.
   static Route<void> route({
-    required LargeEmojiSetting largeEmoji,
-    required MessageCornerSetting messageCorners,
+    required StoredSetting<bool> largeEmoji,
+    required StoredSetting<int> largeEmojiDesktopLimit,
+    required StoredSetting<int> messageCorners,
     required RichClipboard clipboard,
     DiagnosticsJournal? journal,
     Future<void> Function()? clearMessageCache,
-    LastSeenPrivacySetting? lastSeen,
-    SwipeActionSetting? swipeAction,
+    StoredSetting<LastSeenPrivacy>? lastSeen,
+    StoredSetting<ChatSwipeAction?>? swipeAction,
     bool folders = false,
     Route<void> Function()? foldersPage,
     Route<void> Function()? contactsPage,
     NotificationSettingsStore? notificationSettings,
     NotificationAccessPort? notificationAccess,
-  }) => ChatPageRoute<void>(
+  }) => AppPageRoute<void>(
     settings: const RouteSettings(name: 'settings'),
     builder: (context) => SettingsPage(
       largeEmoji: largeEmoji,
+      largeEmojiDesktopLimit: largeEmojiDesktopLimit,
       messageCorners: messageCorners,
       clipboard: clipboard,
       journal: journal,
@@ -210,13 +217,11 @@ class SettingsPage extends StatefulWidget {
 enum _CacheClear { idle, clearing, cleared }
 
 class _SettingsPageState extends State<SettingsPage> {
-  final HeaderTapGuard _guard = HeaderTapGuard();
   _CacheClear _cacheClear = _CacheClear.idle;
 
-  // One open or clear at a time: a burst of taps opens one page.
-  void _open<T>(Future<T> Function() action) => _guard.run(action);
-
+  // One clear at a time.
   Future<void> _clearCache(Future<void> Function() clear) async {
+    if (_cacheClear == _CacheClear.clearing) return;
     setState(() => _cacheClear = _CacheClear.clearing);
     try {
       await clear();
@@ -274,20 +279,13 @@ class _SettingsPageState extends State<SettingsPage> {
                 child: GlassHeaderBar(
                   leading: GlassHeaderButton.back(
                     key: SettingsPage.backKey,
-                    onPressed: () => _guard.run(
-                      () => Navigator.of(context).maybePop(),
-                      leaves: true,
-                    ),
+                    onPressed: () => unawaited(AppNavigator.back(context)),
                   ),
                   title: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Text(
                       SettingsPage.title,
-                      style: ChromeTypography.of(context).copyWith(
-                        fontSize: 17.5,
-                        fontWeight: FontWeight.w600,
-                        color: palette.onSurface,
-                      ),
+                      style: SettingsTokens.titleOf(context),
                     ),
                   ),
                 ),
@@ -305,39 +303,42 @@ class _SettingsPageState extends State<SettingsPage> {
         'A message of only emoji shows large and without a bubble while '
         'large emoji is on.',
     rows: [
-      ValueListenableBuilder<double>(
-        valueListenable: widget.messageCorners.radius,
-        builder: (context, radius, _) => Column(
+      ValueListenableBuilder<int>(
+        valueListenable: widget.messageCorners.value,
+        builder: (context, corners, _) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _CornersPreview(key: SettingsPage.previewKey, radius: radius),
+            _CornersPreview(
+              key: SettingsPage.previewKey,
+              radius: corners.toDouble(),
+            ),
             const SettingsRow(title: 'Message corners'),
             SettingsSliderRow(
               key: SettingsPage.cornersKey,
-              value: radius,
-              min: MessageCornerSetting.min,
-              max: MessageCornerSetting.max,
+              value: corners.toDouble(),
+              min: MessageSettings.minCorners.toDouble(),
+              max: MessageSettings.maxCorners.toDouble(),
               semanticLabel: 'Message corners',
-              onChanged: (value) => unawaited(widget.messageCorners.set(value)),
+              onChanged: (value) =>
+                  unawaited(widget.messageCorners.set(value.round())),
             ),
           ],
         ),
       ),
       ValueListenableBuilder<bool>(
-        valueListenable: widget.largeEmoji.enabled,
+        valueListenable: widget.largeEmoji.value,
         builder: (context, enabled, _) => SettingsSwitchRow(
           key: SettingsPage.largeEmojiKey,
           title: 'Large emoji',
           value: enabled,
-          onChanged: (value) =>
-              unawaited(widget.largeEmoji.set(enabled: value)),
+          onChanged: (value) => unawaited(widget.largeEmoji.set(value)),
         ),
       ),
       // Only the desktop family (and the web) caps how many regular emoji
       // are enlarged; elsewhere a cap would be a control that does nothing.
       if (ChatEmojiPolicy.forPlatform() case ChatEmojiPolicy$Desktop())
         ValueListenableBuilder<int>(
-          valueListenable: widget.largeEmoji.desktopLimit,
+          valueListenable: widget.largeEmojiDesktopLimit.value,
           builder: (context, limit, _) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -346,11 +347,11 @@ class _SettingsPageState extends State<SettingsPage> {
                 detail: 'Regular emoji in a message that still shows large',
               ),
               SettingsChoiceRow<int>(
-                choices: LargeEmojiSetting.desktopLimitChoices,
+                choices: MessageSettings.largeEmojiDesktopLimitChoices,
                 selected: limit,
                 labelOf: (choice) => '$choice',
                 onSelected: (choice) =>
-                    unawaited(widget.largeEmoji.setDesktopLimit(choice)),
+                    unawaited(widget.largeEmojiDesktopLimit.set(choice)),
               ),
             ],
           ),
@@ -360,7 +361,10 @@ class _SettingsPageState extends State<SettingsPage> {
 
   // The chat list's one swipe action, with a preview; none where rows do
   // not swipe.
-  Widget? _chatListSection(BuildContext context, SwipeActionSetting setting) {
+  Widget? _chatListSection(
+    BuildContext context,
+    StoredSetting<ChatSwipeAction?> setting,
+  ) {
     final policy = ChatListSwipePolicy.forPlatform(
       defaultTargetPlatform,
       web: kIsWeb,
@@ -369,7 +373,7 @@ class _SettingsPageState extends State<SettingsPage> {
     );
     if (!policy.swipes) return null;
     return ValueListenableBuilder<ChatSwipeAction?>(
-      valueListenable: setting.action,
+      valueListenable: setting.value,
       builder: (context, chosen, _) {
         final action = chosen ?? policy.defaultAction(filters: widget.folders);
         final on = action != ChatSwipeAction.none;
@@ -416,7 +420,7 @@ class _SettingsPageState extends State<SettingsPage> {
   // The row naming the action, opening the menu of the actions to choose.
   Widget _swipeActionRow(
     BuildContext context,
-    SwipeActionSetting setting,
+    StoredSetting<ChatSwipeAction?> setting,
     ChatSwipeAction action,
     ChatListSwipePolicy policy,
   ) {
@@ -527,48 +531,49 @@ class _SettingsPageState extends State<SettingsPage> {
           SettingsRow(
             key: SettingsPage.foldersKey,
             title: 'Chat folders',
-            onTap: () => _open(() => Navigator.of(context).push(folders())),
+            onTap: () => unawaited(AppNavigator.push(context, folders())),
           ),
         if (contacts != null)
           SettingsRow(
             key: SettingsPage.contactsKey,
             title: 'Contacts',
-            onTap: () => _open(() => Navigator.of(context).push(contacts())),
+            onTap: () => unawaited(AppNavigator.push(context, contacts())),
           ),
       ],
     );
   }
 
-  Widget _privacySection(LastSeenPrivacySetting setting) => SettingsSection(
-    title: 'Privacy',
-    footer:
-        'Hidden, others see an approximate last seen (recently, within a '
-        'week, within a month) instead of the time and whether you are '
-        'online.',
-    rows: [
-      ValueListenableBuilder<LastSeenPrivacy>(
-        valueListenable: setting.value,
-        builder: (context, privacy, _) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SettingsRow(
-              title: 'Last seen & online',
-              detail: 'Who can see when you were last online',
+  Widget _privacySection(StoredSetting<LastSeenPrivacy> setting) =>
+      SettingsSection(
+        title: 'Privacy',
+        footer:
+            'Hidden, others see an approximate last seen (recently, within a '
+            'week, within a month) instead of the time and whether you are '
+            'online.',
+        rows: [
+          ValueListenableBuilder<LastSeenPrivacy>(
+            valueListenable: setting.value,
+            builder: (context, privacy, _) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SettingsRow(
+                  title: 'Last seen & online',
+                  detail: 'Who can see when you were last online',
+                ),
+                SettingsChoiceRow<LastSeenPrivacy>(
+                  choices: LastSeenPrivacy.values,
+                  selected: privacy,
+                  labelOf: (choice) => switch (choice) {
+                    LastSeenPrivacy.everybody => 'Everybody',
+                    LastSeenPrivacy.nobody => 'Nobody',
+                  },
+                  onSelected: (choice) => unawaited(setting.set(choice)),
+                ),
+              ],
             ),
-            SettingsChoiceRow<LastSeenPrivacy>(
-              choices: LastSeenPrivacy.values,
-              selected: privacy,
-              labelOf: (choice) => switch (choice) {
-                LastSeenPrivacy.everybody => 'Everybody',
-                LastSeenPrivacy.nobody => 'Nobody',
-              },
-              onSelected: (choice) => unawaited(setting.set(choice)),
-            ),
-          ],
-        ),
-      ),
-    ],
-  );
+          ),
+        ],
+      );
 
   Widget _demosSection() => SettingsSection(
     title: 'Demos',
@@ -578,8 +583,12 @@ class _SettingsPageState extends State<SettingsPage> {
         icon: Icons.checklist_rounded,
         title: 'Notes',
         detail: 'A field with bullet and numbered lists',
-        onTap: () =>
-            _open(() => showNotesDialog(context, clipboard: widget.clipboard)),
+        onTap: () => unawaited(
+          AppNavigator.open(
+            context,
+            () => showNotesDialog(context, clipboard: widget.clipboard),
+          ),
+        ),
       ),
     ],
   );
@@ -593,9 +602,8 @@ class _SettingsPageState extends State<SettingsPage> {
           icon: Icons.receipt_long_outlined,
           title: 'Logs',
           detail: "The app's diagnostics journal",
-          onTap: () => _open(
-            () =>
-                Navigator.of(context).push(JournalPage.route(journal: journal)),
+          onTap: () => unawaited(
+            AppNavigator.push(context, JournalPage.route(journal: journal)),
           ),
         ),
       if (widget.clearMessageCache case final clear?)
@@ -608,7 +616,7 @@ class _SettingsPageState extends State<SettingsPage> {
             _CacheClear.clearing => 'Clearing…',
             _CacheClear.cleared => 'Cleared',
           },
-          onTap: () => _open(() => _clearCache(clear)),
+          onTap: () => unawaited(_clearCache(clear)),
         ),
     ],
   );
