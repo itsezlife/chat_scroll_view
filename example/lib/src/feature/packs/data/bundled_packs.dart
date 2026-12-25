@@ -1,6 +1,5 @@
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_documents.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/data/frame_counter_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundle_fetcher.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_pack_source.dart';
@@ -27,20 +26,23 @@ abstract final class BundledPacks {
     ...LottieStickerPack.descriptors,
     ...StaticStickerPack.descriptors,
     ...VideoStickerPack.descriptors,
-    ...FrameCounterPack.descriptors,
     ...DemoDocuments.descriptors,
     ...DemoPhotos.descriptors,
   ];
 
-  /// The item of [key] in any pack, or null for content that is not bundled.
-  static BundledItem? of(ContentKey key) =>
+  /// The item of [key] in any pack or in [extra] (content of the app bundle
+  /// beside the packs), or null for content that is not bundled.
+  static BundledItem? of(
+    ContentKey key, {
+    List<BundledItem> extra = const [],
+  }) =>
       AnimatedEmojiPack.of(key) ??
       LottieStickerPack.of(key) ??
       StaticStickerPack.of(key) ??
       VideoStickerPack.of(key) ??
-      FrameCounterPack.of(key) ??
       DemoDocuments.of(key) ??
-      DemoPhotos.of(key);
+      DemoPhotos.of(key) ??
+      extra.where((item) => item.key == key).firstOrNull;
 
   /// The descriptor of the item of [key] in any pack, or null: a
   /// [DescribeContent] over the bundled packs alone.
@@ -60,9 +62,13 @@ abstract final class BundledPacks {
       pack.id: pack,
   };
 
-  /// A fetcher that reads every pack's files from [bundle].
-  static ContentFetcher fetcher(AssetBundle bundle) =>
-      BundleFetcher(bundle, pathOf: (key) => of(key)?.assetPath);
+  /// A fetcher that reads every pack's files, and those of [extra], from
+  /// [bundle].
+  static ContentFetcher fetcher(
+    AssetBundle bundle, {
+    List<BundledItem> extra = const [],
+  }) =>
+      BundleFetcher(bundle, pathOf: (key) => of(key, extra: extra)?.assetPath);
 
   /// A resolver that knows the keys of every pack and nothing else.
   static ContentResolver resolver() => const _PacksResolver();

@@ -1,5 +1,4 @@
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_documents.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/data/frame_counter_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_pack_source.dart';
@@ -20,7 +19,12 @@ import 'package:chat_scroll_view_example/src/feature/packs/data/video_sticker_pa
 /// which paints its alternative text.
 abstract final class ShowcaseBodies {
   /// The bodies, in the order a showcase conversation shows them.
-  static final List<String> all = List.unmodifiable(<String>[
+  static final List<String> all = withClips(const []);
+
+  /// [all] with the bodies [clips] after the video pack's.
+  static List<String> withClips(
+    List<String> clips,
+  ) => List.unmodifiable(<String>[
     // Custom emoji in the text: several to a line, at a line start and end,
     // adjacent.
     'Launch day ${_emoji('1f680')} went ${_emoji('1f389')} great '
@@ -54,10 +58,7 @@ abstract final class ShowcaseBodies {
     // A lone document of the video pack is played in a loop: a WebM sticker,
     // then an MP4 clip and a GIF, which are gifs to the user.
     for (final item in VideoStickerPack.items) _sticker(item),
-    // Clips whose frames carry their index, to read a recording of a GIF
-    // scrolled off and back by (`tool/frame_counter.dart`).
-    FrameCounterPack.title,
-    for (final item in FrameCounterPack.items) _sticker(item),
+    ...clips,
     '\u{1F389}\u{1F525}\u{1F680}',
     '\u{1F600}${_emoji('1f602')}\u{1F60D}${_emoji('1f929')}\u{1F970}',
     '\u{1F600}\u{1F602}\u{1F60D}\u{1F929}\u{1F970}\u{1F973}'

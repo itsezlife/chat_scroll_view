@@ -1,4 +1,4 @@
-import 'package:meta/meta.dart';
+import 'package:flutter/foundation.dart';
 
 /// What a build of the app is configured with: every `--dart-define` it
 /// understands, typed, read once at the start by [AppConfig.fromEnvironment]
@@ -68,12 +68,21 @@ final class AppConfig {
       emojiArtVersion: _Defines.emojiArtVersion,
       diskCache: _Defines.diskCache,
       lab: const LabConfig(
+        debugTools: _Defines.lab,
         scrollLab: _Defines.scrollLab,
         panelTrace: _Defines.panelTrace,
         frameCounterGifs: _Defines.frameCounterGifs,
       ),
     );
   }
+
+  /// Whether the lab is built into the app at all: a build where it is false
+  /// carries no lab code, whatever [lab] says.
+  ///
+  /// A constant, so that the compiler drops what only it reaches. One place
+  /// tests it, the initialization step that composes the lab; everything
+  /// else reads the seams that step fills.
+  static const bool labBuilt = _Defines.lab;
 
   /// The local Supabase stack's address, unless the build names another.
   static const String defaultSupabaseUrl = 'http://127.0.0.1:54321';
@@ -162,19 +171,26 @@ final class AppConfig {
   /// truth, not a cache, and stays on disk.
   final bool diskCache;
 
-  /// The lab's switches.
+  /// The lab's switches; they matter in a build that carries the lab
+  /// ([labBuilt]).
   final LabConfig lab;
 }
 
 /// The lab's switches: the debug and measuring tools a build carries.
 @immutable
 final class LabConfig {
-  /// The switches; all off unless given.
+  /// The switches: the debug tools on in a debug build, the rest off, unless
+  /// given.
   const LabConfig({
+    this.debugTools = kDebugMode,
     this.scrollLab = false,
     this.panelTrace = false,
     this.frameCounterGifs = false,
   });
+
+  /// Whether a chat offers the debug tools in its header's menu, and a
+  /// message its logs in its own.
+  final bool debugTools;
 
   /// Whether the scroll lab is mounted: its switches, the frame log and the
   /// pointer tape.
@@ -188,8 +204,8 @@ final class LabConfig {
   /// frame.
   final bool frameCounterGifs;
 
-  /// Whether the build carries any of the lab.
-  bool get enabled => scrollLab || panelTrace || frameCounterGifs;
+  /// Whether any of the lab is on.
+  bool get enabled => debugTools || scrollLab || panelTrace || frameCounterGifs;
 }
 
 /// Which server the account is on.
@@ -405,6 +421,14 @@ abstract final class _Defines {
   static const bool diskCache = bool.fromEnvironment(
     'DISK_CACHE',
     defaultValue: true,
+  );
+
+  /// Whether the build carries the lab: its debug tools, and what the
+  /// switches below turn on. On by default in a debug build and where one of
+  /// them is set; `false` leaves its code out.
+  static const bool lab = bool.fromEnvironment(
+    'LAB',
+    defaultValue: kDebugMode || scrollLab || panelTrace || frameCounterGifs,
   );
 
   /// `true` mounts the scroll lab: its switches, the frame log and the

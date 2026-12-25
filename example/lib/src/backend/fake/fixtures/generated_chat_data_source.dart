@@ -60,8 +60,10 @@ class GeneratedChatDataSource extends ChatDataSource
     this.seed = 42,
     this.senders = _defaultSenders,
     this.fetchDelay = Duration.zero,
+    List<String>? showcase,
     DateTime? baseTime,
-  }) : baseTime = baseTime ?? DateTime(2026, 1, 1) {
+  }) : showcase = showcase ?? ShowcaseBodies.all,
+       baseTime = baseTime ?? DateTime(2026, 1, 1) {
     if (messageCount > 0) {
       seedBoundaries(
         oldestKnownId: 0,
@@ -79,6 +81,10 @@ class GeneratedChatDataSource extends ChatDataSource
 
   /// Lorem ipsum vs varied conversational phrases.
   final GeneratedMessageStyle style;
+
+  /// The bodies of [GeneratedMessageStyle.showcase], in turn; those of
+  /// [ShowcaseBodies.all] unless given.
+  final List<String> showcase;
 
   /// Root seed — combined with message id for per-row determinism.
   final int seed;
@@ -211,8 +217,7 @@ class GeneratedChatDataSource extends ChatDataSource
     final plain = switch (style) {
       GeneratedMessageStyle.lorem => _loremContent(rng, id),
       GeneratedMessageStyle.varied => _variedContent(rng),
-      GeneratedMessageStyle.showcase =>
-        ShowcaseBodies.all[id % ShowcaseBodies.all.length],
+      GeneratedMessageStyle.showcase => showcase[id % showcase.length],
       GeneratedMessageStyle.sizeMix => _sizeMixContent(rng, id),
     };
     return UserChatMessage(

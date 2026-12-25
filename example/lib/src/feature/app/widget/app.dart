@@ -19,7 +19,6 @@ import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart'
     show AttachPicker;
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/controller/scroll_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/demo_markdown_theme.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/widget/notification_prompt_gate.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page.dart';
@@ -138,7 +137,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
         ),
       );
       // The window a content preview's menu blurs a still of: everything
-      // but the lab's own overlay.
+      // but the overlay over the whole app.
       // A viewer's backdrop scale, shared with the pages under it: the
       // chat and the attach sheet zoom as a viewer opens over them.
       final backed = ViewerBackdropScope(
@@ -151,9 +150,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
         isSaved: ChatListScreen.isSavedChat,
         child: backed,
       );
-      return _dependencies.config.lab.scrollLab
-          ? ScrollLabOverlay(child: identified)
-          : identified;
+      return _dependencies.lab?.overlay?.call(identified) ?? identified;
     },
     navigatorObservers: [_overlays, _keyboard],
     debugShowCheckedModeBanner: false,

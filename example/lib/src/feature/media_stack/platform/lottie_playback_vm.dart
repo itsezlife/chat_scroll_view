@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:chat_scroll_view_example/src/feature/lab/controller/lab_media_trace.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/controller/scroll_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/lottie_playback.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/model/playback_tuning.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http_bytes_cache/http_bytes_cache.dart';
 import 'package:l/l.dart';
@@ -29,9 +29,8 @@ import 'package:mpx_lottie/mpx_lottie.dart';
 /// playback owns the cache and the registration, and ends both on close.
 ///
 /// With [textures] (ADR 043) the render isolates also write playing
-/// animations into the pool's platform textures; the scroll lab's `textures`
-/// switch turns that off and on at run time. With [scrollLab] the uploads and
-/// leases are reported to the lab.
+/// animations into the pool's platform textures; [tuning] turns that off and
+/// on at run time. The uploads and leases are reported to [trace].
 Future<LottiePlayback?> $startLottiePlayback({
   required PlaybackClock clock,
   required Listenable memoryPressure,
@@ -39,7 +38,8 @@ Future<LottiePlayback?> $startLottiePlayback({
   String? cacheDirectory,
   IBytesStore? bytesStore,
   int workers = 0,
-  bool scrollLab = false,
+  PlaybackTuning tuning = PlaybackTuning.standard,
+  MediaTrace trace = MediaTrace.none,
   Future<LottieSlotEngine> Function()? spawn,
 }) async {
   final LottieSlotEngine engine;
@@ -86,17 +86,15 @@ Future<LottiePlayback?> $startLottiePlayback({
       renderer: renderer,
       memory: memory,
       memoryPressure: memoryPressure,
-      uploadTrace: scrollLab ? LabMediaTrace.traceUpload : null,
+      uploadTrace: trace.uploads,
     ),
     clock: clock,
     textures: textures,
     textureWriter: textures == null ? null : renderer,
-  )..texturesEnabled = ScrollLab.textures.value;
-  void applyTextures() => scheduler.texturesEnabled = ScrollLab.textures.value;
-  if (scrollLab) {
-    LabMediaTrace.schedulers['lottie'] = scheduler.leasePlaces;
-  }
-  ScrollLab.textures.addListener(applyTextures);
+  )..texturesEnabled = tuning.textures.value;
+  void applyTextures() => scheduler.texturesEnabled = tuning.textures.value;
+  trace.scheduler('lottie', scheduler.leasePlaces);
+  tuning.textures.addListener(applyTextures);
   // The atlas goes first: its last batch may still be rendering. The cache
   // goes before the engine: it finishes the writes under way, and a render
   // still in flight then finds it disposed and stores nothing. The engine is
@@ -106,7 +104,7 @@ Future<LottiePlayback?> $startLottiePlayback({
   return LottiePlayback(
     decoder: LottieDecoder(engine: engine, scheduler: scheduler, cache: cache),
     shutdown: [
-      () => ScrollLab.textures.removeListener(applyTextures),
+      () => tuning.textures.removeListener(applyTextures),
       scheduler.dispose,
       () {
         cache.diskBytes.removeListener(reportUsage);

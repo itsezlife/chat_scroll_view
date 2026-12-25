@@ -86,7 +86,6 @@ void main() {
       },
     );
     expect(sync.engine.state?.pts, 0);
-    expect(sync.canSendWhileAway, isFalse);
   });
 
   test(

@@ -1,3 +1,4 @@
+import 'package:chat_scroll_view_example/src/feature/chat/model/debug_tools.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_debug_sheet.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
@@ -19,12 +20,12 @@ void main() {
                   context,
                   tools: [
                     for (var i = 0; i < 4; i++)
-                      ChatDebugTool(
+                      DebugTool(
                         id: 'tool$i',
                         icon: Icons.build,
                         title: 'Tool $i',
                         description: 'Does $i',
-                        open: () async {},
+                        open: (_) async {},
                       ),
                   ],
                 ),

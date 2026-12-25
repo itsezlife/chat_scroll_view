@@ -14,10 +14,17 @@ import 'package:content_model/content_model.dart'
 /// (over the bundled comments) with its own history.
 final class AccountChats$Fake implements AccountChats {
   /// Chats that open with [messages], [user]'s own among them.
-  const AccountChats$Fake({required this.messages, required this.user});
+  const AccountChats$Fake({
+    required this.messages,
+    required this.user,
+    this.showcaseClips = const [],
+  });
 
   /// What a chat opens with.
   final BundledMessages messages;
+
+  /// Bodies the showcase shows after its own clips.
+  final List<String> showcaseClips;
 
   /// Whose messages are the user's own in a chat's history.
   final String user;
@@ -59,10 +66,14 @@ final class AccountChats$Fake implements AccountChats {
 
   // Four rounds of the showcase bodies: custom emoji in the text, spoilers,
   // mentions and the emoji-only layouts.
-  static Future<ChatDataSource> _showcase() async => GeneratedChatDataSource(
-    messageCount: ShowcaseBodies.all.length * 4,
-    style: GeneratedMessageStyle.showcase,
-  );
+  Future<ChatDataSource> _showcase() async {
+    final bodies = ShowcaseBodies.withClips(showcaseClips);
+    return GeneratedChatDataSource(
+      messageCount: bodies.length * 4,
+      style: GeneratedMessageStyle.showcase,
+      showcase: bodies,
+    );
+  }
 
   // Runs of one-line, medium and long messages in every mix.
   static Future<ChatDataSource> _sizeMix() async => GeneratedChatDataSource(
@@ -72,9 +83,8 @@ final class AccountChats$Fake implements AccountChats {
 
   // The bundled comments, then one round of the showcase bodies, then the
   // media messages as the newest.
-  static Future<ChatDataSource> _commentsWithShowcase() =>
-      CommentsDataSource.load(
-        tailBodies: ShowcaseBodies.all,
-        tailMedia: DemoMediaMessages.all,
-      );
+  Future<ChatDataSource> _commentsWithShowcase() => CommentsDataSource.load(
+    tailBodies: ShowcaseBodies.withClips(showcaseClips),
+    tailMedia: DemoMediaMessages.all,
+  );
 }

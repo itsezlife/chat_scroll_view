@@ -40,6 +40,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/data/chat_open_window.
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_back_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_copy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_messages_copy_format.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/debug_tools.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/unread_boundary_sender_run_layout.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_dialogs.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
@@ -63,17 +64,6 @@ import 'package:chat_scroll_view_example/src/feature/composer/widget/media_panel
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_view.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/widget/diagnostics_page.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/controller/capabilities_switcher.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/controller/panel_trace.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/controller/scroll_lab.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/data/lab_backend.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/widget/capabilities_switcher_sheet.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_debug_sheet.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/widget/demo_server_script_sheet.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/widget/notifications_debug_sheet.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/widget/outbox_debug_panel.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/widget/presence_debug_sheet.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/widget/save_debug_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_media_saves.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_save_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
@@ -338,9 +328,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// account's presence; null without one.
   ChatPresenceFeed? _presenceFeed;
 
-  /// Logs the panel's signals when `PANEL_TRACE` is defined.
-  PanelTrace? _trace;
-
   bool _loading = true;
 
   /// Whether the open has outlasted [WidgetChatScreen.spinnerGrace]: only
@@ -467,8 +454,18 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     openDownloads: () => _showNotice('Would open Downloads'),
   );
 
-  /// The debug switcher's rows over [_rights].
-  late final CapabilitiesSwitcher _switcher = CapabilitiesSwitcher(_rights);
+  /// The debug tools of this chat; null in a build without them.
+  late final ChatDebugTools? _debugTools = widget.dependencies.lab?.debugTools
+      ?.ofChat(
+        ChatDebugSubject(
+          chatId: widget.chatId,
+          rights: () => _rights,
+          hasOutbox: () => _outboxChat != null,
+        ),
+      );
+
+  /// Whether this chat has a debug tool to offer now.
+  bool get _hasDebugTools => _debugTools?.tools.isNotEmpty ?? false;
 
   /// The stickers right, which the large-emoji gate follows.
   late final listen.ValueListenable<Capability> _stickersRight = _rights
@@ -530,9 +527,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     widget.dependencies.accountSync?.log?.readReactions(widget.chatId);
     // The texture pool creates nothing while the list moves.
     _stopScrollReport = widget.dependencies.scrolling.followChat(_controller);
-    if (widget.dependencies.config.lab.scrollLab) {
-      ScrollLab.watch(_controller);
-    }
+    _debugTools?.followScroll(_controller);
     _selection = ChatSelectionController(
       onInteraction: _onSelectionInteraction,
       chatId: widget.chatId,
@@ -651,10 +646,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         chatId: _rights.chatId,
       ),
     );
-    if (fresh && widget.dependencies.config.lab.panelTrace) {
-      _trace = PanelTrace(input);
-    }
     if (fresh) {
+      _debugTools?.followInput(input);
       _bulletinObstruction = input.insets.bottomPadding.map(
         (bottom) => EdgeInsets.only(bottom: bottom),
       );
@@ -712,7 +705,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
             widget.dependencies.sentDocuments.document(id),
         documentStyle: _documentStyle,
         media: _media,
-        scrollLab: widget.dependencies.config.lab.scrollLab,
+        plainText: widget.dependencies.tuning.plainText,
+        trace: widget.dependencies.mediaTrace,
       );
     }
     // The chat's stickers and GIFs composite as texture layers: the pool is
@@ -1269,7 +1263,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _mediaHistory?.dispose();
     _mediaState.dispose();
     _http.close();
-    _trace?.dispose();
+    _debugTools?.dispose();
     _presenceFeed?.dispose();
     _inputSet?.dispose();
     _outboxChat?.detach();
@@ -1414,7 +1408,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           onLibraryEdit: (edit) =>
               _onLibraryEdited(widget.dependencies.libraryShown.apply(edit)),
           onNotice: _showNotice,
-          onMessageLogs: kDebugMode ? _openMessageLogs : null,
+          onMessageLogs: _hasDebugTools ? _openMessageLogs : null,
           onMediaAction: _onMediaAction,
           onMediaSave: (messageId, items, entry) => _saves.save(
             messageId,
@@ -2756,15 +2750,14 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
 
   /// The rows of the header's more-options menu.
   List<ChromeMenuEntry> _headerMenu() {
-    final tools = _debugTools();
     final dependencies = widget.dependencies;
     return [
-      if (tools.isNotEmpty)
+      if (_debugTools case final debug? when debug.tools.isNotEmpty)
         ChromeMenuEntry.action(
           id: 'debug',
           icon: const Icon(Icons.bug_report_outlined),
           label: 'Debug tools',
-          onSelected: () => unawaited(_openDebugTools()),
+          onSelected: () => unawaited(debug.show(context)),
         ),
       ChromeMenuEntry.action(
         id: 'settings',
@@ -2784,124 +2777,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           ),
         ),
       ),
-    ];
-  }
-
-  /// Opens the chat's debug tools; a tool opens once the sheet has gone.
-  Future<void> _openDebugTools() =>
-      ChatDebugSheet.show(context, tools: _debugTools());
-
-  /// The tools of this chat's debug sheet: those its build has.
-  List<ChatDebugTool> _debugTools() {
-    final dependencies = widget.dependencies;
-    final lab = LabBackend(dependencies);
-    return [
-      if (kDebugMode && _outboxChat != null)
-        ChatDebugTool(
-          id: ChatDebugToolId.fakeServer,
-          icon: Icons.dns_outlined,
-          title: 'Fake server',
-          description:
-              "Script the server's next answer in this chat: a peer's "
-              'message, a conflict, a reject or denial, a failed edit or '
-              'delete.',
-          open: () => DemoServerScriptSheet.show(
-            context,
-            server: dependencies.outbox.server,
-            chatId: widget.chatId,
-          ),
-        ),
-      if ((kDebugMode && _outboxChat != null, dependencies.debugActions) case (
-        true,
-        final actions?,
-      ))
-        ChatDebugTool(
-          id: ChatDebugToolId.outbox,
-          icon: Icons.outbox_outlined,
-          title: 'Outbox',
-          description:
-              "The chat's outgoing messages, their jobs and logs; fail or "
-              'slow the upload transport.',
-          open: () => AppNavigator.push(
-            context,
-            OutboxDebugPanel.route(
-              outbox: dependencies.outbox,
-              chatId: widget.chatId,
-              actions: actions,
-              journal: dependencies.journal,
-              transport: lab.uploads,
-              uploadServer: dependencies.config.uploadServer,
-              accountSync: dependencies.accountSync,
-            ),
-          ),
-        ),
-      if (lab.presence case final presence?)
-        ChatDebugTool(
-          id: ChatDebugToolId.presence,
-          icon: Icons.person_pin_circle_outlined,
-          title: 'Presence',
-          description:
-              'Peers type, upload, choose stickers, come online and leave; '
-              "the user's own heartbeat and actions as the server heard them.",
-          open: () => PresenceDebugSheet.show(
-            context,
-            presence: presence,
-            chatId: widget.chatId,
-          ),
-        ),
-      if (lab.log case final log?)
-        ChatDebugTool(
-          id: ChatDebugToolId.reaction,
-          icon: Icons.favorite_border,
-          title: 'React to my last message',
-          description:
-              "A peer reacts to your message: the chat's row in the list "
-              'shows the reaction heart until the chat is opened again.',
-          open: () async => log.addUnreadReaction(widget.chatId),
-        ),
-      if (kDebugMode)
-        ChatDebugTool(
-          id: ChatDebugToolId.chatRights,
-          icon: Icons.admin_panel_settings_outlined,
-          title: 'Chat rights',
-          description:
-              'Switch what you may do here: member, read only, banned, '
-              'slow mode.',
-          open: () =>
-              CapabilitiesSwitcherSheet.show(context, switcher: _switcher),
-        ),
-      if ((dependencies.notifications, lab.log) case (
-        final notifications?,
-        final log?,
-      ))
-        ChatDebugTool(
-          id: ChatDebugToolId.notifications,
-          icon: Icons.notifications_none_outlined,
-          title: 'Notifications',
-          description:
-              'A peer writes in 5 s, a read or delete on another device, a '
-              'mute elsewhere, a mention in a muted chat, a simulated push; '
-              'the notices on show.',
-          open: () => NotificationsDebugSheet.show(
-            context,
-            notifications: notifications,
-            log: log,
-            server: dependencies.outbox.server,
-            chatId: widget.chatId,
-          ),
-        ),
-      if (dependencies.saveDebug case final saveDebug?)
-        ChatDebugTool(
-          id: ChatDebugToolId.saves,
-          icon: Icons.save_alt_outlined,
-          title: 'Saves',
-          description:
-              'Saves to the device: their jobs, permission and failures.',
-          open: () => AppNavigator.push(
-            context,
-            SaveDebugPanel.route(actions: saveDebug),
-          ),
-        ),
     ];
   }
 

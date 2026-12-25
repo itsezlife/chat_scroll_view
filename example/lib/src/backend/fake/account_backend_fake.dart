@@ -41,7 +41,8 @@ final class AccountBackend$Fake implements AccountBackend {
   /// [link] is the server's on the connection status and [reachable] the
   /// same as a listenable; [cut] says at a command's own time that nothing
   /// gets through. [user] is the name the user's messages go out under, and
-  /// [commandLatency] how long a chat list command takes.
+  /// [commandLatency] how long a chat list command takes. The chats open with
+  /// [bundledMessages], a showcase with [showcaseClips] among its bodies.
   static Future<AccountBackend$Fake> open({
     required DemoChatServer server,
     required FakeAccountSeed seed,
@@ -52,6 +53,7 @@ final class AccountBackend$Fake implements AccountBackend {
     required Duration commandLatency,
     required BundledMessages bundledMessages,
     required AccountMessages messages,
+    List<String> showcaseClips = const [],
     KeyValueStore? store,
   }) async {
     final log = await DemoUpdateLog.load(
@@ -74,7 +76,11 @@ final class AccountBackend$Fake implements AccountBackend {
       ),
       link: link,
       messages: messages,
-      chats: AccountChats$Fake(messages: bundledMessages, user: user),
+      chats: AccountChats$Fake(
+        messages: bundledMessages,
+        user: user,
+        showcaseClips: showcaseClips,
+      ),
       reachable: reachable,
     );
   }

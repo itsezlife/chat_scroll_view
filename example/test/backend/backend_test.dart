@@ -11,6 +11,7 @@ import 'package:chat_outbox/chat_outbox.dart'
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatDataSource;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_backend_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_chats_fake.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
@@ -229,6 +230,22 @@ void main() {
           reason: '$messages',
         );
       }
+    });
+
+    test('in process, the showcase goes round the lab\'s clips too', () async {
+      Future<int?> newest(List<String> clips) async {
+        final chats = AccountChats$Fake(
+          messages: BundledMessages.showcase,
+          user: 'You',
+          showcaseClips: clips,
+        );
+        final source = await chats.loaderOf(chats.start)!();
+        addTearDown(source.dispose);
+        return source.newestKnownId;
+      }
+
+      // Four rounds of the bodies.
+      expect(await newest(const ['A clip']), (await newest(const []))! + 4);
     });
 
     test('over Supabase, the chat the build names where none is', () async {
