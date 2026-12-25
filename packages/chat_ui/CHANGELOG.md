@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `ReactionPicker` closes into the strip from where it is scrolled, or from a search's results: the grid stays, cut by the shrinking surface, and fades as the strip's pictures come in on it. It jumped to its start first.
+- `ReactionPicker` empties only the first cells while the strip's pictures are on their way; the same reaction in a section further down blinked.
 - The media viewer: a back with its menu or the video settings open closes that alone, the next one the viewer; it closed both.
 - `ChatListView`: a back with a menu or a preview over the list closes that alone; it ended the selection too.
 - `ReactorsPopup` takes a back claimed before the keyboard too, over an open panel.

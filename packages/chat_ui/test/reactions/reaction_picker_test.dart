@@ -12,6 +12,7 @@ import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mpx_core/testing.dart' show FakeAssetProducer;
 import 'package:panel_catalog/panel_catalog.dart';
 import 'package:panel_pages/panel_pages.dart';
 import 'package:panel_shell/panel_shell.dart';
@@ -429,6 +430,96 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(ReactionPicker), findsNothing);
+  });
+
+  testWidgets('scrolled down it closes from where it is: the grid neither '
+      'jumps nor moves, and fades', (tester) async {
+    await open(tester, packSize: 90);
+    await tester.drag(viewport, const Offset(0, -260));
+    await tester.pumpAndSettle();
+    double offset() =>
+        tester.widget<PanelCatalogViewport>(viewport).controller.offset;
+    final scrolled = offset();
+    expect(scrolled, greaterThan(200));
+    final box = surface(tester);
+
+    await tester.tapAt(const Offset(5, 795));
+    await tester.pump();
+    expect(offset(), scrolled);
+    expect(surface(tester), box);
+    // Whole on the first frame.
+    expect(
+      find.ancestor(
+        of: viewport,
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Opacity && widget.opacity < 1,
+        ),
+      ),
+      findsNothing,
+    );
+    var frames = 0;
+    var before = 0.0;
+    while (true) {
+      await tester.pump(const Duration(milliseconds: 16));
+      if (find.byType(ReactionPicker).evaluate().isEmpty) break;
+      expect(offset(), scrolled);
+      expect(surface(tester), box);
+      final pictures = find.descendant(
+        of: find.byType(ReactionPicker),
+        matching: find.byType(ReactionStripPicture),
+      );
+      if (pictures.evaluate().isNotEmpty) {
+        final now = tester
+            .widget<Opacity>(
+              find
+                  .ancestor(of: pictures.first, matching: find.byType(Opacity))
+                  .first,
+            )
+            .opacity;
+        expect(now, greaterThanOrEqualTo(before));
+        before = now;
+      }
+      frames++;
+    }
+    expect(frames, greaterThan(15));
+    expect(before, greaterThan(.95));
+  });
+
+  testWidgets("a search's results stay as it closes into the strip", (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.enterText(find.byType(EditableText), 'x');
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(5, 795));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 130));
+    expect(leaves(tester).map((leaf) => leaf.tag), [_set[18]]);
+    await tester.pumpAndSettle();
+    expect(find.byType(ReactionPicker), findsNothing);
+    expect(expandControl.hitTestable(), findsOneWidget);
+    expect(results, isEmpty);
+  });
+
+  testWidgets('a reaction of the strip that is in a pack too keeps its cell '
+      'there as the picker closes', (tester) async {
+    await openReactionPicker(
+      tester,
+      reactions: [custom, ..._set],
+      producer: FakeAssetProducer(),
+    );
+    await tester.tapAt(const Offset(5, 795));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(
+      [
+        for (final leaf in leaves(tester))
+          if (leaf.tag == custom) leaf.mark,
+      ],
+      [CatalogLeafMark.away, CatalogLeafMark.none],
+    );
+    await tester.pumpAndSettle();
   });
 
   testWidgets('every cell of the set plays what the set plays, in each '

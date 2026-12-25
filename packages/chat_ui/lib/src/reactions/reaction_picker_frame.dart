@@ -79,26 +79,28 @@ final class ReactionPickerPath {
   /// The way from the strip [from] to where [layout] has the picker in [room].
   ///
   /// [reactions] are the picker's first ones, in the order of its cells;
-  /// [chosen] are the user's own.
+  /// [chosen] are the user's own. The grid is scrolled by [scroll]: the
+  /// pictures go to the cells that show, where they are, and one whose cell
+  /// is scrolled away has none. Under [results] of a search they fade too.
   ReactionPickerPath({
     required this.layout,
     required this.room,
     required this.from,
     required this.reactions,
     this.chosen = const {},
+    this.scroll = 0,
+    this.results = false,
     Rect? open,
   }) : open = open ?? layout.rectIn(room) {
     for (final MapEntry(key: reaction, value: slot) in from.slots.entries) {
       final index = reactions.indexOf(reaction);
       if (index < 0) continue;
-      if (!this.open.contains(layout.cellAt(index, this.open, room).center)) {
-        continue;
-      }
+      // In the grid's box, however little of it.
+      final cell = _cellAt(index);
+      final top = this.open.top + (room.packs ? layout.tabsExtent : 0);
+      if (cell.bottom <= top || cell.top >= this.open.bottom) continue;
       _cells[reaction] = index;
-      _lead ??= (
-        from: layout.strip.pictureIn(slot),
-        to: layout.pictureAt(index, this.open, room),
-      );
+      _lead ??= (from: layout.strip.pictureIn(slot), to: _pictureIn(index));
     }
   }
 
@@ -117,14 +119,27 @@ final class ReactionPickerPath {
   /// The user's own.
   final Set<Reaction> chosen;
 
+  /// How far the grid is scrolled.
+  final double scroll;
+
+  /// Whether a search's results are over the grid.
+  final bool results;
+
   /// The picker's place, open.
   final Rect open;
 
   // The cells the strip's pictures go to.
   final Map<Reaction, int> _cells = {};
 
-  // The first picture with a cell: the page goes with it.
+  // The first picture with a cell: the page goes with it. Without one the page
+  // stays where it is and is only cut by the surface.
   ({Rect from, Rect to})? _lead;
+
+  Rect _cellAt(int index) =>
+      layout.cellAt(index, open, room).translate(0, -scroll);
+
+  Rect _pictureIn(int index) =>
+      layout.pictureAt(index, open, room).translate(0, -scroll);
 
   /// The surface at [progress], which may pass 1.
   Rect surfaceAt(double progress) => Rect.lerp(from.strip, open, progress)!;
@@ -171,7 +186,7 @@ final class ReactionPickerPath {
           surface.top + (room.packs ? layout.tabsExtent * progress : 0),
       pictures: {
         for (final MapEntry(key: reaction, value: slot) in from.slots.entries)
-          reaction: _pictureAt(progress, reaction, slot),
+          reaction: _pictureAt(progress, surface, reaction, slot),
       },
       control: switch (from.control) {
         // It keeps to the end of what grows.
@@ -193,31 +208,42 @@ final class ReactionPickerPath {
 
   ReactionPickerPicture _pictureAt(
     double progress,
+    Rect surface,
     Reaction reaction,
     Rect slot,
   ) {
     final own = chosen.contains(reaction);
     final start = layout.strip.pictureIn(slot);
     final index = _cells[reaction];
+    final gone = 1 - clampDouble(progress, 0, 1);
+    final disc = slot.width - 2;
     if (index == null) {
+      // It keeps its place in the strip, whose corner the surface's is; the
+      // room a pull made over the slots goes as the surface grows.
+      final pulled = from.atRest.strip.top - from.strip.top;
+      final along =
+          surface.topLeft - from.strip.topLeft - Offset(0, pulled * progress);
+      final rect = start.shift(along);
       return (
-        rect: own ? _scaled(start, layout.strip.chosenScale) : start,
-        alpha: 1 - clampDouble(progress, 0, 1),
-        mark: null,
-        markRadius: 0,
+        rect: own ? _scaled(rect, layout.strip.chosenScale) : rect,
+        alpha: gone,
+        mark: own
+            ? Rect.fromCenter(center: rect.center, width: disc, height: disc)
+            : null,
+        markRadius: own ? disc / 2 : 0,
       );
     }
-    final end = layout.pictureAt(index, open, room);
+    final alpha = results ? gone : 1.0;
+    final end = _pictureIn(index);
     if (!own) {
       return (
         rect: Rect.lerp(start, end, progress)!,
-        alpha: 1,
+        alpha: alpha,
         mark: null,
         markRadius: 0,
       );
     }
     final scale = lerpDouble(1, end.width / start.width, progress)!;
-    final disc = slot.width - 2;
     final box = layout.cellAt(index, open, room).width - 2;
     final side = lerpDouble(disc, box / scale, progress)! * scale;
     return (
@@ -226,7 +252,7 @@ final class ReactionPickerPath {
         _scaled(end, CatalogLeafMark.chosenScale),
         progress,
       )!,
-      alpha: 1,
+      alpha: alpha,
       mark: Rect.fromCenter(
         center: Offset.lerp(start.center, end.center, progress)!,
         width: side,
