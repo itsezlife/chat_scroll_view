@@ -133,10 +133,10 @@ import 'feature/app/model/app_platform_policy_test.dart'
 import 'feature/app/widget/app_chrome_text_test.dart' as app_chrome_text_test;
 import 'feature/app/widget/app_language_switch_test.dart'
     as app_language_switch_test;
+import 'feature/app/widget/app_media_loading_style_test.dart'
+    as app_media_loading_style_test;
 import 'feature/app/widget/app_without_lab_test.dart' as app_without_lab_test;
-import 'feature/app/widget/demo_chat_theme_test.dart' as demo_chat_theme_test;
-import 'feature/app/widget/demo_media_loading_style_test.dart'
-    as demo_media_loading_style_test;
+import 'feature/app/widget/chat_width_theme_test.dart' as chat_width_theme_test;
 import 'feature/app/widget/feedback_surface_test.dart' as feedback_surface_test;
 import 'feature/app/widget/glyph_warmup_test.dart' as glyph_warmup_test;
 import 'feature/app/widget/mouse_back_button_test.dart'
@@ -739,8 +739,8 @@ void main() {
     initialization_test.main,
   );
   group(
-    'feature/app/widget/demo_media_loading_style_test.dart',
-    demo_media_loading_style_test.main,
+    'feature/app/widget/app_media_loading_style_test.dart',
+    app_media_loading_style_test.main,
   );
   group('common/config/app_config_test.dart', app_config_test.main);
   group('common/platform/cache_directory_test.dart', cache_directory_test.main);
@@ -1437,8 +1437,8 @@ void main() {
     chat_history_remote_supabase_test.main,
   );
   group(
-    'feature/app/widget/demo_chat_theme_test.dart',
-    demo_chat_theme_test.main,
+    'feature/app/widget/chat_width_theme_test.dart',
+    chat_width_theme_test.main,
   );
   group(
     'feature/message/widget/message_bubble_test.dart',

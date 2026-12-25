@@ -1,18 +1,18 @@
 /// The app's look of loading media, and the chat kinds' download tags.
 ///
-/// **Seam:** [DemoMediaLoadingStyle] under a [ChromeThemeScope], read back
+/// **Seam:** [AppMediaLoadingStyle] under a [ChromeThemeScope], read back
 /// through `MediaLoadingStyleScope.resolve`; [ChatDeliveryKind] by value.
 library;
 
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
-import 'package:chat_scroll_view_example/src/feature/app/widget/demo_media_loading_style.dart';
+import 'package:chat_scroll_view_example/src/feature/app/widget/app_media_loading_style.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 
 void main() {
-  group('DemoMediaLoadingStyle', () {
+  group('AppMediaLoadingStyle', () {
     for (final platform in [
       TargetPlatform.android,
       TargetPlatform.iOS,
@@ -27,7 +27,7 @@ void main() {
             data: ThemeData(platform: platform),
             child: ChromeThemeScope(
               palette: const ChromePalette.dark(),
-              child: DemoMediaLoadingStyle(
+              child: AppMediaLoadingStyle(
                 child: Builder(
                   builder: (context) {
                     theme = ChromeThemeScope.of(context);

@@ -10,7 +10,7 @@ const double _kExpandedWidth = 840;
 ///
 /// Const so [ChatScrollTheme] can keep the same instance across rebuilds
 /// at a given breakpoint (`updateShouldNotify` is identity).
-abstract final class DemoChatThemes {
+abstract final class ChatWidthThemes {
   /// Phone-width: full-bleed column, incoming start / outgoing end.
   static const compact = ChatScrollThemeData(message: _compactMessage);
 
@@ -42,21 +42,21 @@ abstract final class DemoChatThemes {
   }
 }
 
-/// Applies [DemoChatThemes.forWidth] from [MediaQuery.sizeOf].
+/// Applies [ChatWidthThemes.forWidth] from [MediaQuery.sizeOf].
 ///
 /// Place **below** `MaterialApp` so [MediaQuery] is in scope. Rebuilds only
 /// when the window size changes; the inherited [ChatScrollThemeData] is a
 /// const preset, so descendants are not notified on same-breakpoint rebuilds.
-class DemoChatTheme extends StatelessWidget {
+class ChatWidthTheme extends StatelessWidget {
   /// Wraps [child] with a width-resolved [ChatScrollTheme].
-  const DemoChatTheme({required this.child, super.key});
+  const ChatWidthTheme({required this.child, super.key});
 
   /// Subtree that reads [ChatScrollTheme.messageOf].
   final Widget child;
 
   @override
   Widget build(BuildContext context) => ChatScrollTheme(
-    data: DemoChatThemes.forWidth(MediaQuery.widthOf(context)),
+    data: ChatWidthThemes.forWidth(MediaQuery.widthOf(context)),
     child: child,
   );
 }

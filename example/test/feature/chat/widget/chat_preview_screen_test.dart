@@ -16,7 +16,7 @@ import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizat
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/theme/glass_header_metrics.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
-import 'package:chat_scroll_view_example/src/feature/app/widget/demo_chat_theme.dart';
+import 'package:chat_scroll_view_example/src/feature/app/widget/chat_width_theme.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_top_fade.dart';
@@ -58,7 +58,7 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) => AppChrome(
             dependencies: dependencies.chrome,
-            child: MessageMarkdownTheme(child: DemoChatTheme(child: child!)),
+            child: MessageMarkdownTheme(child: ChatWidthTheme(child: child!)),
           ),
           home: ChatPreviewScope(
             controller: preview,

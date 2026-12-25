@@ -10,9 +10,9 @@ import 'package:mpx_core/mpx_core.dart';
 /// Only colours and text change (`copyWith` over the platform's style): the
 /// geometry, timings and transitions stay the platform's. Sits under the
 /// [ChromeThemeScope] it reads.
-class DemoMediaLoadingStyle extends StatelessWidget {
+class AppMediaLoadingStyle extends StatelessWidget {
   /// Styles the loading media of [child].
-  const DemoMediaLoadingStyle({required this.child, super.key});
+  const AppMediaLoadingStyle({required this.child, super.key});
 
   /// The subtree whose media take the style.
   final Widget child;

@@ -5,8 +5,8 @@ import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/theme/app_theme.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_chrome_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
+import 'package:chat_scroll_view_example/src/feature/app/widget/app_media_loading_style.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_surface_bulletins.dart';
-import 'package:chat_scroll_view_example/src/feature/app/widget/demo_media_loading_style.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_tokens.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -110,7 +110,7 @@ class _AppChromeState extends State<AppChrome> {
           child: EmojiTabIconScope(
             // How media look while they load (stand-ins, the status control,
             // the badge), in the app's tokens.
-            child: DemoMediaLoadingStyle(
+            child: AppMediaLoadingStyle(
               // The attach sheet's grid reads its thumbnails from the media
               // cache directly.
               child: AssetCacheProvider(

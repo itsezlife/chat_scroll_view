@@ -15,7 +15,7 @@ import 'package:chat_scroll_view_example/src/feature/account/model/account.dart'
 import 'package:chat_scroll_view_example/src/feature/app/controller/chat_open_router.dart';
 import 'package:chat_scroll_view_example/src/feature/app/controller/overlay_pause_observer.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
-import 'package:chat_scroll_view_example/src/feature/app/widget/demo_chat_theme.dart';
+import 'package:chat_scroll_view_example/src/feature/app/widget/chat_width_theme.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/glyph_warmup.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/mouse_back_button.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_repository.dart';
@@ -232,7 +232,7 @@ class _AppState extends State<App> {
             AppWallpaperScope(
               wallpaper: AppWallpaper.of(_dependencies.config.wallpaper),
               artwork: _dependencies.wallpaperArtwork,
-              child: MessageMarkdownTheme(child: DemoChatTheme(child: child!)),
+              child: MessageMarkdownTheme(child: ChatWidthTheme(child: child!)),
             ),
           ),
         ),
