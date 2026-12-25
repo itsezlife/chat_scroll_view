@@ -1,9 +1,10 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_port.dart';
-import 'package:chat_scroll_view_example/src/feature/notifications/model/notification_access.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
 
 /// A row at the chat list's foot that asks for the notification permission
@@ -28,35 +29,32 @@ class NotificationSuggestion extends StatefulWidget {
 }
 
 class _NotificationSuggestionState extends State<NotificationSuggestion> {
-  bool _askable = false;
-  bool _asking = false;
+  late final NotificationAccessController _access =
+      NotificationAccessController(widget.access);
+  late final ValueListenable<bool> _askable = _access.select(
+    (state) => state.isAskable,
+  );
 
   @override
   void initState() {
     super.initState();
-    unawaited(_read());
-  }
-
-  Future<void> _read() async {
-    final access = await widget.access.access();
-    if (!mounted) return;
-    setState(() => _askable = access == NotificationAccess.askable);
-  }
-
-  Future<void> _ask() async {
-    if (_asking) return;
-    _asking = true;
-    try {
-      await widget.access.request();
-    } finally {
-      _asking = false;
-    }
-    await _read();
+    unawaited(_access.read());
   }
 
   @override
-  Widget build(BuildContext context) {
-    if (!_askable) return const SizedBox.shrink();
+  void dispose() {
+    _access.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _askable,
+    builder: (context, askable, _) =>
+        askable ? _row(context) : const SizedBox.shrink(),
+  );
+
+  Widget _row(BuildContext context) {
     final palette = ChromeThemeScope.paletteOf(context);
     final base = ChromeTypography.of(context);
     return SafeArea(
@@ -73,7 +71,7 @@ class _NotificationSuggestionState extends State<NotificationSuggestion> {
             child: ChromeInk(
               key: NotificationSuggestion.rowKey,
               color: palette.onSurface.withAlpha(0x0F),
-              onTap: () => unawaited(_ask()),
+              onTap: () => unawaited(_access.ask()),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,

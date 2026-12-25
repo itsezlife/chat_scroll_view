@@ -423,6 +423,8 @@ import 'feature/notifications/controller/account_notifications_test.dart'
     as account_notifications_test;
 import 'feature/notifications/controller/app_notification_sink_test.dart'
     as app_notification_sink_test;
+import 'feature/notifications/controller/notification_access_controller_test.dart'
+    as notification_access_controller_test;
 import 'feature/notifications/controller/notification_prompt_test.dart'
     as notification_prompt_test;
 import 'feature/notifications/data/notification_settings_store_test.dart'
@@ -438,6 +440,8 @@ import 'feature/notifications/widget/notification_prompt_gate_test.dart'
     as notification_prompt_gate_test;
 import 'feature/notifications/widget/notification_settings_section_test.dart'
     as notification_settings_section_test;
+import 'feature/notifications/widget/notification_suggestion_test.dart'
+    as notification_suggestion_test;
 import 'feature/outbox/controller/app_outbox_eviction_test.dart'
     as app_outbox_eviction_test;
 import 'feature/outbox/controller/app_outbox_sync_test.dart'
@@ -606,6 +610,10 @@ void main() {
     platform_notifications_vm_test.main,
   );
   group(
+    'feature/notifications/widget/notification_suggestion_test.dart',
+    notification_suggestion_test.main,
+  );
+  group(
     'feature/notifications/widget/notification_settings_section_test.dart',
     notification_settings_section_test.main,
   );
@@ -726,6 +734,10 @@ void main() {
   group(
     'feature/notifications/widget/notification_prompt_gate_test.dart',
     notification_prompt_gate_test.main,
+  );
+  group(
+    'feature/notifications/controller/notification_access_controller_test.dart',
+    notification_access_controller_test.main,
   );
   group(
     'feature/notifications/controller/notification_prompt_test.dart',

@@ -44,6 +44,9 @@ class _NotificationPromptGateState extends State<NotificationPromptGate> {
   Future<bool> _explain(NotificationAccess access) async {
     if (!mounted) return false;
     final l10n = context.l10n;
+    // Outside `AppNavigator.open`: no tap asked for it, so nothing can burst
+    // it (the prompt runs once), and an alert the guard dropped would read
+    // as "not now" and put the next ask days away.
     final answer = await ChromeAlert.show(
       context,
       title: l10n.notificationPromptTitle,
