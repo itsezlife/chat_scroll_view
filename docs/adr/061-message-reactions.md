@@ -294,6 +294,21 @@ own look. `RCL` is `ReactionsContainerLayout.java`, `CEW`
 - **One picture.** A cell of the set draws the set's `idle` content (else
   `appear`, else `still`), in every section and in a search, and so does the
   strip's picture on its way. At rest both read the `still` role.
+- **The picture given back (amended 2026-12-25).** A closing picker says
+  which pictures it gives back and how they are decoded
+  (`ChatMessageMenuReturn`). The strip's picture attaches to that content,
+  decoded alike, with a profile that does not loop, in the frame the picker
+  goes: one playback, which ends its pass and rests on the first frame. The
+  phone client keeps one view for both and stops its loop at the first frame
+  (`RCL:2344`, `checkPlayLoopImage`).
+- **What plays in the strip.** An emoji of the set: its appearance once, then
+  it rests. A custom emoji: on and on. The phone client asks the whole list
+  (`allReactionsIsDefault`, `RCL:604-609`): one custom reaction in it has the
+  set's emoji play on too. Ours goes by each reaction.
+- **Every cell in view plays.** There is no cap on how many. A custom emoji
+  nothing describes (a recent one) is taken to play. The phone client plays
+  all too, unless the user turned the animations off
+  (`SAE:3530`, `FLAG_ANIMATED_EMOJI_KEYBOARD`).
 - **The packs' tabs** are the panels' `EmojiCategoryStrip` with one tab of
   the host for the reactions. The first version had none.
 - **D12.** The phone client moves the picker for the keyboard over 250 ms
@@ -301,11 +316,12 @@ own look. `RCL` is `ReactionsContainerLayout.java`, `CEW`
   host tells of it: `ReactionPicker.keyboard`, a plain listenable, so
   `chat_ui` needs neither a plugin nor `panel_presentation`. Without it the
   view's insets are used, with the 250 ms.
-- **D13, closed 2026-12-25.** A pack is three rows on a phone, its last cell
-  a pill with how many more there are; a press opens the rest
-  (`SAE:3190-3215`). The new cells are there at once: the phone client also
-  grows them one after another over 450 ms or more (`SAE:3224-3236,
-  4700-4720`).
+- **D13, reopened 2026-12-25.** A pack shows whole. The phone client folds
+  only the packs it suggests, never the user's own (`SAE:4092-4156`), and our
+  picker has only the user's own. The first version folded every pack to
+  three rows. The fold stays for a host that wants it:
+  `ReactionPickerLayout.packRows`, its last cell a pill with how many more
+  there are, a press opens the rest (`SAE:3190-3215`).
 - **D14, closed 2026-12-25.** The cells come in as the surface reaches them.
   A host turns that off for a weak device with `ReactionPickerLayout.cascade`
   null, which is the phone client's other form.

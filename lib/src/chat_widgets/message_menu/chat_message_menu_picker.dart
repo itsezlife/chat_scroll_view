@@ -47,6 +47,48 @@ typedef ChatMessageMenuStripControl = ({
   Widget Function(BuildContext context, double pull) picture,
 });
 
+/// The pictures a full picker gave back to the strip as it closed: those of
+/// [reactions], each playing content decoded for a side of [decoded].
+///
+/// A slot's picture reads it from its context ([maybeOf]) in the frame the
+/// picker goes. Attached to the same content decoded alike, it goes on from
+/// the frame the picker's was on. Each return is a new one.
+@immutable
+final class ChatMessageMenuReturn {
+  /// A return of [reactions].
+  // Each is told from the one before by identity, so none is const.
+  // ignore: prefer_const_constructors_in_immutables
+  ChatMessageMenuReturn({required this.reactions, required this.decoded});
+
+  /// The reactions whose pictures came back.
+  final Set<Reaction> reactions;
+
+  /// The side the pictures' content is decoded for.
+  final double decoded;
+
+  /// The last return to the strip around [context]; null when there was none.
+  static ChatMessageMenuReturn? maybeOf(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<ChatMessageMenuReturnScope>()
+      ?.returned;
+}
+
+/// Tells the strip in [child] what the full picker [returned] last.
+class ChatMessageMenuReturnScope extends InheritedWidget {
+  /// A scope over a strip.
+  const ChatMessageMenuReturnScope({
+    required this.returned,
+    required super.child,
+    super.key,
+  });
+
+  /// The last return, null before the first.
+  final ChatMessageMenuReturn? returned;
+
+  @override
+  bool updateShouldNotify(ChatMessageMenuReturnScope oldWidget) =>
+      !identical(returned, oldWidget.returned);
+}
+
 /// Where a [ChatMessageMenuPicker] is in its life.
 ///
 /// | From | To | By |
@@ -161,9 +203,15 @@ class ChatMessageMenuPicker extends ChangeNotifier {
     }
   }
 
-  /// Says that the leave is over and nothing of the picker shows.
-  void hidden() {
+  /// The pictures the picker gave back to the strip, null for none.
+  ChatMessageMenuReturn? get returned => _$returned;
+  ChatMessageMenuReturn? _$returned;
+
+  /// Says that the leave is over and nothing of the picker shows. The
+  /// pictures it drew over the strip's until now are [returned] to it.
+  void hidden({ChatMessageMenuReturn? returned}) {
     if (_phase == ChatMessageMenuPickerPhase.hidden) return;
+    _$returned = returned;
     _to(ChatMessageMenuPickerPhase.hidden);
     _whenHidden.complete();
     _onHidden();

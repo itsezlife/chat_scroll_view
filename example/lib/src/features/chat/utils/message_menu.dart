@@ -938,6 +938,7 @@ final class MessageMenu {
       reactionBuilder: MessageMenuReaction.slotsOf(
         reactionFlight,
         layout: stripLayout,
+        picker: style.pickerOf(presentation),
       ),
       selectionPolicy: selectPolicy,
       menuBuilder: switch ((packs, emojiPacks)) {
