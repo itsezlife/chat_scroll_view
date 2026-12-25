@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_prompt.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -43,14 +43,15 @@ class _NotificationPromptGateState extends State<NotificationPromptGate> {
 
   Future<bool> _explain(NotificationAccess access) async {
     if (!mounted) return false;
+    final l10n = context.l10n;
     final answer = await ChromeAlert.show(
       context,
-      title: DemoNotificationStrings.title,
-      message: DemoNotificationStrings.message,
+      title: l10n.notificationPromptTitle,
+      message: l10n.notificationPromptMessage,
       confirm: access == NotificationAccess.blocked
-          ? DemoNotificationStrings.settings
-          : DemoNotificationStrings.proceed,
-      cancel: DemoNotificationStrings.later,
+          ? l10n.notificationPromptSettings
+          : l10n.notificationPromptProceed,
+      cancel: l10n.notificationPromptLater,
       destructive: false,
     );
     return answer ?? false;

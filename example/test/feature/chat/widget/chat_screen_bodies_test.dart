@@ -6,6 +6,7 @@ import 'package:bulletins/bulletins.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/showcase_bodies.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
@@ -23,6 +24,7 @@ import 'package:panel_pages/panel_pages.dart';
 
 import '../../../support/fake_soft_keyboard.dart';
 import '../../../support/test_dependencies.dart';
+import '../../../support/test_l10n.dart';
 
 /// Global point over rendered-text `[from, to)` of block 0 of [messageId].
 Offset _pointOn(
@@ -156,13 +158,17 @@ void main() {
       await tapAndRead(tester, tester.getCenter(sticker));
 
       // The tap is a direct interaction: the stub batches it and, after the
-      // debounce, shows what would be broadcast (nothing is sent).
-      expect(find.textContaining('Would broadcast'), findsNothing);
+      // debounce, says that nothing is sent yet.
+      expect(
+        find.text(TestL10n.en.notBuilt(NotBuilt.emojiEffect.name)),
+        findsNothing,
+      );
       await tester.pump(const Duration(milliseconds: 600));
 
-      expect(find.textContaining('Would broadcast'), findsOneWidget);
-      expect(find.textContaining('msg_id: 10'), findsOneWidget);
-      expect(find.textContaining('"v":1'), findsOneWidget);
+      expect(
+        find.text(TestL10n.en.notBuilt(NotBuilt.emojiEffect.name)),
+        findsOneWidget,
+      );
       expect(find.textContaining('Sticker pack'), findsNothing);
     });
 

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/cached_label.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
@@ -154,8 +155,8 @@ class DemoMessageMeta extends LeafRenderObjectWidget {
     return _MetaLabels(
       direction: direction,
       time: label(formatTime(createdAt)),
-      edited: edited ? label('edited') : null,
-      status: delivery?.label,
+      edited: edited ? label(context.l10n.messageEdited) : null,
+      status: delivery?.label(context.l10n),
       delivery: delivery,
       glyphs: glyphs,
       color: color,
@@ -754,9 +755,10 @@ class _RenderDemoMessageMeta extends RenderBox {
   void describeSemanticsConfiguration(SemanticsConfiguration config) {
     super.describeSemanticsConfiguration(config);
     final time = _labels.time.plainText;
-    final shown = _labels.edited != null && _editedOpacity > 0
-        ? 'edited $time'
-        : time;
+    final shown = switch (_labels.edited) {
+      final edited? when _editedOpacity > 0 => '${edited.plainText} $time',
+      _ => time,
+    };
     config
       ..label = switch (_labels.status) {
         final status? => '$shown, $status',

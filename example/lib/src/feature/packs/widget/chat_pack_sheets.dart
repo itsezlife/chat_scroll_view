@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatPreImeBackClaim;
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
@@ -43,6 +44,7 @@ abstract final class ChatPackSheets {
     AppliedEdit applied, {
     required LibraryLimits limits,
     required BulletinController? bulletins,
+    required ChatBulletinStrings strings,
     AppPlatformPolicy? platform,
   }) {
     final policy = platform ?? AppPlatformPolicy.current();
@@ -54,7 +56,7 @@ abstract final class ChatPackSheets {
     return ChatBulletins.ofLibraryEdit(
       applied,
       limits: limits,
-      strings: ChatBulletinStrings.demo,
+      strings: strings,
     );
   }
 
@@ -68,7 +70,7 @@ abstract final class ChatPackSheets {
   /// packs by title.
   static ChatConfirmBox confirmBoxOf(
     List<PackEditRequest> requests, {
-    ChatConfirmStrings strings = ChatConfirmStrings.demo,
+    required ChatConfirmStrings strings,
   }) => ChatConfirmBox(
     question: strings.removePack(
       requests.map((request) => request.pack.title).join(', '),
@@ -137,6 +139,7 @@ abstract final class ChatPackSheets {
     ValueChanged<ContentDescriptor>? onCopy,
     ContentKey? previewEmoji,
   }) {
+    final l10n = context.l10n;
     // A bulletin raised while the sheet is up shows over it, above its
     // bottom bar; one raised as it closes (the button's edit) on the screen.
     final sheetBulletins = ChatSheetBulletins(bulletins);
@@ -149,6 +152,7 @@ abstract final class ChatPackSheets {
             applied,
             limits: dependencies.library.limits,
             bulletins: target,
+            strings: ChatBulletinStrings.of(l10n),
             platform: platform,
           )
           case final bulletin?) {
@@ -167,19 +171,23 @@ abstract final class ChatPackSheets {
           takesAway(requests) &&
           sheet != null &&
           sheet.mounted) {
-        ChromeBoxLayer.of(sheet).show<bool>((_) => confirmBoxOf(requests)).then(
-          (confirmed) {
-            if (confirmed ?? false) {
-              apply(
-                dependencies.library,
-                requests,
-                strings,
-                sheetBulletins.target,
-                platform: platform,
-              );
-            }
-          },
-        ).ignore();
+        ChromeBoxLayer.of(sheet)
+            .show<bool>(
+              (_) =>
+                  confirmBoxOf(requests, strings: ChatConfirmStrings.of(l10n)),
+            )
+            .then((confirmed) {
+              if (confirmed ?? false) {
+                apply(
+                  dependencies.library,
+                  requests,
+                  strings,
+                  sheetBulletins.target,
+                  platform: platform,
+                );
+              }
+            })
+            .ignore();
         return;
       }
       apply(

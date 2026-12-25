@@ -9,6 +9,7 @@ import 'package:bulletins/bulletins.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatPreImeBackBinding;
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart';
 import 'package:flutter/material.dart';
@@ -16,6 +17,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/test_dependencies.dart';
+import '../../../support/test_l10n.dart';
 
 void main() {
   testWidgets('the attach button tapped again while its sheet opens or is '
@@ -61,6 +63,8 @@ void main() {
     late BuildContext home;
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) =>
             AppChrome(dependencies: dependencies, child: child!),
         home: Scaffold(
@@ -76,6 +80,7 @@ void main() {
     final attach = ChatAttach(
       dependencies: dependencies,
       composer: composer,
+      l10n: () => TestL10n.en,
       bulletins: BulletinSurfaces()..register(bulletins),
       send: (_) async {},
     );

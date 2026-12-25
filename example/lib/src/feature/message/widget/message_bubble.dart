@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
@@ -264,7 +265,7 @@ class DemoMessageBubble extends StatelessWidget {
     bool hovered = false,
     DemoDelivery? delivery,
   }) {
-    final content = message.text ?? 'Message #${message.id}';
+    final content = message.text ?? context.l10n.messageNumber(message.id);
     // Prefer the host pre-parsed AST — parsing belongs at ingest, not mount.
     final markdown = message.markdownBody;
     final outgoing = _isOutgoing(message.sender);
@@ -904,8 +905,8 @@ class DemoChunkErrorTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = attempt > 1
-        ? 'Failed to load messages $firstId–$lastId (attempt $attempt)'
-        : 'Failed to load messages $firstId–$lastId';
+        ? context.l10n.messagesFailedAgain(firstId, lastId, attempt)
+        : context.l10n.messagesFailed(firstId, lastId);
     final layout = _layoutOf(context);
     final tokens = MessageTokensScope.of(context).placeholder;
     return LayoutBuilder(
@@ -950,7 +951,7 @@ class DemoChunkErrorTile extends StatelessWidget {
                         foregroundColor: tokens.errorAccent,
                         visualDensity: VisualDensity.compact,
                       ),
-                      child: const Text('Retry'),
+                      child: Text(context.l10n.actionRetry),
                     ),
                   ],
                 ),
@@ -981,7 +982,7 @@ class DemoEmptyState extends StatelessWidget {
           Icon(Icons.forum_outlined, size: 48, color: tokens.emptyIcon),
           const SizedBox(height: 12),
           Text(
-            'No messages yet',
+            context.l10n.messagesEmptyTitle,
             style: TextStyle(
               color: tokens.emptyTitle,
               fontSize: 16,
@@ -990,7 +991,7 @@ class DemoEmptyState extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Start the conversation below.',
+            context.l10n.messagesEmptyHint,
             style: TextStyle(color: tokens.emptyHint, fontSize: 13),
           ),
         ],

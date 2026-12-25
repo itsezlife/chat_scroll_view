@@ -1,7 +1,7 @@
 import 'package:attach_model/attach_model.dart' show SendRejection;
 import 'package:bulletins/bulletins.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/util/chat_copy_feedback.dart';
-import 'package:chat_scroll_view_example/src/common/util/russian_plural.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
@@ -12,9 +12,6 @@ import 'package:mpx_core/mpx_core.dart';
 /// The words of the chat's own bulletins (ADR 045: a bulletin's message is
 /// the host's). A pack's texts are the chrome's `PackSheetStrings`, and the
 /// Undo label `BulletinStrings`.
-///
-/// [english] holds the English texts; [russian] is the demo's language, as
-/// `demoChromeStrings` is.
 @immutable
 final class ChatBulletinStrings {
   /// A set of every text.
@@ -27,55 +24,27 @@ final class ChatBulletinStrings {
     required this.gifsLimit,
     required this.gifReplaced,
     required this.gifSaved,
-    required this.messageCopied,
-    required this.textCopied,
-    required this.codeCopied,
-    required this.linkCopied,
+    required this.copied,
     required this.formatOffer,
     required this.notSent,
     required this.editFailed,
   });
 
-  /// The English texts.
-  static const ChatBulletinStrings english = ChatBulletinStrings(
-    favouriteAdded: 'Sticker was added to Favorites',
-    favouriteRemoved: 'Sticker was removed from Favorites',
-    recentRemoved: 'Sticker was removed from Recent',
-    favouritesLimit: _englishFavouritesLimit,
-    favouriteReplaced: 'An older sticker was replaced with this one.',
-    gifsLimit: _englishGifsLimit,
-    gifReplaced: 'An older GIF was replaced with this one.',
-    gifSaved: 'Added to saved GIFs',
-    messageCopied: 'Message copied to clipboard.',
-    textCopied: 'Text copied to clipboard',
-    codeCopied: 'Code copied to clipboard',
-    linkCopied: 'Link copied to clipboard',
-    formatOffer: 'Apply formatting',
-    notSent: _englishNotSent,
-    editFailed: "Sorry, you can't edit this message.",
+  /// The texts of [l10n]'s language.
+  factory ChatBulletinStrings.of(AppLocalizations l10n) => ChatBulletinStrings(
+    favouriteAdded: l10n.bulletinFavouriteAdded,
+    favouriteRemoved: l10n.bulletinFavouriteRemoved,
+    recentRemoved: l10n.bulletinRecentRemoved,
+    favouritesLimit: l10n.bulletinFavouritesLimit,
+    favouriteReplaced: l10n.bulletinFavouriteReplaced,
+    gifsLimit: l10n.bulletinGifsLimit,
+    gifReplaced: l10n.bulletinGifReplaced,
+    gifSaved: l10n.bulletinGifSaved,
+    copied: (kind) => l10n.bulletinCopied(kind.name),
+    formatOffer: l10n.bulletinFormatOffer,
+    notSent: (rejection) => l10n.bulletinNotSent(rejection.name),
+    editFailed: l10n.bulletinEditFailed,
   );
-
-  /// The demo's Russian.
-  static const ChatBulletinStrings russian = ChatBulletinStrings(
-    favouriteAdded: 'Стикер добавлен в Избранное',
-    favouriteRemoved: 'Стикер удалён из Избранного',
-    recentRemoved: 'Стикер удалён из Недавних',
-    favouritesLimit: _russianFavouritesLimit,
-    favouriteReplaced: 'Более старый стикер заменён этим.',
-    gifsLimit: _russianGifsLimit,
-    gifReplaced: 'Более старый GIF заменён этим.',
-    gifSaved: 'GIF добавлен в сохранённые',
-    messageCopied: 'Сообщение скопировано в буфер обмена.',
-    textCopied: 'Текст скопирован в буфер обмена',
-    codeCopied: 'Код скопирован в буфер обмена',
-    linkCopied: 'Ссылка скопирована в буфер обмена',
-    formatOffer: 'Применить форматирование',
-    notSent: _russianNotSent,
-    editFailed: 'К сожалению, это сообщение нельзя изменить.',
-  );
-
-  /// The set the demo shows: [russian], the language of its chrome strings.
-  static const ChatBulletinStrings demo = russian;
 
   /// A sticker became a favourite.
   final String favouriteAdded;
@@ -101,17 +70,8 @@ final class ChatBulletinStrings {
   /// A GIF was saved.
   final String gifSaved;
 
-  /// A message was copied.
-  final String messageCopied;
-
-  /// Selected text or messages were copied.
-  final String textCopied;
-
-  /// Code was copied.
-  final String codeCopied;
-
-  /// A link was copied.
-  final String linkCopied;
+  /// Something of a chat was copied, saying what.
+  final String Function(ChatCopyKind kind) copied;
 
   /// The offer to apply the formatting of a plain paste.
   final String formatOffer;
@@ -123,33 +83,6 @@ final class ChatBulletinStrings {
   /// before the edit.
   final String editFailed;
 }
-
-String _englishFavouritesLimit(int limit) => 'Limit of $limit Stickers Reached';
-
-String _englishGifsLimit(int limit) => 'Limit of $limit GIFs Reached';
-
-String _russianFavouritesLimit(int limit) =>
-    'Достигнут лимит в $limit ${RussianPlural.wordOf(limit, 'стикер', 'стикера', 'стикеров')}';
-
-String _russianGifsLimit(int limit) => 'Достигнут лимит в $limit GIF';
-
-String _englishNotSent(SendRejection rejection) => switch (rejection) {
-  SendRejection.empty => 'Not sent: nothing to send',
-  SendRejection.captionTooLong => 'Not sent: the caption is too long',
-  SendRejection.timerWithSchedule =>
-    'Not sent: media with a timer cannot be scheduled',
-  SendRejection.scheduleNotAllowed =>
-    'Not sent: scheduled messages are not available here',
-};
-
-String _russianNotSent(SendRejection rejection) => switch (rejection) {
-  SendRejection.empty => 'Не отправлено: нечего отправлять',
-  SendRejection.captionTooLong => 'Не отправлено: подпись слишком длинная',
-  SendRejection.timerWithSchedule =>
-    'Не отправлено: медиа с таймером нельзя запланировать',
-  SendRejection.scheduleNotAllowed =>
-    'Не отправлено: отложенная отправка здесь недоступна',
-};
 
 /// The chat's bulletins: what each says, what leads it, and how long it
 /// stays. Values only; the chat screen shows them through its
@@ -248,24 +181,16 @@ abstract final class ChatBulletins {
   /// icon.
   /// Whether one shows at all is `ChatCopyFeedback`'s.
   static Bulletin copied(ChatCopyKind kind, ChatBulletinStrings strings) =>
-      switch (kind) {
-        ChatCopyKind.link => Bulletin(
-          message: strings.linkCopied,
-          leading: const BulletinLeading.icon(linkIcon),
-          duration: BulletinDuration.short,
-        ),
-        ChatCopyKind.messages ||
-        ChatCopyKind.textSelection ||
-        ChatCopyKind.code => Bulletin(
-          message: switch (kind) {
-            ChatCopyKind.messages => strings.messageCopied,
-            ChatCopyKind.code => strings.codeCopied,
-            _ => strings.textCopied,
-          },
-          leading: const BulletinLeading.icon(copyIcon),
-          duration: BulletinDuration.short,
-        ),
-      };
+      Bulletin(
+        message: strings.copied(kind),
+        leading: BulletinLeading.icon(switch (kind) {
+          ChatCopyKind.link => linkIcon,
+          ChatCopyKind.messages ||
+          ChatCopyKind.textSelection ||
+          ChatCopyKind.code => copyIcon,
+        }),
+        duration: BulletinDuration.short,
+      );
 
   /// An error: short, with the info icon.
   static Bulletin error(String message) => Bulletin(

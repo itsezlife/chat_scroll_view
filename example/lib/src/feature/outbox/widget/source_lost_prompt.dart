@@ -1,4 +1,4 @@
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mpx_library/mpx_library.dart';
@@ -18,12 +18,13 @@ abstract final class SourceLostPrompt {
     BuildContext context, {
     required FileIntake intake,
   }) async {
+    final l10n = context.l10n;
     final pick = await ChromeAlert.show(
       context,
-      title: DemoTransferStrings.sourceLostTitle,
-      message: DemoTransferStrings.sourceLostMessage,
-      confirm: DemoTransferStrings.pickFile,
-      cancel: DemoTransferStrings.cancel,
+      title: l10n.sourceLostTitle,
+      message: l10n.sourceLostMessage,
+      confirm: l10n.sourceLostPickFile,
+      cancel: l10n.sourceLostCancel,
       destructive: false,
     );
     if (pick != true) return null;

@@ -10,7 +10,6 @@ import 'package:bulletins/bulletins.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatSelectionPolicy;
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
@@ -39,6 +38,8 @@ import '../../../support/disposal_watch.dart';
 import '../../../support/fake_soft_keyboard.dart';
 import '../../../support/input_harness.dart';
 import '../../../support/test_dependencies.dart';
+
+import '../../../support/test_l10n.dart';
 
 const _thumbsUp = '\u{1F44D}';
 
@@ -209,6 +210,7 @@ void main() {
   group('on a platform where the panel replaces the keyboard', () {
     testWidgets('the panel button opens the panel and the icon says what the '
         'next press does', (tester) async {
+      TestL10n.speakRussian(tester);
       final rig = await _mobileRig(tester);
       expect(find.byType(PanelCatalogViewport), findsNothing);
       expect(
@@ -1531,7 +1533,7 @@ void main() {
         'section and its strip tab appear', (tester) async {
       final rig = await _mobileRig(tester);
       final sun = StaticStickerPack.stickers.first.key;
-      final favourites = demoChromeStrings.panel.favouriteStickersTitle;
+      final favourites = TestL10n.chrome.panel.favouriteStickersTitle;
       await _open(tester, rig);
       rig.set.shell.selectPage('stickers');
       await rig.settle(tester);

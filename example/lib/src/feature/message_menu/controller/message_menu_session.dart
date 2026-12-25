@@ -4,12 +4,16 @@ import 'package:bulletins/bulletins.dart' show BulletinSurfaces;
 import 'package:chat_capabilities/chat_capabilities.dart'
     show ProtectionFlags, WriteAccess;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
 import 'package:chat_scroll_view_example/src/common/util/chat_copy_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_copy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_messages_copy_format.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_icons.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_label.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_emoji_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_chrome.dart';
@@ -166,134 +170,148 @@ abstract final class MessageMenuCatalog {
     MessageMenuEntry.clearSelection => MessageMenuActionId.clearSelection,
   };
 
-  /// The row of [entry] under [policy], [content] the message's sticker
-  /// (whose pack row reads by whether it is installed); null for
-  /// [MessageMenuEntry.media].
+  /// The row of [entry] under [policy] in [l10n]'s language, [content] the
+  /// message's sticker (whose pack row reads by whether it is installed);
+  /// null for [MessageMenuEntry.media].
   static ChatMessageMenuItem? rowOf(
     MessageMenuEntry entry,
     MessageMenuPolicy policy, {
+    required AppLocalizations l10n,
     MessageMenuContent? content,
   }) {
     final id = idOf(entry);
     if (id == null) return null;
     final (label, icon) = _lookOf(entry, policy, content);
-    return ChatMessageMenuItem(id: id, label: label, icon: icon);
+    return ChatMessageMenuItem(id: id, label: label.text(l10n), icon: icon);
   }
 
-  static (String, IconData) _lookOf(
+  static (MessageMenuLabel, IconData) _lookOf(
     MessageMenuEntry entry,
     MessageMenuPolicy policy,
     MessageMenuContent? content,
   ) => switch (entry) {
     MessageMenuEntry.retry => (
-      'Retry',
+      MessageMenuLabel.retry,
       MessageMenuIcons.of(ChromeIconId.retry),
     ),
     MessageMenuEntry.reply => (
-      'Reply',
+      MessageMenuLabel.reply,
       MessageMenuIcons.of(ChromeIconId.reply),
     ),
-    MessageMenuEntry.copy => ('Copy', MessageMenuIcons.of(ChromeIconId.copy)),
+    MessageMenuEntry.copy => (
+      MessageMenuLabel.copy,
+      MessageMenuIcons.of(ChromeIconId.copy),
+    ),
     MessageMenuEntry.copySelectedMessages => (
-      'Copy Selected as Text',
+      MessageMenuLabel.copySelectedMessages,
       MessageMenuIcons.of(ChromeIconId.copy),
     ),
     MessageMenuEntry.copySelectedText => (
-      'Copy Selected Text',
+      MessageMenuLabel.copySelectedText,
       MessageMenuIcons.of(ChromeIconId.copy),
     ),
     MessageMenuEntry.copyLink => (
-      'Copy link',
+      MessageMenuLabel.copyLink,
       MessageMenuIcons.of(ChromeIconId.link),
     ),
     MessageMenuEntry.copyCode => (
-      'Copy code',
+      MessageMenuLabel.copyCode,
       MessageMenuIcons.of(ChromeIconId.code),
     ),
     MessageMenuEntry.addFavourite => (
-      'Add to Favorites',
+      MessageMenuLabel.addFavourite,
       MessageMenuIcons.of(ChromeIconId.favourite),
     ),
     MessageMenuEntry.removeFavourite => (
       switch (policy) {
         MessageMenuPolicy$Android() ||
-        MessageMenuPolicy$Web() => 'Delete from Favorites',
+        MessageMenuPolicy$Web() => MessageMenuLabel.deleteFavourite,
         MessageMenuPolicy$IOS() ||
-        MessageMenuPolicy$Desktop() => 'Remove from Favorites',
+        MessageMenuPolicy$Desktop() => MessageMenuLabel.removeFavourite,
       },
       MessageMenuIcons.of(ChromeIconId.unfavourite),
     ),
     MessageMenuEntry.viewPack => (
       switch ((policy, content)) {
-        (MessageMenuPolicy$Android(), _) => 'Add to Stickers',
+        (MessageMenuPolicy$Android(), _) => MessageMenuLabel.addToStickers,
         (
           MessageMenuPolicy$Desktop(),
           MessageMenuContent$Sticker(packInstalled: false),
         ) =>
-          'Add stickers',
-        (MessageMenuPolicy$Desktop(), _) => 'View sticker set',
-        (MessageMenuPolicy$IOS() || MessageMenuPolicy$Web(), _) => 'View Pack',
+          MessageMenuLabel.addStickers,
+        (MessageMenuPolicy$Desktop(), _) => MessageMenuLabel.viewStickerSet,
+        (MessageMenuPolicy$IOS() || MessageMenuPolicy$Web(), _) =>
+          MessageMenuLabel.viewPack,
       },
       MessageMenuIcons.of(ChromeIconId.stickers),
     ),
     MessageMenuEntry.saveGif => (
       switch (policy) {
         MessageMenuPolicy$Android() ||
-        MessageMenuPolicy$Web() => 'Save to GIFs',
-        MessageMenuPolicy$IOS() || MessageMenuPolicy$Desktop() => 'Save GIF',
+        MessageMenuPolicy$Web() => MessageMenuLabel.saveToGifs,
+        MessageMenuPolicy$IOS() ||
+        MessageMenuPolicy$Desktop() => MessageMenuLabel.saveGif,
       },
       MessageMenuIcons.of(ChromeIconId.gif),
     ),
-    MessageMenuEntry.media => ('', MessageMenuIcons.of(ChromeIconId.image)),
-    MessageMenuEntry.edit => ('Edit', MessageMenuIcons.of(ChromeIconId.edit)),
-    MessageMenuEntry.pin => ('Pin', MessageMenuIcons.of(ChromeIconId.pin)),
+    MessageMenuEntry.media => throw StateError(
+      'The media entry has rows of its own',
+    ),
+    MessageMenuEntry.edit => (
+      MessageMenuLabel.edit,
+      MessageMenuIcons.of(ChromeIconId.edit),
+    ),
+    MessageMenuEntry.pin => (
+      MessageMenuLabel.pin,
+      MessageMenuIcons.of(ChromeIconId.pin),
+    ),
     MessageMenuEntry.forward || MessageMenuEntry.forwardItem => (
-      'Forward',
+      MessageMenuLabel.forward,
       MessageMenuIcons.of(ChromeIconId.forward),
     ),
     MessageMenuEntry.forwardSelected => (
-      'Forward Selected',
+      MessageMenuLabel.forwardSelected,
       MessageMenuIcons.of(ChromeIconId.forward),
     ),
     MessageMenuEntry.cancelSending || MessageMenuEntry.cancelSendingItem => (
       switch (policy) {
         MessageMenuPolicy$Android() ||
-        MessageMenuPolicy$Web() => 'Cancel sending',
-        MessageMenuPolicy$IOS() => 'Cancel Sending',
-        MessageMenuPolicy$Desktop() => 'Cancel upload',
+        MessageMenuPolicy$Web() => MessageMenuLabel.cancelSending,
+        MessageMenuPolicy$IOS() => MessageMenuLabel.cancelSendingTitled,
+        MessageMenuPolicy$Desktop() => MessageMenuLabel.cancelUpload,
       },
       MessageMenuIcons.of(ChromeIconId.delete),
     ),
     // Android names the cancel of an edit as the cancel of a send.
     MessageMenuEntry.cancelEditing => (
       switch (policy) {
-        MessageMenuPolicy$Android() => 'Cancel sending',
-        MessageMenuPolicy$IOS() => 'Cancel Editing',
+        MessageMenuPolicy$Android() => MessageMenuLabel.cancelSending,
+        MessageMenuPolicy$IOS() => MessageMenuLabel.cancelEditingTitled,
         MessageMenuPolicy$Desktop() ||
-        MessageMenuPolicy$Web() => 'Cancel editing',
+        MessageMenuPolicy$Web() => MessageMenuLabel.cancelEditing,
       },
       MessageMenuIcons.of(ChromeIconId.close),
     ),
     MessageMenuEntry.deleteUnsent ||
     MessageMenuEntry.delete ||
     MessageMenuEntry.deleteItem => (
-      'Delete',
+      MessageMenuLabel.delete,
       MessageMenuIcons.of(ChromeIconId.delete),
     ),
     MessageMenuEntry.deleteSelected => (
-      'Delete Selected',
+      MessageMenuLabel.deleteSelected,
       MessageMenuIcons.of(ChromeIconId.delete),
     ),
     MessageMenuEntry.select => (
-      'Select',
+      MessageMenuLabel.selectMessage,
       MessageMenuIcons.of(ChromeIconId.select),
     ),
     MessageMenuEntry.selectUpTo => (
-      'Select up to this message',
+      MessageMenuLabel.selectUpTo,
       MessageMenuIcons.of(ChromeIconId.selectUpTo),
     ),
     MessageMenuEntry.clearSelection => (
-      'Clear Selection',
+      MessageMenuLabel.clearSelection,
       MessageMenuIcons.of(ChromeIconId.deselect),
     ),
   };
@@ -346,7 +364,7 @@ final class MessageMenuActions {
     this.onEmojiPacks,
     this.onViewPack,
     this.onLibraryEdit,
-    this.onNotice,
+    this.onNotBuilt,
     this.onMessageLogs,
     this.onDenied,
     this.onMediaAction,
@@ -450,9 +468,9 @@ final class MessageMenuActions {
   /// taken away, a GIF saved.
   final ValueChanged<LibraryEdit>? onLibraryEdit;
 
-  /// Shows what a demo row with no handler would do (a reaction, a reply, a
-  /// pin, a forward): the host's bulletin. Nothing shows when null.
-  final ValueChanged<String>? onNotice;
+  /// A row or a reaction with no handler was chosen: the host says it is not
+  /// built. Nothing shows when null.
+  final ValueChanged<NotBuilt>? onNotBuilt;
 
   /// A row chosen while the menu was up whose entry protection took away
   /// meanwhile (Forward, Save GIF; `MessageMenuPolicy.deniedBy`): the row's
@@ -773,6 +791,7 @@ final class MessageMenu {
     final answer = menuPolicy.answer(query);
     if (!answer.opens) return;
 
+    final l10n = context.l10n;
     final selectPolicy = selectionPolicy;
     final selectedSnapshot = _selectedOf(request);
     final idle = request.membership == ChatMessageMenuMembership.idle;
@@ -797,6 +816,7 @@ final class MessageMenu {
       final actionsOf? => MessageMenuMediaRows.rowsForTargets(
         mediaTargets,
         (item) => actionsOf(request.messageId, item),
+        l10n: l10n,
         saveEntry: saveEntry,
       ),
       null => const <ChatMessageMenuItem>[],
@@ -807,7 +827,12 @@ final class MessageMenu {
       for (final entry in answer.entries)
         if (entry == MessageMenuEntry.media)
           ...mediaRows
-        else if (MessageMenuCatalog.rowOf(entry, menuPolicy, content: content)
+        else if (MessageMenuCatalog.rowOf(
+              entry,
+              menuPolicy,
+              l10n: l10n,
+              content: content,
+            )
             case final row?) ...[
           row,
         ],
@@ -853,7 +878,7 @@ final class MessageMenu {
         if (actions.onMessageLogs != null && idle)
           ChatMessageMenuItem(
             id: MessageMenuActionId.messageLogs,
-            label: 'Logs of this message',
+            label: MessageMenuLabel.messageLogs.text(l10n),
             icon: MessageMenuIcons.of(ChromeIconId.log),
           ),
         if (packsInCard && packs.isNotEmpty && packsSource != null) ...[
@@ -946,7 +971,7 @@ final class MessageMenu {
           onReact(reaction);
           return;
         }
-        actions.onNotice?.call('Reacted $reaction');
+        actions.onNotBuilt?.call(NotBuilt.react);
       case ChatMessageMenuItemResult(:final itemId):
         // Protection may have changed while the menu was up.
         final targets = _targetsOf(request, selectedSnapshot);
@@ -979,7 +1004,7 @@ final class MessageMenu {
                 onForwardItem(request.messageId, item);
                 return;
               }
-              actions.onNotice?.call(MessageMenuActionId.forwardItem);
+              actions.onNotBuilt?.call(NotBuilt.forward);
             }
           case MessageMenuActionId.deleteItem:
             if (_pressedItemOf(request) case final item?) {
@@ -1076,23 +1101,19 @@ final class MessageMenu {
               onReply(request.messageId);
               return;
             }
-            actions.onNotice?.call(MessageMenuActionId.reply);
+            actions.onNotBuilt?.call(NotBuilt.reply);
           case MessageMenuActionId.pin:
             if (actions.onPin case final onPin?) {
               onPin(request.messageId);
               return;
             }
-            actions.onNotice?.call(MessageMenuActionId.pin);
+            actions.onNotBuilt?.call(NotBuilt.pin);
           case MessageMenuActionId.forward:
             if (actions.onForward case final onForward?) {
               onForward(request.messageId, selectedSnapshot);
               return;
             }
-            actions.onNotice?.call(
-              request.overSelection
-                  ? 'forward ${selectedSnapshot.length}'
-                  : MessageMenuActionId.forward,
-            );
+            actions.onNotBuilt?.call(NotBuilt.forward);
           default:
             if (MessageMenuMediaRows.actionOf(itemId) case final action?) {
               for (final item in mediaTargets) {

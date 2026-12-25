@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_editability.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
@@ -15,6 +16,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart' show MediaItemAction;
+
+import '../../../support/test_l10n.dart';
 
 class _OneMessageSource extends ChatDataSource {
   _OneMessageSource({String content = 'hello'}) {
@@ -98,6 +101,8 @@ void main() {
       ChromeThemeScope(
         palette: const ChromePalette.dark(),
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: Builder(
               builder: (context) => TextButton(
@@ -144,6 +149,8 @@ void main() {
         ChromeThemeScope(
           palette: const ChromePalette.dark(),
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
               body: Builder(
                 builder: (context) => TextButton(
@@ -199,7 +206,12 @@ void main() {
       MessageMenuEntry entry,
       MessageMenuPolicy policy, [
       MessageMenuContent? content,
-    ]) => switch (MessageMenuCatalog.rowOf(entry, policy, content: content)) {
+    ]) => switch (MessageMenuCatalog.rowOf(
+      entry,
+      policy,
+      l10n: TestL10n.en,
+      content: content,
+    )) {
       ChatMessageMenuAction(:final label) => label,
       _ => fail('no row for $entry'),
     };
@@ -279,7 +291,14 @@ void main() {
         expect(MessageMenuCatalog.idOf(entry), id);
         expect(label(entry, desktop), text);
       }
-      expect(MessageMenuCatalog.rowOf(MessageMenuEntry.media, desktop), isNull);
+      expect(
+        MessageMenuCatalog.rowOf(
+          MessageMenuEntry.media,
+          desktop,
+          l10n: TestL10n.en,
+        ),
+        isNull,
+      );
     });
 
     test('every row shows a glyph of the chrome icon font', () {
@@ -290,7 +309,12 @@ void main() {
         MessageMenuPolicy.web(touch: false),
       ]) {
         for (final entry in MessageMenuEntry.values) {
-          switch (MessageMenuCatalog.rowOf(entry, policy, content: installed)) {
+          switch (MessageMenuCatalog.rowOf(
+            entry,
+            policy,
+            l10n: TestL10n.en,
+            content: installed,
+          )) {
             case ChatMessageMenuAction(:final icon):
               expect(icon.fontFamily, 'Lucide', reason: '$entry on $policy');
               expect(icon.fontPackage, 'chrome_foundation');
@@ -300,6 +324,7 @@ void main() {
       }
       for (final row in MessageMenuMediaRows.rowsFor(
         MediaItemAction.values.toSet(),
+        TestL10n.en,
       )) {
         switch (row) {
           case ChatMessageMenuAction(:final icon, :final id):
@@ -334,6 +359,8 @@ void main() {
         ChromeThemeScope(
           palette: const ChromePalette.dark(),
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
               body: Builder(
                 builder: (context) => TextButton(
@@ -522,6 +549,8 @@ void main() {
       ChromeThemeScope(
         palette: const ChromePalette.dark(),
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: Builder(
               builder: (context) => TextButton(
@@ -577,6 +606,8 @@ void main() {
           ChromeThemeScope(
             palette: const ChromePalette.dark(),
             child: MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
               home: Scaffold(
                 body: Builder(
                   builder: (context) => TextButton(
@@ -644,6 +675,8 @@ void main() {
           palette: const ChromePalette.dark(),
           pointerMenu: PointerMenuTokens.night,
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
               body: Builder(
                 builder: (context) => TextButton(
@@ -737,6 +770,8 @@ void main() {
           palette: const ChromePalette.dark(),
           pointerMenu: PointerMenuTokens.night,
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
               body: Builder(
                 builder: (context) => TextButton(

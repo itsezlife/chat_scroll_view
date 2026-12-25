@@ -13,7 +13,6 @@ import 'package:chat_scroll_view_example/src/backend/supabase/account_backend_su
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/platform/database.dart';
 import 'package:chat_scroll_view_example/src/common/storage/database.dart';
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/account_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/app/controller/frame_rate_boost.dart';
 import 'package:chat_scroll_view_example/src/feature/app/controller/pre_ime_back.dart';
@@ -34,6 +33,7 @@ import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_w
 import 'package:chat_scroll_view_example/src/feature/media_stack/controller/system_reduced_motion.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_stack_composition.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/data/app_notice_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notifications_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/account_messages_outbox.dart';
@@ -42,7 +42,6 @@ import 'package:chat_scroll_view_example/src/feature/outbox/data/outbox_composit
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/packs_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/wallpaper/data/demo_wallpaper.dart';
-import 'package:chat_ui/chat_ui.dart' show NotificationStringsWords;
 import 'package:content_assets/content_assets.dart';
 import 'package:control/control.dart';
 import 'package:emoji_catalog_pack/emoji_catalog_pack.dart'
@@ -380,6 +379,7 @@ _dependencySteps = <String, _InitializationStep>{
       ..archiveHintShown = stores.archiveHintShown
       ..archiveHelpShown = stores.archiveHelpShown
       ..swipeAction = stores.swipeAction
+      ..language = stores.language
       ..centerBands = stores.centerBands
       ..drafts = stores.drafts
       ..clipboard = context.environment.clipboard;
@@ -571,6 +571,7 @@ _dependencySteps = <String, _InitializationStep>{
       lifecycle: context.lifecycle,
       network: context.signals.network,
       transfers: environment.outboxTransfers,
+      l10n: () => dependencies.language.value.value.localizations,
       // The journal is the outbox's truth, not a cache: the disk switch
       // leaves it on disk.
       directory: switch (environment.cacheDirectory) {
@@ -624,7 +625,9 @@ _dependencySteps = <String, _InitializationStep>{
       teardowns: context.teardowns,
       start: context.start,
       platform: context.environment.notifications(
-        strings: NotificationStringsWords.of(demoChromeStrings),
+        strings: AppNoticeStrings(
+          () => dependencies.language.value.value.localizations,
+        ),
         policy: policy,
         store: dependencies.keyValueStore,
         envelope: context.envelope,

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' show lerpDouble;
 
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/widget/glass_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/cap_hit_shake.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header_motion.dart';
@@ -396,9 +397,10 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
                     child: GlassHeaderButton(
                       key: ChatHeader.backKey,
                       label: switch (mode) {
-                        ChatHeaderMode.selection => 'Clear selection',
-                        ChatHeaderMode.search => 'Close search',
-                        ChatHeaderMode.chat => 'Back',
+                        ChatHeaderMode.selection =>
+                          context.l10n.actionClearSelection,
+                        ChatHeaderMode.search => context.l10n.actionCloseSearch,
+                        ChatHeaderMode.chat => context.l10n.actionBack,
                       },
                       lone: true,
                       icon: AnimatedChromeGlyph(
@@ -478,7 +480,7 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
 
   Widget _countOf(BuildContext context, double shown) {
     final palette = ChromeThemeScope.paletteOf(context);
-    final text = _count == 1 ? '1 message' : '$_count messages';
+    final text = context.l10n.chatMessagesSelected(_count);
     final count = ChromeRollingText(
       key: ChatHeader.countKey,
       text: text,
@@ -514,7 +516,7 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
       if (widget.onSearch case final onSearch?)
         GlassHeaderButton(
           key: interactive ? ChatHeader.searchKey : null,
-          label: 'Search',
+          label: context.l10n.actionSearch,
           lone: lone,
           icon: const ChromeIcon(ChromeIconId.search),
           onPressed: onSearch,
@@ -524,7 +526,7 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
           child: Builder(
             builder: (context) => GlassHeaderButton(
               key: interactive ? ChatHeader.menuKey : null,
-              label: 'More options',
+              label: context.l10n.actionMoreOptions,
               lone: lone,
               icon: const ChromeIcon(ChromeIconId.more),
               onPressed: () => unawaited(ChromeMenuAnchor.of(context).open()),
@@ -588,7 +590,7 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
     return ChromeMenuAnchor(
       entries: () => widget.menu,
       onOpenChanged: widget.onMenuOpenChanged,
-      dismissLabel: 'Close menu',
+      dismissLabel: context.l10n.actionCloseMenu,
       look: GlassMenuLook(
         // The menu grows out of the end pill in the header's colours,
         // keeping the menu's own shape and frost.

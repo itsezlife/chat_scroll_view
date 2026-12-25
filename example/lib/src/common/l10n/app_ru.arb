@@ -1,0 +1,1814 @@
+{
+  "@@locale": "ru",
+  "appTitle": "Chat Scroll View",
+  "@appTitle": {
+    "description": "The name of the app, as the system lists it."
+  },
+  "settingsLanguageSection": "Язык",
+  "settingsLanguage": "{language, select, system{Как в системе} russian{Русский} english{English} other{{language}}}",
+  "@settingsLanguage": {
+    "description": "A choice of the language setting; a language is named in itself.",
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "panelTabLabel": "{id, select, emoji{Эмодзи} stickers{Стикеры} gif{GIF} other{{id}}}",
+  "@panelTabLabel": {
+    "description": "A page of the emoji panel by its id.",
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "panelCategoryTitle": "{id, select, people{Смайлики и люди} nature{Животные и природа} food{Еда и напитки} travel{Путешествия и места} activity{Активности} objects{Предметы} symbols{Символы} other{{id}}}",
+  "@panelCategoryTitle": {
+    "description": "An emoji category by its id.",
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "panelRecentlyUsedTitle": "Недавние",
+  "panelFavouriteStickersTitle": "Избранные",
+  "panelSearchResultsTitle": "Результат поиска",
+  "panelSearchHint": "Поиск",
+  "panelSearchEmpty": "Эмодзи не найдены",
+  "panelClearRecentsTitle": "Очистить недавние эмодзи",
+  "panelClearRecentsMessage": "Вы хотите очистить все недавние эмодзи?",
+  "panelClearAction": "Очистить",
+  "panelCancelAction": "Отмена",
+  "panelCopyAction": "Копировать",
+  "panelRemoveRecentAction": "Удалить из недавних",
+  "panelClearRecentAction": "Очистить недавние",
+  "panelColorAllTitle": "Выберите тон кожи по умолчанию",
+  "panelGifsEmpty": "GIF не найдены",
+  "panelStickersEmpty": "Стикеров пока нет",
+  "panelGifsFailed": "Не удалось загрузить GIF",
+  "panelRetryAction": "Повторить",
+  "panelClearRecentStickersTitle": "Очистить недавние стикеры",
+  "panelClearRecentStickersMessage": "Вы хотите очистить все недавние стикеры?",
+  "panelSendStickerAction": "Отправить стикер",
+  "panelSendEmojiAction": "Отправить эмодзи",
+  "panelSendGifAction": "Отправить GIF",
+  "panelSendWithoutSoundAction": "Отправить без звука",
+  "panelAddToFavouritesAction": "Добавить в избранное",
+  "panelRemoveFromFavouritesAction": "Удалить из избранного",
+  "panelViewPackAction": "Показать набор",
+  "panelDeleteFromRecentAction": "Удалить из недавних",
+  "panelCopyEmojiAction": "Копировать эмодзи",
+  "panelSaveGifAction": "Сохранить в GIF",
+  "panelDeleteGifAction": "Удалить",
+  "panelRemovePackAction": "Удалить набор",
+  "panelUnavailableTab": "{label}, недоступно",
+  "@panelUnavailableTab": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "composerMessageHint": "Сообщение",
+  "composerSendAction": "Отправить",
+  "composerConfirmEditAction": "Сохранить изменения",
+  "composerRecordVoiceAction": "Записать голосовое сообщение",
+  "composerAttachAction": "Прикрепить",
+  "composerShowPanelAction": "Показать панель эмодзи",
+  "composerShowKeyboardAction": "Показать клавиатуру",
+  "composerDismissHeaderAction": "Отмена",
+  "composerPastePlainAction": "Вставить без форматирования",
+  "composerReplyTo": "Ответ для {name}",
+  "@composerReplyTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "composerEditingMessage": "Редактирование сообщения",
+  "composerUnavailableAction": "{label}, недоступно",
+  "@composerUnavailableAction": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "composerSlowModeStarted": "Медленный режим: отправить снова можно через {countdown}",
+  "@composerSlowModeStarted": {
+    "placeholders": {
+      "countdown": {
+        "type": "String"
+      }
+    }
+  },
+  "composerSlowModeEnded": "Можно отправить сообщение",
+  "draftOptionsLinkTitle": "Предпросмотр ссылки",
+  "draftOptionsLinkSubtitle": "Вы можете настроить ссылку",
+  "draftOptionsMoveUp": "Переместить вверх",
+  "draftOptionsMoveDown": "Переместить вниз",
+  "draftOptionsEnlargePhoto": "Увеличить фото",
+  "draftOptionsShrinkPhoto": "Уменьшить фото",
+  "draftOptionsEnlargeVideo": "Увеличить видео",
+  "draftOptionsShrinkVideo": "Уменьшить видео",
+  "draftOptionsApplyChanges": "Применить изменения",
+  "draftOptionsDoNotPreview": "Не показывать превью",
+  "draftOptionsRemovePreview": "Убрать превью",
+  "draftOptionsChooseLinkHint": "Нажмите на ссылку, чтобы выбрать",
+  "draftOptionsSave": "Сохранить",
+  "draftOptionsCancel": "Отмена",
+  "draftOptionsDismiss": "Закрыть",
+  "draftOptionsLoadingPreview": "Загрузка превью",
+  "draftOptionsPreviewLoaded": "Превью загружено",
+  "formattingQuoteAction": "Цитата",
+  "formattingSpoilerAction": "Спойлер",
+  "formattingBoldAction": "Жирный",
+  "formattingItalicAction": "Курсив",
+  "formattingMonoAction": "Моноширинный",
+  "formattingStrikethroughAction": "Зачёркнутый",
+  "formattingUnderlineAction": "Подчёркнутый",
+  "formattingCreateLinkAction": "Создать ссылку",
+  "formattingEditLinkAction": "Изменить ссылку",
+  "formattingRemoveLinkAction": "Удалить ссылку",
+  "formattingCodeBlockAction": "Блок кода",
+  "formattingHeadingAction": "Заголовок {level}",
+  "@formattingHeadingAction": {
+    "placeholders": {
+      "level": {
+        "type": "int"
+      }
+    }
+  },
+  "formattingHorizontalRuleAction": "Разделитель",
+  "formattingBulletListAction": "Маркированный список",
+  "formattingNumberedListAction": "Нумерованный список",
+  "formattingClearFormattingAction": "Очистить форматирование",
+  "formattingMoreAction": "Ещё",
+  "formattingBackAction": "Назад",
+  "formattingBulletListItem": "Пункт маркированного списка",
+  "formattingNumberedListItem": "Пункт нумерованного списка {number}",
+  "@formattingNumberedListItem": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "editMenuUndoAction": "Отменить",
+  "editMenuRedoAction": "Повторить",
+  "editMenuCutAction": "Вырезать",
+  "editMenuCopyAction": "Копировать",
+  "editMenuPasteAction": "Вставить",
+  "editMenuDeleteAction": "Удалить",
+  "editMenuSelectAllAction": "Выделить всё",
+  "editMenuFormattingMenu": "Форматирование",
+  "editMenuBoldAction": "Жирный",
+  "editMenuItalicAction": "Курсив",
+  "editMenuUnderlineAction": "Подчёркнутый",
+  "editMenuStrikethroughAction": "Зачёркнутый",
+  "editMenuQuoteAction": "Цитата",
+  "editMenuMonospaceAction": "Моноширинный",
+  "editMenuSpoilerAction": "Спойлер",
+  "editMenuCreateLinkAction": "Создать ссылку",
+  "editMenuEditLinkAction": "Изменить ссылку",
+  "editMenuClearFormattingAction": "Очистить форматирование",
+  "editMenuPastePlainAction": "Вставить без форматирования",
+  "editMenuCodeBlockAction": "Блок кода",
+  "editMenuRemoveLinkAction": "Удалить ссылку",
+  "editMenuBulletListAction": "Маркированный список",
+  "editMenuNumberedListAction": "Нумерованный список",
+  "editMenuSpellingMenu": "Проверка орфографии",
+  "editMenuAddToDictionaryAction": "Добавить в словарь",
+  "editMenuIgnoreWordAction": "Пропустить слово",
+  "editMenuRemoveFromDictionaryAction": "Удалить из словаря",
+  "packSheetAddStickers": "{count, plural, one{Добавить {count} стикер} few{Добавить {count} стикера} many{Добавить {count} стикеров} other{Добавить {count} стикеров}}",
+  "@packSheetAddStickers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "packSheetRemoveStickers": "{count, plural, one{Удалить {count} стикер} few{Удалить {count} стикера} many{Удалить {count} стикеров} other{Удалить {count} стикеров}}",
+  "@packSheetRemoveStickers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "packSheetAddMasks": "{count, plural, one{Добавить {count} маску} few{Добавить {count} маски} many{Добавить {count} масок} other{Добавить {count} масок}}",
+  "@packSheetAddMasks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "packSheetRemoveMasks": "{count, plural, one{Удалить {count} маску} few{Удалить {count} маски} many{Удалить {count} масок} other{Удалить {count} масок}}",
+  "@packSheetRemoveMasks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "packSheetAddEmoji": "Добавить {count} эмодзи",
+  "@packSheetAddEmoji": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "packSheetRemoveEmoji": "Удалить {count} эмодзи",
+  "@packSheetRemoveEmoji": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "packSheetAddEmojiPacks": "{count, plural, one{Добавить {count} набор эмодзи} few{Добавить {count} набора эмодзи} many{Добавить {count} наборов эмодзи} other{Добавить {count} наборов эмодзи}}",
+  "@packSheetAddEmojiPacks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "packSheetRemoveEmojiPacks": "{count, plural, one{Удалить {count} набор эмодзи} few{Удалить {count} набора эмодзи} many{Удалить {count} наборов эмодзи} other{Удалить {count} наборов эмодзи}}",
+  "@packSheetRemoveEmojiPacks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "packSheetEmojiCount": "{count} эмодзи",
+  "@packSheetEmojiCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "packSheetAddPackAction": "Добавить",
+  "packSheetRemovePackAction": "Удалить",
+  "packSheetAddStickersLabel": "Добавить стикеры",
+  "packSheetAddEmojiLabel": "Добавить эмодзи",
+  "packSheetRemoveStickersLabel": "Удалить стикеры",
+  "packSheetRemoveEmojiLabel": "Удалить эмодзи",
+  "packSheetCloseAction": "Закрыть",
+  "packSheetShareAction": "Поделиться",
+  "packSheetCopyLinkAction": "Копировать ссылку",
+  "packSheetMoreOptionsLabel": "Другие действия",
+  "packSheetLinkCopied": "Ссылка скопирована в буфер обмена",
+  "packSheetStickersNotFound": "Стикеры не найдены",
+  "packSheetEmojiNotFound": "Набор эмодзи не найден.",
+  "packSheetStickersAdded": "Стикеры добавлены.",
+  "packSheetStickersAddedInfo": "Набор «{title}» добавлен в ваши стикеры.",
+  "@packSheetStickersAddedInfo": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "packSheetMasksAdded": "Маски добавлены.",
+  "packSheetMasksAddedInfo": "Набор «{title}» добавлен в ваши маски.",
+  "@packSheetMasksAddedInfo": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "packSheetEmojiAdded": "Эмодзи добавлены.",
+  "packSheetEmojiAddedInfo": "Набор «{title}» добавлен в ваши эмодзи.",
+  "@packSheetEmojiAddedInfo": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "packSheetEmojiPacksAddedInfo": "Добавлено наборов эмодзи: {count}.",
+  "@packSheetEmojiPacksAddedInfo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "packSheetStickersRemoved": "Стикеры удалены.",
+  "packSheetStickersRemovedInfo": "Набора «{title}» больше нет в ваших стикерах.",
+  "@packSheetStickersRemovedInfo": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "packSheetMasksRemoved": "Маски удалены.",
+  "packSheetMasksRemovedInfo": "Набора «{title}» больше нет в ваших масках.",
+  "@packSheetMasksRemovedInfo": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "packSheetEmojiRemoved": "Эмодзи удалены.",
+  "packSheetEmojiRemovedInfo": "Набора «{title}» больше нет в ваших эмодзи.",
+  "@packSheetEmojiRemovedInfo": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "packSheetEmojiPacksRemovedInfo": "Удалено наборов эмодзи: {count}.",
+  "@packSheetEmojiPacksRemovedInfo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "packSheetStickersArchived": "Стикеры в архиве.",
+  "packSheetStickersArchivedInfo": "Набор «{title}» перемещён в архив.",
+  "@packSheetStickersArchivedInfo": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "packSheetMasksArchived": "Маски в архиве.",
+  "packSheetMasksArchivedInfo": "Набор «{title}» перемещён в архив.",
+  "@packSheetMasksArchivedInfo": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "packSheetEmojiArchived": "Эмодзи в архиве.",
+  "packSheetEmojiArchivedInfo": "Набор «{title}» перемещён в архив.",
+  "@packSheetEmojiArchivedInfo": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "packSheetUndoAction": "Отменить",
+  "bulletinUndoAction": "Отменить",
+  "bulletinDismissAction": "Закрыть",
+  "attachDiscardSelectionTitle": "Отменить выбор?",
+  "attachLibraryHighQuality": "HD",
+  "attachDiscardSelectionMessage": "Закрыть меню вложений?",
+  "attachDiscardSelectionConfirm": "Отменить",
+  "attachDiscardSelectionKeep": "Назад",
+  "attachCancelSelectionTitle": "Отменить выбор?",
+  "attachCancelSelectionConfirm": "Да",
+  "attachCancelSelectionKeep": "Нет",
+  "attachGalleryTab": "Галерея",
+  "attachFilesTab": "Файл",
+  "attachPermissionNeeded": "Нужен доступ",
+  "attachCaptionPlaceholder": "Добавить подпись…",
+  "attachSendAction": "Отправить",
+  "attachMoreOptions": "Ещё",
+  "attachSendSilently": "Отправить без звука",
+  "attachSchedule": "Отложить",
+  "attachSendWhenOnline": "Отправить, когда будет в сети",
+  "attachCaptionAbove": "Подпись сверху",
+  "attachCaptionBelow": "Подпись снизу",
+  "attachOpenExternal": "Открыть во внешнем приложении",
+  "attachSendAsFile": "Отправить как файл",
+  "attachSendAsFiles": "Отправить как файлы",
+  "attachSendWithoutGrouping": "Отправить без группировки",
+  "attachEnableSpoiler": "Скрыть под спойлер",
+  "attachDisableSpoiler": "Убрать спойлер",
+  "attachHighQuality": "Отправить в высоком качестве",
+  "attachStandardQuality": "Отправить в стандартном качестве",
+  "attachSendInHd": "Отправить в HD",
+  "attachLibraryPhoto": "Фото",
+  "attachLibraryVideo": "Видео",
+  "attachLibraryOpen": "Открыть",
+  "attachLibrarySelect": "Выбрать",
+  "attachLibraryGif": "GIF",
+  "attachLibraryNoAccess": "Разрешите доступ к фото и видео",
+  "attachLibraryAllowAccess": "Разрешить",
+  "attachLibraryEmpty": "Нет фото и видео",
+  "attachChooseFromGallery": "Выбрать из галереи",
+  "attachChooseFromFiles": "Выбрать из файлов",
+  "attachRecentFiles": "Недавние файлы",
+  "attachSendPhoto": "Отправить фото",
+  "attachSendVideo": "Отправить видео",
+  "attachSendFile": "Отправить файл",
+  "attachSendGif": "Отправить GIF",
+  "attachGroupItems": "Группировать",
+  "attachSendAsDocuments": "Отправить как документы",
+  "attachRemember": "Запомнить",
+  "attachAddItems": "Добавить",
+  "attachCancelAction": "Отмена",
+  "attachDeleteItem": "Удалить",
+  "attachReplaceItem": "Заменить",
+  "attachEditItem": "Изменить",
+  "attachSetTimer": "Таймер удаления",
+  "attachSendAsMedia": "Отправить как медиа",
+  "attachGroupAll": "Группировать все",
+  "attachUngroupAll": "Разгруппировать все",
+  "attachDropAsFiles": "Перетащите сюда, чтобы отправить без сжатия",
+  "attachDropAsMedia": "Перетащите сюда для быстрой отправки",
+  "attachDropAdd": "Добавить файлы",
+  "attachPhotosSelected": "Выбрано фото: {count}",
+  "@attachPhotosSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "attachFilesSelected": "Выбрано файлов: {count}",
+  "@attachFilesSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "attachSendPhotos": "Отправить {count} фото",
+  "@attachSendPhotos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "attachSendVideos": "Отправить {count} видео",
+  "@attachSendVideos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "attachSendFiles": "Отправить {count} файлов",
+  "@attachSendFiles": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "attachAlbumAllMedia": "Галерея",
+  "attachAlbumAllPhotos": "Все фото",
+  "attachAlbumAllVideos": "Все видео",
+  "attachAlbumCamera": "Камера",
+  "attachAlbumFavourites": "Избранное",
+  "attachLibraryDeniedTitle": "Доступ к медиа",
+  "attachLibraryOpenSettings": "Открыть настройки",
+  "attachLibraryCamera": "Камера",
+  "attachLibraryRestricted": "Доступ к медиатеке ограничен",
+  "attachLibraryLimited": "Вы открыли доступ только к части фото и видео",
+  "attachLibraryManage": "Управлять",
+  "attachLibrarySelectMore": "Выбрать ещё фото",
+  "attachLibraryChangeSettings": "Изменить настройки",
+  "attachLibraryPartial": "Доступны только выбранные фото и видео",
+  "attachLibraryCameraDenied": "Разрешите доступ к камере",
+  "monthName": "{month, select, january{Январь} february{Февраль} march{Март} april{Апрель} may{Май} june{Июнь} july{Июль} august{Август} september{Сентябрь} october{Октябрь} november{Ноябрь} december{Декабрь} other{{month}}}",
+  "@monthName": {
+    "description": "A month standing alone, as in \"January 2026\".",
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "attachLibraryMonth": "{month} {year}",
+  "@attachLibraryMonth": {
+    "description": "The heading of a month of the photo library; month is a monthName.",
+    "placeholders": {
+      "month": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "attachMediaNotAllowed": "Отправка медиа здесь запрещена",
+  "attachCaptureClose": "Закрыть",
+  "attachCaptureShutter": "Снять",
+  "attachCaptureSwitchCamera": "Сменить камеру",
+  "attachCaptureFlash": "Вспышка",
+  "attachCaptureVideoNotAllowed": "Здесь нельзя отправлять видео",
+  "attachCaptureVideoMode": "Видео",
+  "attachCapturePhotoMode": "Фото",
+  "attachCaptureMicrophoneDenied": "Чтобы снимать видео, разрешите доступ к микрофону в настройках",
+  "attachCapturedPhotos": "{count, plural, one{{count} фотография} few{{count} фотографии} many{{count} фотографий} other{{count} фотографий}}",
+  "@attachCapturedPhotos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "attachCapturedVideos": "{count} видео",
+  "@attachCapturedVideos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "attachCapturedMedia": "{count} медиа",
+  "@attachCapturedMedia": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "attachCaptionAddPhoto": "Добавить фото",
+  "attachSelectedPhotos": "{count, plural, one{Выбрана {count} фотография} few{Выбрано {count} фотографии} many{Выбрано {count} фотографий} other{Выбрано {count} фотографий}}",
+  "@attachSelectedPhotos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "attachSelectedVideos": "Выбрано {count} видео",
+  "@attachSelectedVideos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "attachSelectedMedia": "Выбрано {count} медиа",
+  "@attachSelectedMedia": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "attachSelectionPreviewTitle": "Предпросмотр сообщения",
+  "attachCloseSheet": "Закрыть",
+  "mediaPhotoKind": "Фото",
+  "mediaVideoKind": "Видео",
+  "mediaAnimationKind": "GIF",
+  "mediaFileKind": "Файл",
+  "byteSize": "{unit, select, b{{value} Б} kb{{value} КБ} mb{{value} МБ} gb{{value} ГБ} other{{value}}}",
+  "@byteSize": {
+    "description": "A file size: 1.2 MB. The value is formatted already.",
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "mediaDownloading": "Загрузка",
+  "mediaDownloadingPercent": "Загрузка, {percent}%",
+  "@mediaDownloadingPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "mediaDownloadAction": "Скачать",
+  "mediaCancelDownloadAction": "Отменить загрузку",
+  "mediaOptionsAction": "Другие действия",
+  "mediaPagePreview": "Предпросмотр страницы",
+  "mediaFileDownload": "СКАЧАТЬ",
+  "mediaFileOpenWith": "ОТКРЫТЬ В",
+  "mediaFileCancel": "ОТМЕНА",
+  "connectionWaitingForNetwork": "Ожидание сети…",
+  "connectionConnecting": "Соединение…",
+  "connectionUpdating": "Обновление…",
+  "chatListDraft": "Черновик",
+  "chatListYou": "Вы",
+  "chatListArchivedChats": "Архив",
+  "chatListLoadMoreFailed": "Не удалось загрузить чаты",
+  "chatListRetry": "Повторить",
+  "weekdayShort": "{weekday, select, monday{пн} tuesday{вт} wednesday{ср} thursday{чт} friday{пт} saturday{сб} sunday{вс} other{{weekday}}}",
+  "@weekdayShort": {
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      }
+    }
+  },
+  "monthShort": "{month, select, january{янв.} february{февр.} march{мар.} april{апр.} may{мая} june{июн.} july{июл.} august{авг.} september{сент.} october{окт.} november{нояб.} december{дек.} other{{month}}}",
+  "@monthShort": {
+    "description": "A month beside its day, shortened.",
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "chatListDayMonth": "{day} {month}",
+  "@chatListDayMonth": {
+    "description": "The date of a chat of this year; month is a monthShort.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "numericDate": "{day}.{month}.{year}",
+  "@numericDate": {
+    "description": "A whole date in digits, each part of two.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "chatListUnread": "{count, plural, one{{count} непрочитанное сообщение} few{{count} непрочитанных сообщения} many{{count} непрочитанных сообщений} other{{count} непрочитанных сообщений}}",
+  "@chatListUnread": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatListMentioned": "Упоминание",
+  "chatListReacted": "Непрочитанные реакции",
+  "chatListMarkedUnread": "Отмечен непрочитанным",
+  "chatListPinned": "Закреплён",
+  "chatListMuted": "Без звука",
+  "chatListSending": "Отправляется",
+  "chatListSent": "Отправлено",
+  "chatListRead": "Прочитано",
+  "chatListFailed": "Не отправлено",
+  "chatListPhoto": "Фотография",
+  "chatListVideo": "Видео",
+  "chatListGif": "GIF",
+  "chatListSticker": "Стикер",
+  "chatListFile": "Файл",
+  "chatListVoice": "Голосовое сообщение",
+  "chatListRoundVideo": "Видеосообщение",
+  "chatListLocation": "Геопозиция",
+  "chatListContact": "Контакт",
+  "chatListAlbum": "Альбом",
+  "chatListPhotos": "{count, plural, one{{count} фотография} few{{count} фотографии} many{{count} фотографий} other{{count} фотографий}}",
+  "@chatListPhotos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatListMedia": "{count} медиа",
+  "@chatListMedia": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatListHeaderTitle": "Чаты",
+  "chatListHeaderSearch": "Поиск",
+  "chatListHeaderMoreOptions": "Ещё",
+  "chatListHeaderSettings": "Настройки",
+  "chatListFolderAllChats": "Все чаты",
+  "chatListFolderAll": "Все",
+  "chatListFolderReorder": "Изменить порядок",
+  "chatListFolderEditFolder": "Изменить папку",
+  "chatListFolderEditFolders": "Настроить папки",
+  "chatListFolderMuteAll": "Выключить уведомления",
+  "chatListFolderUnmuteAll": "Включить уведомления",
+  "chatListFolderMarkAllAsRead": "Прочитать все",
+  "chatListFolderDelete": "Удалить",
+  "chatListFolderDeleteTitle": "Удалить папку",
+  "chatListFolderDeleteQuestion": "Вы точно хотите удалить эту папку?",
+  "chatListFolderDone": "Готово",
+  "chatListFolderRemove": "Удалить папку",
+  "chatListFolderEmptyTitle": "Чатов не найдено",
+  "chatListFolderEmptyMessage": "В этой папке пока нет чатов.",
+  "chatListFolderAddToFolder": "Добавить в папку",
+  "chatListFolderAddedChat": "Чат добавлен в «{folder}»",
+  "@chatListFolderAddedChat": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "chatListFolderAddedChats": "Чатов добавлено в «{folder}»: {count}",
+  "@chatListFolderAddedChats": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "chatListFolderFolderLimit": "Достигнут лимит папок.",
+  "chatListFolderChatLimit": "В эту папку нельзя добавить больше чатов.",
+  "chatListSwipeArchive": "В архив",
+  "chatListSwipeUnarchive": "Из архива",
+  "chatListSwipePin": "Закрепить",
+  "chatListSwipeUnpin": "Открепить",
+  "chatListSwipeRead": "Прочитано",
+  "chatListSwipeUnread": "Не прочитано",
+  "chatListSwipeMute": "Без звука",
+  "chatListSwipeUnmute": "Со звуком",
+  "chatListSwipeDelete": "Удалить",
+  "chatListSwipeHideArchive": "Скрыть",
+  "chatListSwipePinArchive": "Закрепить",
+  "chatListActionMarkAsRead": "Пометить как прочитанное",
+  "chatListActionMarkAsUnread": "Пометить как непрочитанное",
+  "chatListActionPin": "Закрепить",
+  "chatListActionUnpin": "Открепить",
+  "chatListActionMute": "Выключить уведомления",
+  "chatListActionUnmute": "Включить уведомления",
+  "chatListActionArchive": "Архивировать",
+  "chatListActionUnarchive": "Вернуть из архива",
+  "chatListActionDelete": "Удалить",
+  "chatListActionCancel": "Отмена",
+  "chatListActionClearSelection": "Снять выделение",
+  "chatListActionDeleteChatTitle": "Удалить чат",
+  "chatListActionDeleteChatQuestion": "Вы точно хотите удалить чат с **{name}**?",
+  "@chatListActionDeleteChatQuestion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatListActionDeleteSavedQuestion": "Вы точно хотите удалить **Избранное**?",
+  "chatListActionAlsoDeleteFor": "Также удалить для {name}",
+  "@chatListActionAlsoDeleteFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatListActionDeleteChatButton": "Удалить чат",
+  "chatListActionLeaveGroupTitle": "Покинуть группу",
+  "chatListActionDeleteAndLeaveGroupQuestion": "Вы точно хотите удалить группу **{title}** и покинуть её?",
+  "@chatListActionDeleteAndLeaveGroupQuestion": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "chatListActionLeaveChannelTitle": "Покинуть канал",
+  "chatListActionLeaveChannelQuestion": "Вы точно хотите покинуть **{title}**?",
+  "@chatListActionLeaveChannelQuestion": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "chatListActionLeaveChannelButton": "Покинуть канал",
+  "chatListActionDeleteChatsTitle": "{count, plural, one{Удалить {count} чат} few{Удалить {count} чата} many{Удалить {count} чатов} other{Удалить {count} чатов}}",
+  "@chatListActionDeleteChatsTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatListActionDeleteChatsQuestion": "Вы точно хотите удалить выбранные чаты?",
+  "chatListActionDeleteForBothSides": "Удалить у всех, где возможно",
+  "chatListActionChatDeleted": "Чат удалён",
+  "chatListActionChatsDeleted": "Чаты удалены.",
+  "chatListActionLeftGroup": "Вы покинули группу.",
+  "chatListActionLeftChannel": "Вы покинули канал.",
+  "chatListActionUndo": "Отменить",
+  "chatListActionNotificationsMuted": "Уведомления выключены",
+  "chatListActionNotificationsMutedFor": "Уведомления выключены на {duration}",
+  "@chatListActionNotificationsMutedFor": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "chatListActionNotificationsUnmuted": "Уведомления включены",
+  "chatListActionChatArchived": "Чат перенесён в архив.",
+  "chatListActionChatsArchived": "{count, plural, one{{count} чат в архиве.} few{{count} чата в архиве.} many{{count} чатов в архиве.} other{{count} чатов в архиве.}}",
+  "@chatListActionChatsArchived": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatListActionChatUnarchived": "Чат возвращён из архива.",
+  "chatListActionChatsUnarchived": "{count, plural, one{{count} чат возвращено из архива.} few{{count} чата возвращено из архива.} many{{count} чатов возвращено из архива.} other{{count} чатов возвращено из архива.}}",
+  "@chatListActionChatsUnarchived": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatListActionPinLimitReached": "Больше нельзя закрепить чаты наверху списка.",
+  "chatListActionChatPinned": "Чат закреплён",
+  "chatListActionChatsPinned": "{count, plural, one{{count} чат закреплено} few{{count} чата закреплено} many{{count} чатов закреплено} other{{count} чатов закреплено}}",
+  "@chatListActionChatsPinned": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatListActionChatUnpinned": "Чат откреплён",
+  "chatListActionChatsUnpinned": "{count, plural, one{{count} чат откреплено} few{{count} чата откреплено} many{{count} чатов откреплено} other{{count} чатов откреплено}}",
+  "@chatListActionChatsUnpinned": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatListActionNotifications": "Уведомления",
+  "durationHours": "{count, plural, one{{count} час} few{{count} часа} many{{count} часов} other{{count} часов}}",
+  "@durationHours": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatListActionMuteFor": "Выключить на {duration}",
+  "@chatListActionMuteFor": {
+    "description": "The duration is durationHours or durationDays.",
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "durationDays": "{count, plural, one{{count} день} few{{count} дня} many{{count} дней} other{{count} дней}}",
+  "@durationDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatListActionMuteForever": "Выключить",
+  "chatListArchiveMarkAllAsRead": "Прочитать все",
+  "chatListArchiveHide": "Скрыть над списком",
+  "chatListArchivePin": "Закрепить в списке",
+  "chatListArchiveHidden": "Архив скрыт",
+  "chatListArchiveHiddenHint": "Потяните вниз, чтобы увидеть архив.",
+  "chatListArchiveHiddenInMenu": "Архив можно открыть из меню.",
+  "chatListArchivePinned": "Архив закреплен",
+  "chatListArchivePullDown": "Тяните для вывода архива",
+  "chatListArchiveRelease": "Отпустите для вывода архива",
+  "chatListArchiveSwipeToHide": "Смахните архив влево, чтобы скрыть его.",
+  "chatListArchiveHelpTitle": "Это Ваш архив",
+  "chatListArchiveHelpSubtitle": "Архивированные чаты остаются в архиве, когда приходят новые сообщения.",
+  "chatListArchiveHelpArchivedTitle": "Архив чатов",
+  "chatListArchiveHelpArchivedText": "Чат можно перенести в архив и обратно, проведя по нему влево.",
+  "chatListArchiveHelpHidingTitle": "Скрытие архива",
+  "chatListArchiveHelpHidingText": "Архив можно скрыть с главного экрана, проведя по нему влево.",
+  "chatListArchiveHelpDone": "Понятно",
+  "presenceAction": "{action, select, typing{печатает} recordingVoice{записывает голосовое сообщение} recordingRound{записывает видеосообщение} uploadingPhoto{отправляет фото} uploadingVideo{отправляет видео} uploadingFile{отправляет файл} uploadingAudio{отправляет аудио} uploadingRound{отправляет видеосообщение} choosingSticker{выбирает стикер} choosingLocation{выбирает место} choosingContact{выбирает контакт} other{{action}}}",
+  "@presenceAction": {
+    "description": "What the peer of a direct chat is doing, under their name.",
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "presenceActionOf": "{action, select, typing{{name} печатает} recordingVoice{{name} записывает голосовое сообщение} recordingRound{{name} записывает видеосообщение} uploadingPhoto{{name} отправляет фото} uploadingVideo{{name} отправляет видео} uploadingFile{{name} отправляет файл} uploadingAudio{{name} отправляет аудио} uploadingRound{{name} отправляет видеосообщение} choosingSticker{{name} выбирает стикер} choosingLocation{{name} выбирает место} choosingContact{{name} выбирает контакт} other{{name}}}",
+  "@presenceActionOf": {
+    "description": "What a member of a group is doing.",
+    "placeholders": {
+      "action": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "presenceTwoTyping": "{first}, {second} печатают",
+  "@presenceTwoTyping": {
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
+  },
+  "presenceManyTyping": "{first}, {second} и ещё {more} печатают",
+  "@presenceManyTyping": {
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      },
+      "more": {
+        "type": "int"
+      }
+    }
+  },
+  "presenceOnline": "в сети",
+  "presenceLastSeenAt": "был(а) в {time}",
+  "@presenceLastSeenAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "presenceLastSeenYesterdayAt": "был(а) вчера в {time}",
+  "@presenceLastSeenYesterdayAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "presenceLastSeenDateAt": "был(а) {date} в {time}",
+  "@presenceLastSeenDateAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "presenceLastSeenRecently": "был(а) недавно",
+  "presenceLastSeenWithinWeek": "был(а) на этой неделе",
+  "presenceLastSeenWithinMonth": "был(а) в этом месяце",
+  "presenceLastSeenLongAgo": "был(а) давно",
+  "presenceMembers": "{count, plural, one{{count} участник} few{{count} участника} many{{count} участников} other{{count} участников}}",
+  "@presenceMembers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "presenceMembersOnline": "{members}, {online} в сети",
+  "@presenceMembersOnline": {
+    "description": "members is presenceMembers.",
+    "placeholders": {
+      "members": {
+        "type": "String"
+      },
+      "online": {
+        "type": "int"
+      }
+    }
+  },
+  "presenceOnlineLabel": "В сети",
+  "presenceLastSeenPrivacyTitle": "Последняя активность",
+  "presenceLastSeenPrivacyQuestion": "Кто видит время моего последнего входа?",
+  "presenceLastSeenEverybody": "Все",
+  "presenceLastSeenMyContacts": "Мои контакты",
+  "presenceLastSeenNobody": "Никто",
+  "presenceLastSeenPrivacyInfo": "Вы не будете видеть время последнего входа и статус «в сети» тех, с кем не делитесь своим. Вместо этого будет показано примерное время (недавно, на этой неделе, в этом месяце).",
+  "notificationNewMessage": "Новое сообщение",
+  "notificationReply": "Ответить",
+  "notificationSummary": "{messages} из {chats}",
+  "@notificationSummary": {
+    "description": "messages is notificationNewMessages, chats is notificationFromChats.",
+    "placeholders": {
+      "messages": {
+        "type": "String"
+      },
+      "chats": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationNewMessages": "{count, plural, one{{count} новое сообщение} few{{count} новых сообщения} many{{count} новых сообщений} other{{count} новых сообщений}}",
+  "@notificationNewMessages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationFromChats": "{count, plural, one{{count} чата} few{{count} чатов} many{{count} чатов} other{{count} чатов}}",
+  "@notificationFromChats": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationSenderInChat": "{sender} @ {chat}",
+  "@notificationSenderInChat": {
+    "placeholders": {
+      "sender": {
+        "type": "String"
+      },
+      "chat": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationSenderLine": "{sender}: {text}",
+  "@notificationSenderLine": {
+    "placeholders": {
+      "sender": {
+        "type": "String"
+      },
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationPrivateChats": "Личные чаты",
+  "notificationGroups": "Группы",
+  "notificationChannels": "Каналы",
+  "notificationInApp": "Уведомления в приложении",
+  "notificationOther": "Другое",
+  "notificationBannerHint": "Открывает чат",
+  "semanticsPanelOpened": "Панель открыта",
+  "semanticsPanelClosed": "Панель закрыта",
+  "semanticsPageSelected": "Выбрано: {label}",
+  "@semanticsPageSelected": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "semanticsSearchFieldLabel": "Поиск",
+  "semanticsSearchResultCount": "{count, plural, one{{count} результат} few{{count} результата} many{{count} результатов} other{{count} результатов}}",
+  "@semanticsSearchResultCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "semanticsBackspaceAction": "Удалить",
+  "semanticsVariantsAction": "Показать варианты",
+  "semanticsCategoryStripLabel": "Категории",
+  "semanticsStickerPackStripLabel": "Наборы стикеров",
+  "bulletinFavouriteAdded": "Стикер добавлен в Избранное",
+  "bulletinFavouriteRemoved": "Стикер удалён из Избранного",
+  "bulletinRecentRemoved": "Стикер удалён из Недавних",
+  "bulletinFavouritesLimit": "Достигнут лимит в {count, plural, one{{count} стикер} few{{count} стикера} many{{count} стикеров} other{{count} стикеров}}",
+  "@bulletinFavouritesLimit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bulletinFavouriteReplaced": "Более старый стикер заменён этим.",
+  "bulletinGifsLimit": "Достигнут лимит в {count} GIF",
+  "@bulletinGifsLimit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bulletinGifReplaced": "Более старый GIF заменён этим.",
+  "bulletinGifSaved": "GIF добавлен в сохранённые",
+  "bulletinCopied": "{kind, select, messages{Сообщение скопировано в буфер обмена.} code{Код скопирован в буфер обмена} link{Ссылка скопирована в буфер обмена} other{Текст скопирован в буфер обмена}}",
+  "@bulletinCopied": {
+    "description": "What was copied: messages, code, link or a text selection.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "bulletinFormatOffer": "Применить форматирование",
+  "bulletinNotSent": "{reason, select, empty{Не отправлено: нечего отправлять} captionTooLong{Не отправлено: подпись слишком длинная} timerWithSchedule{Не отправлено: медиа с таймером нельзя запланировать} scheduleNotAllowed{Не отправлено: отложенная отправка здесь недоступна} other{Не отправлено}}",
+  "@bulletinNotSent": {
+    "description": "Why a send was refused.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "bulletinEditFailed": "К сожалению, это сообщение нельзя изменить.",
+  "denialSubject": "{action, select, sendText{отправку сообщений} sendPhoto{отправку фото} sendVideo{отправку видео} sendAnimation{отправку GIF} sendFile{отправку файлов} sendAudio{отправку музыки} sendVoice{отправку голосовых сообщений} sendRoundVideo{отправку видеосообщений} sendSticker{отправку стикеров} sendLinkPreview{отправку превью ссылок} sendPoll{отправку опросов} sendInline{отправку инлайн-результатов} sendNow{отправку сейчас} copy{копирование} forward{пересылку} save{сохранение} other{{action}}}",
+  "@denialSubject": {
+    "description": "A denied action as the object of the sentences below.",
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "denialEveryone": "Администраторы запретили {subject} в этом чате.",
+  "@denialEveryone": {
+    "placeholders": {
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "denialRestricted": "Администраторы ограничили вам {subject}.",
+  "@denialRestricted": {
+    "placeholders": {
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "denialRestrictedUntil": "Администраторы ограничили вам {subject} до {until}.",
+  "@denialRestrictedUntil": {
+    "placeholders": {
+      "subject": {
+        "type": "String"
+      },
+      "until": {
+        "type": "String"
+      }
+    }
+  },
+  "denialUnlockable": "{kind, select, boost{Бустните чат, чтобы снять запрет на {subject}.} other{Снимите ограничение на {subject}.}}",
+  "@denialUnlockable": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "denialUnavailable": "В этом чате не разрешили {subject}.",
+  "@denialUnavailable": {
+    "placeholders": {
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "denialReadOnly": "Писать в этом канале могут только администраторы.",
+  "denialJoin": "Вступите в чат, чтобы писать.",
+  "denialRequestToJoin": "Подайте заявку на вступление, чтобы писать.",
+  "denialSlowModeWait": "Включён медленный режим. Отправить снова можно через {countdown}.",
+  "@denialSlowModeWait": {
+    "placeholders": {
+      "countdown": {
+        "type": "String"
+      }
+    }
+  },
+  "denialSlowModePending": "Медленный режим: дождитесь отправки предыдущего сообщения.",
+  "denialUnlockAction": "{kind, select, boost{Бустнуть, чтобы снять} other{Снять ограничение}}",
+  "@denialUnlockAction": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "saveLabel": "{label, select, saveToGallery{Сохранить в галерею} saveToDownloads{Сохранить в загрузки} saveImage{Сохранить изображение} saveVideo{Сохранить видео} saveGif{Сохранить GIF} saveToFiles{Сохранить в Файлы} saveImageAs{Сохранить изображение как…} saveAs{Сохранить как…} other{Сохранить}}",
+  "@saveLabel": {
+    "description": "A save's row in a menu, as each platform names its own.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "saveProgress": "Загрузка…",
+  "saveCancel": "Отмена",
+  "saveDownloadsLink": "Загрузки",
+  "@saveDownloadsLink": {
+    "description": "The word inside the \"saved to Downloads\" texts that opens them: spelled the same there."
+  },
+  "saveOneToGallery": "{kind, select, photo{Фото сохранено в галерею} video{Видео сохранено в галерею} animation{GIF сохранён в галерею} other{Сохранено в галерею: 1 объект}}",
+  "@saveOneToGallery": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "saveManyToGallery": "{kind, select, photo{Сохранено в галерею: {count} фото} video{Сохранено в галерею: {count} видео} animation{Сохранено в галерею: {count} GIF} other{Сохранено в галерею: {count, plural, one{{count} объект} few{{count} объекта} many{{count} объектов} other{{count} объектов}}}}",
+  "@saveManyToGallery": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "saveOneToDownloads": "{kind, select, photo{Фото сохранено в Загрузки.} video{Видео сохранено в Загрузки.} animation{GIF сохранён в Загрузки.} other{Файл сохранён в Загрузки.}}",
+  "@saveOneToDownloads": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "saveManyToDownloads": "Сохранено в Загрузки: {count, plural, one{{count} файл} few{{count} файла} many{{count} файлов} other{{count} файлов}}.",
+  "@saveManyToDownloads": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "saveFailed": "{failure, select, accessDenied{Приложению нужен доступ к хранилищу, чтобы сохранять фото, видео и файлы. Разрешите его в настройках.} noSpace{Недостаточно места для сохранения.} unsupportedFormat{Этот файл нельзя сохранить сюда.} notDownloaded{Не удалось загрузить файл. Проверьте подключение и попробуйте снова.} notFound{Файла больше нет на этом устройстве.} other{Не удалось сохранить. Попробуйте позже.}}",
+  "@saveFailed": {
+    "placeholders": {
+      "failure": {
+        "type": "String"
+      }
+    }
+  },
+  "fileNoHandler": "На устройстве нет приложения для файлов типа «{mimeType}». Установите его, чтобы открыть файл.",
+  "@fileNoHandler": {
+    "placeholders": {
+      "mimeType": {
+        "type": "String"
+      }
+    }
+  },
+  "fileMissing": "Файла больше нет на этом устройстве.",
+  "fileOpenFailed": "Не удалось открыть файл.",
+  "fileShareFailed": "Не удалось поделиться файлом.",
+  "packRemoveQuestion": "Удалить «{title}»?",
+  "@packRemoveQuestion": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "packRemoveAction": "Удалить",
+  "packRemoveCancel": "Отмена",
+  "transferTitle": "Отправка медиа",
+  "@transferTitle": {
+    "description": "The title of the system notification that keeps uploads running; it also names its channel."
+  },
+  "transferText": "Отправка продолжится в фоне.",
+  "transferCancelAll": "Отменить все",
+  "transferUploadsLeft": "Осталось {count, plural, one{{count} отправка} few{{count} отправки} many{{count} отправок} other{{count} отправок}}",
+  "@transferUploadsLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sourceLostTitle": "Файл недоступен",
+  "sourceLostMessage": "Страница перезагрузилась, и файл больше недоступен. Выберите его снова, чтобы отправить сообщение.",
+  "sourceLostPickFile": "Выбрать файл",
+  "sourceLostCancel": "Отмена",
+  "notificationPromptTitle": "Включите уведомления",
+  "notificationPromptMessage": "Разрешите уведомления, чтобы видеть, как идёт отправка фото и видео, когда приложение свёрнуто.",
+  "notificationPromptProceed": "Продолжить",
+  "notificationPromptSettings": "Настройки",
+  "notificationPromptLater": "Позже",
+  "deliverySending": "Отправляется",
+  "deliverySent": "Отправлено",
+  "deliveryNotSent": "Не отправлено",
+  "deliveryRetry": "Повторить",
+  "deliveryRetryHint": "Сообщение не отправлено. Повторите отправку или удалите его.",
+  "attachCaptionOver": "Подпись длиннее на {count}",
+  "@attachCaptionOver": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "attachTooMany": "Можно выбрать не больше {limit}",
+  "@attachTooMany": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "attachKindNotAllowed": "Такие файлы здесь отправлять нельзя",
+  "attachFileOverLimit": "Файл больше {megabytes} МБ",
+  "@attachFileOverLimit": {
+    "placeholders": {
+      "megabytes": {
+        "type": "int"
+      }
+    }
+  },
+  "attachFileTooLarge": "Файл слишком большой",
+  "attachEmptyFile": "Пустой файл",
+  "attachSlowModeAlbum": "В медленном режиме можно отправить один альбом",
+  "dayToday": "Сегодня",
+  "dayYesterday": "Вчера",
+  "monthOfDay": "{month, select, january{января} february{февраля} march{марта} april{апреля} may{мая} june{июня} july{июля} august{августа} september{сентября} october{октября} november{ноября} december{декабря} other{{month}}}",
+  "@monthOfDay": {
+    "description": "A month beside its day.",
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "dayOfYear": "{day} {month}",
+  "@dayOfYear": {
+    "description": "The heading of a day of this year; month is a monthOfDay.",
+    "placeholders": {
+      "day": {
+        "type": "int"
+      },
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "dayOfOtherYear": "{day} {month} {year}",
+  "@dayOfOtherYear": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      },
+      "month": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "unreadMessages": "Непрочитанные сообщения",
+  "messageMenuLabel": "{label, select, retry{Повторить} reply{Ответить} copy{Копировать} copySelectedMessages{Копировать выбранное как текст} copySelectedText{Копировать выделенный текст} copyLink{Копировать ссылку} copyCode{Копировать код} addFavourite{Добавить в Избранное} deleteFavourite{Удалить из Избранного} removeFavourite{Убрать из Избранного} addToStickers{Добавить в стикеры} addStickers{Добавить стикеры} viewStickerSet{Посмотреть набор стикеров} viewPack{Посмотреть набор} saveToGifs{Сохранить в GIF} saveGif{Сохранить GIF} edit{Изменить} pin{Закрепить} forward{Переслать} forwardSelected{Переслать выбранные} cancelSending{Отменить отправку} cancelSendingTitled{Отменить отправку} cancelUpload{Отменить загрузку} cancelEditing{Отменить изменение} cancelEditingTitled{Отменить изменение} delete{Удалить} deleteSelected{Удалить выбранные} selectMessage{Выбрать} selectUpTo{Выбрать до этого сообщения} clearSelection{Снять выделение} messageLogs{Журнал этого сообщения} other{}}",
+  "@messageMenuLabel": {
+    "description": "A row of the message menu; `label` is a MessageMenuLabel name. The platforms word some rows their own way.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "mediaActionLabel": "{action, select, saveToGallery{Сохранить в галерею} saveToDownloads{Сохранить в загрузки} saveAs{Сохранить как…} showInFolder{Показать в папке} copyImage{Копировать изображение} copyFileName{Копировать имя файла} share{Поделиться} cancelDownload{Отменить загрузку} other{}}",
+  "@mediaActionLabel": {
+    "description": "A row of the message menu that acts on one media item; `action` is a MediaItemAction name.",
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "emojiFromPack": "В сообщении эмодзи из набора {pack}.",
+  "@emojiFromPack": {
+    "description": "The entry under the message menu; `pack` is the title, drawn bold.",
+    "placeholders": {
+      "pack": {
+        "type": "String"
+      }
+    }
+  },
+  "emojiFromPacks": "В сообщении эмодзи из {packs}.",
+  "@emojiFromPacks": {
+    "description": "The entry under the message menu; `packs` is emojiPacksCount, drawn bold.",
+    "placeholders": {
+      "packs": {
+        "type": "String"
+      }
+    }
+  },
+  "emojiPacksCount": "{count, plural, one{{count} набора} few{{count} наборов} many{{count} наборов} other{{count} набора}}",
+  "@emojiPacksCount": {
+    "description": "Inside emojiFromPacks: \"from 3 Packs\".",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notBuilt": "Пока не сделано: {feature, select, forward{пересылка} reply{ответ} pin{закрепление} delete{удаление отсюда} react{реакции} share{отправка в другое приложение} copyImage{копирование изображения} voice{голосовые сообщения} downloads{открытие Загрузок} pageInPlace{открытие страницы на месте} pastedMedia{отправка вставленных медиа} emojiEffect{отправка эффекта эмодзи собеседнику} other{это}}",
+  "@notBuilt": {
+    "description": "Tapping something the app has a place for but no implementation of; `feature` is a NotBuilt name.",
+    "placeholders": {
+      "feature": {
+        "type": "String"
+      }
+    }
+  },
+  "actionBack": "Назад",
+  "actionSearch": "Поиск",
+  "actionClear": "Очистить",
+  "actionCancel": "Отмена",
+  "actionSend": "Отправить",
+  "actionRetry": "Повторить",
+  "actionCopy": "Копировать",
+  "actionDelete": "Удалить",
+  "actionEdit": "Изменить",
+  "actionSelectText": "Выбрать текст",
+  "actionPaste": "Вставить",
+  "actionMoreOptions": "Ещё",
+  "actionCloseMenu": "Закрыть меню",
+  "actionClearSelection": "Снять выделение",
+  "actionCloseSearch": "Закрыть поиск",
+  "actionSearchDown": "Следующий результат",
+  "actionSearchUp": "Предыдущий результат",
+  "pageSettings": "Настройки",
+  "pageDebugTools": "Инструменты отладки",
+  "linkOpen": "{kind, select, mention{Открыть профиль} username{Открыть профиль} hashtag{Искать хештег} web{Открыть ссылку} other{Открыть}}",
+  "@linkOpen": {
+    "description": "The row that opens a link held down.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "linkCopy": "{kind, select, mention{Копировать упоминание} username{Копировать упоминание} hashtag{Копировать хештег} other{Копировать ссылку}}",
+  "@linkCopy": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "linkNotice": "{kind, select, web{Открываем: {target}} mention{Упоминание: {target}} username{Имя пользователя: {target}} hashtag{Хештег: {target}} other{Ссылка: {target}}}",
+  "@linkNotice": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeUserProfile": "Профиль: {name}",
+  "@noticeUserProfile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeUserProfileOf": "Профиль: {name} (id {id})",
+  "@noticeUserProfileOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeResolvingUsername": "Ищем пользователя: {name}",
+  "@noticeResolvingUsername": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeSearchHashtag": "Поиск: #{tag}",
+  "@noticeSearchHashtag": {
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeFileNameCopied": "Имя файла скопировано",
+  "pastedMediaTitle": "{count, plural, one{Отправить {count} объект} few{Отправить {count} объекта} other{Отправить {count} объектов}}",
+  "@pastedMediaTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pastedMediaImage": "изображение",
+  "chatFallbackTitle": "Чат",
+  "@chatFallbackTitle": {
+    "description": "The name of a chat opened without one."
+  },
+  "chatMessagesSelected": "{count, plural, one{{count} сообщение} few{{count} сообщения} other{{count} сообщений}}",
+  "@chatMessagesSelected": {
+    "description": "The selection's count in the header.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatSubscribers": "{count, plural, one{{count} подписчик} few{{count} подписчика} other{{count} подписчиков}}",
+  "@chatSubscribers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatSearchPlace": "{place} из {count}",
+  "@chatSearchPlace": {
+    "placeholders": {
+      "place": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatSearchEmpty": "Ничего не найдено",
+  "messageEdited": "изменено",
+  "messageEditedAt": "изменено {time}",
+  "@messageEditedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "messageForwardedFrom": "Переслано от",
+  "messageNumber": "Сообщение №{id}",
+  "@messageNumber": {
+    "placeholders": {
+      "id": {
+        "type": "int"
+      }
+    }
+  },
+  "messagesEmptyTitle": "Сообщений пока нет",
+  "messagesEmptyHint": "Начните разговор ниже.",
+  "messagesFailed": "Не удалось загрузить сообщения {first}–{last}",
+  "@messagesFailed": {
+    "placeholders": {
+      "first": {
+        "type": "int"
+      },
+      "last": {
+        "type": "int"
+      }
+    }
+  },
+  "messagesFailedAgain": "Не удалось загрузить сообщения {first}–{last} (попытка {attempt})",
+  "@messagesFailedAgain": {
+    "placeholders": {
+      "first": {
+        "type": "int"
+      },
+      "last": {
+        "type": "int"
+      },
+      "attempt": {
+        "type": "int"
+      }
+    }
+  },
+  "backendUnavailable": "Сервер недоступен",
+  "backendConfigured": "Настроен Supabase: {url}",
+  "@backendConfigured": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "backendStartLocally": "Запустите локально:\n  ./scripts/dev.sh\n  или:\n  supabase start\n  supabase db reset\n  supabase functions serve",
+  "appStartFailed": "Не удалось запустить приложение",
+  "actionSave": "Сохранить",
+  "actionClose": "Закрыть",
+  "actionRename": "Переименовать",
+  "actionRemove": "Удалить",
+  "actionReset": "Сбросить",
+  "pageFolders": "Папки",
+  "pageFolderName": "Название папки",
+  "pageContacts": "Контакты",
+  "pageLogs": "Журнал",
+  "pageNotes": "Заметки",
+  "folderPreset": "{preset, select, personal{Личные} groups{Группы} channels{Каналы} unread{Непрочитанные} other{{preset}}}",
+  "@folderPreset": {
+    "description": "The title of a folder made from a preset.",
+    "placeholders": {
+      "preset": {
+        "type": "String"
+      }
+    }
+  },
+  "folderKind": "{kind, select, contacts{контакты} nonContacts{не контакты} groups{группы} channels{каналы} bots{боты} other{{kind}}}",
+  "@folderKind": {
+    "description": "A kind of chat a folder shows, in a list of them; the first word of the line is capitalized in code.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "folderAllChats": "Все чаты",
+  "folderUnreadOnly": "только непрочитанные",
+  "folderChatsAdded": "{count, plural, other{добавлено: {count}}}",
+  "@folderChatsAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "foldersSection": "Мои папки",
+  "foldersHint": "Чтобы переместить папку, удерживайте её за ручку. В том же порядке идут вкладки над списком чатов.",
+  "folderCreate": "Создать папку",
+  "folderFromPreset": "Из шаблона",
+  "foldersPeopleSection": "Люди",
+  "foldersPeopleHint": "От того, кто в контактах, зависит, какие личные чаты показывают папки контактов и не контактов.",
+  "folderNameSection": "Название",
+  "folderNameLimit": "{count, plural, one{До {count} символа.} other{До {count} символов.}}",
+  "@folderNameLimit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "contactsUnreachable": "Не удалось связаться с сервером. Попробуйте ещё раз.",
+  "contactsAdded": "{name}: добавлено в контакты",
+  "@contactsAdded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "contactsRemoved": "{name}: удалено из контактов",
+  "@contactsRemoved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "contactsRemoveTitle": "Удалить контакт",
+  "contactsRemoveQuestion": "Удалить {name} из контактов?",
+  "@contactsRemoveQuestion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "contactsRemoveLabel": "Удалить: {name}",
+  "@contactsRemoveLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "contactsSection": "Мои контакты",
+  "contactsEmpty": "Контактов пока нет: добавьте собеседника из личного чата.",
+  "contactsBot": "бот",
+  "contactsAdd": "Добавить контакт",
+  "contactsAllAdded": "Все ваши собеседники уже в контактах",
+  "logsResume": "Продолжить",
+  "logsPause": "Пауза",
+  "logsExport": "Экспорт",
+  "logsShowing": "Показано {visible} из {total}",
+  "@logsShowing": {
+    "placeholders": {
+      "visible": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "logsEmpty": "Событий пока нет. Здесь появится то, о чём сообщает чат.",
+  "logsNoMatches": "Ничего не найдено. Включите больше уровней или категорий либо очистите id.",
+  "logsFilterHint": "Фильтр по id",
+  "logsNew": "{count, plural, one{{count} новое} other{{count} новых}}",
+  "@logsNew": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "logField": "{field, select, level{Уровень} moment{Время} source{Источник} ids{Идентификаторы} fields{Поля} error{Ошибка} stackTrace{Стек вызовов} other{{field}}}",
+  "@logField": {
+    "description": "The heading of a part of a journal record.",
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "logCopied": "Скопировано",
+  "notifyKind": "{kind, select, direct{Личные чаты} group{Группы} channel{Каналы} other{{kind}}}",
+  "@notifyKind": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "notifyResetTitle": "Сбросить уведомления",
+  "notifyResetQuestion": "Все настройки уведомлений вернутся к исходным: на этом устройстве и для вашего аккаунта.",
+  "notifyChatsSection": "Уведомления из чатов",
+  "notifyChatsHint": "Хранятся в вашем аккаунте: их соблюдает каждое устройство, на котором вы вошли.",
+  "notifyAllow": "Разрешить уведомления",
+  "notifyNotAllowedYet": "Уведомления ещё не разрешены",
+  "notifyTurnedOff": "Выключены в настройках системы",
+  "notifyInAppSection": "Уведомления в приложении",
+  "notifyInAppSounds": "Звуки в приложении",
+  "notifyInAppVibrate": "Вибрация в приложении",
+  "notifyInAppPreview": "Текст в приложении",
+  "notifyInChatSounds": "Звуки в чате",
+  "notifyInChatSoundsDetail": "Сообщение в чате, который вы читаете",
+  "notifyBadgeSection": "Счётчик на значке",
+  "notifyBadgeMuted": "Учитывать чаты без звука",
+  "notifyBadgeMessages": "Считать непрочитанные сообщения",
+  "notifyBadgeMessagesDetail": "Если выключено, считаются чаты с непрочитанными",
+  "notifyOtherSection": "Другое",
+  "notifySystemSettings": "Настройки системы",
+  "notifySystemSettingsDetail": "Уведомления приложения в системе",
+  "notifyResetAll": "Сбросить все уведомления",
+  "notifyState": "{state, select, off{Выключены} withPreview{Включены, с текстом} other{Включены, без текста}}",
+  "@notifyState": {
+    "placeholders": {
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "notifyShow": "Показывать уведомления",
+  "notifyPreview": "Текст сообщения",
+  "notifyPreviewDetail": "Сообщение в уведомлении",
+  "notifySuggestionTitle": "Включите уведомления",
+  "notifySuggestionDetail": "Узнавайте о новых сообщениях, пока эта вкладка в фоне",
+  "notesHint": "Списки включены: начните строку с «- » или «1. ».",
+  "settingsMessagesSection": "Сообщения",
+  "settingsMessagesHint": "Когда крупные эмодзи включены, сообщение из одних эмодзи показывается крупно и без пузыря.",
+  "settingsCorners": "Углы сообщений",
+  "settingsCornersQuestion": "Насколько скруглить пузыри?",
+  "settingsCornersAnswer": "Подвигайте ползунок и посмотрите.",
+  "settingsLargeEmoji": "Крупные эмодзи",
+  "settingsEnlargeUpTo": "Увеличивать до",
+  "settingsEnlargeUpToDetail": "Сколько обычных эмодзи в сообщении ещё показываются крупно",
+  "settingsChatListSection": "Список чатов",
+  "settingsQuickActionHint": "Смахните чат в сторону пальцем или двумя пальцами на трекпаде, чтобы выполнить быстрое действие.",
+  "settingsQuickAction": "Быстрое действие",
+  "settingsQuickActionOnSwipe": "Быстрое действие при смахивании",
+  "settingsSwipeLeft": "Смахивание влево в списке чатов",
+  "settingsSwipeChangeFolder": "Сменить папку",
+  "settingsSwipeOff": "Выключено",
+  "settingsFoldersHint": "Папки показываются вкладками над списком чатов. От того, кто в контактах, зависит, какие личные чаты показывает папка контактов.",
+  "settingsChatFolders": "Папки с чатами",
+  "settingsPrivacySection": "Конфиденциальность",
+  "settingsPrivacyHint": "Если скрыть, другие увидят примерное время (недавно, на этой неделе, в этом месяце) вместо точного и статуса «в сети».",
+  "settingsLastSeenDetail": "Кто видит, когда вы были в сети",
+  "settingsDemosSection": "Примеры",
+  "settingsNotesDetail": "Поле с маркированными и нумерованными списками",
+  "settingsDataSection": "Данные и диагностика",
+  "settingsLogsDetail": "Журнал диагностики приложения",
+  "settingsClearCache": "Очистить кэш сообщений",
+  "settingsCacheState": "{state, select, clearing{Очищаем…} cleared{Очищено} other{Все чаты снова прочитаются с сервера}}",
+  "@settingsCacheState": {
+    "placeholders": {
+      "state": {
+        "type": "String"
+      }
+    }
+  }
+}

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/input_harness.dart';
 import '../../../support/test_dependencies.dart';
+import '../../../support/test_l10n.dart';
 
 Future<Dependencies> _services(WidgetTester tester) async {
   final dependencies = (await tester.runAsync(createTestDependencies))!;
@@ -86,6 +87,7 @@ void main() {
     testWidgets('is the voice button while the composer is empty', (
       tester,
     ) async {
+      TestL10n.speakRussian(tester);
       final rig = await InputRig.pump(
         tester,
         dependencies: await _services(tester),

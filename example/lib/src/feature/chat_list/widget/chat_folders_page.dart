@@ -10,6 +10,8 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatListCommandResult$PinLimit,
         ChatListCommands,
         ChatListDataSource;
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
@@ -31,53 +33,52 @@ import 'package:flutter/widgets.dart';
 /// A folder the user can make in one tap: its words and its rule.
 enum ChatFolderPreset {
   /// Direct chats with people and bots, not archived.
-  personal('Personal'),
+  personal,
 
   /// Groups, not archived.
-  groups('Groups'),
+  groups,
 
   /// Channels, not archived.
-  channels('Channels'),
+  channels,
 
   /// Every unread chat, not archived.
-  unread('Unread');
+  unread;
 
-  const ChatFolderPreset(this.title);
+  /// The folder's title in [l10n]'s language.
+  String title(AppLocalizations l10n) => l10n.folderPreset(name);
 
-  /// The folder's title.
-  final String title;
-
-  /// The folder of this preset under [id].
-  ChatFilter filterOf(ChatFilterId id) => switch (this) {
-    personal => ChatFilter(
-      id: id,
-      title: title,
-      kinds:
-          ChatFilterKinds.contacts |
-          ChatFilterKinds.nonContacts |
-          ChatFilterKinds.bots,
-      excludeArchived: true,
-    ),
-    groups => ChatFilter(
-      id: id,
-      title: title,
-      kinds: ChatFilterKinds.groups,
-      excludeArchived: true,
-    ),
-    channels => ChatFilter(
-      id: id,
-      title: title,
-      kinds: ChatFilterKinds.channels,
-      excludeArchived: true,
-    ),
-    unread => ChatFilter(
-      id: id,
-      title: title,
-      kinds: ChatFilterKinds.all,
-      excludeRead: true,
-      excludeArchived: true,
-    ),
-  };
+  /// The folder of this preset under [id], called [title].
+  ChatFilter filterOf(ChatFilterId id, {required String title}) =>
+      switch (this) {
+        personal => ChatFilter(
+          id: id,
+          title: title,
+          kinds:
+              ChatFilterKinds.contacts |
+              ChatFilterKinds.nonContacts |
+              ChatFilterKinds.bots,
+          excludeArchived: true,
+        ),
+        groups => ChatFilter(
+          id: id,
+          title: title,
+          kinds: ChatFilterKinds.groups,
+          excludeArchived: true,
+        ),
+        channels => ChatFilter(
+          id: id,
+          title: title,
+          kinds: ChatFilterKinds.channels,
+          excludeArchived: true,
+        ),
+        unread => ChatFilter(
+          id: id,
+          title: title,
+          kinds: ChatFilterKinds.all,
+          excludeRead: true,
+          excludeArchived: true,
+        ),
+      };
 }
 
 /// The user's folders in the settings, minimal: the list in its order
@@ -94,9 +95,6 @@ class ChatFoldersPage extends StatefulWidget {
     this.contactsPage,
     super.key,
   });
-
-  /// The page's title.
-  static const String title = 'Folders';
 
   /// Key of the "Create folder" row.
   static const ValueKey<String> createKey = ValueKey<String>('folders-create');
@@ -176,7 +174,9 @@ class _ChatFoldersPageState extends State<ChatFoldersPage> {
     final filters = widget.data.filters;
     _notice(
       context,
-      widget.commands.saveFilter(preset.filterOf(filters.nextId)),
+      widget.commands.saveFilter(
+        preset.filterOf(filters.nextId, title: preset.title(context.l10n)),
+      ),
     );
   }
 
@@ -209,19 +209,26 @@ class _ChatFoldersPageState extends State<ChatFoldersPage> {
     widget.commands.reorderFilters(ids);
   }
 
-  static String _detailOf(ChatFilter filter) {
+  static String _detailOf(ChatFilter filter, AppLocalizations l10n) {
     final kinds = [
-      if (filter.kinds.contains(ChatFilterKinds.contacts)) 'contacts',
-      if (filter.kinds.contains(ChatFilterKinds.nonContacts)) 'non-contacts',
-      if (filter.kinds.contains(ChatFilterKinds.groups)) 'groups',
-      if (filter.kinds.contains(ChatFilterKinds.channels)) 'channels',
-      if (filter.kinds.contains(ChatFilterKinds.bots)) 'bots',
+      if (filter.kinds.contains(ChatFilterKinds.contacts))
+        l10n.folderKind('contacts'),
+      if (filter.kinds.contains(ChatFilterKinds.nonContacts))
+        l10n.folderKind('nonContacts'),
+      if (filter.kinds.contains(ChatFilterKinds.groups))
+        l10n.folderKind('groups'),
+      if (filter.kinds.contains(ChatFilterKinds.channels))
+        l10n.folderKind('channels'),
+      if (filter.kinds.contains(ChatFilterKinds.bots)) l10n.folderKind('bots'),
     ];
     final named = filter.namedCount;
     return [
-      if (filter.kinds == ChatFilterKinds.all) 'All chats' else ?_join(kinds),
-      if (filter.excludeRead) 'unread only',
-      if (named > 0) '$named added',
+      if (filter.kinds == ChatFilterKinds.all)
+        l10n.folderAllChats
+      else
+        ?_join(kinds),
+      if (filter.excludeRead) l10n.folderUnreadOnly,
+      if (named > 0) l10n.folderChatsAdded(named),
     ].join(', ');
   }
 
@@ -240,13 +247,11 @@ class _ChatFoldersPageState extends State<ChatFoldersPage> {
     final palette = ChromeThemeScope.paletteOf(context);
     final strings = ChromeStringsScope.chatListOf(context);
     return SettingsPageFrame(
-      title: ChatFoldersPage.title,
+      title: context.l10n.pageFolders,
       children: (context) => [
         SettingsSection(
-          title: 'My folders',
-          footer:
-              'Hold a folder by its handle to move it. The order is the '
-              "tabs' order over the chat list.",
+          title: context.l10n.foldersSection,
+          footer: context.l10n.foldersHint,
           rows: [
             if (filters.all.isNotEmpty)
               ReorderableListView(
@@ -260,7 +265,7 @@ class _ChatFoldersPageState extends State<ChatFoldersPage> {
                       key: ChatFoldersPage.rowKey(filter.id),
                       builder: (context) => SettingsRow(
                         title: filter.title,
-                        detail: _detailOf(filter),
+                        detail: _detailOf(filter, context.l10n),
                         onTap: () => _rename(filter),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -271,7 +276,7 @@ class _ChatFoldersPageState extends State<ChatFoldersPage> {
                                 ChromeMenuEntry.action(
                                   id: 'rename',
                                   icon: const ChromeIcon(ChromeIconId.edit),
-                                  label: 'Rename',
+                                  label: context.l10n.actionRename,
                                   onSelected: () => _rename(filter),
                                 ),
                                 ChromeMenuEntry.action(
@@ -293,7 +298,7 @@ class _ChatFoldersPageState extends State<ChatFoldersPage> {
                                     ),
                                     child: Semantics(
                                       button: true,
-                                      label: 'More options',
+                                      label: context.l10n.actionMoreOptions,
                                       child: Padding(
                                         padding: const EdgeInsets.all(8),
                                         child: ChromeIcon(
@@ -329,7 +334,7 @@ class _ChatFoldersPageState extends State<ChatFoldersPage> {
                   ChromeMenuEntry.action(
                     id: 'preset-${preset.name}',
                     icon: const ChromeIcon(ChromeIconId.folder),
-                    label: preset.title,
+                    label: preset.title(context.l10n),
                     onSelected: () => _create(context, preset),
                   ),
               ],
@@ -337,9 +342,9 @@ class _ChatFoldersPageState extends State<ChatFoldersPage> {
                 child: Builder(
                   builder: (context) => SettingsRow(
                     key: ChatFoldersPage.createKey,
-                    title: 'Create folder',
+                    title: context.l10n.folderCreate,
                     trailing: Text(
-                      'From a preset',
+                      context.l10n.folderFromPreset,
                       style: ChromeTypography.of(
                         context,
                       ).copyWith(fontSize: 15, color: palette.accent),
@@ -353,14 +358,12 @@ class _ChatFoldersPageState extends State<ChatFoldersPage> {
         ),
         if (widget.contactsPage case final contactsPage?)
           SettingsSection(
-            title: 'People',
-            footer:
-                'Who is a contact decides which direct chats the folders '
-                'of contacts and non-contacts show.',
+            title: context.l10n.foldersPeopleSection,
+            footer: context.l10n.foldersPeopleHint,
             rows: [
               SettingsRow(
                 key: ChatFoldersPage.contactsKey,
-                title: 'Contacts',
+                title: context.l10n.pageContacts,
                 onTap: () =>
                     unawaited(AppNavigator.push(context, contactsPage())),
               ),
@@ -442,18 +445,18 @@ class _ChatFolderNamePageState extends State<ChatFolderNamePage> {
     final palette = ChromeThemeScope.paletteOf(context);
     final base = ChromeTypography.of(context);
     return SettingsPageFrame(
-      title: 'Folder name',
+      title: context.l10n.pageFolderName,
       actions: [
         SettingsHeaderTextButton(
           key: ChatFolderNamePage.saveKey,
-          label: 'Save',
+          label: context.l10n.actionSave,
           onPressed: _valid ? _save : null,
         ),
       ],
       children: (context) => [
         SettingsSection(
-          title: 'Name',
-          footer: 'Up to ${ChatFilter.titleLimit} characters.',
+          title: context.l10n.folderNameSection,
+          footer: context.l10n.folderNameLimit(ChatFilter.titleLimit),
           rows: [
             Padding(
               padding: const EdgeInsets.symmetric(

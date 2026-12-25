@@ -1,4 +1,4 @@
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_prompt.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/widget/notification_prompt_gate.dart';
@@ -10,6 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 import 'package:mpx_transfer/testing.dart';
 
+import '../../../support/test_l10n.dart';
+
 void main() {
   late FakeTransferEnvelope envelope;
   late FakeKeyValueStore store;
@@ -20,6 +22,8 @@ void main() {
   });
 
   Widget app(NotificationPrompt? prompt) => MaterialApp(
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
     builder: (context, child) =>
         ChromeThemeScope(palette: const ChromePalette.dark(), child: child!),
     home: NotificationPromptGate(
@@ -45,11 +49,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(envelope.prompts, 1, reason: 'the system asked once it showed');
-    expect(find.text(DemoNotificationStrings.title), findsOneWidget);
-    expect(find.text(DemoNotificationStrings.proceed), findsOneWidget);
+    expect(find.text(TestL10n.en.notificationPromptTitle), findsOneWidget);
+    expect(find.text(TestL10n.en.notificationPromptProceed), findsOneWidget);
     expectChromeText(tester, within: find.byType(ChromeAlert));
 
-    await tester.tap(find.text(DemoNotificationStrings.later));
+    await tester.tap(find.text(TestL10n.en.notificationPromptLater));
     await tester.pumpAndSettle();
 
     expect(find.byType(ChromeAlert), findsNothing);
@@ -67,7 +71,7 @@ void main() {
 
     await tester.pumpWidget(app(prompt()));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(DemoNotificationStrings.settings));
+    await tester.tap(find.text(TestL10n.en.notificationPromptSettings));
     await tester.pumpAndSettle();
 
     expect(envelope.prompts, 0);

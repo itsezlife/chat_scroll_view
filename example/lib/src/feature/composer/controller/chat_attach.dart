@@ -7,8 +7,8 @@ import 'package:bulletins/bulletins.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatPreImeBackClaim;
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/platform/cache_directory.dart';
-import 'package:chat_scroll_view_example/src/common/strings/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/common/widget/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_caption_dock.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
@@ -125,6 +125,7 @@ final class ChatAttach extends AttachSheetHost {
     required this.composer,
     required this.bulletins,
     required this.send,
+    required this.l10n,
     this.sendPlanned,
     this.chatTitle,
     this.yieldKeyboard,
@@ -151,6 +152,10 @@ final class ChatAttach extends AttachSheetHost {
 
   /// The chat's composer, whose text moves into the caption.
   final ComposerController composer;
+
+  /// The app's texts, read for each: the language may change while the chat
+  /// is open.
+  final AppLocalizations Function() l10n;
 
   /// The app's surfaces: a refusal is told on the topmost live one (the
   /// sheet or the box while it is up; the chat once a send closed it, as
@@ -331,7 +336,7 @@ final class ChatAttach extends AttachSheetHost {
           if (library != null)
             GalleryPage.create(
               library: library,
-              label: 'Галерея',
+              label: l10n().attachGalleryTab,
               icon: const Icon(Icons.photo_library_outlined),
               players: dependencies.deviceLibrary.players,
               viewerTitle: chatTitle,
@@ -354,7 +359,7 @@ final class ChatAttach extends AttachSheetHost {
             intake: intake,
             library: library,
             items: _$items,
-            label: 'Файл',
+            label: l10n().attachFilesTab,
             icon: const Icon(Icons.insert_drive_file_outlined),
           ),
         ]),
@@ -460,7 +465,7 @@ final class ChatAttach extends AttachSheetHost {
         );
         if (plan case SendPlan$Rejected(:final rejection)) {
           bulletins.show(
-            ChatBulletins.notSent(rejection, ChatBulletinStrings.demo),
+            ChatBulletins.notSent(rejection, ChatBulletinStrings.of(l10n())),
           );
           return;
         }
@@ -614,26 +619,27 @@ final class ChatAttach extends AttachSheetHost {
 
   @override
   void interaction(AttachInteraction interaction) {
+    final l10n = this.l10n();
     final text = switch (interaction) {
-      AttachInteraction$CaptionTooLong(:final over) =>
-        'Подпись длиннее на $over',
+      AttachInteraction$CaptionTooLong(:final over) => l10n.attachCaptionOver(
+        over,
+      ),
       AttachInteraction$Refused(reason: AttachRefusal.capReached) =>
-        'Можно выбрать не больше 100',
+        l10n.attachTooMany(100),
       AttachInteraction$Refused(reason: AttachRefusal.kindNotAllowed) =>
-        'Такие файлы здесь отправлять нельзя',
+        l10n.attachKindNotAllowed,
       AttachInteraction$Refused(reason: AttachRefusal.fileTooLarge) =>
         switch (_$selection?.limits.fileSizeLimit) {
-          final bytes? => 'Файл больше ${bytes ~/ (1024 * 1024)} МБ',
-          null => 'Файл слишком большой',
+          final bytes? => l10n.attachFileOverLimit(bytes ~/ (1024 * 1024)),
+          null => l10n.attachFileTooLarge,
         },
       AttachInteraction$Refused(reason: AttachRefusal.emptyFile) =>
-        'Пустой файл',
+        l10n.attachEmptyFile,
       AttachInteraction$VideoRefused(reason: AttachVideoRefusal.notAllowed) =>
-        demoChromeStrings.attach.captureVideoNotAllowed,
+        l10n.attachCaptureVideoNotAllowed,
       AttachInteraction$VideoRefused(reason: AttachVideoRefusal.microphone) =>
-        demoChromeStrings.attach.captureMicrophoneDenied,
-      AttachInteraction$OneSendRefused() =>
-        'В медленном режиме можно отправить один альбом',
+        l10n.attachCaptureMicrophoneDenied,
+      AttachInteraction$OneSendRefused() => l10n.attachSlowModeAlbum,
     };
     bulletins.show(ChatBulletins.notice(text));
   }
