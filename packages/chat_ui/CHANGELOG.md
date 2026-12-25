@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- The media viewer: a back with its menu or the video settings open closes that alone, the next one the viewer; it closed both.
 - `ChatListView`: a back with a menu or a preview over the list closes that alone; it ended the selection too.
 - `ReactorsPopup` takes a back claimed before the keyboard too, over an open panel.
 - `ReactionStripPicture` takes its picture back from a closing `ReactionPicker` as it is: the same playback goes on from its frame, plays its pass to the end and rests on the first frame. It jumped to the still picture.
