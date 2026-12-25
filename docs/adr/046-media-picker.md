@@ -231,7 +231,7 @@ of focus) are its policy's, the stacking of claims is the host's.
 | iOS: a state without a grid never fades under the header | It does, as the grid | A state scrolls with the sheet here |
 | iOS: a variable blur under the header's fade, and a blur as the tab bar leaves | The fade alone | A blur of the grid read again every frame, over glass |
 | iOS: menus in the system's glass look | The classic chrome menu on both platforms | One menu look (ADR 054) |
-| iOS: the sheet's bottom corners follow the screen's radius | 45 with a home indicator, 22 without | The platform gives no public radius |
+| iOS: the sheet's bottom corners follow the screen's radius | As a screen radius of 47 with a home indicator, 24 without | The platform gives no public radius |
 | iOS: the bottom bar shrinks with the sheet at rest | The bar keeps its size | It is a layer over the sheet, shared with the other platforms |
 | iOS: a live photo toggle in the header | None | Live photos are sent as photos |
 | iOS: the camera link of the no access state dims under a press | The chrome's ink | As every control |
