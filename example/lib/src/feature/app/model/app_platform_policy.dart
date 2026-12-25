@@ -1,8 +1,6 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_chrome.dart'
-    show MessageMenuLook;
-import 'package:chat_scroll_view_example/src/feature/message_menu/widget/message_menu_media.dart'
-    show MediaMenuReach;
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/media_menu_reach.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_look.dart';
 import 'package:chat_ui/chat_ui.dart' show StatusLineMotion;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart'

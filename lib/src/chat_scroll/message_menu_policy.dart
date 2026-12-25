@@ -7,8 +7,10 @@
 /// long press, an item's options, a press on its media, a secondary click,
 /// the failed badge, the options' semantics action) asks
 /// [MessageMenuPolicy.outcomeOf] whether its gesture opens the menu there,
-/// then [MessageMenuPolicy.answer] for the entries; `MessageMenu` turns the
-/// answer into rows. Pure Dart: the platform is picked by the caller.
+/// then [MessageMenuPolicy.answer] for the entries; the host turns the answer
+/// into rows of its own. Pure Dart: the caller picks the platform, and tells
+/// what it reads of the **selection policy**
+/// ([MessageMenuQuery.selectsByPointer]).
 library;
 
 import 'package:chat_capabilities/chat_capabilities.dart'
@@ -102,6 +104,15 @@ enum MessageMenuEntry {
 
   /// Clear the message selection.
   clearSelection,
+
+  /// Open the host's own log of the message, where it keeps one
+  /// ([MessageMenuQuery.hasLogs]).
+  logs,
+
+  /// Open the packs of the custom emoji in the message
+  /// ([MessageMenuSubject.hasEmojiPacks]); a host may draw it apart from the
+  /// rows.
+  emojiPacks,
 }
 
 /// The gesture that may open the message menu.
@@ -256,6 +267,7 @@ final class MessageMenuSubject {
     this.album = false,
     this.editable = false,
     this.editPending = false,
+    this.hasEmojiPacks = false,
     this.content,
   });
 
@@ -280,6 +292,9 @@ final class MessageMenuSubject {
   /// (the clock): the menu offers Cancel editing.
   final bool editPending;
 
+  /// Whether its text has custom emoji of packs the host can open.
+  final bool hasEmojiPacks;
+
   /// The sticker or GIF it is, or null.
   final MessageMenuContent? content;
 }
@@ -299,6 +314,8 @@ final class MessageMenuQuery {
     this.protection = ProtectionFlags.none,
     this.writeAccess = const WriteAccess.canWrite(),
     this.pressedPhoto = false,
+    this.selectsByPointer = false,
+    this.hasLogs = false,
   });
 
   /// The message.
@@ -329,6 +346,14 @@ final class MessageMenuQuery {
   /// Whether the item the press was on ([MessageMenuPoint.media] or
   /// [MessageMenuPoint.options]) is a photo.
   final bool pressedPhoto;
+
+  /// Whether the chat's **selection policy** is the desktop one, which a
+  /// pointer drives. A browser's follows its device, so it does not follow
+  /// from the menu's platform.
+  final bool selectsByPointer;
+
+  /// Whether the host keeps a log of the message it can open.
+  final bool hasLogs;
 }
 
 /// The policy's answer: the ordered [entries] (none: no menu opens) and
@@ -362,6 +387,7 @@ final class MessageMenuAnswer {
 /// | failed | Retry, Copy (text), Delete | badge: Retry, Delete; bubble: Copy, Delete, Select | Copy, Delete | Copy, Delete |
 /// | selection | no menu | no menu | the selection's entries | touch: no menu; mouse: the selection's entries |
 /// | reactions | sent | sent | sent, on the bubble | sent, outside a selection |
+/// | last, outside a selection | the host's log; then the emoji packs of a sent message | the same | the same, the packs not beside the bubble | the same, the packs beside the bubble only under the touch selection policy |
 ///
 /// A message not sent yet, sending or failed, is never edited, on any
 /// platform. An edit on its way shows the clock on every platform, and its
@@ -396,12 +422,19 @@ sealed class MessageMenuPolicy {
 
   MessageMenuGestureOutcome _outcomeOf(MessageMenuGesture gesture, _Ask ask);
 
-  /// The entries for [query].
+  /// The entries for [query]: the message's own, less what protection denies,
+  /// then the host's. A menu with none of the message's own does not open for
+  /// the host's alone.
   MessageMenuAnswer answer(MessageMenuQuery query) {
-    final answer = _answer(_Ask(query));
-    return MessageMenuAnswer([
+    final ask = _Ask(query);
+    final answer = _answer(ask);
+    final own = [
       for (final entry in answer.entries)
         if (!deniedBy(query.protection, entry)) entry,
+    ];
+    return MessageMenuAnswer([
+      ...own,
+      if (own.isNotEmpty) ...ask.hostEntries,
     ], reactions: answer.reactions);
   }
 
@@ -847,6 +880,19 @@ final class _Ask {
     MessageMenuInlineHit.code => const [MessageMenuEntry.copyCode],
     MessageMenuInlineHit.none => const [],
   };
+
+  // The host's entries on one message, last. A message the server does not
+  // have offers no packs, and beside the bubble a pointer's menu is about the
+  // selection alone.
+  List<MessageMenuEntry> get hostEntries => [
+    if (!inSelection) ...[
+      if (query.hasLogs) MessageMenuEntry.logs,
+      if (subject.hasEmojiPacks &&
+          sent &&
+          !(query.point == MessageMenuPoint.beside && query.selectsByPointer))
+        MessageMenuEntry.emojiPacks,
+    ],
+  ];
 
   List<MessageMenuEntry> get selectEntries => [
     if (sent) MessageMenuEntry.select,

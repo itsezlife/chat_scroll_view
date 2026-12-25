@@ -1,26 +1,12 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
+import 'package:chat_scroll_view_example/src/feature/message_menu/model/media_menu_reach.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_icons.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeIconId;
 import 'package:content_model/content_model.dart' show MediaItem, MediaItemId;
 import 'package:flutter/material.dart';
 import 'package:message_media/message_media.dart';
-
-/// Which media a message menu opened beside a message's media (on its
-/// caption, its padding, beside the bubble) reaches; a press on an item
-/// always reaches that item.
-enum MediaMenuReach {
-  /// The whole message: one item alone, or every item of an album, each
-  /// row acting on all of them (Android).
-  wholeMessage,
-
-  /// The first item (iOS).
-  firstItem,
-
-  /// None: media rows only over an item (desktop).
-  pressedItemOnly,
-}
 
 /// The per-item rows of a message menu opened on a media item: the save
 /// entry of the item's kind and platform (`ChatSaveEntries`), then one row

@@ -112,6 +112,36 @@ body.
 | `canCopy:` (`bool Function(int messageId)`) on `ChatSelectionController` when some messages must not be copied (a protected chat or message), from its own rules (it knows no reason), and `reapplyCanCopy()` when those rules change in place | Expect the viewport to read any capabilities value, or the facade to clear the selection: a refusal writes nothing, keeps the selection and is reported once as `ChatCopyRefused` (and a `copyRefused` event), where the host tells the user why and, if it wants, clears. Ask `refusesCopy(ids)` before writing a message-selection copy |
 | Nothing more for text selection: the body registers its own text and the facade's gestures, handles and Copy apply. `selectableText: false` only when the product keeps the iOS and Desktop rule (their large emoji are not text; only Android selects them) | Register a markdown body for the same message id as well, or expect a selection to hold the spaces and tabs between emoji (`EmojiOnly` drops them): it holds the emoji and the line breaks |
 
+## The message menu
+
+The viewport reports a menu gesture as a `ChatMessageMenuRequest`, and
+`ChatMessageMenu.show` presents rows over the message. Between them,
+`MessageMenuPolicy` decides, with no widget, what the menu offers:
+
+```dart
+const policy = MessageMenuPolicy.android();
+final query = MessageMenuQuery(
+  subject: const MessageMenuSubject(hasText: true, editable: true),
+  point: MessageMenuPoint.bubble,
+  writeAccess: capabilities.writeAccess,
+);
+
+if (policy.outcomeOf(MessageMenuGesture.tap, query) ==
+    MessageMenuGestureOutcome.menu) {
+  final answer = policy.answer(query);
+  // answer.entries in order, answer.reactions: draw them as you like.
+}
+```
+
+| Platform | Pick it by |
+| --- | --- |
+| `android()`, `iOS()`, `desktop()` | the app's platform |
+| `web(touch:)` | the input the user drives the browser with now, never the desktop preset |
+
+`answer` with no entries opens no menu. Labels, icons, the rows of a pressed
+media item (`MessageMenuEntry.media` marks their place) and what a chosen
+entry does are the host's.
+
 ## The chat's history from the device
 
 A chat already read opens and scrolls without a connection, and after a
