@@ -109,12 +109,12 @@ final class ChatEditTarget {
 ///   inline content reference in the composer and one `RecentsStore.record`;
 ///   a picked sticker is sent and put first in the content library's recent
 ///   stickers, a picked GIF sent and saved (ADR 044); backspace edits the
-///   composer; clearing recents asks first. What a pack
-///   sheet picks comes back through [pickContent], and what its preview
-///   copies through [copyContent].
+///   composer; clearing recents asks first. What a pack sheet picks comes
+///   back through [pickContent], and what its preview copies through
+///   [copyContent].
 /// - **Pasted media.** An image or file pasted into the composer, or an
-///   image a keyboard inserts, is asked about and sent, and no text
-///   goes in; when it is not sent, the text that came with it does.
+///   image a keyboard inserts, is asked about and sent, and no text goes in;
+///   when it is not sent, the text that came with it does.
 /// - **Menu actions.** A right-click menu of the recents asks for a copy
 ///   (the emoji's text goes to the clipboard) and for one emoji to be
 ///   forgotten (`RecentsStore.remove`); its third item is the clear above.
