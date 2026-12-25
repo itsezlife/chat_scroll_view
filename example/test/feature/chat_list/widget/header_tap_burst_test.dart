@@ -60,10 +60,34 @@ void main() {
     await settle(tester);
   }
 
-  // Two taps with no frame between them.
+  // The handler of [button]'s tap: of the tappable in it, or of the one it
+  // is the picture of.
+  VoidCallback tapOf(WidgetTester tester, Finder button) {
+    final tappable = find.byWidgetPredicate(
+      (widget) =>
+          (widget is GestureDetector && widget.onTap != null) ||
+          (widget is ChromeInk && widget.onTap != null),
+    );
+    final inside = find.descendant(
+      of: button,
+      matching: tappable,
+      matchRoot: true,
+    );
+    final around = find.ancestor(of: button, matching: tappable);
+    final target = inside.evaluate().isEmpty ? around : inside;
+    return switch (tester.widget(target.first)) {
+      GestureDetector(:final onTap?) || ChromeInk(:final onTap?) => onTap,
+      final other => throw StateError('$other takes no tap'),
+    };
+  }
+
+  // Two taps handled with no frame between them. Handed to the button, not
+  // sent as pointers: the navigator swallows a second pointer in the frame
+  // of a push, which would pass without a guard of the app's.
   Future<void> tapTwice(WidgetTester tester, Finder button) async {
-    await tester.tap(button);
-    await tester.tap(button, warnIfMissed: false);
+    tapOf(tester, button)
+      ..call()
+      ..call();
     await settle(tester);
   }
 
