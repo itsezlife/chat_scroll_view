@@ -12,6 +12,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dar
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_search_field.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/controller/debug_tools_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/capabilities_switcher_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_debug_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/demo_server_script_sheet.dart';
@@ -147,7 +148,10 @@ void main() {
       find.byType(OutboxDebugPanel),
     );
     expect(panel.chatId, 'chat');
-    expect(panel.actions, same(dependencies.debugActions));
+    expect(
+      panel.actions,
+      same((dependencies.lab!.debugTools! as DebugTools$Lab).outboxActions),
+    );
   });
 
   testWidgets("the chat rights' row opens the switcher", (tester) async {

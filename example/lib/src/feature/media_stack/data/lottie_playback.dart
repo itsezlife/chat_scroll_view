@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/model/playback_tuning.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/platform/lottie_playback.dart'
     as environment_specific;
 import 'package:flutter/foundation.dart';
@@ -28,11 +30,12 @@ final class LottiePlayback {
   final Decoder decoder;
 
   /// The platform's [LottiePlaybackStarter] of a build: [workers] render
-  /// isolates (0 for the device's default), reporting to the lab with
-  /// [scrollLab].
+  /// isolates (0 for the device's default), following [tuning] and reporting
+  /// to [trace].
   static LottiePlaybackStarter starter({
     required int workers,
-    required bool scrollLab,
+    required PlaybackTuning tuning,
+    required MediaTrace trace,
   }) =>
       ({
         required clock,
@@ -47,7 +50,8 @@ final class LottiePlayback {
         cacheDirectory: cacheDirectory,
         bytesStore: bytesStore,
         workers: workers,
-        scrollLab: scrollLab,
+        tuning: tuning,
+        trace: trace,
       );
 
   /// Starts the platform's decoder: the native library behind
@@ -64,7 +68,8 @@ final class LottiePlayback {
     String? cacheDirectory,
     IBytesStore? bytesStore,
     int workers = 0,
-    bool scrollLab = false,
+    PlaybackTuning tuning = PlaybackTuning.standard,
+    MediaTrace trace = MediaTrace.none,
   }) => environment_specific.$startLottiePlayback(
     clock: clock,
     memoryPressure: memoryPressure,
@@ -72,7 +77,8 @@ final class LottiePlayback {
     cacheDirectory: cacheDirectory,
     bytesStore: bytesStore,
     workers: workers,
-    scrollLab: scrollLab,
+    tuning: tuning,
+    trace: trace,
   );
 
   /// Starts the Lottie decoder over a pixel-returning [LottieEngine], the form

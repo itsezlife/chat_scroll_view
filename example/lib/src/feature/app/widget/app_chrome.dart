@@ -4,7 +4,6 @@ import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_poli
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_surface_bulletins.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/demo_media_loading_style.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/controller/scroll_lab.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:flutter/material.dart' show Theme;
@@ -68,16 +67,20 @@ class _AppChromeState extends State<AppChrome> {
             : ChromeMotionSpeed.normal,
         // The glass policy of the app: frosted, on the best strategy the
         // device supports. A host with a low-power mode passes `liteMode`
-        // here; the lab's glass switch puts it there for an A/B arm without
-        // the capture, and its liquid switch turns refraction on.
+        // here; the tuning's glass switch puts it there too, and its
+        // refraction switch turns the full look on.
         child: ListenableBuilder(
-          listenable: Listenable.merge([ScrollLab.glass, ScrollLab.liquid]),
+          listenable: Listenable.merge([
+            widget.dependencies.tuning.glass,
+            widget.dependencies.tuning.refraction,
+          ]),
           builder: (context, child) => GlassQualityScope(
-            quality: ScrollLab.liquid.value
+            quality: widget.dependencies.tuning.refraction.value
                 ? GlassQuality.fullLiquid
                 : GlassQuality.frosted,
             liteMode:
-                widget.dependencies.config.glassLite || !ScrollLab.glass.value,
+                widget.dependencies.config.glassLite ||
+                !widget.dependencies.tuning.glass.value,
             child: child!,
           ),
           child: EmojiTabIconScope(

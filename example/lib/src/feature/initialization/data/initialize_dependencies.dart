@@ -50,11 +50,7 @@ import 'package:chat_scroll_view_example/src/feature/initialization/data/initial
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_metrics.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/listener_errors.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/controller/lab_media_trace.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/controller/outbox_debug_actions.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/controller/save_debug_actions.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/controller/scroll_lab.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/data/pointer_tape.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/lab_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/controller/scrolling_surfaces.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/controller/system_reduced_motion.dart';
@@ -217,17 +213,13 @@ final Map<String, _InitializationStep> _processSteps =
         Controller.observer = const ControllerObserver();
       },
       'Install the input hooks': (dependencies, _) {
-        final scrollLab = dependencies.config.lab.scrollLab;
-        if (scrollLab) ScrollLab.install();
         FrameRateBoost.install();
         // In a browser a right-click opens the browser's own menu over the
         // app's (message menus, the composer's, the panel's) unless the app
         // takes it over.
         if (kIsWeb) unawaited(BrowserContextMenu.disableContextMenu());
         bindExamplePreImeBack(
-          onBack: scrollLab
-              ? () => PointerTape.note(TapeSystemEvent.backPreIme)
-              : null,
+          onBack: () => dependencies.lab?.onPreImeBack?.call(),
         );
       },
     };
@@ -249,6 +241,20 @@ _dependencySteps = <String, _InitializationStep>{
             DiagnosticsJournal.memory(),
             (journal) => journal.dispose(),
           );
+  },
+  // Before anything reads a seam the lab fills (the decoders, Giphy, the
+  // panel's sources). The one test of whether the build carries the lab: with
+  // the constant false nothing of the app names it, and its code is dropped.
+  'Compose the lab': (dependencies, context) {
+    if (AppConfig.labBuilt && dependencies.config.lab.enabled) {
+      dependencies.lab = LabComposition.compose(
+        dependencies: dependencies,
+        teardowns: context.teardowns,
+        ownsProcess: context.environment.ownsProcess,
+        networkCut: () => context.networkCut,
+        serverSilent: () => context.serverSilent,
+      );
+    }
   },
   // Started: the catalogue's asset is read, and in the process's own start
   // parsed on another isolate, while the steps below wait on the disk;
@@ -428,7 +434,8 @@ _dependencySteps = <String, _InitializationStep>{
   'Start the media decoders': (dependencies, context) async {
     final teardowns = context.teardowns;
     final config = dependencies.config;
-    final scrollLab = config.lab.scrollLab;
+    final tuning = dependencies.tuning;
+    final trace = dependencies.mediaTrace;
     final memoryPressure = dependencies.memoryPressure = teardowns.own(
       SystemMemoryPressure(),
       (pressure) => pressure.dispose(),
@@ -444,21 +451,17 @@ _dependencySteps = <String, _InitializationStep>{
     final platformTextureHost = config.frameTextures
         ? PlatformFrameTextureHost.forPlatform()
         : null;
-    // The lab counts the textures made while a surface scrolls.
-    final textureHost = scrollLab && platformTextureHost != null
-        ? ScrollLab.textureHost = LabTextureHost(platformTextureHost, scrolling)
-        : platformTextureHost;
-    final textures = context.textures = switch (textureHost) {
+    final textures = context.textures = switch (platformTextureHost) {
       final host? => teardowns.own<FrameTexturePool>(
-        FrameTexturePool(host: host, scrolling: scrolling),
+        FrameTexturePool(
+          host: trace.textureHost(host, scrolling),
+          scrolling: scrolling,
+        ),
         (pool) => pool.dispose(),
       ),
       null => null,
     };
-    if (scrollLab) {
-      ScrollLab.texturePool = textures;
-      LabMediaTrace.pool = textures;
-    }
+    trace.texturePool(textures);
     final environment = context.environment;
     // Each is probed by starting its engine. None (no library here)
     // leaves its content at its placeholder. Closed after the scope and
@@ -467,7 +470,8 @@ _dependencySteps = <String, _InitializationStep>{
         environment.startLottie ??
         LottiePlayback.starter(
           workers: config.lottieWorkers,
-          scrollLab: scrollLab,
+          tuning: tuning,
+          trace: trace,
         );
     final lottie = context.lottiePlayback = await startLottie(
       clock: clock,
@@ -487,7 +491,8 @@ _dependencySteps = <String, _InitializationStep>{
       );
     }
     final startVideo =
-        environment.startVideo ?? VideoPlayback.starter(scrollLab: scrollLab);
+        environment.startVideo ??
+        VideoPlayback.starter(tuning: tuning, trace: trace);
     final video = context.videoPlayback = await startVideo(
       clock: clock,
       memoryPressure: memoryPressure,
@@ -503,7 +508,7 @@ _dependencySteps = <String, _InitializationStep>{
     context.decoders = MediaStackSetup.decoders(
       lottie: lottie,
       video: video,
-      scrollLab: scrollLab,
+      trace: trace,
     );
   },
   // Awaited (a stored list, no network): the pipeline and the panel's
@@ -520,7 +525,7 @@ _dependencySteps = <String, _InitializationStep>{
       client: environment.giphyHttpClient,
       bytes: context.bytes,
       teardowns: context.teardowns,
-      scrollLab: config.lab.scrollLab,
+      wrap: dependencies.lab?.giphyTransport,
     );
     dependencies.giphy = giphy?.giphy;
     context.bytesClient = giphy?.bytesClient;
@@ -565,6 +570,7 @@ _dependencySteps = <String, _InitializationStep>{
       decoders: context.decoders,
       giphy: dependencies.giphy,
       corpus: dependencies.corpus,
+      extra: dependencies.lab?.bundledItems ?? const [],
     );
     dependencies
       ..sentDocuments = media.sentDocuments
@@ -933,21 +939,19 @@ _dependencySteps = <String, _InitializationStep>{
       corpus: dependencies.corpus,
       giphy: dependencies.giphy,
       emojiSource: dependencies.emojiSource,
-      frameCounterGifs: dependencies.config.lab.frameCounterGifs,
+      extra: dependencies.lab?.bundledItems ?? const [],
+      firstGifs: dependencies.lab?.firstGifs,
     );
     final previews = teardowns.own(
       ContentPreviewController(library: dependencies.library),
       (previews) => previews.dispose(),
     );
-    if (dependencies.config.lab.scrollLab) {
-      // The lab's `preview_blur` switch: off, a preview's menu is over
-      // the dim alone, the ceiling a blur is measured against.
-      void applyBlur() =>
-          previews.blursBackground = ScrollLab.previewBlur.value;
-      applyBlur();
-      ScrollLab.previewBlur.addListener(applyBlur);
-      teardowns.add(() => ScrollLab.previewBlur.removeListener(applyBlur));
-    }
+    // Off, a preview's menu is over the dim alone.
+    final previewBlur = dependencies.tuning.previewBlur;
+    void applyBlur() => previews.blursBackground = previewBlur.value;
+    applyBlur();
+    previewBlur.addListener(applyBlur);
+    teardowns.add(() => previewBlur.removeListener(applyBlur));
     dependencies
       ..packs = panel.packs
       ..describe = panel.describe
@@ -975,7 +979,10 @@ _dependencySteps = <String, _InitializationStep>{
           dependencies.sentDocuments,
           ChatSaveWiring.bundled(
             bundle: rootBundle,
-            pathOf: (key) => BundledPacks.of(key)?.assetPath,
+            pathOf: (key) => BundledPacks.of(
+              key,
+              extra: dependencies.lab?.bundledItems ?? const [],
+            )?.assetPath,
           ),
         ],
       ),
@@ -1003,43 +1010,6 @@ _dependencySteps = <String, _InitializationStep>{
       dependencies.config.wallpaperArtwork,
       compiled: context.bytes,
     );
-  },
-  // The debug panels' actions, made once so a kill asked for outlives
-  // the panel; debug builds only, like the panels.
-  'Install the lab tools': (dependencies, context) {
-    final teardowns = context.teardowns;
-    dependencies
-      ..debugActions = kDebugMode
-          ? teardowns.own<OutboxDebugActions>(
-              OutboxDebugActions(
-                serverSilent: context.serverSilent,
-                engine: switch (dependencies.transfers) {
-                  final transfers? => TransferDebugHooks.engine(
-                    transfers,
-                    cut: context.networkCut,
-                    transport: dependencies.uploadTransport,
-                  ),
-                  null => null,
-                },
-              ),
-              (actions) => actions.dispose(),
-            )
-          : null
-      // A bundled photo to each destination, for the device checks.
-      ..saveDebug = kDebugMode
-          ? teardowns.own<SaveDebugActions>(
-              SaveDebugActions(
-                saver: dependencies.saver,
-                demoItem: () async => SaveItem.bytes(
-                  (await rootBundle.load(_saveDemoAsset)).buffer.asUint8List(),
-                  name: 'harbour.jpg',
-                  mimeType: 'image/jpeg',
-                  kind: SaveItemKind.photo,
-                ),
-              ),
-              (actions) => actions.dispose(),
-            )
-          : null;
   },
   // Started after the first frame, once everything the collections read
   // exists: the panel is not open at the first frame, and building its
@@ -1370,8 +1340,6 @@ Future<AccountSync> _backendSync(
 const int _maxCachedMessages = 20000;
 
 /// The bundled photo the save debug panel saves.
-const String _saveDemoAsset = 'assets/media_photos/harbour.jpg';
-
 // The folder [name] of the app's cache when the disk tiers are on; null
 // keeps the tier in memory.
 Future<String?> _cacheDirectory(

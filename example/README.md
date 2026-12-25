@@ -42,6 +42,7 @@ against the comments there.
 | `LOTTIE_WORKERS` | The Lottie render isolates to start, 1 to 4; the device's default without it. |
 | `EMOJI_ART_VERSION` | A fixed text in place of the system's emoji art version, to simulate an OS emoji update. |
 | `DISK_CACHE` | `false` keeps every disk cache in memory, so each launch starts cold; on by default. |
+| `LAB` | Whether the build carries the lab: its debug tools, and what the switches below turn on. On by default in a debug build and where one of them is set; `false` leaves its code out. |
 | `SCROLL_LAB` | `true` mounts the scroll lab: its switches, the frame log and the pointer tape. |
 | `PANEL_TRACE` | `true` logs the panel's signals, frame by frame. |
 | `FRAME_COUNTER_GIFS` | `true` lists the frame counter clips first on the GIF page. |

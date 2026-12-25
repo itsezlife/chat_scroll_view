@@ -12,6 +12,7 @@ import 'package:chat_scroll_view_example/src/feature/initialization/data/app_mig
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_context.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialize_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/controller/debug_tools_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/lottie_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/video_playback.dart';
@@ -82,6 +83,7 @@ final class _FailingStore implements KeyValueStore {
 /// these and nothing else.
 const _steps = [
   'Open the diagnostics journal',
+  'Compose the lab',
   'Start reading the emoji catalogue',
   'Connect to database',
   'Shrink database',
@@ -105,7 +107,6 @@ const _steps = [
   'Make the panel sources',
   'Start the saver',
   'Prepare the wallpaper artwork',
-  'Install the lab tools',
   "Load the panel's collections",
 ];
 
@@ -1743,9 +1744,9 @@ void main() {
       );
       addTearDown(dependencies.dispose);
 
-      final job = await dependencies.saveDebug!.saveDemoTo(
-        ChatSaveWiring.downloads,
-      );
+      final job = await (dependencies.lab!.debugTools! as DebugTools$Lab)
+          .saveActions
+          .saveDemoTo(ChatSaveWiring.downloads);
       await job!.results;
 
       expect(saver.batches.single.destination, ChatSaveWiring.downloads);

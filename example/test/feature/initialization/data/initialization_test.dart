@@ -85,13 +85,13 @@ void main() {
 
     for (final messages in BundledMessages.values) {
       final made = app(AppConfig(bundledMessages: messages));
-      // The comments are the screen's own source.
+      // The comments are the screen's own source; the showcase is read from
+      // the app's dependencies.
       expect(
-        made.chatDataSourceLoader,
+        made.chatDataSourceLoader ?? made.chatDataSourceFor,
         messages == BundledMessages.comments ? isNull : isNotNull,
         reason: '$messages',
       );
-      expect(made.chatDataSourceFor, isNull);
     }
     final backend = app(const AppConfig(backend: AppBackend.supabase));
     expect(backend.chatDataSourceLoader, isNull);

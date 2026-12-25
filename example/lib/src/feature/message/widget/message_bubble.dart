@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/controller/scroll_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
@@ -23,6 +22,7 @@ import 'package:chat_scroll_view_example/src/feature/outbox/widget/delivery_mark
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeTypography;
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart' show EmojiOnly;
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_md/flutter_md.dart';
 
@@ -350,7 +350,7 @@ class DemoMessageBubble extends StatelessWidget {
         theme: layout,
         selection: selection,
         embedResolver: host?.embedResolver,
-        scrollLab: host?.scrollLab ?? false,
+        plainText: host?.plainText,
         onSenderTap: onSenderTap,
         delivery: delivery,
         onRetry: onRetry,
@@ -461,7 +461,7 @@ extension on DemoMessageBubble {
           textStyle: textStyle,
           isOutgoing: outgoing,
           embedResolver: this.host?.embedResolver,
-          scrollLab: this.host?.scrollLab ?? false,
+          plainText: this.host?.plainText,
         ),
         _ => null,
       },
@@ -499,7 +499,7 @@ class _Bubble extends StatelessWidget {
     required this.isOutgoing,
     required this.runLayout,
     required this.theme,
-    required this.scrollLab,
+    required this.plainText,
     this.markdown,
     this.selection,
     this.embedResolver,
@@ -554,8 +554,8 @@ class _Bubble extends StatelessWidget {
   /// alt text.
   final InlineEmbedResolver? embedResolver;
 
-  /// Whether the body follows the scroll lab's plain-text switch.
-  final bool scrollLab;
+  /// Shows the body as plain text while on; null never does.
+  final ValueListenable<bool>? plainText;
 
   /// Optional tap callback for the sender name header.
   final void Function(String sender)? onSenderTap;
@@ -581,7 +581,7 @@ class _Bubble extends StatelessWidget {
         textStyle: textStyle,
         isOutgoing: isOutgoing,
         embedResolver: embedResolver,
-        scrollLab: scrollLab,
+        plainText: plainText,
       ),
       _ => Text(content, style: textStyle),
     };
@@ -727,7 +727,7 @@ class _RegisteredChatMdBody extends StatefulWidget {
     required this.markdown,
     required this.textStyle,
     required this.isOutgoing,
-    required this.scrollLab,
+    required this.plainText,
     this.embedResolver,
   });
 
@@ -737,7 +737,7 @@ class _RegisteredChatMdBody extends StatefulWidget {
   final TextStyle textStyle;
   final bool isOutgoing;
   final InlineEmbedResolver? embedResolver;
-  final bool scrollLab;
+  final ValueListenable<bool>? plainText;
 
   @override
   State<_RegisteredChatMdBody> createState() => _RegisteredChatMdBodyState();
@@ -827,11 +827,12 @@ class _RegisteredChatMdBodyState extends State<_RegisteredChatMdBody> {
         },
       ),
     );
-    // Only a lab build listens for its plain-text switch: every row would
-    // otherwise join and leave one shared notifier as it scrolls.
-    if (!widget.scrollLab) return body;
+    // Without a switch nothing is listened to: every row would otherwise
+    // join and leave one shared notifier as it scrolls.
+    final plainText = widget.plainText;
+    if (plainText == null) return body;
     return ValueListenableBuilder<bool>(
-      valueListenable: ScrollLab.plainText,
+      valueListenable: plainText,
       builder: (context, plain, _) => plain
           ? Text(widget.markdown.markdown, style: widget.textStyle)
           : body,

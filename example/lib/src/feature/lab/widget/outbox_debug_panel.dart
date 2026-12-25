@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/away_posts.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
@@ -34,13 +35,16 @@ class OutboxDebugPanel extends StatefulWidget {
     this.transport,
     this.uploadServer,
     this.accountSync,
+    this.away,
     this.refresh = defaultRefresh,
     super.key,
   });
 
-  /// The demo account's sync, for its state and the "send while away"
-  /// check; null where the app runs without it.
+  /// The account's sync, for its state; null where the app runs without it.
   final AccountSync? accountSync;
+
+  /// The in-process server's "send while away"; null over another server.
+  final AwayPosts? away;
 
   /// How many messages the peer posts while the app is away.
   static const int awayPosts = 5;
@@ -119,6 +123,7 @@ class OutboxDebugPanel extends StatefulWidget {
     DemoUploadTransport? transport,
     Uri? uploadServer,
     AccountSync? accountSync,
+    AwayPosts? away,
   }) => MaterialPageRoute<void>(
     settings: const RouteSettings(name: 'outbox/debug'),
     builder: (_) => ChromeTextRoot(
@@ -130,6 +135,7 @@ class OutboxDebugPanel extends StatefulWidget {
         transport: transport,
         uploadServer: uploadServer,
         accountSync: accountSync,
+        away: away,
       ),
     ),
   );
@@ -327,20 +333,20 @@ class _OutboxDebugPanelState extends State<OutboxDebugPanel> {
               'Phase': '${sync.engine.value}',
               'Chats': '${sync.chatList.value.length}',
             }),
-            if (sync.canSendWhileAway) ...[
+            if (widget.away case final away?) ...[
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: OutlinedButton(
                   key: OutboxDebugPanel.awayKey,
                   // One arm at a time: a second tap while one waits for the
                   // app to leave changes nothing.
-                  onPressed: sync.awayArmed
+                  onPressed: away.armed
                       ? null
                       : () => setState(
-                          () => sync.sendWhileAway(OutboxDebugPanel.awayPosts),
+                          () => away.arm(OutboxDebugPanel.awayPosts),
                         ),
                   child: Text(
-                    sync.awayArmed
+                    away.armed
                         ? 'Armed: leave the app, then come back'
                         : 'Peer posts ${OutboxDebugPanel.awayPosts} while away',
                     style: base,
