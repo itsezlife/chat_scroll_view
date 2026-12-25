@@ -3,12 +3,15 @@ import 'dart:ui' show Rect;
 
 import 'package:attach_model/attach_model.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' as outbox_ids show ChatId;
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
+import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_message_preview.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/demo_outgoing_media.dart';
@@ -74,6 +77,7 @@ final class DemoOutbox {
   /// server stored it at.
   DemoOutbox({
     required OutboxTransfers transfers,
+    required AccountSession session,
     DemoChatServer? server,
     DemoOutgoingMedia? media,
     OutgoingAppearancePolicy? appearance,
@@ -82,9 +86,9 @@ final class DemoOutbox {
     ValueListenable<NetworkClass>? network,
     ValueListenable<bool>? networkCut,
     this.editLatency = defaultEditLatency,
-    this.sender = defaultSender,
     OutgoingClock? clock,
-  }) : clock = clock ?? OutgoingClock(),
+  }) : _session = session,
+       clock = clock ?? OutgoingClock(),
        server = server ?? DemoChatServer(),
        media = media ?? DemoOutgoingMedia(),
        _localIds = localIds,
@@ -94,25 +98,25 @@ final class DemoOutbox {
       transfers: transfers,
       codec: const DemoOutgoingPayloadCodec(),
       itemOf: _itemOf,
-      idStrategyOf: (chatId) => chat(chatId)._ids,
+      idStrategyOf: (chatId) => _chatOf(chatId)._ids,
       rowOf: (message, payload) =>
-          chat(message.chatId)._rowOf(message, payload),
+          _chatOf(message.chatId)._rowOf(message, payload),
       capabilitiesOf: (chatId) => _$chats[chatId]?._capabilities,
-      feedbackOf: (chatId) => chat(chatId)._feedback,
-      onSent: (sent) => chat(sent.chatId)._onSent(sent),
+      feedbackOf: (chatId) => _chatOf(chatId)._feedback,
+      onSent: (sent) => _chatOf(sent.chatId)._onSent(sent),
       onCancelled: (cancelled) =>
-          chat(cancelled.message.chatId)._onCancelled(cancelled),
+          _chatOf(cancelled.message.chatId)._onCancelled(cancelled),
       onItemDropped: (dropped) =>
-          chat(dropped.message.chatId)._onItemDropped(dropped),
+          _chatOf(dropped.message.chatId)._onItemDropped(dropped),
       onStoredAfterCancel: (stored) =>
-          chat(stored.message.chatId)._onStoredAfterCancel(stored),
+          _chatOf(stored.message.chatId)._onStoredAfterCancel(stored),
       onStatusChanged: (message) {
         _noteStatus(message);
-        chat(message.chatId)._onStatusChanged(message);
+        _chatOf(message.chatId)._onStatusChanged(message);
       },
       localKeyOf: localKeyOf,
       undecodableRowOf: (message) =>
-          chat(message.chatId)._undecodableRow(message),
+          _chatOf(message.chatId)._undecodableRow(message),
       appearance: appearance,
       positions: positions,
     )..registerSender(messageSender);
@@ -122,12 +126,15 @@ final class DemoOutbox {
       // editable), so no edit is ever folded into a send.
       fold: (payload, edit) =>
           throw StateError('An unsent message is not edited: $edit'),
-      onSettled: (settlement) =>
-          chat('${settlement.pending.chatId}')._onEditSettled(settlement),
+      onSettled: (settlement) => chat(
+        ChatId.ofOutbox(settlement.pending.chatId),
+      )._onEditSettled(settlement),
     )..registerSender(editSender);
     actions = outbox.actions(
       onSettled: (settlement) {
-        chat('${settlement.pending.chatId}')._onActionSettled(settlement);
+        chat(
+          ChatId.ofOutbox(settlement.pending.chatId),
+        )._onActionSettled(settlement);
         for (final listener in [..._$settledListeners]) {
           listener(settlement);
         }
@@ -203,24 +210,31 @@ final class DemoOutbox {
   /// The outgoing items' keys and where their pictures come from.
   final DemoOutgoingMedia media;
 
-  /// The demo's signed-in user: who [sender] is unless given.
-  static const String defaultSender = 'Hixie';
+  final AccountSession _session;
 
-  /// The user the demo sends as.
-  final String sender;
+  /// Who every message of the outbox is from: the account's user.
+  UserId? get senderId => _session.user?.id;
+
+  /// The name the user's messages go out under; empty before the user is
+  /// known.
+  String get sender => _session.user?.name ?? '';
 
   final DemoLocalIdStore? _localIds;
 
   /// The outbox itself: statuses, lookups, cancel, retry and delete.
   late final ChatOutbox<DemoOutgoingPayload> outbox;
 
-  final Map<String, DemoOutboxChat> _$chats = {};
+  final Map<ChatId, DemoOutboxChat> _$chats = {};
 
   bool _$disposed = false;
 
   /// The binding of [chatId], made on first use and kept for the app's run.
-  DemoOutboxChat chat(String chatId) =>
-      _$chats.putIfAbsent(chatId, () => DemoOutboxChat._(this, ChatId(chatId)));
+  DemoOutboxChat chat(ChatId chatId) =>
+      _$chats.putIfAbsent(chatId, () => DemoOutboxChat._(this, chatId));
+
+  // The binding of the chat the outbox names [chatId].
+  DemoOutboxChat _chatOf(outbox_ids.ChatId chatId) =>
+      chat(ChatId.ofOutbox(chatId));
 
   /// The local content key a send item's [mediaKey] is cached under: the
   /// content key the media key names (`content_assets`' mapping), so a
@@ -302,6 +316,7 @@ final class DemoOutbox {
     return UserChatMessage(
       id: id ?? message.id,
       sender: message.sender,
+      senderId: message.senderId,
       createdAt: at,
       updatedAt: message.editedAt?.toLocal() ?? at,
       content: message.body,
@@ -336,7 +351,7 @@ final class DemoOutbox {
 
   /// [knowServerMedia] of the newest message the server stores of each of
   /// [chats].
-  void knowNewestMedia(Iterable<String> chats) => knowServerMedia([
+  void knowNewestMedia(Iterable<ChatId> chats) => knowServerMedia([
     for (final chat in chats)
       if (server.history(chat) case [..., final newest]) newest,
   ]);
@@ -395,13 +410,14 @@ final class DemoOutbox {
   final Map<ChatId, bool> _$lastLeftSent = {};
 
   void _noteStatus(OutgoingMessage message) {
-    final chat = _$unsent.putIfAbsent(message.chatId, () => {});
-    final messages = _$unsentMessages.putIfAbsent(message.chatId, () => {});
+    final chatId = ChatId.ofOutbox(message.chatId);
+    final chat = _$unsent.putIfAbsent(chatId, () => {});
+    final messages = _$unsentMessages.putIfAbsent(chatId, () => {});
     switch (message.status) {
       case OutgoingStatus$Sent() || OutgoingStatus$Cancelled():
         messages.remove(message.clientMessageId);
         if (chat.remove(message.clientMessageId) == null) return;
-        _$lastLeftSent[message.chatId] = switch (message.status) {
+        _$lastLeftSent[chatId] = switch (message.status) {
           OutgoingStatus$Sent() => true,
           _ => false,
         };
@@ -414,18 +430,15 @@ final class DemoOutbox {
 
   /// The newest message of each chat still on its way or failed, as the
   /// chat list shows it in the chat's top message's place (by chat id).
-  Map<String, ChatTopMessage> get unsentTops => {
+  Map<ChatId, ChatTopMessage> get unsentTops => {
     for (final MapEntry(key: chat, value: messages) in _$unsentMessages.entries)
       if (messages.values.toList() case final list when list.isNotEmpty)
-        '$chat': ?_topOf(
-          list.reduce((a, b) => a.position >= b.position ? a : b),
-        ),
+        chat: ?_topOf(list.reduce((a, b) => a.position >= b.position ? a : b)),
   };
 
   /// Whether the last message of [chatId] that stopped being unsent was
   /// sent; false when it was cancelled (or none was).
-  bool lastUnsentWasSent(String chatId) =>
-      _$lastLeftSent[ChatId(chatId)] ?? false;
+  bool lastUnsentWasSent(ChatId chatId) => _$lastLeftSent[chatId] ?? false;
 
   // [message] as a chat list row's top message: its words and media through
   // the demo's one preview, dated when it was sent.
@@ -449,8 +462,8 @@ final class DemoOutbox {
   /// outbox holds a message of it that is not sent: failed when one
   /// failed, else on its way; null when none is held. Known from each
   /// message's first status change this run.
-  OutgoingStatus? unsentStatusOf(String chatId) {
-    final statuses = _$unsent[ChatId(chatId)]?.values ?? const [];
+  OutgoingStatus? unsentStatusOf(ChatId chatId) {
+    final statuses = _$unsent[chatId]?.values ?? const [];
     return statuses.whereType<OutgoingStatus$Failed>().firstOrNull ??
         statuses.firstOrNull;
   }
@@ -474,7 +487,7 @@ final class DemoOutbox {
               )
               .firstOrNull
           case final message?)
-        CachedChatId('$chat'): _uploadKindOf(message),
+        chat: _uploadKindOf(message),
   };
 
   // The send action of [message]'s first item; a file by its name's end.
@@ -630,7 +643,7 @@ final class DemoOutboxChat {
     // A failed write loses this map for the next run only (its messages
     // then come back at the end); the next change writes it whole again.
     _$idsWritten = _$idsWritten
-        .then((_) => store.write('$chatId', ids))
+        .then((_) => store.write(chatId, ids))
         .onError<Object>(
           (error, stack) => l.w('The local ids were not kept: $error', stack),
         );
@@ -781,7 +794,7 @@ final class DemoOutboxChat {
         final engine?,
         final receipts?,
       )) {
-        _$stopSync = engine.followChat(CachedChatId('$chatId'), _onSync);
+        _$stopSync = engine.followChat(chatId, _onSync);
         _$deliveryChanges = Listenable.merge([
           _$statusRevision,
           receipts.readPointOf(chatId),
@@ -807,9 +820,9 @@ final class DemoOutboxChat {
   // have none (the app went between the server's answer and the row's
   // confirm), which go in once the outbox's own messages are back.
   Future<List<DemoServerMessage>> _restoreHistory(ChatDataSource source) async {
-    final history = _owner.server.history('$chatId');
+    final history = _owner.server.history(chatId);
     if (history.isEmpty) return const [];
-    final stored = await _owner._localIds?.read('$chatId') ?? const {};
+    final stored = await _owner._localIds?.read(chatId) ?? const {};
     final rows = <IChatMessage>[];
     final unplaced = <DemoServerMessage>[];
     for (final message in history) {
@@ -1269,7 +1282,7 @@ final class DemoOutboxChat {
   int keptAtOrBefore(int id) {
     if (_$backend != null) return id;
     final source = _source;
-    final changes = _owner.server.historyChanges('$chatId');
+    final changes = _owner.server.historyChanges(chatId);
     final oldest = source.oldestKnownId ?? 0;
     var probe = id;
     while (probe > oldest &&
@@ -1378,6 +1391,7 @@ final class DemoOutboxChat {
     final edited = UserChatMessage(
       id: row.id,
       sender: row.sender,
+      senderId: row.senderId,
       createdAt: row.createdAt,
       updatedAt: updatedAt,
       content: content.body,
@@ -1524,6 +1538,7 @@ final class DemoOutboxChat {
         UserChatMessage.preParsed(
           id: message.id,
           sender: message.sender,
+          senderId: message.senderId,
           createdAt: message.createdAt,
           updatedAt: DateTime.now(),
           body: message.body,
@@ -1675,6 +1690,7 @@ final class DemoOutboxChat {
     final row = UserChatMessage(
       id: message.position,
       sender: payload.sender,
+      senderId: _owner.senderId,
       createdAt: at,
       updatedAt: at,
       content: payload.body,
@@ -1713,6 +1729,7 @@ final class DemoOutboxChat {
     final row = UserChatMessage(
       id: message.position,
       sender: _owner.sender,
+      senderId: _owner.senderId,
       createdAt: now,
       updatedAt: now,
       content: '…',
@@ -1746,6 +1763,7 @@ final class DemoOutboxChat {
     final confirmed = UserChatMessage(
       id: sent.position,
       sender: payload.sender,
+      senderId: _owner.senderId,
       createdAt: sentAt,
       updatedAt: sentAt,
       content: payload.body,
@@ -1799,6 +1817,7 @@ final class DemoOutboxChat {
         final moved = UserChatMessage.preParsed(
           id: row.id,
           sender: row.sender,
+          senderId: row.senderId,
           createdAt: at,
           updatedAt: at,
           body: row.body,
@@ -1842,6 +1861,7 @@ final class DemoOutboxChat {
       final updated = UserChatMessage.preParsed(
         id: row.id,
         sender: row.sender,
+        senderId: row.senderId,
         createdAt: row.createdAt,
         updatedAt: row.updatedAt,
         body: row.body,
@@ -1912,14 +1932,14 @@ final class DemoOutboxChat {
     if (changes.tooLong) {
       // The log could not list the chat's changes: every message the server
       // stores and the chat has no row for is placed now.
-      for (final message in _owner.server.history('$chatId')) {
+      for (final message in _owner.server.history(chatId)) {
         if (!_$localIds.containsKey(message.id)) _placeEcho(message);
       }
       _$historyStale.value++;
     }
     for (final id in changes.upserted.toList()..sort()) {
       if (_$localIds.containsKey(id)) continue;
-      if (_owner.server.messageAt('$chatId', id) case final message?) {
+      if (_owner.server.messageAt(chatId, id) case final message?) {
         _placeEcho(message);
       }
     }
@@ -1995,7 +2015,8 @@ final class _ServerSender
   ) async {
     final payload = request.payload;
     final clock = _owner.clock;
-    if (_owner._$chats['${request.chatId}']?._$backend case final backend?) {
+    if (_owner._$chats[ChatId.ofOutbox(request.chatId)]?._$backend
+        case final backend?) {
       return _sendToBackend(backend, request, clock);
     }
     // Offline (or the debug panel's cut): the in-process server is not
@@ -2004,7 +2025,7 @@ final class _ServerSender
     final asked = clock.now();
     final answer = await _owner.server.send(
       DemoServerSend(
-        chatId: request.chatId,
+        chatId: ChatId.ofOutbox(request.chatId),
         clientMessageId: request.clientMessageId,
         proposedId: request.proposedId,
         sender: payload.sender,
@@ -2121,7 +2142,7 @@ final class _ActionSender implements ChatActionSender {
 
   @override
   Future<ChatActionAnswer> send(ChatActionRequest request) async {
-    final chatId = '${request.chatId}';
+    final chatId = ChatId.ofOutbox(request.chatId);
     final action = request.action;
     // A chat list command goes to the account, bound source or not; a read
     // mark too where the account takes them (the backend's, for a chat no
@@ -2175,7 +2196,7 @@ final class _ActionSender implements ChatActionSender {
     _ => false,
   };
 
-  Future<ChatActionAnswer> _toAccount(String chatId, ChatAction action) async =>
+  Future<ChatActionAnswer> _toAccount(ChatId chatId, ChatAction action) async =>
       switch (_owner._$commands?.chatState(chatId, action)) {
         final outcome? => _answerOf(await outcome),
         null => const ChatActionAnswer.rejected(_unsupportedCode),
@@ -2235,7 +2256,7 @@ final class _EditSender implements OutgoingEditSender<DemoMessageEdit> {
   Future<OutgoingEditAnswer> send(
     OutgoingEditRequest<DemoMessageEdit> request,
   ) async {
-    final chatId = '${request.chatId}';
+    final chatId = ChatId.ofOutbox(request.chatId);
     if (_owner._$chats[chatId]?._$backend case final backend?) {
       return _editOnBackend(backend, request);
     }

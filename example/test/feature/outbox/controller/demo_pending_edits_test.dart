@@ -14,10 +14,12 @@ import 'dart:typed_data';
 
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
@@ -28,7 +30,7 @@ import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
 void main() {
-  const chat = 'c1';
+  const chat = ChatId('c1');
   const history = 20;
 
   late FakeOutboxTransfers transfers;
@@ -42,6 +44,7 @@ void main() {
     server: server,
     networkCut: cut,
     editLatency: Duration.zero,
+    session: const AccountSession$Fake(),
   );
 
   Future<DemoOutboxChat> open(DemoOutbox demo, GeneratedChatDataSource on) {

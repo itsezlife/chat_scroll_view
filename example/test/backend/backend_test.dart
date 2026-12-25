@@ -7,16 +7,24 @@
 library;
 
 import 'package:chat_outbox/chat_outbox.dart'
-    show ChatId, OutboxNumbering$Local, OutboxNumbering$Server;
+    show OutboxNumbering$Local, OutboxNumbering$Server;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatDataSource;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_backend_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_chats_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/account_session_supabase.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/model/self_user.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/data/chat_message_cache_codec.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart' show FakeKeyValueStore;
 import 'package:flutter/widgets.dart' hide RichText;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -76,13 +84,38 @@ void main() {
   test('the session names the account the device\'s cache is of', () async {
     final fake = await start(const AppConfig());
     expect(fake.backend.session.account, 'demo');
-    expect(await fake.backend.session.signIn(), const UserId(1));
+    expect(fake.backend.session.user, AccountSession$Fake.me);
+    expect(await fake.backend.session.signIn(), AccountSession$Fake.me);
 
     final supabase = await start(_supabase, server: FakeBackendServer());
     final session = supabase.backend.session;
     expect(session.account, 'backend:http://fake.backend');
-    expect(await session.signIn(), const UserId(1));
-    expect(await session.storedUser(), const UserId(1));
+    const joined = SelfUser(UserId(1), 'user1');
+    expect(await session.signIn(), joined);
+    expect(session.user, joined);
+    expect(await session.storedUser(), joined);
+  });
+
+  test('a user an earlier run stored is known before the server answers, '
+      'and the join\'s answer is over it', () async {
+    final store = FakeKeyValueStore();
+    await store.write(
+      'backend_session',
+      'user_id',
+      const StoredValue('7', version: 1),
+    );
+    final server = FakeBackendServer();
+    final session = AccountSession$Supabase(
+      BackendSession(client: server.client, store: store),
+      url: 'http://fake.backend',
+    );
+    expect(session.user, isNull);
+    const stored = SelfUser(UserId(7), 'user7');
+    expect(await session.storedUser(), stored);
+    expect(session.user, stored);
+    // The Auth session is gone: the device joins again, as another user.
+    expect(await session.signIn(), const SelfUser(UserId(1), 'user1'));
+    expect(session.user, const SelfUser(UserId(1), 'user1'));
   });
 
   test(
@@ -94,7 +127,10 @@ void main() {
       await backend.session.signIn();
       expect(backend.link.value, isTrue);
       server.reachable = false;
-      await backend.commands.draft('backend.1', const RichText.plain('Hi'));
+      await backend.commands.draft(
+        const ChatId('backend.1'),
+        const RichText.plain('Hi'),
+      );
       expect(backend.link.value, isFalse);
     },
   );
@@ -107,29 +143,41 @@ void main() {
     expect(log.notifySettings.group, off);
   });
 
-  test('who wrote a message is told by the server\'s own names', () async {
+  test('who wrote a message is told by the server', () async {
+    CachedMessage row(String sender, {UserId? senderId}) =>
+        const ChatMessageCacheCodec().encode(
+          UserChatMessage(
+            id: 1,
+            sender: sender,
+            senderId: senderId,
+            createdAt: DateTime.utc(2026),
+            updatedAt: DateTime.utc(2026),
+            content: 'Hi',
+          ),
+        );
     final fake = await start(const AppConfig(), presence: true);
     final presence = fake.backend.presence;
     const ada = CachedChatId('ada');
-    expect(presence.userOf(ada, fake.outbox.sender), isNull);
-    expect(presence.userOf(ada, 'A peer'), isNotNull);
+    final me = fake.backend.session.user!;
+    expect(presence.userOf(ada, row(me.name)), me.id);
+    expect(presence.userOf(ada, row('A peer')), isNot(anyOf(isNull, me.id)));
 
     final supabase = await start(_supabase, server: FakeBackendServer());
-    expect(
-      supabase.backend.presence.userOf(
-        const CachedChatId('backend.1'),
-        'user2',
-      ),
-      const UserId(2),
+    UserId? userOf(CachedMessage message) => supabase.backend.presence.userOf(
+      const CachedChatId('backend.1'),
+      message,
     );
+    expect(userOf(row('Ada', senderId: const UserId(2))), const UserId(2));
+    // A name says nothing of who it is.
+    expect(userOf(row('user2')), isNull);
   });
 
   test('a sent row sits at the device\'s own id in process, at the server\'s '
       'over Supabase', () async {
     final fake = await start(const AppConfig());
     final server = (fake.backend as AccountBackend$Fake).server
-      ..open('ada', nextId: 5);
-    final posted = server.postPeer('ada', body: 'Hello');
+      ..open(const ChatId('ada'), nextId: 5);
+    final posted = server.postPeer(const ChatId('ada'), body: 'Hello');
     final numbering = fake.backend.messages.numbering as OutboxNumbering$Local;
     final [stored] = await numbering.history.messagesOf(const ChatId('ada'));
     expect(stored.serverId, posted.id);
@@ -150,9 +198,9 @@ void main() {
       () async {
         final backend =
             (await start(const AppConfig())).backend as AccountBackend$Fake;
-        backend.server.open('ada', nextId: 5);
+        backend.server.open(const ChatId('ada'), nextId: 5);
         for (final body in ['One', 'Two', 'Three']) {
-          backend.server.postPeer('ada', body: body);
+          backend.server.postPeer(const ChatId('ada'), body: body);
         }
         const ada = CachedChatId('ada');
         expect(await backend.history.newestId(ada), 7);
@@ -210,7 +258,7 @@ void main() {
   group('the source of an open chat:', () {
     Future<ChatDataSource> Function()? loaderOf(
       AccountBackend backend, [
-      String? chat,
+      ChatId? chat,
     ]) => backend.chats.loaderOf(chat ?? backend.chats.start);
 
     test('in process, the messages the build names', () async {
@@ -225,7 +273,11 @@ void main() {
           messages == BundledMessages.comments ? isNull : isNotNull,
           reason: '$messages',
         );
-        expect(loaderOf(backend, 'ada'), isNotNull, reason: '$messages');
+        expect(
+          loaderOf(backend, const ChatId('ada')),
+          isNotNull,
+          reason: '$messages',
+        );
         // Messages generated at each open are no conversation to come back
         // to.
         expect(

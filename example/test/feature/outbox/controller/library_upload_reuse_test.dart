@@ -2,10 +2,12 @@ import 'dart:io';
 
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/attach_sheet.dart';
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
+import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
 import 'package:flutter/widgets.dart' show AppLifecycleState;
@@ -24,7 +26,7 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 /// once and prepared in its publish job from the library's leased
 /// original (a fresh copy on every lease).
 void main() {
-  const chat = 'c1';
+  const chat = ChatId('c1');
 
   late Directory directory;
   late FakeMediaLibrary library;
@@ -66,6 +68,7 @@ void main() {
     final made = demo = DemoOutbox(
       transfers: OutboxTransfers.of(opened),
       server: DemoChatServer(peerDelay: Duration.zero),
+      session: const AccountSession$Fake(),
     );
     await made.chat(chat).attach(GeneratedChatDataSource(messageCount: 3));
     return made;
@@ -100,9 +103,7 @@ void main() {
 
   Future<OutgoingStatus> settled(DemoOutbox demo, ClientMessageId id) async {
     for (var i = 0; i < 300; i++) {
-      final status = demo.outbox
-          .byClientMessageId(const ChatId(chat), id)!
-          .status;
+      final status = demo.outbox.byClientMessageId(chat, id)!.status;
       if (status case OutgoingStatus$Sent() || OutgoingStatus$Failed()) {
         return status;
       }

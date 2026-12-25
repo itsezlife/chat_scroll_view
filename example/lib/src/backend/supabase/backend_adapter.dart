@@ -1,11 +1,13 @@
 import 'dart:convert';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_ids.dart';
+import 'package:chat_scroll_view_example/src/backend/discussion_authors.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/account_session_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_message_dto.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_presence_dto.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_settings_dto.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_sync_dto.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_message_cache_codec.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
@@ -21,7 +23,7 @@ import 'package:content_model/content_model.dart';
 ///
 /// | Domain | From |
 /// | --- | --- |
-/// | the ids | [BackendIds] |
+/// | a chat's id | [ChatId.ofBackend], the message cache's key of the backend chat |
 /// | a message's row | the message the chat would show, in the cache's body form ([codec]) |
 /// | a preview | the message's body through `ChatMessagePreview` (one line, inline styles kept, a lone sticker named by its emoji); the chat list's top: the server's `content_preview` as words |
 /// | outgoing | the sender is [userId] (a new message: the server's `outgoing`) |
@@ -74,7 +76,7 @@ final class BackendAdapter {
   /// A log row's change.
   SyncUpdate updateOf(BackendUpdateDto dto) {
     CachedChatId chat() => switch (dto.chatId) {
-      final id? => BackendIds.chatOf(id),
+      final id? => ChatId.ofBackend(id),
       null => throw FormatException('A ${dto.kind} update without a chat'),
     };
     return switch (dto.payload) {
@@ -137,7 +139,7 @@ final class BackendAdapter {
         },
       ),
       BackendPayloadDto$PinnedOrder(:final chatIds) => SyncUpdate.pinnedOrder([
-        for (final id in chatIds) BackendIds.chatOf(id),
+        for (final id in chatIds) ChatId.ofBackend(id),
       ]),
       BackendPayloadDto$Filters(:final filters) => SyncUpdate.filters(
         filtersOf(filters),
@@ -150,7 +152,7 @@ final class BackendAdapter {
 
   /// A chat list entry.
   ChatSummary summaryOf(BackendDialogDto dto) => ChatSummary(
-    chat: BackendIds.chatOf(dto.chatId),
+    chat: ChatId.ofBackend(dto.chatId),
     title: dto.title ?? 'Chat ${dto.chatId}',
     kind: switch (dto.kind) {
       0 => ChatKind.direct,
@@ -159,7 +161,7 @@ final class BackendAdapter {
       final kind => throw FormatException('A chat of kind $kind'),
     },
     peer: switch ((dto.kind, dto.peerId)) {
-      (0, final id?) => BackendIds.userOf(id),
+      (0, final id?) => UserId(id),
       _ => null,
     },
     avatarVersion: switch (dto.avatarUrl) {
@@ -204,9 +206,9 @@ final class BackendAdapter {
     excludeMuted: dto.excludeMuted,
     excludeRead: dto.excludeRead,
     excludeArchived: dto.excludeArchived,
-    always: [for (final id in dto.always) BackendIds.chatOf(id)],
-    never: [for (final id in dto.never) BackendIds.chatOf(id)],
-    pinned: [for (final id in dto.pinned) BackendIds.chatOf(id)],
+    always: [for (final id in dto.always) ChatId.ofBackend(id)],
+    never: [for (final id in dto.never) ChatId.ofBackend(id)],
+    pinned: [for (final id in dto.pinned) ChatId.ofBackend(id)],
   );
 
   static ChatFilterKinds _kindOf(BackendChatFilterKind kind) => switch (kind) {
@@ -221,7 +223,7 @@ final class BackendAdapter {
   /// A chat's top message.
   ChatTopMessage topOf(BackendTopMessageDto dto) => ChatTopMessage(
     id: dto.id,
-    sender: BackendIds.senderOf(dto.senderId),
+    sender: AccountSession$Supabase.nameOf(dto.senderId),
     date: _seconds(dto.createdAt),
     preview: MessagePreview.text(dto.contentPreview),
     outgoing: dto.senderId == userId,
@@ -246,13 +248,25 @@ final class BackendAdapter {
   /// The row a chat shows of a message.
   static UserChatMessage rowOf(BackendMessageDto dto) => UserChatMessage(
     id: dto.id,
-    sender: dto.extra?.legacySender ?? BackendIds.senderOf(dto.senderId),
+    sender:
+        dto.extra?.legacySender ?? AccountSession$Supabase.nameOf(dto.senderId),
+    senderId: _senderIdOf(dto),
     createdAt: _seconds(dto.createdAt),
     updatedAt: _seconds(dto.updatedAt),
     // Receive fallback: a stored body with no link-class entity is detected
     // here, once, when the message model is made.
     content: ChatBodyMarkdown.received(dto.content),
   );
+
+  // Who a row is from. A row of the imported discussion names its author and
+  // is filed under the one user the import ran as: it is that user's only
+  // when the author stands for them ([DiscussionAuthors]), and nobody
+  // known's otherwise.
+  static UserId? _senderIdOf(BackendMessageDto dto) =>
+      switch (dto.extra?.legacySender) {
+        final author? when !DiscussionAuthors.isDemoUser(author) => null,
+        _ => UserId(dto.senderId),
+      };
 
   /// The rows of a range of a chat's history. A message the server keeps as
   /// a tombstone is left out: an id missing from a range is a delete, as
@@ -311,15 +325,15 @@ final class BackendAdapter {
         null,
     };
     return switch (status) {
-      final status? => (BackendIds.userOf(dto.userId), status),
+      final status? => (UserId(dto.userId), status),
       null => null,
     };
   }
 
   /// A member's send action, or its cancel.
   static PresenceSignal actionOf(BackendChatActionDto dto) {
-    final chat = BackendIds.chatOf(dto.chatId);
-    final user = BackendIds.userOf(dto.userId);
+    final chat = ChatId.ofBackend(dto.chatId);
+    final user = UserId(dto.userId);
     return switch (dto.kind) {
       final kind? => PresenceSignal.action(
         SendAction(

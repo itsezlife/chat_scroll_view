@@ -1,19 +1,16 @@
 import 'package:content_model/content_model.dart'
-    as model
     show
+        ContentKey$Unicode,
+        DetectionPolicy,
+        EmojiOnlyText,
         Entity,
+        EntityDetection,
         EntityKind$Hashtag,
         EntityKind$InlineContent,
         EntityKind$Link,
         EntityKind$Mention,
         EntityKind$Username,
-        RichText;
-import 'package:content_model/content_model.dart'
-    show
-        ContentKey$Unicode,
-        DetectionPolicy,
-        EmojiOnlyText,
-        EntityDetection,
+        RichText,
         TypedMarkdown;
 import 'package:content_model/markdown.dart';
 import 'package:meta/meta.dart';
@@ -50,7 +47,7 @@ abstract final class ChatBodyMarkdown {
   /// `**bold**`, ...) made into entities, then bare URLs, `@name` and `#tag`
   /// under [policy], then [encode]. Markers go first so a URL typed inside
   /// code is seen as code.
-  static String send(model.RichText text) =>
+  static String send(RichText text) =>
       encode(EntityDetection.apply(TypedMarkdown.apply(text), policy));
 
   /// The markdown body to send for [text], without surrounding blanks (unless
@@ -66,8 +63,8 @@ abstract final class ChatBodyMarkdown {
   /// An emoji-only text is not trimmed: the blank lines and spaces around its
   /// emoji are an arrangement the sender chose, and the receiver's layout
   /// honours them.
-  static String encode(model.RichText text) {
-    final kept = model.RichText(text.plain, [
+  static String encode(RichText text) {
+    final kept = RichText(text.plain, [
       for (final entity in text.entities)
         if (!_isUnicodeEmoji(entity)) entity,
     ]);
@@ -100,8 +97,7 @@ abstract final class ChatBodyMarkdown {
   ///
   /// An emoji sent as characters is plain text again; an inline reference
   /// written by another client comes back as an inline content entity.
-  static model.RichText decode(String markdown) =>
-      RichTextMarkdown.decode(markdown);
+  static RichText decode(String markdown) => RichTextMarkdown.decode(markdown);
 
   /// The `RichText` for editing the message whose body is [markdown]: [decode]
   /// without the entities detection made.
@@ -110,30 +106,29 @@ abstract final class ChatBodyMarkdown {
   /// in the composer, as when they were typed; [send] makes them again on
   /// save. A link the user made (its text is not its URL), a mention and the
   /// styles stay.
-  static model.RichText decodeForEdit(String markdown) =>
+  static RichText decodeForEdit(String markdown) =>
       EntityDetection.strip(decode(markdown), policy);
 
   /// The markdown a draft is stored as: the composer's text exactly, with no
   /// detection, no trim, and every inline reference (a unicode emoji too)
   /// kept as a reference. [decodeDraft] is its inverse, so a draft restores
   /// to what the composer held.
-  static String encodeDraft(model.RichText text) =>
-      RichTextMarkdown.encode(text);
+  static String encodeDraft(RichText text) => RichTextMarkdown.encode(text);
 
   /// The `RichText` a stored draft restores to the composer.
-  static model.RichText decodeDraft(String markdown) =>
+  static RichText decodeDraft(String markdown) =>
       RichTextMarkdown.decode(markdown);
 
-  static bool _isUnicodeEmoji(model.Entity entity) => switch (entity.kind) {
-    model.EntityKind$InlineContent(:final key) => key is ContentKey$Unicode,
+  static bool _isUnicodeEmoji(Entity entity) => switch (entity.kind) {
+    EntityKind$InlineContent(:final key) => key is ContentKey$Unicode,
     _ => false,
   };
 
-  static bool _isLinkClass(model.Entity entity) => switch (entity.kind) {
-    model.EntityKind$Link() ||
-    model.EntityKind$Mention() ||
-    model.EntityKind$Username() ||
-    model.EntityKind$Hashtag() => true,
+  static bool _isLinkClass(Entity entity) => switch (entity.kind) {
+    EntityKind$Link() ||
+    EntityKind$Mention() ||
+    EntityKind$Username() ||
+    EntityKind$Hashtag() => true,
     _ => false,
   };
 }

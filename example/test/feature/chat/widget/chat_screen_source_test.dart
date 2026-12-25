@@ -15,11 +15,10 @@ import 'package:chat_scroll_view_example/src/feature/initialization/model/depend
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:content_model/content_model.dart'
-    as model
     show Entity, EntityKind, MessageCache, RichText;
 import 'package:content_model/testing.dart'
     show FakeKeyValueStore, FakeMessageCache;
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:panel_catalog/panel_catalog.dart';
@@ -266,7 +265,7 @@ void main() {
 
     Future<BackendChatDataSource> connect(
       BackendAnswer<Map<String, dynamic>> invoke, {
-      model.MessageCache? cache,
+      MessageCache? cache,
     }) => BackendChatDataSource.connect(
       client: BackendTransport$Fake(
         invoke: invoke,
@@ -360,9 +359,7 @@ void main() {
       addTearDown(dependencies.dispose);
       await openChat(tester);
       composerView(tester).controller.restore(
-        model.RichText('make it loud', const [
-          model.Entity(8, 4, model.EntityKind.bold),
-        ]),
+        RichText('make it loud', const [Entity(8, 4, EntityKind.bold)]),
       );
       await tester.pump();
 
@@ -371,9 +368,7 @@ void main() {
 
       expect(
         composerView(tester).controller.richText,
-        model.RichText('make it loud', const [
-          model.Entity(8, 4, model.EntityKind.bold),
-        ]),
+        RichText('make it loud', const [Entity(8, 4, EntityKind.bold)]),
       );
 
       await tester.tap(

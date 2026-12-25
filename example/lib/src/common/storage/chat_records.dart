@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:developer' as dev;
 
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart';
 
 /// One record per chat, under the chat's id, in one namespace of the host's
@@ -30,13 +31,13 @@ final class ChatRecords {
   // the platform has it yet: leaving a chat writes, and opening it again
   // reads, and the platform store may reorder an in-flight write behind a
   // read.
-  final Map<String, StoredValue?> _$written = {};
+  final Map<ChatId, StoredValue?> _$written = {};
 
   /// The record of [chatId], or null when there is none.
   ///
   /// Throws an [ArgumentError] for a [chatId] outside the key-value name
   /// alphabet.
-  Future<StoredValue?> read(String chatId) async {
+  Future<StoredValue?> read(ChatId chatId) async {
     if (_$written.containsKey(chatId)) return _$written[chatId];
     final stored = await _storage.read(namespace, chatId);
     if (_$written.containsKey(chatId)) return _$written[chatId];
@@ -52,7 +53,7 @@ final class ChatRecords {
   ///
   /// [read] sees the write as soon as this is called; the returned future
   /// completes when it reaches the platform store.
-  Future<void> write(String chatId, StoredValue? record) async {
+  Future<void> write(ChatId chatId, StoredValue? record) async {
     final first = !_$written.containsKey(chatId);
     _$written[chatId] = record;
     await switch (record) {
@@ -62,7 +63,7 @@ final class ChatRecords {
     if (first) await _storage.remove(namespace, _oldKeyOf(chatId));
   }
 
-  Future<void> _move(String chatId, StoredValue record) async {
+  Future<void> _move(ChatId chatId, StoredValue record) async {
     try {
       await write(chatId, record);
     } on Object catch (error, stackTrace) {
@@ -76,6 +77,6 @@ final class ChatRecords {
     }
   }
 
-  static String _oldKeyOf(String chatId) =>
-      chatId == 'chat' ? 'comments' : 'comments.$chatId';
+  static String _oldKeyOf(ChatId chatId) =>
+      chatId == const ChatId('chat') ? 'comments' : 'comments.$chatId';
 }

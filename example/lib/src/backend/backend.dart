@@ -7,6 +7,8 @@ import 'package:chat_outbox/chat_outbox.dart'
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatDataSource, IChatMessage;
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/model/self_user.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notify_settings_server.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/push_devices.dart';
@@ -73,16 +75,17 @@ abstract interface class AccountSession {
   /// dropped before this one's log is followed.
   String get account;
 
-  /// The user, once known this run; null before.
-  UserId? get user;
+  /// The user, once known this run (signed in, or read from the device);
+  /// null before. A message is theirs when it is from this user's id.
+  SelfUser? get user;
 
   /// The user this device signed in as before, read from the device alone;
   /// null before the first sign-in, and for a server whose user is fixed.
-  Future<UserId?> storedUser();
+  Future<SelfUser?> storedUser();
 
   /// The user, signed in when they are not yet. Throws when the server
   /// cannot be reached or will not sign the device in.
-  Future<UserId> signIn();
+  Future<SelfUser> signIn();
 }
 
 /// The server's side of presence: the package's seam, and the two things
@@ -91,10 +94,9 @@ abstract interface class PresenceRemote implements PresenceSource {
   /// Tells the server who sees the user's last seen time.
   Future<void> setPrivacy(LastSeenPrivacy privacy);
 
-  /// The user a message of [chat] by [sender] (the name its row shows) came
-  /// from; null for nobody known, the user's own on a server that tells them
-  /// apart by name.
-  UserId? userOf(CachedChatId chat, String sender);
+  /// The user [message] of [chat], as the account's log brought it, came
+  /// from; null for nobody known.
+  UserId? userOf(CachedChatId chat, CachedMessage message);
 }
 
 /// A server's messages of a chat, for the device's copy of them.
@@ -144,7 +146,7 @@ typedef AccountPush = ({PushRegistry registry, PushTokenSource tokens});
 /// Ticket 12 replaces it with one chat history over [ChatHistoryRemote].
 abstract interface class AccountChats {
   /// The chat the app opens where none is named.
-  String get start;
+  ChatId get start;
 
   /// Whether a chat's id names the same conversation at the next launch, so
   /// that its reading position and unsent text are worth keeping.
@@ -163,7 +165,7 @@ abstract interface class AccountChats {
   /// chat's. [sync] keeps it current and [catchUp] brings it up to date
   /// after the log could not.
   Future<ChatDataSource> Function()? loaderOf(
-    String chatId, {
+    ChatId chatId, {
     SyncEngine? sync,
     MessageCatchUp? catchUp,
   });

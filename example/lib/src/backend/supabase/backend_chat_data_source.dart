@@ -6,8 +6,8 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_adapter.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_client.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_ids.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_message_dto.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_message_cache_codec.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_open_window.dart';
@@ -93,7 +93,7 @@ class BackendChatDataSource extends ChatDataSource
 
   /// The key of this chat in the message cache, the same as its key in the
   /// app's other per-chat stores.
-  CachedChatId get cacheId => BackendIds.chatOf(chatId);
+  CachedChatId get cacheId => ChatId.ofBackend(chatId);
 
   /// Whether the chat opened from the device's copy ([connect]): the
   /// server had not answered within the open's deadline, or could not be

@@ -1,4 +1,4 @@
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show
         ChatFilterWrite,
@@ -9,6 +9,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatFilterWrite$Save;
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart'
     show ChatKind, ChatSummary, RichText;
 
@@ -45,7 +46,7 @@ final class AccountCommands$Fake implements AccountCommands {
   final Duration contactLatency;
 
   @override
-  Future<AccountCommandOutcome>? chatState(String chatId, ChatAction action) {
+  Future<AccountCommandOutcome>? chatState(ChatId chatId, ChatAction action) {
     final apply = switch (action) {
       ChatAction$MarkUnread(:final unread) => () => log.setMarkedUnread(
         chatId,
@@ -65,7 +66,7 @@ final class AccountCommands$Fake implements AccountCommands {
       ),
       ChatAction$DeleteChat(:final how) => () => log.deleteChat(chatId, how),
       ChatAction$PinnedOrder(:final folder, :final chats) =>
-        () => log.setPinnedOrder(folder, chats),
+        () => log.setPinnedOrder(folder, [for (final id in chats) ChatId(id)]),
       _ => null,
     };
     return apply == null ? null : _answer(stateLatency, apply);
@@ -82,9 +83,9 @@ final class AccountCommands$Fake implements AccountCommands {
           case ChatFilterWrite$Order(:final ids):
             log.reorderFilters(ids);
           case ChatFilterWrite$Pin(:final id, :final chat, :final pinned):
-            log.pinInFilter(id, chat.value, pinned: pinned);
+            log.pinInFilter(id, ChatId.ofAccount(chat), pinned: pinned);
           case ChatFilterWrite$PinnedOrder(:final id, :final chats):
-            log.reorderFilterPinned(id, [for (final chat in chats) chat.value]);
+            log.reorderFilterPinned(id, chats);
         }
       });
 
@@ -100,14 +101,14 @@ final class AccountCommands$Fake implements AccountCommands {
     }
     return _answer(
       contactLatency,
-      () => log.setContact(chat.chat.value, contact: contact),
+      () => log.setContact(ChatId.ofAccount(chat.chat), contact: contact),
     );
   }
 
   /// At once and while [cut] too: the row shows the draft as the chat is
   /// left, and nothing would send one that did not get through again.
   @override
-  Future<AccountCommandOutcome> draft(String chatId, RichText? text) async {
+  Future<AccountCommandOutcome> draft(ChatId chatId, RichText? text) async {
     log.putDraft(chatId, text);
     return const AccountCommandOutcome.done();
   }

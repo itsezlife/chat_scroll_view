@@ -1,17 +1,18 @@
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_ids.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
+import 'package:chat_scroll_view_example/src/common/model/self_user.dart';
 import 'package:content_model/content_model.dart' show UserId;
 
 /// The device's user on the backend at [url]: the stored session, or the
 /// join that makes one.
-///
-/// Ticket 13 gives it the user's name.
 final class AccountSession$Supabase implements AccountSession {
   /// The user of [session].
-  const AccountSession$Supabase(this._session, {required this.url});
+  AccountSession$Supabase(this._session, {required this.url});
 
   final BackendSession _session;
+
+  /// The user a join of an earlier run stored, once read.
+  int? _$stored;
 
   /// The backend's address: the account cache of another one is not this
   /// one's.
@@ -21,16 +22,21 @@ final class AccountSession$Supabase implements AccountSession {
   String get account => 'backend:$url';
 
   @override
-  UserId? get user => _idOf(_session.knownUserId);
+  SelfUser? get user => _selfOf(_session.knownUserId ?? _$stored);
 
   @override
-  Future<UserId?> storedUser() async => _idOf(await _session.storedUserId());
+  Future<SelfUser?> storedUser() async =>
+      _selfOf(_$stored = await _session.storedUserId());
 
   @override
-  Future<UserId> signIn() async => BackendIds.userOf(await _session.userId());
+  Future<SelfUser> signIn() async => _self(await _session.userId());
 
-  static UserId? _idOf(int? id) => switch (id) {
-    final id? => BackendIds.userOf(id),
-    null => null,
-  };
+  /// The name a message of the user [id] shows: the backend sends none, so
+  /// a name is made of the id. Never read back: a row carries its sender's
+  /// id beside it.
+  static String nameOf(int id) => 'user$id';
+
+  static SelfUser _self(int id) => SelfUser(UserId(id), nameOf(id));
+
+  static SelfUser? _selfOf(int? id) => id == null ? null : _self(id);
 }

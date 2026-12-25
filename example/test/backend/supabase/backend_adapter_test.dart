@@ -438,14 +438,13 @@ void main() {
       final row = BackendAdapter.rowOf(message(7));
 
       expect((row.id, row.sender, row.content), (7, 'user2', 'hello'));
+      expect(row.senderId, const UserId(2));
       expect(row.createdAt, DateTime.utc(2020, 3, 2, 0, 19, 16));
       expect(row.updatedAt, DateTime.utc(2020, 3, 2, 0, 20, 16));
-      expect(
-        BackendAdapter.rowOf(
-          message(7, extra: {'legacy_sender': 'alice'}),
-        ).sender,
-        'alice',
+      final shipped = BackendAdapter.rowOf(
+        message(7, extra: {'legacy_sender': 'alice'}),
       );
+      expect((shipped.sender, shipped.senderId), ('alice', null));
     });
 
     test('a stored body with no link is detected as the row is made', () {

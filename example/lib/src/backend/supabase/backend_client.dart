@@ -12,8 +12,7 @@ import 'package:l/l.dart';
 /// `BackendAdapter` makes the domain of one, `BackendRequestAdapter` the
 /// other way.
 ///
-/// Ids and times are the wire's (`BackendIds` maps the ids). Every call acts
-/// as the signed-in user, and throws one failure, `BackendFailure`; an
+/// Ids and times are the wire's. Every call acts as the signed-in user, and throws one failure, `BackendFailure`; an
 /// answer of the wrong shape throws from its decoding.
 final class BackendClient {
   /// The client over [transport].

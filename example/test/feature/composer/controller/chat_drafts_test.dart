@@ -6,11 +6,12 @@
 library;
 
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_link_preview.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/chat_draft_store.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
-import 'package:content_model/content_model.dart' hide ChatDraft;
+import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:flutter_test/flutter_test.dart';
@@ -18,7 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../support/input_harness.dart';
 import '../../../support/test_dependencies.dart';
 
-const _chat = 'backend.1';
+const _chat = ChatId('backend.1');
 
 /// The draft debounce, with room to spare.
 const _debounce = Duration(seconds: 1);
@@ -45,7 +46,7 @@ Map<String, StoredValue> _drafts() => {
     if (key.startsWith('${ChatDraftStore.namespace}:')) key: value,
 };
 
-Future<ChatDraft?> _stored() => ChatDraftStore(_storage).read(_chat);
+Future<ComposerDraft?> _stored() => ChatDraftStore(_storage).read(_chat);
 
 RichText get _loud =>
     RichText('make it loud', const [Entity(8, 4, EntityKind.bold)]);
@@ -106,7 +107,7 @@ void main() {
       expect(_drafts(), isEmpty);
 
       await tester.pump(_debounce);
-      expect(await _stored(), const ChatDraft(markdown: 'ab'));
+      expect(await _stored(), const ComposerDraft(markdown: 'ab'));
       expect(_storage.writeCount - booted, 1);
     });
 
@@ -117,7 +118,10 @@ void main() {
       rig.set.composer.insertText('typed last second');
       await _leave(tester);
 
-      expect(await _stored(), const ChatDraft(markdown: 'typed last second'));
+      expect(
+        await _stored(),
+        const ComposerDraft(markdown: 'typed last second'),
+      );
     });
 
     testWidgets('sending clears the stored key', (tester) async {
@@ -161,7 +165,7 @@ void main() {
       await _leave(tester);
       expect(
         await _stored(),
-        const ChatDraft(markdown: 'make it **loud**!', editing: 17),
+        const ComposerDraft(markdown: 'make it **loud**!', editing: 17),
       );
       rig = await _open(tester);
 
@@ -184,7 +188,10 @@ void main() {
       final rig = await _open(tester);
       rig.set.beginEdit(17, 'text');
       await tester.pump(_debounce);
-      expect(await _stored(), const ChatDraft(markdown: 'text', editing: 17));
+      expect(
+        await _stored(),
+        const ComposerDraft(markdown: 'text', editing: 17),
+      );
 
       rig.set.cancelEdit();
       await tester.pump(_debounce);
@@ -220,7 +227,7 @@ void main() {
       await boot(tester);
       await ChatDraftStore(
         _storage,
-      ).write(_chat, const ChatDraft(markdown: 'old'));
+      ).write(_chat, const ComposerDraft(markdown: 'old'));
       final rig = await InputRig.pump(tester, dependencies: _services);
       rig.set.composer.insertText('new');
 
@@ -228,7 +235,7 @@ void main() {
       await tester.pump(_debounce);
 
       expect(rig.set.composer.text.text, 'new');
-      expect(await _stored(), const ChatDraft(markdown: 'new'));
+      expect(await _stored(), const ComposerDraft(markdown: 'new'));
     });
 
     testWidgets('a store that fails does not break the composer', (
@@ -253,7 +260,7 @@ void main() {
       await _leave(tester);
 
       final other = await InputRig.pump(tester, dependencies: _services);
-      await other.set.bindDrafts(_services.drafts, 'comments');
+      await other.set.bindDrafts(_services.drafts, const ChatId('comments'));
       await tester.pump();
 
       expect(other.set.composer.text.text, isEmpty);

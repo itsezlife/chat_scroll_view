@@ -10,6 +10,20 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/backend_payloads.dart';
 
 void main() {
+  test("a chat by its number; another source's chat is refused", () {
+    expect(
+      BackendRequestAdapter.chatIdOf(const CachedChatId('backend.42')),
+      42,
+    );
+    for (final chat in const ['ada', '42', 'backend.', 'backend.ada']) {
+      expect(
+        () => BackendRequestAdapter.chatIdOf(CachedChatId(chat)),
+        throwsArgumentError,
+        reason: chat,
+      );
+    }
+  });
+
   test("a filter, another source's chat in it passed over", () {
     final dto = BackendRequestAdapter.filterOf(
       ChatFilter(

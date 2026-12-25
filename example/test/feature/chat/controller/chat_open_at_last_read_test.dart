@@ -5,6 +5,7 @@ import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_controller.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_events.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_sender_run_layout.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_reading_position.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/unread_boundary_controller.dart';
@@ -1608,8 +1609,10 @@ void main() {
           await _pumpOpenSettled(tester);
           return ChatReadingPositionKeeper(
             store: ChatCenterBandStore(storage),
-            chatId: 'comments',
-            saved: await ChatCenterBandStore(storage).read('comments'),
+            chatId: const ChatId('comments'),
+            saved: await ChatCenterBandStore(
+              storage,
+            ).read(const ChatId('comments')),
             centerBand: controller.centerBand,
             isAtTail: controller.isAtTail,
             readMark: readMark,
@@ -1632,14 +1635,20 @@ void main() {
           isNot(const ChatCenterBand(messageId: 100, offsetFromMessageTop: 30)),
         );
         await leave(keeper);
-        expect(await ChatCenterBandStore(storage).read('comments'), left);
+        expect(
+          await ChatCenterBandStore(storage).read(const ChatId('comments')),
+          left,
+        );
 
         keeper = await open();
         controller.jumpTo(newest);
         await _pumpOpenSettled(tester);
         expect(controller.isAtTail.value, isTrue);
         await leave(keeper);
-        expect(await ChatCenterBandStore(storage).read('comments'), isNull);
+        expect(
+          await ChatCenterBandStore(storage).read(const ChatId('comments')),
+          isNull,
+        );
       });
 
       test('a saved Center Band past last-read is not restored: the open '

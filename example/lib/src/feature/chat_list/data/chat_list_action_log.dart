@@ -1,5 +1,6 @@
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart' show CachedChatId, ChatFolder;
 
 /// The chat list's commands over the outbox's action log: each
@@ -42,7 +43,7 @@ final class ChatListActionLog {
 
   /// Puts [write] of [chat] in the log.
   void write(CachedChatId chat, ChatListWrite write) =>
-      actions.put(ChatId(chat.value), actionOf(write));
+      actions.put(ChatId.ofAccount(chat), actionOf(write));
 
   /// Puts [folder]'s pinned [order] in the log.
   void writePinnedOrder(ChatFolder folder, List<CachedChatId> order) =>
@@ -96,7 +97,7 @@ final class ChatListActionLog {
       }
       final slot = slotOf(pending.action);
       if (slot == null) return;
-      final chat = CachedChatId('${pending.chatId}');
+      final chat = ChatId.ofOutbox(pending.chatId);
       // A read mark answered while the chat has read further: the newer
       // mark is still on its way, and its own answer settles the change.
       if ((pending.action, local.changeOf(chat, slot)) case (

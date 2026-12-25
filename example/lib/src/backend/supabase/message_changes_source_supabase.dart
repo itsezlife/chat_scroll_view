@@ -1,7 +1,7 @@
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_adapter.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_client.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_ids.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_request_adapter.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_message_dto.dart';
 import 'package:content_model/content_model.dart';
 
@@ -21,7 +21,7 @@ final class MessageChangesSource$Supabase implements MessageChangesSource {
 
   @override
   Future<MessageChanges> changesSince(CachedChatId chat, String? cursor) async {
-    final chatId = BackendIds.requireChatIdOf(chat);
+    final chatId = BackendRequestAdapter.chatIdOf(chat);
     final BackendChangesDto changes;
     try {
       changes = await _client.changesSince(chatId, cursor);

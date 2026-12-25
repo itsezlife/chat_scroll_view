@@ -11,6 +11,7 @@ import 'dart:io';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatCenterBand, ChatSwipeAction;
 import 'package:chat_scroll_view_example/src/common/l10n/app_language.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
@@ -113,7 +114,7 @@ void main() {
     test('reading position', () async {
       await stored('chat_center_band', 'backend.1', '42:17.5');
       expect(
-        await (await load()).centerBands.read('backend.1'),
+        await (await load()).centerBands.read(const ChatId('backend.1')),
         const ChatCenterBand(messageId: 42, offsetFromMessageTop: 17.5),
       );
     });
@@ -127,12 +128,15 @@ void main() {
       final stores = await load();
 
       expect(
-        await stores.centerBands.read('ada'),
+        await stores.centerBands.read(const ChatId('ada')),
         const ChatCenterBand(messageId: 7, offsetFromMessageTop: -3),
       );
-      expect(await stores.drafts.read('ada'), const ChatDraft(markdown: 'hi'));
       expect(
-        await stores.centerBands.read('chat'),
+        await stores.drafts.read(const ChatId('ada')),
+        const ComposerDraft(markdown: 'hi'),
+      );
+      expect(
+        await stores.centerBands.read(const ChatId('chat')),
         const ChatCenterBand(messageId: 8, offsetFromMessageTop: 0),
       );
     });
@@ -145,8 +149,8 @@ void main() {
         version: 2,
       );
       expect(
-        await (await load()).drafts.read('backend.1'),
-        const ChatDraft(markdown: 'half a *thought*', editing: 9),
+        await (await load()).drafts.read(const ChatId('backend.1')),
+        const ComposerDraft(markdown: 'half a *thought*', editing: 9),
       );
     });
 
@@ -156,7 +160,9 @@ void main() {
         '6164612031',
         '{"ids":[{"server":20,"local":21}]}',
       );
-      expect(await DemoLocalIdStore(storage).read('ada 1'), {20: 21});
+      expect(await DemoLocalIdStore(storage).read(const ChatId('ada 1')), {
+        20: 21,
+      });
     });
 
     test('a sent file, under the hex of its media key', () async {

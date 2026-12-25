@@ -1,15 +1,20 @@
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_ids.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_settings_dto.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_sync_dto.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart';
 
 /// The domain as the backend's requests name it: `BackendAdapter` the other
 /// way.
 abstract final class BackendRequestAdapter {
+  /// The backend's id of [chat], which must be a chat of the backend's.
+  static int chatIdOf(CachedChatId chat) =>
+      ChatId.ofAccount(chat).backendId ??
+      (throw ArgumentError.value(chat, 'chat', 'is not a backend chat'));
+
   /// The backend's ids of [chats], in order; another source's chat is passed
   /// over.
   static List<int> chatIdsOf(Iterable<CachedChatId> chats) => [
-    for (final chat in chats) ?BackendIds.chatIdOf(chat),
+    for (final chat in chats) ?ChatId.ofAccount(chat).backendId,
   ];
 
   /// A chat filter; another source's chat in it is passed over.

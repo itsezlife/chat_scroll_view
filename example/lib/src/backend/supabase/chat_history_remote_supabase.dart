@@ -2,7 +2,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_adapter.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_client.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_ids.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_request_adapter.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/message_changes_source_supabase.dart';
 import 'package:content_model/content_model.dart'
     show CachedChatId, MessageChangesSource;
@@ -21,7 +21,7 @@ final class ChatHistoryRemote$Supabase implements ChatHistoryRemote {
     required int toId,
   }) async => BackendAdapter.rowsOf(
     await _client.loadMessages(
-      BackendIds.requireChatIdOf(chat),
+      BackendRequestAdapter.chatIdOf(chat),
       fromId: fromId,
       toId: toId,
     ),
@@ -29,7 +29,7 @@ final class ChatHistoryRemote$Supabase implements ChatHistoryRemote {
 
   @override
   Future<int?> newestId(CachedChatId chat) async => (await _client.loadChat(
-    BackendIds.requireChatIdOf(chat),
+    BackendRequestAdapter.chatIdOf(chat),
   )).chat.lastMessage?.id;
 
   @override

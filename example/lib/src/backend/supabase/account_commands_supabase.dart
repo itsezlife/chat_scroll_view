@@ -1,4 +1,4 @@
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show
         ChatFilterWrite,
@@ -10,8 +10,8 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_client.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/backend_ids.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_request_adapter.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart'
     show CachedChatId, ChatFolder, ChatKind, ChatSummary, RichText;
 
@@ -44,7 +44,7 @@ final class AccountCommands$Supabase implements AccountCommands {
   final BackendClient _client;
 
   @override
-  Future<AccountCommandOutcome>? chatState(String chatId, ChatAction action) {
+  Future<AccountCommandOutcome>? chatState(ChatId chatId, ChatAction action) {
     // A folder's order is put under the folder's id, not a chat's.
     if (action case ChatAction$PinnedOrder(:final folder, :final chats)) {
       final ids = BackendRequestAdapter.chatIdsOf(chats.map(CachedChatId.new));
@@ -100,7 +100,7 @@ final class AccountCommands$Supabase implements AccountCommands {
           _client.reorderChatFilters([for (final id in ids) id.value]),
         ),
         ChatFilterWrite$Pin(:final id, :final chat, :final pinned) =>
-          switch (BackendIds.chatIdOf(chat)) {
+          switch (ChatId.ofAccount(chat).backendId) {
             final chatId? => await _outcomeOf(
               _client.pinInFilter(id.value, chatId, pinned: pinned),
             ),
@@ -121,13 +121,13 @@ final class AccountCommands$Supabase implements AccountCommands {
     required bool contact,
   }) async => switch ((chat.kind, chat.peer)) {
     (ChatKind.direct, final peer?) => await _outcomeOf(
-      _client.setContact(BackendIds.userIdOf(peer), contact: contact),
+      _client.setContact(peer.value, contact: contact),
     ),
     _ => const AccountCommandOutcome.refused(AccountCommandOutcome.notDirect),
   };
 
   @override
-  Future<AccountCommandOutcome> draft(String chatId, RichText? text) async =>
+  Future<AccountCommandOutcome> draft(ChatId chatId, RichText? text) async =>
       switch (_idOf(chatId)) {
         final chat? => await _outcomeOf(
           _client.saveDraft(chat, switch (text?.plain) {
@@ -142,7 +142,7 @@ final class AccountCommands$Supabase implements AccountCommands {
       AccountCommandOutcome.refused(AccountCommandOutcome.unknownChat);
 
   // The app names every chat by its cache key.
-  static int? _idOf(String chat) => BackendIds.chatIdOf(CachedChatId(chat));
+  static int? _idOf(ChatId chat) => chat.backendId;
 
   static Future<AccountCommandOutcome> _outcomeOf(Future<void> call) async {
     try {

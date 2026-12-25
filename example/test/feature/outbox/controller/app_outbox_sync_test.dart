@@ -8,12 +8,14 @@
 /// source; the app's visibility through the test binding's lifecycle.
 library;
 
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_session_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/away_posts.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source_fake.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/message_delivery.dart';
@@ -22,8 +24,8 @@ import 'package:content_model/testing.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const _chat = 'c1';
-const _other = 'c2';
+const _chat = ChatId('c1');
+const _other = ChatId('c2');
 const _history = 20;
 
 void main() {
@@ -40,7 +42,7 @@ void main() {
     demo = DemoOutbox(
       transfers: FakeOutboxTransfers(),
       server: server,
-      sender: 'Hixie',
+      session: const AccountSession$Fake(),
     );
     log = await DemoUpdateLog.load(
       server: server,
@@ -53,8 +55,8 @@ void main() {
             date: DateTime.utc(2026),
           ),
       ],
-      user: 'Hixie',
       latency: Duration.zero,
+      self: AccountSession$Fake.me,
     );
     sync = AccountSync(
       source: log,
@@ -104,9 +106,7 @@ void main() {
 
     expect(source.newestKnownId, _history, reason: 'no twin');
     expect(
-      demo.outbox
-          .byClientMessageId(const ChatId(_chat), message.clientMessageId)
-          ?.status,
+      demo.outbox.byClientMessageId(_chat, message.clientMessageId)?.status,
       const OutgoingStatus.sent(),
     );
     expect(summaryOf(_chat).topMessage?.outgoing, isTrue);
