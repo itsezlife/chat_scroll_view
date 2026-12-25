@@ -102,6 +102,8 @@ import 'feature/account/controller/backend_account_sync_test.dart'
     as backend_account_sync_test;
 import 'feature/account/controller/connection_status_test.dart'
     as connection_status_test;
+import 'feature/app/controller/chat_open_router_test.dart'
+    as chat_open_router_test;
 import 'feature/app/controller/frame_rate_boost_test.dart'
     as frame_rate_boost_test;
 import 'feature/app/controller/overlay_pause_observer_test.dart'
@@ -186,6 +188,10 @@ import 'feature/chat/widget/unread_separator_test.dart'
     as unread_separator_test;
 import 'feature/chat_list/controller/chat_folders_controller_test.dart'
     as chat_folders_controller_test;
+import 'feature/chat_list/controller/chat_list_actions_test.dart'
+    as chat_list_actions_test;
+import 'feature/chat_list/controller/chat_list_session_test.dart'
+    as chat_list_session_test;
 import 'feature/chat_list/data/chat_list_filter_writes_test.dart'
     as chat_list_filter_writes_test;
 import 'feature/chat_list/data/chat_list_settings_test.dart'
@@ -454,12 +460,16 @@ import 'feature/notifications/data/notification_settings_store_test.dart'
 import 'feature/notifications/data/notify_settings_codec_test.dart'
     as notify_settings_codec_test;
 import 'feature/notifications/data/push_notices_test.dart' as push_notices_test;
-import 'feature/notifications/platform/local_notifications_test.dart'
-    as local_notifications_test;
+import 'feature/notifications/platform/notice_answers_vm_test.dart'
+    as notice_answers_vm_test;
+import 'feature/notifications/platform/platform_notifications_vm_test.dart'
+    as platform_notifications_vm_test;
 import 'feature/notifications/widget/notification_prompt_gate_test.dart'
     as notification_prompt_gate_test;
 import 'feature/notifications/widget/notification_settings_section_test.dart'
     as notification_settings_section_test;
+import 'feature/notifications/widget/notification_suggestion_test.dart'
+    as notification_suggestion_test;
 import 'feature/outbox/controller/app_outbox_eviction_test.dart'
     as app_outbox_eviction_test;
 import 'feature/outbox/controller/app_outbox_sync_test.dart'
@@ -623,8 +633,16 @@ void main() {
     app_notification_sink_test.main,
   );
   group(
-    'feature/notifications/platform/local_notifications_test.dart',
-    local_notifications_test.main,
+    'feature/notifications/platform/notice_answers_vm_test.dart',
+    notice_answers_vm_test.main,
+  );
+  group(
+    'feature/notifications/platform/platform_notifications_vm_test.dart',
+    platform_notifications_vm_test.main,
+  );
+  group(
+    'feature/notifications/widget/notification_suggestion_test.dart',
+    notification_suggestion_test.main,
   );
   group(
     'feature/notifications/widget/notification_settings_section_test.dart',
@@ -751,6 +769,10 @@ void main() {
   group(
     'feature/notifications/controller/notification_prompt_test.dart',
     notification_prompt_test.main,
+  );
+  group(
+    'feature/app/controller/chat_open_router_test.dart',
+    chat_open_router_test.main,
   );
   group(
     'feature/app/controller/overlay_pause_observer_test.dart',
@@ -1009,6 +1031,14 @@ void main() {
     chat_list_sync_test.main,
   );
   group('backend/fake/sync_source_fake_test.dart', sync_source_fake_test.main);
+  group(
+    'feature/chat_list/controller/chat_list_actions_test.dart',
+    chat_list_actions_test.main,
+  );
+  group(
+    'feature/chat_list/controller/chat_list_session_test.dart',
+    chat_list_session_test.main,
+  );
   group(
     'feature/chat_list/data/chat_list_filter_writes_test.dart',
     chat_list_filter_writes_test.main,

@@ -10,20 +10,7 @@ import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_fi
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Answers each filter write with the next of [answers].
-final class _Answering implements AccountCommands {
-  _Answering(this.answers);
-
-  final List<AccountCommandOutcome> answers;
-
-  @override
-  Future<AccountCommandOutcome> filter(ChatFilterWrite write) async =>
-      answers.removeAt(0);
-
-  @override
-  Object? noSuchMethod(Invocation invocation) =>
-      throw UnsupportedError('Only the filters are written here');
-}
+import '../../../support/chat_list_rig.dart';
 
 void main() {
   final work = ChatFilter(
@@ -42,7 +29,7 @@ void main() {
   Future<void> writeAnswered(AccountCommandOutcome outcome) async {
     local.putFilters(shown);
     await ChatListFilterWrites(
-      _Answering([outcome]),
+      AccountCommands$Answering(outcome),
       local,
     ).write(ChatFilterWrite.save(work));
   }
@@ -63,4 +50,32 @@ void main() {
       expect(local.pendingFilters, isNull);
     });
   }
+
+  test('one not taken is told to the listener added last alone; one taken to '
+      'nobody', () async {
+    final server = AccountCommands$Answering();
+    final writes = ChatListFilterWrites(server, local);
+    final heard = <String>[];
+    void list(AccountCommandOutcome _) => heard.add('list');
+    void page(AccountCommandOutcome _) => heard.add('page');
+    Future<void> write() {
+      local.putFilters(shown);
+      return writes.write(ChatFilterWrite.save(work));
+    }
+
+    writes
+      ..addNotTakenListener(list)
+      ..addNotTakenListener(page)
+      ..addNotTakenListener(list);
+    await write();
+    expect(heard, isEmpty);
+
+    server.outcome = const AccountCommandOutcome.unreachable();
+    await write();
+    writes.removeNotTakenListener(page);
+    await write();
+    writes.removeNotTakenListener(list);
+    await write();
+    expect(heard, ['page', 'list']);
+  });
 }

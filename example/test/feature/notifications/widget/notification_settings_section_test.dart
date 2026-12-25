@@ -1,6 +1,7 @@
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
-import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_port.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notification_settings_store.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/model/notification_access.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/widget/notification_settings_section.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_rows.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';

@@ -1,4 +1,4 @@
-import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/model/notification_access.dart';
 import 'package:flutter/foundation.dart' show immutable, nonVirtual;
 
 /// The permission as last read, carried by every [NotificationAccessState].

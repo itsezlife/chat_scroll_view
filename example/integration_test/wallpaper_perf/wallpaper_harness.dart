@@ -1,9 +1,9 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatScrollView;
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
-import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialize_dependencies.dart';
@@ -88,7 +88,9 @@ final class WallpaperHarness {
   /// Taps row [index] of the chat list and waits until the pushed chat shows
   /// messages: the transition, the chat's first frames and its first rows.
   Future<void> openChat({int index = 0}) async {
-    await _tester.tap(find.byKey(ChatListScreen.tileKey(index)));
+    await _tester.tap(
+      find.byKey(ValueKey<Object>(BundledAccount.chats[index].id)),
+    );
     await _tester.pump();
     await waitForMessages();
   }

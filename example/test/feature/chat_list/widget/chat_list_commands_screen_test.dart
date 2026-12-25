@@ -17,6 +17,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_action_log.dart';
+import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
@@ -26,6 +27,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_md/flutter_md.dart' show MarkdownWidget;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/chat_list_rig.dart';
 import '../../../support/fake_soft_keyboard.dart';
 import '../../../support/test_dependencies.dart';
 
@@ -276,13 +278,17 @@ void main() {
                 AppChrome(dependencies: dependencies, child: child!),
             home: ChatListScreen(
               chat: (_, _) => const SizedBox(),
-              chatList: dependencies.accountSync!.chatList,
-              unsentStatusOf: (id) => tops.value.containsKey(id)
-                  ? const OutgoingStatus.publishing()
-                  : null,
-              unsentTops: () => tops.value,
-              unsentWasSent: sent.contains,
-              unsentChanges: tops,
+              dependencies: await ChatListRig.dependenciesOver(
+                chatList: dependencies.accountSync!.chatList,
+                unsent: ChatListUnsent(
+                  statusOf: (id) => tops.value.containsKey(id)
+                      ? const OutgoingStatus.publishing()
+                      : null,
+                  tops: () => tops.value,
+                  wasSent: sent.contains,
+                  changes: tops,
+                ),
+              ),
             ),
           ),
         ),

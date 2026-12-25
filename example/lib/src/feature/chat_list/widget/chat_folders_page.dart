@@ -9,6 +9,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatListCommandResult$PinLimit,
         ChatListCommands,
         ChatListDataSource;
+import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
@@ -16,6 +17,8 @@ import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/widget/command_notice.dart';
 import 'package:chat_scroll_view_example/src/common/widget/listen_value_builder.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/controller/chat_folders_controller.dart';
+import 'package:chat_scroll_view_example/src/feature/chat_list/controller/chat_folders_state.dart';
+import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_filter_writes.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_folder_preset.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page_frame.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_rows.dart';
@@ -37,13 +40,15 @@ import 'package:flutter/widgets.dart';
 /// (held by its handle to move), a new folder from a preset (Personal,
 /// Groups, Channels, Unread), a rename, a delete after a question.
 /// [ChatFoldersController] makes the changes, shown at once; a refusal (too
-/// many folders) is a notice on this page.
+/// many folders) is a notice on this page, and so is a change the server
+/// did not take, which goes back.
 class ChatFoldersPage extends StatelessWidget {
-  /// The folders of [data], changed through [commands]; [contactsPage]
-  /// opens the contacts, which the Personal folder reads.
+  /// The folders of [data], changed through [commands], whose [writes]
+  /// answer for the server; [contactsPage] opens the contacts, which the Personal folder reads.
   const ChatFoldersPage({
     required this.data,
     required this.commands,
+    required this.writes,
     this.contactsPage,
     super.key,
   });
@@ -70,6 +75,9 @@ class ChatFoldersPage extends StatelessWidget {
   /// Where the changes go.
   final ChatListCommands commands;
 
+  /// The writes [commands] sends, for those the server does not take.
+  final ChatListFilterWrites writes;
+
   /// Makes the contacts page; no row when null.
   final Route<void> Function()? contactsPage;
 
@@ -77,23 +85,47 @@ class ChatFoldersPage extends StatelessWidget {
   static Route<void> route({
     required ChatListDataSource data,
     required ChatListCommands commands,
+    required ChatListFilterWrites writes,
     Route<void> Function()? contactsPage,
   }) => AppPageRoute<void>(
     settings: const RouteSettings(name: 'folders'),
     builder: (context) => ChatFoldersPage(
       data: data,
       commands: commands,
+      writes: writes,
       contactsPage: contactsPage,
     ),
   );
 
+  // A change the server did not take: the folders are back, and this page
+  // says why.
+  static void _onState(
+    BuildContext context,
+    ChatFoldersController controller,
+    ChatFoldersState previous,
+    ChatFoldersState current,
+  ) {
+    if (current case ChatFoldersState$Failed(
+      error: final AccountCommandOutcome outcome,
+    )) {
+      CommandNotice.show(
+        context,
+        outcome,
+        (_) => context.l10n.foldersNotChanged,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) => ControllerScope(
-    () => ChatFoldersController(data: data, commands: commands),
+    () => ChatFoldersController(data: data, commands: commands, writes: writes),
     child: SettingsPageFrame(
       title: context.l10n.pageFolders,
       children: (context) => [
-        _FoldersSection(commands: commands),
+        StateConsumer<ChatFoldersController, ChatFoldersState>(
+          listener: _onState,
+          child: _FoldersSection(commands: commands),
+        ),
         if (contactsPage case final contactsPage?)
           SettingsSection(
             title: context.l10n.foldersPeopleSection,

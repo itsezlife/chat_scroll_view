@@ -1,39 +1,7 @@
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
-import 'package:chat_ui/chat_ui.dart' show ChatAvatar;
 import 'package:content_model/content_model.dart' show ChatKind, ChatSummary;
-import 'package:flutter/material.dart';
-
-/// One chat of a list without account sync: its avatar and title.
-class ChatListTile extends StatelessWidget {
-  /// A row for [entry] that calls [onTap].
-  const ChatListTile({required this.entry, required this.onTap, super.key});
-
-  /// The chat the row stands for.
-  final ChatListEntry entry;
-
-  /// Opens the chat.
-  final VoidCallback onTap;
-
-  /// The avatar's diameter: the list tile's leading size.
-  static const double avatarSize = 40;
-
-  @override
-  Widget build(BuildContext context) => ListTile(
-    onTap: onTap,
-    // The chat's avatar as every surface draws it: the saved chat's
-    // bookmark by the app's one answer, at this tile's size.
-    leading: ChatAvatar(
-      chat: entry.id,
-      title: entry.title,
-      size: avatarSize,
-      // The list row's 52 avatar scaled to this one.
-      textSize: 18 * avatarSize / 52,
-      savedIconSize: ChatAvatar.rowSavedIconSize * avatarSize / 52,
-    ),
-    title: Text(entry.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-  );
-}
+import 'package:meta/meta.dart';
 
 /// What a row of the chat list opens.
 @immutable

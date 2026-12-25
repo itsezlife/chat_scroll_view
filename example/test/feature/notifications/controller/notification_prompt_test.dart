@@ -1,5 +1,6 @@
-import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_prompt.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/model/notification_access.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/platform/notification_access_vm.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,7 +24,7 @@ void main() {
 
   NotificationPrompt prompt({bool explainsRefusals = true}) =>
       NotificationPrompt(
-        access: EnvelopeNotificationAccess(envelope),
+        access: NotificationAccessPort$Envelope(envelope),
         store: store,
         explainsRefusals: explainsRefusals,
         now: () => now,

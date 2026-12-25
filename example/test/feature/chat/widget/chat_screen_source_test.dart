@@ -5,6 +5,7 @@ import 'package:attach_model/testing.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_composer/chat_composer.dart' show ComposerView;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
@@ -14,7 +15,6 @@ import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/demo_backend_error.dart';
-import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/chat_body_markdown.dart';
@@ -30,6 +30,7 @@ import 'package:panel_catalog/panel_catalog.dart';
 
 import '../../../support/backend_transport_fake.dart';
 import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/synced_chat_list.dart';
 import '../../../support/test_dependencies.dart';
 import '../../../support/test_l10n.dart';
 
@@ -122,7 +123,9 @@ void main() {
 
   testWidgets('a chat opened from the chat list leaves the shared clock '
       'running', (tester) async {
-    dependencies = (await tester.runAsync(createTestDependencies))!;
+    dependencies = (await tester.runAsync(
+      () => createTestDependencies(accountSync: true),
+    ))!;
     addTearDown(dependencies.dispose);
     await tester.pumpWidget(
       dependencies.inject(
@@ -133,9 +136,9 @@ void main() {
         ),
       ),
     );
-    await tester.pump();
+    await SyncedChatList.load(tester);
 
-    await tester.tap(find.byKey(ChatListScreen.tileKey(0)));
+    await tester.tap(SyncedChatList.row(BundledAccount.chats.first.id));
     for (var i = 0; i < 20; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }

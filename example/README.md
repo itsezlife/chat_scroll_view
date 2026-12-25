@@ -354,7 +354,39 @@ What the Supabase backend does not do yet:
 | media in a message | sent and stored | denied: the backend takes text alone, and the chat says so |
 | a chat's draft in the list | written by the composer | read from other devices; the composer keeps its own on the device |
 | reactions in the list | shown | none |
-| push | none | the device RPCs exist; no build has a push service |
+| push | none | the device RPCs exist; push is not wired in the app (see [Notifications](#notifications)) |
+
+## Notifications
+
+A message that arrives while its chat is not being read posts a
+notification: the platform's, or the in-app banner on iOS with the app in
+front ([ADR 058](../docs/adr/058-message-notifications.md)). The feature is
+`lib/src/feature/notifications/`:
+
+| Folder | Holds |
+| --- | --- |
+| `controller/` | the account's notifications, the app's sink (banner over platform), the permission's port, controller and prompt, the visible chat, the chats a tap asks to open |
+| `data/` | the composition, the settings store and its server seam, the push registration and push notices |
+| `model/` | the permission's access, the notice avatar's tokens |
+| `platform/` | the device's and the browser's forks: the plugin's life, the sink, the permission, the user's answers |
+| `widget/` | the first screen's prompt, the web's suggestion row, the settings sections |
+
+A tapped notification or banner puts its chat in `ChatOpenRequests`; the
+app's router (`ChatOpenRouter`, `lib/src/feature/app/controller/`) opens it.
+
+**Push is not wired.** The app notifies only while its process runs.
+`PushRegistration`, `PushNotices` and each backend's `PushRegistry` are
+written and nothing in the app makes them; only the lab's notifications
+sheet drives `PushNotices`. Wiring push needs:
+
+- a `PushTokenSource` per platform over a push service and its
+  configuration (both backends answer `NoPushTokens` today);
+- a step that starts `PushRegistration` over the backend's `push` once the
+  account is signed in, and unregisters the token at sign-out;
+- a secure store for the install's payload key, shared with the iOS service
+  extension;
+- what shows a push while the app is stopped: a background handler with
+  `PushNotices` on Android, a service extension on iOS.
 
 ## Account sync on the demo chats
 
