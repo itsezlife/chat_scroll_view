@@ -517,7 +517,9 @@ void main() {
     test('is denied for a protected message, once each, and an address is '
         'still copied', () async {
       final rig = start();
-      const reason = DenialReason.other(ChatProtectionHost.protectedMessageTag);
+      const reason = DenialReason.other(
+        ChatProtectionBinding.protectedMessageTag,
+      );
       expect(
         await rig.actions.copyMessages([_text, _protected]),
         _isDenied(CapabilityAction.copy),

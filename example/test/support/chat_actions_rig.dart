@@ -69,7 +69,7 @@ final class ChatActionsRig {
       strings: () => ChatDenialStrings.of(TestL10n.en),
       hintBulletins: true,
     );
-    protection = ChatProtectionHost(
+    protection = ChatProtectionBinding(
       chatId: chat,
       capabilities: rights.capabilities,
       feedback: rights.feedback,
@@ -177,7 +177,7 @@ final class ChatActionsRig {
   late final ChatCapabilitiesBinding rights;
 
   /// What protection takes from the chat.
-  late final ChatProtectionHost protection;
+  late final ChatProtectionBinding protection;
 
   /// The chat's saves, through [saver].
   late final ChatMediaSaves saves;

@@ -3,7 +3,7 @@
 /// of taps.
 ///
 /// **Seam:** `ChatMediaSaves.forViewer` over a [FakeMediaSaver], a real
-/// [ChatProtectionHost] (for the denied report) and a
+/// [ChatProtectionBinding] (for the denied report) and a
 /// [RecordingDiagnostics]; and the same saves behind the pushed
 /// `ChatMediaViewer`, composed as the chat screen composes them, over a
 /// `ContentAssetScope` with a `FakeAssetProducer`.
@@ -72,7 +72,7 @@ void main() {
   ChatMediaSaves savesOn(ChatSaveEntries entries, {DateTime Function()? now}) {
     final selection = ChatSelectionController(chatId: 'chat-1');
     addTearDown(selection.dispose);
-    final protection = ChatProtectionHost(
+    final protection = ChatProtectionBinding(
       chatId: const ChatId('chat-1'),
       capabilities: capabilities,
       feedback: feedback,

@@ -1,7 +1,7 @@
 /// Protection turns on live: the copy hook, the rows it takes away, the
 /// selection on each platform, the capture block, and the denied copy.
 ///
-/// **Seam:** [ChatProtectionHost] over a capabilities listenable, a real
+/// **Seam:** [ChatProtectionBinding] over a capabilities listenable, a real
 /// [ChatSelectionController] and a [RecordingCapabilityFeedback]; the menus
 /// through [MessageMenuPolicy] and a presented [MessageMenuSession].
 library;
@@ -58,7 +58,7 @@ class _Source extends ChatDataSource {
 final class _Protected extends ChatActions$Fake {
   _Protected(this.host);
 
-  final ChatProtectionHost host;
+  final ChatProtectionBinding host;
 
   @override
   ProtectionFlags protectionOf(Iterable<int> messageIds) =>
@@ -84,11 +84,11 @@ void main() {
     secureCalls = [];
   });
 
-  (ChatProtectionHost, ChatSelectionController) protect({
+  (ChatProtectionBinding, ChatSelectionController) protect({
     ChatSelectionPolicy policy = const ChatSelectionPolicy.mobile(),
     bool applies = true,
   }) {
-    late final ChatProtectionHost host;
+    late final ChatProtectionBinding host;
     final selection = ChatSelectionController(
       policy: policy,
       chatId: 'chat-1',
@@ -98,7 +98,7 @@ void main() {
         }
       },
     );
-    host = ChatProtectionHost(
+    host = ChatProtectionBinding(
       chatId: const ChatId('chat-1'),
       capabilities: capabilities,
       feedback: feedback,
@@ -255,7 +255,7 @@ void main() {
 
       expect(
         feedback.denials.single.reason,
-        const DenialReason.other(ChatProtectionHost.protectedMessageTag),
+        const DenialReason.other(ChatProtectionBinding.protectedMessageTag),
       );
     });
   });
