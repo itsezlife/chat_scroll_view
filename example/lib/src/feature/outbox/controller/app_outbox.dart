@@ -116,7 +116,7 @@ final class DemoOutbox {
           chat(message.chatId)._undecodableRow(message),
       appearance: appearance,
       positions: positions,
-    )..registerSender(_ServerSender(this));
+    )..registerSender(messageSender);
     edits = outbox.edits<DemoMessageEdit>(
       codec: const DemoMessageEditCodec(),
       // The demo edits a sent message alone (an unsent one is not
@@ -125,7 +125,7 @@ final class DemoOutbox {
           throw StateError('An unsent message is not edited: $edit'),
       onSettled: (settlement) =>
           chat('${settlement.pending.chatId}')._onEditSettled(settlement),
-    )..registerSender(_EditSender(this));
+    )..registerSender(editSender);
     actions = outbox.actions(
       onSettled: (settlement) {
         chat('${settlement.pending.chatId}')._onActionSettled(settlement);
@@ -133,7 +133,7 @@ final class DemoOutbox {
           listener(settlement);
         }
       },
-    )..registerSender(_ActionSender(this));
+    )..registerSender(actionSender);
   }
 
   /// How long an edit or an action takes to reach the in-process server by
@@ -176,6 +176,16 @@ final class DemoOutbox {
   /// Whether the server cannot be reached now (offline, or cut by the debug
   /// panel).
   bool get serverCut => _cut;
+
+  /// Sends a message to the server its chat is bound to.
+  late final OutgoingMessageSender<DemoOutgoingPayload> messageSender =
+      _ServerSender(this);
+
+  /// Sends a delete or a read mark to the server its chat is bound to.
+  late final ChatActionSender actionSender = _ActionSender(this);
+
+  /// Sends an edit to the server its chat is bound to.
+  late final OutgoingEditSender<DemoMessageEdit> editSender = _EditSender(this);
 
   /// Hears how each pending action ended (the chat list's local changes
   /// settle by it).

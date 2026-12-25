@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:attach_sheet/attach_sheet.dart' show AttachMediaPreparation;
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_fake.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/upload_transport_fake.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_setup.dart';
@@ -20,21 +19,18 @@ import 'package:mpx_capture/mpx_capture.dart' show CaptureCache;
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
-/// What [OutboxSetup.open] makes: the outbox, and the engine and switches
-/// around it that the debug panel and the notification ask read (the
-/// envelope's notification permission is the message notices' too).
+/// What [OutboxSetup.open] makes: the outbox, the engine the debug panel
+/// reads, and the envelope whose notification permission is the message
+/// notices' too.
 typedef OutboxParts = ({
   DemoOutbox outbox,
   Transfers? transfers,
-  DemoUploadTransport? uploadTransport,
-  DemoNetworkCut networkCut,
   TransferEnvelope? envelope,
   DemoSentFiles sentFiles,
 });
 
 /// Every chat's outgoing messages: the transfer engine their publish jobs
-/// run in, uploading to the demo's in-process remote end, and the outbox over
-/// it, its sender registered at once, so a job of an earlier run publishes
+/// run in, uploading to the backend, and the outbox over it, its sender registered at once, so a job of an earlier run publishes
 /// once its chat is opened again.
 ///
 /// The demo server and the local ids it is shown at live in the key-value
@@ -48,13 +44,15 @@ abstract final class OutboxSetup {
   /// The engine journals in [directory] whatever the disk switch says: the
   /// journal is the outbox's only store, not a cache. [network] is the
   /// device's connectivity, fed to the engine as it changes; the debug
-  /// panel's network cut, made here, is fed beside it and gates every
-  /// request to [uploadServer], the dev upload server uploads go to when
-  /// the build names one.
+  /// panel's [networkCut] is fed beside it and gates every request to
+  /// [uploadServer], the dev upload server uploads go to, before the
+  /// backend's [uploads], when the build names one.
   static Future<OutboxParts> open({
     required TeardownStack teardowns,
     required KeyValueStore storage,
     required DemoChatServer server,
+    required UploadTransport uploads,
+    required DemoNetworkCut networkCut,
     required IBytesStore bytes,
     required DeviceLibrary deviceLibrary,
     required DemoOutgoingMedia outgoingMedia,
@@ -64,8 +62,6 @@ abstract final class OutboxSetup {
     required String? directory,
     required Uri? uploadServer,
   }) async {
-    final networkCut = teardowns.own(DemoNetworkCut(), (cut) => cut.dispose());
-    final uploadTransport = DemoUploadTransport();
     final devServer = transfers == null ? uploadServer : null;
     final devServerClient = switch (devServer) {
       null => null,
@@ -101,7 +97,7 @@ abstract final class OutboxSetup {
         await DemoTransfers.open(
           lifecycle: lifecycle,
           transports: DemoTransfers.transportsFor(
-            demo: uploadTransport,
+            demo: uploads,
             devServer: devServer,
             client: devServerClient,
           ),
@@ -151,8 +147,6 @@ abstract final class OutboxSetup {
     return (
       outbox: outbox,
       transfers: engine,
-      uploadTransport: engine == null ? null : uploadTransport,
-      networkCut: networkCut,
       envelope: envelope,
       sentFiles: sentFiles,
     );

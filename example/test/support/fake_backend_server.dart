@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
 /// An in-memory demo backend behind [BackendTransport]: users, chats and
 /// their members, each user's update log, the account sync functions and
@@ -16,6 +18,15 @@ final class FakeBackendServer implements BackendTransport {
   /// The seeded server, the clock at [now].
   FakeBackendServer({DateTime? now})
     : _now = now ?? DateTime.utc(2026, 12, 8, 10);
+
+  /// The server as a Supabase project the app opens. A chat's own message
+  /// calls go through [invoke] too; the client is never asked.
+  SupabaseProject get project => SupabaseProject(
+    url: 'http://fake.backend',
+    client: SupabaseClient('http://fake.backend', 'no key'),
+    transport: this,
+    invoke: invoke,
+  );
 
   DateTime _now;
 

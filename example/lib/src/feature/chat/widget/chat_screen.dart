@@ -65,6 +65,7 @@ import 'package:chat_scroll_view_example/src/feature/initialization/model/depend
 import 'package:chat_scroll_view_example/src/feature/lab/controller/capabilities_switcher.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/panel_trace.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/scroll_lab.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/lab_backend.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/capabilities_switcher_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_debug_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/demo_server_script_sheet.dart';
@@ -2801,6 +2802,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// The tools of this chat's debug sheet: those its build has.
   List<ChatDebugTool> _debugTools() {
     final dependencies = widget.dependencies;
+    final lab = LabBackend(dependencies);
     return [
       if (kDebugMode && _outboxChat != null)
         ChatDebugTool(
@@ -2834,13 +2836,13 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
               chatId: widget.chatId,
               actions: actions,
               journal: dependencies.journal,
-              transport: dependencies.uploadTransport,
+              transport: lab.uploads,
               uploadServer: dependencies.config.uploadServer,
               accountSync: dependencies.accountSync,
             ),
           ),
         ),
-      if (dependencies.demoPresence case final presence?)
+      if (lab.presence case final presence?)
         ChatDebugTool(
           id: ChatDebugToolId.presence,
           icon: Icons.person_pin_circle_outlined,
@@ -2854,7 +2856,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
             chatId: widget.chatId,
           ),
         ),
-      if (dependencies.accountSync?.log case final log?)
+      if (lab.log case final log?)
         ChatDebugTool(
           id: ChatDebugToolId.reaction,
           icon: Icons.favorite_border,
@@ -2875,7 +2877,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           open: () =>
               CapabilitiesSwitcherSheet.show(context, switcher: _switcher),
         ),
-      if ((dependencies.notifications, dependencies.accountSync?.log) case (
+      if ((dependencies.notifications, lab.log) case (
         final notifications?,
         final log?,
       ))
