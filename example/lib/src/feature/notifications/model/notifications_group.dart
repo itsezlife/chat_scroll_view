@@ -18,6 +18,22 @@ sealed class NotificationsGroup {
     required this.opens,
   });
 
+  /// See [NotificationsGroup$Synced].
+  const factory NotificationsGroup.synced({
+    required NotificationAccessPort? access,
+    required NotificationPrompt? prompt,
+    required ChatOpenRequests opens,
+    required NotificationSettingsStore settings,
+    required AccountNotifications messages,
+  }) = NotificationsGroup$Synced;
+
+  /// See [NotificationsGroup$Unsynced].
+  const factory NotificationsGroup.unsynced({
+    required NotificationAccessPort? access,
+    required NotificationPrompt? prompt,
+    required ChatOpenRequests opens,
+  }) = NotificationsGroup$Unsynced;
+
   /// The notification permission as the platform asks for it: the settings'
   /// row and the web's suggestion row ask through it; null on a platform
   /// with none to ask.

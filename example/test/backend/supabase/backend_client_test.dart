@@ -33,7 +33,7 @@ void main() {
     'get_read_state': (c) => c.readState(1, userId: 1),
     'read_history': (c) => c.readHistory(1, maxId: 1).then((_) => null),
     'update_chat_settings': (c) => c
-        .updateChatSettings(1, const BackendChatSettingsDto$Folder(folder: 0))
+        .updateChatSettings(1, const BackendChatSettingsDto.folder(folder: 0))
         .then((_) => null),
     'pin_chat': (c) => c.pinChat(1, pinned: true).then((_) => null),
     'reorder_pinned_chats': (c) =>

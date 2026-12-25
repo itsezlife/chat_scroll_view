@@ -12,10 +12,10 @@ import 'package:content_model/content_model.dart' show MediaItem, MediaItemId;
 /// The app's message model as a chat's binding builds and changes rows of
 /// it: [ChatMessage$User] rows from the user's [OutgoingPayload]s and
 /// [MessageEdit]s, dated in local time.
-final class OutboxRowAdapter$UserChatMessage
+final class OutboxRowAdapter$ChatMessage
     implements OutboxRowAdapter<OutgoingPayload, MessageEdit> {
   /// Rows sent as [session]'s user, their items' pictures [media]'s.
-  const OutboxRowAdapter$UserChatMessage({
+  const OutboxRowAdapter$ChatMessage({
     required AccountSession session,
     required OutgoingMedia media,
   }) : _session = session,

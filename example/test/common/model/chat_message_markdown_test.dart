@@ -5,7 +5,7 @@ import 'package:flutter_md/flutter_md.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('ChatMessage\$User markdown body', () {
+  group(r'ChatMessage$User markdown body', () {
     test('parses markdown once at construction', () {
       final message = ChatMessage$User(
         id: 1,
@@ -36,7 +36,7 @@ void main() {
     });
   });
 
-  group('ChatMessage\$User emoji-only classification', () {
+  group(r'ChatMessage$User emoji-only classification', () {
     ChatMessage$User message(String content, {bool hasMedia = false}) =>
         ChatMessage$User(
           id: 1,

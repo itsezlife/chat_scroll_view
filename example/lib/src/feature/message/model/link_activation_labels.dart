@@ -5,11 +5,11 @@ import 'package:chat_scroll_view_example/src/feature/message/model/link_activati
 extension LinkActivationLabels on LinkActivation {
   // The message key's case, and what the link points at.
   (String, String) get _said => switch (this) {
-    WebLinkActivation(:final uri) => ('web', '$uri'),
-    MentionLinkActivation(:final id) => ('mention', id),
-    UsernameLinkActivation(:final name) => ('username', name),
-    HashtagLinkActivation(:final tag) => ('hashtag', tag),
-    OtherLinkActivation(:final url) => ('other', url),
+    LinkActivation$Web(:final uri) => ('web', '$uri'),
+    LinkActivation$Mention(:final id) => ('mention', id),
+    LinkActivation$Username(:final name) => ('username', name),
+    LinkActivation$Hashtag(:final tag) => ('hashtag', tag),
+    LinkActivation$Other(:final url) => ('other', url),
   };
 
   /// The row that opens the link.

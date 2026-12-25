@@ -61,7 +61,7 @@ abstract final class NotificationsComposition {
         sync = account.sync;
       case Account$Unsynced():
         teardowns.add(platform.dispose);
-        return NotificationsGroup$Unsynced(
+        return NotificationsGroup.unsynced(
           access: platform.access,
           prompt: prompt,
           opens: opens,
@@ -103,7 +103,7 @@ abstract final class NotificationsComposition {
       ),
       (notifications) => notifications.dispose(),
     )..start();
-    return NotificationsGroup$Synced(
+    return NotificationsGroup.synced(
       access: platform.access,
       prompt: prompt,
       opens: opens,

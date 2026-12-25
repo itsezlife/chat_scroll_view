@@ -181,7 +181,7 @@ final class AppOutbox {
       actions: actions,
       receipts: _$synced?.receipts ?? _ownReceipts!,
       clock: clock,
-      rows: OutboxRowAdapter$UserChatMessage(session: _session, media: media),
+      rows: OutboxRowAdapter$ChatMessage(session: _session, media: media),
       numbering: _messages.numbering,
       sync: _$synced?.engine,
       delivery: delivery,

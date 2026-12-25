@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-PointerRow _pointer(int t) => PointerRow([
+TapeRow$Pointer _pointer(int t) => TapeRow$Pointer([
   t, 1, 0, 0, 1, 0, 10.0, 20.0, 0.0, 0.0, 0, 1.0, 1.0, 0.0, 3.0, 3.0, //
   0.0, 0.0, 0, 0, 0,
 ]);
@@ -19,35 +19,35 @@ void main() {
         '[[1000,1,0,0,1,0,1.5,2.5,0.0,0.0,0,1.0,1.0,0.0,3.0,3.0,0.0,0.0,0,0,1]]',
       );
       expect(rows, hasLength(1));
-      expect(rows.single, isA<PointerRow>());
+      expect(rows.single, isA<TapeRow$Pointer>());
       expect(rows.single.time, 1000);
     });
 
     test('round trips mixed rows', () {
       final rows = [
         _pointer(100),
-        const SystemRow(150, TapeSystemEvent.back),
-        const SystemRow(160, TapeSystemEvent.imeHidden),
+        const TapeRow.system(150, TapeSystemEvent.back),
+        const TapeRow.system(160, TapeSystemEvent.imeHidden),
       ];
       final back = TapeCodec.decode(TapeCodec.encode(rows));
       expect(back.map((r) => r.time), [100, 150, 160]);
-      expect(back[1], isA<SystemRow>());
-      expect((back[1] as SystemRow).event, TapeSystemEvent.back);
-      expect((back[2] as SystemRow).event, TapeSystemEvent.imeHidden);
-      expect((back[0] as PointerRow).values, _pointer(100).values);
+      expect(back[1], isA<TapeRow$System>());
+      expect((back[1] as TapeRow$System).event, TapeSystemEvent.back);
+      expect((back[2] as TapeRow$System).event, TapeSystemEvent.imeHidden);
+      expect((back[0] as TapeRow$Pointer).values, _pointer(100).values);
     });
 
     test('orders rows by time, keeping the order of one instant', () {
       final text = TapeCodec.encode([
-        const SystemRow(300, TapeSystemEvent.imeHidden),
+        const TapeRow.system(300, TapeSystemEvent.imeHidden),
         _pointer(100),
-        const SystemRow(200, TapeSystemEvent.back),
-        const SystemRow(200, TapeSystemEvent.backPreIme),
+        const TapeRow.system(200, TapeSystemEvent.back),
+        const TapeRow.system(200, TapeSystemEvent.backPreIme),
       ]);
       final rows = TapeCodec.decode(text);
       expect(rows.map((r) => r.time), [100, 200, 200, 300]);
-      expect((rows[1] as SystemRow).event, TapeSystemEvent.back);
-      expect((rows[2] as SystemRow).event, TapeSystemEvent.backPreIme);
+      expect((rows[1] as TapeRow$System).event, TapeSystemEvent.back);
+      expect((rows[2] as TapeRow$System).event, TapeSystemEvent.backPreIme);
     });
   });
 
@@ -59,9 +59,9 @@ void main() {
         [
           _pointer(0),
           _pointer(1000),
-          const SystemRow(2000, TapeSystemEvent.back),
-          const SystemRow(2500, TapeSystemEvent.imeShown),
-          const SystemRow(3000, TapeSystemEvent.imeHidden),
+          const TapeRow.system(2000, TapeSystemEvent.back),
+          const TapeRow.system(2500, TapeSystemEvent.imeShown),
+          const TapeRow.system(3000, TapeSystemEvent.imeHidden),
           _pointer(4000),
         ],
         forward: (p) => log.add('pointers:${p.data.length}'),
@@ -126,7 +126,7 @@ void main() {
         await PointerTape.stop(dir.path, 't');
         return TapeCodec.decode(File('${dir.path}/t.json').readAsStringSync());
       }))!;
-      expect(rows.whereType<SystemRow>().map((r) => r.event), [
+      expect(rows.whereType<TapeRow$System>().map((r) => r.event), [
         TapeSystemEvent.back,
       ]);
     });

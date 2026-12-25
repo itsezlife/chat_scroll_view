@@ -53,11 +53,11 @@ abstract final class LinkActionsSheet {
             const Divider(),
             ListTile(
               leading: Icon(switch (activation) {
-                MentionLinkActivation() ||
-                UsernameLinkActivation() => Icons.person_outline,
-                HashtagLinkActivation() => Icons.tag,
-                WebLinkActivation() ||
-                OtherLinkActivation() => Icons.open_in_browser,
+                LinkActivation$Mention() ||
+                LinkActivation$Username() => Icons.person_outline,
+                LinkActivation$Hashtag() => Icons.tag,
+                LinkActivation$Web() ||
+                LinkActivation$Other() => Icons.open_in_browser,
               }),
               title: Text(activation.openLabel(context.l10n), style: text),
               onTap: () {

@@ -604,7 +604,7 @@ _dependencySteps = <String, _InitializationStep>{
       sync: followed?.sync,
     );
     dependencies.account = switch (followed) {
-      (:final sync, :final presence) => Account$Synced(
+      (:final sync, :final presence) => Account.synced(
         backend: backend,
         connection: connection,
         outbox: outbox,
@@ -613,7 +613,7 @@ _dependencySteps = <String, _InitializationStep>{
         sync: sync,
         presence: presence,
       ),
-      null => Account$Unsynced(
+      null => Account.unsynced(
         backend: backend,
         connection: connection,
         outbox: outbox,

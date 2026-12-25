@@ -67,7 +67,20 @@ final class BackendKindNotifySettingsDto {
 /// takes it: only the key changed.
 @immutable
 sealed class BackendChatSettingsDto {
-  const BackendChatSettingsDto();
+  const BackendChatSettingsDto._();
+
+  /// See [BackendChatSettingsDto$MarkedUnread].
+  const factory BackendChatSettingsDto.markedUnread({
+    required bool markedUnread,
+  }) = BackendChatSettingsDto$MarkedUnread;
+
+  /// See [BackendChatSettingsDto$MutedUntil].
+  const factory BackendChatSettingsDto.mutedUntil({required int? mutedUntil}) =
+      BackendChatSettingsDto$MutedUntil;
+
+  /// See [BackendChatSettingsDto$Folder].
+  const factory BackendChatSettingsDto.folder({required int folder}) =
+      BackendChatSettingsDto$Folder;
 
   /// The `p_settings` of the change.
   Map<String, dynamic> toJson();
@@ -77,7 +90,8 @@ sealed class BackendChatSettingsDto {
 @_$request
 final class BackendChatSettingsDto$MarkedUnread extends BackendChatSettingsDto {
   /// See the fields.
-  const BackendChatSettingsDto$MarkedUnread({required this.markedUnread});
+  const BackendChatSettingsDto$MarkedUnread({required this.markedUnread})
+    : super._();
 
   /// Whether the user marked the chat unread.
   final bool markedUnread;
@@ -91,7 +105,8 @@ final class BackendChatSettingsDto$MarkedUnread extends BackendChatSettingsDto {
 @_$request
 final class BackendChatSettingsDto$MutedUntil extends BackendChatSettingsDto {
   /// See the fields.
-  const BackendChatSettingsDto$MutedUntil({required this.mutedUntil});
+  const BackendChatSettingsDto$MutedUntil({required this.mutedUntil})
+    : super._();
 
   /// Until when the chat is muted; null, sent as it is, unmutes it.
   final int? mutedUntil;
@@ -105,7 +120,7 @@ final class BackendChatSettingsDto$MutedUntil extends BackendChatSettingsDto {
 @_$request
 final class BackendChatSettingsDto$Folder extends BackendChatSettingsDto {
   /// See the fields.
-  const BackendChatSettingsDto$Folder({required this.folder});
+  const BackendChatSettingsDto$Folder({required this.folder}) : super._();
 
   /// 0 the main list, 1 the archive.
   final int folder;

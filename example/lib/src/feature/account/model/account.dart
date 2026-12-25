@@ -24,6 +24,26 @@ sealed class Account {
     required this.lastSeen,
   });
 
+  /// See [Account$Synced].
+  const factory Account.synced({
+    required AccountBackend backend,
+    required AccountConnection connection,
+    required AppOutbox outbox,
+    required ChatRepository chats,
+    required StoredSetting<LastSeenPrivacy> lastSeen,
+    required AccountSync sync,
+    required AccountPresence? presence,
+  }) = Account$Synced;
+
+  /// See [Account$Unsynced].
+  const factory Account.unsynced({
+    required AccountBackend backend,
+    required AccountConnection connection,
+    required AppOutbox outbox,
+    required ChatRepository chats,
+    required StoredSetting<LastSeenPrivacy> lastSeen,
+  }) = Account$Unsynced;
+
   /// The server the account is on, by the seams it answers.
   final AccountBackend backend;
 

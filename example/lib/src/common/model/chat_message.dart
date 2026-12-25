@@ -12,12 +12,35 @@ import 'package:meta/meta.dart';
 @immutable
 sealed class ChatMessage implements IChatMessage {
   /// Shared fields for every message leaf — [id], [sender], and timestamps.
-  const ChatMessage({
+  const ChatMessage._({
     required this.id,
     required this.sender,
     required this.updatedAt,
     required this.createdAt,
   });
+
+  /// See [ChatMessage$System].
+  factory ChatMessage.system({
+    required int id,
+    required String sender,
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    required String content,
+  }) = ChatMessage$System;
+
+  /// See [ChatMessage$User].
+  factory ChatMessage.user({
+    required int id,
+    required String sender,
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    required String content,
+    UserId? senderId,
+    bool hasMedia,
+    bool isProtected,
+    List<MediaItem> media,
+    Map<String, Object?> payload,
+  }) = ChatMessage$User;
 
   @override
   final int id;
@@ -45,7 +68,8 @@ class ChatMessage$System extends ChatMessage {
     required super.createdAt,
     required super.updatedAt,
     required String content,
-  }) : body = Markdown.fromString(content);
+  }) : body = Markdown.fromString(content),
+       super._();
 
   /// Pre-parsed markdown AST for paint and selection registration.
   final Markdown body;
@@ -77,7 +101,8 @@ class ChatMessage$User extends ChatMessage {
        emojiOnly = _emojiOnlyOf(content),
        media = List.unmodifiable(media),
        payload = Map.unmodifiable(payload),
-       hasMedia = hasMedia || _carriesMedia(media, payload);
+       hasMedia = hasMedia || _carriesMedia(media, payload),
+       super._();
 
   /// Already-parsed [body] — host cache, isolate batch, or future entities bridge.
   ChatMessage$User.preParsed({
@@ -94,7 +119,8 @@ class ChatMessage$User extends ChatMessage {
   }) : emojiOnly = _emojiOnlyOf(body.markdown),
        media = List.unmodifiable(media),
        payload = Map.unmodifiable(payload),
-       hasMedia = hasMedia || _carriesMedia(media, payload);
+       hasMedia = hasMedia || _carriesMedia(media, payload),
+       super._();
 
   /// Who wrote the message, as its server knows them; null where the server
   /// does not say (an imported message, a row the device kept before ids).

@@ -44,15 +44,15 @@ abstract final class BackendRequestAdapter {
 
   /// A chat's mark unread.
   static BackendChatSettingsDto markedUnreadOf({required bool unread}) =>
-      BackendChatSettingsDto$MarkedUnread(markedUnread: unread);
+      BackendChatSettingsDto.markedUnread(markedUnread: unread);
 
   /// A chat's mute.
   static BackendChatSettingsDto muteOf(ChatMute mute) =>
-      BackendChatSettingsDto$MutedUntil(mutedUntil: mutedUntilOf(mute));
+      BackendChatSettingsDto.mutedUntil(mutedUntil: mutedUntilOf(mute));
 
   /// A chat's folder.
   static BackendChatSettingsDto folderOf(ChatFolder folder) =>
-      BackendChatSettingsDto$Folder(folder: folder.value);
+      BackendChatSettingsDto.folder(folder: folder.value);
 
   /// A mute's end in Unix seconds; null for none.
   static int? mutedUntilOf(ChatMute mute) => switch (mute.until) {
