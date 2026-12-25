@@ -72,7 +72,7 @@ void main() {
         sender: sent.sender,
         createdAt: sent.sentAt,
         updatedAt: sent.sentAt,
-        body: ChatServerBody.encode(sent),
+        body: ChatServerBody.codec.encode(sent),
       ),
     );
     expect((row.id, (row as ChatMessage$User).body.text), (sent.id, 'New'));

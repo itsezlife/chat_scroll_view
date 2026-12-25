@@ -790,7 +790,7 @@ final class _ChatLog {
   final ChatId id;
 
   int nextId;
-  final Map<int, Map<String, Object?>> rows = {};
+  final Map<int, Object?> rows = {};
   final Map<String, int> byClientId = {};
   final StreamController<ChatServerMessage> deliveries =
       StreamController.broadcast();
@@ -837,8 +837,7 @@ final class _ChatLog {
     readUpTo.dispose();
   }
 
-  ChatServerMessage message(int id) =>
-      ChatServer$Fake._$codec.decode(rows[id]!);
+  ChatServerMessage message(int id) => ChatServer$Fake._$codec.decode(rows[id]);
 
   /// The stored messages from [from] up to, not including, [to]; none
   /// without a [from].

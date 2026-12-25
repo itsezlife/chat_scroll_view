@@ -139,7 +139,7 @@ Future<_Rig> _fake() async {
     chat: chat,
     user: AccountSession$Fake.me.name,
     textOf: (CachedMessage message) =>
-        ChatServerBody.tryDecode(message.body)!.body,
+        ChatServerBody.codec.decode(message.body).body,
     reach: ({required bool reachable}) => up = reachable,
     refuseNext: (_Call call) => server.script(chat, switch (call) {
       _Call.send => ChatServerScript.reject,

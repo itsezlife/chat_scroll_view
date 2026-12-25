@@ -921,7 +921,7 @@ final class SyncSource$Fake implements SyncSource {
         sender: message.sender,
         createdAt: message.sentAt,
         updatedAt: message.editedAt ?? message.sentAt,
-        body: ChatServerBody.encode(message),
+        body: ChatServerBody.codec.encode(message),
         reactions: _server.reactionsOf(chatId, message.id),
       );
 

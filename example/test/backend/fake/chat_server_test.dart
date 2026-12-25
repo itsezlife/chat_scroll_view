@@ -291,7 +291,8 @@ void main() {
         'kind': 'photo',
         'w': 4,
       });
-      expect(ChatServerBody.encode(message), body);
+      expect(ChatServerBody.codec.decode(body), message);
+      expect(ChatServerBody.codec.encode(message), body);
     });
 
     test('a body in the app\'s own form is not the server\'s', () {

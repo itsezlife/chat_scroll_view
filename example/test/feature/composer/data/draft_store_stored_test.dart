@@ -9,6 +9,22 @@ import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('a draft kept on devices decodes, and is written the same', () {
+    const kept =
+        r'{"body":"привет\n😀","editing":4,"editingItem":"item:a",'
+        '"beneath":{"body":"half"},"invertMedia":true}';
+    const codec = ComposerDraftCodec();
+
+    final draft = codec.decode(kept);
+
+    expect(draft.markdown, 'привет\n😀');
+    expect(draft.editing, 4);
+    expect(draft.beneath?.markdown, 'half');
+    expect(draft.linkPreview.invertMedia, isTrue);
+    expect(codec.encode(draft), kept);
+    expect(codec.decode('no JSON').markdown, 'no JSON');
+  });
+
   late FakeKeyValueStore storage;
 
   setUp(() => storage = FakeKeyValueStore());

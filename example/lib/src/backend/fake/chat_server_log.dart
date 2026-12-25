@@ -156,14 +156,7 @@ final class _StateDecoder
         },
         messages: [
           for (final message in messages)
-            switch (message) {
-              final Map<String, Object?> row =>
-                const ChatServerMessageCodec().decode(row),
-              _ => throw FormatException(
-                'Server chat $chatId "${_LogKey.messages}" holds a '
-                'non-object',
-              ),
-            },
+            const ChatServerMessageCodec().decode(message),
         ],
         changes: _changes(chatId, value[_LogKey.changes]),
         // Checked here, so a value that does not decode is the log's.
