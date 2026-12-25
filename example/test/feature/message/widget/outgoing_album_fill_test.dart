@@ -15,7 +15,6 @@ import 'package:attach_model/attach_model.dart';
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
@@ -38,6 +37,7 @@ import 'package:message_media/message_media.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
 
+import '../../../support/test_account.dart';
 import '../../../support/test_l10n.dart';
 import '../../../support/test_outbox.dart';
 
@@ -149,7 +149,10 @@ void main() {
         final state = MessageMediaState();
         final demo = TestOutbox.over(
           FakeOutboxTransfers(),
-          server: ChatServer$Fake(peerDelay: Duration.zero),
+          server: ChatServer$Fake(
+            seed: TestAccount.seed,
+            peerDelay: Duration.zero,
+          ),
           media: media,
           latency: AccountMessages$Fake.defaultLatency,
         );
@@ -197,9 +200,7 @@ void main() {
                     messageBuilder: (context, id, message, status, runLayout) =>
                         switch (message) {
                           final message? => MessageBubble(
-                            isOutgoing: message.isFrom(
-                              AccountSession$Fake.me.id,
-                            ),
+                            isOutgoing: message.isFrom(TestAccount.me.id),
                             message: message,
                             selection: selection,
                             host: body,

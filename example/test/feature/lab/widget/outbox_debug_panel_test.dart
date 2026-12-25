@@ -21,6 +21,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
+import '../../../support/test_account.dart';
 import '../../../support/test_outbox.dart';
 
 void main() {
@@ -40,7 +41,7 @@ void main() {
 
   setUp(() {
     diagnostics = RecordingDiagnostics.install();
-    server = ChatServer$Fake(peerDelay: Duration.zero);
+    server = ChatServer$Fake(seed: TestAccount.seed, peerDelay: Duration.zero);
     demo = TestOutbox.over(
       FakeOutboxTransfers(),
       server: server,

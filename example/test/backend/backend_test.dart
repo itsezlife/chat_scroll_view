@@ -9,8 +9,8 @@ library;
 import 'package:chat_outbox/chat_outbox.dart'
     show OutboxNumbering$Local, OutboxNumbering$Server;
 import 'package:chat_scroll_view_example/src/backend/fake/account_backend.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_seeds.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_histories.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_session_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
@@ -34,6 +34,7 @@ import 'package:mpx/testing.dart' show FakeDeviceSignals;
 import '../support/backend_server_fake.dart';
 import '../support/soft_keyboard_port_fake.dart';
 import '../support/synced_chat_list.dart';
+import '../support/test_account.dart';
 import '../support/test_dependencies.dart';
 
 const _supabase = AppConfig(backend: AppBackend.supabase, backendChatId: 2);
@@ -145,8 +146,8 @@ void main() {
   test('the session names the account the device\'s cache is of', () async {
     final fake = await start(const AppConfig());
     expect(fake.account.backend.session.account, 'demo');
-    expect(fake.account.backend.session.user, AccountSession$Fake.me);
-    expect(await fake.account.backend.session.signIn(), AccountSession$Fake.me);
+    expect(fake.account.backend.session.user, TestAccount.me);
+    expect(await fake.account.backend.session.signIn(), TestAccount.me);
 
     final supabase = await start(_supabase, server: BackendServer$Fake());
     final session = supabase.account.backend.session;
@@ -242,8 +243,8 @@ void main() {
     final presence = fake.account.backend.presence;
     const ada = CachedChatId('ada');
     final me = fake.account.backend.session.user!;
-    expect(presence.userOf(ada, row(me.name)), me.id);
-    expect(presence.userOf(ada, row('A peer')), isNot(anyOf(isNull, me.id)));
+    expect(presence.userOf(ada, row('Any name', senderId: me.id)), me.id);
+    expect(presence.userOf(ada, row(me.name)), isNull);
 
     final supabase = await start(_supabase, server: BackendServer$Fake());
     UserId? userOf(CachedMessage message) => supabase.account.backend.presence
@@ -385,12 +386,11 @@ void main() {
     });
 
     test('in process, the showcase goes round the lab\'s clips too', () async {
-      Future<int> count(List<String> clips) async => (await ChatSeeds(
+      Future<int> count(List<String> clips) async => (await BundledHistories(
         messages: BundledMessages.showcase,
-        user: 'You',
-        at: DateTime.utc(2026),
+        self: TestAccount.me,
         showcaseClips: clips,
-      ).of(ChatSeeds.lone)).count;
+      ).of(AccountSeed.lone, at: DateTime.utc(2026))).count;
 
       // Four rounds of the bodies.
       expect(await count(const ['A clip']), await count(const []) + 4);

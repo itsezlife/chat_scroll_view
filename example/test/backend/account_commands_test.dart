@@ -12,12 +12,13 @@ import 'package:chat_outbox/chat_outbox.dart' show ChatAction, EditTarget;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_commands.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/sync_source_supabase.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:content_model/content_model.dart';
@@ -25,6 +26,7 @@ import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/backend_server_fake.dart';
+import '../support/test_account.dart';
 
 /// One backend under the contract: a group and a direct chat whose other
 /// user is not a contact yet, and a switch that cuts the server.
@@ -38,24 +40,26 @@ typedef _Rig = ({
 });
 
 Future<_Rig> _fake() async {
-  final server = ChatServer$Fake(peerDelay: Duration.zero);
-  SyncChatSeed chat(ChatId id, ChatKind kind, {UserId? peer}) => SyncChatSeed(
-    id: id,
-    title: id,
-    kind: kind,
-    peer: peer,
-    shippedCount: 1,
-    date: DateTime.utc(2026),
+  SeedChat chat(
+    ChatId id,
+    ChatDeliveryKind kind, {
+    List<UserId> actors = const [],
+  }) => SeedChat(id: id, title: id, kind: kind, actors: actors);
+  final server = ChatServer$Fake(
+    seed: TestAccount.of(shipped: 1, [
+      chat(const ChatId('team'), ChatDeliveryKind.group),
+      chat(const ChatId('club'), ChatDeliveryKind.group),
+      chat(
+        const ChatId('ada'),
+        ChatDeliveryKind.privateChat,
+        actors: const [UserId(7)],
+      ),
+    ]),
+    peerDelay: Duration.zero,
   );
   final log = await SyncSource$Fake.load(
     server: server,
-    chats: [
-      chat(const ChatId('team'), ChatKind.group),
-      chat(const ChatId('club'), ChatKind.group),
-      chat(const ChatId('ada'), ChatKind.direct, peer: const UserId(7)),
-    ],
     latency: Duration.zero,
-    self: AccountSession$Fake.me,
     describe: BundledPacks.describe,
   );
   addTearDown(() {

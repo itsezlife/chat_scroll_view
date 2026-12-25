@@ -12,7 +12,6 @@ library;
 
 import 'package:chat_outbox/chat_outbox.dart' show ChatAction;
 import 'package:chat_outbox/testing.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_messages_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_reactions_supabase.dart';
@@ -29,6 +28,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/backend_server_fake.dart';
+import '../../../support/test_account.dart';
 
 const _demo = ChatId('backend.1');
 
@@ -54,10 +54,10 @@ void main() {
     store = FakeSyncStore();
     demo = AppOutbox(
       transfers: FakeOutboxTransfers(),
-      session: const AccountSession$Fake(),
+      session: TestAccount.session,
       messages: AccountMessages$Supabase(
         server.client,
-        session: const AccountSession$Fake(),
+        session: TestAccount.session,
         commands: AccountCommands$Supabase(server.client),
       ),
       reactions: AccountReactions$Supabase(server.client),

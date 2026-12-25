@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
+import '../../../support/test_account.dart';
 import '../../../support/test_outbox.dart';
 
 /// The time an outgoing row shows, over the in-process server.
@@ -65,6 +66,7 @@ void main() {
     cut = ValueNotifier(true);
     transfers = FakeOutboxTransfers();
     server = ChatServer$Fake(
+      seed: TestAccount.seed,
       peerDelay: Duration.zero,
       now: () => device.add(serverAhead),
     );

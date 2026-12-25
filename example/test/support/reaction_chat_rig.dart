@@ -8,7 +8,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_chat_rights.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/seed_rights.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
@@ -47,6 +47,7 @@ import 'package:panel_catalog/panel_catalog.dart';
 
 import 'menu_surfaces.dart';
 import 'reacting_chat_actions.dart';
+import 'test_account.dart';
 import 'test_l10n.dart';
 import 'test_outbox.dart';
 import 'test_quick_reaction.dart';
@@ -91,7 +92,10 @@ final class ReactionChatRig {
   final FakeRecentsStore recents = FakeRecentsStore();
 
   /// The server.
-  final ChatServer$Fake server = ChatServer$Fake(peerDelay: Duration.zero);
+  final ChatServer$Fake server = ChatServer$Fake(
+    seed: TestAccount.seed,
+    peerDelay: Duration.zero,
+  );
 
   /// Whether the server cannot be reached.
   final ValueNotifier<bool> cut = ValueNotifier(false);
@@ -149,7 +153,7 @@ final class ReactionChatRig {
       ]);
     rights = ChatCapabilitiesBinding(
       chatId: chatId,
-      initial: SeedChatRights.member
+      initial: SeedRights.member
           .resolve(
             DateTime(2026),
             messageLength: AppConfig.defaultMessageLengthMax,

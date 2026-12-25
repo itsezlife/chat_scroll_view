@@ -1,5 +1,7 @@
 import 'package:chat_outbox/chat_outbox.dart' show OutboxTransfers;
+import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/platform/cache_directory.dart'
@@ -60,6 +62,7 @@ final class InitializationEnvironment {
     this.deviceSignals,
     this.outboxTransfers,
     this.peerReadDelay = ChatServer$Fake.peerReadDelay,
+    this.serverSeed = BundledAccount.seed,
     this.openSupabase = SupabaseProject.open,
     this.accountSync = true,
     this.presence = true,
@@ -163,6 +166,15 @@ final class InitializationEnvironment {
   /// reads it (the second check); null leaves it unread, for a test that
   /// reads it on purpose (`ChatServer$Fake.markRead`).
   final Duration? peerReadDelay;
+
+  /// Makes the account the in-process server starts with, once per run, where
+  /// [config] names that backend: its chats open with `messages`, a showcase
+  /// with `showcaseClips` among its bodies.
+  final AccountSeed Function({
+    BundledMessages messages,
+    List<String> showcaseClips,
+  })
+  serverSeed;
 
   /// Opens the Supabase project where [config] names that backend; a test
   /// answers one over an in-memory server.

@@ -28,6 +28,7 @@ import 'package:mpx_library/mpx_library.dart' show LibraryKeys;
 import 'package:mpx_transfer/mpx_transfer.dart';
 import 'package:mpx_ui/mpx_ui.dart';
 
+import '../../../support/test_account.dart';
 import '../../../support/test_outbox.dart';
 
 const _chat = ChatId('c1');
@@ -82,7 +83,7 @@ void main() {
 
   setUp(() {
     transfers = FakeOutboxTransfers();
-    server = ChatServer$Fake(peerDelay: Duration.zero);
+    server = ChatServer$Fake(seed: TestAccount.seed, peerDelay: Duration.zero);
     boot();
   });
   tearDown(() => outbox.dispose());

@@ -27,6 +27,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/test_account.dart';
 import '../../../support/test_outbox.dart';
 
 const ChatId _chat = ChatId('c1');
@@ -86,7 +87,10 @@ final class _Rig {
   }
 
   final FakeOutboxTransfers transfers = FakeOutboxTransfers();
-  final ChatServer$Fake server = ChatServer$Fake(peerDelay: Duration.zero);
+  final ChatServer$Fake server = ChatServer$Fake(
+    seed: TestAccount.seed,
+    peerDelay: Duration.zero,
+  );
   final GeneratedChatDataSource source = GeneratedChatDataSource(
     messageCount: _history,
   );

@@ -151,6 +151,7 @@ final class ChatDebugTools$Lab implements ChatDebugTools {
   // outlive the sheet.
   late final CapabilitiesSwitcher _switcher = CapabilitiesSwitcher(
     subject.rights,
+    terms: lab.backend.terms,
   );
 
   ReactionPeers? _$peers;

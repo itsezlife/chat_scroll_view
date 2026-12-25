@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:attach_sheet/attach_sheet.dart' show AttachSentEdits;
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/storage/chat_message_cache_codec.dart';
@@ -280,7 +281,7 @@ final class TestComposer {
       teardowns,
       composer: ComposerDependencies(
         panel: panel,
-        mentions: const MentionDirectory$Fake(),
+        mentions: MentionDirectory$Fake(BundledAccount.seed()),
         clipboard: clipboard,
       ),
       attach: AttachDependencies(

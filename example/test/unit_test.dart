@@ -13,6 +13,7 @@ import 'backend/account_messages_test.dart' as account_messages_test;
 import 'backend/backend_imports_test.dart' as backend_imports_test;
 import 'backend/backend_test.dart' as backend_test;
 import 'backend/chat_history_remote_test.dart' as chat_history_remote_test;
+import 'backend/fake/account_seed_test.dart' as account_seed_test;
 import 'backend/fake/chat_server_link_test.dart' as chat_server_link_test;
 import 'backend/fake/chat_server_test.dart' as chat_server_test;
 import 'backend/fake/fixtures/bundled_account_test.dart'
@@ -1909,4 +1910,5 @@ void main() {
     'feature/settings/widget/quick_reaction_settings_test.dart',
     quick_reaction_settings_test.main,
   );
+  group('backend/fake/account_seed_test.dart', account_seed_test.main);
 }

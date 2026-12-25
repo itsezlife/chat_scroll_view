@@ -10,6 +10,7 @@ library;
 import 'dart:math' as math;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
@@ -33,6 +34,7 @@ import 'package:message_media/message_media.dart';
 import 'package:mpx_core/testing.dart';
 
 import '../../../support/message_media_taps_fake.dart';
+import '../../../support/test_account.dart';
 import '../../../support/test_l10n.dart';
 
 final class _Source extends ChatDataSource {
@@ -104,7 +106,11 @@ void main() {
     final controller = ChatScrollController()..jumpTo(messages.length - 1);
     final source = _Source([
       for (final (id, message) in messages.indexed)
-        message.toMessage(id: id, sender: sender, time: DateTime.utc(2026)),
+        message.toMessage(
+          id: id,
+          sender: SeedPerson(const UserId(SeedPerson.firstId), sender),
+          time: DateTime.utc(2026),
+        ),
     ]);
     addTearDown(selection.dispose);
     addTearDown(controller.dispose);
@@ -305,7 +311,7 @@ void main() {
     for (final (id, template) in SeedMediaMessages.all.indexed) {
       final message = template.toMessage(
         id: id,
-        sender: 'Alice',
+        sender: TestAccount.alice,
         time: DateTime.utc(2026),
       );
       expect(message.hasMedia, isTrue, reason: '$id');

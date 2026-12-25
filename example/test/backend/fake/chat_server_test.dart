@@ -12,6 +12,8 @@ import 'package:content_model/testing.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/test_account.dart';
+
 void main() {
   const chat = ChatId('c1');
 
@@ -32,7 +34,8 @@ void main() {
   group('accept-if-next', () {
     test('a send proposing the next id is stored there and echoed', () {
       fakeAsync((async) {
-        final server = ChatServer$Fake()..open(chat, nextId: 10);
+        final server = ChatServer$Fake(seed: TestAccount.seed)
+          ..open(chat, nextId: 10);
         final delivered = <ChatServerMessage>[];
         server.deliveries(chat).listen(delivered.add);
 
@@ -54,7 +57,8 @@ void main() {
 
     test('a send proposing a taken id is a conflict naming the next id and '
         'the messages the client lacks', () async {
-      final server = ChatServer$Fake()..open(chat, nextId: 10);
+      final server = ChatServer$Fake(seed: TestAccount.seed)
+        ..open(chat, nextId: 10);
       final peer = server.postPeer(chat);
 
       final answer = await server.send(sendOf('m1', proposedId: 10));
@@ -69,7 +73,8 @@ void main() {
     });
 
     test('a send with no proposal takes the next id', () async {
-      final server = ChatServer$Fake()..open(chat, nextId: 3);
+      final server = ChatServer$Fake(seed: TestAccount.seed)
+        ..open(chat, nextId: 3);
 
       final answer = await server.send(sendOf('m1'));
 
@@ -81,7 +86,8 @@ void main() {
 
     test('the same client message id sent again answers the stored message '
         '(an idempotent replay)', () async {
-      final server = ChatServer$Fake()..open(chat, nextId: 10);
+      final server = ChatServer$Fake(seed: TestAccount.seed)
+        ..open(chat, nextId: 10);
       await server.send(sendOf('m1', proposedId: 10));
 
       final again = await server.send(sendOf('m1', proposedId: 11));
@@ -96,7 +102,8 @@ void main() {
 
   group('scripts', () {
     test('reject, deny and reupload answer the next send once', () async {
-      final server = ChatServer$Fake()..open(chat, nextId: 0);
+      final server = ChatServer$Fake(seed: TestAccount.seed)
+        ..open(chat, nextId: 0);
 
       server.script(chat, ChatServerScript.reject);
       expect(
@@ -124,7 +131,8 @@ void main() {
     test('conflict puts a peer message first, unseen until after the '
         'answer', () {
       fakeAsync((async) {
-        final server = ChatServer$Fake()..open(chat, nextId: 5);
+        final server = ChatServer$Fake(seed: TestAccount.seed)
+          ..open(chat, nextId: 5);
         final delivered = <ChatServerMessage>[];
         server.deliveries(chat).listen(delivered.add);
         server.script(chat, ChatServerScript.conflict);
@@ -147,7 +155,8 @@ void main() {
     test(
       'replay stores the message past a peer and answers it at that id',
       () async {
-        final server = ChatServer$Fake()..open(chat, nextId: 5);
+        final server = ChatServer$Fake(seed: TestAccount.seed)
+          ..open(chat, nextId: 5);
         server.script(chat, ChatServerScript.replay);
 
         final answer = await server.send(sendOf('m', proposedId: 5));
@@ -164,8 +173,10 @@ void main() {
     test('peer, armed, posts a peer message once the next send starts '
         'uploading', () {
       fakeAsync((async) {
-        final server = ChatServer$Fake(peerDelay: const Duration(seconds: 1))
-          ..open(chat, nextId: 5);
+        final server = ChatServer$Fake(
+          seed: TestAccount.seed,
+          peerDelay: const Duration(seconds: 1),
+        )..open(chat, nextId: 5);
         final delivered = <ChatServerMessage>[];
         server.deliveries(chat).listen(delivered.add);
         server.script(chat, ChatServerScript.peer);
@@ -186,7 +197,8 @@ void main() {
     test('every scripted event is reported as fakeServer, with the chat and '
         'the message it acted on', () async {
       final diagnostics = RecordingDiagnostics.install();
-      final server = ChatServer$Fake()..open(chat, nextId: 0);
+      final server = ChatServer$Fake(seed: TestAccount.seed)
+        ..open(chat, nextId: 0);
 
       for (final script in [
         ChatServerScript.reject,
@@ -221,8 +233,10 @@ void main() {
   test('a peer reads what the user sent after the read delay: the second '
       'check', () {
     fakeAsync((async) {
-      final server = ChatServer$Fake(readDelay: const Duration(seconds: 2))
-        ..open(chat, nextId: 0);
+      final server = ChatServer$Fake(
+        seed: TestAccount.seed,
+        readDelay: const Duration(seconds: 2),
+      )..open(chat, nextId: 0);
       unawaited(server.send(sendOf('m', proposedId: 0)));
       async.flushMicrotasks();
       expect(server.readUpTo(chat).value, isNull);
@@ -289,7 +303,7 @@ void main() {
     test('are the messages stored, edited or deleted after it, each once; '
         'not another run\'s', () {
       var at = DateTime.utc(2026);
-      final server = ChatServer$Fake(now: () => at)
+      final server = ChatServer$Fake(seed: TestAccount.seed, now: () => at)
         ..open(chat, nextId: 10)
         ..open(const ChatId('other'), nextId: 10);
       addTearDown(server.dispose);
@@ -305,7 +319,7 @@ void main() {
       expect(server.changedSince(chat, null), isNull);
 
       at = at.add(const Duration(hours: 1));
-      final next = ChatServer$Fake(now: () => at);
+      final next = ChatServer$Fake(seed: TestAccount.seed, now: () => at);
       addTearDown(next.dispose);
       expect(next.changedSince(chat, before), isNull);
     });
@@ -316,12 +330,14 @@ void main() {
       final storage = FakeKeyValueStore();
       final first = await ChatServer$Fake.load(
         storage,
+        seed: TestAccount.seed,
         now: () => DateTime.utc(2026),
       );
       await pumpEventQueue();
       first.dispose();
       final second = await ChatServer$Fake.load(
         storage,
+        seed: TestAccount.seed,
         now: () => DateTime.utc(2027),
       );
       addTearDown(second.dispose);
@@ -333,7 +349,7 @@ void main() {
     test('a loaded server has the chats an earlier one stored, its media '
         'and read mark, and numbers on after them', () async {
       final storage = FakeKeyValueStore();
-      final first = await ChatServer$Fake.load(storage)
+      final first = await ChatServer$Fake.load(storage, seed: TestAccount.seed)
         ..open(chat, nextId: 10);
       final answer = await first.send(
         const ChatServerSend(
@@ -352,7 +368,10 @@ void main() {
         ..dispose();
       await pumpEventQueue();
 
-      final second = await ChatServer$Fake.load(storage);
+      final second = await ChatServer$Fake.load(
+        storage,
+        seed: TestAccount.seed,
+      );
       addTearDown(second.dispose);
       second.open(chat, nextId: 0);
 
@@ -371,7 +390,7 @@ void main() {
         'them', () async {
       const heart = Reaction.emoji('❤️');
       final storage = FakeKeyValueStore();
-      final first = await ChatServer$Fake.load(storage)
+      final first = await ChatServer$Fake.load(storage, seed: TestAccount.seed)
         ..open(chat, nextId: 10)
         ..react(
           chat,
@@ -386,7 +405,10 @@ void main() {
       first.dispose();
       await pumpEventQueue();
 
-      final second = await ChatServer$Fake.load(storage);
+      final second = await ChatServer$Fake.load(
+        storage,
+        seed: TestAccount.seed,
+      );
       addTearDown(second.dispose);
       second.open(chat, nextId: 0);
       expect(second.reactionsOf(chat, 3), shown);
@@ -397,7 +419,11 @@ void main() {
         'in place, one it does not store is kept as a change', () async {
       final storage = FakeKeyValueStore();
       final first =
-          await ChatServer$Fake.load(storage, now: () => DateTime.utc(2026, 12))
+          await ChatServer$Fake.load(
+              storage,
+              seed: TestAccount.seed,
+              now: () => DateTime.utc(2026, 12),
+            )
             ..open(chat, nextId: 10);
       await first.send(sendOf('kept', body: 'kept'));
       await first.send(sendOf('gone'));
@@ -421,7 +447,10 @@ void main() {
         ..dispose();
       await pumpEventQueue();
 
-      final second = await ChatServer$Fake.load(storage);
+      final second = await ChatServer$Fake.load(
+        storage,
+        seed: TestAccount.seed,
+      );
       addTearDown(second.dispose);
 
       expect(second.history(chat).map((message) => message.id), [10, 12]);
@@ -455,7 +484,10 @@ void main() {
         const StoredValue('not json', version: ChatServerStateCodec.version),
       );
 
-      final server = await ChatServer$Fake.load(storage);
+      final server = await ChatServer$Fake.load(
+        storage,
+        seed: TestAccount.seed,
+      );
       addTearDown(server.dispose);
 
       expect(server.history(chat), isEmpty);
@@ -522,7 +554,7 @@ void main() {
 
     test('the server dates what it stores and its edits by its clock, '
         'the device time moved by the offset', () async {
-      final server = ChatServer$Fake(now: () => device)
+      final server = ChatServer$Fake(seed: TestAccount.seed, now: () => device)
         ..open(chat, nextId: 0)
         ..clockOffset.value = const Duration(minutes: -5);
 
@@ -542,7 +574,8 @@ void main() {
     });
 
     test('the offset starts at zero', () async {
-      final server = ChatServer$Fake(now: () => device)..open(chat, nextId: 0);
+      final server = ChatServer$Fake(seed: TestAccount.seed, now: () => device)
+        ..open(chat, nextId: 0);
 
       final answer = await server.send(sendOf('m1', proposedId: 0));
 
@@ -554,12 +587,20 @@ void main() {
       'a loaded server keeps the offset an earlier one was set to',
       () async {
         final storage = FakeKeyValueStore();
-        final first = await ChatServer$Fake.load(storage, now: () => device);
+        final first = await ChatServer$Fake.load(
+          storage,
+          seed: TestAccount.seed,
+          now: () => device,
+        );
         first.clockOffset.value = const Duration(minutes: 5);
         await pumpEventQueue();
         first.dispose();
 
-        final second = await ChatServer$Fake.load(storage, now: () => device);
+        final second = await ChatServer$Fake.load(
+          storage,
+          seed: TestAccount.seed,
+          now: () => device,
+        );
         addTearDown(second.dispose);
         second.open(chat, nextId: 0);
 
@@ -577,9 +618,13 @@ void main() {
     test('holdAnswer, armed, makes the next send wait answerHold before '
         'its answer, once', () {
       fakeAsync((async) {
-        final server = ChatServer$Fake(answerHold: const Duration(seconds: 20))
-          ..open(chat, nextId: 0)
-          ..script(chat, ChatServerScript.holdAnswer);
+        final server =
+            ChatServer$Fake(
+                seed: TestAccount.seed,
+                answerHold: const Duration(seconds: 20),
+              )
+              ..open(chat, nextId: 0)
+              ..script(chat, ChatServerScript.holdAnswer);
 
         ChatServerAnswer? first;
         server.send(sendOf('m1', proposedId: 0)).then((a) => first = a);
@@ -602,7 +647,10 @@ void main() {
     });
 
     test('the server holds the answer twenty seconds by default', () {
-      expect(ChatServer$Fake().answerHold, const Duration(seconds: 20));
+      expect(
+        ChatServer$Fake(seed: TestAccount.seed).answerHold,
+        const Duration(seconds: 20),
+      );
     });
   });
 }

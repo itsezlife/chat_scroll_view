@@ -11,6 +11,8 @@ import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/test_account.dart';
+
 const _thumb = Reaction.emoji('👍');
 const _heart = Reaction.emoji('❤️');
 
@@ -19,7 +21,8 @@ const _chat = ChatId('c');
 void main() {
   group('reactors', () {
     ReactorsSourceContract.run(() {
-      final server = ChatServer$Fake()..open(_chat, nextId: 3);
+      final server = ChatServer$Fake(seed: TestAccount.seed)
+        ..open(_chat, nextId: 3);
       for (final (user, reaction) in [(1, _thumb), (2, _heart), (3, _thumb)]) {
         server.react(_chat, 1, user: UserId(user), reactions: [reaction]);
       }
@@ -36,7 +39,7 @@ void main() {
   group('unread', () {
     UnreadReactionsSourceContract.run(() async {
       const read = ChatId('read');
-      final server = ChatServer$Fake()
+      final server = ChatServer$Fake(seed: TestAccount.seed)
         ..open(_chat, nextId: 9)
         ..open(read, nextId: 9);
       for (final message in [7, 8]) {

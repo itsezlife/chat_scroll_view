@@ -14,7 +14,6 @@ import 'package:bulletins/bulletins.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatPreImeBackBinding;
-import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_message.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
@@ -35,6 +34,7 @@ import 'package:mpx_transfer/mpx_transfer.dart' show PublishSource;
 import 'package:mpx_ui/mpx_ui.dart';
 
 import '../../../support/chat_actions_fake.dart';
+import '../../../support/test_account.dart';
 import '../../../support/test_dependencies.dart';
 import '../../../support/test_l10n.dart';
 
@@ -155,14 +155,14 @@ final class _Rig {
     final at = DateTime.utc(2026, 1, id);
     return CachedMessage(
       id: id,
-      sender: AccountSession$Fake.me.name,
+      sender: TestAccount.me.name,
       createdAt: at,
       updatedAt: at,
       body: jsonEncode(
         const ChatServerMessageCodec().encode(
           ChatServerMessage(
             id: id,
-            sender: AccountSession$Fake.me.name,
+            sender: TestAccount.me.name,
             body: '',
             sentAt: at,
             media: {

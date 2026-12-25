@@ -106,8 +106,7 @@ class CapabilitiesSwitcherSheet extends StatelessWidget {
                     ChoiceChip(
                       key: choiceKey(choice),
                       label: Text(choice.label, style: base),
-                      selected:
-                          WriteAccessChoice.of(value.writeAccess) == choice,
+                      selected: switcher.chosen == choice,
                       onSelected: (_) => switcher.choose(choice),
                     ),
                 ],

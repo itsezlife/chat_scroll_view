@@ -36,6 +36,7 @@ import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 import 'package:mpx_ui/mpx_ui.dart' show EditedKeys;
 
+import '../../../support/test_account.dart';
 import '../../../support/test_outbox.dart';
 
 const _chat = ChatId('c1');
@@ -122,7 +123,7 @@ void main() {
 
   setUp(() {
     transfers = FakeOutboxTransfers();
-    server = ChatServer$Fake(peerDelay: Duration.zero);
+    server = ChatServer$Fake(seed: TestAccount.seed, peerDelay: Duration.zero);
     cut = ValueNotifier(false);
     rejections = 0;
     letGo = [];
@@ -475,7 +476,10 @@ void main() {
       'or reverted', () async {
     for (final isApplied in [true, false]) {
       transfers = FakeOutboxTransfers();
-      server = ChatServer$Fake(peerDelay: Duration.zero);
+      server = ChatServer$Fake(
+        seed: TestAccount.seed,
+        peerDelay: Duration.zero,
+      );
       final bound = await album();
       final gone = row().media[0].id;
       replace(bound, 1, 'x');

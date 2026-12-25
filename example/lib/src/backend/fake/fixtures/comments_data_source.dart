@@ -2,8 +2,9 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_seed.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_chat_seeds.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_assets.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
@@ -47,7 +48,8 @@ class CommentsDataSource extends ChatDataSource
     }
   }
 
-  /// Load manifest and return a ready-to-use data source.
+  /// Load manifest and return a ready-to-use data source, the comments
+  /// imported for the bundled account's user.
   ///
   /// [tailBodies] follow the comments as the newest messages, one each,
   /// then [tailMedia], the media messages, one each.
@@ -59,6 +61,7 @@ class CommentsDataSource extends ChatDataSource
     int maxCachedChunks = 32,
   }) async {
     final assets = await CommentsAssets.load(
+      self: BundledAccount.me.id,
       assetPrefix: assetPrefix,
       maxCachedChunks: maxCachedChunks,
     );
@@ -174,7 +177,7 @@ class CommentsDataSource extends ChatDataSource
   /// (its link preview and `invertMedia`), kept as a received message
   /// carries it.
   ChatMessage$User sendMessage({
-    required String sender,
+    required SeedPerson sender,
     required String content,
     Map<String, Object?> payload = const {},
   }) {
@@ -182,8 +185,8 @@ class CommentsDataSource extends ChatDataSource
     final now = DateTime.now();
     final message = ChatMessage$User(
       id: id,
-      sender: sender,
-      senderId: AccountSession$Fake.idOf(sender),
+      sender: sender.name,
+      senderId: sender.id,
       createdAt: now,
       updatedAt: now,
       content: content,

@@ -2,7 +2,6 @@ import 'package:bulletins/bulletins.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -30,6 +29,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/testing.dart';
 import 'package:mpx_library/testing.dart';
 
+import 'test_account.dart';
 import 'test_l10n.dart';
 import 'test_outbox.dart';
 
@@ -65,7 +65,10 @@ final class ChatActionsRig {
         outbox ??
         TestOutbox.over(
           transfers,
-          server: ChatServer$Fake(peerDelay: Duration.zero),
+          server: ChatServer$Fake(
+            seed: TestAccount.seed,
+            peerDelay: Duration.zero,
+          ),
         );
     bound = this.outbox.chat(chat)..bind(source);
     surfaces.register(bulletins);
@@ -142,7 +145,7 @@ final class ChatActionsRig {
       ),
       library: libraryActions,
       describe: BundledPacks.describe,
-      isSelf: (message) => message.isFrom(const AccountSession$Fake().user.id),
+      isSelf: (message) => message.isFrom(TestAccount.session.user.id),
       editPolicy: editPolicy,
     );
     addTearDown(() async {

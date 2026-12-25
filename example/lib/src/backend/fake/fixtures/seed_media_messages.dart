@@ -1,4 +1,4 @@
-import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
 import 'package:chat_scroll_view_example/src/common/content/video_sticker_pack.dart';
@@ -49,7 +49,7 @@ final class SeedMediaMessage {
   /// preview's media takes `MediaItemId.linkPreviewOf` in the layout.
   ChatMessage$User toMessage({
     required int id,
-    required String sender,
+    required SeedPerson sender,
     required DateTime time,
   }) {
     final payload = <String, Object?>{};
@@ -60,8 +60,8 @@ final class SeedMediaMessage {
     );
     return ChatMessage$User(
       id: id,
-      sender: sender,
-      senderId: AccountSession$Fake.idOf(sender),
+      sender: sender.name,
+      senderId: sender.id,
       createdAt: time,
       updatedAt: time,
       // Receive fallback — once, when the message model is made (ADR 017).

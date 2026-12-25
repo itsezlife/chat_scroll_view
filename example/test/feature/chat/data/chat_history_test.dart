@@ -3,10 +3,11 @@ import 'dart:async';
 import 'package:chat_outbox/chat_outbox.dart' show OutboxNumbering;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_history_remote.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_seeds.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_histories.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
@@ -16,6 +17,8 @@ import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../../support/test_account.dart';
 
 const ChatId _chat = ChatId('ada');
 
@@ -31,18 +34,21 @@ void main() {
   late _CountedRemote remote;
 
   setUp(() {
-    server = ChatServer$Fake()..open(_chat, nextId: _last + 1);
+    server = ChatServer$Fake(
+      seed: AccountSeed(
+        self: TestAccount.me,
+        histories: BundledHistories(
+          messages: BundledMessages.sizes,
+          self: TestAccount.me,
+        ),
+      ),
+    )..open(_chat, nextId: _last + 1);
     cache = FakeMessageCache();
     sent = OutboxHistory$Fake(server, ChatServerRows(OutgoingMedia()));
     remote = _CountedRemote(
       ChatHistoryRemote$Fake(
         server,
         ChatServerRows(OutgoingMedia()),
-        ChatSeeds(
-          messages: BundledMessages.sizes,
-          user: 'You',
-          at: DateTime.utc(2026),
-        ),
         pageLatency: Duration.zero,
       ),
     );
@@ -211,11 +217,6 @@ void main() {
     final numbered = ChatHistoryRemote$Fake(
       server,
       ChatServerRows(OutgoingMedia()),
-      ChatSeeds(
-        messages: BundledMessages.sizes,
-        user: 'You',
-        at: DateTime.utc(2026),
-      ),
       withSent: true,
       pageLatency: Duration.zero,
     );

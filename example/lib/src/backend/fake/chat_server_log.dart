@@ -76,19 +76,23 @@ final class ChatServerLog {
 /// field.
 final class ChatServerStateCodec
     extends Codec<Map<ChatId, ChatServerLog>, String> {
-  /// The codec.
-  const ChatServerStateCodec();
+  /// The codec, its messages read and written by [messages].
+  const ChatServerStateCodec({this.messages = const ChatServerMessageCodec()});
+
+  /// The messages' own codec: it knows who wrote those stored without their
+  /// sender's id.
+  final ChatServerMessageCodec messages;
 
   /// The version a written value carries.
   static const int version = 1;
 
   @override
   Converter<Map<ChatId, ChatServerLog>, String> get encoder =>
-      const _StateEncoder();
+      _StateEncoder(messages);
 
   @override
   Converter<String, Map<ChatId, ChatServerLog>> get decoder =>
-      const _StateDecoder();
+      _StateDecoder(messages);
 }
 
 abstract final class _LogKey {
@@ -101,7 +105,9 @@ abstract final class _LogKey {
 
 final class _StateEncoder
     extends Converter<Map<ChatId, ChatServerLog>, String> {
-  const _StateEncoder();
+  const _StateEncoder(this.messages);
+
+  final ChatServerMessageCodec messages;
 
   @override
   String convert(Map<ChatId, ChatServerLog> input) => jsonEncode({
@@ -110,8 +116,7 @@ final class _StateEncoder
         _LogKey.nextId: value.nextId,
         _LogKey.readUpTo: ?value.readUpTo,
         _LogKey.messages: [
-          for (final message in value.messages)
-            const ChatServerMessageCodec().encode(message),
+          for (final message in value.messages) messages.encode(message),
         ],
         if (value.changes.isNotEmpty)
           _LogKey.changes: {
@@ -125,7 +130,9 @@ final class _StateEncoder
 
 final class _StateDecoder
     extends Converter<String, Map<ChatId, ChatServerLog>> {
-  const _StateDecoder();
+  const _StateDecoder(this.messages);
+
+  final ChatServerMessageCodec messages;
 
   @override
   Map<ChatId, ChatServerLog> convert(String input) {
@@ -145,10 +152,10 @@ final class _StateDecoder
     };
   }
 
-  static ChatServerLog _log(ChatId chatId, Object? value) => switch (value) {
+  ChatServerLog _log(ChatId chatId, Object? value) => switch (value) {
     {
       _LogKey.nextId: final int nextId,
-      _LogKey.messages: final List<Object?> messages,
+      _LogKey.messages: final List<Object?> rows,
     } =>
       ChatServerLog(
         nextId: nextId,
@@ -160,10 +167,9 @@ final class _StateDecoder
           ),
         },
         messages: [
-          for (final message in messages)
+          for (final message in rows)
             switch (message) {
-              final Map<String, Object?> row =>
-                const ChatServerMessageCodec().decode(row),
+              final Map<String, Object?> row => messages.decode(row),
               _ => throw FormatException(
                 'Server chat $chatId "${_LogKey.messages}" holds a '
                 'non-object',

@@ -1,4 +1,3 @@
-import 'package:chat_scroll_view_example/src/backend/fake/chat_seeds.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -11,12 +10,11 @@ import 'package:content_model/content_model.dart';
 /// Every message is under the server's id, those too that a device numbering
 /// its own rows shows at another one: its chat history leaves them out.
 final class MessageChangesSource$Fake implements MessageChangesSource {
-  /// The changes of [_server]'s chats over [_seeds], as [_rows] reads them.
-  const MessageChangesSource$Fake(this._server, this._rows, this._seeds);
+  /// The changes of [_server]'s chats, as [_rows] reads them.
+  const MessageChangesSource$Fake(this._server, this._rows);
 
   final ChatServer$Fake _server;
   final ChatServerRows _rows;
-  final ChatSeeds _seeds;
 
   static const ChatMessageCacheCodec _codec = ChatMessageCacheCodec();
 
@@ -40,7 +38,7 @@ final class MessageChangesSource$Fake implements MessageChangesSource {
         ),
       );
     }
-    final seed = await _seeds.of(chatId);
+    final seed = await _server.seeds.of(chatId);
     return switch (await seed.read(id, id)) {
       [final shipped] => switch (_server
           .historyChanges(chatId)

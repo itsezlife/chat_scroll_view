@@ -8,6 +8,7 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
@@ -112,7 +113,11 @@ void main() {
           options: LinkPreviewOptions(url: page.url),
           page: page,
         ),
-      ).toMessage(id: 0, sender: sender, time: DateTime.utc(2026)),
+      ).toMessage(
+        id: 0,
+        sender: SeedPerson(const UserId(SeedPerson.firstId), sender),
+        time: DateTime.utc(2026),
+      ),
     );
     addTearDown(selection.dispose);
     addTearDown(controller.dispose);

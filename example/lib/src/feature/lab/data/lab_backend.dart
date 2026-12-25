@@ -1,6 +1,7 @@
 import 'package:chat_scroll_view_example/src/backend/fake/account_backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/presence_source.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/seed_rights.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_session_supabase.dart';
@@ -28,6 +29,10 @@ final class LabBackend {
 
   /// The server itself.
   ChatServer$Fake? get server => _fake?.server;
+
+  /// What the server gives its rights on; the demo's own over another server,
+  /// which does not say.
+  SeedTerms get terms => server?.seed.terms ?? const SeedTerms();
 
   /// Silences the server while the device keeps its network.
   ValueNotifier<bool>? get silent => _fake?.serverLink.silent;

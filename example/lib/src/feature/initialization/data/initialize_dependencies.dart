@@ -520,6 +520,10 @@ _dependencySteps = <String, _InitializationStep>{
         server: context.teardowns.own(
           await ChatServer$Fake.load(
             dependencies.keyValueStore,
+            seed: context.environment.serverSeed(
+              messages: config.bundledMessages,
+              showcaseClips: dependencies.lab.showcaseBodies,
+            ),
             readDelay: context.environment.peerReadDelay,
           ),
           (server) => server.dispose(),
@@ -539,8 +543,6 @@ _dependencySteps = <String, _InitializationStep>{
         commandLatency: context.environment.outboxTransfers == null
             ? AccountMessages$Fake.defaultLatency
             : Duration.zero,
-        bundledMessages: config.bundledMessages,
-        showcaseClips: dependencies.lab.showcaseBodies,
         media: context.outgoingMedia,
         describe: context.known.describe,
         ids: LocalIdStore(dependencies.keyValueStore),
