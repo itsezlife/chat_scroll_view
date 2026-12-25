@@ -40,12 +40,17 @@ final class ReactionPersonChange {
   /// [person] moving by [start], coming or going by [shown].
   const ReactionPersonChange(
     this.person, {
+    required this.slot,
     required this.start,
     required this.shown,
   });
 
   /// Who.
   final ReactionChipPerson person;
+
+  /// Its place among the pictures, the first over the others; of one that
+  /// goes, the place it had.
+  final int slot;
 
   /// The picture's distance from the chip's start.
   final ReactionChipRun start;
@@ -81,6 +86,7 @@ final class ReactionChipChange {
       for (final (index, person) in _peopleOf(form).indexed)
         ReactionPersonChange(
           person,
+          slot: index,
           start: ReactionChipRun.still(box.people[index].left),
           shown: const ReactionChipRun.still(1),
         ),
@@ -129,9 +135,10 @@ final class ReactionChipChange {
     shown: shown.toward(0, progress),
     chosen: ReactionChipRun.still(chosen.at(progress)),
     people: [
-      for (final ReactionPersonChange(:person, :start, :shown) in people)
+      for (final ReactionPersonChange(:person, :slot, :start, :shown) in people)
         ReactionPersonChange(
           person,
+          slot: slot,
           start: ReactionChipRun.still(start.at(progress)),
           shown: ReactionChipRun.still(shown.at(progress)),
         ),
@@ -155,11 +162,13 @@ final class ReactionChipChange {
           switch (drawn.remove(person)) {
             final change? => ReactionPersonChange(
               person,
+              slot: index,
               start: change.start.toward(box.people[index].left, progress),
               shown: change.shown.toward(1, progress),
             ),
             null => ReactionPersonChange(
               person,
+              slot: index,
               start: ReactionChipRun.still(box.people[index].left),
               shown: const ReactionChipRun(0, 1),
             ),
@@ -168,6 +177,7 @@ final class ReactionChipChange {
           if (change.shown.at(progress) > 0)
             ReactionPersonChange(
               change.person,
+              slot: change.slot,
               start: ReactionChipRun.still(change.start.at(progress)),
               shown: change.shown.toward(0, progress),
             ),
@@ -188,7 +198,7 @@ final class ReactionChipChange {
   /// 0 for the plain colours, 1 for the chosen ones.
   final ReactionChipRun chosen;
 
-  /// The pictures, those that go last; the first is over the others.
+  /// The pictures, those that go last.
   final List<ReactionPersonChange> people;
 
   /// The count's distance from the chip's start; the last one it had while

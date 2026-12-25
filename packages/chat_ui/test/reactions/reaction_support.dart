@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_ui/chat_ui.dart';
+import 'package:chat_ui/src/reactions/reaction_chip_body.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_assets/content_assets.dart';
@@ -45,6 +46,15 @@ Reactor reactor(int user, Reaction reaction, {bool mine = false}) => Reactor(
 );
 
 Finder chip(Reaction reaction) => find.byKey(ReactionChips.chipKey(reaction));
+
+/// What [reaction]'s chip paints now.
+RenderReactionChipBody bodyOf(WidgetTester tester, Reaction reaction) =>
+    tester.renderObject(
+      find.descendant(
+        of: chip(reaction),
+        matching: find.byType(ReactionChipBody),
+      ),
+    );
 
 /// The rolling count of [reaction]'s chip on a phone.
 ChromeCounterBadge countOn(WidgetTester tester, Reaction reaction) =>

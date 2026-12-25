@@ -188,11 +188,7 @@ class _RenderChipRow extends RenderBox
 
     void place(RenderBox child, Rect? to, {required bool isTime}) {
       final data = child.parentData! as _ChipRowParentData;
-      final rect = switch ((data.from, to)) {
-        (final from?, final to?) => Rect.lerp(from, to, progress)!,
-        (final rect?, null) || (null, final rect?) => rect,
-        (null, null) => Rect.zero,
-      };
+      final rect = ReactionChipFrame.placeAt(data.from, to, progress);
       data.drawn = rect;
       // A time has its own size; a chip takes its place's.
       final width = isTime ? child.size.width : rect.width;

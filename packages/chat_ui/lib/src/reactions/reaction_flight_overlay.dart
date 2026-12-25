@@ -5,6 +5,7 @@ import 'package:chat_ui/src/reactions/reaction_chips.dart'
     show ReactionPersonBuilder;
 import 'package:chat_ui/src/reactions/reaction_chips_geometry.dart';
 import 'package:chat_ui/src/reactions/reaction_flight.dart';
+import 'package:chat_ui/src/reactions/reaction_flight_policy.dart';
 import 'package:chat_ui/src/reactions/reaction_people_throw.dart';
 import 'package:chat_ui/src/reactions/reaction_picture.dart';
 import 'package:chat_ui/src/reactions/reaction_style.dart';
@@ -260,13 +261,15 @@ class _RunDelegate extends FlowDelegate {
 
   @override
   void paintChildren(FlowPaintingContext context) {
-    final opacity = run.opacity;
+    final frame = run.frame;
+    if (frame == null) return;
+    final ReactionFlightFrame(:opacity) = frame;
     final origin = switch (screen.findRenderObject()) {
       final RenderBox box => box.localToGlobal(Offset.zero),
       _ => Offset.zero,
     };
     final parts = run.swarm?.count ?? 1;
-    if (run.effect case ReactionFlightEffect(:final box, :final elapsed)) {
+    if (frame.effect case ReactionFlightEffect(:final box, :final elapsed)) {
       final corner = box.topLeft - origin;
       switch (run.swarm) {
         case final swarm?:
@@ -293,7 +296,7 @@ class _RunDelegate extends FlowDelegate {
           );
       }
     }
-    if ((run.effect, run.thrown) case (
+    if ((frame.effect, run.thrown) case (
       ReactionFlightEffect(:final box, :final elapsed),
       final ReactionPeopleThrow thrown,
     )) {
@@ -312,7 +315,7 @@ class _RunDelegate extends FlowDelegate {
         );
       }
     }
-    if (run.picture case final picture?) {
+    if (frame.picture case final picture?) {
       _paint(
         context,
         parts,

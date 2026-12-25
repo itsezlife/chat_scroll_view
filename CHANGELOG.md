@@ -53,6 +53,9 @@
 - **ADDED**: `ChatMessageLastLine`: a render box in a message's content that
   says where its last line ends, for the meta to pack after; one with no
   line (null) is passed over.
+- **CHANGED**: while only a bubble's bounds change (its reactions came or
+  went) the body is cut at the painted bottom alone, not 4 inside every
+  edge, and at rest not at all (`ChatMessageChangeParams.bodyClipRect`).
 - **ADDED**: the rules of a message's reaction chips, without widgets:
   `ReactionChipForm` (a count, or the pictures of who reacted, by the chat's
   kind), `ReactionChipLayout` (each chip's place, the lines, the time) and

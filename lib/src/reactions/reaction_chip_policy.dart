@@ -41,6 +41,7 @@ final class ReactionChipMetrics {
     required this.minCountSlot,
     required this.countFontSize,
     required this.countFontWeight,
+    required this.countLift,
     required this.personLead,
     required this.personSize,
     required this.personStep,
@@ -72,11 +73,12 @@ final class ReactionChipMetrics {
     minCountSlot: 12,
     countFontSize: 12,
     countFontWeight: FontWeight.w500,
+    countLift: 0.5,
     personLead: 4,
     personSize: 20,
     personStep: 16,
     personTrail: 3,
-    personRing: 0,
+    personRing: 1.67,
     gap: 4,
     timeGap: 10,
     ownTimeLine: 14,
@@ -103,6 +105,7 @@ final class ReactionChipMetrics {
     minCountSlot: 0,
     countFontSize: 13,
     countFontWeight: FontWeight.w600,
+    countLift: 0,
     personLead: 1,
     personSize: 20,
     personStep: 13,
@@ -163,6 +166,9 @@ final class ReactionChipMetrics {
   /// The count's weight.
   final FontWeight countFontWeight;
 
+  /// How far above the chip's middle the count is centred.
+  final double countLift;
+
   /// How far the first person's picture is after the box.
   final double personLead;
 
@@ -221,6 +227,7 @@ final class ReactionChipMetrics {
     double? minCountSlot,
     double? countFontSize,
     FontWeight? countFontWeight,
+    double? countLift,
     double? personLead,
     double? personSize,
     double? personStep,
@@ -248,6 +255,7 @@ final class ReactionChipMetrics {
     minCountSlot: minCountSlot ?? this.minCountSlot,
     countFontSize: countFontSize ?? this.countFontSize,
     countFontWeight: countFontWeight ?? this.countFontWeight,
+    countLift: countLift ?? this.countLift,
     personLead: personLead ?? this.personLead,
     personSize: personSize ?? this.personSize,
     personStep: personStep ?? this.personStep,
@@ -278,6 +286,7 @@ final class ReactionChipMetrics {
     minCountSlot,
     countFontSize,
     countFontWeight,
+    countLift,
     personLead,
     personSize,
     personStep,

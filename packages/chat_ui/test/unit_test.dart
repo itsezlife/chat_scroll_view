@@ -75,11 +75,15 @@ import 'reactions/quick_reaction_layer_test.dart'
     as reactions_quick_reaction_layer_test;
 import 'reactions/reaction_activated_picture_test.dart'
     as reactions_reaction_activated_picture_test;
+import 'reactions/reaction_chip_frame_test.dart'
+    as reactions_reaction_chip_frame_test;
 import 'reactions/reaction_chips_golden_test.dart'
     as reactions_reaction_chips_golden_test;
 import 'reactions/reaction_chips_test.dart' as reactions_reaction_chips_test;
 import 'reactions/reaction_chips_transition_test.dart'
     as reactions_reaction_chips_transition_test;
+import 'reactions/reaction_flight_frame_test.dart'
+    as reactions_reaction_flight_frame_test;
 import 'reactions/reaction_flight_overlay_test.dart'
     as reactions_reaction_flight_overlay_test;
 import 'reactions/reaction_flight_session_test.dart'
@@ -231,6 +235,10 @@ void main() {
     reactions_reaction_chips_golden_test.main,
   );
   group(
+    'reactions_reaction_flight_frame_test',
+    reactions_reaction_flight_frame_test.main,
+  );
+  group(
     'reactions_reaction_flight_overlay_test',
     reactions_reaction_flight_overlay_test.main,
   );
@@ -242,6 +250,10 @@ void main() {
   group(
     'reactions_reaction_activated_picture_test',
     reactions_reaction_activated_picture_test.main,
+  );
+  group(
+    'reactions_reaction_chip_frame_test',
+    reactions_reaction_chip_frame_test.main,
   );
   group('reactions_reaction_chips_test', reactions_reaction_chips_test.main);
   group(

@@ -45,7 +45,12 @@ final class MessageReactionChoice {
     if (result case ReactionTapResult$Set(
       reactions: final set,
     ) when set.contains(reaction)) {
-      flight?.start(id, reaction, origin: origin);
+      flight?.start(
+        id,
+        reaction,
+        origin: origin,
+        quick: trigger == ReactionTrigger.quick,
+      );
       if (trigger == ReactionTrigger.pick) {
         recents
             ?.record(reaction.key, kind: SemanticKind.reaction, source: source)

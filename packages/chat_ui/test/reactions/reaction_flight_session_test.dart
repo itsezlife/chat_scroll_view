@@ -79,11 +79,7 @@ void main() {
       expect(chip.waits, isTrue, reason: 'left out from the first frame');
 
       await after(tester, 0);
-      expect(run().picture, isNull, reason: 'the menu closes first');
-      expect(flight.isOut(thumb), isFalse);
-
-      await after(tester, 50);
-      expect(run().picture, _slot);
+      expect(run().picture, _slot, reason: 'with the message');
       expect(flight.isOut(thumb), isTrue);
 
       await after(tester, 240);
@@ -123,7 +119,6 @@ void main() {
       final chip = _Chip(flight);
       flight.start(_message, thumb, origin: _slot);
       await after(tester, 0);
-      await after(tester, 50);
       await after(tester, 340);
       expect(run().effect, isNotNull);
       expect(chip.target.takeActivation(), isFalse);
@@ -154,11 +149,27 @@ void main() {
       expect(chip.target.takeActivation(), isFalse);
     });
 
-    flightTest('throws small copies of an emoji, and fewer, larger ones of a '
-        'custom one', (tester) async {
+    flightTest('a quick reaction plays 50 ms after the message changed, its '
+        'picture with it', (tester) async {
+      final chip = _Chip(flight);
+      flight.start(_message, thumb, quick: true);
+      expect(chip.waits, isFalse);
+      await after(tester, 0);
+      await after(tester, 49);
+      expect(run().effect, isNull);
+      expect(chip.target.takeActivation(), isFalse);
+      await after(tester, 1);
+      expect(run().effect!.elapsed, Duration.zero);
+      expect(chip.target.takeActivation(), isTrue);
+      expect(effects, 1);
+    });
+
+    flightTest('throws the same copies of a set emoji and of a custom one', (
+      tester,
+    ) async {
       _Chip(flight);
       flight.start(_message, thumb);
-      expect(run().swarm, isA<ReactionSwarm$Burst>());
+      expect(run().swarm, isA<ReactionSwarm$Mobile>());
       flight
         ..clear()
         ..start(_message, custom);
@@ -291,7 +302,6 @@ void main() {
       final chip = _Chip(flight);
       flight.start(_message, thumb, origin: _slot);
       await after(tester, 0);
-      await after(tester, 50);
       chip.place = _place.translate(0, -60);
       await after(tester, 349);
 
@@ -462,45 +472,6 @@ void main() {
         expect(swarm.copyAt(i, Duration.zero).opacity, 0);
         expect(swarm.copyAt(i, swarm.duration).opacity, 0);
       }
-    });
-
-    test('a burst starts in the picture, spreads 22 to each side, and falls '
-        'past the chip, the lowest copy first', () {
-      final swarm = ReactionSwarm.burst(extent: 80, random: math.Random(3));
-      expect(swarm.count, 12);
-      final ends = <int>{};
-      for (var i = 0; i < swarm.count; i++) {
-        final first = swarm.copyAt(i, const Duration(milliseconds: 1));
-        expect((first.center - const Offset(40, 40)).distance, lessThan(1));
-        final top = swarm.copyAt(i, const Duration(milliseconds: 230));
-        expect(top.center.dy, inInclusiveRange(6, 29));
-        expect(top.center.dx, inInclusiveRange(17, 63));
-        expect(top.size, inInclusiveRange(8.8, 13.6));
-        var gone = 230;
-        while (swarm.copyAt(i, Duration(milliseconds: gone)).size > 0) {
-          gone += 10;
-        }
-        ends.add(gone);
-        expect(gone, inInclusiveRange(620, 1200));
-        final last = swarm.copyAt(i, Duration(milliseconds: gone - 10));
-        expect(last.center.dy, inInclusiveRange(64, 70));
-        expect(last.opacity, lessThan(0.2));
-      }
-      expect(ends.length, greaterThan(6));
-    });
-
-    test('a burst in place waits for the chip to come in', () {
-      final swarm = ReactionSwarm.of(
-        const ReactionFlightPolicy.mobile(),
-        math.Random(3),
-        lead: const Duration(milliseconds: 60),
-      );
-      expect(swarm.duration, const Duration(milliseconds: 1260));
-      expect(swarm.copyAt(0, const Duration(milliseconds: 60)).size, 0);
-      expect(
-        swarm.copyAt(0, const Duration(milliseconds: 61)).size,
-        greaterThan(0),
-      );
     });
 
     test('of a desktop scales in, ends below the chip and is gone', () {

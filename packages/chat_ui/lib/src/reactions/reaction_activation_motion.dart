@@ -23,9 +23,13 @@ sealed class ReactionActivationMotion {
   }) = ReactionActivationMotion$Swell;
 
   /// For content that swells inside a margin of its own: a box of [scale]
-  /// times the picture, as it is.
-  const factory ReactionActivationMotion.framed({double scale, Duration fade}) =
-      ReactionActivationMotion$Framed;
+  /// times the picture, as it is. Its last frame then falls on the still
+  /// picture it fades to. [artwork] makes up for content without that margin.
+  const factory ReactionActivationMotion.framed({
+    double scale,
+    double artwork,
+    Duration fade,
+  }) = ReactionActivationMotion$Framed;
 
   /// How long the played picture takes to fade over the still one once it
   /// has ended.
@@ -105,18 +109,24 @@ final class ReactionActivationMotion$Framed extends ReactionActivationMotion {
   /// See [ReactionActivationMotion.framed].
   const ReactionActivationMotion$Framed({
     this.scale = 2,
+    this.artwork = 1,
     super.fade = const Duration(milliseconds: 200),
   }) : super._();
 
   /// The side of the content's box, as a part of the picture's.
   final double scale;
 
+  /// The side of the content in that box, as a part of it: 1 for content
+  /// drawn with a margin of half the box, half for content drawn to its
+  /// edges, which then rests as large as the still picture.
+  final double artwork;
+
   @override
-  double get largest => scale;
+  double get largest => scale * artwork;
 
   @override
   Duration get duration => Duration.zero;
 
   @override
-  double scaleAt(Duration elapsed) => scale;
+  double scaleAt(Duration elapsed) => largest;
 }

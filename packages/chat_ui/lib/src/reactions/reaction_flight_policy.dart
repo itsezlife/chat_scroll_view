@@ -12,7 +12,7 @@ import 'package:flutter/foundation.dart';
 sealed class ReactionFlightPolicy {
   const ReactionFlightPolicy._({
     required this.lead,
-    required this.placeLead,
+    required this.quickLead,
     required this.move,
     required this.effectFrom,
     required this.fade,
@@ -22,17 +22,18 @@ sealed class ReactionFlightPolicy {
   /// A straight move, the effect before it lands; one run in a chat.
   const factory ReactionFlightPolicy.mobile({
     Duration lead,
-    Duration placeLead,
+    Duration quickLead,
     Duration move,
     double effectFrom,
     Duration fade,
     double effectExtent,
+    double landing,
   }) = ReactionFlightPolicy$Mobile;
 
   /// An arc, the effect as it lands; one run on a chip.
   const factory ReactionFlightPolicy.desktop({
     Duration lead,
-    Duration placeLead,
+    Duration quickLead,
     Duration move,
     double effectFrom,
     Duration fade,
@@ -46,12 +47,12 @@ sealed class ReactionFlightPolicy {
   /// not laid out again by then is not going to be.
   static const Duration patience = Duration(milliseconds: 500);
 
-  /// From the choice to the start of the move.
+  /// From the choice to the start of a move.
   final Duration lead;
 
-  /// How long the small copies wait when the effect plays in place: a new
-  /// chip is coming in there.
-  final Duration placeLead;
+  /// From a quick reaction (a double press) to its effect in place: the
+  /// message changes first.
+  final Duration quickLead;
 
   /// How long the picture is on its way.
   final Duration move;
@@ -74,19 +75,99 @@ sealed class ReactionFlightPolicy {
 
   /// Where the picture is at [t] of its way between two places.
   Rect pictureAt(Rect from, Rect to, double t);
+
+  /// The effect's box around the chip's [picture].
+  Rect effectBoxAt(Rect picture);
+
+  /// All a run draws at one moment, its chip's picture at [to] now. The
+  /// picture leaves [from] (null for an effect in place) and is [way] of the
+  /// way; the effect has played for [effect], null before it starts; the run
+  /// has been giving way for [fading], null while it does not.
+  ReactionFlightFrame frameAt({
+    required Rect? from,
+    required Rect to,
+    required double way,
+    Duration? effect,
+    Duration? fading,
+  }) => ReactionFlightFrame(
+    picture: switch (from) {
+      final from? when way < 1 => pictureAt(from, to, way),
+      _ => null,
+    },
+    effect: switch (effect) {
+      final elapsed? => ReactionFlightEffect(
+        box: effectBoxAt(to),
+        elapsed: elapsed,
+      ),
+      null => null,
+    },
+    opacity: opacityAt(fading),
+  );
+
+  /// How much shows of a run that has been giving way for [fading].
+  double opacityAt(Duration? fading) => switch (fading) {
+    final since? =>
+      1 -
+          (since.inMicroseconds / math.max(1, fade.inMicroseconds)).clamp(
+            0.0,
+            1.0,
+          ),
+    null => 1,
+  };
+}
+
+/// The effect of a run at one moment.
+@immutable
+final class ReactionFlightEffect {
+  /// An effect in [box].
+  const ReactionFlightEffect({required this.box, required this.elapsed});
+
+  /// Its box.
+  final Rect box;
+
+  /// How long it has played.
+  final Duration elapsed;
+}
+
+/// All a run draws at one moment, on the screen: what is in the effect's box
+/// is a function of how long it has played (`ReactionSwarm`,
+/// `ReactionPeopleThrow`).
+@immutable
+final class ReactionFlightFrame {
+  /// A frame.
+  const ReactionFlightFrame({
+    required this.picture,
+    required this.effect,
+    required this.opacity,
+  });
+
+  /// The picture on its way, over the effect; null before it leaves and once
+  /// it has landed.
+  final Rect? picture;
+
+  /// The effect; null before it starts.
+  final ReactionFlightEffect? effect;
+
+  /// How much of all of it shows.
+  final double opacity;
 }
 
 /// A phone's.
 final class ReactionFlightPolicy$Mobile extends ReactionFlightPolicy {
   /// The phone rule.
   const ReactionFlightPolicy$Mobile({
-    super.lead = const Duration(milliseconds: 50),
-    super.placeLead = const Duration(milliseconds: 60),
+    super.lead = Duration.zero,
+    super.quickLead = const Duration(milliseconds: 50),
     super.move = const Duration(milliseconds: 350),
     super.effectFrom = 0.7,
     super.fade = const Duration(milliseconds: 150),
     super.effectExtent = 80,
+    this.landing = 20,
   }) : super._();
+
+  /// The side the picture lands with, at the top left of the chip's picture,
+  /// and whose middle is the effect's. A custom emoji's picture is larger.
+  final double landing;
 
   static const Curve _default = Cubic(0.25, 0.1, 0.25, 1);
   static const Curve _quint = Cubic(0.23, 1, 0.32, 1);
@@ -102,15 +183,21 @@ final class ReactionFlightPolicy$Mobile extends ReactionFlightPolicy {
     final eased = _default.transform(t);
     final across = _quint.transform(eased);
     final down = _default.transform(eased);
-    return Rect.fromCenter(
-      center: Offset(
-        from.center.dx + (to.center.dx - from.center.dx) * across,
-        from.center.dy + (to.center.dy - from.center.dy) * down,
-      ),
-      width: from.width + (to.width - from.width) * across,
-      height: from.height + (to.height - from.height) * across,
+    // The corner moves, not the middle: the side follows the way across.
+    return Rect.fromLTWH(
+      from.left * (1 - across) + to.left * across,
+      from.top * (1 - down) + to.top * down,
+      from.width * (1 - across) + landing * across,
+      from.height * (1 - across) + landing * across,
     );
   }
+
+  @override
+  Rect effectBoxAt(Rect picture) => Rect.fromCenter(
+    center: picture.topLeft + Offset(landing / 2, landing / 2),
+    width: effectExtent,
+    height: effectExtent,
+  );
 }
 
 /// A desktop's.
@@ -118,7 +205,7 @@ final class ReactionFlightPolicy$Desktop extends ReactionFlightPolicy {
   /// The desktop rule.
   const ReactionFlightPolicy$Desktop({
     super.lead = Duration.zero,
-    super.placeLead = Duration.zero,
+    super.quickLead = Duration.zero,
     super.move = const Duration(milliseconds: 300),
     super.effectFrom = 1,
     super.fade = Duration.zero,
@@ -140,6 +227,13 @@ final class ReactionFlightPolicy$Desktop extends ReactionFlightPolicy {
     from.top + ReactionArc.at(to.top - from.top, rise: rise, t: t),
     from.width + (to.width - from.width) * t,
     from.height + (to.height - from.height) * t,
+  );
+
+  @override
+  Rect effectBoxAt(Rect picture) => Rect.fromCenter(
+    center: picture.center,
+    width: effectExtent,
+    height: effectExtent,
   );
 }
 

@@ -179,5 +179,46 @@ void main() {
       // Painted bg height 60 → clip inset 4.
       expect(mid.textClipRect(newR), const Rect.fromLTRB(4, 4, 96, 56));
     });
+
+    test('a body whose text does not fade is cut at the painted bottom '
+        'alone; at rest not at all', () {
+      const newR = Rect.fromLTWH(0, 0, 100, 80);
+      const oldR = Rect.fromLTWH(0, 0, 60, 40);
+      ChatMessageChangeParams at(double progress, {bool text = false}) =>
+          ChatMessageChangeParams.begin(
+            oldBackground: oldR,
+            newBackground: newR,
+            textChanged: text,
+            editedEnter: false,
+            editedWidthDiff: 0,
+          ).atProgress(progress);
+      for (final (progress, bottom) in [
+        (0.0, 40.0),
+        (0.25, 50.0),
+        (0.5, 60.0),
+        (0.75, 70.0),
+      ]) {
+        final clip = at(progress).bodyClipRect(newR)!;
+        expect(clip.bottom, bottom);
+        expect(clip.left, lessThan(-1000));
+        expect(clip.top, lessThan(-1000));
+        expect(clip.right, greaterThan(1000));
+      }
+      expect(at(1).bodyClipRect(newR), isNull);
+      expect(
+        at(0.5, text: true).bodyClipRect(newR),
+        const Rect.fromLTRB(4, 4, 76, 56),
+      );
+      const holding = ChatMessageChangeParams(
+        progress: 0,
+        deltas: ChatMessageChangeDeltas.zero,
+        animateMessageText: false,
+        animateBackgroundBounds: false,
+        animateEditedEnter: false,
+        editedWidthDiff: 0,
+        holdPaintedBackground: oldR,
+      );
+      expect(holding.bodyClipRect(newR), oldR);
+    });
   });
 }

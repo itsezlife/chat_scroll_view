@@ -424,3 +424,35 @@ Rule 8 and the reactors popup change; the rest stands.
 6. **Colours.** On a dark palette a chosen chip in the user's own bubble is
    white with the text in the bubble's colour, on a desktop too: the desktop
    client's blue is for a dark blue bubble, not for one in the accent.
+
+## Amendment 2026-12-25: chips and flight as the draw code
+
+The phone's chips and flight are ports of the Android client's draw code: a
+frame function gives every rect, scale and alpha, and the widget paints it
+(`ReactionChipFrame` under `ReactionChipBody`, `ReactionFlightPolicy.frameAt`
+under the overlay). This replaces points 1 (on a phone) and 3 of the first
+device round.
+
+- **Chips.** The pill, the picture, the count and the people's pictures fade
+  each by its own alpha; people come from nothing, not from half, and cut a
+  ring of 1.67 out of the ones under them.
+- **Flight.** The picture's top left moves, not its middle, and lands 20 wide.
+  It starts with the message's change; only a double press waits 50 ms, for
+  its effect.
+- **The played picture** on a phone is the content in a box twice the still,
+  then a 200 ms fade. A desktop keeps its swell. Content without a margin is
+  made up for by a style value (`ReactionActivationMotion.framed`'s
+  `artwork`), not by a motion of its own.
+- **The effect** without `around` content is the client's seven copies for
+  every reaction. The burst of twelve imitated an asset that is not ours.
+- **The bubble** cuts its row at the painted bottom alone.
+
+Where this stays apart from the client, on purpose:
+
+| Ours | The client | Why |
+| --- | --- | --- |
+| A change that interrupts another goes on from what is drawn | Starts again from the last targets | No jump |
+| Times are in milliseconds | The flight, its fade and the played picture's fade advance 16 ms a drawn frame, so on a 120 Hz screen they run twice as fast | The same time on every screen; `ReactionStyle` shortens them |
+| One picture all the way of the flight | Crossfades to the still over the last part | The slot, the flight and the chip draw the same content |
+| Right to left the chip is mirrored | It is not | The app's direction |
+| A press shows an ink besides the give | The give alone | Every control has press feedback |
