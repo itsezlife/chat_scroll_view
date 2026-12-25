@@ -14,7 +14,7 @@ import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_history.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/demo_backend_error.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_open_failed_page.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';

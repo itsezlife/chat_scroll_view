@@ -59,7 +59,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_search_fie
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_selection_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_top_fade.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/date_separator.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/demo_backend_error.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_open_failed_page.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/scroll_to_bottom_button.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/side_controls/chat_side_controls.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/unread_separator.dart';
