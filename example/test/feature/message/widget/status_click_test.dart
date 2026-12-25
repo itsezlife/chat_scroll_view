@@ -15,6 +15,7 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
@@ -23,7 +24,6 @@ import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_messag
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:flutter/foundation.dart';

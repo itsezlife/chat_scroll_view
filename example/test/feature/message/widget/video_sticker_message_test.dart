@@ -4,6 +4,7 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
@@ -12,7 +13,6 @@ import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_messag
 import 'package:chat_scroll_view_example/src/feature/message/widget/emoji_message/gif_badge.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/video_sticker_pack.dart';
 import 'package:content_assets/content_assets.dart';

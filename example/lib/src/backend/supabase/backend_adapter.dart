@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
-import 'package:chat_scroll_view_example/src/backend/discussion_authors.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/discussion_authors.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_session_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_message_dto.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_presence_dto.dart';

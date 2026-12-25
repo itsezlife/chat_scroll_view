@@ -11,6 +11,7 @@ import 'package:attach_model/testing.dart';
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/util/chat_copy_feedback.dart';
@@ -20,7 +21,6 @@ import 'package:chat_scroll_view_example/src/feature/composer/model/chat_outgoin
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_media_saves.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/demo_photos.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/video_sticker_pack.dart';
 import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
 import 'package:content_model/content_model.dart';

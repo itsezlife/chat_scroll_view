@@ -1633,7 +1633,7 @@ Test `sync` and `presence` with `SyncSourceContract` and
 Two samples sit inside folders to keep. The member counts in a group's or
 channel's header are made up from the chat's id
 (`example/lib/src/feature/chat/model/`), used where presence has no count. And
-`example/lib/src/backend/discussion_authors.dart` says which authors of the
+`example/lib/src/backend/fake/fixtures/discussion_authors.dart` says which authors of the
 bundled discussion are the user; only the two servers here read it.
 
 To remove the in-process server, take out its case in "Connect the backend",

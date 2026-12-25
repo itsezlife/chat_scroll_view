@@ -1,5 +1,5 @@
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
-import 'package:chat_scroll_view_example/src/backend/discussion_authors.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/discussion_authors.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart'
     show BundledMessages;
 import 'package:chat_scroll_view_example/src/common/model/self_user.dart';

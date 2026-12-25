@@ -4,6 +4,7 @@ import 'package:attach_sheet/attach_sheet.dart' show AttachDropOverlay;
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_composer/chat_composer.dart' show ComposerBottomFade;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_chat_counts.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
@@ -18,7 +19,6 @@ import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_sessio
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_viewport_insets.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_repository.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_dependencies.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/model/demo_chat_counts.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/unread_boundary_sender_run_layout.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_back_surfaces_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';

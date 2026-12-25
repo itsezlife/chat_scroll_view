@@ -11,7 +11,7 @@ library;
 
 import 'dart:async';
 
-import 'package:chat_scroll_view_example/src/feature/packs/data/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/demo_photos.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
