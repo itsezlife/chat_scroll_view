@@ -9,7 +9,6 @@
 library;
 
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:content_model/content_model.dart' hide RichText;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart' hide RichText;
@@ -19,7 +18,7 @@ import 'package:panel_pages/panel_pages.dart';
 import 'package:panel_presentation/panel_presentation.dart';
 
 import '../../../support/input_harness.dart';
-import '../../../support/test_dependencies.dart';
+import '../../../support/test_composer.dart';
 import '../../../support/test_l10n.dart';
 
 const _thumbsUp = '\u{1F44D}';
@@ -114,8 +113,8 @@ void main() {
   });
 }
 
-Future<Dependencies> _services(WidgetTester tester) async {
-  final dependencies = (await tester.runAsync(createTestDependencies))!;
+Future<TestComposer> _services(WidgetTester tester) async {
+  final dependencies = (await tester.runAsync(TestComposer.open))!;
   addTearDown(dependencies.dispose);
   return dependencies;
 }

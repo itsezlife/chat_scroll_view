@@ -16,7 +16,6 @@ import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfac
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/lottie_sticker_pack.dart';
@@ -24,7 +23,6 @@ import 'package:chat_scroll_view_example/src/feature/packs/data/static_sticker_p
 import 'package:chat_scroll_view_example/src/feature/packs/data/video_sticker_pack.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
-import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' hide RichText;
@@ -40,13 +38,13 @@ import '../../../support/chat_actions_fake.dart';
 import '../../../support/disposal_watch.dart';
 import '../../../support/fake_soft_keyboard.dart';
 import '../../../support/input_harness.dart';
-import '../../../support/test_dependencies.dart';
+import '../../../support/test_composer.dart';
 import '../../../support/test_l10n.dart';
 
 const _thumbsUp = '\u{1F44D}';
 
-Future<Dependencies> _services(WidgetTester tester) async {
-  final dependencies = (await tester.runAsync(createTestDependencies))!;
+Future<TestComposer> _services(WidgetTester tester) async {
+  final dependencies = (await tester.runAsync(TestComposer.open))!;
   addTearDown(dependencies.dispose);
   return dependencies;
 }
@@ -59,7 +57,7 @@ PanelVisibility _state(InputRig rig) => rig.set.presentation.state.value;
 
 Future<InputRig> _mobileRig(
   WidgetTester tester, {
-  Dependencies? dependencies,
+  TestComposer? dependencies,
 }) async => InputRig.pump(
   tester,
   dependencies: dependencies ?? await _services(tester),
@@ -925,7 +923,7 @@ void main() {
     Future<InputRig> desktop(
       WidgetTester tester, {
       Size size = const Size(1000, 800),
-      Dependencies? dependencies,
+      TestComposer? dependencies,
     }) async => InputRig.pump(
       tester,
       dependencies: dependencies ?? await _services(tester),
@@ -1720,8 +1718,7 @@ void main() {
           .requestCopy(emojiKey(_thumbsUp), kind: SemanticKind.unicodeEmoji);
       await tester.pump();
 
-      final held = await (rig.dependencies.clipboard as FakeRichClipboard)
-          .read();
+      final held = await rig.dependencies.clipboard.read();
       expect(held!.richOrPlain, const RichText.plain(_thumbsUp));
     });
 
@@ -1735,8 +1732,7 @@ void main() {
           .requestCopy(rocket.key, kind: SemanticKind.customEmoji);
       await tester.pump();
 
-      final held = await (rig.dependencies.clipboard as FakeRichClipboard)
-          .read();
+      final held = await rig.dependencies.clipboard.read();
       expect(held!.plain, rocket.sequence);
       expect(
         held.rich,
@@ -1757,7 +1753,7 @@ void main() {
         Uint8List.fromList(const [1, 2, 3]),
         mimeType: 'image/png',
       );
-      (rig.dependencies.clipboard as FakeRichClipboard).putMedia([image]);
+      rig.dependencies.clipboard.putMedia([image]);
 
       expect(await rig.set.composer.paste(), isTrue);
 
@@ -1778,8 +1774,7 @@ void main() {
       );
 
       expect(await rig.set.composer.copySelection(), isTrue);
-      final held = await (rig.dependencies.clipboard as FakeRichClipboard)
-          .read();
+      final held = await rig.dependencies.clipboard.read();
       expect(held!.rich, rig.set.composer.richText);
     });
 
@@ -2044,7 +2039,7 @@ void main() {
         // The last thing the set does is read the soft keyboard.
         expect(
           () => ComposerSession(
-            dependencies: dependencies.chat.composer,
+            dependencies: dependencies.composer,
             view: tester.view,
             chat: const ComposerChat(id: ChatId('chat')),
             actions: ChatActions$Fake(),

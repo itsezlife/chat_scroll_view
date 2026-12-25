@@ -18,7 +18,7 @@ import 'package:panel_catalog/panel_catalog.dart';
 import 'package:panel_presentation/panel_presentation.dart';
 
 import '../../../support/input_harness.dart';
-import '../../../support/test_dependencies.dart';
+import '../../../support/test_composer.dart';
 
 final _macOS = TargetPlatformVariant.only(TargetPlatform.macOS);
 
@@ -27,7 +27,7 @@ void main() {
       'under the mouse, not the chat; the composer keeps its keys', (
     tester,
   ) async {
-    final dependencies = (await tester.runAsync(createTestDependencies))!;
+    final dependencies = (await tester.runAsync(TestComposer.open))!;
     addTearDown(dependencies.dispose);
     final chat = ChatScrollController();
     addTearDown(chat.dispose);

@@ -13,14 +13,13 @@ import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.d
 import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store_stored.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/input_harness.dart';
-import '../../../support/test_dependencies.dart';
+import '../../../support/test_composer.dart';
 
 const _chat = ChatId('backend.1');
 
@@ -28,7 +27,7 @@ const _chat = ChatId('backend.1');
 const _debounce = Duration(seconds: 1);
 
 late FakeKeyValueStore _storage;
-late Dependencies _services;
+late TestComposer _services;
 
 Future<InputRig> _open(
   WidgetTester tester, {
@@ -42,8 +41,8 @@ Future<InputRig> _open(
     messages: messages,
     // As a chat opens: its draft is read before its composer is made.
     drafts: ComposerDrafts(
-      store: _services.chatStores.drafts,
-      saved: await _services.chatStores.drafts.read(chat),
+      store: _services.drafts,
+      saved: await _services.drafts.read(chat),
     ),
   );
   await tester.pump();
@@ -72,7 +71,7 @@ void main() {
 
   Future<void> boot(WidgetTester tester) async {
     _services = (await tester.runAsync(
-      () => createTestDependencies(storage: _storage),
+      () => TestComposer.open(storage: _storage),
     ))!;
     addTearDown(_services.dispose);
   }

@@ -1,6 +1,6 @@
 /// Back with the attach sheet over the panel: the topmost surface takes it.
 ///
-/// **Seam:** [ChatAttach.open] over the app's test dependencies under the app's
+/// **Seam:** [ChatAttach.open] over [TestComposer]'s groups under the app's
 /// chrome, with a claim standing in for the panel's under it; back is the
 /// native pre-IME back ([ChatPreImeBackBinding.handleNativeBack]).
 library;
@@ -19,7 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/attach_underlay_fake.dart';
 import '../../../support/chat_actions_fake.dart';
-import '../../../support/test_dependencies.dart';
+import '../../../support/test_composer.dart';
 import '../../../support/test_l10n.dart';
 
 const _deviceChannels = ['dev.mpx.device_signals'];
@@ -41,7 +41,7 @@ void main() {
       messenger.setMockMethodCallHandler(channel, (_) async => null);
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     }
-    final dependencies = (await tester.runAsync(createTestDependencies))!;
+    final dependencies = (await tester.runAsync(TestComposer.open))!;
     addTearDown(dependencies.dispose);
     final bulletins = BulletinController(
       policy: const BulletinPolicy.android(),
@@ -82,7 +82,7 @@ void main() {
     addTearDown(panel.pop);
 
     final attach = ChatAttach(
-      dependencies: dependencies.chat.attach,
+      dependencies: dependencies.attach,
       composer: composer,
       l10n: () => TestL10n.en,
       bulletins: BulletinSurfaces()..register(bulletins),

@@ -1,6 +1,6 @@
 /// The attach button spammed opens one sheet.
 ///
-/// **Seam:** [ChatAttach.open] over the app's test dependencies under the app's
+/// **Seam:** [ChatAttach.open] over [TestComposer]'s groups under the app's
 /// chrome.
 library;
 
@@ -18,7 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/attach_underlay_fake.dart';
 import '../../../support/chat_actions_fake.dart';
-import '../../../support/test_dependencies.dart';
+import '../../../support/test_composer.dart';
 import '../../../support/test_l10n.dart';
 
 void main() {
@@ -49,7 +49,7 @@ void main() {
       if (!absent) reported?.call(details);
     };
     addTearDown(() => FlutterError.onError = reported);
-    final dependencies = (await tester.runAsync(createTestDependencies))!;
+    final dependencies = (await tester.runAsync(TestComposer.open))!;
     addTearDown(dependencies.dispose);
     final bulletins = BulletinController(
       policy: const BulletinPolicy.android(),
@@ -80,7 +80,7 @@ void main() {
       ),
     );
     final attach = ChatAttach(
-      dependencies: dependencies.chat.attach,
+      dependencies: dependencies.attach,
       composer: composer,
       l10n: () => TestL10n.en,
       bulletins: BulletinSurfaces()..register(bulletins),

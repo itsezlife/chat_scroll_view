@@ -50,4 +50,17 @@ void main() {
       reason: 'gone from the code: take the entry off the list',
     );
   });
+
+  test('no field of Dependencies is nullable: what is off is a variant of its '
+      'group', () {
+    final code = File(
+      'lib/src/feature/initialization/model/dependencies.dart',
+    ).readAsStringSync();
+    // A field, or a getter of the container, not a local or a parameter.
+    final nullable = RegExp(
+      r'^  (?:late )?(?:final )?[\w$<>, ]+\? (?:get )?\w+(?:;| =)',
+      multiLine: true,
+    );
+    expect([for (final match in nullable.allMatches(code)) match[0]], isEmpty);
+  });
 }

@@ -3,7 +3,7 @@
 /// first.
 ///
 /// **Seam:** the app over its own initialization with account sync on, and
-/// `Dependencies.chatOpens`, where every such tap ends.
+/// `NotificationsGroup.opens`, where every such tap ends.
 library;
 
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
