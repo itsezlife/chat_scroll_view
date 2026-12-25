@@ -228,6 +228,8 @@ final class BackendTransport$Supabase implements BackendTransport {
   static BackendFailure _failureOf(Exception error) => switch (error) {
     FunctionException(details: {'error': final Map<String, dynamic> error}) =>
       BackendFailure.ofError(BackendErrorDto.fromJson(error)),
+    // The functions client's own word for a request nothing answered.
+    FunctionsFetchException() => BackendFailure.unreachable(error),
     FunctionException(status: >= 500 || 408 || 429) => BackendFailure.busy(
       error,
     ),

@@ -108,6 +108,7 @@ void main() {
       _refused('http_404'),
     ),
     ('no answer in time', _silent, _unreachable(answered: false)),
+    ('a closed socket', _closed, _unreachable(answered: false)),
     (
       "a page that is not the function's",
       (request) => http.Response('<html>', 200, request: request),
