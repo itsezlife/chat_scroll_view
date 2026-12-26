@@ -71,7 +71,7 @@ abstract final class NotificationsComposition {
     final settings = teardowns.own<NotificationSettingsStore>(
       await NotificationSettingsStore.load(storage, defaults: policy.defaults),
       (settings) => settings.dispose(),
-    )..connect(backend.notifySettings);
+    )..connect(backend.notifySettings, reachable: backend.link);
     final replies = NoticeReplies(
       chats: account.chats,
       outbox: outbox,

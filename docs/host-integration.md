@@ -1641,7 +1641,7 @@ A name with no folder is in the folder named before it.
 | Process start: the log, the guarded zone, the binding, the failure screen | `example/lib/bootstrap.dart`, `example/lib/src/feature/initialization/data/app_binding.dart`, `example/lib/src/feature/initialization/widget/app_error.dart` |
 | Initialization: `$initializeApp`, the steps timed, the transient context, the environment a test replaces, the controller observer | `example/lib/src/feature/initialization/data/` (`initialization.dart`, `initialization_context.dart`, `initialization_environment.dart`, `initialization_metrics.dart`, `controller_observer.dart`) |
 | Composition root, disposal: the container, the steps in order, the teardowns freed in reverse | `example/lib/src/feature/initialization/model/dependencies.dart`, `example/lib/src/feature/initialization/data/initialize_dependencies.dart`, `example/lib/src/common/util/teardown_stack.dart` |
-| The backend: the bundle of seams one server answers (session, update log, presence, history, senders, account commands, notification settings, push, uploads, link, the chats, the mention directory, the packs with their files), the in-process server's and Supabase's; one is built in the step "Connect the backend" and nothing else reads the choice | `example/lib/src/backend/backend.dart`, `example/lib/src/backend/account_commands.dart`, `example/lib/src/backend/fake/` (`AccountBackend$Fake`), `example/lib/src/backend/supabase/account_backend_supabase.dart` |
+| The backend: the bundle of seams one server answers (session, update log, presence, history, senders, account commands, notification settings, push, uploads, link, the chats, the mention directory, the reactions, the packs with their files), the in-process server's and Supabase's; one is built in the step "Connect the backend" and nothing else reads the choice | `example/lib/src/backend/backend.dart`, `example/lib/src/backend/account_commands.dart`, `example/lib/src/backend/fake/` (`AccountBackend$Fake`), `example/lib/src/backend/supabase/account_backend_supabase.dart` |
 | Step helpers, one per owner: the stores; the diagnostics journal; the bytes store, decoders, auto-download, asset cache and glyph probe; the asset pipeline, the device library and its route; the outbox and its engine; the connection status, account sync and presence; the notifications; the emoji sources, the corpus, Giphy and the panel's page sources | `example/lib/src/feature/app/data/app_stores.dart`, `example/lib/src/feature/diagnostics/data/diagnostics_composition.dart`, `example/lib/src/feature/media_stack/data/media_stack_composition.dart`, `media_pipeline_composition.dart`, `example/lib/src/feature/outbox/data/outbox_composition.dart`, `example/lib/src/feature/account/data/account_composition.dart`, `example/lib/src/feature/notifications/data/notifications_composition.dart`, `example/lib/src/feature/packs/data/packs_composition.dart` |
 | Video decoder probe and start (VM and web forks) | `example/lib/src/feature/media_stack/data/video_playback.dart`, `example/lib/src/feature/media_stack/platform/` (`video_playback.dart`, `video_playback_vm.dart`, `video_playback_js.dart`) |
 | Lottie decoder probe and start, the frame cache and its folder (VM and web forks) | `example/lib/src/feature/media_stack/data/lottie_playback.dart`, `example/lib/src/feature/media_stack/platform/` (`lottie_playback.dart`, `lottie_playback_vm.dart`, `lottie_playback_js.dart`), `example/lib/src/common/platform/` (`cache_directory.dart`, `cache_directory_vm.dart`, `cache_directory_js.dart`) |
@@ -1669,6 +1669,8 @@ A name with no folder is in the folder named before it.
 | Showcase conversation (`--dart-define=CHAT_SOURCE=showcase`) | `example/lib/src/backend/fake/fixtures/showcase_bodies.dart` |
 | Popup anchor, composer view, apply-formatting toast | `example/lib/src/feature/composer/widget/chat_composer.dart` |
 | Link prompt dialog, notes field with lists | `example/lib/src/feature/composer/widget/link_url_dialog.dart`, `example/lib/src/feature/settings/widget/notes_dialog.dart` |
+| Which reactions there are: the server's answer, the last one kept on the device | `example/lib/src/feature/message/` (`controller/available_reactions_controller.dart`, `data/available_reactions_setting.dart`, `data/reactions_composition.dart`), `example/lib/src/common/content/app_reaction_set.dart` |
+| What a chat's rights, member count and slow mode are: its summary's, else the answer asked for as it opens | `example/lib/src/feature/account/controller/` (`account_chat_rights.dart`, `account_chat_facts.dart`), `example/lib/src/feature/capabilities/controller/chat_capabilities_binding.dart` |
 | Suggestion panels, link preview, apply-formatting offer | `example/lib/src/feature/composer/widget/chat_suggestion_bar.dart`, `example/lib/src/backend/mention_directory.dart`, `example/lib/src/feature/composer/controller/chat_link_preview.dart`, `example/lib/src/feature/composer/controller/chat_format_offer.dart` |
 | Media save: the saver wiring, the per-kind entries, the saves of a menu, selection and viewer, the feedback and the debug panel | `example/lib/src/feature/media_save/` (`data/chat_save_wiring.dart`, `model/chat_save_entries.dart`, `controller/chat_media_saves.dart`, `controller/chat_save_feedback.dart`, `model/chat_save_strings.dart`, `widget/save_progress_dialog.dart`), `example/lib/src/feature/lab/widget/save_debug_panel.dart`; launch needs the declarations in `example/README.md` |
 | Outgoing messages: the engine, the outbox, the in-process server that answers it, the time pill and its motion, the error badge, the debug panel | `example/lib/src/feature/outbox/` (`data/app_transfers.dart`, `controller/app_outbox.dart` and `outbox_chat.dart`, `data/outbox_row_adapter.dart`), `example/lib/src/backend/fake/` (`ChatServer$Fake`), `example/lib/src/feature/message/` (`model/message_delivery.dart`, `widget/delivery_mark_motion.dart`, `widget/failed_badge.dart`), `example/lib/src/feature/lab/widget/outbox_debug_panel.dart`; launch flags in `example/README.md` |
@@ -1705,16 +1707,18 @@ return until the real one exists.
 | --- | --- | --- | --- |
 | 1 | `link`: a `TransportLink` on the app's `ConnectionMonitor` | the connection status; it is made before the calls that report to it | no |
 | 2 | `session`: `AccountSession` | everything. `signIn` runs before any chat opens, and `account` names the cache, which is dropped when the account changes | no |
-| 3 | `chats`: `AccountChats` | `facts`: the member count, the slow mode, the documents its messages name. Asked as a chat opens, at most once a minute | an empty `ChatFacts` |
+| 3 | `chats`: `AccountChats` | `facts`: the member count, the slow mode, the documents its messages name, and the user's rights where the chat's summary has none. Asked as a chat opens, at most once a minute | an empty `ChatFacts` |
 | 4 | `history`: `ChatHistoryRemote` | reading a chat, from the device's cache first | `changes` null: a cached chat then does not catch up by itself after a log too long to list |
 | 5 | `messages`: `AccountMessages` | sending, editing, deleting, read marks | `openChat` null when account sync brings the chat's changes |
 | 6 | `sync`: `SyncSource`, with `feed` | the chat list, unread counts, live changes, notifications | `feed` null when it drops together with `link` |
 | 7 | `commands`: `AccountCommands` | the chat list's commands, folders, contacts | answer `refused` |
 | 8 | `uploads`: an mpx `UploadTransport` | sending media | deny media in the message sender, so that the chat says so |
 | 9 | `presence`: `PresenceRemote` | typing, online, last seen | no: the bundle always has one, and the app starts it with sync |
-| 10 | `notifySettings`: `NotifySettingsServer` | the settings per kind of chat on every device | no: the settings store reads it at the start |
+| 10 | `notifySettings`: `NotifySettingsServer` | the settings per kind of chat on every device | throw `NotifySettingsUnreachable`: the device keeps what the user sets, and sends it once the server takes it |
 | 11 | `mentions`: `MentionDirectory` | `@` and `#` suggestions of one chat, and whom a paste may mention there | `MentionDirectory.none()` |
-| 12 | `push`: `AccountPush` | nothing yet: push is not wired | `PushRegistry$None` and `NoPushTokens` |
+| 12 | `reactions`: `AccountReactions` | `available`: which reactions there are, asked at each launch. `rightsIn`: what the user may react with in a chat. `reactors` and `unread`: who reacted, and the oldest reaction not seen | `AvailableReactions.none`; `rightsIn` null where `chats.facts` says it; `reactors` and `unread` throw `ReactionsUnreachable` |
+| 13 | `library`: `AccountLibrary` | the packs of stickers and custom emoji, their search, what a bare key is, and `file`: the bytes of every key the chats show, a pack's or a message's | `AccountLibrary.none()`: no packs, and the pictures and files of messages stay at their previews |
+| 14 | `push`: `AccountPush` | nothing yet: push is not wired | `PushRegistry$None` and `NoPushTokens` |
 
 Rules the interfaces do not show in their signatures:
 
@@ -1724,10 +1728,13 @@ Rules the interfaces do not show in their signatures:
   server whose sent rows the device numbers; `history` must leave those
   messages out.
 - **Failures.** `history` throws `ChatHistoryUnreachable` when asking again may
-  work, and anything else for a refusal. The senders and `commands` never
-  throw for either: they answer `unreachable`, or `rejected` / `refused` with
-  a code. The outbox sends an `unreachable` message again, so a refusal
-  reported as `unreachable` is retried without end.
+  work, and anything else for a refusal. `sync`, `presence`, `chats`,
+  `notifySettings`, `mentions`, `reactions` and `library` do the same, each
+  with an exception of its own. The senders and `commands` never throw for
+  either: they answer `unreachable`, or `rejected` / `refused` with a code.
+  The outbox sends an `unreachable` message again, and the device a
+  notification setting, so a refusal reported as `unreachable` is retried
+  without end.
 - **Whose message.** Every message carries its sender's id, and
   `session.user` says which id is the user's. Alignment, unread counts and
   following the tail all read that one comparison.
@@ -1737,8 +1744,9 @@ Rules the interfaces do not show in their signatures:
   (`ChatSummary.rights`, the text of `ChatRightsCodec`) when the server knows
   it: the chat list then asks nothing, and a change reaches an open chat at
   once. A server that cannot leaves the field out and answers it in
-  `chats.facts`; an open chat then hears of a change within a minute. A chat
-  the user was removed from is `chatRemoved` in the log.
+  `chats.facts`; an open chat then hears of a change within a minute.
+  Where neither says anything, all is allowed that the chat's kind allows. A
+  chat the user was removed from is `chatRemoved` in the log.
 - **The saved chat** is the one whose summary has `saved` set.
 - **Files.** `library.file` answers a range of the bytes of any key the chats
   show, a pack's or a message's: null for a file the server does not have,

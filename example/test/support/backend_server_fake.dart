@@ -429,6 +429,7 @@ final class BackendServer$Fake implements BackendTransport {
         _append(user, 'draft', chat, null, {'draft': draft});
         return draft;
     }
+    if (answers[function] case final answer?) return answer;
     throw BackendFailure$Refused('not_found', function);
   }
 

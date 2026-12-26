@@ -73,6 +73,8 @@ import 'backend/supabase/dto/backend_sync_dto_test.dart'
     as backend_sync_dto_test;
 import 'backend/supabase/legacy_senders_test.dart' as legacy_senders_test;
 import 'backend/supabase/library_seed_test.dart' as library_seed_test;
+import 'backend/supabase/notify_settings_server_supabase_test.dart'
+    as notify_settings_server_supabase_test;
 import 'backend/supabase/presence_source_supabase_test.dart'
     as presence_source_supabase_test;
 import 'backend/supabase/sync_source_supabase_test.dart'
@@ -212,6 +214,8 @@ import 'feature/chat/widget/chat_facts_screen_test.dart'
 import 'feature/chat/widget/chat_header_screen_test.dart'
     as chat_header_screen_test;
 import 'feature/chat/widget/chat_header_test.dart' as chat_header_test;
+import 'feature/chat/widget/chat_history_server_test.dart'
+    as chat_history_server_test;
 import 'feature/chat/widget/chat_offline_sends_test.dart'
     as chat_offline_sends_test;
 import 'feature/chat/widget/chat_open_screen_test.dart'
@@ -495,6 +499,8 @@ import 'feature/message/widget/body_prefill_test.dart' as body_prefill_test;
 import 'feature/message/widget/cached_label_test.dart' as cached_label_test;
 import 'feature/message/widget/delivery_mark_motion_test.dart'
     as delivery_mark_motion_test;
+import 'feature/message/widget/document_drawing_test.dart'
+    as document_drawing_test;
 import 'feature/message/widget/document_row_bubble_test.dart'
     as document_row_bubble_test;
 import 'feature/message/widget/emoji_message/emoji_chrome_test.dart'
@@ -571,6 +577,8 @@ import 'feature/message_menu/widget/message_contains_emoji_button_test.dart'
     as message_contains_emoji_button_test;
 import 'feature/message_menu/widget/message_reaction_picker_test.dart'
     as message_reaction_picker_test;
+import 'feature/message_menu/widget/message_reactors_server_test.dart'
+    as message_reactors_server_test;
 import 'feature/notifications/controller/account_notifications_test.dart'
     as account_notifications_test;
 import 'feature/notifications/controller/app_notification_sink_test.dart'
@@ -579,6 +587,8 @@ import 'feature/notifications/controller/notification_access_controller_test.dar
     as notification_access_controller_test;
 import 'feature/notifications/controller/notification_prompt_test.dart'
     as notification_prompt_test;
+import 'feature/notifications/data/notification_settings_server_test.dart'
+    as notification_settings_server_test;
 import 'feature/notifications/data/notification_settings_store_test.dart'
     as notification_settings_store_test;
 import 'feature/notifications/data/push_notices_test.dart' as push_notices_test;
@@ -2063,4 +2073,24 @@ void main() {
     backend_library_dto_test.main,
   );
   group('backend/supabase/library_seed_test.dart', library_seed_test.main);
+  group(
+    'feature/message/widget/document_drawing_test.dart',
+    document_drawing_test.main,
+  );
+  group(
+    'backend/supabase/notify_settings_server_supabase_test.dart',
+    notify_settings_server_supabase_test.main,
+  );
+  group(
+    'feature/notifications/data/notification_settings_server_test.dart',
+    notification_settings_server_test.main,
+  );
+  group(
+    'feature/chat/widget/chat_history_server_test.dart',
+    chat_history_server_test.main,
+  );
+  group(
+    'feature/message_menu/widget/message_reactors_server_test.dart',
+    message_reactors_server_test.main,
+  );
 }

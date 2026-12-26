@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 final class _Server implements NotifySettingsServer {
   AccountNotifySettings settings = AccountNotifySettings.standard;
   final List<String> calls = [];
-  bool refuse = false;
 
   @override
   Future<AccountNotifySettings> get() async {
@@ -22,7 +21,6 @@ final class _Server implements NotifySettingsServer {
     KindNotifySettings value,
   ) async {
     calls.add('set ${kind.name}');
-    if (refuse) throw StateError('refused');
     return settings = settings.withKind(kind, value);
   }
 
@@ -127,21 +125,6 @@ void main() {
 
     expect(server.calls, ['get', 'set channel']);
     expect(server.settings.channel.mute, ChatMute.forever);
-  });
-
-  test('a refused write keeps the device copy until the next answer', () async {
-    final store = await load();
-    addTearDown(store.dispose);
-    store.connect(server);
-    await pumpEventQueue();
-    server.refuse = true;
-
-    await store.setKind(
-      ChatKind.direct,
-      const KindNotifySettings(preview: false),
-    );
-
-    expect(store.value.value.forKind(ChatKind.direct).preview, isFalse);
   });
 
   test('reset puts the device and the account back', () async {

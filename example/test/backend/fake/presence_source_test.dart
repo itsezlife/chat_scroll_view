@@ -10,6 +10,7 @@ library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatListRow;
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/presence_source.dart';
@@ -211,6 +212,80 @@ void main() {
     // The host hears every committed incoming message.
     account.presence.heardMessage(_direct, posted.senderId!);
     expect(activity.value.isEmpty, isTrue);
+    await rig.finish(tester);
+  });
+
+  Widget header(_Rig rig, CachedChatId chat) => _host(
+    ChatPresenceSubtitle(
+      presence: rig.account().presence,
+      chat: chat,
+      kind: chat == _group ? ChatKind.group : ChatKind.direct,
+      peer: chat == _group ? null : _peer,
+      connection: _online,
+      fallback: chat == _group ? 'a group' : null,
+      now: () => _Rig.clock,
+    ),
+  );
+
+  testWidgets('a slow server: the header says what it knows without it, then '
+      'the answer', (tester) async {
+    final rig = await _Rig.create();
+    rig.server.requests.latency = const Duration(seconds: 3);
+
+    await tester.pumpWidget(header(rig, _group));
+    await _advance(tester, const Duration(seconds: 2));
+    expect(find.text('a group'), findsOneWidget);
+    await _advance(tester, const Duration(seconds: 2));
+    expect(find.text('45 members'), findsOneWidget);
+
+    await tester.pumpWidget(header(rig, _direct));
+    await _advance(tester, const Duration(seconds: 2));
+    expect(find.text('online'), findsNothing);
+    expect(find.textContaining('last seen'), findsNothing);
+    await _advance(tester, const Duration(seconds: 2));
+    expect(find.text('online'), findsOneWidget);
+    await rig.finish(tester);
+  });
+
+  testWidgets('a refused member count leaves what the header knows, and is '
+      'asked for again at the next poll', (tester) async {
+    final rig = await _Rig.create();
+    final requests = rig.server.requests;
+    requests.refusals[ChatServerRequest.chatOnline] = 'not_now';
+
+    await tester.pumpWidget(header(rig, _group));
+    await _advance(tester, const Duration(seconds: 2));
+    expect(find.text('a group'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    requests.refusals.clear();
+    await _advance(tester, PresencePolicy.android.groupOnlinePoll);
+    expect(find.textContaining('45 members'), findsOneWidget);
+
+    // Refused once it was known: the last answer stays.
+    requests.refusals[ChatServerRequest.chatOnline] = 'not_now';
+    await _advance(tester, PresencePolicy.android.groupOnlinePoll);
+    expect(find.textContaining('45 members'), findsOneWidget);
+    await rig.finish(tester);
+  });
+
+  testWidgets('a refused status shows none, and is asked for again when the '
+      'chat is next shown', (tester) async {
+    final rig = await _Rig.create();
+    final requests = rig.server.requests;
+    requests.refusals[ChatServerRequest.statuses] = 'not_now';
+
+    await tester.pumpWidget(header(rig, _direct));
+    await _advance(tester, const Duration(seconds: 2));
+    expect(find.text('online'), findsNothing);
+    expect(find.textContaining('last seen'), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    requests.refusals.clear();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(header(rig, _direct));
+    await _advance(tester, const Duration(seconds: 1));
+    expect(find.text('online'), findsOneWidget);
     await rig.finish(tester);
   });
 

@@ -17,6 +17,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart'
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
+import 'package:chat_scroll_view_example/src/backend/notify_settings_server.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/last_seen_privacy.dart';
@@ -203,6 +204,8 @@ Future<bool> _reached(
       } on MentionsUnreachable {
         return false;
       } on ChatsUnreachable {
+        return false;
+      } on NotifySettingsUnreachable {
         return false;
       } on ChatServerUnreachable {
         return false;

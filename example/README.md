@@ -33,10 +33,18 @@ Three kinds of code, with imports going one way:
 | The lab: debug tools, traces, tuning | `lib/src/feature/lab/` | all of the app, and the in-process server |
 
 `lib/src/feature/initialization/` builds one server and the lab, so it imports
-both. No other feature may import a server:
-`test/backend/backend_imports_test.dart` reads the import lines and has no
-exceptions left. It also holds that a server imports no feature, and that
-`lib/src/common/` imports neither.
+both. `test/backend/backend_imports_test.dart` reads the import lines and holds
+these rules:
+
+- no other feature imports a server, and the initialization imports only the
+  files its test lists;
+- a server imports no feature and not the other server, the interfaces import
+  neither, and `lib/src/common/` imports none of them;
+- what the in-process server starts with (`lib/src/backend/fake/fixtures/`,
+  `chat_server_seed.dart` and the chats' starting histories) is imported and
+  named by that server alone, the lab included: the rest of the app asks for
+  it. The one exception is the name of the default server's start,
+  `BundledAccount`, in `InitializationEnvironment`.
 
 A feature has up to four layers, `controller`, `data`, `model` and `widget`,
 and `platform` where a conditional import picks a file. A feature that has
@@ -68,8 +76,8 @@ start-up work composes itself in `data/<feature>_composition.dart`.
 `lib/src/common/` holds what several features share: `config/` (the launch
 flags), `router/` (`AppNavigator`, which opens one page or sheet per tap),
 `storage/` (the database, `StoredSetting`), `theme/`, `l10n/` (the ARB files),
-`model/` (`ChatId`, the message types, what is sent), `content/` (the bundled
-packs), `platform/`, `util/` and `widget/`.
+`model/` (`ChatId`, the message types, what is sent), `content/` (the
+reactions the chats draw, and the seam a bundled pack is read through), `platform/`, `util/` and `widget/`.
 
 ## Launch flags
 
@@ -103,6 +111,66 @@ against the comments there.
 | `PANEL_TRACE` | `true` logs the panel's signals, frame by frame. |
 | `FRAME_COUNTER_GIFS` | `true` lists the frame counter clips first on the GIF page. |
 
+## Where data comes from, and how it is read
+
+People, chats, messages, rights, packs, reactions and files come through the
+backend, account sync or the device's copy of them; no feature reads a list
+that ships with the app. A member of a backend interface is one of three
+things:
+
+| It is | Its form | Who owns waiting and failing |
+| --- | --- | --- |
+| a request | asynchronous, with what a real API takes: the chat, a query, a page | the feature that asks: it has a state for loading, loaded and failed |
+| a subscription | a stream or a listenable that moves as the server pushes | the last value stands until the next |
+| the client's own state | synchronous | nobody: it is on the device, such as who is signed in |
+
+What becomes a request shows the device's copy first, and nothing before the
+first frame waits for a server. A person is known by id, never found by name.
+A failure has two forms: a server that was not reached, which each interface
+names with its own exception and which is worth asking again, and anything
+else, which is a refusal. What the user sees of both:
+
+| Asked for | The server is slow | Not reached | Refuses |
+| --- | --- | --- | --- |
+| a chat, as it opens | the device's copy after 250 ms, brought up to date when the answer comes; a progress ring without one | the device's copy; without one a page says the server is not available, with a retry | a page says the chat did not open, with a retry; a copy already shown stays |
+| messages further on | placeholders | a tile in their place with a retry; asked again by itself, less and less often | the same |
+| who is online, how many members are | the member line known without it, or none | the last answer stays; asked again when the chat is shown and at the next poll | the same |
+| who reacted | placeholder rows | a line that says so; a tap asks again | the same |
+| a notification setting | the change shows at once | the change stays and is sent when the server is reached or at the next launch | the server's setting comes back |
+
+Packs and files have [their own table](#stickers-and-gifs-in-the-panel).
+
+There is no required form for decoding. Each place that reads or writes data
+is judged by four questions:
+
+1. What is it, and how does it arrive: an object, text, bytes, chunks?
+2. Whose is it: the app's own storage, its server, another service, a bundled
+   file? That decides how much is checked and what a bad value means.
+3. How large is it, and how often does it come?
+4. Who else reads or writes this form, and is it on devices already?
+
+`dart:convert` is looked at before anything is written by hand. What usually
+follows:
+
+| The data | Usually fits |
+| --- | --- |
+| kept or sent, read and written, with versions or several users | a value type and its own `Codec`, with the keys and defaults in one file |
+| JSON as bytes | `json.fuse(utf8)`, with no text in between |
+| the same mapping needed as an object and as text | the codec over the object, fused with `json` |
+| chunks or lines | `stream.transform` with the decoders |
+| one small read in one place | a pattern match on the spot |
+| a server's answers | the generated DTOs, then an adapter to the app's types |
+
+A bad value has a decided outcome (a default, the entry left out, a failure),
+and what is on devices still decodes: a stored version changes only when its
+form does.
+
+Where the work runs is decided by its cost: small and rare work stays where it
+is; large and rare work goes to a short isolate, decoding and mapping
+together; work that keeps coming and shows in a frame gets one long-lived
+isolate that keeps its converters. Measure before adding one, and note that on
+the web `compute` runs on the same thread.
+
 ## Use your own server
 
 `AccountBackend` (`lib/src/backend/backend.dart`) is everything the app asks
@@ -119,7 +187,7 @@ of a server. The start-up step "Connect the backend" builds one from
 | `messages` | `AccountMessages` | `chat_outbox`'s message, action and edit senders, and who numbers the rows (`OutboxNumbering`) |
 | `commands` | `AccountCommands` | mute, pin, archive, delete, folders, contacts, drafts |
 | `reactions` | `AccountReactions` | which reactions there are, who reacted to a message, the oldest reaction not seen, what the user may react with |
-| `notifySettings` | `NotifySettingsServer` | notification settings per kind of chat |
+| `notifySettings` | `NotifySettingsServer` | notification settings per kind of chat; a change that did not reach it is sent again, a refused one is taken back |
 | `push` | `AccountPush`: a `PushRegistry` (`content_model`) and a `PushTokenSource` | the device's push registration; nothing calls it yet |
 | `uploads` | `UploadTransport` (`mpx_transfer`) | where media uploads go, unless `CHAT_UPLOAD_SERVER` names a server |
 | `link` | `TransportLink` (`content_model`) | whether the server can be reached |
@@ -138,12 +206,13 @@ the server's API (`takesMedia`, `keepsReadMarks`, `numbering`, `queryKinds`).
 
 To add one, write the class, give `AppBackend` a value for it and add its case
 to "Connect the backend" in
-`lib/src/feature/initialization/data/initialize_dependencies.dart`. Six
-members have a contract test that both servers here run; add your class to it: `test/backend/account_messages_test.dart`,
-`account_commands_test.dart`, `account_chats_test.dart`,
-`chat_history_remote_test.dart`, `account_reactions_test.dart` (which
-reactions there are) and `mention_directory_test.dart`. For `sync`, `presence`, `reactions` and `library`
-(`test/backend/account_library_test.dart` runs them over both servers), `content_model/testing.dart` has
+`lib/src/feature/initialization/data/initialize_dependencies.dart`. The tests
+in `test/backend/` run over both servers here; add your class to them:
+`account_messages_test.dart`, `account_commands_test.dart`,
+`account_chats_test.dart`, `chat_history_remote_test.dart`,
+`account_reactions_test.dart` (which reactions there are),
+`mention_directory_test.dart` and `account_library_test.dart`. For `sync`,
+`presence`, `reactions` and `library`, `content_model/testing.dart` has
 `SyncSourceContract`, `PresenceSourceContract`, `ReactorsSourceContract`,
 `UnreadReactionsSourceContract`, `PackSourceContract`,
 `CollectionSourceContract`, `SearchSourceContract` and

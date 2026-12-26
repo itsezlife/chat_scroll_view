@@ -1,5 +1,9 @@
 ## Unreleased
 
+### Chunk loading: a failed first load
+- **FIXED**: a chunk whose first load failed is asked for again when its
+  backoff ends and not before: the fetch poll ran without a pause until then.
+
 ### Chat list: files dragged over the rows
 - **ADDED**: `ChatListController.dropTarget` (`lightDropTarget`, its
   listeners), the one row lit for a drag, and `chatAt`, the chat whose row is
