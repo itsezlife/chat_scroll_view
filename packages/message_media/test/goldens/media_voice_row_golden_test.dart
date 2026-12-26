@@ -44,7 +44,7 @@ void main() {
       items: [MediaItemFixtures.voice(lifetime: lifetime)],
       policy: policy,
       contentOpened: contentOpened,
-      transcriptButtons: {if (button) _id},
+      transcripts: {if (button) _id: const MediaTranscript()},
     );
     await expectLater(
       find.byType(MessageMediaView),

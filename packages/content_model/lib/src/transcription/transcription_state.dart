@@ -26,6 +26,56 @@ enum TranscriptionFailure {
   other,
 }
 
+/// A word of a transcript and when it is said.
+@immutable
+final class TranscribedWord {
+  /// The characters [start] to [end] of the text, said from [from] on.
+  const TranscribedWord({
+    required this.start,
+    required this.end,
+    required this.from,
+  });
+
+  /// The word's first character in the transcript.
+  final int start;
+
+  /// The character after its last.
+  final int end;
+
+  /// Where in the recording it begins.
+  final Duration from;
+
+  /// The index of the word being said at [position]: the last one begun, so
+  /// a word stays the current one through the pause after it; null before
+  /// the first. [words] are in the order they are said.
+  static int? indexAt(List<TranscribedWord> words, Duration position) {
+    var low = 0;
+    var high = words.length;
+    while (low < high) {
+      final middle = (low + high) >> 1;
+      if (words[middle].from <= position) {
+        low = middle + 1;
+      } else {
+        high = middle;
+      }
+    }
+    return low == 0 ? null : low - 1;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is TranscribedWord &&
+      other.start == start &&
+      other.end == end &&
+      other.from == from;
+
+  @override
+  int get hashCode => Object.hash(start, end, from);
+
+  @override
+  String toString() => 'TranscribedWord($start-$end from $from)';
+}
+
 /// Where one item's transcript stands: not asked, asked, heard in part, done,
 /// or failed for a typed reason.
 ///
@@ -42,7 +92,11 @@ sealed class TranscriptionState {
       TranscriptionState$Partial;
 
   /// The whole transcript. An empty [text] means nothing was recognised.
-  const factory TranscriptionState.done(String text) = TranscriptionState$Done;
+  /// [words] are for a recogniser that knows when each word is said.
+  const factory TranscriptionState.done(
+    String text, {
+    List<TranscribedWord> words,
+  }) = TranscriptionState$Done;
 
   /// No transcript, because of [reason]. It can be asked for again.
   const factory TranscriptionState.failed(TranscriptionFailure reason) =
@@ -122,20 +176,36 @@ final class TranscriptionState$Partial extends TranscriptionState {
 /// [TranscriptionState.done].
 final class TranscriptionState$Done extends TranscriptionState {
   /// See [TranscriptionState.done].
-  const TranscriptionState$Done(this.text) : super._();
+  const TranscriptionState$Done(this.text, {this.words = const []}) : super._();
 
   /// The transcript; empty when nothing was recognised.
   final String text;
+
+  /// When its words are said, in that order; empty when the recogniser does
+  /// not tell.
+  final List<TranscribedWord> words;
 
   @override
   bool get isRunning => false;
 
   @override
   bool operator ==(Object other) =>
-      other is TranscriptionState$Done && other.text == text;
+      other is TranscriptionState$Done &&
+      other.text == text &&
+      _sameWords(other.words, words);
 
   @override
-  int get hashCode => Object.hash(TranscriptionState$Done, text);
+  int get hashCode =>
+      Object.hash(TranscriptionState$Done, text, Object.hashAll(words));
+
+  static bool _sameWords(List<TranscribedWord> a, List<TranscribedWord> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var index = 0; index < a.length; index++) {
+      if (a[index] != b[index]) return false;
+    }
+    return true;
+  }
 
   // The words are user content: they stay out of logs.
   @override

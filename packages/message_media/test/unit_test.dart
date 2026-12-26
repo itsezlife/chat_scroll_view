@@ -22,6 +22,7 @@ import 'gesture/media_audio_row_gestures_test.dart'
 import 'gesture/media_gesture_rules_test.dart'
     as gesture_media_gesture_rules_test;
 import 'gesture/media_gestures_test.dart' as gesture_media_gestures_test;
+import 'gesture/media_transcript_test.dart' as gesture_media_transcript_test;
 import 'gesture/media_voice_row_gestures_test.dart'
     as gesture_media_voice_row_gestures_test;
 import 'goldens/media_audio_row_golden_test.dart'
@@ -39,6 +40,7 @@ import 'message_media_hit_part_test.dart' as message_media_hit_part_test;
 import 'message_media_state_test.dart' as message_media_state_test;
 import 'mosaic_layout_test.dart' as mosaic_layout_test;
 import 'motion/media_level_blobs_test.dart' as motion_media_level_blobs_test;
+import 'motion/media_outline_run_test.dart' as motion_media_outline_run_test;
 import 'motion/media_play_morph_test.dart' as motion_media_play_morph_test;
 import 'motion/media_waveform_frame_test.dart'
     as motion_media_waveform_frame_test;
@@ -103,6 +105,7 @@ void main() {
     gesture_media_gesture_rules_test.main,
   );
   group('gesture/media_gestures_test', gesture_media_gestures_test.main);
+  group('gesture/media_transcript_test', gesture_media_transcript_test.main);
   group(
     'gesture/media_voice_row_gestures_test',
     gesture_media_voice_row_gestures_test.main,
@@ -132,6 +135,7 @@ void main() {
   group('message_media_state_test', message_media_state_test.main);
   group('mosaic_layout_test', mosaic_layout_test.main);
   group('motion/media_level_blobs_test', motion_media_level_blobs_test.main);
+  group('motion/media_outline_run_test', motion_media_outline_run_test.main);
   group('motion/media_play_morph_test', motion_media_play_morph_test.main);
   group(
     'motion/media_waveform_frame_test',

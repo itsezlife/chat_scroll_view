@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:content_model/content_model.dart';
+import 'package:message_media/src/layout/media_transcript.dart';
 import 'package:message_media/src/layout/media_voice_parts.dart';
 import 'package:meta/meta.dart';
 
@@ -8,7 +9,7 @@ import 'package:meta/meta.dart';
 /// thumbnail, its name, its info line and its link line sit, and where its
 /// caption goes.
 ///
-/// Every rect but [captionSlot] is in the row's own coordinates (origin at
+/// Every rect but [captionSlot] and [transcriptBox] is in the row's own coordinates (origin at
 /// its cell's top left) and physical (left to right); a row that
 /// [mirrorsInRtl] is flipped by the paint step in a right-to-left list.
 @immutable
@@ -29,6 +30,8 @@ final class MediaFileRow {
     this.seek,
     this.voice,
     this.captionSlot,
+    this.transcript,
+    this.transcriptBox,
     this.carriesTime = false,
     this.mirrorsInRtl = false,
   }) : assert(nameLines >= 1, 'A name takes at least one line.');
@@ -86,6 +89,14 @@ final class MediaFileRow {
   /// the item has no caption of its own.
   final Rect? captionSlot;
 
+  /// The item's transcribe button and what it opened; null for an item
+  /// without the button.
+  final MediaTranscript? transcript;
+
+  /// Where the item's open transcript goes, in layout coordinates: under the
+  /// row; null while it has none or it is closed.
+  final MediaTranscriptBox? transcriptBox;
+
   /// Whether the message's time sits on this row (the last file).
   final bool carriesTime;
 
@@ -117,6 +128,8 @@ final class MediaFileRow {
       other.seek == seek &&
       other.voice == voice &&
       other.captionSlot == captionSlot &&
+      other.transcript == transcript &&
+      other.transcriptBox == transcriptBox &&
       other.carriesTime == carriesTime &&
       other.mirrorsInRtl == mirrorsInRtl;
 
@@ -136,6 +149,8 @@ final class MediaFileRow {
     seek,
     voice,
     captionSlot,
+    transcript,
+    transcriptBox,
     carriesTime,
     mirrorsInRtl,
   );

@@ -1,5 +1,19 @@
 ## Unreleased
 
+### Text selection: a second text body
+- **ADDED**: `ChatTextBody`. A message may register a transcript beside its
+  own text (`ChatSelectionController.putBody(body:)`, and the same argument on
+  the other body members). The subject is still the message; a range never
+  crosses from one body to the other. `textSelectionBody` and
+  `ChatTextCopy.body` say which one it is in.
+- **ADDED**: `ChatPlainTextBody`, plain text laid out by the text engine that
+  registers itself; `ChatTextUnderlay`, a tint drawn under the text of a body
+  (`ChatMarkdownBody.underlay`).
+- **ADDED**: `ChatBodyPartRole.text`, for a part that is text of the message.
+  **Breaking** for an exhaustive switch over the role.
+- **FIXED**: a text drag that passed back over its start lost its range and
+  could begin another in the next text it reached.
+
 ### Haptics: one hook
 - **ADDED**: `ChatViewportCues.play`, what plays a held message and the
   message menu's reaction strip (`ChatViewportCue`). The default is the

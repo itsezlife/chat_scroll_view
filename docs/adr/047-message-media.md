@@ -301,9 +301,24 @@ V-43, V-51 to V-53).
   with its own parts in `MediaFileRow.voice`; hits, semantics and paint read
   the same rects. Its look (`MediaVoiceRowLook`), its bars and each part's
   builder (`MediaVoiceRowSlots`) are the policy's.
-- Which rows have a transcribe button is the layout's input
-  (`MediaLayoutInput.transcriptButtons`): it takes room, and who may
-  transcribe is the host's answer.
+- A row's transcribe button and its open transcript are the layout's input
+  (`MediaLayoutInput.transcripts`): both take room, and who may transcribe is
+  the host's answer.
+- The transcript is laid out and drawn by the media view, under the row
+  (`MediaFileRow.transcriptBox`), in the text engine (`ChatPlainTextBody`):
+  it is text of the item, not of the message, and the row's width, the place
+  of the message's time and the row's top depend on it. The caption stays the
+  host's.
+- `MediaTranscripts` stands between the transcription seam and the rows of one
+  chat, without a widget: button states, what a tap does, the shortest time at
+  work, what is dropped with the chat. `MediaItemPlayback.openTranscript` is
+  the tap of a host that does without it.
+- "Keeps the row's top" is the viewport's tail fold at the transcript's top
+  (`ChatTailFold`): only the newest row ever moves as it grows, so only there
+  is there something to keep.
+- The word tint needs the times of words. The transcription seam had none:
+  `TranscriptionState.done` takes them as an option (`TranscribedWord`), and
+  without them there is no tint.
 - `MediaItemPlayback.levelOf` gives the level behind the control. The row
   reads it on its own frame clock at the policy's interval and delay, so a
   player tells it as often as it likes.

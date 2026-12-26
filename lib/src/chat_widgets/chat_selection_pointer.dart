@@ -328,6 +328,7 @@ class ChatSelectionPointer {
               switch (_pointerDownInlineHit) {
                 null => false,
                 // A part whose tap is the message's own.
+                ChatInlineHit$BodyPart(isText: true) => false,
                 ChatInlineHit$BodyPart(:final role) =>
                   !policy.delaysSinglePress || role != ChatBodyPartRole.menu,
                 _ => true,
@@ -806,7 +807,10 @@ class ChatSelectionPointer {
     final selection = this.selection;
     final id = _pointerDownId;
     final hit = _pointerDownInlineHit;
-    if (hit is ChatInlineHit$BodyPart && selection != null && id != null) {
+    if (hit is ChatInlineHit$BodyPart &&
+        !hit.isText &&
+        selection != null &&
+        id != null) {
       final inSelection = selection.isSelectionMode;
       final outcome = _arbitrateBodyPartTap(selection, id, hit);
       _reportBodyPartHit(hit, outcome, inSelection: inSelection);

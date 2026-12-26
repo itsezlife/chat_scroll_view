@@ -4,9 +4,10 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatInlineHit,
         ChatNonTextBody,
         ChatSelectionController,
-        ChatSelectionInteraction;
+        ChatSelectionInteraction,
+        ChatTailFold;
 import 'package:chrome_foundation/chrome_foundation.dart'
-    show ChromeInputClass, ChromeStringsScope;
+    show ChromeInputClass, ChromeStringsScope, ChromeThemeScope, MediaStrings;
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -24,6 +25,8 @@ import 'package:message_media/src/layout/link_preview_card.dart';
 import 'package:message_media/src/layout/media_corner_radii.dart';
 import 'package:message_media/src/layout/media_file_row.dart';
 import 'package:message_media/src/layout/media_layout.dart';
+import 'package:message_media/src/layout/media_layout_text.dart';
+import 'package:message_media/src/layout/media_transcript.dart';
 import 'package:message_media/src/message_media_hit_part.dart';
 import 'package:message_media/src/outgoing/media_send_state.dart';
 import 'package:message_media/src/outgoing/media_sent_check.dart';
@@ -32,11 +35,14 @@ import 'package:message_media/src/paint/media_box_cell.dart';
 import 'package:message_media/src/paint/media_cell_builders.dart';
 import 'package:message_media/src/paint/media_playback_select.dart';
 import 'package:message_media/src/paint/media_row_cell.dart';
+import 'package:message_media/src/paint/media_transcript_view.dart';
 import 'package:message_media/src/playback/media_item_playback.dart';
 import 'package:message_media/src/playback/media_playback_state.dart';
 import 'package:message_media/src/policy/message_media_policy.dart';
 import 'package:message_media/src/policy/row/media_row_clock.dart';
 import 'package:message_media/src/policy/row/media_row_seek.dart';
+import 'package:message_media/src/policy/row/media_transcript_look.dart';
+import 'package:message_media/src/state/media_transcripts.dart';
 import 'package:message_media/src/state/message_media_state.dart';
 import 'package:meta/meta.dart';
 import 'package:mpx_core/mpx_core.dart';
@@ -135,6 +141,7 @@ class MessageMediaBody extends StatefulWidget {
     this.onItemMenu,
     this.onLinkPreview,
     this.linkPreviewColors,
+    this.fileRowColors,
     this.cardOpacity = 1,
     this.leavingCard,
     this.leavingCardOpacity = 0,
@@ -191,6 +198,9 @@ class MessageMediaBody extends StatefulWidget {
   /// The link preview card's colours.
   final LinkPreviewCardColors? linkPreviewColors;
 
+  /// The rows' colours, which the tint over a transcript takes.
+  final MediaFileRowColors? fileRowColors;
+
   /// The card's opacity while it fades in.
   final double cardOpacity;
 
@@ -246,6 +256,13 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
   final GlobalKey<LinkPreviewCardViewState> _cardKey = GlobalKey();
 
   MediaItemPlayback? _playback;
+  MediaTranscripts? _transcripts;
+
+  // The transcripts that opened since the last layout, and come in.
+  Set<MediaItemId> _opened = const {};
+
+  // Whether the user holds an item's position.
+  final ValueNotifier<bool> _held = ValueNotifier(false);
 
   // The item asked to play whose answer is not here yet.
   MediaItemId? _asked;
@@ -280,6 +297,7 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
     final playback = MediaItemPlaybackScope.maybeOf(context);
     if (!identical(playback, _playback)) _forgetAsked();
     _playback = playback;
+    _transcripts = MediaTranscriptsScope.maybeOf(context);
     _syncBindings();
   }
 
@@ -288,6 +306,14 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
     super.didUpdateWidget(oldWidget);
     // The row was built again: its chrome may have moved.
     _$chromeAnswer = null;
+    if (!identical(oldWidget.layout, widget.layout)) {
+      final open = _openIn(widget.layout);
+      _opened = open.isEmpty
+          ? const {}
+          : open
+                .difference(_openIn(oldWidget.layout))
+                .union(_opened.intersection(open));
+    }
     if (!identical(oldWidget.state, widget.state)) {
       oldWidget.state.detachOrigins(_placeOf);
       widget.state.attachOrigins(_placeOf);
@@ -315,8 +341,16 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
     widget.state.attachOrigins(_placeOf);
   }
 
+  static Set<MediaItemId> _openIn(MediaLayout layout) => {
+    for (final block in layout.blocks)
+      if (block case MediaBlock$FileStack(:final rows))
+        for (final row in rows)
+          if (row.transcriptBox != null) row.itemId,
+  };
+
   @override
   void dispose() {
+    _held.dispose();
     widget.state.detachOrigins(_placeOf);
     _unregister();
     _forgetAsked();
@@ -485,6 +519,16 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
     for (final block in widget.layout.blocks) {
       for (final cell in block.cells) {
         yield (block, cell);
+      }
+    }
+  }
+
+  Iterable<(MediaFileRow, MediaTranscriptBox)> get _transcriptBoxes sync* {
+    for (final block in widget.layout.blocks) {
+      if (block case MediaBlock$FileStack(:final rows)) {
+        for (final row in rows) {
+          if (row.transcriptBox case final box?) yield (row, box);
+        }
       }
     }
   }
@@ -704,7 +748,8 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
   }
 
   /// The part of the row of [item] in [cell] that has an action of its own
-  /// (the play control, the speed button, the seek line) at [local], in layout coordinates, or null for the rest of it.
+  /// (the play control, the speed button, the transcribe button, the seek
+  /// line) at [local], in layout coordinates, or null for the rest of it.
   (MediaHitPart, Rect)? _rowPartAt(
     MediaBlock block,
     MediaCell cell,
@@ -724,6 +769,14 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
       final rect = placed(speed);
       if (rect.contains(local)) {
         return (MediaHitPart(item.id, part: MediaPart.speed), rect);
+      }
+    }
+    if (row.voice?.transcriptButton case final button?) {
+      final rect = placed(
+        button.inflate(widget.policy.rows.transcript.touchOutset),
+      );
+      if (rect.contains(local)) {
+        return (MediaHitPart(item.id, part: MediaPart.transcriptButton), rect);
       }
     }
     if ((row.seek, _seekOf(item)) case (
@@ -893,6 +946,14 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
       }
       return (MediaHitPart(item.id, part: MediaPart.content), cell.rect);
     }
+    for (final (row, box) in _transcriptBoxes) {
+      if (box.rect.contains(local)) {
+        return (
+          MediaHitPart(row.itemId, part: MediaPart.transcriptText),
+          box.rect,
+        );
+      }
+    }
     if (_cardBlock case MediaBlock$LinkPreview(
       card: final card?,
     ) when card.rect.contains(local)) {
@@ -1059,8 +1120,26 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
       case MediaPartAction.seek:
         _seekTo(id, _seekFractionOf(id));
         _emitOutcome(part, MediaHitOutcome.seek);
+      case MediaPartAction.transcript:
+        _transcribe(id);
+        _emitOutcome(part, MediaHitOutcome.transcript);
       case MediaPartAction.none:
         break;
+    }
+  }
+
+  // The chat's transcripts answer the button; without them the host does.
+  void _transcribe(MediaItemId id) {
+    final item = widget.items[id];
+    final message = widget.messageId;
+    if ((_transcripts, item, message) case (
+      final transcripts?,
+      final item?,
+      final message?,
+    )) {
+      transcripts.tap(item, message: message);
+    } else {
+      _playback?.openTranscript(id);
     }
   }
 
@@ -1399,6 +1478,11 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
             MediaHitPart(item.id, part: MediaPart.speed),
             _speedRectOf(item.id),
           ),
+        if (_transcriptActionOf(block, cell, strings) case final action?)
+          CustomSemanticsAction(label: action): () => _activate(
+            MediaHitPart(item.id, part: MediaPart.transcriptButton),
+            null,
+          ),
         if (affordance != null && onItemMenu != null)
           CustomSemanticsAction(label: strings.optionsAction): () {
             if (_box case final box?) {
@@ -1411,6 +1495,59 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
       },
       child: ExcludeSemantics(child: child),
     );
+  }
+
+  // What a screen reader is offered of the transcribe button of [cell].
+  String? _transcriptActionOf(
+    MediaBlock block,
+    MediaCell cell,
+    MediaStrings strings,
+  ) => switch (_fileRowOf(block, cell)?.transcript) {
+    null => null,
+    MediaTranscript(isOpen: true) => strings.closeTranscriptAction,
+    _ => strings.transcribeAction,
+  };
+
+  // --- Transcripts --------------------------------------------------------
+
+  Iterable<Widget> _transcriptViews(BuildContext context) sync* {
+    final look = widget.policy.rows.transcript;
+    for (final (row, box) in _transcriptBoxes) {
+      final text = row.transcript?.text;
+      final item = widget.items[row.itemId];
+      if (text == null || item == null) continue;
+      if (box.keepsTop) {
+        // What opens under this line does not move the row from it.
+        yield Positioned(
+          left: 0,
+          top: box.rect.top,
+          child: const ChatTailFold(),
+        );
+      }
+      final selects = switch (look.selection) {
+        MediaTranscriptSelection.none => false,
+        MediaTranscriptSelection.menuPreview => widget.chromeContext.preview,
+        MediaTranscriptSelection.inPlace => true,
+      };
+      yield Positioned.fromRect(
+        key: ValueKey(('transcript', row.itemId)),
+        rect: box.rect,
+        child: MediaTranscriptView(
+          text: text,
+          look: look,
+          type: MediaLayoutText.of(context),
+          state: MediaPlaybackSelect.stateOf(context, row.itemId),
+          held: _held,
+          tint:
+              widget.fileRowColors?.seekPlayed ??
+              widget.fileRowColors?.disc ??
+              ChromeThemeScope.paletteOf(context).accent,
+          selection: selects ? widget.selection : null,
+          messageId: widget.messageId,
+          comesIn: _opened.contains(row.itemId),
+        ),
+      );
+    }
   }
 
   // --- Build --------------------------------------------------------------
@@ -1455,6 +1592,7 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
         for (final (block, cell) in _cells)
           if (block case MediaBlock$Mosaic() || MediaBlock$FileStack())
             widget.cellBuilder(context, block, cell, _decorate),
+        ..._transcriptViews(context),
         if (_cardBlock
             case final MediaBlock$LinkPreview block &&
                 MediaBlock$LinkPreview(card: final card?))

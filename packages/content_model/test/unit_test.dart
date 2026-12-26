@@ -106,6 +106,7 @@ import 'testing/fake_sync_source_test.dart' as fake_sync_source_test;
 import 'testing/fake_sync_store_test.dart' as fake_sync_store_test;
 import 'testing/fake_transcription_test.dart' as fake_transcription_test;
 import 'testing/recording_diagnostics_test.dart' as recording_diagnostics_test;
+import 'transcription/transcribed_word_test.dart' as transcribed_word_test;
 import 'transcription/transcription_policy_test.dart'
     as transcription_policy_test;
 
@@ -277,6 +278,7 @@ void main() {
     'testing/recording_diagnostics_test.dart',
     recording_diagnostics_test.main,
   );
+  group('transcription/transcribed_word_test.dart', transcribed_word_test.main);
   group(
     'transcription/transcription_policy_test.dart',
     transcription_policy_test.main,

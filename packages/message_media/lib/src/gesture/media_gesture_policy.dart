@@ -53,12 +53,16 @@ enum MediaPartAction {
   /// (`MediaRowSpeed.next`, `MediaItemPlayback.setSpeed`).
   speed,
 
+  /// The item's transcript is asked for, opened or closed
+  /// (`MediaTranscripts.tap`).
+  transcript,
+
   /// The item is not played here: the host tells why
   /// (`MessageMediaView.onPlaybackRefused`).
   refuse,
 
   /// Nothing: the part is the viewport's (the options affordance opens the
-  /// message menu).
+  /// message menu, the transcript is text of the message).
   none,
 }
 
@@ -239,9 +243,8 @@ final class MediaGesturePolicy {
     MediaPart.spoiler => MediaPartAction.reveal,
     MediaPart.seek => MediaPartAction.seek,
     MediaPart.speed => MediaPartAction.speed,
-    MediaPart.options ||
-    MediaPart.transcriptButton ||
-    MediaPart.transcriptText => MediaPartAction.none,
+    MediaPart.transcriptButton => MediaPartAction.transcript,
+    MediaPart.options || MediaPart.transcriptText => MediaPartAction.none,
     MediaPart.status || MediaPart.content || MediaPart.control
         when sentCheck && state.transfer is AssetTransfer$Sent =>
       MediaPartAction.none,

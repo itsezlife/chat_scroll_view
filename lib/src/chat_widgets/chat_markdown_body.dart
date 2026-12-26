@@ -1,8 +1,10 @@
 import 'package:chat_scroll_view/src/chat_scroll/chat_selection_controller.dart';
+import 'package:chat_scroll_view/src/chat_scroll/chat_text_body.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_body_selection_scope.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_code_block_painter.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_inline_embed_adapter.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_markdown_autoscroll.dart';
+import 'package:chat_scroll_view/src/chat_widgets/chat_text_underlay.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart' show EmojiRuns;
 import 'package:flutter/gestures.dart';
@@ -118,6 +120,8 @@ class ChatMarkdownBody extends StatefulWidget {
   const ChatMarkdownBody({
     required this.controller,
     required this.messageId,
+    this.body = ChatTextBody.message,
+    this.underlay,
     this.markdown,
     this.theme,
     this.autoscroll,
@@ -130,6 +134,14 @@ class ChatMarkdownBody extends StatefulWidget {
 
   /// Message ID whose registered markdown model to paint.
   final int messageId;
+
+  /// Which text of the message this is. Each is registered for itself
+  /// ([ChatSelectionController.putBody]), and a character range stays in the
+  /// one it started in.
+  final ChatTextBody body;
+
+  /// What is drawn under the text: a tint over a range of it.
+  final ChatTextUnderlay? underlay;
 
   /// Optional paint model for this mount. When null, uses [controller.bodyOf].
   final Markdown? markdown;
@@ -291,7 +303,11 @@ class _ChatMarkdownBodyState extends State<ChatMarkdownBody>
   @override
   void dispose() {
     _unbindFeedbackListeners(widget.controller);
-    widget.controller.reportBodyPaintBounds(widget.messageId, null);
+    widget.controller.reportBodyPaintBounds(
+      widget.messageId,
+      null,
+      body: widget.body,
+    );
     _clearFeedback();
     _feedbackNotifier.dispose();
     _inertSelection?.dispose();
@@ -303,9 +319,17 @@ class _ChatMarkdownBodyState extends State<ChatMarkdownBody>
       if (!mounted) return;
       switch (context.findRenderObject()) {
         case final RenderBox box when box.hasSize:
-          widget.controller.reportBodyPaintBounds(widget.messageId, box);
+          widget.controller.reportBodyPaintBounds(
+            widget.messageId,
+            box,
+            body: widget.body,
+          );
         case _:
-          widget.controller.reportBodyPaintBounds(widget.messageId, null);
+          widget.controller.reportBodyPaintBounds(
+            widget.messageId,
+            null,
+            body: widget.body,
+          );
       }
     });
   }
@@ -328,6 +352,9 @@ class _ChatMarkdownBodyState extends State<ChatMarkdownBody>
     Offset touchOrigin,
   ) {
     if (messageId != widget.messageId || !mounted) return;
+    // A contour is in the coordinates of the message's own text, the one that
+    // has links and code.
+    if (widget.body != ChatTextBody.message) return;
     _clearFeedback();
 
     final press = AnimationController(
@@ -402,13 +429,6 @@ class _ChatMarkdownBodyState extends State<ChatMarkdownBody>
     }
   }
 
-  /// Whether a hit is something a tap does here: every kind, except an embed
-  /// the host does not act on (it is part of the text, with no highlight and
-  /// no click cursor).
-  bool _isActionable(ChatInlineHit? hit) =>
-      hit != null &&
-      (hit is! ChatInlineHit$Embed || widget.controller.handlesEmbedHits);
-
   void _tryBeginInlinePress(PointerDownEvent event) {
     if (!widget.controller.allowsInlineTapHighlight) {
       _disarmInlinePress();
@@ -418,7 +438,7 @@ class _ChatMarkdownBodyState extends State<ChatMarkdownBody>
       widget.messageId,
       event.position,
     );
-    final contour = _isActionable(hit) ? hit?.contourPath : null;
+    final contour = widget.controller.actsOnTap(hit) ? hit?.contourPath : null;
     if (contour != null && hit!.touchOrigin != null) {
       widget.controller.beginSpanFeedback(
         messageId: widget.messageId,
@@ -552,7 +572,10 @@ class _ChatMarkdownBodyState extends State<ChatMarkdownBody>
     if (block case MD$Code(:final text)) {
       // A message that may not be copied has no copy chrome to click.
       final copyable = widget.controller.isCopyAllowed(widget.messageId);
-      final surface = widget.controller.surfaceFor(widget.messageId);
+      final surface = widget.controller.surfaceFor(
+        widget.messageId,
+        body: widget.body,
+      );
       if (surface != null && blockIndex != null) {
         final boxes = surface.localBoxesForRange(blockIndex, 0, text.length);
         if (boxes.isNotEmpty) {
@@ -583,14 +606,17 @@ class _ChatMarkdownBodyState extends State<ChatMarkdownBody>
     // Interactive spans (links / inline code) → click. Otherwise defer so the
     // library's glyph-tight [isSelectableAtLocal] owns the I-beam — empty
     // max-width gutter must not look or act like text.
-    final surface = widget.controller.surfaceFor(widget.messageId);
+    final surface = widget.controller.surfaceFor(
+      widget.messageId,
+      body: widget.body,
+    );
     if (surface case final RenderBox box) {
       final globalPoint = box.localToGlobal(localOffset);
       final inlineHit = widget.controller.resolveInlineHit(
         widget.messageId,
         globalPoint,
       );
-      if (_isActionable(inlineHit)) {
+      if (widget.controller.actsOnTap(inlineHit)) {
         return SystemMouseCursors.click;
       }
     }
@@ -606,11 +632,15 @@ class _ChatMarkdownBodyState extends State<ChatMarkdownBody>
     listenable: widget.controller,
     builder: (context, _) {
       final model =
-          widget.markdown ?? widget.controller.bodyOf(widget.messageId);
+          widget.markdown ??
+          widget.controller.bodyOf(widget.messageId, body: widget.body);
       final register = ChatMarkdownBodyRegistration.allows(context);
       final mountSurface =
           register &&
-          widget.controller.exposesSelectionSurface(widget.messageId);
+          widget.controller.exposesSelectionSurface(
+            widget.messageId,
+            body: widget.body,
+          );
       _mountsSurface = mountSurface;
       _reportPaintBounds();
       return switch (model) {
@@ -651,21 +681,29 @@ class _ChatMarkdownBodyState extends State<ChatMarkdownBody>
             child: ChatBodySelectionScope(
               controller: widget.controller,
               messageId: widget.messageId,
+              body: widget.body,
               mountSurface: mountSurface,
               autoscroll: widget.autoscroll,
-              child: MarkdownWidget(
-                markdown: md,
-                theme: _resolveTheme(context),
-                cursorResolver: _cursorFor,
-                // The message id keys the spoiler state whether or not the
-                // selection surface is mounted (a spoiler must not show its
-                // text because another message is selected).
-                documentId: widget.messageId,
-                controller: mountSurface
-                    ? widget.controller.markdownSelection
-                    : _inertSelection ??= MarkdownSelectionController(),
-                spoilerController: widget.controller.spoilers,
-                embedResolver: _adaptedEmbedResolver(),
+              child: ChatUnderlaidMarkdown(
+                underlay: widget.underlay,
+                builder: (key) => MarkdownWidget(
+                  key: key,
+                  markdown: md,
+                  theme: _resolveTheme(context),
+                  cursorResolver: _cursorFor,
+                  // The message id keys the spoiler state whether or not the
+                  // selection surface is mounted (a spoiler must not show its
+                  // text because another message is selected).
+                  documentId: ChatTextBodyDocument.of(
+                    widget.messageId,
+                    widget.body,
+                  ),
+                  controller: mountSurface
+                      ? widget.controller.markdownSelection
+                      : _inertSelection ??= MarkdownSelectionController(),
+                  spoilerController: widget.controller.spoilers,
+                  embedResolver: _adaptedEmbedResolver(),
+                ),
               ),
             ),
           ),

@@ -48,7 +48,7 @@ void main() {
           MediaPart.seek: ChatBodyPartRole.activate,
           MediaPart.speed: ChatBodyPartRole.activate,
           MediaPart.transcriptButton: ChatBodyPartRole.activate,
-          MediaPart.transcriptText: ChatBodyPartRole.activate,
+          MediaPart.transcriptText: ChatBodyPartRole.text,
         },
       );
     });

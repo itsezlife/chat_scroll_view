@@ -281,8 +281,7 @@ MessageMediaView(
 ```
 
 An item heard once (`MediaItem.lifetime`) never plays in the row: a tap opens
-your viewer, or is refused where the policy plays it elsewhere. The items in
-`MediaLayoutInput.transcriptButtons` have a transcribe button. Call
+your viewer, or is refused where the policy plays it elsewhere. Call
 `MessageMediaState.noteSent` when a recording is sent, and its bars come in
 from the start.
 
@@ -296,6 +295,34 @@ voice: policy.rows.voice.copyWith(
   slots: MediaVoiceRowSlots(dot: (context, data, stock) => const NewBadge()),
 );
 ```
+
+#### Transcripts
+
+Back `Transcription` (`content_model`) with your recogniser, make one
+`MediaTranscripts` per chat and put it over the list. Each message then builds
+with its transcripts, which its layout needs:
+
+```dart
+MediaTranscriptsScope(transcripts: transcripts, child: chatList);
+
+MediaTranscriptsBuilder(
+  items: items,
+  message: messageId,
+  traits: {if (isSecret) TranscriptionBar.secret},
+  builder: (context, transcripts) => MessageMediaView(
+    layout: policy.layout(
+      MediaLayoutInput(transcripts: transcripts, listHeight: listHeight, ...),
+    ),
+    ...
+  ),
+);
+```
+
+`accessTo` decides who sees the button, who sees it locked, and whose tap ends
+in `onRefused`. An open transcript is a text body of the message
+(`ChatTextBody.transcript`); `MediaTranscriptLook` says where it is selected,
+its type and motion, and `copyOf` what the message's Copy takes. Dispose
+`MediaTranscripts` with the chat.
 
 Tests use `FakeMediaItemPlayback` from `testing.dart`, and an implementation
 runs the cases of `MediaItemPlaybackContract`.

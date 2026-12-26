@@ -4,6 +4,7 @@ import 'package:chrome_foundation/chrome_foundation.dart' show ChromeWidthClass;
 import 'package:content_model/content_model.dart';
 import 'package:message_media/src/layout/media_corner_radii.dart';
 import 'package:message_media/src/layout/media_layout_text.dart';
+import 'package:message_media/src/layout/media_transcript.dart';
 import 'package:meta/meta.dart';
 
 /// Where a message's text sits against its media blocks.
@@ -193,12 +194,13 @@ final class MediaLayoutInput {
     this.reactionsBelow = false,
     this.chrome = MediaLayoutChrome.none,
     this.correlation = ChatCorrelation.none,
+    this.listHeight,
     Map<MediaItemId, double> fileCaptionHeights = const {},
-    Set<MediaItemId> transcriptButtons = const {},
+    Map<MediaItemId, MediaTranscript> transcripts = const {},
   }) : assert(availableWidth >= 0, 'availableWidth is not negative.'),
        items = List.unmodifiable(items),
        fileCaptionHeights = Map.unmodifiable(fileCaptionHeights),
-       transcriptButtons = Set.unmodifiable(transcriptButtons);
+       transcripts = Map.unmodifiable(transcripts);
 
   /// The media items, in order.
   final List<MediaItem> items;
@@ -282,9 +284,13 @@ final class MediaLayoutInput {
   /// the host's text; the file stack reports where each one goes.
   final Map<MediaItemId, double> fileCaptionHeights;
 
-  /// The items whose row has the transcribe button: those the row policy's
-  /// `TranscriptionPolicy.buttonOf` does not hide.
-  final Set<MediaItemId> transcriptButtons;
+  /// The transcribe button and the open transcript of each item that has
+  /// the button (`MediaTranscripts`, or the host's own).
+  final Map<MediaItemId, MediaTranscript> transcripts;
+
+  /// The height of the list the message is in, which an opening transcript
+  /// is weighed against; null is [displayHeight].
+  final double? listHeight;
 
   /// Whether the message has text next to its media.
   bool get hasText => captionPosition != MediaCaptionPosition.none;
@@ -320,7 +326,8 @@ final class MediaLayoutInput {
     bool? reactionsBelow,
     MediaLayoutChrome? chrome,
     Map<MediaItemId, double>? fileCaptionHeights,
-    Set<MediaItemId>? transcriptButtons,
+    Map<MediaItemId, MediaTranscript>? transcripts,
+    double? listHeight,
   }) => MediaLayoutInput(
     items: items ?? this.items,
     availableWidth: availableWidth ?? this.availableWidth,
@@ -343,7 +350,8 @@ final class MediaLayoutInput {
     chrome: chrome ?? this.chrome,
     correlation: correlation,
     fileCaptionHeights: fileCaptionHeights ?? this.fileCaptionHeights,
-    transcriptButtons: transcriptButtons ?? this.transcriptButtons,
+    transcripts: transcripts ?? this.transcripts,
+    listHeight: listHeight ?? this.listHeight,
   );
 
   @override
@@ -370,8 +378,8 @@ final class MediaLayoutInput {
       other.chrome == chrome &&
       other.correlation == correlation &&
       _mapEquals(other.fileCaptionHeights, fileCaptionHeights) &&
-      other.transcriptButtons.length == transcriptButtons.length &&
-      other.transcriptButtons.containsAll(transcriptButtons);
+      _mapEquals(other.transcripts, transcripts) &&
+      other.listHeight == listHeight;
 
   @override
   int get hashCode => Object.hashAll([
@@ -398,13 +406,13 @@ final class MediaLayoutInput {
     Object.hashAllUnordered(
       fileCaptionHeights.entries.map((e) => Object.hash(e.key, e.value)),
     ),
-    Object.hashAllUnordered(transcriptButtons),
+    Object.hashAllUnordered(
+      transcripts.entries.map((e) => Object.hash(e.key, e.value)),
+    ),
+    listHeight,
   ]);
 
-  static bool _mapEquals(
-    Map<MediaItemId, double> a,
-    Map<MediaItemId, double> b,
-  ) {
+  static bool _mapEquals<T>(Map<MediaItemId, T> a, Map<MediaItemId, T> b) {
     if (a.length != b.length) return false;
     for (final MapEntry(:key, :value) in a.entries) {
       if (b[key] != value) return false;

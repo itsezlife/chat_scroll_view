@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:message_media/src/layout/media_file_row.dart';
 import 'package:message_media/src/layout/media_layout_text.dart';
+import 'package:message_media/src/layout/media_transcript.dart';
 import 'package:message_media/src/layout/media_voice_parts.dart';
 import 'package:message_media/src/motion/media_waveform_frame.dart';
 import 'package:message_media/src/outgoing/media_send_state.dart';
@@ -15,6 +16,7 @@ import 'package:message_media/src/paint/media_level_view.dart';
 import 'package:message_media/src/paint/media_play_morph_view.dart';
 import 'package:message_media/src/paint/media_playback_select.dart';
 import 'package:message_media/src/paint/media_row_cell.dart';
+import 'package:message_media/src/paint/media_transcript_button.dart';
 import 'package:message_media/src/paint/media_waveform_view.dart';
 import 'package:message_media/src/playback/media_playback_state.dart';
 import 'package:message_media/src/policy/media_file_stack_policy.dart';
@@ -147,6 +149,7 @@ class MediaVoiceRowCell extends StatelessWidget {
               appears:
                   MessageMediaStateScope.maybeOf(context)?.takeSent(item.id) ??
                   false,
+              working: row.transcript?.isLoading ?? false,
               mirrored: mirrored,
               motion: look.motion,
             ),
@@ -186,7 +189,11 @@ class MediaVoiceRowCell extends StatelessWidget {
                 radius: transcript.radius,
                 tints: look.tints,
                 pressable: data.pressable,
-                child: CustomPaint(painter: _GlyphPainter(_transcribe, played)),
+                child: MediaTranscriptGlyph(
+                  transcript: row.transcript ?? const MediaTranscript(),
+                  look: transcript,
+                  color: played,
+                ),
               ),
               slot: slots.transcriptButton,
             ),
@@ -194,12 +201,6 @@ class MediaVoiceRowCell extends StatelessWidget {
       ),
     );
   }
-
-  // An arrow to a letter: speech to text.
-  static const ChromeStrokeGlyph _transcribe = ChromeStrokeGlyph.pathData(
-    'M 3 12 L 9 12 M 6.5 9 L 9.5 12 L 6.5 15 '
-    'M 12 17 L 16.5 7 L 21 17 M 13.6 13.5 L 19.4 13.5',
-  );
 
   static Color _iconOf(MediaCellData data) =>
       data.fileRowColors?.discIcon ?? const Color(0xFFFFFFFF);
@@ -559,18 +560,4 @@ class _RowButton extends StatelessWidget {
       ),
     );
   }
-}
-
-class _GlyphPainter extends CustomPainter {
-  const _GlyphPainter(this.glyph, this.color);
-
-  final ChromeStrokeGlyph glyph;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) => glyph.paint(canvas, size, color);
-
-  @override
-  bool shouldRepaint(_GlyphPainter oldDelegate) =>
-      oldDelegate.glyph != glyph || oldDelegate.color != color;
 }

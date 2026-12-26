@@ -1,6 +1,7 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart' show FakeTranscription;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
@@ -79,6 +80,44 @@ final class RowChat {
   /// The viewer's requests.
   final List<MediaViewerRequest> opened = [];
 
+  /// The recogniser, which the test is.
+  final FakeTranscription transcription = FakeTranscription();
+
+  /// The transcripts turned down.
+  final List<TranscriptionFailure> transcriptsRefused = [];
+
+  /// The chat's transcripts, over [transcription]; null until [transcribes].
+  MediaTranscripts? transcripts;
+
+  /// Puts the transcripts of [policy] over the rows, for messages of
+  /// [traits].
+  MediaTranscripts transcribes(
+    MessageMediaPolicy policy, {
+    Set<TranscriptionBar> traits = const {},
+  }) {
+    final made = MediaTranscripts(
+      chat: chat,
+      transcription: transcription,
+      state: state,
+      rows: policy.rows,
+      onRefused: (_, reason) => transcriptsRefused.add(reason),
+    );
+    addTearDown(transcription.dispose);
+    addTearDown(made.dispose);
+    this.traits = traits;
+    return transcripts = made;
+  }
+
+  /// The chat [transcripts] are of.
+  static const CachedChatId chat = CachedChatId('7');
+
+  /// What of the messages may keep the button off them.
+  Set<TranscriptionBar> traits = const {};
+
+  /// [id] of message 0, as [transcription] knows it.
+  static TranscribedItem itemOf(MediaItemId id) =>
+      (chat: chat, message: 0, item: id);
+
   /// The refusals the host was told.
   final List<(MediaItemId, MediaPlaybackRefusal)> refused = [];
 
@@ -101,7 +140,8 @@ final class RowChat {
     MediaSendState sendState = MediaSendState.none,
     bool contentOpened = true,
     bool isOutgoing = false,
-    Set<MediaItemId> transcriptButtons = const {},
+    Map<MediaItemId, MediaTranscript> transcripts = const {},
+    MediaLayoutChrome chrome = MediaLayoutChrome.none,
     TextDirection direction = TextDirection.ltr,
     int count = 1,
     ChatSelectionPolicy selectionPolicy = const ChatSelectionPolicy.mobile(),
@@ -115,6 +155,39 @@ final class RowChat {
     addTearDown(selection.dispose);
     addTearDown(controller.dispose);
     addTearDown(source.dispose);
+    MessageMediaView view(
+      int id,
+      Map<MediaItemId, MediaTranscript> transcripts,
+    ) => MessageMediaView(
+      layout: policy.layout(
+        MediaLayoutInput(
+          text: MediaScopes.text,
+          items: items,
+          availableWidth: 300,
+          listHeight: 600,
+          isOutgoing: isOutgoing,
+          transcripts: transcripts,
+          chrome: chrome,
+        ),
+      ),
+      items: items,
+      policy: policy,
+      selection: selection,
+      messageId: id,
+      onOpenViewer: opened.add,
+      sendState: sendState,
+      contentOpened: contentOpened,
+      isOutgoing: isOutgoing,
+      onPlaybackRefused: (id, refusal) => refused.add((id, refusal)),
+      onSpeedMenu: (id, _) => speedMenus.add(id),
+    );
+    Widget list(Widget child) => switch (this.transcripts) {
+      final transcripts? => MediaTranscriptsScope(
+        transcripts: transcripts,
+        child: child,
+      ),
+      null => child,
+    };
     await tester.pumpWidget(
       MediaScopes.wrap(
         MaterialApp(
@@ -130,36 +203,22 @@ final class RowChat {
                     body: SizedBox(
                       width: 400,
                       height: 600,
-                      child: ChatScrollView(
-                        dataSource: source,
-                        controller: controller,
-                        selectionController: selection,
-                        messageBuilder:
-                            (context, id, message, status, layout) => Align(
-                              alignment: Alignment.centerLeft,
-                              child: MessageMediaView(
-                                layout: policy.layout(
-                                  MediaLayoutInput(
-                                    text: MediaScopes.text,
-                                    items: items,
-                                    availableWidth: 300,
-                                    isOutgoing: isOutgoing,
-                                    transcriptButtons: transcriptButtons,
-                                  ),
-                                ),
+                      child: list(
+                        ChatScrollView(
+                          dataSource: source,
+                          controller: controller,
+                          selectionController: selection,
+                          messageBuilder: (context, id, message, status, _) =>
+                              MediaTranscriptsBuilder(
                                 items: items,
-                                policy: policy,
-                                selection: selection,
-                                messageId: id,
-                                onOpenViewer: opened.add,
-                                sendState: sendState,
-                                contentOpened: contentOpened,
-                                isOutgoing: isOutgoing,
-                                onPlaybackRefused: (id, refusal) =>
-                                    refused.add((id, refusal)),
-                                onSpeedMenu: (id, _) => speedMenus.add(id),
+                                message: id,
+                                traits: traits,
+                                builder: (context, watched) => Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: view(id, {...watched, ...transcripts}),
+                                ),
                               ),
-                            ),
+                        ),
                       ),
                     ),
                   ),

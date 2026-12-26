@@ -10,6 +10,10 @@ package is pre-1.0.
 
 - `MediaStrings.voiceKind`, `speedAction` and `unlistened`, each optional:
   what a screen reader hears of a voice message.
+- `MediaStrings.transcribeAction`, `closeTranscriptAction`,
+  `transcriptEmpty`, `transcriptFailed` and `transcriptTooLong`, each
+  optional: the transcribe button for a screen reader, and what stands in
+  place of a transcript.
 
 ### Added (the header panel stack)
 

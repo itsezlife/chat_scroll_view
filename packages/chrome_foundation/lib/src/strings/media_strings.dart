@@ -27,6 +27,11 @@ final class MediaStrings {
     this.voiceKind,
     this.speedAction,
     this.unlistened,
+    this.transcribeAction,
+    this.closeTranscriptAction,
+    this.transcriptEmpty,
+    this.transcriptFailed,
+    this.transcriptTooLong,
   });
 
   /// A photo as a screen reader names it.
@@ -92,4 +97,24 @@ final class MediaStrings {
   /// What a screen reader hears of a voice message nobody heard yet; null
   /// says nothing.
   final String? unlistened;
+
+  /// The spoken action of a transcribe button that makes or opens the
+  /// transcript; null offers none.
+  final String? transcribeAction;
+
+  /// The spoken action of a transcribe button whose transcript is open;
+  /// null offers none.
+  final String? closeTranscriptAction;
+
+  /// What stands in place of a transcript in which nothing was recognised;
+  /// null shows none.
+  final String? transcriptEmpty;
+
+  /// What stands in place of a transcript that could not be made, where the
+  /// platform says so in the row; null shows nothing.
+  final String? transcriptFailed;
+
+  /// As [transcriptFailed], for a recording too long to transcribe; null is
+  /// [transcriptFailed].
+  final String? transcriptTooLong;
 }

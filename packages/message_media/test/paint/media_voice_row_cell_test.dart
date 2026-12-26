@@ -57,7 +57,7 @@ MediaItem _flat() => MediaItem(
       displaySize: const Size(1200, 900),
       chrome: chrome,
       isOutgoing: outgoing,
-      transcriptButtons: {if (button) _id},
+      transcripts: {if (button) _id: const MediaTranscript()},
     ),
   );
   return (layout, (layout.blocks.single as MediaBlock$FileStack).rows.single);
@@ -415,7 +415,7 @@ void main() {
         items: [_voice()],
         policy: policy,
         contentOpened: false,
-        transcriptButtons: {_id},
+        transcripts: {_id: const MediaTranscript()},
       );
       for (final name in names) {
         expect(

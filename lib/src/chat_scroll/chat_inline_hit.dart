@@ -485,7 +485,7 @@ final class ChatInlineHit$Sticker extends ChatInlineHit {
 }
 
 /// What a primary tap on a [ChatInlineHit$BodyPart] does outside message
-/// selection; in message selection both toggle the message.
+/// selection; in message selection each toggles the message.
 enum ChatBodyPartRole {
   /// The body and the host act on it: the viewport reports a
   /// `ChatBodyPartActivated` and does nothing else.
@@ -495,6 +495,12 @@ enum ChatBodyPartRole {
   /// (the idle message tap under a policy that opens the menu on a primary
   /// tap). An options affordance is one.
   menu,
+
+  /// It is text of the message with a body of its own
+  /// (`ChatTextBody.transcript`): a tap, a long press and a character range
+  /// go as on any text of a message, and the part only tells the message
+  /// menu what was pressed.
+  text,
 }
 
 /// A hit on a part of a body that paints no text; see
@@ -521,6 +527,10 @@ final class ChatInlineHit$BodyPart extends ChatInlineHit {
 
   /// How the viewport arbitrates a tap on the part.
   final ChatBodyPartRole role;
+
+  /// Whether the part is text, so nothing on it is activated and a character
+  /// range may start there.
+  bool get isText => role == ChatBodyPartRole.text;
 
   /// Where the part is drawn, in global coordinates, when the hit was read.
   final Rect rect;

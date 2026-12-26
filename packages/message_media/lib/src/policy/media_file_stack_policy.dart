@@ -8,6 +8,7 @@ import 'package:message_media/src/layout/media_file_row.dart';
 import 'package:message_media/src/layout/media_layout.dart';
 import 'package:message_media/src/layout/media_layout_input.dart';
 import 'package:message_media/src/layout/media_layout_text.dart';
+import 'package:message_media/src/layout/media_transcript.dart';
 import 'package:message_media/src/layout/media_voice_parts.dart';
 import 'package:message_media/src/playback/media_playback_state.dart';
 import 'package:message_media/src/policy/media_file_text.dart';
@@ -855,7 +856,7 @@ final class MediaFileStackPolicy {
   final MediaVoiceRowPolicy? voice;
 
   /// The transcribe button of the items that have one
-  /// (`MediaLayoutInput.transcriptButtons`), or null for none.
+  /// (`MediaLayoutInput.transcripts`), or null for none.
   final MediaTranscriptLook? transcript;
 
   /// The size the widest progress line is measured at: three digits, a
@@ -1061,6 +1062,16 @@ final class MediaFileStackPolicy {
     for (final (index, row) in prepared.indexed) {
       if (_voiceOf(row.item) case final voice?) {
         need = math.max(need, _voiceWidthOf(voice, row.item, input));
+        if (_openOf(row.item, input) case (final look, final shown)?) {
+          final most = math.min(input.availableWidth, input.contentWidth);
+          final sides = look.type.insets.horizontal;
+          final text = type.measureOf(
+            shown,
+            maxWidth: most - sides,
+            maxLines: _anyLines,
+          );
+          need = math.max(need, text.width.ceilToDouble() + sides);
+        }
         continue;
       }
       final audio = row.audio;
@@ -1160,7 +1171,10 @@ final class MediaFileStackPolicy {
           ownCaption != null ||
           (index == last &&
               input.captionPosition == MediaCaptionPosition.below);
-      final carriesTime = index == last && isLastBlock && !captionBelow;
+      final opened = _openOf(row.item, input);
+      final endsStack = index == last && isLastBlock && !captionBelow;
+      // Under an open transcript the time is the transcript's.
+      final carriesTime = endsStack && opened == null;
       var height =
           metrics.height + (metrics.heightGrowsWithNameLines ? extra : 0);
       if (audio?.look.timeGrowth ?? timeGrowth case final growth?
@@ -1254,11 +1268,32 @@ final class MediaFileStackPolicy {
         ),
       );
       y = rect.bottom;
+      MediaTranscriptBox? transcriptBox;
+      void putTranscript() {
+        if (opened case (final look, final shown)?) {
+          transcriptBox = _transcriptBoxOf(
+            look,
+            shown,
+            input,
+            top: y,
+            width: stackWidth,
+          );
+          final box = transcriptBox!.rect;
+          y = box.bottom + look.type.insets.bottom;
+          if (endsStack && _timeWraps(look, shown, input, width: box.width)) {
+            y += input.text.measureOf(shown).height;
+          }
+        }
+      }
+
+      final afterCaption = opened?.$1.place == MediaTranscriptPlace.afterRow;
+      if (!afterCaption) putTranscript();
       Rect? captionSlot;
       if (ownCaption case final captionHeight?) {
         captionSlot = Rect.fromLTWH(0, y, stackWidth, captionHeight);
         y += captionHeight;
       }
+      if (afterCaption) putTranscript();
       rows.add(
         MediaFileRow(
           itemId: row.item.id,
@@ -1296,6 +1331,10 @@ final class MediaFileStackPolicy {
           seek: seek,
           voice: parts,
           captionSlot: captionSlot,
+          transcript: parts?.transcriptButton == null
+              ? null
+              : input.transcripts[row.item.id],
+          transcriptBox: transcriptBox,
           carriesTime: carriesTime,
           mirrorsInRtl: mirrorsInRtl,
         ),
@@ -1330,7 +1369,64 @@ final class MediaFileStackPolicy {
 
   // The transcribe button of [item], or null where it has none.
   MediaTranscriptLook? _transcriptOf(MediaItem item, MediaLayoutInput input) =>
-      input.transcriptButtons.contains(item.id) ? transcript : null;
+      input.transcripts.containsKey(item.id) ? transcript : null;
+
+  // A transcript has as many lines as it takes.
+  static const int _anyLines = 1 << 20;
+
+  // The open transcript of [item] as it is drawn, or null.
+  (MediaTranscriptLook, TextSpan)? _openOf(
+    MediaItem item,
+    MediaLayoutInput input,
+  ) {
+    final look = _voiceOf(item) == null ? null : _transcriptOf(item, input);
+    final text = input.transcripts[item.id]?.text;
+    final shown = text?.shownIn(input.text.strings);
+    if (look == null || text == null || shown == null) return null;
+    return (
+      look,
+      TextSpan(
+        text: shown,
+        style: look.type.over(input.text.style, notice: text.isNotice),
+      ),
+    );
+  }
+
+  static MediaTranscriptBox _transcriptBoxOf(
+    MediaTranscriptLook look,
+    TextSpan shown,
+    MediaLayoutInput input, {
+    required double top,
+    required double width,
+  }) {
+    final insets = look.type.insets;
+    final room = math.max<double>(0, width - insets.horizontal);
+    final height = input.text
+        .measureOf(shown, maxWidth: room, maxLines: _anyLines)
+        .height;
+    return MediaTranscriptBox(
+      rect: Rect.fromLTWH(insets.left, top + insets.top, room, height),
+      keepsTop: look.keepsTop(
+        height,
+        listHeight: input.listHeight ?? input.displayHeight,
+      ),
+    );
+  }
+
+  // Whether the message's time has no room after the last line.
+  static bool _timeWraps(
+    MediaTranscriptLook look,
+    TextSpan shown,
+    MediaLayoutInput input, {
+    required double width,
+  }) {
+    final time = input.chrome.timeWidth;
+    if (time <= 0) return false;
+    final last = input.text
+        .measureOf(shown, maxWidth: width, maxLines: _anyLines)
+        .lastWidth;
+    return (last ?? width) + look.type.timeGap + time > width;
+  }
 
   static bool _showsSpeed(MediaVoiceRowPolicy voice, MediaItem item) =>
       voice.speed.onRow && !item.lifetime.isLimited;

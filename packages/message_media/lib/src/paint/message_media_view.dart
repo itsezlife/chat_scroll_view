@@ -275,6 +275,7 @@ class MessageMediaView extends StatelessWidget {
       onItemMenu: onItemMenu,
       onLinkPreview: onLinkPreview,
       linkPreviewColors: linkPreviewColors,
+      fileRowColors: fileRowColors,
       cardOpacity: cardOpacity,
       leavingCard: leavingCard,
       leavingCardOpacity: leavingCardOpacity,

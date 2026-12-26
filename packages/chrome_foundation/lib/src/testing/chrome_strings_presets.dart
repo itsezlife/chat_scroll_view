@@ -412,6 +412,11 @@ abstract final class ChromeStringsPresets {
       voiceKind: 'Voice message',
       speedAction: (speed) => 'Playback speed: $speed',
       unlistened: 'Not played',
+      transcribeAction: 'Show transcription',
+      closeTranscriptAction: 'Hide transcription',
+      transcriptEmpty: 'No words recognized.',
+      transcriptFailed: 'Could not transcribe.',
+      transcriptTooLong: 'This recording is too long to transcribe.',
     ),
     connection: const ConnectionStrings(
       waitingForNetwork: 'Waiting for network…',
@@ -1069,6 +1074,11 @@ abstract final class ChromeStringsPresets {
       voiceKind: 'Голосовое сообщение',
       speedAction: (speed) => 'Скорость воспроизведения: $speed',
       unlistened: 'Не прослушано',
+      transcribeAction: 'Показать расшифровку',
+      closeTranscriptAction: 'Скрыть расшифровку',
+      transcriptEmpty: 'Слова не распознаны.',
+      transcriptFailed: 'Не удалось расшифровать.',
+      transcriptTooLong: 'Запись слишком длинная для расшифровки.',
     ),
     connection: const ConnectionStrings(
       waitingForNetwork: 'Ожидание сети…',
