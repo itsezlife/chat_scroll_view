@@ -14,7 +14,7 @@ import 'package:content_model/content_model.dart' show ContentKey;
 /// | Key | Value |
 /// |---|---|
 /// | `rights` | [ChatFacts.rights], as [ChatRightsCodec] writes them |
-/// | `slowMode` | [ChatFacts.slowMode], milliseconds; an earlier build wrote it among the `rights`, and it is read there too |
+/// | `slowMode` | [ChatFacts.slowMode], milliseconds |
 /// | `members` | [ChatFacts.memberCount] |
 /// | `documents` | [ChatFacts.documents], by id: `key` ([ContentKey.encoded]), `name`, `mimeType`, `byteSize` |
 ///
@@ -85,11 +85,7 @@ final class _Decoder extends Converter<Object?, ChatFacts> {
         null => null,
         final rights => const ChatRightsCodec().decode(rights),
       },
-      slowMode: _interval(switch (facts) {
-        {_Key.slowMode: final interval} ||
-        {_Key.rights: {_Key.slowMode: final interval}} => interval,
-        _ => null,
-      }),
+      slowMode: _interval(facts[_Key.slowMode]),
       memberCount: _as(facts[_Key.members]),
       documents: {
         if (facts[_Key.documents] case final Map<String, Object?> documents)

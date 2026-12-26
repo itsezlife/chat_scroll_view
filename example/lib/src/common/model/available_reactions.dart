@@ -18,6 +18,12 @@ final class AvailableReactions {
   const AvailableReactions._none() : _set = const {}, order = const [];
 
   /// None: a server that names none, or that has not answered yet.
+  ///
+  /// The two are not told apart, for no reader asks which it is: either way
+  /// there is nothing to list, and nothing to check a reaction chosen earlier
+  /// by, which then stands. Whether a chat takes reactions at all is its rules'
+  /// to say, and where the question stands with the server is the state of
+  /// whoever asks it.
   static const AvailableReactions none = AvailableReactions._none();
 
   final Set<Reaction> _set;
