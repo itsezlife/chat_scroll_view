@@ -70,14 +70,16 @@ final class SyncCommit {
 @immutable
 final class SyncChatChanges {
   /// The changes of [chat]: messages [upserted] (new or edited) and
-  /// [deleted], those whose reactions changed ([reacted]), the [newestId] that arrived, the read marks moved, and
-  /// whether the chat's history is [tooLong] to list (rows kept, stale
+  /// [deleted], those whose reactions changed ([reacted]) or whose
+  /// content was [opened], the [newestId] that arrived, the read marks moved,
+  /// and whether the chat's history is [tooLong] to list (rows kept, stale
   /// until shown again). Copied and unmodifiable.
   SyncChatChanges(
     this.chat, {
     Set<int> upserted = const {},
     Set<int> deleted = const {},
     Set<int> reacted = const {},
+    Set<int> opened = const {},
     this.newestId,
     this.readInboxMaxId,
     this.stillUnread,
@@ -86,7 +88,8 @@ final class SyncChatChanges {
     this.removed = false,
   }) : upserted = Set.unmodifiable(upserted),
        deleted = Set.unmodifiable(deleted),
-       reacted = Set.unmodifiable(reacted);
+       reacted = Set.unmodifiable(reacted),
+       opened = Set.unmodifiable(opened);
 
   /// The chat.
   final CachedChatId chat;
@@ -101,6 +104,11 @@ final class SyncChatChanges {
   /// among [upserted] (a row stored brings its reactions) or [deleted]. The
   /// message cache may not hold one.
   final Set<int> reacted;
+
+  /// The messages whose content was opened, here or on another device: like
+  /// [reacted], not an edit and never among [upserted] or [deleted]; one id
+  /// may be in both. A row's dot and a playing queue follow it.
+  final Set<int> opened;
 
   /// The newest message that arrived, or null when none did.
   final int? newestId;
@@ -128,6 +136,7 @@ final class SyncChatChanges {
       _sameSet(other.upserted, upserted) &&
       _sameSet(other.deleted, deleted) &&
       _sameSet(other.reacted, reacted) &&
+      _sameSet(other.opened, opened) &&
       other.newestId == newestId &&
       other.readInboxMaxId == readInboxMaxId &&
       other.stillUnread == stillUnread &&
@@ -141,6 +150,7 @@ final class SyncChatChanges {
     Object.hashAllUnordered(upserted),
     Object.hashAllUnordered(deleted),
     Object.hashAllUnordered(reacted),
+    Object.hashAllUnordered(opened),
     newestId,
     readInboxMaxId,
     stillUnread,
@@ -155,7 +165,8 @@ final class SyncChatChanges {
   @override
   String toString() =>
       'SyncChatChanges($chat: ${upserted.length} stored, '
-      '${deleted.length} deleted, ${reacted.length} reacted'
+      '${deleted.length} deleted, ${reacted.length} reacted, '
+      '${opened.length} opened'
       '${tooLong ? ', too long' : ''}'
       '${removed ? ', removed' : ''})';
 }

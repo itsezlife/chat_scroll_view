@@ -76,6 +76,7 @@ import 'sync/chat_filter_test.dart' as chat_filter_test;
 import 'sync/chat_list_patch_test.dart' as chat_list_patch_test;
 import 'sync/chat_list_test.dart' as chat_list_test;
 import 'sync/chat_summary_test.dart' as chat_summary_test;
+import 'sync/content_opened_test.dart' as content_opened_test;
 import 'sync/message_preview_policy_test.dart' as message_preview_policy_test;
 import 'sync/message_preview_test.dart' as message_preview_test;
 import 'sync/sync_application_test.dart' as sync_application_test;
@@ -84,6 +85,8 @@ import 'sync/update_batch_test.dart' as update_batch_test;
 import 'testing/fake_collection_source_test.dart'
     as fake_collection_source_test;
 import 'testing/fake_content_library_test.dart' as fake_content_library_test;
+import 'testing/fake_content_opened_report_test.dart'
+    as fake_content_opened_report_test;
 import 'testing/fake_content_resolver_test.dart' as fake_content_resolver_test;
 import 'testing/fake_glyph_support_test.dart' as fake_glyph_support_test;
 import 'testing/fake_key_value_store_test.dart' as fake_key_value_store_test;
@@ -212,6 +215,7 @@ void main() {
   group('sync/chat_list_patch_test.dart', chat_list_patch_test.main);
   group('sync/chat_list_test.dart', chat_list_test.main);
   group('sync/chat_summary_test.dart', chat_summary_test.main);
+  group('sync/content_opened_test.dart', content_opened_test.main);
   group(
     'sync/message_preview_policy_test.dart',
     message_preview_policy_test.main,
@@ -227,6 +231,10 @@ void main() {
   group(
     'testing/fake_content_library_test.dart',
     fake_content_library_test.main,
+  );
+  group(
+    'testing/fake_content_opened_report_test.dart',
+    fake_content_opened_report_test.main,
   );
   group(
     'testing/fake_content_resolver_test.dart',

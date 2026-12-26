@@ -30,6 +30,12 @@ void main() {
       source: source,
       change: () async => source.append([read(++reads)]),
       unknownChat: const CachedChatId('chat.none'),
+      openContent: () async {
+        source.append(const [
+          SyncUpdate.contentOpened(chatA, [7]),
+        ]);
+        return (chat: chatA, message: 7);
+      },
     );
   });
 

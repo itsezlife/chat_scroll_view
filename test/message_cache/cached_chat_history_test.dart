@@ -321,6 +321,18 @@ void main() {
             newest: 70,
           ),
           (
+            name: 'an opened loaded row is refetched',
+            changes: SyncChatChanges(chat, opened: const {1}),
+            stale: 1,
+            newest: 70,
+          ),
+          (
+            name: 'an opened row not loaded is left',
+            changes: SyncChatChanges(chat, opened: const {40}),
+            stale: 0,
+            newest: 70,
+          ),
+          (
             name: 'a change of a row not loaded is left',
             changes: SyncChatChanges(chat, upserted: const {40}),
             stale: 0,

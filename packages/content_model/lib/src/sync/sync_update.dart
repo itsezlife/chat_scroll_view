@@ -62,6 +62,12 @@ sealed class SyncUpdate {
     MessageReactions? reactions,
   ) = SyncUpdate$MessageReactions;
 
+  /// The media of the messages [ids] of [chat] was played or viewed, on some
+  /// device. A message the device does not hold is skipped: its flag comes
+  /// with its row.
+  const factory SyncUpdate.contentOpened(CachedChatId chat, List<int> ids) =
+      SyncUpdate$ContentOpened;
+
   /// The user read [chat] up to [maxId] (on some device): [stillUnread]
   /// incoming messages remain unread, by the server's count.
   const factory SyncUpdate.readInbox(
@@ -294,6 +300,31 @@ final class SyncUpdate$MessageReactions extends SyncUpdate {
 
   @override
   String toString() => 'SyncUpdate.messageReactions($chat, $message)';
+}
+
+/// [SyncUpdate.contentOpened].
+final class SyncUpdate$ContentOpened extends SyncUpdate {
+  /// See [SyncUpdate.contentOpened].
+  const SyncUpdate$ContentOpened(this.chat, this.ids) : super._();
+
+  /// The chat.
+  final CachedChatId chat;
+
+  /// The messages opened.
+  final List<int> ids;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SyncUpdate$ContentOpened &&
+      other.chat == chat &&
+      ValueEquality.lists(other.ids, ids);
+
+  @override
+  int get hashCode =>
+      Object.hash(SyncUpdate$ContentOpened, chat, Object.hashAll(ids));
+
+  @override
+  String toString() => 'SyncUpdate.contentOpened($chat, ${ids.length} ids)';
 }
 
 /// [SyncUpdate.readInbox].

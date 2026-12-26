@@ -103,6 +103,29 @@ abstract final class MessageCacheContract {
         expect(read.reactions, isNull, reason: 'a put replaces the whole row');
       });
 
+      test('keeps whether the content was opened', () async {
+        await cache.write(chat, 0, 63, [
+          message(1).withContentOpened(),
+          message(2),
+        ]);
+        await cache.put(chat, [message(3).withContentOpened()]);
+
+        expect((await cache.read(chat, 0, 63)).messages, [
+          message(1).withContentOpened(),
+          message(2),
+          message(3).withContentOpened(),
+        ]);
+
+        await cache.put(chat, [message(3)]);
+
+        final [read] = (await cache.read(chat, 3, 3)).messages;
+        expect(
+          read.contentOpened,
+          isFalse,
+          reason: 'a put replaces the whole row',
+        );
+      });
+
       test('a sub-span of a written span is complete', () async {
         await cache.write(chat, 0, 127, [message(3), message(70)]);
 

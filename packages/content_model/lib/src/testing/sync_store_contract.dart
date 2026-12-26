@@ -11,9 +11,13 @@ abstract final class SyncStoreContract {
   ///
   /// [create] is called once per test and must return an empty store, so
   /// tests do not leak into each other; [close], when given, releases it
-  /// after the test. Run it from the test file of every adapter.
+  /// after the test. [refuseWrites] makes the storage refuse to store the
+  /// sync state from then on, the last thing an [SyncStore.apply] writes, or
+  /// refuse the whole apply; without it the test of a failed apply is
+  /// skipped. Run it from the test file of every adapter.
   static void run(
     FutureOr<SyncStore> Function() create, {
+    FutureOr<void> Function(SyncStore store)? refuseWrites,
     FutureOr<void> Function(SyncStore store)? close,
   }) {
     group('SyncStore contract', () {
@@ -55,6 +59,9 @@ abstract final class SyncStoreContract {
         for (final m in (await store.messages.read(chat, 0, 1000)).messages)
           m.id,
       ];
+
+      Future<List<CachedMessage>> contentOf(MessageCache cache) async =>
+          (await cache.read(a, 0, 1000)).messages;
 
       test('starts with no state and no chats', () async {
         expect(await store.readState(), isNull);
@@ -210,6 +217,87 @@ abstract final class SyncStoreContract {
         final span = await store.messages.read(a, 0, 63);
         expect(span.messages, [message(1).withReactions(liked(2)), message(2)]);
         expect(span.complete, isTrue);
+        expect(await messageIds(b), isEmpty);
+        expect(await store.readState(), state(1));
+      });
+
+      test('opened ids mark the rows held and nothing else', () async {
+        await store.messages.write(a, 0, 63, [
+          message(1),
+          message(2),
+          message(3),
+        ]);
+        await store.messages.delete(a, [3]);
+        await store.apply(
+          SyncApplication(
+            state: state(1),
+            opened: const {
+              a: {1, 3, 4},
+              b: {1},
+            },
+          ),
+        );
+
+        final span = await store.messages.read(a, 0, 63);
+        expect(span.messages, [message(1).withContentOpened(), message(2)]);
+        expect(span.complete, isTrue);
+        expect(await messageIds(b), isEmpty);
+        expect(await store.readState(), state(1));
+      });
+
+      test(
+        'opened ids are marked with the rest, or not at all',
+        () async {
+          await store.apply(
+            SyncApplication(
+              state: state(1),
+              puts: {
+                a: [message(1)],
+              },
+            ),
+          );
+          await refuseWrites!(store);
+
+          await expectLater(
+            store.apply(
+              SyncApplication(
+                state: state(2),
+                opened: const {
+                  a: {1},
+                },
+              ),
+            ),
+            throwsA(anything),
+          );
+
+          expect(await contentOf(store.messages), [message(1)]);
+        },
+        skip: refuseWrites == null ? 'needs refuseWrites' : null,
+      );
+
+      test('marks opened ids alone, the state left where it is', () async {
+        await store.apply(
+          SyncApplication(
+            state: state(1),
+            puts: {
+              a: [message(1), message(2), message(3)],
+            },
+            deletes: const {
+              b: {1},
+            },
+          ),
+        );
+        await store.messages.delete(a, [3]);
+
+        await store.markOpened(a, const {1, 3, 4});
+        await store.markOpened(a, const {1});
+        await store.markOpened(b, const {1});
+        await store.markOpened(a, const {});
+
+        expect(await contentOf(store.messages), [
+          message(1).withContentOpened(),
+          message(2),
+        ]);
         expect(await messageIds(b), isEmpty);
         expect(await store.readState(), state(1));
       });

@@ -1,5 +1,10 @@
 ## Unreleased
 
+### Message cache: content opened
+- **ADDED**: `CachedChatHistory.applyUpdates` refetches a loaded row whose
+  content was opened (`SyncChatChanges.opened`), so its message brings the
+  flag.
+
 ### Chat list: files dragged over the rows
 - **ADDED**: `ChatListController.dropTarget` (`lightDropTarget`, its
   listeners), the one row lit for a drag, and `chatAt`, the chat whose row is

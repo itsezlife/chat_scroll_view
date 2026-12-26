@@ -6,6 +6,22 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- Content opened (a message's media was played or viewed, ADR 063):
+  - `CachedMessage.contentOpened` and `withContentOpened`. A put or a write
+    replaces the row whole, the flag included.
+  - `SyncUpdate.contentOpened`, `SyncApplication.opened` and
+    `SyncChatChanges.opened`: rows held are marked in the transaction that
+    moves the state, a message not held is skipped, the chat list does not
+    move. **Breaking** for an exhaustive switch over `SyncUpdate`.
+  - `SyncStore.markOpened`: marks by id, for a play on this device.
+    **Breaking** for an implementation of `SyncStore`.
+    `SyncEngine.openedHere` writes it and tells the open chat.
+  - `ContentOpened` turns a local play into the flag and its report, by a
+    `ContentOpenedPolicy`; the `ContentOpenedReport` seam, with a fake and a
+    contract.
+  - `SyncStoreContract.run` takes `refuseWrites`, `SyncSourceHarness`
+    `openContent`; without them their tests are skipped.
+
 - Audio in a media item (ADR 063):
   - `MediaItemKind.voice`, `audio` and `round`, all three `plays`.
     **Breaking**: `MediaItemKind.custom` no longer takes these names, and a

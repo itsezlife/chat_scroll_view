@@ -581,6 +581,10 @@ A host may plug any backend behind `SyncSource`. Ours gains:
   backend's side.
 - Whether the update carries the ids as a list in one log row or one row
   per message (`user_updates` has one `message_id` column and a payload).
-- How an open chat's rows and a playing queue learn of an applied update:
-  the commit stream other followers hear, or the source's invalidation.
-  Decided at the issue that builds the engine's case.
+- How an open chat's rows and a playing queue learn of an applied update.
+  Settled: both follow the chat (`SyncEngine.followChat`), whose
+  `SyncChatChanges.opened` names the ids, apart from edits, as `reacted`
+  does. The chat's source refetches the loaded rows among them from the
+  cache (`CachedChatHistory.applyUpdates`); a queue reads the ids. A play on
+  this device is told the same way (`SyncEngine.openedHere`), so neither has
+  a second path.
