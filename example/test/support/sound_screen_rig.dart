@@ -43,6 +43,7 @@ final class SoundScreenRig {
     this.dependencies,
     this.engines,
     this._transfers,
+    this.keyboard,
     this._session,
   );
 
@@ -174,6 +175,7 @@ final class SoundScreenRig {
       dependencies,
       engines,
       transfers,
+      keyboard,
       () => session!,
     );
     await rig.settle();
@@ -187,6 +189,9 @@ final class SoundScreenRig {
   final FakePlayerBackend engines;
 
   final FakeOutboxTransfers _transfers;
+
+  /// The on-screen keyboard's height, which the test moves.
+  final SoftKeyboardPort$Fake keyboard;
 
   final FakeRecordSession Function() _session;
 

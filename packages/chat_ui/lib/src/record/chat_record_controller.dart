@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_ui/src/record/chat_record_desk.dart';
+import 'package:chat_ui/src/record/chat_record_focus_policy.dart';
 import 'package:chat_ui/src/record/chat_record_policy.dart';
 import 'package:chat_ui/src/record/chat_record_state.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -228,6 +229,9 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
   /// Whether the last one was too short for that.
   bool _$wasTooShort = false;
 
+  /// How the last one ended.
+  ChatRecordEnding? _$ending;
+
   /// Whether a question is open.
   bool _$asking = false;
 
@@ -235,6 +239,11 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
 
   @override
   ChatRecordState get value => _$state.value;
+
+  /// What a recording does with the text field now, by the last press and the
+  /// width of the window.
+  ChatRecordFocusRules get focusRules =>
+      policy.focus.rulesFor(_input, layout.width);
 
   /// Whether the chat has its hold on the recording: made or entered, and not
   /// left since.
@@ -339,6 +348,7 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
         RecordPhase() => false,
       },
       wasTooShort: _$wasTooShort,
+      ending: _$ending,
       showsStart: switch (phase) {
         RecordPhase$Starting(:final step) =>
           policy.showsBeforeAccess || step == RecordStartStep.opening,
@@ -361,6 +371,7 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
       return;
     }
     if (phase is! RecordPhase$Starting) _$locksAtStart = false;
+    if (phase is! RecordPhase$Idle) _$ending = null;
     // One long enough finishes or waits before the session is idle again.
     final wasTooShort = phase is RecordPhase$Idle && _$ends;
     final recorded = _recordedOf(value.phase);
@@ -413,8 +424,28 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
       isMine = _$lastOwner == ownerKey;
     }
     if (!isMine) return;
+    if (_endingOf(cue) case final ending?) {
+      _$ending = ending;
+      // A refusal is still told: what it was before follows, and tells this.
+      if (_session.phase.value is RecordPhase$Idle) _refresh();
+    }
     if (policy.moments[cue] case final moment?) ChromeCues.play(moment);
   }
+
+  static ChatRecordEnding? _endingOf(RecordCue cue) => switch (cue) {
+    RecordCue.sent => ChatRecordEnding.sent,
+    RecordCue.cancelled => ChatRecordEnding.cancelled,
+    RecordCue.previewDeleted => ChatRecordEnding.previewDeleted,
+    RecordCue.tooShort => ChatRecordEnding.tooShort,
+    RecordCue.refused => ChatRecordEnding.refused,
+    RecordCue.started ||
+    RecordCue.raised ||
+    RecordCue.locked ||
+    RecordCue.paused ||
+    RecordCue.resumed ||
+    RecordCue.stopped ||
+    RecordCue.kindSwitched => null,
+  };
 
   // --- Coming and going ------------------------------------------------------
 

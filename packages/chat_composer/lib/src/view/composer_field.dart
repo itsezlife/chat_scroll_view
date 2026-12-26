@@ -26,6 +26,7 @@ import 'package:flutter/foundation.dart'
     show clampDouble, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart' show TextInputFormatter;
 
 /// The default panel: the entity-aware text field bound to a
 /// [ComposerController].
@@ -178,16 +179,16 @@ class _ComposerFieldState extends State<ComposerField> {
 
   // The focus autofocus gives on a touch platform attaches as if suppressed,
   // so the caret shows and the keyboard stays down until it is asked for.
-  late var _quietFocus =
-      widget.autofocus &&
-      switch (defaultTargetPlatform) {
-        TargetPlatform.android ||
-        TargetPlatform.iOS ||
-        TargetPlatform.fuchsia => true,
-        TargetPlatform.macOS ||
-        TargetPlatform.windows ||
-        TargetPlatform.linux => false,
-      };
+  late var _quietFocus = widget.autofocus && _hasSoftKeyboard;
+
+  static bool get _hasSoftKeyboard => switch (defaultTargetPlatform) {
+    TargetPlatform.android ||
+    TargetPlatform.iOS ||
+    TargetPlatform.fuchsia => true,
+    TargetPlatform.macOS ||
+    TargetPlatform.windows ||
+    TargetPlatform.linux => false,
+  };
   var _revealScheduled = false;
 
   // The markers of a list, painted beside the text; null for a text that does
@@ -202,6 +203,7 @@ class _ComposerFieldState extends State<ComposerField> {
     widget.controller.text.addListener(_scheduleAnchor);
     widget.controller.text.addListener(_onGutterText);
     widget.controller.keyboardRequests.addListener(_onKeyboardRequest);
+    widget.controller.quietFocuses.addListener(_onQuietFocus);
     widget.controller.caretReveals.addListener(_onCaretReveal);
     widget.controller.selectionUiHides.addListener(_onSelectionUiHide);
     widget.controller.focusNode.addListener(_onFocus);
@@ -217,12 +219,14 @@ class _ComposerFieldState extends State<ComposerField> {
       _gutter?.dispose();
       _gutter = null;
       oldWidget.controller.keyboardRequests.removeListener(_onKeyboardRequest);
+      oldWidget.controller.quietFocuses.removeListener(_onQuietFocus);
       oldWidget.controller.caretReveals.removeListener(_onCaretReveal);
       oldWidget.controller.selectionUiHides.removeListener(_onSelectionUiHide);
       oldWidget.controller.focusNode.removeListener(_onFocus);
       widget.controller.text.addListener(_scheduleAnchor);
       widget.controller.text.addListener(_onGutterText);
       widget.controller.keyboardRequests.addListener(_onKeyboardRequest);
+      widget.controller.quietFocuses.addListener(_onQuietFocus);
       widget.controller.caretReveals.addListener(_onCaretReveal);
       widget.controller.selectionUiHides.addListener(_onSelectionUiHide);
       widget.controller.focusNode.addListener(_onFocus);
@@ -235,6 +239,7 @@ class _ComposerFieldState extends State<ComposerField> {
     widget.controller.text.removeListener(_scheduleAnchor);
     widget.controller.text.removeListener(_onGutterText);
     widget.controller.keyboardRequests.removeListener(_onKeyboardRequest);
+    widget.controller.quietFocuses.removeListener(_onQuietFocus);
     widget.controller.caretReveals.removeListener(_onCaretReveal);
     widget.controller.selectionUiHides.removeListener(_onSelectionUiHide);
     widget.controller.focusNode.removeListener(_onFocus);
@@ -272,6 +277,16 @@ class _ComposerFieldState extends State<ComposerField> {
   void _onKeyboardRequest() {
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (mounted) _raiseKeyboard();
+    });
+  }
+
+  // The focus alone: the field is built with no keyboard type first, as for
+  // autofocus.
+  void _onQuietFocus() {
+    if (!_hasSoftKeyboard) return widget.controller.focusNode.requestFocus();
+    setState(() => _quietFocus = true);
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.controller.focusNode.requestFocus();
     });
   }
 
@@ -779,6 +794,7 @@ class _ComposerFieldState extends State<ComposerField> {
           selectionControls: extendedMaterialTextSelectionHandleControls,
           enabled: widget.enabled,
           autofocus: widget.autofocus,
+          inputFormatters: [_HeldInput(controller)],
           minLines: layout.minLines,
           maxLines: layout.maxLines,
           keyboardType: mode == SoftKeyboardMode.suppressed
@@ -956,6 +972,22 @@ final class ComposerFieldLayout$Form extends ComposerFieldLayout {
 
   /// The host's text style, merged over the field's default.
   final TextStyle? style;
+}
+
+// --- Held input ---
+
+// Drops what is typed while the controller holds the input; the keyboard is
+// told the text as it was.
+class _HeldInput extends TextInputFormatter {
+  _HeldInput(this._controller);
+
+  final ComposerController _controller;
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) => _controller.holdsInput ? oldValue : newValue;
 }
 
 // --- Clipboard actions ---

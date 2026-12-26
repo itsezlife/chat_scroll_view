@@ -9,15 +9,15 @@ import 'package:mpx_core/mpx_core.dart' show RecordKind, RecordPhase$Preview;
 /// keys, the press beside it, the question before one is lost, and what the
 /// composer and the rows read of it ([ChatRecordScope]).
 ///
-/// Where the recording has keys it takes the focus for them. The composer that
-/// had it gets it back once the recording is over.
+/// The composer's focus and the keyboard go by the record policy
+/// ([ChatRecordFocus]).
 class ChatRecordLayer extends StatefulWidget {
   /// The layer of [recording] around [child]. Null records nothing, and a
   /// chat in preview is not [enabled].
   const ChatRecordLayer({
     required this.recording,
     required this.enabled,
-    required this.composerFocus,
+    required this.input,
     required this.child,
     super.key,
   });
@@ -28,8 +28,8 @@ class ChatRecordLayer extends StatefulWidget {
   /// Whether the chat takes a press and a key.
   final bool enabled;
 
-  /// The focus of the composer's text.
-  final FocusNode composerFocus;
+  /// The composer's text.
+  final ChatRecordInput input;
 
   /// The chat's page.
   final Widget child;
@@ -41,8 +41,7 @@ class ChatRecordLayer extends StatefulWidget {
 class _ChatRecordLayerState extends State<ChatRecordLayer>
     with TickerProviderStateMixin {
   ComposerRecordSlot? _$slot;
-  bool _$records = false;
-  bool _$typed = false;
+  ChatRecordFocus? _$focus;
 
   @override
   void initState() {
@@ -53,7 +52,10 @@ class _ChatRecordLayerState extends State<ChatRecordLayer>
   @override
   void didUpdateWidget(ChatRecordLayer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (identical(oldWidget.recording, widget.recording)) return;
+    if (identical(oldWidget.recording, widget.recording) &&
+        oldWidget.input == widget.input) {
+      return;
+    }
     _leave(oldWidget.recording);
     _follow(widget.recording);
   }
@@ -73,7 +75,16 @@ class _ChatRecordLayerState extends State<ChatRecordLayer>
     );
     final round = ChatRecordRoundSkin(skin: skin, vsync: this);
     _$slot = ComposerRecordSlot(skin: skin, round: round);
-    recording.control.addListener(_onControl);
+    _$focus = ChatRecordFocus(
+      record: recording.control,
+      input: widget.input,
+      mayMove: () => mounted && (ModalRoute.isCurrentOf(context) ?? true),
+      isAssisted: () => WidgetsBinding
+          .instance
+          .platformDispatcher
+          .accessibilityFeatures
+          .accessibleNavigation,
+    );
     recording
       ..ask = _ask
       ..startFlight = (kind) => switch (kind) {
@@ -83,8 +94,8 @@ class _ChatRecordLayerState extends State<ChatRecordLayer>
   }
 
   void _leave(ChatRecording? recording) {
-    recording?.control.removeListener(_onControl);
-    _$records = false;
+    _$focus?.dispose();
+    _$focus = null;
     recording
       ?..ask = null
       ..startFlight = null;
@@ -92,26 +103,6 @@ class _ChatRecordLayerState extends State<ChatRecordLayer>
       ?..round.dispose()
       ..skin.dispose();
     _$slot = null;
-  }
-
-  void _onControl() {
-    final records = widget.recording!.holds;
-    if (records == _$records) return;
-    _$records = records;
-    if (records) {
-      _$typed = widget.composerFocus.hasFocus;
-      return;
-    }
-    if (!_$typed || widget.recording!.control.policy.gesture.keys.isEmpty) {
-      return;
-    }
-    // The text is back in the tree with the next frame.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _$records || !(ModalRoute.isCurrentOf(context) ?? true)) {
-        return;
-      }
-      widget.composerFocus.requestFocus();
-    });
   }
 
   Future<bool> _ask(ChatRecordQuestion question) async {

@@ -1,3 +1,4 @@
+import 'package:chat_ui/src/record/chat_record_focus_policy.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:mpx_core/mpx_core.dart';
@@ -12,8 +13,9 @@ enum ChatRecordSlowMode {
 }
 
 /// What a platform decides about recording in a chat, beside the session's
-/// own policy: the gesture, what slow mode holds, who hears that the user
-/// records, and what each step of a recording plays.
+/// own policy: the gesture, the text field's focus and the keyboard, what slow
+/// mode holds, who hears that the user records, and what each step of a
+/// recording plays.
 ///
 /// A plain value to start from: replace a part with [copyWith], or write
 /// another.
@@ -31,6 +33,7 @@ final class ChatRecordPolicy {
   /// Creates a policy.
   const ChatRecordPolicy({
     required this.gesture,
+    this.focus = ChatRecordFocusPolicy.ios,
     this.slowMode = ChatRecordSlowMode.holdsSend,
     this.sendsActivity = true,
     this.sendGuard = const Duration(milliseconds: 400),
@@ -52,6 +55,7 @@ final class ChatRecordPolicy {
   /// Android's.
   static const ChatRecordPolicy android = ChatRecordPolicy(
     gesture: RecordGesturePolicies.android,
+    focus: ChatRecordFocusPolicy.android,
     sendGuard: Duration(milliseconds: 500),
     hintsUnder: Duration(milliseconds: 100),
   );
@@ -59,17 +63,20 @@ final class ChatRecordPolicy {
   /// iOS's.
   static const ChatRecordPolicy ios = ChatRecordPolicy(
     gesture: RecordGesturePolicies.ios,
+    focus: ChatRecordFocusPolicy.ios,
   );
 
   /// The desktop's.
   static const ChatRecordPolicy desktop = ChatRecordPolicy(
     gesture: RecordGesturePolicies.desktop,
+    focus: ChatRecordFocusPolicy.desktop,
     slowMode: ChatRecordSlowMode.holdsStart,
   );
 
   /// The browser's, on any device.
   static const ChatRecordPolicy web = ChatRecordPolicy(
     gesture: RecordGesturePolicies.web,
+    focus: ChatRecordFocusPolicy.web,
     slowMode: ChatRecordSlowMode.holdsStart,
     sendsActivity: false,
     asksOnPressOutside: true,
@@ -97,6 +104,9 @@ final class ChatRecordPolicy {
 
   /// How presses, slides and keys become the session's intents.
   final RecordGesturePolicy gesture;
+
+  /// What a recording does with the text field's focus and the keyboard.
+  final ChatRecordFocusPolicy focus;
 
   /// What slow mode holds.
   final ChatRecordSlowMode slowMode;
@@ -137,6 +147,7 @@ final class ChatRecordPolicy {
   /// A copy with the given values replaced.
   ChatRecordPolicy copyWith({
     RecordGesturePolicy? gesture,
+    ChatRecordFocusPolicy? focus,
     ChatRecordSlowMode? slowMode,
     bool? sendsActivity,
     Duration? sendGuard,
@@ -147,6 +158,7 @@ final class ChatRecordPolicy {
     Map<RecordCue, ChromeMoment>? moments,
   }) => ChatRecordPolicy(
     gesture: gesture ?? this.gesture,
+    focus: focus ?? this.focus,
     slowMode: slowMode ?? this.slowMode,
     sendsActivity: sendsActivity ?? this.sendsActivity,
     sendGuard: sendGuard ?? this.sendGuard,
@@ -161,6 +173,7 @@ final class ChatRecordPolicy {
   bool operator ==(Object other) =>
       other is ChatRecordPolicy &&
       other.gesture == gesture &&
+      other.focus == focus &&
       other.slowMode == slowMode &&
       other.sendsActivity == sendsActivity &&
       other.sendGuard == sendGuard &&
@@ -173,6 +186,7 @@ final class ChatRecordPolicy {
   @override
   int get hashCode => Object.hash(
     gesture,
+    focus,
     slowMode,
     sendsActivity,
     sendGuard,

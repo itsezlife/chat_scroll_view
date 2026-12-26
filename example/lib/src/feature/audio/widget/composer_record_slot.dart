@@ -44,6 +44,8 @@ final class ComposerRecordSlot {
         ChatRecordPanel.recording => _recording,
         ChatRecordPanel.preview => _preview,
       },
+      // What becomes of its focus and the keyboard is the record policy's.
+      keepsField: true,
       actions: [
         for (final action in spec.actions)
           if (action.id == primaryId)
@@ -99,6 +101,10 @@ final class ComposerRecordSlot {
           ),
         )
       : action;
+
+  /// The composer's text, which comes back in as the row has gone.
+  Widget wrapField(BuildContext context, Widget field) =>
+      ChatRecordField(skin: skin, child: field);
 
   /// Builds the row and the preview; null for a panel that is another's.
   Widget? panelOf(BuildContext context, ComposerPanelId panel) =>
