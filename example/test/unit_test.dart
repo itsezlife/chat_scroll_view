@@ -614,7 +614,6 @@ import 'feature/message/widget/message_reaction_table_test.dart'
     as message_reaction_table_test;
 import 'feature/message/widget/message_row_frame_test.dart'
     as message_row_frame_test;
-import 'feature/message/widget/round_row_test.dart' as round_row_test;
 import 'feature/message/widget/message_tokens_scope_test.dart'
     as message_tokens_scope_test;
 import 'feature/message/widget/message_widgets_golden_test.dart'
@@ -627,6 +626,7 @@ import 'feature/message/widget/outgoing_media_bubble_test.dart'
     as outgoing_media_bubble_test;
 import 'feature/message/widget/outgoing_row_appearance_test.dart'
     as outgoing_row_appearance_test;
+import 'feature/message/widget/round_row_test.dart' as round_row_test;
 import 'feature/message/widget/static_sticker_message_test.dart'
     as static_sticker_message_test;
 import 'feature/message/widget/status_click_test.dart' as status_click_test;

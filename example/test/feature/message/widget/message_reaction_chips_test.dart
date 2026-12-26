@@ -351,6 +351,20 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a round video has its chips under the circle, on their own '
+      'ground', (tester) async {
+    await show(tester, message('', media: [MediaItemFixtures.round()]));
+    await peerChooses(tester, const [_heart]);
+    final row = tester.widget<ReactionChips>(find.byType(ReactionChips));
+    expect(row.message, ReactionMessageKind.sticker);
+    final media = tester.getRect(find.byType(MessageMediaBubbleLayout));
+    expect(
+      tester.getRect(chip(_heart)).top,
+      greaterThanOrEqualTo(media.bottom),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('on a desktop a photo without a caption has its chips under '
       'the bubble, one with a caption in it', (tester) async {
     final photo = [
