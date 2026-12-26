@@ -167,6 +167,7 @@ class MediaSeekSession {
     _share,
     movesClock: seek.movesClock,
     phase: _phase,
+    isHeld: _held.value,
   );
 
   void _send(MediaItemPlayback playback, MediaItemId id) {
@@ -215,6 +216,7 @@ final class MediaSeekDrag implements ChatBodyPartDrag {
     required this.item,
     required this.slop,
     required this.startsAtMousePress,
+    this.startsAtPress = false,
   });
 
   /// Who hears of the drag.
@@ -228,6 +230,9 @@ final class MediaSeekDrag implements ChatBodyPartDrag {
 
   @override
   final bool startsAtMousePress;
+
+  @override
+  final bool startsAtPress;
 
   @override
   void start(Offset press, Offset global) =>
@@ -246,10 +251,12 @@ final class MediaSeekDrag implements ChatBodyPartDrag {
       identical(other.owner, owner) &&
       other.item == item &&
       other.slop == slop &&
-      other.startsAtMousePress == startsAtMousePress;
+      other.startsAtMousePress == startsAtMousePress &&
+      other.startsAtPress == startsAtPress;
 
   @override
-  int get hashCode => Object.hash(owner, item, slop, startsAtMousePress);
+  int get hashCode =>
+      Object.hash(owner, item, slop, startsAtMousePress, startsAtPress);
 }
 
 /// The body whose rows [MediaSeekDrag]s start on.

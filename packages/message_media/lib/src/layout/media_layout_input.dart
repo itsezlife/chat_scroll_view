@@ -197,10 +197,13 @@ final class MediaLayoutInput {
     this.listHeight,
     Map<MediaItemId, double> fileCaptionHeights = const {},
     Map<MediaItemId, MediaTranscript> transcripts = const {},
+    Set<MediaItemId> playing = const {},
+    this.keyboardUp = false,
   }) : assert(availableWidth >= 0, 'availableWidth is not negative.'),
        items = List.unmodifiable(items),
        fileCaptionHeights = Map.unmodifiable(fileCaptionHeights),
-       transcripts = Map.unmodifiable(transcripts);
+       transcripts = Map.unmodifiable(transcripts),
+       playing = Set.unmodifiable(playing);
 
   /// The media items, in order.
   final List<MediaItem> items;
@@ -288,6 +291,14 @@ final class MediaLayoutInput {
   /// the button (`MediaTranscripts`, or the host's own).
   final Map<MediaItemId, MediaTranscript> transcripts;
 
+  /// The items a playback slot has now, playing or paused
+  /// (`MediaPlayingBuilder`): a round video among them grows.
+  final Set<MediaItemId> playing;
+
+  /// Whether the keyboard is up, which some platforms keep a round video
+  /// from growing under.
+  final bool keyboardUp;
+
   /// The height of the list the message is in, which an opening transcript
   /// is weighed against; null is [displayHeight].
   final double? listHeight;
@@ -328,6 +339,8 @@ final class MediaLayoutInput {
     Map<MediaItemId, double>? fileCaptionHeights,
     Map<MediaItemId, MediaTranscript>? transcripts,
     double? listHeight,
+    Set<MediaItemId>? playing,
+    bool? keyboardUp,
   }) => MediaLayoutInput(
     items: items ?? this.items,
     availableWidth: availableWidth ?? this.availableWidth,
@@ -352,6 +365,8 @@ final class MediaLayoutInput {
     fileCaptionHeights: fileCaptionHeights ?? this.fileCaptionHeights,
     transcripts: transcripts ?? this.transcripts,
     listHeight: listHeight ?? this.listHeight,
+    playing: playing ?? this.playing,
+    keyboardUp: keyboardUp ?? this.keyboardUp,
   );
 
   @override
@@ -379,7 +394,10 @@ final class MediaLayoutInput {
       other.correlation == correlation &&
       _mapEquals(other.fileCaptionHeights, fileCaptionHeights) &&
       _mapEquals(other.transcripts, transcripts) &&
-      other.listHeight == listHeight;
+      other.listHeight == listHeight &&
+      other.playing.length == playing.length &&
+      other.playing.containsAll(playing) &&
+      other.keyboardUp == keyboardUp;
 
   @override
   int get hashCode => Object.hashAll([
@@ -410,6 +428,8 @@ final class MediaLayoutInput {
       transcripts.entries.map((e) => Object.hash(e.key, e.value)),
     ),
     listHeight,
+    Object.hashAllUnordered(playing),
+    keyboardUp,
   ]);
 
   static bool _mapEquals<T>(Map<MediaItemId, T> a, Map<MediaItemId, T> b) {

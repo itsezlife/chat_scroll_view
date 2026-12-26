@@ -107,7 +107,8 @@ values.
 `MediaItemId`, so a cell keeps its element and binding across any
 re-layout. A cell is built by the policy's builder for its shape: `box`
 (photo, video, animation; default `MediaBoxCell`), `audio` (default
-`MediaAudioRowCell`, see Rows that play), `voice` (default `MediaVoiceRowCell`) or `row` (file and
+`MediaAudioRowCell`, see Rows that play), `voice` (default `MediaVoiceRowCell`),
+`round` (default `MediaRoundCell`) or `row` (file and
 custom kinds; default `MediaRowCell`, which draws a `MediaFileRow`: the
 control, or the thumbnail with the control centred on it, the name cut in
 the middle (`MiddleElidedText`; a tooltip with the full name on desktop),
@@ -165,6 +166,7 @@ In normal mode the view performs the part's action
 | an audio or voice row's control, or the rest of the row | plays, pauses; downloads first where the policy needs the whole file | the same | the same | the same |
 | an audio row's seek line | moves the position, by a drag too | no line | no line | as on Android; a mouse holds it from its press |
 | a voice row's waveform | a tap plays or pauses; a drag moves the position by as much as the finger went, in any state, once at the end | the same, for the item that plays or is paused | a press holds it under the mouse, the item is silent until the release and plays on; the clock tells the held or hovered time | a mouse holds it from its press and the player follows; a finger taps or drags while it plays |
+| a round video | plays, pauses; on a paused one's ring a finger moves the position from its press on; a held side of a playing one runs it back or forward | plays, pauses; a tap or a drag on the ring moves the position | plays, pauses; the ring of a paused one | plays, pauses |
 | hidden spoiler | reveals only | the same | the same | the same |
 | cursor, hover | none | none | click cursor over a part, a 200 ms highlight on the item; plain in selection | as on desktop for a mouse; none for a touch screen or a stylus, read from each event's pointer kind |
 
@@ -296,6 +298,49 @@ voice: policy.rows.voice.copyWith(
   slots: MediaVoiceRowSlots(dot: (context, data, stock) => const NewBadge()),
 );
 ```
+
+#### Round videos
+
+A `round` item is a circle that loops silently (`MediaRoundCell`). While a
+slot has it the loop stands on its last frame until the player gives a picture
+(`MediaItemPlayback.pictureOf`), the ring and the time run, and on a phone the
+circle grows. Its layout depends on that, so build a message that has a round
+with what plays, and animate it with `MessageMediaTransition`:
+
+```dart
+MediaPlayingBuilder(
+  items: items,
+  builder: (context, playing) => MessageMediaTransition(
+    layout: policy.layout(
+      MediaLayoutInput(
+        items: items,
+        playing: playing,
+        keyboardUp: keyboardUp,
+        // ...
+      ),
+    ),
+    // ...
+  ),
+);
+```
+
+With its transcript open it is a voice row with the picture in its disc.
+
+`MediaRoundRowPolicy` has the clock, the ring's seek, the growth, the hold on
+a side (`scan`) and what stands still in the chat meanwhile (`stills`; the
+stickers and emoji are yours to hold, from `MediaItemPlayback.playingRound`).
+`look` (`MediaRoundRowLook`) has every size, colour and time; `slots`
+(`MediaRoundRowSlots`) a builder for each part. The motion is values with no
+widget: `MediaRoundGeometry`, `MediaRoundMotion`, `MediaRoundWait`.
+
+- **A second surface** (a float above your screens). Put one
+  `MediaRowPictures` over the chats with `MediaRowPicturesScope`. While
+  `canShow(id)` is true the row has the picture; otherwise show it yourself
+  with `MediaPictureView`, which keeps its stand-in until the picture is
+  there.
+- **Volume keys.** Hear the key, then toggle what
+  `policy.rows.round.volumeStart` chooses of
+  `MessageMediaState.startCandidates()`.
 
 #### The seek
 

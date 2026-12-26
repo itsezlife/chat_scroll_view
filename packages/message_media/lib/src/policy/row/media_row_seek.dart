@@ -46,6 +46,7 @@ final class MediaRowSeek {
     this.grip = MediaSeekGrip.pointer,
     this.slop,
     this.holdsAtPress = false,
+    this.holdsAtTouch = false,
     this.live = false,
     this.interval = Duration.zero,
     this.pauses = false,
@@ -82,6 +83,9 @@ final class MediaRowSeek {
   /// Whether a mouse holds the position from its press on, before it moves;
   /// a click is then a drag that went nowhere.
   final bool holdsAtPress;
+
+  /// The same for a finger: a part the list never scrolls from.
+  final bool holdsAtTouch;
 
   /// Whether the player follows a drag as it goes; otherwise it moves once,
   /// when the drag ends, and only the row follows.
@@ -148,6 +152,7 @@ final class MediaRowSeek {
     double? slop,
     bool replaceSlop = false,
     bool? holdsAtPress,
+    bool? holdsAtTouch,
     bool? live,
     Duration? interval,
     bool? pauses,
@@ -164,6 +169,7 @@ final class MediaRowSeek {
     grip: grip ?? this.grip,
     slop: replaceSlop ? slop : slop ?? this.slop,
     holdsAtPress: holdsAtPress ?? this.holdsAtPress,
+    holdsAtTouch: holdsAtTouch ?? this.holdsAtTouch,
     live: live ?? this.live,
     interval: interval ?? this.interval,
     pauses: pauses ?? this.pauses,
@@ -184,6 +190,7 @@ final class MediaRowSeek {
       other.grip == grip &&
       other.slop == slop &&
       other.holdsAtPress == holdsAtPress &&
+      other.holdsAtTouch == holdsAtTouch &&
       other.live == live &&
       other.interval == interval &&
       other.pauses == pauses &&
@@ -203,6 +210,7 @@ final class MediaRowSeek {
     grip,
     slop,
     holdsAtPress,
+    holdsAtTouch,
     live,
     interval,
     pauses,

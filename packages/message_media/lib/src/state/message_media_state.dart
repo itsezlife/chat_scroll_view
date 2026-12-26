@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:message_media/src/diagnostics/media_op.dart';
 import 'package:message_media/src/layout/media_corner_radii.dart';
+import 'package:message_media/src/policy/row/media_volume_start.dart';
 
 /// A rect of one media item in global coordinates, or null where there is
 /// none: the one-shot send origin an outgoing item was picked from (null
@@ -62,6 +63,11 @@ final class MediaItemPlace {
 /// A mounted view's answer to where one of its items is drawn, or null for
 /// one it does not show.
 typedef MediaItemPlaceLookup = MediaItemPlace? Function(MediaItemId id);
+
+/// A mounted view's rounds and videos, each with its top on screen.
+@internal
+typedef MediaStartLookup =
+    Iterable<({double top, MediaStartCandidate candidate})> Function();
 
 /// How far a video was watched: where its player stood as the viewer left
 /// it, out of its running time.
@@ -186,6 +192,7 @@ final class MessageMediaState {
   final Map<MediaItemId, Offset> _revealOrigins = {};
   final Set<MediaItemId> _sent = {};
   final List<MediaItemPlaceLookup> _origins = [];
+  final List<MediaStartLookup> _starts = [];
   bool _disposed = false;
   ({ChromeWidthClass width, ChromeInputClass input})? _$webClasses;
 
@@ -332,6 +339,27 @@ final class MessageMediaState {
     return null;
   }
 
+  /// The rounds and videos of this chat that are on screen or near it, from
+  /// the top down, for `MediaVolumeStart.choose`.
+  Iterable<MediaStartCandidate> startCandidates() {
+    _assertAlive();
+    final found = [for (final lookup in _starts) ...lookup()]
+      ..sort((a, b) => a.top.compareTo(b.top));
+    return [for (final it in found) it.candidate];
+  }
+
+  /// Adds a mounted view's answer to [startCandidates]; [detachStarts]
+  /// removes it.
+  @internal
+  void attachStarts(MediaStartLookup lookup) {
+    if (_disposed || _starts.contains(lookup)) return;
+    _starts.add(lookup);
+  }
+
+  /// Removes a lookup [attachStarts] added.
+  @internal
+  void detachStarts(MediaStartLookup lookup) => _starts.remove(lookup);
+
   /// Adds a mounted view's lookup to [placeOf]; [detachOrigins] removes it.
   @internal
   void attachOrigins(MediaItemPlaceLookup lookup) {
@@ -388,6 +416,7 @@ final class MessageMediaState {
     _items.clear();
     _revealOrigins.clear();
     _origins.clear();
+    _starts.clear();
   }
 
   ValueNotifier<MediaItemState> _notifier(MediaItemId id) =>

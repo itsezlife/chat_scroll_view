@@ -21,6 +21,15 @@ abstract interface class MediaItemPlayback {
   /// that notifies for no other item.
   ValueListenable<MediaPlaybackState> stateOf(MediaItemId id);
 
+  /// The round video a slot has, playing or paused, or null: what plays by
+  /// itself in the chats stands still meanwhile, where the policy says so
+  /// (`MediaRoundRowPolicy.stills`).
+  ValueListenable<MediaItemId?> get playingRound;
+
+  /// Whether pictures are played here at all. Where they are not, a round
+  /// video stays the silent loop it is at rest while its sound plays.
+  bool get playsPictures;
+
   /// The moving picture of [id], or null while there is none to show: the
   /// item is not a slot's, its first frame is not here, or nothing on this
   /// platform plays pictures. The picture fills the box it is given, and one
@@ -53,6 +62,11 @@ abstract interface class MediaItemPlayback {
 
   /// Plays [id], and what the host plays at the same speed, at [speed].
   void setSpeed(MediaItemId id, double speed);
+
+  /// Runs [id] at [rate] times its own time while the user holds it so, and
+  /// back at the speed it had with null. It is no choice of a speed: the
+  /// item's state tells the one the user chose, and the host keeps that one.
+  void scan(MediaItemId id, double? rate);
 
   /// The user asked for the transcript of [id]: the host gets it when it
   /// has none.

@@ -343,10 +343,32 @@ V-43, V-51 to V-53).
   the transcribe button's box (30 × 24). The table had other values.
 - A voice row has no options affordance: its corner is the transcribe
   button's.
-
-### Open
-
-- The row's hold gestures on a round (scan) and the volume-key start (in on
-  both phones, P-45) are in by the feature table; their place in the hit
-  model is not stated. Settled by the issue that builds the round's playing
-  state.
+- A round video is a block of its own (`MediaBlock$Round`): a circle whose
+  growth is a frame function of the layout (`MediaRoundGeometry`), and a row
+  once its transcript is open. Both forms are one block and one cell, so a
+  transition runs between them and the picture keeps its element. The row form
+  is the voice row with the picture under its disc, not a second row.
+- **Hold to scan is a hold claim on the round's hit** (`ChatBodyPartHold`,
+  [ADR 015](015-per-body-scope-owns-continuous-text-gestures.md)), beside the
+  ring's drag claim. The viewport stays the one arbiter of a long press: it
+  offers the claim when the press becomes one, never in message selection, and
+  a claim that declines leaves the press to the message. A detector of the
+  row's own would fight the span gesture. The ring's drag may start at the
+  press (`ChatBodyPartDrag.startsAtPress`), where a list never scrolls from it.
+- **The volume-key start is not in the hit model.** A key has no place on
+  screen, so there is nothing to hit. The host hears it, asks the chat's state
+  which rounds and videos show (`MessageMediaState.startCandidates`), and
+  toggles the one the policy chooses (`MediaVolumeStart`). Whether anything
+  else sounds is the host's to tell.
+- One picture, two surfaces: `MediaRowPictures` answers "can the row show the
+  picture now" from what the rows report (they show in their list, their
+  screen shows, their surface shows rows at all), and names the one row that
+  has it. Whoever takes the picture over keeps the last frame until the
+  player's is there (`MediaPictureView`; the row holds its loop).
+- `MediaItemPlayback` gained `scan` (a rate while a side is held, not the
+  user's choice of a speed), `playingRound` (what else stands still) and
+  `playsPictures` (without it a round stays its loop).
+- Checked against recorded frames of the Android reference: the sizes, the
+  growth and its curve, the ring playing and paused, the time's pill, the scan
+  marks. Its ring plays after a seek and its time pads the minutes, which the
+  table had otherwise. The other platforms' values are from source alone.

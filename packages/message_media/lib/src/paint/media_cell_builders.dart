@@ -6,6 +6,7 @@ import 'package:message_media/src/layout/media_layout.dart';
 import 'package:message_media/src/outgoing/media_send_state.dart';
 import 'package:message_media/src/paint/media_audio_row_cell.dart';
 import 'package:message_media/src/paint/media_box_cell.dart';
+import 'package:message_media/src/paint/media_round_cell.dart';
 import 'package:message_media/src/paint/media_row_cell.dart';
 import 'package:message_media/src/paint/media_voice_row_cell.dart';
 import 'package:message_media/src/policy/media_file_stack_policy.dart';
@@ -80,7 +81,7 @@ final class MediaCellData {
   /// fill) for the message's side; null keeps the row's defaults.
   final MediaFileRowColors? fileRowColors;
 
-  /// The policy of the rows that play; null for a box.
+  /// The policy of the rows that play.
   final MediaRowPolicy? rows;
 
   /// Whether a press on the cell's controls is shown: not in message
@@ -148,6 +149,7 @@ typedef MediaCellBuilder =
 /// | [row] | file and custom kinds | [MediaRowCell] |
 /// | [audio] | audio | [MediaAudioRowCell] |
 /// | [voice] | voice | [MediaVoiceRowCell] |
+/// | [round] | round | [MediaRoundCell] |
 @immutable
 final class MediaCellBuilders {
   /// The given builders; each defaults to the package's own.
@@ -156,6 +158,7 @@ final class MediaCellBuilders {
     this.row = MediaRowCell.builder,
     this.audio = MediaAudioRowCell.builder,
     this.voice = MediaVoiceRowCell.builder,
+    this.round = MediaRoundCell.builder,
   });
 
   /// Builds a box (photo, video, animation).
@@ -170,10 +173,14 @@ final class MediaCellBuilders {
   /// Builds the row of a voice message.
   final MediaCellBuilder voice;
 
+  /// Builds a round video, and the row it is with its transcript.
+  final MediaCellBuilder round;
+
   /// The builder of a cell of [kind].
   MediaCellBuilder of(MediaItemKind kind) => switch (kind) {
     MediaItemKind.audio => audio,
     MediaItemKind.voice => voice,
+    MediaItemKind.round => round,
     _ => kind.isPicture ? box : row,
   };
 
@@ -183,11 +190,13 @@ final class MediaCellBuilders {
     MediaCellBuilder? row,
     MediaCellBuilder? audio,
     MediaCellBuilder? voice,
+    MediaCellBuilder? round,
   }) => MediaCellBuilders(
     box: box ?? this.box,
     row: row ?? this.row,
     audio: audio ?? this.audio,
     voice: voice ?? this.voice,
+    round: round ?? this.round,
   );
 
   @override
@@ -196,8 +205,9 @@ final class MediaCellBuilders {
       other.box == box &&
       other.row == row &&
       other.audio == audio &&
-      other.voice == voice;
+      other.voice == voice &&
+      other.round == round;
 
   @override
-  int get hashCode => Object.hash(box, row, audio, voice);
+  int get hashCode => Object.hash(box, row, audio, voice, round);
 }

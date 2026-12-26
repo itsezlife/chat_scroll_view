@@ -49,6 +49,7 @@ export 'src/chat_scroll/animate_to_busy_policy.dart';
 export 'src/chat_scroll/animate_to_disposition.dart';
 export 'src/chat_scroll/animate_to_load_policy.dart';
 export 'src/chat_scroll/chat_body_part_drag.dart';
+export 'src/chat_scroll/chat_body_part_hold.dart';
 export 'src/chat_scroll/chat_data_source.dart';
 export 'src/chat_scroll/chat_day_header_delegate.dart';
 export 'src/chat_scroll/chat_double_press_policy.dart';

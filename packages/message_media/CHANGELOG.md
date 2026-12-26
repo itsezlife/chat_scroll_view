@@ -47,6 +47,29 @@ this package is pre-1.0.
 - Body part hits on `control`, `seek`, `speed`, `transcriptButton` and
   `transcriptText`, and `MessageMediaState.setTranscriptOpen`.
 
+- The round video (`MediaRoundCell`, `MediaCellBuilders.round`,
+  `MediaBlock$Round`): the silent loop, the player's picture over its last
+  frame, progress ring, time and marks, growth, ring seek, hold to scan, and
+  the voice row it is with its transcript. A `round` item was a plain file row
+  before. Its layout needs `MediaLayoutInput.playing` (`MediaPlayingBuilder`).
+- `MediaRoundRowLook`, `MediaRoundRowSlots` and `MediaRoundScan` in
+  `MediaRoundRowPolicy`, and its motions as values (`MediaRoundGeometry`,
+  `MediaRoundMotion`, `MediaRoundWait`, `MediaRoundScanSession`).
+- `MediaRowPictures` with its scope, and `MediaPictureView`: one picture, two
+  surfaces.
+- `MediaVolumeStart` and `MessageMediaState.startCandidates`: which item a
+  volume key starts.
+- `MediaItemPlayback.scan`, `playingRound` and `playsPictures`, which an
+  implementation must add; `MediaAutoplayPolicy.rounds`;
+  `MediaRowSeek.holdsAtTouch`.
+- `MessageMediaTransition` and `MessageMediaBubbleLayout` hand on
+  `isOutgoing`, `contentOpened`, `onPlaybackRefused` and `onSpeedMenu`.
+
+### Changed (round presets)
+
+- Android: the ring plays after a seek and the time pads its minutes. iOS: the
+  ring can be moved while the item is paused too, and the player follows.
+
 ### Added (spoiler particles)
 
 - `MediaSpoilerParticles`: the spoiler cover's particles alone, moved by a

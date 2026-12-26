@@ -1,10 +1,15 @@
 import 'dart:math' as math;
 import 'dart:ui' show Size;
 
-import 'package:content_model/content_model.dart' show MediaLifetime;
+import 'package:content_model/content_model.dart'
+    show MediaItemKind, MediaLifetime;
 import 'package:flutter/foundation.dart';
+import 'package:message_media/src/policy/row/media_round_row_look.dart';
+import 'package:message_media/src/policy/row/media_round_row_slots.dart';
+import 'package:message_media/src/policy/row/media_round_scan.dart';
 import 'package:message_media/src/policy/row/media_row_clock.dart';
 import 'package:message_media/src/policy/row/media_row_seek.dart';
+import 'package:message_media/src/policy/row/media_volume_start.dart';
 
 /// How a round video grows while it plays with sound.
 ///
@@ -125,8 +130,19 @@ enum MediaStillness {
   /// Every video that plays by itself, rounds with them.
   videos,
 
-  /// Everything that moves, animated stickers and emoji with it.
-  everything,
+  /// Everything that moves, animated stickers and emoji with it: those are
+  /// the host's to hold.
+  everything;
+
+  /// Whether a picture of [kind] that plays by itself stands still.
+  bool holds(MediaItemKind kind) => switch (this) {
+    none => false,
+    rounds => kind == MediaItemKind.round,
+    videos || everything =>
+      kind == MediaItemKind.round ||
+          kind == MediaItemKind.video ||
+          kind == MediaItemKind.animation,
+  };
 }
 
 /// When a wait for bytes shows on a playing round.
@@ -173,21 +189,29 @@ final class MediaRoundRowPolicy {
     required this.clock,
     required this.ring,
     required this.buffering,
+    this.look = MediaRoundRowLook.android,
+    this.scan = const MediaRoundScan(),
+    this.slots = const MediaRoundRowSlots(),
     this.loopsViewOnce = true,
     this.growth,
     this.mutedMark = false,
     this.follow = MediaQueueFollow.never,
     this.stills = MediaStillness.none,
     this.keepsScreenOn = false,
+    this.volumeStart,
   });
 
   /// Android's; see `MediaRowPolicy`.
   static const MediaRoundRowPolicy android = MediaRoundRowPolicy(
-    clock: MediaRowClock(active: MediaClockForm.remaining),
+    clock: MediaRowClock(active: MediaClockForm.remaining, padsMinutes: true),
     ring: MediaRowSeek(
       reach: MediaSeekReach.paused,
       live: true,
       interval: Duration(milliseconds: 100),
+      playsAfter: true,
+      movesClock: true,
+      holdsAtPress: true,
+      holdsAtTouch: true,
       holdScans: true,
     ),
     buffering: MediaRowBuffering(
@@ -202,21 +226,26 @@ final class MediaRoundRowPolicy {
     follow: MediaQueueFollow(withinRows: 5),
     stills: MediaStillness.rounds,
     keepsScreenOn: true,
+    volumeStart: MediaVolumeStart.android,
   );
 
   /// iOS's; see `MediaRowPolicy`.
   static const MediaRoundRowPolicy ios = MediaRoundRowPolicy(
     clock: MediaRowClock(),
     ring: MediaRowSeek(
-      reach: MediaSeekReach.playing,
+      reach: MediaSeekReach.active,
       taps: true,
+      live: true,
       playsAfter: true,
+      movesClock: true,
       limit: 0.99,
     ),
+    look: MediaRoundRowLook.ios,
     buffering: MediaRowBuffering(first: Duration(milliseconds: 750)),
     loopsViewOnce: false,
     growth: MediaRoundGrowth(maxSize: 404, widthMargin: 20),
     follow: MediaQueueFollow(bothVisible: true),
+    volumeStart: MediaVolumeStart.ios,
   );
 
   /// The desktop's; see `MediaRowPolicy`.
@@ -225,7 +254,12 @@ final class MediaRoundRowPolicy {
       active: MediaClockForm.remaining,
       countsStartedSecond: true,
     ),
-    ring: MediaRowSeek(reach: MediaSeekReach.paused, taps: true),
+    ring: MediaRowSeek(
+      reach: MediaSeekReach.paused,
+      taps: true,
+      holdsAtPress: true,
+    ),
+    look: MediaRoundRowLook.desktop,
     buffering: MediaRowBuffering(
       first: Duration(milliseconds: 500),
       fadeIn: Duration(milliseconds: 500),
@@ -240,6 +274,7 @@ final class MediaRoundRowPolicy {
   static const MediaRoundRowPolicy web = MediaRoundRowPolicy(
     clock: MediaRowClock(active: MediaClockForm.remaining),
     ring: MediaRowSeek.none,
+    look: MediaRoundRowLook.web,
     buffering: MediaRowBuffering(first: Duration.zero),
     mutedMark: true,
     stills: MediaStillness.videos,
@@ -253,6 +288,16 @@ final class MediaRoundRowPolicy {
 
   /// When a wait for bytes shows.
   final MediaRowBuffering buffering;
+
+  /// Its sizes, colours and times.
+  final MediaRoundRowLook look;
+
+  /// How a held side runs it, where `MediaRowSeek.holdScans` of [ring] says
+  /// one does.
+  final MediaRoundScan scan;
+
+  /// The host's builders of its parts.
+  final MediaRoundRowSlots slots;
 
   /// Whether a round that is seen once loops silently before it is opened.
   final bool loopsViewOnce;
@@ -272,17 +317,23 @@ final class MediaRoundRowPolicy {
   /// Whether the screen stays on while it plays.
   final bool keepsScreenOn;
 
+  /// Which one a volume key starts, or null where a key does not.
+  final MediaVolumeStart? volumeStart;
+
   /// Whether an idle round of [lifetime] loops silently, where the chat
   /// lets media [autoplay].
   bool loops({required bool autoplay, required MediaLifetime lifetime}) =>
       autoplay && (loopsViewOnce || !lifetime.isLimited);
 
   /// This policy with some parts replaced; [growth] is cleared with
-  /// [replaceGrowth].
+  /// [replaceGrowth], [volumeStart] with [replaceVolumeStart].
   MediaRoundRowPolicy copyWith({
     MediaRowClock? clock,
     MediaRowSeek? ring,
     MediaRowBuffering? buffering,
+    MediaRoundRowLook? look,
+    MediaRoundScan? scan,
+    MediaRoundRowSlots? slots,
     bool? loopsViewOnce,
     MediaRoundGrowth? growth,
     bool replaceGrowth = false,
@@ -290,15 +341,23 @@ final class MediaRoundRowPolicy {
     MediaQueueFollow? follow,
     MediaStillness? stills,
     bool? keepsScreenOn,
+    MediaVolumeStart? volumeStart,
+    bool replaceVolumeStart = false,
   }) => MediaRoundRowPolicy(
     clock: clock ?? this.clock,
     ring: ring ?? this.ring,
     buffering: buffering ?? this.buffering,
+    look: look ?? this.look,
+    scan: scan ?? this.scan,
+    slots: slots ?? this.slots,
     loopsViewOnce: loopsViewOnce ?? this.loopsViewOnce,
     growth: replaceGrowth ? growth : growth ?? this.growth,
     mutedMark: mutedMark ?? this.mutedMark,
     follow: follow ?? this.follow,
     stills: stills ?? this.stills,
     keepsScreenOn: keepsScreenOn ?? this.keepsScreenOn,
+    volumeStart: replaceVolumeStart
+        ? volumeStart
+        : volumeStart ?? this.volumeStart,
   );
 }

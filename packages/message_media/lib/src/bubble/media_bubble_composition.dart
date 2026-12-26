@@ -144,6 +144,8 @@ enum MediaBubbleTime {
     if (!input.mediaIsBottom) return MediaBubbleTime.inText;
     return switch (layout.blocks) {
       [..., MediaBlock$Mosaic()] => MediaBubbleTime.overMedia,
+      [..., MediaBlock$Round(:final isOpen)] =>
+        isOpen ? MediaBubbleTime.inLastFileRow : MediaBubbleTime.overMedia,
       [..., MediaBlock$FileStack()] => MediaBubbleTime.inLastFileRow,
       [..., MediaBlock$LinkPreview()] => MediaBubbleTime.underCard,
       [] => MediaBubbleTime.inText,

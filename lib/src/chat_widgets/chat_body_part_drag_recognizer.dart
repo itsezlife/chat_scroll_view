@@ -29,9 +29,9 @@ class ChatBodyPartDragRecognizer extends HorizontalDragGestureRecognizer {
     _press = event.position;
     _taken = false;
     final atPress =
-        claim.startsAtMousePress &&
-        event.kind == PointerDeviceKind.mouse &&
-        event.buttons == kPrimaryButton;
+        event.buttons == kPrimaryButton &&
+        (claim.startsAtPress ||
+            claim.startsAtMousePress && event.kind == PointerDeviceKind.mouse);
     onlyAcceptDragOnThreshold = !atPress;
     addPointer(event);
     if (atPress) resolvePointer(event.pointer, GestureDisposition.accepted);

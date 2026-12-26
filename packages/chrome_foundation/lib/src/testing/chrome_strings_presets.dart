@@ -418,6 +418,8 @@ abstract final class ChromeStringsPresets {
       transcriptEmpty: 'No words recognized.',
       transcriptFailed: 'Could not transcribe.',
       transcriptTooLong: 'This recording is too long to transcribe.',
+      roundKind: 'Video message',
+      scanSeconds: (seconds) => '$seconds sec.',
     ),
     connection: const ConnectionStrings(
       waitingForNetwork: 'Waiting for network…',
@@ -1098,6 +1100,8 @@ abstract final class ChromeStringsPresets {
       transcriptEmpty: 'Слова не распознаны.',
       transcriptFailed: 'Не удалось расшифровать.',
       transcriptTooLong: 'Запись слишком длинная для расшифровки.',
+      roundKind: 'Видеосообщение',
+      scanSeconds: (seconds) => '$seconds сек.',
     ),
     connection: const ConnectionStrings(
       waitingForNetwork: 'Ожидание сети…',

@@ -53,6 +53,7 @@ class MediaVoiceRowCell extends StatelessWidget {
     required this.data,
     required this.row,
     required this.policy,
+    this.round,
     super.key,
   });
 
@@ -76,6 +77,10 @@ class MediaVoiceRowCell extends StatelessWidget {
 
   /// The file rows' policy, its voice form with it.
   final MediaFileStackPolicy policy;
+
+  /// The round video whose row this is, its picture already in the disc; null
+  /// for a voice message.
+  final MediaVoiceRowRound? round;
 
   @override
   Widget build(BuildContext context) {
@@ -104,7 +109,7 @@ class MediaVoiceRowCell extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           if (look.level case final level?
-              when voice.level.source != MediaLevelSource.none)
+              when round == null && voice.level.source != MediaLevelSource.none)
             at(
               row.control,
               MediaLevelView(
@@ -122,8 +127,9 @@ class MediaVoiceRowCell extends StatelessWidget {
               data: data,
               extent: row.control.shortestSide,
               look: look,
-              disc: disc,
+              disc: round?.scrim ?? disc,
               once: parts.once,
+              preset: round?.preset ?? MediaRowCell.presetOf(row),
             ),
           ),
           if (parts.once)
@@ -169,6 +175,7 @@ class MediaVoiceRowCell extends StatelessWidget {
               voice: voice,
               dot: played,
               mirrored: mirrored,
+              round: round,
             ),
           ),
           if (parts.speed case final speed?)
@@ -211,6 +218,20 @@ class MediaVoiceRowCell extends StatelessWidget {
       data.fileRowColors?.discIcon ?? const Color(0xFFFFFFFF);
 }
 
+/// What a round video with its transcript open brings to its row.
+@immutable
+final class MediaVoiceRowRound {
+  /// A picture attached with [preset], under [scrim].
+  const MediaVoiceRowRound({required this.preset, required this.scrim});
+
+  /// The preset of the picture in the disc, which the control reads its
+  /// transfer from.
+  final AssetPreset preset;
+
+  /// What the disc is filled with over the picture.
+  final Color scrim;
+}
+
 /// The time, and the dot after it.
 class _VoiceClock extends StatelessWidget {
   const _VoiceClock({
@@ -221,6 +242,7 @@ class _VoiceClock extends StatelessWidget {
     required this.voice,
     required this.dot,
     required this.mirrored,
+    required this.round,
   });
 
   final MediaCellData data;
@@ -230,6 +252,7 @@ class _VoiceClock extends StatelessWidget {
   final MediaVoiceRowPolicy voice;
   final Color dot;
   final bool mirrored;
+  final MediaVoiceRowRound? round;
 
   @override
   Widget build(BuildContext context) {
@@ -288,14 +311,17 @@ class _VoiceClock extends StatelessWidget {
         item.id,
         total: item.descriptor.duration,
       ),
-      select: (state) =>
-          voice.clock.textOf(state, total: item.descriptor.duration),
+      // A round's time stays at the length.
+      select: (state) => voice.clock.textOf(
+        round == null ? state : const MediaPlaybackState.idle(),
+        total: item.descriptor.duration,
+      ),
       builder: line,
     );
     if (!voice.clock.showsTransfer) return clock;
     return AssetLoadStateBuilder(
       content: item.descriptor.key.mediaKey,
-      preset: MediaRowCell.presetOf(row),
+      preset: round?.preset ?? MediaRowCell.presetOf(row),
       scope: ContentAssetProvider.maybeOf(context)?.media,
       downloadContext: data.downloadContext,
       builder: (context, load, _) => switch (load.transfer) {
@@ -320,9 +346,11 @@ class _VoiceControl extends StatelessWidget {
     required this.look,
     required this.disc,
     required this.once,
+    required this.preset,
   });
 
   final MediaCellData data;
+  final AssetPreset preset;
   final double extent;
   final MediaVoiceRowLook look;
   final Color disc;
@@ -353,7 +381,7 @@ class _VoiceControl extends StatelessWidget {
             skin: MediaLoadingStyleScope.skinOf(context),
             child: AssetLoadStateBuilder(
               content: data.item.descriptor.key.mediaKey,
-              preset: MediaRowCell.presetOf(MediaRowCell.rowOf(context, data)),
+              preset: preset,
               scope: ContentAssetProvider.maybeOf(context)?.media,
               downloadContext: data.downloadContext,
               builder: (context, load, _) => _status(context, load, icon),

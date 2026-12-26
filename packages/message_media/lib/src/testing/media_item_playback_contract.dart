@@ -136,6 +136,29 @@ abstract final class MediaItemPlaybackContract {
       }
       state.removeListener(hear);
     },
+    'a scan is no choice of a speed': (MediaItemPlaybackHarness on) async {
+      final state = on.playback.stateOf(on.item)..addListener(_ignore);
+      double? speed() => switch (state.value) {
+        MediaPlaybackState$Active(:final speed) => speed,
+        _ => null,
+      };
+      on.playback.toggle(on.item);
+      await on.settle();
+      final chosen = speed();
+      for (final rate in [4.0, null]) {
+        on.playback.scan(on.item, rate);
+        await on.settle();
+        _holds(
+          chosen != null && speed() == chosen,
+          'told ${speed()} for $chosen',
+        );
+      }
+      state.removeListener(_ignore);
+    },
+    'a round at rest is none that plays': (MediaItemPlaybackHarness on) async {
+      final round = on.playback.playingRound.value;
+      _holds(round != on.item && round != on.other, 'was $round');
+    },
     'an item at rest has no level': (MediaItemPlaybackHarness on) async {
       final level = on.playback.levelOf(on.other).value;
       _holds(level == null, 'was $level');
@@ -146,6 +169,8 @@ abstract final class MediaItemPlaybackContract {
             ..beginScrub(on.other)
             ..endScrub(on.other)
             ..setSpeed(on.other, 2)
+            ..scan(on.other, 4)
+            ..scan(on.other, null)
             ..openTranscript(on.other);
           await on.settle();
         },

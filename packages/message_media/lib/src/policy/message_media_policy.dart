@@ -226,11 +226,12 @@ final class MessageMediaPolicy {
   /// cells draw by it, whichever step the policy holds.
   final MediaFileStackPolicy fileStack;
 
-  /// [fileStack] with [rows]' audio and voice forms: what the layout step lays file
+  /// [fileStack] with [rows]' audio, voice and round forms: what the layout step lays file
   /// stacks out by and the row cells draw by.
   MediaFileStackPolicy get fileRows => fileStack.copyWith(
     audio: rows.audio,
     voice: rows.voice,
+    round: rows.round,
     transcript: rows.transcript,
   );
 

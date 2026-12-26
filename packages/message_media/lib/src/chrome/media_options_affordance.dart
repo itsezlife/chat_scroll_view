@@ -178,6 +178,8 @@ final class MediaOptionsPlacement {
   static bool _isFirstRow(MediaCell cell, MediaBlock block) => switch (block) {
     MediaBlock$FileStack(cells: [final first, ...]) =>
       first.itemId == cell.itemId,
+    // A round has no corner for it.
+    MediaBlock$Round() => false,
     _ => true,
   };
 

@@ -438,7 +438,7 @@ void main() {
     _row(
       'V-42, P-54: the time while playing',
       (policy) => policy.round.clock.textOf(_playing, total: _length),
-      android: '2:02',
+      android: '02:02',
       ios: '1:05',
       desktop: '2:03',
       web: '2:02',
@@ -454,7 +454,7 @@ void main() {
     for (final (name, state, columns) in [
       ('idle', _idle, [false, false, false, false]),
       ('playing', _playing, [false, true, false, false]),
-      ('paused', _paused, [true, false, true, false]),
+      ('paused', _paused, [true, true, true, false]),
     ]) {
       _row(
         'V-30, P-28: a seek on the ring while $name',
@@ -475,10 +475,46 @@ void main() {
           ring.playsAfter,
         ),
       },
-      android: (true, 100, true, false),
-      ios: (false, 0, false, true),
+      android: (true, 100, true, true),
+      ios: (true, 0, false, true),
       desktop: (false, 0, false, false),
       web: (false, 0, false, false),
+    );
+    _row(
+      'V-30, P-28: where a press takes the ring of 200, at a quarter',
+      (policy) => [
+        // 30 and 50 in from the left, 70 from the middle at the knob, and
+        // the middle.
+        for (final at in const [
+          Offset(30, 100),
+          Offset(50, 100),
+          Offset(162, 100),
+          Offset(100, 100),
+        ])
+          policy.round.look.ring.takes(at, diameter: 200, progress: .25),
+      ],
+      android: [true, false, true, false],
+      ios: [true, true, true, false],
+      desktop: [true, false, true, false],
+      web: [false, false, false, false],
+    );
+    _row(
+      'V-42, P-53: the size at rest in a window 384 wide, and one of 900',
+      (policy) => [
+        for (final (side, width) in const [
+          (384.0, ChromeWidthClass.compact),
+          (900.0, ChromeWidthClass.expanded),
+        ])
+          policy.round.look.size.sizeOf(
+            windowSide: side,
+            widthClass: width,
+            available: 500,
+          ),
+      ],
+      android: [230, 500],
+      ios: [212, 240],
+      desktop: [240, 240],
+      web: [240, 280],
     );
     _row(
       'V-30, P-28: how far the ring goes',
