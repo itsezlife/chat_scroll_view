@@ -66,8 +66,9 @@ Future<_Rig> _fake() async {
     server.dispose();
   });
   var up = true;
+  server.requests.isCut = () => !up;
   return (
-    commands: AccountCommands$Fake(log, cut: () => !up),
+    commands: AccountCommands$Fake(server, log),
     source: log,
     group: const ChatId('team'),
     other: const ChatId('club'),

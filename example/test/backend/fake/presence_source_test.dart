@@ -108,7 +108,7 @@ final class _Rig {
     self: TestAccount.me.id,
     policy: PresencePolicy.android,
     summaryOf: summaryOf,
-    senderOf: demo.userOf,
+    senderOf: (_, _) => null,
     now: () => clock,
   )..start();
 
@@ -209,19 +209,7 @@ void main() {
     final posted = rig.server.history(_direct).single;
     expect(posted.body, 'A short reply');
     // The host hears every committed incoming message.
-    account.presence.heardMessage(
-      _direct,
-      rig.demo.userOf(
-        _direct,
-        CachedMessage(
-          id: 1,
-          sender: ChatServer$Fake.peerName,
-          createdAt: DateTime.utc(2026),
-          updatedAt: DateTime.utc(2026),
-          body: rig.server.bodies.codec.encode(posted),
-        ),
-      )!,
-    );
+    account.presence.heardMessage(_direct, posted.senderId!);
     expect(activity.value.isEmpty, isTrue);
     await rig.finish(tester);
   });

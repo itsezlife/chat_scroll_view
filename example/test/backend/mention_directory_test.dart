@@ -1,0 +1,188 @@
+/// Whom and what a message of a chat may name, asked of a server: the
+/// chat's own first, a page at a time, and nobody of another chat's.
+///
+/// **Seam:** `MentionDirectory`, what holds over each backend's; then the
+/// in-process server's answers.
+library;
+
+import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_send.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/mention_directory.dart';
+import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:content_model/content_model.dart';
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../support/test_account.dart';
+
+const _team = ChatId('team');
+const _club = ChatId('club');
+const _boris = UserId(20);
+
+ChatServer$Fake _server() {
+  final server = ChatServer$Fake(
+    seed: const AccountSeed(
+      self: TestAccount.me,
+      people: [
+        SeedPerson(_boris, 'Boris Orlov'),
+        SeedPerson(UserId(21), 'Bella Kay'),
+      ],
+      handles: [(id: 'u9', name: 'Bo Nine', username: 'bo')],
+      chats: [
+        SeedChat(
+          id: _team,
+          title: 'Team',
+          kind: ChatDeliveryKind.group,
+          actors: [_boris],
+        ),
+        SeedChat(
+          id: _club,
+          title: 'Club',
+          kind: ChatDeliveryKind.group,
+          actors: [UserId(21)],
+        ),
+      ],
+      hashtags: {
+        _team: ['plans', 'people'],
+      },
+    ),
+  );
+  addTearDown(server.dispose);
+  return server;
+}
+
+void main() {
+  for (final (name, make) in <(String, MentionDirectory Function())>[
+    (r'MentionDirectory$Fake', () => MentionDirectory$Fake(_server())),
+    // What the Supabase backend answers: it lists nobody.
+    (r'MentionDirectory$None', MentionDirectory.none),
+  ]) {
+    test('$name: a kind it does not offer and a prefix nobody has are an '
+        'empty page, and an id nobody has is nobody', () async {
+      final directory = make();
+      for (final (kind, prefix) in [
+        ('no-kind', ''),
+        for (final kind in directory.queryKinds) (kind.id, 'zzz'),
+      ]) {
+        final page = await directory.suggestions(_team, kind, prefix, limit: 5);
+        expect(page.items, isEmpty);
+        expect(page.next, isNull);
+      }
+      expect(await directory.mentionable(_team, {'nobody'}), isEmpty);
+    });
+  }
+
+  test('a server that lists nobody offers no token', () {
+    expect(const MentionDirectory.none().queryKinds, isEmpty);
+  });
+
+  group(r'MentionDirectory$Fake:', () {
+    late ChatServer$Fake server;
+    late MentionDirectory directory;
+    setUp(() {
+      server = _server();
+      directory = MentionDirectory$Fake(server);
+    });
+
+    Future<List<String>> labels(
+      ChatId chat,
+      String kind,
+      String prefix,
+    ) async => [
+      for (final item in (await directory.suggestions(
+        chat,
+        kind,
+        prefix,
+        limit: 10,
+      )).items)
+        item.label,
+    ];
+
+    test('the chat\'s members come first, and another chat\'s not at '
+        'all', () async {
+      expect(await labels(_team, 'username', 'b'), ['Boris Orlov', '@bo']);
+      expect(await labels(_club, 'username', 'B'), ['Bella Kay', '@bo']);
+      expect(await directory.mentionable(_team, {'20', '21', 'u9'}), {
+        '20',
+        'u9',
+      });
+    });
+
+    test('a page has as many as asked, and says where the next one '
+        'starts', () async {
+      final first = await directory.suggestions(
+        _team,
+        'username',
+        '',
+        limit: 1,
+      );
+      expect(first.items.single.label, 'Boris Orlov');
+      final second = await directory.suggestions(
+        _team,
+        'username',
+        '',
+        limit: 1,
+        after: first.next,
+      );
+      expect(second.items.single.label, '@bo');
+      expect(second.next, isNull);
+    });
+
+    test('a hashtag used in the chat is offered there, the last used '
+        'first', () async {
+      server.open(_team, nextId: 0);
+      await server.send(
+        const ChatServerSend(
+          chatId: _team,
+          clientMessageId: 'c1',
+          sender: 'Me',
+          body: 'See [#people](hashtag:people) and #party, not a#b',
+        ),
+      );
+      expect(await labels(_team, 'hashtag', 'p'), [
+        '#people',
+        '#party',
+        '#plans',
+      ]);
+      expect(await labels(_club, 'hashtag', 'p'), isEmpty);
+    });
+
+    test('a slow server is waited for; one cut off and one that refuses are '
+        'told apart', () {
+      fakeAsync((time) {
+        server.requests.latency = const Duration(seconds: 2);
+        Object? outcome;
+        void ask() {
+          outcome = null;
+          directory
+              .suggestions(_team, 'username', '', limit: 1)
+              .then<void>(
+                (page) => outcome = page.items.length,
+                onError: (Object error) => outcome = error,
+              );
+        }
+
+        ask();
+        time.elapse(const Duration(seconds: 1));
+        expect(outcome, isNull);
+        time.elapse(const Duration(seconds: 1));
+        expect(outcome, 1);
+
+        server.requests.isCut = () => true;
+        ask();
+        time.elapse(const Duration(seconds: 2));
+        expect(outcome, isA<MentionsUnreachable>());
+
+        server.requests.isCut = () => false;
+        server.requests.refusals[ChatServerRequest.members] = 'no';
+        ask();
+        time.elapse(const Duration(seconds: 2));
+        expect(outcome, isA<ChatServerRefused>());
+      });
+    });
+  });
+}

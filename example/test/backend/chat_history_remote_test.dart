@@ -252,7 +252,6 @@ _Rig _inProcess({required bool withSent, ChatServer$Fake? server}) {
       demo,
       ChatServerRows(OutgoingMedia()),
       withSent: withSent,
-      pageLatency: Duration.zero,
     ),
     chat: chat,
     oldest: 0,

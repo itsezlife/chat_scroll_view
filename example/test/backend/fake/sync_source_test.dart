@@ -269,7 +269,8 @@ void main() {
         'is back', () async {
       final reachable = ValueNotifier(true);
       addTearDown(reachable.dispose);
-      final (_, log) = await _logOver(reachable: reachable);
+      final (server, log) = await _logOver(reachable: reachable);
+      server.requests.isCut = () => !reachable.value;
       var resubscribed = 0;
       final batches = <UpdateBatch>[];
       log.listen(onBatch: batches.add, onResubscribed: () => resubscribed++);

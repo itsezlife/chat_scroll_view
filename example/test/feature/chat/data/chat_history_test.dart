@@ -46,11 +46,7 @@ void main() {
     cache = FakeMessageCache();
     sent = OutboxHistory$Fake(server, ChatServerRows(OutgoingMedia()));
     remote = _CountedRemote(
-      ChatHistoryRemote$Fake(
-        server,
-        ChatServerRows(OutgoingMedia()),
-        pageLatency: Duration.zero,
-      ),
+      ChatHistoryRemote$Fake(server, ChatServerRows(OutgoingMedia())),
     );
   });
 
@@ -218,7 +214,6 @@ void main() {
       server,
       ChatServerRows(OutgoingMedia()),
       withSent: true,
-      pageLatency: Duration.zero,
     );
     server.postPeer(_chat, body: 'New');
     // From the server, then from the device.

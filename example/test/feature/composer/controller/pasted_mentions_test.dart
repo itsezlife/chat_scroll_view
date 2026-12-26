@@ -47,7 +47,9 @@ void main() {
     run((time, pasted) {
       pasted.check(_text, const TextRange(start: 0, end: 9));
       time.flushMicrotasks();
-      expect(directory.checked.single, (chat: _chat, ids: {'ann', 'bob'}));
+      final (:chat, :ids) = directory.checked.single;
+      expect(chat, _chat);
+      expect(ids, {'ann', 'bob'});
       expect(trusted, isEmpty);
 
       directory.verdicts.single.complete({'ann'});

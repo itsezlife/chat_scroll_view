@@ -8,6 +8,7 @@ library;
 
 import 'package:chat_outbox/chat_outbox.dart'
     show OutboxNumbering$Local, OutboxNumbering$Server;
+import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_histories.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_session_supabase.dart';
@@ -239,18 +240,20 @@ void main() {
           ),
         );
     final fake = await start(const AppConfig(), presence: true);
-    final presence = fake.account.backend.presence;
-    const ada = CachedChatId('ada');
-    final me = fake.account.backend.session.user!;
-    expect(presence.userOf(ada, row('Any name', senderId: me.id)), me.id);
-    expect(presence.userOf(ada, row(me.name)), isNull);
+    UserId? userOf(AccountBackend backend, CachedMessage message) =>
+        (backend.history.rowOf(message) as ChatMessage$User).senderId;
+    final backend = fake.account.backend;
+    final me = backend.session.user!;
+    expect(userOf(backend, row('Any name', senderId: me.id)), me.id);
+    expect(userOf(backend, row(me.name)), isNull);
 
     final supabase = await start(_supabase, server: BackendServer$Fake());
-    UserId? userOf(CachedMessage message) => supabase.account.backend.presence
-        .userOf(const CachedChatId('backend.1'), message);
-    expect(userOf(row('Ada', senderId: const UserId(2))), const UserId(2));
+    expect(
+      userOf(supabase.account.backend, row('Ada', senderId: const UserId(2))),
+      const UserId(2),
+    );
     // A name says nothing of who it is.
-    expect(userOf(row('user2')), isNull);
+    expect(userOf(supabase.account.backend, row('user2')), isNull);
   });
 
   test('a sent row sits at the device\'s own id in process, at the server\'s '

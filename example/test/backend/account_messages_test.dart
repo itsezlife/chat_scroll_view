@@ -117,13 +117,12 @@ Future<_Rig> _fake() async {
   );
   addTearDown(log.dispose);
   var up = true;
-  bool cut() => !up;
+  server.requests.isCut = () => !up;
   return (
     messages: AccountMessages$Fake(
       server,
       rows: ChatServerRows(OutgoingMedia()),
-      cut: cut,
-      commands: AccountCommands$Fake(log, cut: cut),
+      commands: AccountCommands$Fake(server, log),
     ),
     source: log,
     chat: chat,

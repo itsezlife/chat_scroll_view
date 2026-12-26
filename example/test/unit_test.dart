@@ -41,6 +41,7 @@ import 'backend/fake/reactors_source_test.dart' as reactors_source_test;
 import 'backend/fake/sync_source_state_test.dart' as sync_source_state_test;
 import 'backend/fake/sync_source_test.dart' as sync_source_test;
 import 'backend/fake/upload_transport_test.dart' as upload_transport_test;
+import 'backend/mention_directory_test.dart' as mention_directory_test;
 import 'backend/supabase/backend_adapter_test.dart' as backend_adapter_test;
 import 'backend/supabase/backend_client_test.dart' as backend_client_test;
 import 'backend/supabase/backend_message_cache_test.dart'
@@ -304,10 +305,14 @@ import 'feature/composer/controller/composer_session_test.dart'
     as composer_session_test;
 import 'feature/composer/controller/files_page_wiring_test.dart'
     as files_page_wiring_test;
+import 'feature/composer/controller/mention_suggestions_controller_test.dart'
+    as mention_suggestions_controller_test;
 import 'feature/composer/controller/panel_playback_hold_test.dart'
     as panel_playback_hold_test;
 import 'feature/composer/controller/panel_texture_warmer_test.dart'
     as panel_texture_warmer_test;
+import 'feature/composer/controller/pasted_mentions_test.dart'
+    as pasted_mentions_test;
 import 'feature/composer/data/draft_store_stored_test.dart'
     as draft_store_stored_test;
 import 'feature/composer/data/http_open_graph_resolver_test.dart'
@@ -678,6 +683,7 @@ import 'panel_perf/frame_metrics_test.dart' as panel_perf_frame_metrics_test;
 import 'panel_perf/report_test.dart' as panel_perf_report_test;
 
 void main() {
+  group('backend/mention_directory_test.dart', mention_directory_test.main);
   group('backend/chat_history_remote_test.dart', chat_history_remote_test.main);
   group(
     'feature/chat/controller/chat_actions_test.dart',
@@ -1636,6 +1642,14 @@ void main() {
   group(
     'feature/composer/controller/chat_edit_focus_test.dart',
     chat_edit_focus_test.main,
+  );
+  group(
+    'feature/composer/controller/mention_suggestions_controller_test.dart',
+    mention_suggestions_controller_test.main,
+  );
+  group(
+    'feature/composer/controller/pasted_mentions_test.dart',
+    pasted_mentions_test.main,
   );
   group(
     'feature/composer/controller/composer_session_seams_test.dart',

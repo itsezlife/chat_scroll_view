@@ -49,7 +49,9 @@ void main() {
         ),
       ],
       terms: ChatServerTerms(slowModeInterval: Duration(seconds: 5)),
-      hashtags: ['ours'],
+      hashtags: {
+        _group: ['ours'],
+      },
     );
     const theirs = AccountSeed(
       self: SelfUser(UserId(2), 'Lou'),
@@ -63,7 +65,9 @@ void main() {
           memberCount: 9,
         ),
       ],
-      hashtags: ['theirs'],
+      hashtags: {
+        _group: ['theirs'],
+      },
     );
 
     test('share nothing: the user, the chats, the counts, the rights and '
@@ -76,8 +80,16 @@ void main() {
       expect((facts.$1.memberCount, facts.$2.memberCount), (3, 9));
       expect(facts.$1.slowMode, const Duration(seconds: 5));
       expect(facts.$2.slowMode, isNull);
-      expect(a.mentions.suggestionsOf('hashtag', '').single.label, '#ours');
-      expect(b.mentions.suggestionsOf('hashtag', '').single.label, '#theirs');
+      Future<List<String>> tagsOf(AccountBackend$Fake backend) async => [
+        for (final tag in (await backend.mentions.suggestions(
+          _group,
+          'hashtag',
+          '',
+          limit: 5,
+        )).items)
+          tag.label,
+      ];
+      expect((await tagsOf(a), await tagsOf(b)), (['#ours'], ['#theirs']));
     });
 
     test(
