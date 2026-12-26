@@ -1,21 +1,21 @@
 import 'dart:async';
 
-import 'package:chat_ui/src/player/player_bar_controller.dart';
 import 'package:chat_ui/src/player/player_bar_state.dart';
+import 'package:chat_ui/src/player/player_controls.dart';
 import 'package:flutter/foundation.dart';
 
-/// Tells that time went by for what shows the position of the player bar's
-/// item: its line and its time.
+/// Tells that time went by for what shows the position of a player's item: its
+/// line and its times.
 ///
-/// The bar itself tells nobody: a position that moves is no change of its
+/// The player itself tells nobody: a position that moves is no change of its
 /// state. The clock ticks only while the item plays, as often as [step] asks
-/// for and never more often than a screen shows. Once the bar is hidden it
+/// for and never more often than a screen shows. Once the player has nothing it
 /// stands at the last position, so that a row that leaves leaves as it was.
 final class PlayerBarClock extends ChangeNotifier {
-  /// A clock of [bar].
-  PlayerBarClock(PlayerBarController bar) : _bar = bar {
-    bar.addListener(_onBar);
-    _onBar();
+  /// A clock of [player].
+  PlayerBarClock(PlayerControls player) : _player = player {
+    player.addListener(_onPlayer);
+    _onPlayer();
   }
 
   /// The shortest step: a frame of a fast screen.
@@ -24,17 +24,17 @@ final class PlayerBarClock extends ChangeNotifier {
   /// The longest step: a time in whole seconds is never late by more.
   static const Duration longest = Duration(milliseconds: 250);
 
-  PlayerBarController _bar;
+  PlayerControls _player;
   Timer? _timer;
   Duration _position = Duration.zero;
 
-  /// The bar it is of.
-  PlayerBarController get bar => _bar;
-  set bar(PlayerBarController value) {
-    if (value == _bar) return;
-    _bar.removeListener(_onBar);
-    _bar = value..addListener(_onBar);
-    _onBar();
+  /// The player it is of.
+  PlayerControls get player => _player;
+  set player(PlayerControls value) {
+    if (value == _player) return;
+    _player.removeListener(_onPlayer);
+    _player = value..addListener(_onPlayer);
+    _onPlayer();
   }
 
   /// Where the item is.
@@ -63,25 +63,22 @@ final class PlayerBarClock extends ChangeNotifier {
     _run();
   }
 
-  void _onBar() {
-    if (_bar.value is PlayerBarState$Shown) _tick();
+  void _onPlayer() {
+    if (_player.reading != null) _tick();
     _run();
   }
 
   void _run() {
     _timer?.cancel();
     _timer = null;
-    final isPlaying = switch (_bar.value) {
-      PlayerBarState$Shown(:final phase) => phase == PlayerBarPhase.playing,
-      PlayerBarState$Hidden() => false,
-    };
+    final isPlaying = _player.reading?.phase == PlayerBarPhase.playing;
     if (isPlaying && !_isMuted) {
       _timer = Timer.periodic(_step, (_) => _tick());
     }
   }
 
   void _tick() {
-    final position = _bar.position;
+    final position = _player.position;
     if (position == _position) return;
     _position = position;
     notifyListeners();
@@ -90,7 +87,7 @@ final class PlayerBarClock extends ChangeNotifier {
   @override
   void dispose() {
     _timer?.cancel();
-    _bar.removeListener(_onBar);
+    _player.removeListener(_onPlayer);
     super.dispose();
   }
 }

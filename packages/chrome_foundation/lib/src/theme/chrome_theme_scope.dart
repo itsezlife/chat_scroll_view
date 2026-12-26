@@ -7,6 +7,7 @@ import 'package:chrome_foundation/src/tokens/attach_tokens.dart';
 import 'package:chrome_foundation/src/tokens/bulletin_tokens.dart';
 import 'package:chrome_foundation/src/tokens/chat_list_tokens.dart';
 import 'package:chrome_foundation/src/tokens/composer_tokens.dart';
+import 'package:chrome_foundation/src/tokens/full_player_tokens.dart';
 import 'package:chrome_foundation/src/tokens/glass_material_tokens.dart';
 import 'package:chrome_foundation/src/tokens/panel_tokens.dart';
 import 'package:chrome_foundation/src/tokens/placeholder_tokens.dart';
@@ -67,6 +68,9 @@ enum ChromeThemeAspect {
 
   /// [PlayerBarTokens].
   playerBar,
+
+  /// [FullPlayerTokens].
+  fullPlayer,
 }
 
 /// The **chrome theme scope**: provides the palette and token groups to the
@@ -106,6 +110,7 @@ class ChromeThemeScope extends InheritedModel<ChromeThemeAspect> {
     ReactionChipTokens? reactionChip,
     RecordTokens? record,
     PlayerBarTokens? playerBar,
+    FullPlayerTokens? fullPlayer,
     super.key,
   }) : _palette = palette,
        _composer =
@@ -191,6 +196,12 @@ class ChromeThemeScope extends InheritedModel<ChromeThemeAspect> {
            switch (palette) {
              final palette? => PlayerBarTokens.fromPalette(palette),
              null => null,
+           },
+       _fullPlayer =
+           fullPlayer ??
+           switch (palette) {
+             final palette? => FullPlayerTokens.fromPalette(palette),
+             null => null,
            };
 
   /// A scope supplying every part of [data] verbatim.
@@ -214,6 +225,7 @@ class ChromeThemeScope extends InheritedModel<ChromeThemeAspect> {
          reactionChip: data.reactionChip,
          record: data.record,
          playerBar: data.playerBar,
+         fullPlayer: data.fullPlayer,
          key: key,
          child: child,
        );
@@ -233,6 +245,7 @@ class ChromeThemeScope extends InheritedModel<ChromeThemeAspect> {
   final ReactionChipTokens? _reactionChip;
   final RecordTokens? _record;
   final PlayerBarTokens? _playerBar;
+  final FullPlayerTokens? _fullPlayer;
 
   Object? _part(ChromeThemeAspect aspect) => switch (aspect) {
     ChromeThemeAspect.palette => _palette,
@@ -250,6 +263,7 @@ class ChromeThemeScope extends InheritedModel<ChromeThemeAspect> {
     ChromeThemeAspect.reactionChip => _reactionChip,
     ChromeThemeAspect.record => _record,
     ChromeThemeAspect.playerBar => _playerBar,
+    ChromeThemeAspect.fullPlayer => _fullPlayer,
   };
 
   /// The whole theme at [context]; depends on every part.
@@ -271,6 +285,7 @@ class ChromeThemeScope extends InheritedModel<ChromeThemeAspect> {
     reactionChip: reactionChipOf(context),
     record: recordOf(context),
     playerBar: playerBarOf(context),
+    fullPlayer: fullPlayerOf(context),
   );
 
   /// The semantic palette at [context].
@@ -331,6 +346,10 @@ class ChromeThemeScope extends InheritedModel<ChromeThemeAspect> {
   /// The player bar tokens at [context].
   static PlayerBarTokens playerBarOf(BuildContext context) =>
       _lookup(context, ChromeThemeAspect.playerBar)._playerBar!;
+
+  /// The full player tokens at [context].
+  static FullPlayerTokens fullPlayerOf(BuildContext context) =>
+      _lookup(context, ChromeThemeAspect.fullPlayer)._fullPlayer!;
 
   /// The record control tokens at [context].
   static RecordTokens recordOf(BuildContext context) =>

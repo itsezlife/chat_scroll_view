@@ -26,6 +26,7 @@ abstract final class ChromeStringsSnapshot {
     final record = strings.record;
     final player = strings.player;
     final controls = strings.playerControls;
+    final fullPlayer = strings.fullPlayer;
     final once = strings.viewOnce;
     return {
       for (final id in _knownPageIds) 'panel.tabLabel[$id]': panel.tabLabel(id),
@@ -513,6 +514,26 @@ abstract final class ChromeStringsSnapshot {
         'playerControls.speedSlider': controls.speedSlider,
         'playerControls.speedButton[1.5]': controls.speedButton('1.5'),
         'playerControls.speedStep[1.5]': controls.speedStep(1.5) ?? '',
+      },
+      if (fullPlayer != null) ...{
+        'fullPlayer.title': fullPlayer.title,
+        'fullPlayer.back': fullPlayer.back,
+        'fullPlayer.search': fullPlayer.search,
+        'fullPlayer.searchHint': fullPlayer.searchHint,
+        'fullPlayer.clearSearch': fullPlayer.clearSearch,
+        'fullPlayer.nothingFound': fullPlayer.nothingFound,
+        'fullPlayer.listFailed': fullPlayer.listFailed,
+        'fullPlayer.retryList': fullPlayer.retryList,
+        'fullPlayer.more': fullPlayer.more,
+        'fullPlayer.forward': fullPlayer.forward,
+        'fullPlayer.share': fullPlayer.share,
+        'fullPlayer.save': fullPlayer.save,
+        'fullPlayer.showInChat': fullPlayer.showInChat,
+        'fullPlayer.cast': fullPlayer.cast,
+        'fullPlayer.showCover': fullPlayer.showCover,
+        'fullPlayer.closeCover': fullPlayer.closeCover,
+        'fullPlayer.nothingFoundFor[x]': fullPlayer.nothingFoundFor('x'),
+        'fullPlayer.castingTo[x]': fullPlayer.castingTo('x'),
       },
       if (once != null) ...{
         'viewOnce.voiceHint': once.voiceHint,

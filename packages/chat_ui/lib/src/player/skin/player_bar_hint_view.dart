@@ -2,29 +2,34 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:chat_ui/src/player/player_bar_notice.dart';
-import 'package:chat_ui/src/player/skin/player_bar_slots.dart';
+import 'package:chat_ui/src/player/player_controls.dart';
 import 'package:chat_ui/src/player/skin/player_bar_specs.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
 /// Shows under [child], the speed button, that a hold on it leads to more
-/// speeds, when the bar tells `PlayerBarNotice.holdForSpeeds`. The hint goes by
+/// speeds, when the player tells
+/// `PlayerBarNotice.holdForSpeeds`. The hint goes by
 /// itself, and at any touch.
 class PlayerBarHint extends StatefulWidget {
-  /// A hint of [view]'s bar under [child].
+  /// A hint of [player] under [child].
   const PlayerBarHint({
-    required this.view,
+    required this.player,
+    required this.spec,
     required this.child,
     this.builder,
     super.key,
   });
 
-  /// What it is of.
-  final PlayerBarView view;
+  /// Tells when it is due.
+  final PlayerControls player;
+
+  /// How it looks and moves.
+  final PlayerBarHintSpec spec;
 
   /// The host's own hint, null for the stock one.
-  final PlayerBarPartBuilder? builder;
+  final Widget Function(BuildContext context, Widget stock)? builder;
 
   /// The button.
   final Widget child;
@@ -39,26 +44,26 @@ class _PlayerBarHintState extends State<PlayerBarHint>
   late final AnimationController _shown;
   Timer? _stay;
 
-  PlayerBarHintSpec get _spec => widget.view.style.hint;
+  PlayerBarHintSpec get _spec => widget.spec;
 
   @override
   void initState() {
     super.initState();
     _shown = AnimationController(vsync: this)..addStatusListener(_onStatus);
-    widget.view.bar.addNoticeListener(_onNotice);
+    widget.player.addNoticeListener(_onNotice);
   }
 
   @override
   void didUpdateWidget(PlayerBarHint oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.view.bar == widget.view.bar) return;
-    oldWidget.view.bar.removeNoticeListener(_onNotice);
-    widget.view.bar.addNoticeListener(_onNotice);
+    if (oldWidget.player == widget.player) return;
+    oldWidget.player.removeNoticeListener(_onNotice);
+    widget.player.addNoticeListener(_onNotice);
   }
 
   @override
   void dispose() {
-    widget.view.bar.removeNoticeListener(_onNotice);
+    widget.player.removeNoticeListener(_onNotice);
     if (_stay != null) {
       _stay!.cancel();
       GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointer);
@@ -164,6 +169,6 @@ class _PlayerBarHintState extends State<PlayerBarHint>
       liveRegion: true,
       arrow: arrow,
     );
-    return widget.builder?.call(context, widget.view, stock) ?? stock;
+    return widget.builder?.call(context, stock) ?? stock;
   }
 }

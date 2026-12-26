@@ -5,6 +5,7 @@ import 'package:chrome_foundation/src/strings/composer_strings.dart';
 import 'package:chrome_foundation/src/strings/connection_strings.dart';
 import 'package:chrome_foundation/src/strings/edit_menu_strings.dart';
 import 'package:chrome_foundation/src/strings/formatting_strings.dart';
+import 'package:chrome_foundation/src/strings/full_player_strings.dart';
 import 'package:chrome_foundation/src/strings/media_strings.dart';
 import 'package:chrome_foundation/src/strings/notification_strings.dart';
 import 'package:chrome_foundation/src/strings/pack_sheet_strings.dart';
@@ -32,8 +33,8 @@ import 'package:chrome_foundation/src/strings/view_once_strings.dart';
 final class ChromeStrings {
   /// Strings made of the fourteen groups every host has, [record] where the
   /// host records, [player] where it has a player bar, [playerControls]
-  /// where it shows a player's controls and [viewOnce] where it opens
-  /// messages that play once.
+  /// where it shows a player's controls, [fullPlayer] where it has a full
+  /// player and [viewOnce] where it opens messages that play once.
   const ChromeStrings({
     required this.panel,
     required this.composer,
@@ -52,6 +53,7 @@ final class ChromeStrings {
     this.record,
     this.player,
     this.playerControls,
+    this.fullPlayer,
     this.viewOnce,
   });
 
@@ -104,6 +106,9 @@ final class ChromeStrings {
 
   /// The controls of a player; null in a host that shows none.
   final PlayerControlStrings? playerControls;
+
+  /// The full player; null in a host without one.
+  final FullPlayerStrings? fullPlayer;
 
   /// Messages that play once; null in a host that opens none.
   final ViewOnceStrings? viewOnce;

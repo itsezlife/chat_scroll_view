@@ -21,6 +21,9 @@ enum PlayerBarPart {
   /// The volume.
   volume,
 
+  /// The button of the order.
+  order,
+
   /// The repeat button.
   repeat,
 
@@ -617,6 +620,8 @@ final class PlayerBarMenuSpec extends Equatable {
     this.placement,
     this.hasNames = true,
     this.hasIcons = true,
+    this.stepIcon = PlayerBarStepIcon.digits,
+    this.hasSliderLabel = true,
     this.mark = PlayerBarMenuMark.accent,
     this.stops = ChromeMenuSpeed.stops,
     this.suffix = 'x',
@@ -632,8 +637,14 @@ final class PlayerBarMenuSpec extends Equatable {
   /// Whether a step goes by its name; else by its digits.
   final bool hasNames;
 
-  /// Whether a step has a dial that points at its speed.
+  /// Whether its rows have icons.
   final bool hasIcons;
+
+  /// The icon of a step of the speed.
+  final PlayerBarStepIcon stepIcon;
+
+  /// Whether the slider has its name written on it.
+  final bool hasSliderLabel;
 
   /// How the step that plays is told from the others.
   final PlayerBarMenuMark mark;
@@ -653,6 +664,8 @@ final class PlayerBarMenuSpec extends Equatable {
     ChromeMenuPlacement? Function()? placement,
     bool? hasNames,
     bool? hasIcons,
+    PlayerBarStepIcon? stepIcon,
+    bool? hasSliderLabel,
     PlayerBarMenuMark? mark,
     List<double>? stops,
     String? suffix,
@@ -662,6 +675,8 @@ final class PlayerBarMenuSpec extends Equatable {
     placement: placement == null ? this.placement : placement(),
     hasNames: hasNames ?? this.hasNames,
     hasIcons: hasIcons ?? this.hasIcons,
+    stepIcon: stepIcon ?? this.stepIcon,
+    hasSliderLabel: hasSliderLabel ?? this.hasSliderLabel,
     mark: mark ?? this.mark,
     stops: stops ?? this.stops,
     suffix: suffix ?? this.suffix,
@@ -674,11 +689,22 @@ final class PlayerBarMenuSpec extends Equatable {
     placement,
     hasNames,
     hasIcons,
+    stepIcon,
+    hasSliderLabel,
     mark,
     stops,
     suffix,
     leaveAfter,
   ];
+}
+
+/// The icon of a step in the speed menu.
+enum PlayerBarStepIcon {
+  /// Its digits.
+  digits,
+
+  /// A dial whose hand stands further round the faster it is.
+  dial,
 }
 
 /// The hint under the speed button.

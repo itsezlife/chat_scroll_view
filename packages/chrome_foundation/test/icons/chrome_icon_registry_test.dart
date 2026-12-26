@@ -112,6 +112,7 @@ void main() {
         ChromeIconId.reversed,
         ChromeIconId.volumeLow,
         ChromeIconId.volumeHigh,
+        ChromeIconId.cast,
       ]),
     );
   });

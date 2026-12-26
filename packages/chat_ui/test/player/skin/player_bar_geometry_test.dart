@@ -93,9 +93,10 @@ void main() {
     expect(left(PlayerBarPart.next), 59);
     expect(left(PlayerBarPart.close), 761);
     expect(left(PlayerBarPart.repeat), 731);
-    expect(left(PlayerBarPart.volume), 697);
+    expect(left(PlayerBarPart.order), 701);
+    expect(left(PlayerBarPart.volume), 667);
     final time = alone.rectOf(PlayerBarSkinRig.part(PlayerBarPart.time));
-    expect(time.right, 693);
+    expect(time.right, 663);
     expect(
       alone.rectOf(PlayerBarSkinRig.text).right,
       closeTo(time.left - 8, 0.01),

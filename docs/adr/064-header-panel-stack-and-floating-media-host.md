@@ -13,8 +13,8 @@ Playback is owned above navigation: these surfaces observe and command, and
 none can stop it by closing.
 
 **Status**: Proposed (2026-12-26, audio; decided with the maintainer in the
-audio map, 2026-12-25; the stack and the bar's controller are built, the rest
-is not)  
+audio map, 2026-12-25; the stack, the bar and the floating media host are
+built)  
 **Date**: 2026-12-26  
 **Relates to**: [ADR 063](063-audio-in-the-chat.md) (audio in the chat),
 [ADR 020](020-package-topology.md) (amended: no new package),
@@ -138,10 +138,27 @@ intent carries the account (rule 20).
 | Mount | Once, by the app, above navigation, like the notice host; never per screen (rule 12). |
 | Slots | The round float now; a regular video's picture in picture later; each with its own remembered place (rule 18). |
 | Who draws the round | One predicate, "can the row show the picture now": the row reports visibility and that its screen is in the tree. Anything else (scrolled away, a screen pushed over the chat, another screen after leaving) means the float (rule 13). A surface can declare it never shows rows. |
-| Hand-over | No gap: the receiving surface holds the last frame until the engine's picture arrives, and the move is a flight between the two rectangles (rule 14). |
+| Hand-over | No gap: the receiving surface holds the last frame until the engine's picture arrives, and the move is the float's passage: a flight between the two rectangles is one of them (rule 14, corrected below). |
 | Hidden is not closed | The float hides while the round recorder is open or the picture has no frame, and playback goes on (rule 17). |
 | Place and gestures | Place, snapping, margins, the keyboard and the dismissal gesture are a float policy per platform (rules 15, 16). Dismissing stops the voice slot. Tap toggles. |
 | Several windows | The float belongs to the last active window; one bar per window, closed together. |
+
+Built 2026-12-26: `FloatingMediaController` (headless), `FloatingMediaPolicy`,
+the sealed `FloatingMediaState`; `FloatingMediaHost`, and `FloatingRound` as the
+first float in it. The state by trigger table is
+`.scratch/audio/round-float-table.md`.
+
+| Point | Settled as |
+| ----- | ---------- |
+| The passage | **Correction to rule 14**: no reference flies the picture between the row and the float. Android grows it in its place (seen in the recordings), iOS and the desktop slide it in from past an edge. Those are the presets; the flight is a passage a host can choose (`FloatingMediaPassage$Flight`), from the rectangle the row reports |
+| Double picture | The row has the picture from the first frame it can; the float that leaves still shows it for its 250 ms, as the reference does |
+| When it comes | Two frames after a start, since a row answers at the end of a frame; at once when a row loses the picture |
+| No window active | The last active window keeps it: an app in the background moves nothing. When it closes, the one active before it. Without a window there is no float, and the item plays on. In another window it is there at once, at rest |
+| Tablet columns | A value of the policy's rest. Android and iOS: the window is one room, over all columns. Desktop: each column's list is an area its screen reports (`FloatingMediaAreaBox`); the place names the area, and the main one stands in for one that is gone |
+| Hidden | While a round is recorded, while the host asks, when the item cannot play, and on the desktop until there is a picture. Only Android's source hides it while recording; the rule above is followed on all, by one value |
+| Thrown out | Ends the voice slot when it is out of the window (Android), or silences it at once and ends it then (iOS, desktop). Another item the user started meanwhile is left alone |
+| Place | Per window size over restarts, while the app runs, or always, through `FloatingMediaPlaces` |
+| Floats | The host takes any widgets; a later kind brings its own and keeps its place under its own `slot` name |
 
 ### Reflect, never decide
 
@@ -181,11 +198,12 @@ The tickets record no rejected alternative for these components.
 
 ## Unverified
 
-The float's place rules, and the motion values of every platform but Android
-(rule 8), are read from source, not seen side by side.
+The motion values and the float's rules of every platform but Android (rule 8)
+are read from source, not seen side by side. On Android the float's keyboard
+rule, its taps, its hiding while recording and the left side are from source.
+Our own recording against the reference's is still to be made.
 
 ## Open
 
-- Which window owns the float when none is active, and tablet columns.
 - For the device pass: the bar during chat list search on Android, the
   float over the media viewer and during a call, an account switch.

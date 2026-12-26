@@ -126,6 +126,7 @@ class ChromeMenuSpeedSlider extends StatefulWidget {
     required this.label,
     required this.onChanged,
     this.range = ChromeMenuSpeedRange.standard,
+    this.writesLabel = true,
     super.key,
   });
 
@@ -141,6 +142,7 @@ class ChromeMenuSpeedSlider extends StatefulWidget {
     required String label,
     required ChromeMenuSpeedChanged onChanged,
     ChromeMenuSpeedRange range = ChromeMenuSpeedRange.standard,
+    bool writesLabel = true,
   }) => ChromeMenuEntry.custom(
     height: height,
     builder: (context, menu) => ChromeMenuSpeedSlider(
@@ -148,6 +150,7 @@ class ChromeMenuSpeedSlider extends StatefulWidget {
       label: label,
       onChanged: onChanged,
       range: range,
+      writesLabel: writesLabel,
     ),
   );
 
@@ -159,6 +162,10 @@ class ChromeMenuSpeedSlider extends StatefulWidget {
 
   /// The words at the start ("Speed").
   final String label;
+
+  /// Whether [label] is written at the start, the speed at the end; else the
+  /// speed alone, at the start. A screen reader says both ways.
+  final bool writesLabel;
 
   /// Hears each move.
   final ChromeMenuSpeedChanged onChanged;
@@ -307,7 +314,7 @@ class _ChromeMenuSpeedSliderState extends State<ChromeMenuSpeedSlider>
               painter: _SpeedPainter(
                 range: widget.range,
                 value: _$value.value,
-                label: widget.label,
+                label: widget.writesLabel ? widget.label : null,
                 textStyle: text,
                 textColor: textColor,
                 onFill: palette.onAccent,
@@ -353,7 +360,9 @@ class _SpeedPainter extends CustomPainter {
 
   final ChromeMenuSpeedRange range;
   final double value;
-  final String label;
+
+  /// The words at the start; null for the speed there.
+  final String? label;
   final TextStyle textStyle;
   final Color textColor;
   final Color onFill;
@@ -417,19 +426,19 @@ class _SpeedPainter extends CustomPainter {
       canvas.restore();
     }
 
-    words(label, atStart: true);
+    if (label case final label?) words(label, atStart: true);
 
-    // The speed at the end edge, rolling as it changes.
+    // The speed at its edge, rolling as it changes: the end, or the start
+    // where there is no label.
+    final atLeft = rtl == (label != null);
     final width = this.words.sizeAt(roll).width;
-    final left = rtl
+    final left = atLeft
         ? ChromeMenuSpeedSlider.textInset
         : size.width - ChromeMenuSpeedSlider.textInset - width;
     final bounds =
         Offset(left, (size.height - this.words.height) / 2) &
         this.words.sizeAt(roll);
-    // On the row's end: the right, or the left under a right-to-left
-    // direction.
-    final align = rtl ? ChromeRollingAlign.left : ChromeRollingAlign.right;
+    final align = atLeft ? ChromeRollingAlign.left : ChromeRollingAlign.right;
     this.words.paint(
       canvas,
       bounds,

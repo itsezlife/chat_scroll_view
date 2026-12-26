@@ -1,4 +1,5 @@
 import 'package:chrome_foundation/src/palette/chrome_palette.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart';
 
 /// What the rows of a **chrome menu** measure, whatever its look: a value
@@ -31,6 +32,7 @@ final class ChromeMenuStyle {
     this.maxWidth = double.infinity,
     this.screenMargin = 8,
     this.disabledOpacity = 0.5,
+    this.cards,
   });
 
   /// The reference's menu row: 48 tall, an icon of 24 at 18 in, the label
@@ -95,6 +97,10 @@ final class ChromeMenuStyle {
   /// How opaque a disabled row is.
   final double disabledOpacity;
 
+  /// The cards the groups of the classic popup stand on, one each, with the
+  /// screen between them; null for one card under all, its gaps bands.
+  final ChromeMenuCards? cards;
+
   /// This style with the given fields replaced.
   ChromeMenuStyle copyWith({
     double? rowHeight,
@@ -114,6 +120,7 @@ final class ChromeMenuStyle {
     double? maxWidth,
     double? screenMargin,
     double? disabledOpacity,
+    ChromeMenuCards? Function()? cards,
   }) => ChromeMenuStyle(
     rowHeight: rowHeight ?? this.rowHeight,
     rowInset: rowInset ?? this.rowInset,
@@ -132,6 +139,7 @@ final class ChromeMenuStyle {
     maxWidth: maxWidth ?? this.maxWidth,
     screenMargin: screenMargin ?? this.screenMargin,
     disabledOpacity: disabledOpacity ?? this.disabledOpacity,
+    cards: cards == null ? this.cards : cards(),
   );
 
   @override
@@ -153,7 +161,8 @@ final class ChromeMenuStyle {
       other.minWidth == minWidth &&
       other.maxWidth == maxWidth &&
       other.screenMargin == screenMargin &&
-      other.disabledOpacity == disabledOpacity;
+      other.disabledOpacity == disabledOpacity &&
+      other.cards == cards;
 
   @override
   int get hashCode => Object.hash(
@@ -174,7 +183,48 @@ final class ChromeMenuStyle {
     maxWidth,
     screenMargin,
     disabledOpacity,
+    cards,
   );
+}
+
+/// The cards of a popup whose groups stand apart.
+@immutable
+final class ChromeMenuCards {
+  /// Cards with corners of [radius].
+  const ChromeMenuCards({
+    this.radius = 12,
+    this.customRadius = 6,
+    this.shadows = const [
+      BoxShadow(
+        color: Color(0x3F000000),
+        blurRadius: 1.33,
+        offset: Offset(0, 0.33),
+      ),
+    ],
+  });
+
+  /// Each card, for a test that looks for them.
+  static const Key cardKey = ValueKey('chrome-menu-card');
+
+  /// The corners of a group with rows to choose from.
+  final double radius;
+
+  /// The corners of a group of custom rows alone (a slider).
+  final double customRadius;
+
+  /// The shadow of each.
+  final List<BoxShadow> shadows;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChromeMenuCards &&
+      other.radius == radius &&
+      other.customRadius == customRadius &&
+      listEquals(other.shadows, shadows);
+
+  @override
+  int get hashCode =>
+      Object.hash(radius, customRadius, Object.hashAll(shadows));
 }
 
 /// The colours of a **chrome menu**'s rows, from the palette by the look.

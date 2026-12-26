@@ -5,10 +5,11 @@ import 'package:chat_ui/src/player/player_bar_policy.dart';
 import 'package:chat_ui/src/player/player_bar_speed.dart';
 import 'package:flutter/foundation.dart';
 
-/// What the speed button and its menu do, by a [PlayerBarSpeedRule].
-final class FullPlayerSpeed {
+/// What a player's speed button and its menu do, by a [PlayerBarSpeedRule];
+/// the player bar and the full player have one each.
+final class PlayerSpeedButton {
   /// The button over the speed [read] tells, null while there is no button.
-  FullPlayerSpeed({
+  PlayerSpeedButton({
     required this.rule,
     required this.read,
     required this.write,
@@ -52,16 +53,21 @@ final class FullPlayerSpeed {
     _ => null,
   };
 
-  /// A press on the button.
-  void tap() {
+  /// A press on the button: the next speed, or the menu. Answers whether it
+  /// set a speed.
+  bool tap() {
     final now = _now;
-    if (now == null) return;
+    if (now == null) return false;
     final (rule, speed) = now;
     _keep(speed);
     final next = rule.tap.next(speed, other: _other);
-    if (next == null) return onMenu();
+    if (next == null) {
+      onMenu();
+      return false;
+    }
     _set(next);
     _tell(speed, next, PlayerBarSpeedCause.tap);
+    return true;
   }
 
   /// The button is held, or a pointer rests on it.

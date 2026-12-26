@@ -35,6 +35,21 @@ void main() {
       expect(frame.rect.right, 388);
     });
 
+    test('stands inside the edge it lines up with, by the inset', () {
+      Rect at(ChromeMenuAlign align, {TextDirection? direction}) =>
+          ChromeMenuFit.place(
+            anchor: const Rect.fromLTWH(100, 40, 240, 48),
+            size: _size,
+            bounds: _bounds,
+            textDirection: direction ?? TextDirection.ltr,
+            placement: ChromeMenuPlacement(align: align, inset: 4),
+          ).rect;
+      expect(at(ChromeMenuAlign.start).left, 104);
+      expect(at(ChromeMenuAlign.end).right, 336);
+      expect(at(ChromeMenuAlign.end, direction: TextDirection.rtl).left, 104);
+      expect(at(ChromeMenuAlign.center).center.dx, 220);
+    });
+
     test('flips above when it does not fit below but fits above', () {
       final frame = ChromeMenuFit.place(
         anchor: const Rect.fromLTWH(20, 700, 48, 48),

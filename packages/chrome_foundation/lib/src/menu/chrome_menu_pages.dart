@@ -4,6 +4,7 @@ import 'package:chrome_foundation/src/menu/chrome_menu_entry.dart';
 import 'package:chrome_foundation/src/menu/chrome_menu_gesture.dart';
 import 'package:chrome_foundation/src/menu/chrome_menu_row.dart';
 import 'package:chrome_foundation/src/menu/chrome_menu_style.dart';
+import 'package:chrome_foundation/src/theme/chrome_theme_scope.dart';
 import 'package:chrome_foundation/src/theme/chrome_typography.dart';
 import 'package:flutter/widgets.dart';
 
@@ -286,7 +287,8 @@ class ChromeMenuPageRows extends StatelessWidget {
           ),
           ChromeMenuGap() => SizedBox(
             height: style.gapHeight,
-            child: ColoredBox(color: colors.gap),
+            // Between cards the screen shows.
+            child: style.cards == null ? ColoredBox(color: colors.gap) : null,
           ),
           ChromeMenuSubheader(:final label) => SizedBox(
             height: style.subheaderHeight,
@@ -326,7 +328,10 @@ class ChromeMenuPageRows extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: rows,
+          children: switch (style.cards) {
+            final cards? => _onCards(context, cards, entries, rows),
+            null => rows,
+          },
         ),
       ),
     );
@@ -338,6 +343,59 @@ class ChromeMenuPageRows extends StatelessWidget {
       ),
       child: Opacity(opacity: (1 - slide.abs()).clamp(0.0, 1.0), child: column),
     );
+  }
+
+  /// [rows] with those between two gaps on a card of their own.
+  List<Widget> _onCards(
+    BuildContext context,
+    ChromeMenuCards cards,
+    List<ChromeMenuEntry> entries,
+    List<Widget> rows,
+  ) {
+    final surface = ChromeThemeScope.paletteOf(context).surface;
+    // The row back to the page before is none of the entries.
+    final before = rows.length - entries.length;
+    final column = <Widget>[];
+    var group = <Widget>[];
+    var isCustom = true;
+    void close() {
+      if (group.isEmpty) return;
+      final radius = BorderRadius.circular(
+        isCustom ? cards.customRadius : cards.radius,
+      );
+      column.add(
+        _Card(
+          decoration: BoxDecoration(
+            color: surface,
+            borderRadius: radius,
+            boxShadow: cards.shadows,
+          ),
+          child: ClipRRect(
+            borderRadius: radius,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: group,
+            ),
+          ),
+        ),
+      );
+      group = [];
+      isCustom = true;
+    }
+
+    for (final (index, row) in rows.indexed) {
+      final entry = index < before ? null : entries[index - before];
+      if (entry is ChromeMenuGap) {
+        close();
+        column.add(row);
+        continue;
+      }
+      group.add(row);
+      isCustom = isCustom && entry is ChromeMenuCustom;
+    }
+    close();
+    return column;
   }
 }
 
@@ -382,4 +440,19 @@ class _BackArrowPainter extends CustomPainter {
   @override
   bool shouldRepaint(_BackArrowPainter oldDelegate) =>
       oldDelegate.color != color;
+}
+
+/// The card of a group.
+class _Card extends StatelessWidget {
+  const _Card({required this.decoration, required this.child});
+
+  final BoxDecoration decoration;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    key: ChromeMenuCards.cardKey,
+    decoration: decoration,
+    child: child,
+  );
 }

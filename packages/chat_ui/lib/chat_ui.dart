@@ -94,6 +94,9 @@
 /// The reactions the user has not seen (`UnreadReactionsController`) are read
 /// as their messages come into view; a side control
 /// (`UnreadReactionsControl`) counts them and goes to the next.
+///
+/// A playing round video floats over the app while no row can show it
+/// (`FloatingMediaController`, `FloatingMediaHost`, `FloatingRound`).
 library;
 
 export 'src/back/chat_back_ladder.dart';
@@ -129,10 +132,40 @@ export 'src/connection/connection_status_line.dart';
 export 'src/cue/chat_cue_policy.dart';
 export 'src/cue/chat_cues.dart';
 export 'src/cue/chat_ui_cues.dart';
+export 'src/floating/floating_media_controller.dart';
+export 'src/floating/floating_media_layout.dart';
+export 'src/floating/floating_media_place.dart';
+export 'src/floating/floating_media_places.dart';
+export 'src/floating/floating_media_places_store.dart';
+export 'src/floating/floating_media_policy.dart';
+export 'src/floating/floating_media_release.dart';
+export 'src/floating/floating_media_rest.dart';
+export 'src/floating/floating_media_state.dart';
+export 'src/floating/skin/floating_media_areas.dart';
+export 'src/floating/skin/floating_media_drag_motion.dart';
+export 'src/floating/skin/floating_media_host.dart';
+export 'src/floating/skin/floating_media_motion.dart';
+export 'src/floating/skin/floating_media_passage.dart';
+export 'src/floating/skin/floating_round.dart';
+export 'src/floating/skin/floating_round_parts.dart';
+export 'src/floating/skin/floating_round_style.dart';
+export 'src/floating/skin/floating_round_surface.dart';
 export 'src/full_player/full_player_controller.dart';
 export 'src/full_player/full_player_policy.dart';
 export 'src/full_player/full_player_seams.dart';
 export 'src/full_player/full_player_state.dart';
+export 'src/full_player/skin/full_player_art.dart';
+export 'src/full_player/skin/full_player_buttons.dart';
+export 'src/full_player/skin/full_player_controls.dart';
+export 'src/full_player/skin/full_player_frames.dart';
+export 'src/full_player/skin/full_player_line.dart';
+export 'src/full_player/skin/full_player_panel.dart';
+export 'src/full_player/skin/full_player_presenter.dart';
+export 'src/full_player/skin/full_player_sheet.dart';
+export 'src/full_player/skin/full_player_slots.dart';
+export 'src/full_player/skin/full_player_specs.dart';
+export 'src/full_player/skin/full_player_style.dart';
+export 'src/full_player/skin/full_player_tracks.dart';
 export 'src/header/chat_header_controller.dart';
 export 'src/header/chat_header_state.dart';
 export 'src/header/header_tap_guard.dart';
@@ -180,11 +213,13 @@ export 'src/player/player_bar_policy.dart';
 export 'src/player/player_bar_speed.dart';
 export 'src/player/player_bar_state.dart';
 export 'src/player/player_bar_text.dart';
+export 'src/player/player_controls.dart';
 export 'src/player/skin/player_bar_controls.dart';
 export 'src/player/skin/player_bar_frames.dart';
 export 'src/player/skin/player_bar_hint_view.dart';
 export 'src/player/skin/player_bar_line_view.dart';
 export 'src/player/skin/player_bar_opener.dart';
+export 'src/player/skin/player_bar_order_button.dart';
 export 'src/player/skin/player_bar_panel.dart';
 export 'src/player/skin/player_bar_row.dart';
 export 'src/player/skin/player_bar_shell.dart';
@@ -196,6 +231,11 @@ export 'src/player/skin/player_bar_style.dart';
 export 'src/player/skin/player_bar_swipe.dart';
 export 'src/player/skin/player_bar_text_view.dart';
 export 'src/player/skin/player_bar_volume_button.dart';
+export 'src/player/skin/player_menu_anchor.dart';
+export 'src/player/skin/player_order_menu.dart';
+export 'src/player/skin/player_repeat_menu.dart';
+export 'src/player/skin/player_seek_area.dart';
+export 'src/player/skin/player_speed_control.dart';
 export 'src/presence/chat_activity_text.dart';
 export 'src/presence/chat_status_subtitle.dart';
 export 'src/presence/presence_strings_wording.dart';
@@ -282,6 +322,7 @@ export 'src/view_once/skin/view_once_button.dart';
 export 'src/view_once/skin/view_once_control.dart';
 export 'src/view_once/skin/view_once_dust.dart';
 export 'src/view_once/skin/view_once_dust_view.dart';
+export 'src/view_once/skin/view_once_flame.dart';
 export 'src/view_once/skin/view_once_frame.dart';
 export 'src/view_once/skin/view_once_hint.dart';
 export 'src/view_once/skin/view_once_media.dart';

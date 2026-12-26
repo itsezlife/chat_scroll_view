@@ -47,7 +47,7 @@ void main() {
 
     testWidgets('its outline is as wide as the words', (tester) async {
       await PlayerBarSkinRig.pump(tester);
-      final outline = find.byKey(PlayerBarSpeedButton.outlineKey);
+      final outline = find.byKey(PlayerSpeedControl.outlineKey);
       final narrow = tester.getSize(outline);
       expect(narrow.height, 13.5);
       final text = tester.getSize(
@@ -121,6 +121,60 @@ void main() {
       await tester.pumpAndSettle();
       expect(menu, findsNothing);
       expect(rig.rig.notices, hasLength(1));
+    });
+
+    testWidgets('the slider and the steps stand on cards of their own', (
+      tester,
+    ) async {
+      await PlayerBarSkinRig.pump(tester);
+      await (await hold(tester)).up();
+      await tester.pumpAndSettle();
+      final cards = find.byKey(ChromeMenuCards.cardKey);
+      expect(cards, findsNWidgets(2));
+      final slider = tester.getRect(cards.first);
+      final steps = tester.getRect(cards.last);
+      expect(slider.height, 44);
+      expect(steps.height, 48 * 6);
+      expect(slider.width, steps.width);
+      expect(slider.width, greaterThanOrEqualTo(196));
+      expect(steps.top - slider.bottom, 6.5);
+      expect(slider.top - tester.getRect(button).bottom, 2);
+      final radii = [
+        for (final card in tester.widgetList<DecoratedBox>(cards))
+          (card.decoration as BoxDecoration).borderRadius,
+      ];
+      expect(radii, [BorderRadius.circular(6), BorderRadius.circular(12)]);
+    });
+
+    testWidgets('a step has its digits for an icon, a host may have dials', (
+      tester,
+    ) async {
+      final rig = await PlayerBarSkinRig.pump(tester);
+      await (await hold(tester)).up();
+      await tester.pumpAndSettle();
+      expect(find.text('1.5x'), findsOneWidget);
+      expect(find.byType(PlayerBarDial), findsNothing);
+      // In the middle of the icon's place, 18 in and 24 wide.
+      final card = tester.getRect(find.byKey(ChromeMenuCards.cardKey).last);
+      expect(
+        tester.getCenter(find.text('1.5x')).dx - card.left,
+        closeTo(30, 0.5),
+      );
+      expect(tester.widget<ChromeMenuSpeedSlider>(menu).writesLabel, isFalse);
+      expect(tester.widget<ChromeMenuSpeedSlider>(menu).range.stops, isEmpty);
+      await tester.tapAt(const Offset(20, 550));
+      await tester.pumpAndSettle();
+      const android = PlayerBarStyle.android;
+      rig.setStyle(
+        android.copyWith(
+          menu: android.menu.copyWith(stepIcon: PlayerBarStepIcon.dial),
+        ),
+      );
+      await tester.pump();
+      await (await hold(tester)).up();
+      await tester.pumpAndSettle();
+      expect(find.byType(PlayerBarDial), findsNWidgets(6));
+      expect(find.text('1.5x'), findsNothing);
     });
 
     testWidgets('marks the step that plays', (tester) async {

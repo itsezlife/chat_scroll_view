@@ -6,6 +6,7 @@ import 'package:chrome_foundation/src/strings/composer_strings.dart';
 import 'package:chrome_foundation/src/strings/connection_strings.dart';
 import 'package:chrome_foundation/src/strings/edit_menu_strings.dart';
 import 'package:chrome_foundation/src/strings/formatting_strings.dart';
+import 'package:chrome_foundation/src/strings/full_player_strings.dart';
 import 'package:chrome_foundation/src/strings/media_strings.dart';
 import 'package:chrome_foundation/src/strings/notification_strings.dart';
 import 'package:chrome_foundation/src/strings/pack_sheet_strings.dart';
@@ -144,6 +145,17 @@ class ChromeStringsScope extends InheritedWidget {
       'ChromeStrings.playerControls.',
     );
     return controls!;
+  }
+
+  /// The full player's strings at [context]; see [of]. A host with one supplies
+  /// `ChromeStrings.fullPlayer`.
+  static FullPlayerStrings fullPlayerOf(BuildContext context) {
+    final fullPlayer = of(context).fullPlayer;
+    assert(
+      fullPlayer != null,
+      'The full player needs its words: supply ChromeStrings.fullPlayer.',
+    );
+    return fullPlayer!;
   }
 
   /// The strings of a message that plays once at [context]; see [of]. A host

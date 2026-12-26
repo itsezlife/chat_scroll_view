@@ -421,9 +421,53 @@ controller only.
 | --- | --- |
 | a size, the order of the parts, a motion | `PlayerBarStyle` (`copyWith`, `withPart`) |
 | the colours | `PlayerBarTokens` in the theme |
-| a part, the text, the line, the hint, the menu's rows | `PlayerBarSlots` |
-| the menu's look | `PlayerBarMenuSpec.look` |
+| a part, the text, the line, the hint, the menus' rows | `PlayerBarSlots` |
+| the orders in the menu of the order button | `PlayerBarKindRule.orders` |
+| the menu's look, digits or dials for icons, the slider's name | `PlayerBarMenuSpec` |
 | where the bar stands in an app | `PlayerBarShell.builder` |
+
+### The floating round video
+
+A round video goes on over the app while its row cannot show it: scrolled away,
+under another screen, or with its chat left. The controller is made once for the
+app and the host goes once over the navigator, never into a screen. It follows
+playback and never owns it.
+
+```dart
+final float = FloatingMediaController(
+  player: player, // the app's one
+  rows: rowPictures, // the MediaRowPictures the chats have in scope
+  policy: FloatingMediaPolicy.of(platform),
+  places: await FloatingMediaPlacesStore.load(storage, namespace: 'float'),
+  recording: isRecordingRound, // hides it; the item plays on
+)..addRevealListener((item) => router.reveal(item.key)); // a double tap
+
+MaterialApp(
+  builder: (context, child) => FloatingMediaHost(
+    floats: [
+      FloatingRound(
+        controller: float,
+        style: FloatingRoundStyle.of(platform),
+        areas: areas, // desktop: what each FloatingMediaAreaBox reports
+      ),
+    ],
+    child: child!,
+  ),
+);
+```
+
+With several windows each has a host whose `FloatingRound.window` names it; call
+`attach`, `activate` and `detach` as they come, are used and go.
+
+| To change | Give |
+| --- | --- |
+| whether there is one, its size, how long its place is kept | `FloatingMediaPolicy` |
+| where it rests, what letting go does | a `FloatingMediaRest`, a `FloatingMediaRelease` of your own |
+| how it comes and goes, a flight out of the row | `FloatingMediaMotion.passage` (`FloatingMediaPassage$Flight`) |
+| the drag's fade, the spring, the throw | the rest of `FloatingMediaMotion` |
+| the ring, the shadow, the disc | `FloatingRoundStyle` |
+| a part, or all of its look | `FloatingRoundParts` |
+| something else that floats | another widget in `FloatingMediaHost.floats` |
 
 ### The full player
 
@@ -454,6 +498,32 @@ are in view, and the queue loads on near an end.
 | what a search finds | `FullPlayerMatch` |
 | the list of a queue of your own | `windowOf` with a `FullPlayerWindow` |
 | other devices | `PlayerCast` |
+
+The stock look opens over it, as a sheet or as a panel at the bar, by the
+policy's form for the window. Opening it puts the keyboard away; closing it does
+not bring it back.
+
+```dart
+final presenter = FullPlayerPresenter(
+  full: full,
+  style: FullPlayerStyle.of(platform),
+);
+
+presenter.open(context, anchor: barRect);
+```
+
+| To change | Give |
+| --- | --- |
+| a size, a motion, the order of the buttons | `FullPlayerStyle` (`copyWith`) |
+| how high the sheet rests | a `FullPlayerRestRule` in `FullPlayerSheetSpec.rest` |
+| the colours | `FullPlayerTokens` in the theme |
+| the words | `ChromeStrings.fullPlayer`, `ChromeStrings.playerControls` |
+| a part, a row, a picture, the header | `FullPlayerSlots` |
+| a wide button under the controls | `FullPlayerSlots.below` |
+| more rows in a menu | `FullPlayerSlots.actionEntries`, `modeEntries`, `speedEntries` |
+
+`FullPlayerSheet`, `FullPlayerPanel` and `FullPlayerControls` can each be
+mounted on their own.
 
 ### Playing a chat's items
 
@@ -538,7 +608,7 @@ app's navigator for the blurred chat; without one the chat is dimmed.
 | when it opens, closes, asks and is spent | `ViewOncePolicy` |
 | whether screenshots and recordings are blocked | `ViewOncePolicy.hidesFromScreenshots` (on for Android and the desktop); it needs a `ViewOnceDevice`, whose `guard` says what each platform can do |
 | which other sounds make room | `ViewOncePolicy.voiceSound`, `roundSound` |
-| a size, a colour, a curve, the sparks, the dust | `ViewOnceStyle` |
+| a size, a colour, a curve, the sparks, the flame, the dust | `ViewOnceStyle` |
 | one part | `ViewOnceSlots`: backdrop, round, ring, waveform, control, hint, close |
 | the bubble | `message`; it is the host's |
 | all of it | your own widgets over `ViewOnceController`; call `left` once they have gone |

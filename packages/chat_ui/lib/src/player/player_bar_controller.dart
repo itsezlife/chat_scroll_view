@@ -4,8 +4,9 @@ import 'dart:math' as math;
 import 'package:chat_ui/src/player/player_bar_facts.dart';
 import 'package:chat_ui/src/player/player_bar_notice.dart';
 import 'package:chat_ui/src/player/player_bar_policy.dart';
-import 'package:chat_ui/src/player/player_bar_speed.dart';
 import 'package:chat_ui/src/player/player_bar_state.dart';
+import 'package:chat_ui/src/player/player_controls.dart';
+import 'package:chat_ui/src/player/player_speed_button.dart';
 import 'package:flutter/foundation.dart';
 import 'package:mpx_player/mpx_player.dart';
 
@@ -105,7 +106,8 @@ typedef PlayerBarVeto =
 /// the user wants to go, [addNoticeListener] what to tell them and
 /// [addSpeedMenuListener] that the speed menu opens. A listener added twice
 /// hears once. After [dispose] every call is a silent no-op.
-final class PlayerBarController implements ValueListenable<PlayerBarState> {
+final class PlayerBarController
+    implements ValueListenable<PlayerBarState>, PlayerControls {
   /// The bar over [player].
   ///
   /// [factsOf] looks up what the host knows of an item, by its key. [mayAct]
@@ -134,12 +136,28 @@ final class PlayerBarController implements ValueListenable<PlayerBarState> {
        _policy = policy,
        _factsOf = factsOf,
        _mayAct = mayAct,
-       _otherSpeed = otherSpeed,
        _hint = hint,
        _onHint = onHint,
        _random = random ?? math.Random().nextDouble,
        _clock = clock ?? _elapsed,
        _filter = filter {
+    _speed = PlayerSpeedButton(
+      rule: () => _policy.speed,
+      read: () => switch (_shown) {
+        final shown? when shown.controls.contains(PlayerBarControl.speed) =>
+          shown.speed,
+        _ => null,
+      },
+      write: (speed) => _slot?.setSpeed(speed),
+      onNotice: (notice) => _tell(_noticeListeners, notice),
+      onMenu: () {
+        for (final listener in [..._speedMenuListeners]) {
+          listener();
+        }
+      },
+      onChanged: _refresh,
+      other: otherSpeed,
+    );
     for (final source in _sources) {
       source.addListener(_refresh);
     }
@@ -152,7 +170,7 @@ final class PlayerBarController implements ValueListenable<PlayerBarState> {
   final ValueChanged<PlayerBarHintRecord>? _onHint;
   final ValueGetter<double> _random;
   final ValueGetter<Duration> _clock;
-  double? _otherSpeed;
+  late final PlayerSpeedButton _speed;
   PlayerBarHintRecord _hint;
 
   static final Stopwatch _stopwatch = Stopwatch()..start();
@@ -187,12 +205,19 @@ final class PlayerBarController implements ValueListenable<PlayerBarState> {
     _ => null,
   };
 
+  @override
+  PlayerReading? get reading => _shown;
+
+  @override
+  PlayerBarSpeedRule? get speedRule => _policy.speed;
+
   /// Whether [dispose] was called.
   bool get isDisposed => _isDisposed;
   bool _isDisposed = false;
 
   /// Where the shown item is now, or where the user holds it; read while
   /// painting.
+  @override
   Duration get position => _seekPosition ?? _slot?.position ?? Duration.zero;
 
   /// The rules; another one takes effect at once, as when the window changes
@@ -241,18 +266,22 @@ final class PlayerBarController implements ValueListenable<PlayerBarState> {
 
   /// Hears what to tell the user: a new speed, a hint. It belongs on the
   /// surface the bar is on.
+  @override
   void addNoticeListener(ValueChanged<PlayerBarNotice> listener) =>
       _add(_noticeListeners, listener);
 
   /// Stops [listener] from hearing it.
+  @override
   void removeNoticeListener(ValueChanged<PlayerBarNotice> listener) =>
       _noticeListeners.remove(listener);
 
   /// Hears that the speed menu opens.
+  @override
   void addSpeedMenuListener(VoidCallback listener) =>
       _add(_speedMenuListeners, listener);
 
   /// Stops [listener] from hearing it.
+  @override
   void removeSpeedMenuListener(VoidCallback listener) =>
       _speedMenuListeners.remove(listener);
 
@@ -320,6 +349,15 @@ final class PlayerBarController implements ValueListenable<PlayerBarState> {
   PlaybackSlot _slotBehind(PlaybackSlot slot) =>
       slot.kind == PlaybackSlotKind.voice ? _player.music : _player.voice;
 
+  /// Sets the order the queue is played in, where the bar offers [order]; the
+  /// active one again is the normal one.
+  void chooseOrder(PlaybackOrder order) {
+    final shown = _shown;
+    if (shown == null) return;
+    if (!_policy.kindOf(shown.item.kind).orders.contains(order)) return;
+    _slot?.setOrder(shown.order == order ? PlaybackOrder.normal : order);
+  }
+
   /// Sets the next thing to repeat, where the bar has the button.
   void cycleRepeat() {
     final shown = _shown;
@@ -371,107 +409,37 @@ final class PlayerBarController implements ValueListenable<PlayerBarState> {
   }
 
   /// The last speed used beside 1, for the host to keep.
-  double? get otherSpeed => _otherSpeed;
-
-  /// The bar while it has a speed button.
-  PlayerBarState$Shown? get _speeding => switch (_shown) {
-    final shown? when shown.controls.contains(PlayerBarControl.speed) => shown,
-    _ => null,
-  };
+  double? get otherSpeed => _speed.other;
 
   /// A press on the speed button.
+  @override
   void tapSpeed() {
-    final speed = _speeding?.speed;
-    if (speed == null) return;
-    _keepOther(speed);
-    final next = _policy.speed.tap.next(speed, other: _otherSpeed);
-    if (next == null) return _openSpeedMenu();
-    _setSpeed(next);
-    _tellSpeed(speed, next, PlayerBarSpeedCause.tap);
-    _hintHold();
+    if (_speed.tap()) _hintHold();
   }
 
   /// The speed button is held.
-  void holdSpeed() => _speedGesture(PlayerBarMenuGesture.hold);
+  @override
+  void holdSpeed() => _speed.gesture(PlayerBarMenuGesture.hold);
 
   /// A pointer rests on the speed button.
-  void hoverSpeed() => _speedGesture(PlayerBarMenuGesture.hover);
-
-  void _speedGesture(PlayerBarMenuGesture gesture) {
-    if (_speeding != null && _policy.speed.menu == gesture) _openSpeedMenu();
-  }
-
-  void _openSpeedMenu() {
-    for (final listener in [..._speedMenuListeners]) {
-      listener();
-    }
-  }
+  @override
+  void hoverSpeed() => _speed.gesture(PlayerBarMenuGesture.hover);
 
   /// A step of the speed menu was pressed.
-  void pickSpeed(double speed) {
-    final from = _speeding?.speed;
-    if (from == null) return;
-    _slidFrom = null;
-    final to = PlayerBarSpeed.rounded(speed);
-    _setSpeed(to);
-    _tellSpeed(from, to, PlayerBarSpeedCause.pick);
-  }
-
-  void _setSpeed(double speed) {
-    _dropWaitingSpeed();
-    _keepOther(speed);
-    _slot?.setSpeed(speed);
-    _refresh();
-  }
-
-  void _keepOther(double speed) {
-    if (!PlayerBarSpeed.isSame(speed, 1)) _otherSpeed = speed;
-  }
-
-  void _tellSpeed(double from, double to, PlayerBarSpeedCause cause) {
-    final notice = _policy.speed.notices.of(from, to, cause);
-    if (notice != null) _tell(_noticeListeners, notice);
-  }
-
-  /// The speed before the slider first moved in the open menu.
-  double? _slidFrom;
-
-  /// The slider's speed until it is set.
-  double? _waitingSpeed;
-  Timer? _settling;
+  @override
+  void pickSpeed(double speed) => _speed.pick(speed);
 
   /// The menu's slider was dragged to [speed].
-  void slideSpeed(double speed) {
-    final slider = _policy.speed.slider;
-    final from = _speeding?.speed;
-    if (slider == null || from == null) return;
-    _slidFrom ??= from;
-    final to = PlayerBarSpeed.rounded(slider.knobAt(speed));
-    if (slider.settlesAfter == Duration.zero) return _setSpeed(to);
-    _settling?.cancel();
-    _settling = Timer(slider.settlesAfter, endSpeedSlide);
-    _waitingSpeed = to;
-    _refresh();
-  }
+  @override
+  void slideSpeed(double speed) => _speed.slide(speed);
 
   /// The menu's slider was let go.
-  void endSpeedSlide() {
-    if (_waitingSpeed case final speed?) _setSpeed(speed);
-  }
+  @override
+  void endSpeedSlide() => _speed.endSlide();
 
   /// The speed menu closed.
-  void closeSpeedMenu() {
-    endSpeedSlide();
-    final (from, to) = (_slidFrom, _shown?.speed);
-    _slidFrom = null;
-    if (from == null || to == null) return;
-    _tellSpeed(from, to, PlayerBarSpeedCause.slider);
-  }
-
-  void _dropWaitingSpeed() {
-    _settling?.cancel();
-    _waitingSpeed = null;
-  }
+  @override
+  void closeSpeedMenu() => _speed.closeMenu();
 
   Duration? _lastSpeedTap;
   bool _hasHinted = false;
@@ -505,6 +473,7 @@ final class PlayerBarController implements ValueListenable<PlayerBarState> {
 
   /// The user takes hold of the line: nothing is heard until [endSeek] or
   /// [cancelSeek]. Another item ends it too.
+  @override
   void beginSeek() {
     final shown = _shown;
     if (_held != null ||
@@ -516,6 +485,7 @@ final class PlayerBarController implements ValueListenable<PlayerBarState> {
   }
 
   /// The held line is at [position].
+  @override
   void seekTo(Duration position) {
     final (held, duration) = (_held, _shown?.duration);
     if (held == null || duration == null) return;
@@ -527,6 +497,7 @@ final class PlayerBarController implements ValueListenable<PlayerBarState> {
   }
 
   /// The line is let go: the item goes on from there.
+  @override
   void endSeek() {
     final (held, to) = (_held, _seekPosition);
     if (held == null) return;
@@ -535,6 +506,7 @@ final class PlayerBarController implements ValueListenable<PlayerBarState> {
   }
 
   /// The gesture was given up: the item goes on as before.
+  @override
   void cancelSeek() => _letGo();
 
   void _letGo({bool plays = false}) {
@@ -618,7 +590,7 @@ final class PlayerBarController implements ValueListenable<PlayerBarState> {
 
   void _follow(PlaybackItem? item) {
     _shownItem = item;
-    _dropWaitingSpeed();
+    _speed.drop();
     _facts?.removeListener(_refresh);
     _facts = item == null ? null : _factsOf(item);
     _facts?.addListener(_refresh);
@@ -670,7 +642,8 @@ final class PlayerBarController implements ValueListenable<PlayerBarState> {
       duration: duration,
       seekPosition: _seekPosition,
       speed: held.speed,
-      menuSpeed: _waitingSpeed,
+      menuSpeed: _speed.waiting,
+      order: held.order,
       repeat: held.repeat,
       opens: facts.isElsewhere ? rule.opensElsewhere : rule.opens,
     );
@@ -694,6 +667,7 @@ final class PlayerBarController implements ValueListenable<PlayerBarState> {
     return {
       if (hasSteps) ...[PlayerBarControl.previous, PlayerBarControl.next],
       if (hasSpeed) PlayerBarControl.speed,
+      if (rule.orders.isNotEmpty) PlayerBarControl.order,
       if (rule.repeats.isNotEmpty) PlayerBarControl.repeat,
       if (rule.hasVolume) PlayerBarControl.volume,
     };

@@ -45,10 +45,40 @@ import 'connection/connection_status_line_test.dart'
     as connection_connection_status_line_test;
 import 'cue/chat_cues_test.dart' as cue_chat_cues_test;
 import 'cue/chat_ui_cues_test.dart' as cue_chat_ui_cues_test;
+import 'floating/floating_media_places_store_test.dart'
+    as floating_floating_media_places_store_test;
+import 'floating/floating_media_policy_test.dart'
+    as floating_floating_media_policy_test;
+import 'floating/floating_media_release_test.dart'
+    as floating_floating_media_release_test;
+import 'floating/floating_media_rest_test.dart'
+    as floating_floating_media_rest_test;
+import 'floating/round_float_handover_test.dart'
+    as floating_round_float_handover_test;
+import 'floating/round_float_table_test.dart'
+    as floating_round_float_table_test;
+import 'floating/skin/floating_media_areas_test.dart'
+    as floating_skin_floating_media_areas_test;
+import 'floating/skin/floating_media_drag_motion_test.dart'
+    as floating_skin_floating_media_drag_motion_test;
+import 'floating/skin/floating_media_passage_test.dart'
+    as floating_skin_floating_media_passage_test;
+import 'floating/skin/floating_round_test.dart'
+    as floating_skin_floating_round_test;
 import 'full_player/full_player_policy_test.dart'
     as full_player_full_player_policy_test;
 import 'full_player/full_player_table_test.dart'
     as full_player_full_player_table_test;
+import 'full_player/skin/full_player_controls_test.dart'
+    as full_player_skin_full_player_controls_test;
+import 'full_player/skin/full_player_frames_test.dart'
+    as full_player_skin_full_player_frames_test;
+import 'full_player/skin/full_player_looks_test.dart'
+    as full_player_skin_full_player_looks_test;
+import 'full_player/skin/full_player_panel_test.dart'
+    as full_player_skin_full_player_panel_test;
+import 'full_player/skin/full_player_sheet_test.dart'
+    as full_player_skin_full_player_sheet_test;
 import 'header/chat_header_controller_test.dart'
     as header_chat_header_controller_test;
 import 'header/header_panel_inset_test.dart' as header_header_panel_inset_test;
@@ -112,6 +142,8 @@ import 'player/skin/player_bar_line_test.dart'
     as player_skin_player_bar_line_test;
 import 'player/skin/player_bar_looks_test.dart'
     as player_skin_player_bar_looks_test;
+import 'player/skin/player_bar_order_test.dart'
+    as player_skin_player_bar_order_test;
 import 'player/skin/player_bar_panel_test.dart'
     as player_skin_player_bar_panel_test;
 import 'player/skin/player_bar_speed_test.dart'
@@ -366,12 +398,72 @@ void main() {
   group('cue/chat_cues_test.dart', cue_chat_cues_test.main);
   group('cue/chat_ui_cues_test.dart', cue_chat_ui_cues_test.main);
   group(
+    'floating_floating_media_places_store_test',
+    floating_floating_media_places_store_test.main,
+  );
+  group(
+    'floating_floating_media_policy_test',
+    floating_floating_media_policy_test.main,
+  );
+  group(
+    'floating_floating_media_release_test',
+    floating_floating_media_release_test.main,
+  );
+  group(
+    'floating_floating_media_rest_test',
+    floating_floating_media_rest_test.main,
+  );
+  group(
+    'floating_round_float_handover_test',
+    floating_round_float_handover_test.main,
+  );
+  group(
+    'floating_round_float_table_test',
+    floating_round_float_table_test.main,
+  );
+  group(
+    'floating_skin_floating_media_areas_test',
+    floating_skin_floating_media_areas_test.main,
+  );
+  group(
+    'floating_skin_floating_media_drag_motion_test',
+    floating_skin_floating_media_drag_motion_test.main,
+  );
+  group(
+    'floating_skin_floating_media_passage_test',
+    floating_skin_floating_media_passage_test.main,
+  );
+  group(
+    'floating_skin_floating_round_test',
+    floating_skin_floating_round_test.main,
+  );
+  group(
     'full_player_full_player_policy_test',
     full_player_full_player_policy_test.main,
   );
   group(
     'full_player_full_player_table_test',
     full_player_full_player_table_test.main,
+  );
+  group(
+    'full_player_skin_full_player_controls_test',
+    full_player_skin_full_player_controls_test.main,
+  );
+  group(
+    'full_player_skin_full_player_frames_test',
+    full_player_skin_full_player_frames_test.main,
+  );
+  group(
+    'full_player_skin_full_player_looks_test',
+    full_player_skin_full_player_looks_test.main,
+  );
+  group(
+    'full_player_skin_full_player_panel_test',
+    full_player_skin_full_player_panel_test.main,
+  );
+  group(
+    'full_player_skin_full_player_sheet_test',
+    full_player_skin_full_player_sheet_test.main,
   );
   group(
     'header_chat_header_controller_test',
@@ -574,6 +666,10 @@ void main() {
   group(
     'player_skin_player_bar_looks_test',
     player_skin_player_bar_looks_test.main,
+  );
+  group(
+    'player_skin_player_bar_order_test',
+    player_skin_player_bar_order_test.main,
   );
   group(
     'player_skin_player_bar_panel_test',

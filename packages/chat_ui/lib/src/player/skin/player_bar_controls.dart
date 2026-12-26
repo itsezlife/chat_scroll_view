@@ -6,6 +6,7 @@ import 'package:chat_ui/src/player/player_bar_state.dart';
 import 'package:chat_ui/src/player/skin/player_bar_slots.dart';
 import 'package:chat_ui/src/player/skin/player_bar_specs.dart';
 import 'package:chat_ui/src/player/skin/player_bar_swipe.dart';
+import 'package:chat_ui/src/player/skin/player_repeat_menu.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mpx_player/mpx_player.dart' show PlaybackRepeat;
@@ -180,14 +181,8 @@ class PlayerBarGlyphButton extends StatelessWidget {
         shown.hasNext ? bar.next : null,
       ),
       PlayerBarPart.repeat => button(
-        switch (shown.repeat) {
-          PlaybackRepeat.off => strings.repeatOff,
-          PlaybackRepeat.all => strings.repeatAll,
-          PlaybackRepeat.one => strings.repeatOne,
-        },
-        shown.repeat == PlaybackRepeat.one
-            ? ChromeIconId.repeatOne
-            : ChromeIconId.repeat,
+        PlayerRepeatMenu.labelOf(strings, shown.repeat),
+        PlayerRepeatMenu.iconOf(shown.repeat),
         bar.cycleRepeat,
         isActive: shown.repeat != PlaybackRepeat.off,
       ),

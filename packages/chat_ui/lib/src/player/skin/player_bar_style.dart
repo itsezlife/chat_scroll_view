@@ -14,7 +14,7 @@ import 'package:mpx_core/mpx_core.dart' show SoundPlatform;
 /// | --- | --- | --- | --- | --- |
 /// | [android] | 36 | play | one line | close, speed |
 /// | [ios] | 40 | play | two lines in the middle | close, speed |
-/// | [desktop] | 36 | previous, play, next | one line, the time after it | close, speed, repeat, volume |
+/// | [desktop] | 36 | previous, play, next | one line, the time after it | close, speed, repeat, order, volume |
 /// | [web] | 48 | previous, play, next | two lines | close, repeat, speed, volume |
 @immutable
 final class PlayerBarStyle extends Equatable {
@@ -24,6 +24,7 @@ final class PlayerBarStyle extends Equatable {
     required this.leading,
     required this.trailing,
     required this.menu,
+    this.orderMenu,
     this.startInset = 0,
     this.text = const PlayerBarTextSpec(),
     this.textSwitch,
@@ -81,11 +82,13 @@ final class PlayerBarStyle extends Equatable {
     toggle: PlayerBarToggleSpec(size: Size(36.457, 37.714)),
     menu: PlayerBarMenuSpec(
       look: ChromeMenuLook.classic(
-        cornerRadius: 6,
+        style: ChromeMenuStyle(gapHeight: 6.5, cards: ChromeMenuCards()),
         dim: 0.3,
         pinsOnLift: true,
-        placement: ChromeMenuPlacement(),
+        placement: ChromeMenuPlacement(offset: 2),
       ),
+      hasSliderLabel: false,
+      stops: [],
     ),
     hint: PlayerBarHintSpec(gap: -6),
     leaveHold: HeaderPanelMotion.leaveHold,
@@ -217,6 +220,15 @@ final class PlayerBarStyle extends Equatable {
         ink: 12,
       ),
       PlayerBarPartSpec(
+        part: PlayerBarPart.order,
+        width: 30,
+        height: 30,
+        drop: -1,
+        textGap: 8,
+        glyph: 18,
+        ink: 12,
+      ),
+      PlayerBarPartSpec(
         part: PlayerBarPart.volume,
         width: 34,
         height: 30,
@@ -275,10 +287,24 @@ final class PlayerBarStyle extends Equatable {
       ),
       mark: PlayerBarMenuMark.check,
     ),
+    orderMenu: PlayerBarMenuSpec(
+      look: ChromeMenuLook.classic(
+        cornerRadius: 8,
+        placement: ChromeMenuPlacement(),
+        style: ChromeMenuStyle(
+          rowHeight: 38,
+          rowInset: 13,
+          labelInset: 49,
+          fontSize: 14,
+          minWidth: 160,
+        ),
+      ),
+    ),
     collapse: PlayerBarCollapse(
       below: 460,
       parts: {
         PlayerBarPart.volume,
+        PlayerBarPart.order,
         PlayerBarPart.repeat,
         PlayerBarPart.speed,
         PlayerBarPart.time,
@@ -387,6 +413,9 @@ final class PlayerBarStyle extends Equatable {
   /// The speed menu.
   final PlayerBarMenuSpec menu;
 
+  /// The menu of the orders; null for one like [menu].
+  final PlayerBarMenuSpec? orderMenu;
+
   /// From the row's start to its first part, whichever that is.
   final double startInset;
 
@@ -443,6 +472,7 @@ final class PlayerBarStyle extends Equatable {
     List<PlayerBarPartSpec>? leading,
     List<PlayerBarPartSpec>? trailing,
     PlayerBarMenuSpec? menu,
+    PlayerBarMenuSpec? Function()? orderMenu,
     double? startInset,
     PlayerBarTextSpec? text,
     PlayerBarTextSwitch? Function()? textSwitch,
@@ -461,6 +491,7 @@ final class PlayerBarStyle extends Equatable {
     leading: leading ?? this.leading,
     trailing: trailing ?? this.trailing,
     menu: menu ?? this.menu,
+    orderMenu: orderMenu == null ? this.orderMenu : orderMenu(),
     startInset: startInset ?? this.startInset,
     text: text ?? this.text,
     textSwitch: textSwitch == null ? this.textSwitch : textSwitch(),
@@ -482,6 +513,7 @@ final class PlayerBarStyle extends Equatable {
     leading,
     trailing,
     menu,
+    orderMenu,
     startInset,
     text,
     textSwitch,

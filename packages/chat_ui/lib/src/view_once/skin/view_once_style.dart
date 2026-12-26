@@ -94,6 +94,7 @@ final class ViewOnceStyle {
         size: 1.4,
       ),
       control: ViewOnceControlLook(
+        flame: ViewOnceFlameLook(size: 32, shift: Offset(0, -2)),
         ring: ViewOnceRingLook(
           width: 1.67,
           inset: 2.17,
@@ -164,7 +165,9 @@ final class ViewOnceStyle {
     ),
     voice: ViewOnceVoiceLook(
       reversed: false,
+      sparks: ViewOnceSparkLook.desktopWave,
       control: ViewOnceControlLook(
+        flame: ViewOnceFlameLook(size: 32),
         ring: ViewOnceRingLook(
           width: 1.66,
           inset: 3,
@@ -394,14 +397,17 @@ final class ViewOnceRoundLook {
       width: 3.33,
       inset: 7,
       color: Color(0xB2FFFFFF),
+      within: 0,
       sparks: ViewOnceSparkLook(
         most: 120,
         perStep: 3,
+        steps: 80,
         thins: 12,
-        speed: (min: 50, max: 83),
+        speed: (min: 53.3, max: 88.9),
         life: (min: 0.6, max: 0.8),
         fades: ViewOnceFade.early,
         size: 2.8,
+        trails: true,
       ),
     ),
     this.pictureIn = const Duration(milliseconds: 120),
@@ -426,6 +432,8 @@ final class ViewOnceRingLook {
     this.width = 3.33,
     this.inset = 7,
     this.color = const Color(0xB2FFFFFF),
+    this.cap = StrokeCap.round,
+    this.within,
     this.sparks,
   });
 
@@ -437,6 +445,13 @@ final class ViewOnceRingLook {
 
   /// Its colour; null for that of the control's icon.
   final Color? color;
+
+  /// How the ring ends.
+  final StrokeCap cap;
+
+  /// How far outside its box the ring and its sparks may show, the box taken
+  /// as a square; null for anywhere.
+  final double? within;
 
   /// What flies off its end; null for nothing.
   final ViewOnceSparkLook? sparks;
@@ -457,6 +472,7 @@ final class ViewOnceVoiceLook {
       speed: (min: 20, max: 34),
       life: (min: 0.42, max: 0.55),
       lift: 2,
+      cap: StrokeCap.butt,
     ),
     this.sparksUntil = 0.99,
     this.control = const ViewOnceControlLook(),
@@ -480,23 +496,98 @@ final class ViewOnceVoiceLook {
   final ViewOnceControlLook? control;
 }
 
+/// A piece that comes off a flame, rises and shrinks, in a box of one by one.
+typedef ViewOnceEmber = ({Duration starts, Duration life, Rect from, Rect to});
+
+/// The flame in the control's ring: one that swells and shrinks from its foot,
+/// its tongues licking up, now and then with an ember coming off.
+@immutable
+final class ViewOnceFlameLook {
+  /// A flame [size] wide and high.
+  const ViewOnceFlameLook({
+    this.size = 30.8,
+    this.shift = Offset.zero,
+    this.loop = const Duration(milliseconds: 2000),
+    this.lick = const Duration(milliseconds: 500),
+    this.swells = const [
+      (at: 0, wide: 1.098, tall: 0.979),
+      (at: 0.042, wide: 1.15, tall: 0.93),
+      (at: 0.15, wide: 0.9, tall: 1.1),
+      (at: 0.292, wide: 1.18, tall: 0.83),
+      (at: 0.417, wide: 0.94, tall: 1.06),
+      (at: 0.542, wide: 1.12, tall: 0.9),
+      (at: 0.667, wide: 0.92, tall: 1.1),
+      (at: 0.792, wide: 1.15, tall: 0.9),
+      (at: 0.9, wide: 0.93, tall: 1.08),
+      (at: 1, wide: 1.098, tall: 0.979),
+    ],
+    this.curve = const Cubic(0.3, 0, 0.7, 1),
+    this.embers = const [
+      (
+        starts: Duration(milliseconds: 17),
+        life: Duration(milliseconds: 300),
+        from: Rect.fromLTWH(0.201, 0.42, 0.07, 0.14),
+        to: Rect.fromLTWH(0.245, 0.17, 0.028, 0.045),
+      ),
+      (
+        starts: Duration(milliseconds: 500),
+        life: Duration(milliseconds: 233),
+        from: Rect.fromLTWH(0.43, 0.11, 0.12, 0.22),
+        to: Rect.fromLTWH(0.455, 0.02, 0.03, 0.045),
+      ),
+      (
+        starts: Duration(milliseconds: 1000),
+        life: Duration(milliseconds: 417),
+        from: Rect.fromLTWH(0.71, 0.5, 0.06, 0.13),
+        to: Rect.fromLTWH(0.635, 0.095, 0.02, 0.04),
+      ),
+    ],
+  });
+
+  /// How large the box it moves in is; the flame fills some two thirds.
+  final double size;
+
+  /// Where the box's middle is from the control's.
+  final Offset shift;
+
+  /// How long until it starts again.
+  final Duration loop;
+
+  /// How long its tongues take; the [loop] is some whole number of these.
+  final Duration lick;
+
+  /// How wide and tall it is at shares of the loop, from 0 to 1.
+  final List<({double at, double wide, double tall})> swells;
+
+  /// How it goes from one to the next.
+  final Curve curve;
+
+  /// What comes off it.
+  final List<ViewOnceEmber> embers;
+}
+
 /// What the play control is while the item plays. While it is held the row's
 /// own play glyph stands there: a press goes on with it.
 @immutable
 final class ViewOnceControlLook {
-  /// A [glyph] in a [ring].
+  /// A [flame], or a [glyph], in a [ring].
   const ViewOnceControlLook({
-    this.glyph = ChromeIconId.flame,
+    this.flame = const ViewOnceFlameLook(),
+    this.glyph,
     this.glyphSize = 24,
     this.ring = const ViewOnceRingLook(
       width: 1.66,
       inset: 3,
       color: null,
+      cap: StrokeCap.butt,
+      within: 1,
       sparks: ViewOnceSparkLook(
         most: 40,
         perStep: 3,
+        steps: 80,
         thins: 12,
-        speed: (min: 33, max: 40),
+        speed: (min: 35.6, max: 42.7),
+        cap: StrokeCap.butt,
         life: (min: 0.4, max: 0.5),
         fades: ViewOnceFade.early,
         size: 1.66,
@@ -504,7 +595,10 @@ final class ViewOnceControlLook {
     ),
   });
 
-  /// What stands in the ring while it plays; null for nothing.
+  /// The flame in the ring while it plays; null for nothing.
+  final ViewOnceFlameLook? flame;
+
+  /// An icon there instead of the [flame].
   final ChromeIconId? glyph;
 
   /// How large it is.
@@ -535,12 +629,14 @@ enum ViewOnceFade {
 /// its direction scaled by [stretch] and moved by [shift].
 @immutable
 final class ViewOnceSparkLook {
-  /// At most [most] sparks, [perStep] of them each sixtieth of a second.
+  /// At most [most] sparks, [perStep] of them at each of the [steps] of a
+  /// second.
   const ViewOnceSparkLook({
     required this.most,
     required this.speed,
     required this.life,
     this.perStep = 4,
+    this.steps = 60,
     this.thins,
     this.spread = (from: -70, to: 70),
     this.stretch = const Offset(1, 1),
@@ -549,6 +645,8 @@ final class ViewOnceSparkLook {
     this.fades = ViewOnceFade.even,
     this.size = 1.33,
     this.alpha = 1,
+    this.trails = false,
+    this.cap = StrokeCap.round,
   });
 
   /// A ring's on a desktop.
@@ -562,11 +660,25 @@ final class ViewOnceSparkLook {
     size: 1.66,
   );
 
+  /// A waveform's on a desktop.
+  static const ViewOnceSparkLook desktopWave = ViewOnceSparkLook(
+    most: 250,
+    spread: (from: -80, to: 120),
+    stretch: Offset(1.131, 1.414),
+    shift: Offset(0, -0.2),
+    speed: (min: 20, max: 34),
+    life: (min: 0.42, max: 0.55),
+    lift: 0.66,
+  );
+
   /// The most there are at once.
   final int most;
 
   /// The most that start in a step.
   final int perStep;
+
+  /// How many steps a second has, whatever the frame rate.
+  final int steps;
 
   /// One starts for this many still free, so that fewer do as they get
   /// many; null for [perStep] always.
@@ -598,6 +710,13 @@ final class ViewOnceSparkLook {
 
   /// How opaque it is at first.
   final double alpha;
+
+  /// Whether those of one step start spread over the way the burning end went
+  /// since the last, and not all where it is now.
+  final bool trails;
+
+  /// Round for dots; else each is a square.
+  final StrokeCap cap;
 }
 
 /// The words over the message.

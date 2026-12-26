@@ -148,6 +148,42 @@ void main() {
       expect(fast.length, closeTo(60, 1));
     });
 
+    test('those of a step start along the way the burning end went', () {
+      const trailing = ViewOnceSparkLook(
+        most: 9,
+        perStep: 3,
+        speed: (min: 0, max: 0),
+        life: (min: 9, max: 9),
+        trails: true,
+      );
+      final sparks = ViewOnceSparks(trailing)
+        ..advance(step, from: Offset.zero & Size.zero)
+        ..advance(step, from: const Offset(6, 3) & Size.zero);
+      expect(sparks.sparks.map((spark) => spark.at), const [
+        Offset.zero,
+        Offset.zero,
+        Offset.zero,
+        Offset(2, 1),
+        Offset(4, 2),
+        Offset(6, 3),
+      ]);
+    });
+
+    test('the look says how many steps a second has', () {
+      const dense = ViewOnceSparkLook(
+        most: 500,
+        perStep: 1,
+        steps: 90,
+        speed: (min: 1, max: 1),
+        life: (min: 9, max: 9),
+      );
+      final sparks = ViewOnceSparks(dense);
+      for (var i = 0; i < 60; i++) {
+        sparks.advance(step, from: Rect.zero);
+      }
+      expect(sparks.length, closeTo(90, 1));
+    });
+
     test('one flies its way at its speed and goes out', () {
       final sparks = ViewOnceSparks(look, random: math.Random(1))
         ..advance(step, from: const Offset(5, 5) & Size.zero, heading: 0)
@@ -174,6 +210,48 @@ void main() {
       for (final spark in sparks.sparks) {
         expect(spark.at.distance, lessThan(30));
       }
+    });
+  });
+
+  test('android\'s sparks go as fast as the pixels of a dense screen say', () {
+    // 100 to 120, and 150 to 250 pixels a second, at 2.8125 of them to one.
+    final voice = ViewOnceStyle.android.voice.control!.ring.sparks!;
+    final round = ViewOnceStyle.android.round.ring.sparks!;
+    expect(voice.speed.min, closeTo(100 / 2.8125, 0.05));
+    expect(voice.speed.max, closeTo(120 / 2.8125, 0.05));
+    expect(round.speed.min, closeTo(150 / 2.8125, 0.05));
+    expect(round.speed.max, closeTo(250 / 2.8125, 0.05));
+    expect(round.trails, isTrue);
+  });
+
+  group('flame', () {
+    const look = ViewOnceFlameLook();
+    ViewOnceFlameFrame at(int ms) =>
+        ViewOnceFlameFrame.at(Duration(milliseconds: ms), look);
+
+    test('swells and shrinks as the look says', () {
+      expect(at(300).wide, closeTo(0.9, 1e-3));
+      expect(at(300).tall, closeTo(1.1, 1e-3));
+      expect(at(584).wide, closeTo(1.18, 1e-3));
+      expect(at(584).tall, closeTo(0.83, 1e-3));
+      expect(at(442).wide, closeTo(1.04, 0.01));
+    });
+
+    test('embers come off it, rise, shrink and are gone', () {
+      final ember = look.embers.last;
+      expect(at(990).embers, isEmpty);
+      expect(at(1000).embers.single, ember.from);
+      final half = at(1000 + ember.life.inMilliseconds ~/ 2).embers.single;
+      expect(half.top, inExclusiveRange(ember.to.top, ember.from.top));
+      expect(half.width, inExclusiveRange(ember.to.width, ember.from.width));
+      expect(at(1000 + ember.life.inMilliseconds + 1).embers, isEmpty);
+      expect(at(3000).embers.single, ember.from, reason: 'the next loop');
+    });
+
+    test('its tongues lick in rounds of their own', () {
+      expect(at(0).lick, 0);
+      expect(at(125).lick, closeTo(0.25, 1e-6));
+      expect(at(625).lick, closeTo(0.25, 1e-6));
     });
   });
 

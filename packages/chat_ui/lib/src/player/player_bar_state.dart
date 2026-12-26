@@ -29,11 +29,33 @@ enum PlayerBarControl {
   /// The speed button.
   speed,
 
+  /// The button of the order the queue is played in.
+  order,
+
   /// The repeat button.
   repeat,
 
   /// The app's own volume.
   volume,
+}
+
+/// What a player's shared parts read of the item it shows: the glyph of play,
+/// the line, the times and the speed button.
+abstract interface class PlayerReading {
+  /// How it goes.
+  PlayerBarPhase get phase;
+
+  /// How long the item is, or null while it is not known.
+  Duration? get duration;
+
+  /// The speed it plays at.
+  double get speed;
+
+  /// The speed its menu shows: the slider's, until that is set.
+  double get menuSpeed;
+
+  /// Whether the line takes hold of the position now.
+  bool get canSeek;
 }
 
 /// What the player bar shows, whatever draws it. The play button and the
@@ -61,6 +83,7 @@ sealed class PlayerBarState {
     Duration? seekPosition,
     double speed,
     double? menuSpeed,
+    PlaybackOrder order,
     PlaybackRepeat repeat,
     PlayerBarOpens opens,
   }) = PlayerBarState$Shown;
@@ -73,7 +96,8 @@ final class PlayerBarState$Hidden extends PlayerBarState {
 }
 
 /// See [PlayerBarState.shown].
-final class PlayerBarState$Shown extends PlayerBarState {
+final class PlayerBarState$Shown extends PlayerBarState
+    implements PlayerReading {
   /// The bar shows [item] of [slot].
   const PlayerBarState$Shown({
     required this.slot,
@@ -90,6 +114,7 @@ final class PlayerBarState$Shown extends PlayerBarState {
     this.seekPosition,
     this.speed = 1,
     double? menuSpeed,
+    this.order = PlaybackOrder.normal,
     this.repeat = PlaybackRepeat.off,
     this.opens = PlayerBarOpens.nothing,
   }) : menuSpeed = menuSpeed ?? speed;
@@ -101,6 +126,7 @@ final class PlayerBarState$Shown extends PlayerBarState {
   final PlaybackItem item;
 
   /// How it goes.
+  @override
   final PlayerBarPhase phase;
 
   /// What it is called.
@@ -125,22 +151,31 @@ final class PlayerBarState$Shown extends PlayerBarState {
   final PlayerBarProgress progress;
 
   /// How long the item is, or null while it is not known.
+  @override
   final Duration? duration;
 
   /// Where the user holds the line, or null.
   final Duration? seekPosition;
 
   /// The speed it plays at.
+  @override
   final double speed;
 
   /// The speed its menu shows: the slider's, until that is set.
+  @override
   final double menuSpeed;
+
+  /// The order its queue is played in.
+  final PlaybackOrder order;
 
   /// What it repeats.
   final PlaybackRepeat repeat;
 
   /// Where a press on the text goes.
   final PlayerBarOpens opens;
+
+  @override
+  bool get canSeek => progress == PlayerBarProgress.seeks && duration != null;
 
   List<Object?> get _parts => [
     slot,
@@ -156,6 +191,7 @@ final class PlayerBarState$Shown extends PlayerBarState {
     seekPosition,
     speed,
     menuSpeed,
+    order,
     repeat,
     opens,
   ];
