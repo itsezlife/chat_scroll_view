@@ -130,9 +130,10 @@ of a server. The start-up step "Connect the backend" builds one from
 
 To add one, write the class, give `AppBackend` a value for it and add its case
 to "Connect the backend" in
-`lib/src/feature/initialization/data/initialize_dependencies.dart`. Three
+`lib/src/feature/initialization/data/initialize_dependencies.dart`. Four
 members have a contract test that both servers here run; add your class to it: `test/backend/account_messages_test.dart`,
-`account_commands_test.dart` and `chat_history_remote_test.dart`. For `sync`,
+`account_commands_test.dart`, `chat_history_remote_test.dart` and
+`account_reactions_test.dart` (which reactions there are). For `sync`,
 `presence` and `reactions`, `content_model/testing.dart` has
 `SyncSourceContract`, `PresenceSourceContract`, `ReactorsSourceContract` and
 `UnreadReactionsSourceContract`.
