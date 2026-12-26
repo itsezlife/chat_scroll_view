@@ -59,7 +59,7 @@ class MessageMenuReaction extends StatelessWidget {
 
   Widget _picture(BuildContext context) => ReactionStripPicture(
     reaction: reaction,
-    set: const AppReactionSet(),
+    set: flight?.set ?? const AppReactionSet(),
     extent: layout.picture,
     decoded: picker?.pictureSideOn(MediaQuery.sizeOf(context)),
   );

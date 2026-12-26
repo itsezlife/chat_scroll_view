@@ -3,6 +3,7 @@ import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
@@ -209,7 +210,9 @@ final class ChatActionsRig {
   final ChatScrollController scroll = ChatScrollController();
 
   /// The reactions' way to their chips.
-  final ReactionFlight flight = ReactionFlight(set: const AppReactionSet());
+  final ReactionFlight flight = ReactionFlight(
+    set: const AppReactionSet(animatedOf: AnimatedEmojiPack.stickerFor),
+  );
 
   /// Where a denial shows.
   final BulletinController bulletins = BulletinController();

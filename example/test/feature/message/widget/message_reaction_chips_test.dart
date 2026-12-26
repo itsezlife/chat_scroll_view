@@ -109,7 +109,9 @@ void main() {
     serve(TestAccount.seed);
     source = GeneratedChatDataSource(messageCount: 1);
     tapped = [];
-    flight = ReactionFlight(set: const AppReactionSet());
+    flight = ReactionFlight(
+      set: const AppReactionSet(animatedOf: AnimatedEmojiPack.stickerFor),
+    );
     addTearDown(() => flight.dispose());
     opened = [];
     clicked = [];
@@ -203,7 +205,9 @@ void main() {
                   flight: flight,
                   child: QuickReactionLayer(
                     controller: control,
-                    set: const AppReactionSet(),
+                    set: const AppReactionSet(
+                      animatedOf: AnimatedEmojiPack.stickerFor,
+                    ),
                     child: ChatScrollView(
                       hasDoublePress: quick.isPossibleAt,
                       onDoublePress: (press) =>

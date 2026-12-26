@@ -225,6 +225,7 @@ final class ChatSession {
           title: title,
           account: account,
           recents: panel.recents,
+          animatedOf: panel.known.animatedOf,
           scroll: viewport.scroll,
           reader: reader,
           feedback: feedback,

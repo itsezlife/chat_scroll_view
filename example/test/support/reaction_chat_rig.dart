@@ -104,7 +104,9 @@ final class ReactionChatRig {
   final FakeOutboxTransfers transfers = FakeOutboxTransfers();
 
   /// The flights.
-  final ReactionFlight flight = ReactionFlight(set: const AppReactionSet());
+  final ReactionFlight flight = ReactionFlight(
+    set: const AppReactionSet(animatedOf: AnimatedEmojiPack.stickerFor),
+  );
 
   /// What the user chose a double press to do; the platform's default until
   /// changed.
