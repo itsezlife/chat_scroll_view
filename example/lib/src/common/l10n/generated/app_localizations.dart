@@ -6752,12 +6752,6 @@ abstract class AppLocalizations {
   /// **'Не удалось удалить звук. Попробуйте ещё раз.'**
   String get soundPickerRemoveFailed;
 
-  /// No description provided for @soundPickerSaveForNotices.
-  ///
-  /// In ru, this message translates to:
-  /// **'Сохранить для уведомлений'**
-  String get soundPickerSaveForNotices;
-
   /// No description provided for @soundPickerSaved.
   ///
   /// In ru, this message translates to:

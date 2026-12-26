@@ -4475,9 +4475,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t delete the sound. Please try again.';
 
   @override
-  String get soundPickerSaveForNotices => 'Save for notifications';
-
-  @override
   String get soundPickerSaved => 'Sound added';
 
   @override

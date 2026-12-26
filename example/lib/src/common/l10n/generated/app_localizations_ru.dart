@@ -4452,9 +4452,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не удалось удалить звук. Попробуйте ещё раз.';
 
   @override
-  String get soundPickerSaveForNotices => 'Сохранить для уведомлений';
-
-  @override
   String get soundPickerSaved => 'Звук добавлен';
 
   @override

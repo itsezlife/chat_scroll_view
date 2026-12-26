@@ -2579,7 +2579,6 @@
   "soundPickerWrongType": "Этот файл не подходит. Выберите файл MP3.",
   "soundPickerAddFailed": "Не удалось добавить звук. Попробуйте ещё раз.",
   "soundPickerRemoveFailed": "Не удалось удалить звук. Попробуйте ещё раз.",
-  "soundPickerSaveForNotices": "Сохранить для уведомлений",
   "soundPickerSaved": "Звук добавлен",
   "soundPickerSavedHint": "Его можно выбрать в настройках уведомлений.",
   "soundPickerSelected": "Выбрано: {count}",

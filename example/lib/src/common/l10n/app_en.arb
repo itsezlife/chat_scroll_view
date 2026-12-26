@@ -1109,7 +1109,6 @@
   "soundPickerWrongType": "This file can't be a tone. Please choose an MP3 file.",
   "soundPickerAddFailed": "Couldn't add the sound. Please try again.",
   "soundPickerRemoveFailed": "Couldn't delete the sound. Please try again.",
-  "soundPickerSaveForNotices": "Save for notifications",
   "soundPickerSaved": "Sound added",
   "soundPickerSavedHint": "You can choose it in your notification settings.",
   "soundPickerSelected": "{count} selected",
