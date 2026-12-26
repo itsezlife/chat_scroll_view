@@ -90,8 +90,9 @@ final class AccountCommands$Fake implements AccountCommands {
     );
   }
 
-  /// At once, with the server cut off too: the row shows the draft as the chat is
-  /// left, and nothing would send one that did not get through again.
+  /// No request ([ChatServerRequests]): at once, with the server cut off too.
+  /// The row shows the draft as the chat is left, and nothing would send one
+  /// that did not get through again.
   @override
   Future<AccountCommandOutcome> draft(ChatId chatId, RichText? text) async {
     log.putDraft(chatId, text);

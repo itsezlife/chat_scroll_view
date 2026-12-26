@@ -126,6 +126,10 @@ enum ChatServerRequest {
 
   /// [ChatServerLibrary.file].
   file,
+
+  /// A call of `UploadTransport`: a file's upload opened, a part of it, its
+  /// end.
+  upload,
 }
 
 /// The one way of the app's requests to the in-process server: every one is
@@ -137,6 +141,13 @@ enum ChatServerRequest {
 /// | slow | [latency] | [latencies] |
 /// | not reached | [isCut]: the network gone, the server silent or closed | |
 /// | refused | | [refusals], until taken out |
+///
+/// Two calls are kept out of it, on purpose:
+///
+/// | Call | Why it is no request |
+/// | --- | --- |
+/// | `AccountMessages.openChat` | opening a chat reads the device's copy of it; the server is only told where the history that ships with the app ends, which a real one knows |
+/// | `AccountCommands.draft` | a draft is on the device first: the chat's row shows it as the chat is left, reached or not, and nothing would send it again |
 final class ChatServerRequests {
   /// Requests that take no time and are all answered, until told otherwise.
   ChatServerRequests();

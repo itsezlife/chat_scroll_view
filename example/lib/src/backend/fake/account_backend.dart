@@ -169,7 +169,9 @@ final class AccountBackend$Fake implements AccountBackend {
       (registry: const PushRegistry$None(), tokens: const NoPushTokens());
 
   @override
-  final UploadTransport$Fake uploads = UploadTransport$Fake();
+  late final UploadTransport$Fake uploads = UploadTransport$Fake(
+    server.requests,
+  );
 
   @override
   TransportLink get link => serverLink.link;

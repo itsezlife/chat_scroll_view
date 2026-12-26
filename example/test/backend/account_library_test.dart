@@ -383,7 +383,7 @@ void main() {
       server.project,
       monitor: monitor,
       store: FakeKeyValueStore(),
-      uploads: UploadTransport$Fake(),
+      uploads: UploadTransport$Fake(ChatServerRequests()),
       describe: (_) => null,
     );
     addTearDown(() {

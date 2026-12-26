@@ -95,7 +95,6 @@ final class DebugTools$Lab implements DebugTools {
         final transfers? => TransferDebugHooks.engine(
           transfers,
           cut: _networkCut,
-          transport: backend.uploads,
         ),
         null => null,
       },

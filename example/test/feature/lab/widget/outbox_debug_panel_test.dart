@@ -1,5 +1,6 @@
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport.dart';
@@ -50,7 +51,10 @@ void main() {
     exits = 0;
     actions = OutboxDebugActions(engine: engine, exit: () => exits++);
     journal = DiagnosticsJournal.memory();
-    transport = UploadTransport$Fake(latency: Duration.zero);
+    transport = UploadTransport$Fake(
+      ChatServerRequests(),
+      latency: Duration.zero,
+    );
   });
 
   tearDown(() async {

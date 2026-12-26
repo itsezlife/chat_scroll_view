@@ -528,7 +528,10 @@ _dependencySteps = <String, _InitializationStep>{
         ),
         monitor: context.connection.monitor,
         store: dependencies.keyValueStore,
-        uploads: UploadTransport$Fake(),
+        // In the process, cut off with the app's network.
+        uploads: UploadTransport$Fake.standIn(
+          isCut: () => !context.connection.monitor.network,
+        ),
         describe: context.known.describe,
       ),
       AppBackend.fake => await AccountBackend$Fake.open(

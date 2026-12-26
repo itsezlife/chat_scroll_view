@@ -28,7 +28,12 @@ import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mpx_transfer/mpx_transfer.dart' show PublishItemRefs;
+import 'package:mpx_transfer/mpx_transfer.dart'
+    show
+        PublishItemRefs,
+        TransferFailureKind,
+        UploadInfo,
+        UploadTransportException;
 
 import '../../support/test_account.dart';
 
@@ -119,6 +124,9 @@ Future<bool> _reached(
     ChatServerRequest.searchContent => server.library.search('a', limit: 1),
     ChatServerRequest.describeContent => server.library.describe(const []),
     ChatServerRequest.file => server.library.file(_pack.items.first.key),
+    ChatServerRequest.upload => backend.uploads.open(
+      const UploadInfo(size: 1, partSize: 1, partCount: 1),
+    ),
     _ => throw StateError('${request.name} answers with an outcome'),
   };
 
@@ -208,6 +216,9 @@ Future<bool> _reached(
       } on NotifySettingsUnreachable {
         return false;
       } on ChatServerUnreachable {
+        return false;
+      } on UploadTransportException catch (failure) {
+        if (failure.kind != TransferFailureKind.network) rethrow;
         return false;
       }
   }
