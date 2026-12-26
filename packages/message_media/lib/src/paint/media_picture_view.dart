@@ -142,16 +142,10 @@ class _MediaRowPictureGateState extends State<MediaRowPictureGate> {
     final pictures = _pictures;
     if (!mounted || pictures == null) return;
     final box = context.findRenderObject();
-    pictures.report(
-      this,
-      widget.itemId,
-      shows:
-          widget.reports &&
-          _allowed &&
-          _screenShows &&
-          box is RenderBox &&
-          ViewportVisibility.of(box).shows,
-    );
+    final place = widget.reports && _allowed && _screenShows && box is RenderBox
+        ? ViewportVisibility.of(box)
+        : ViewportVisibility.unseen;
+    pictures.report(this, widget.itemId, shows: place.shows, rect: place.rect);
     final has = pictures.has(this, widget.itemId);
     if (has != _has) setState(() => _has = has);
     _watch();

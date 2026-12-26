@@ -61,7 +61,7 @@ this package is pre-1.0.
   `MediaRoundRowPolicy`, and its motions as values (`MediaRoundGeometry`,
   `MediaRoundMotion`, `MediaRoundWait`, `MediaRoundScanSession`).
 - `MediaRowPictures` with its scope, and `MediaPictureView`: one picture, two
-  surfaces.
+  surfaces. `MediaRowPictures.rectOf` tells where a row has it, or had it last.
 - `MediaVolumeStart` and `MessageMediaState.startCandidates`: which item a
   volume key starts.
 - `MediaItemPlayback.scan`, `playingRound` and `playsPictures`, which an

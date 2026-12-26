@@ -1,8 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:chat_ui/src/view_once/skin/view_once_scope.dart';
 import 'package:chat_ui/src/view_once/skin/view_once_style.dart';
-import 'package:chat_ui/src/view_once/view_once_state.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';

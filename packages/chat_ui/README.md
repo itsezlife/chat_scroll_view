@@ -391,6 +391,49 @@ controller only.
 | the menu's look | `PlayerBarMenuSpec.look` |
 | where the bar stands in an app | `PlayerBarShell.builder` |
 
+### The floating round video
+
+A round video goes on over the app while its row cannot show it: scrolled away,
+under another screen, or with its chat left. The controller is made once for the
+app and the host goes once over the navigator, never into a screen. It follows
+playback and never owns it.
+
+```dart
+final float = FloatingMediaController(
+  player: player, // the app's one
+  rows: rowPictures, // the MediaRowPictures the chats have in scope
+  policy: FloatingMediaPolicy.of(platform),
+  places: await FloatingMediaPlacesStore.load(storage, namespace: 'float'),
+  recording: isRecordingRound, // hides it; the item plays on
+)..addRevealListener((item) => router.reveal(item.key)); // a double tap
+
+MaterialApp(
+  builder: (context, child) => FloatingMediaHost(
+    floats: [
+      FloatingRound(
+        controller: float,
+        style: FloatingRoundStyle.of(platform),
+        areas: areas, // desktop: what each FloatingMediaAreaBox reports
+      ),
+    ],
+    child: child!,
+  ),
+);
+```
+
+With several windows each has a host whose `FloatingRound.window` names it; call
+`attach`, `activate` and `detach` as they come, are used and go.
+
+| To change | Give |
+| --- | --- |
+| whether there is one, its size, how long its place is kept | `FloatingMediaPolicy` |
+| where it rests, what letting go does | a `FloatingMediaRest`, a `FloatingMediaRelease` of your own |
+| how it comes and goes, a flight out of the row | `FloatingMediaMotion.passage` (`FloatingMediaPassage$Flight`) |
+| the drag's fade, the spring, the throw | the rest of `FloatingMediaMotion` |
+| the ring, the shadow, the disc | `FloatingRoundStyle` |
+| a part, or all of its look | `FloatingRoundParts` |
+| something else that floats | another widget in `FloatingMediaHost.floats` |
+
 ### The full player
 
 `FullPlayerController` stands under a sheet and a panel alike, over the music
