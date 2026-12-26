@@ -68,6 +68,7 @@ const _ownCaptioned = MessageMenuSubject(
   hasMedia: true,
   editable: true,
 );
+const _tone = MessageMenuSubject(hasMedia: true, canSaveTone: true);
 const _sticker = MessageMenuSubject(
   content: MessageMenuContent.sticker(
     key: ContentKey.document('s1'),
@@ -1094,6 +1095,7 @@ enum _State {
   ownMedia(_ownCaptioned),
   sticker(_sticker),
   gif(_gif),
+  tone(_tone),
   editPending(_editPending),
   sendingText(_sendingText),
   sendingMedia(_sendingCaptioned),
@@ -1318,6 +1320,42 @@ const List<_Row> _table = [
     desktop: '+ pin delete select',
     webTouch: '+ pin select delete',
     webMouse: '+ pin select delete',
+  ),
+  (
+    _State.tone,
+    _Rights.open,
+    android: '+ saveTone reply media forward pin delete',
+    iOS: '+ saveTone reply media pin forward delete select',
+    desktop: '+ reply pin saveTone forward delete select',
+    webTouch: '+ reply pin media forward select delete',
+    webMouse: '+ reply pin media forward select delete',
+  ),
+  (
+    _State.tone,
+    _Rights.readOnly,
+    android: '+ saveTone media forward pin delete',
+    iOS: '+ saveTone media pin forward delete select',
+    desktop: '+ reply pin saveTone forward delete select',
+    webTouch: '+ reply pin media forward select delete',
+    webMouse: '+ reply pin media forward select delete',
+  ),
+  (
+    _State.tone,
+    _Rights.protected,
+    android: '+ reply media pin delete',
+    iOS: '+ reply media pin delete select',
+    desktop: '+ reply pin delete select',
+    webTouch: '+ reply pin media select delete',
+    webMouse: '+ reply pin media select delete',
+  ),
+  (
+    _State.tone,
+    _Rights.readOnlyProtected,
+    android: '+ media pin delete',
+    iOS: '+ media pin delete select',
+    desktop: '+ pin delete select',
+    webTouch: '+ pin media select delete',
+    webMouse: '+ pin media select delete',
   ),
   (
     _State.editPending,
@@ -1803,6 +1841,40 @@ void main() {
     });
   }
 
+  test("a press on the audio itself offers the tone before the item's own "
+      'rows, on a desktop', () {
+    expect(
+      _said(
+        _desktop.answer(
+          const MessageMenuQuery(subject: _tone, point: MessageMenuPoint.media),
+        ),
+      ),
+      '+ reply pin saveTone media forward delete select',
+    );
+  });
+
+  test('a message the server does not have is never a tone', () {
+    for (final delivery in [
+      MessageMenuDelivery.sending,
+      MessageMenuDelivery.failed,
+    ]) {
+      for (final policy in [_android, _iOS, _desktop, _webTouch, _webMouse]) {
+        final entries = policy
+            .answer(
+              MessageMenuQuery(
+                subject: MessageMenuSubject(
+                  delivery: delivery,
+                  hasMedia: true,
+                  canSaveTone: true,
+                ),
+              ),
+            )
+            .entries;
+        expect(entries, isNot(contains(_E.saveTone)));
+      }
+    }
+  });
+
   test('every cell id is unique', () {
     final ids = [for (final (id, _, _, _, _) in _cells) id];
     expect(ids.toSet(), hasLength(ids.length));
@@ -1822,6 +1894,7 @@ void main() {
         _E.copySelectedMessages,
         _E.copyCode,
         _E.saveGif,
+        _E.saveTone,
         _E.forward,
         _E.forwardItem,
         _E.forwardSelected,

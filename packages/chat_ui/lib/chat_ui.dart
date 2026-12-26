@@ -338,6 +338,7 @@ export 'src/sound_picker/sound_picker_events.dart';
 export 'src/sound_picker/sound_picker_policy.dart';
 export 'src/sound_picker/sound_picker_scope.dart';
 export 'src/sound_picker/sound_picker_state.dart';
+export 'src/sound_picker/tone_saver.dart';
 export 'src/view_once/skin/view_once_burn.dart';
 export 'src/view_once/skin/view_once_button.dart';
 export 'src/view_once/skin/view_once_control.dart';
