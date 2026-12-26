@@ -134,14 +134,93 @@ amendment's; the waveform's drag is the
 
 | Area | Decision |
 | ---- | -------- |
-| Door | `ChromeHaptics` grows into the chat's one door for short feedback (working name: chrome cues). Package code names a **moment** ("message sent", "record locked", "row held", "speed step"), never a haptic kind or a file. |
+| Door | `ChromeHaptics` grows into the chat's one door for short feedback, `ChromeCues`. Package code names a **moment** ("message sent", "record locked", "row held", "speed step"), never a haptic kind or a file. |
 | Table | One pure table, moment × platform, gives a haptic kind and a sound slot, either of which may be none. Its presets are the reference's per platform (V-45, V-47, the table's rows S); a host replaces a row or the table. |
-| Sink | Replaceable. The default plays Flutter's system haptic and no sound; a host binds the sink to its cue layer (mpx ADR 0018). |
+| Sink | Replaceable. The default plays Flutter's system haptic and no sample; a host binds the sink to its cue layer (mpx ADR 0018). |
 | One path | Every direct `HapticFeedback` and `Feedback.forLongPress` call in the chat packages moves to the door, so one host switch reaches all of them. |
 | Guards | The door holds the reference's: the minimum gap between two "sent" sounds, no tick while recording where the platform says so. |
 | Ticks | "Sent" is a moment raised by the outbox's confirmation, never an alert. `NoticeAlert.inChat` stays the notification model's output; the host's sink maps it to the door's "received in the open chat" moment. |
 | Samples | The host's. The door names sound slots; the host registers a file per slot when it binds the sink. An empty slot is silent and the moment's haptic still plays. No chat package carries audio assets or depends on the cue player's package. The example ships its own set, rendered by a script; no reference file is copied. |
 | Switches | The host's: it gates the sink ("Sounds", "Haptics", the in-chat sound of [ADR 058](058-message-notifications.md)). |
+
+### The door's moments
+
+The door is `ChromeCues`; its table `ChromeCueTable`, its sink
+`ChromeCueSink`. The full table, settled with the door (rows S and V-47 of the
+feature table):
+
+| Moment | Rows | Android | iOS | Desktop | Web |
+| ------ | ---- | ------- | --- | ------- | --- |
+| `messageSent` | S-01, A-23, V-45 | sound "sent", gap 100 ms, not while recording | sound "sent" | none | sound "sent", at 0.2, gap 300 ms |
+| `messageReceived` | S-02, A-23, V-45 | sound "received", gap 500 ms, not while recording | none | none | none |
+| `recordStarted` | S-11 | medium | light | none | none |
+| `recordRaised` | S-05 | none | sound "record start" | none | none |
+| `recordSent` | S-12 | medium | selection | none | none |
+| `recordStopped` | S-12, S-06 | medium | none | none | none |
+| `recordCancelled` | S-12, S-06 | medium | none | none | none |
+| `recordTooShort` | S-12 | medium | error | none | none |
+| `recordLocked` | S-13, S-06 | medium | none | none | none |
+| `recordKindSwitched` | S-14 | medium | medium | none | none |
+| `recordRefused` | S-15 | medium | error | none | none |
+| `recordCancelArmed` | S-16 | none | none | none | none |
+| `recordPaused` | S-16, S-06 | none | none | none | none |
+| `recordResumed` | S-16 | none | none | none | none |
+| `recordPreviewDeleted` | S-16 | medium | none | none | none |
+| `trimHandleGrabbed` | S-16 | medium | none | none | none |
+| `roundSeamCrossed` | S-17 | medium | light | none | none |
+| `chapterCrossed` | S-18 | selection | light | none | none |
+| `scrubStepped` | S-18 | none | medium | none | none |
+| `speedStepped` | S-19 | selection | none | none | none |
+| `speedMarkReached` | S-19 | none | soft | none | none |
+| `playbackToggled` | S-07, S-20 | none | none | none | none |
+| `playbackEnded` | S-07 | none | none | none | none |
+| `trackSkipped` | S-20 | none | none | none | none |
+| `speedTapped` | S-20 | none | none | none | none |
+| `waveformSeeked` | S-20 | none | none | none | none |
+| `transcriptRefused` | S-21 | medium | medium | none | none |
+| `transcriptTrialsEnded` | S-21 | error | medium | none | none |
+
+The interface's moments replace a call each; the kinds are that call's. The
+desktop has none (Flutter's desktop engines have no haptics, so today's calls
+do nothing there). A browser has the column of the system it runs on.
+
+| Moment | Android | iOS |
+| ------ | ------- | --- |
+| `rowHeld` | long press | medium |
+| `rowLifted` | long press | medium |
+| `reactionHeld` | long press | medium |
+| `menuHeld` | long press | medium |
+| `messageHeld` | long press | long press |
+| `swipeArmed` | medium | medium |
+| `pullArmed` | medium | medium |
+| `peekOpened` | long press | medium |
+| `peekSwapped` | selection | selection |
+| `peekMenuShown` | long press | long press |
+| `peekExpanded` | selection | selection |
+| `reactionStripTurned` | selection | selection |
+| `scrollbarGrabbed` | medium | medium |
+| `scrollbarLabelChanged` | selection | selection |
+| `textHeld` | long press | heavy, the system's click |
+| `textHandleMoved` | selection | none |
+| `draftOptionsOpened` | medium | medium |
+| `tonePickerOpened` | long press | long press |
+| `toneHovered` | selection | selection |
+| `toneChosen` | medium | medium |
+| `limitNudged` | selection | selection |
+| `limitRefused` | heavy | heavy |
+
+| Point | Settled as |
+| ----- | ---------- |
+| Open or closed | Moments and sound slots are open names (as icon ids are), so a host adds its own; haptic kinds are the closed eleven |
+| Silent rows | A moment with no cue on any platform is still named, so a host can give it one without a change at the call |
+| The gap | Per row, leading: a sound inside it is dropped and does not extend it; the haptic is not held. "Received" gets a real 500 ms gap (B-01) |
+| Volume | On the row (the web's sent sound is 0.2, V-45) |
+| Speed slider | Two moments: every step, and beside it a marked speed; each platform gives a cue to one |
+| Platform | A preset per platform; with no table bound the door follows the platform it runs on |
+| The system's click | A slot of its own, `systemClick`, the only one the default sink fills: a long press on an iOS input clicks today, and the click has no file |
+| Kinds the framework lacks | The default sink plays soft as light and rigid as medium |
+| Left to the sink | The ringer (S-04), and iOS haptics while the microphone records (issue 14 decides) |
+| A sink that throws | Reported through `FlutterError`, never thrown at the gesture |
 
 ### Notification sounds
 
@@ -218,8 +297,6 @@ an account switch are left to the device pass.
 
 ## Open
 
-- The names: chrome cues, and the two mpx packages.
-- The door's full list of moments (decision `13` gives examples, not the
-  set).
+- The names of the two mpx packages.
 - The policy that holds V-41 (what is music, names, cover), V-51 (who may
   transcribe) and V-58 (preview text per platform).

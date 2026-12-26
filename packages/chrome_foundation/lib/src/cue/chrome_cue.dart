@@ -1,0 +1,131 @@
+import 'package:flutter/foundation.dart';
+
+/// How a moment feels: one of a closed set of eleven figures. What each is
+/// on a device is the `ChromeCueSink`'s.
+enum ChromeHapticKind {
+  /// A tick, as a choice moves by one.
+  selection,
+
+  /// A light tap.
+  light,
+
+  /// A medium tap: a key press.
+  medium,
+
+  /// A heavy tap.
+  heavy,
+
+  /// A soft, dull tap.
+  soft,
+
+  /// A short, hard tap.
+  rigid,
+
+  /// Something succeeded.
+  success,
+
+  /// Something needs care.
+  warning,
+
+  /// Something failed or is refused.
+  error,
+
+  /// A message arrived.
+  notification,
+
+  /// A long press was accepted.
+  longPress,
+}
+
+/// A **sound slot**: a named place for a short sample. No package ships the
+/// sample; the host registers a file for the slot when it binds the
+/// `ChromeCueSink`, and a slot with none is silent. A host adds slots with
+/// any other name.
+extension type const ChromeSoundSlot._(String name) {
+  /// A slot. The name must not be empty.
+  const ChromeSoundSlot(this.name)
+    : assert(name != '', 'a sound slot needs a name');
+
+  /// A message was sent.
+  static const ChromeSoundSlot sent = ChromeSoundSlot('sent');
+
+  /// A message arrived in the open chat.
+  static const ChromeSoundSlot received = ChromeSoundSlot('received');
+
+  /// The tone before a recording started by raising the phone.
+  static const ChromeSoundSlot recordStart = ChromeSoundSlot('recordStart');
+
+  /// The system's own click. It needs no file: the default sink plays it.
+  static const ChromeSoundSlot systemClick = ChromeSoundSlot('systemClick');
+}
+
+/// What a moment gives on one platform: a haptic, a sound, both or neither,
+/// and the guards on the sound. One row of a `ChromeCueTable`.
+@immutable
+final class ChromeCue {
+  /// A cue. Everything left out is absent, and the sound unguarded.
+  const ChromeCue({
+    this.haptic,
+    this.sound,
+    this.volume = 1,
+    this.soundGap = Duration.zero,
+    this.soundsWhileRecording = true,
+  }) : assert(volume >= 0 && volume <= 1, 'a volume is 0 to 1');
+
+  /// Nothing felt and nothing heard.
+  static const ChromeCue none = ChromeCue();
+
+  /// How it feels, or null.
+  final ChromeHapticKind? haptic;
+
+  /// The slot whose sample it plays, or null.
+  final ChromeSoundSlot? sound;
+
+  /// How loud the sample is against its file, 0 to 1.
+  final double volume;
+
+  /// The least time since the moment's last sound; one sooner is dropped.
+  /// The haptic is not held by it.
+  final Duration soundGap;
+
+  /// Whether the sound plays while the microphone records.
+  final bool soundsWhileRecording;
+
+  /// Whether there is nothing to play.
+  bool get isNone => haptic == null && sound == null;
+
+  /// A copy with the named fields replaced. [haptic] and [sound] are given
+  /// as functions so that a null can be told from a field left alone.
+  ChromeCue copyWith({
+    ValueGetter<ChromeHapticKind?>? haptic,
+    ValueGetter<ChromeSoundSlot?>? sound,
+    double? volume,
+    Duration? soundGap,
+    bool? soundsWhileRecording,
+  }) => ChromeCue(
+    haptic: haptic == null ? this.haptic : haptic(),
+    sound: sound == null ? this.sound : sound(),
+    volume: volume ?? this.volume,
+    soundGap: soundGap ?? this.soundGap,
+    soundsWhileRecording: soundsWhileRecording ?? this.soundsWhileRecording,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ChromeCue &&
+          other.haptic == haptic &&
+          other.sound == sound &&
+          other.volume == volume &&
+          other.soundGap == soundGap &&
+          other.soundsWhileRecording == soundsWhileRecording;
+
+  @override
+  int get hashCode =>
+      Object.hash(haptic, sound, volume, soundGap, soundsWhileRecording);
+
+  @override
+  String toString() =>
+      'ChromeCue(${haptic?.name ?? 'not felt'}, '
+      '${sound?.name ?? 'silent'})';
+}

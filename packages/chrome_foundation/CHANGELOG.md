@@ -6,6 +6,14 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (the cue door)
+
+- `ChromeCues`: one door for haptics and short sounds. Code names a
+  `ChromeMoment`; the `ChromeCueTable` of the platform gives its haptic and its
+  sound; a host replaces rows, the table or the `ChromeCueSink`. The default
+  sink plays the system's haptics, as before, and no samples.
+- `testing.dart`: `RecordingChromeCueSink` and `ChromeCueSinkContract`.
+
 ### Added (the attach overflow menu)
 
 - Stock icon ids `preview`, `openExternal`, `ungroup` and `highQuality` (the
