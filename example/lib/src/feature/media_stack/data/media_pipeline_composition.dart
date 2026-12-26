@@ -19,7 +19,7 @@ import 'package:mpx/mpx.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_editor/mpx_editor.dart' show EditFiles;
 import 'package:mpx_library/mpx_library.dart';
-import 'package:mpx_player/mpx_player.dart' show PlayerPool;
+import 'package:mpx_player/mpx_player.dart' show PlayerPool, PlayerSourcesOf;
 import 'package:mpx_transfer/mpx_transfer.dart' show SourceBytes;
 import 'package:mpx_ui/mpx_ui.dart' show EditedFetcher;
 
@@ -171,9 +171,20 @@ final class DeviceLibrary {
     library,
     captures: captures,
     arbiter: sound,
-    route: (sourcesOf) =>
-        pickedVideos.route(outgoing?.players(sourcesOf) ?? sourcesOf),
+    route: playerSources,
   );
+
+  /// Where a player reads each key's file: the user's picked and outgoing
+  /// media where they are, the chats' own files ([files]), and the rest as
+  /// [otherwise] says.
+  PlayerSourcesOf playerSources(PlayerSourcesOf otherwise) {
+    final sourcesOf = files?.call(otherwise) ?? otherwise;
+    return pickedVideos.route(outgoing?.players(sourcesOf) ?? sourcesOf);
+  }
+
+  /// Where the players read the files of the chats' messages; set before the
+  /// first of them plays.
+  PlayerSourcesOf Function(PlayerSourcesOf otherwise)? files;
 
   /// Whether there are [editorPlayers], without making them.
   bool get canEditVideos => $hasLibraryPlayers;

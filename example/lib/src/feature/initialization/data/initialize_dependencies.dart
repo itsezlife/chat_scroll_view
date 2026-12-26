@@ -19,6 +19,8 @@ import 'package:chat_scroll_view_example/src/feature/app/controller/pre_ime_back
 import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/audio_composition.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/bundled_sound_sources.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/playback_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/unsent_chats.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_stores.dart';
@@ -385,7 +387,7 @@ _dependencySteps = <String, _InitializationStep>{
       teardowns: context.teardowns,
       start: context.start,
       storage: dependencies.keyValueStore,
-      ports: context.environment.sound(),
+      ports: context.sound = context.environment.sound(),
       ownsProcess: context.environment.ownsProcess,
     );
   },
@@ -731,6 +733,30 @@ _dependencySteps = <String, _InitializationStep>{
       cues: dependencies.audio.cues,
     );
     dependencies.audio.follow(dependencies.notifications);
+  },
+  // The one player of the chats' voices, music and round videos. Nothing is
+  // awaited: what it remembers is read behind the first frame, and no engine
+  // is made before something plays.
+  'Compose the playback': (dependencies, context) {
+    final Dependencies(:account, :audio) = dependencies;
+    context.deviceLibrary.files = BundledSoundSources(
+      itemOf: context.known.itemOf,
+    ).route;
+    dependencies.playback = PlaybackComposition.compose(
+      teardowns: context.teardowns,
+      start: context.start,
+      storage: dependencies.keyValueStore,
+      ports: context.sound,
+      arbiter: audio.arbiter,
+      library: context.deviceLibrary,
+      transfers: context.trackedTransfers,
+      self: () => account.backend.session.user?.id,
+      mark: switch (account) {
+        Account$Synced(:final sync) => sync.engine.openedHere,
+        Account$Unsynced() => (_, _) async {},
+      },
+      l10n: () => dependencies.language.value.value.localizations,
+    );
   },
   // Over the pipeline, the decoders and the outbox's transfers. The device's
   // memory, which its budgets follow, is read behind it: started.

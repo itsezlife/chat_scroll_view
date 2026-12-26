@@ -49,9 +49,11 @@ PlayerPool? $libraryPlayers(
     return captured.isNotEmpty ? captured : chatVideos.of(key);
   }
 
+  final routed = route?.call(sourcesOf) ?? sourcesOf;
   final backend = NativePlayerBackend(
     readers: readers,
-    sourcesOf: route?.call(sourcesOf) ?? sourcesOf,
+    sourcesOf: routed,
+    arbiter: arbiter,
   );
   final made = _$made = _LibraryPlayers(
     pool: PlayerPool(backend: backend, arbiter: arbiter),
@@ -60,9 +62,29 @@ PlayerPool? $libraryPlayers(
     ranged: ranged,
     client: client,
     store: owned,
+    sourcesOf: routed,
   );
   return made.pool;
 }
+
+/// What the pool of [$libraryPlayers] is made over, for the other players of
+/// the process: there is one native reader and one backend. Null before it was
+/// called, and where it answers null.
+({
+  NativePlayerBackend backend,
+  NativeRangedReaders readers,
+  RangedBytes ranged,
+  PlayerSourcesOf sourcesOf,
+})?
+get $libraryPlayerParts => switch (_$made) {
+  final made? => (
+    backend: made.backend,
+    readers: made.readers,
+    ranged: made.ranged,
+    sourcesOf: made.sourcesOf,
+  ),
+  null => null,
+};
 
 /// Releases what [$libraryPlayers] made, in reverse.
 void $disposeLibraryPlayers() {
@@ -87,6 +109,7 @@ final class _LibraryPlayers {
     required this.ranged,
     required this.client,
     required this.store,
+    required this.sourcesOf,
   });
 
   final PlayerPool pool;
@@ -96,4 +119,5 @@ final class _LibraryPlayers {
   final HttpBytesClient client;
   // The store it made, without the capture cache's; null with it.
   final MemoryBytesCache? store;
+  final PlayerSourcesOf sourcesOf;
 }

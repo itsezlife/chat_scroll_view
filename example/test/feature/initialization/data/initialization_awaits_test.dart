@@ -174,6 +174,10 @@ const _asked = {
     'start the notification launch',
     'store notification_settings',
   ],
+  'Compose the playback': [
+    'start the playback memory',
+    'start the floating places',
+  ],
   'Open the asset cache': ['start the device memory read'],
   'Probe the glyphs': ['start the emoji font wait'],
   'Start the saver': ['saver', 'start the saver report'],

@@ -1,0 +1,95 @@
+/// The player as the app composes it: nothing of it is waited for, nothing
+/// native is made before the first play, and what a chat opened reaches the
+/// account.
+///
+/// **Seam:** `PlaybackComposition.compose` over fake engines.
+library;
+
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/controller/app_playback.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/playback_composition.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart';
+import 'package:content_model/testing.dart';
+import 'package:flutter/widgets.dart' show Locale;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_core/testing.dart';
+import 'package:mpx_cues/testing.dart';
+import 'package:mpx_player/mpx_player.dart';
+import 'package:mpx_player/testing.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late TeardownStack teardowns;
+  late Map<String, Future<void> Function()> started;
+  late FakeKeyValueStore storage;
+
+  setUp(() {
+    teardowns = TeardownStack();
+    started = {};
+    storage = FakeKeyValueStore();
+  });
+  tearDown(() => teardowns.unwind());
+
+  AppPlayback compose({PlayerEnginesOf? engines}) =>
+      PlaybackComposition.compose(
+        teardowns: teardowns,
+        start: (what, work, {afterFirstFrame = false, closeWaits = false}) {
+          started[what] = work;
+          return Future.value();
+        },
+        storage: storage,
+        ports: SoundPorts(
+          platform: SoundPlatform.android,
+          hands: FakeSoundHands(),
+          samples: null,
+          hapticsOf: (_) => FakeHapticPlayer(),
+          enginesOf: engines,
+        ),
+        arbiter: FakeSoundArbiter(),
+        library: DeviceLibrary(make: () => null),
+        transfers: null,
+        self: () => null,
+        mark: (_, _) async {},
+        l10n: () => lookupAppLocalizations(const Locale('en')),
+      );
+
+  const item = PlaybackItem(
+    key: PlaybackItemKey('chat', 'a'),
+    kind: SoundKind.voiceMessage,
+    media: MediaKey.remote('a'),
+    mimeType: 'audio/ogg',
+  );
+
+  test('what is remembered is read behind the first frame', () async {
+    storage.failure = Exception('not read yet');
+    final playback = compose();
+    expect(started.keys, {'the playback memory', 'the floating places'});
+
+    storage.failure = null;
+    playback.memory.keepPosition(item.key, const Duration(minutes: 2));
+    for (final work in started.values) {
+      await work();
+    }
+    expect(playback.memory.positionOf(item.key), const Duration(minutes: 2));
+  });
+
+  test('a platform without engines refuses, and one with plays', () async {
+    expect(compose().player.canPlay(item), isFalse);
+
+    final engines = FakePlayerBackend();
+    final playback = compose(
+      engines: ({required library, required arbiter}) => PlayerBackends(
+        table: PlayerEngineTable.$Android,
+        backends: {PlayerEngineKind.system: engines},
+      ),
+    );
+    expect(engines.created, isEmpty);
+    playback.player.play(item);
+    await pumpEventQueue();
+    expect(engines.created, hasLength(1));
+  });
+}

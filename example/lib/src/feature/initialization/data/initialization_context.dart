@@ -6,6 +6,7 @@ import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_connection.dart';
 import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/data/attach_edits.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart'
@@ -216,6 +217,10 @@ final class InitializationContext {
   /// The engine's transfers as the media cells show them; null without an
   /// engine.
   late final TrackedTransfers? trackedTransfers;
+
+  /// The platform's side of the sound, which the player and the recorder are
+  /// made over too.
+  late final SoundPorts sound;
 
   /// The platform's transfer envelope, made with the outbox; on Android its
   /// notification permission is the message notices' too.

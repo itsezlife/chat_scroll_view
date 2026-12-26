@@ -1,8 +1,18 @@
+import 'package:chat_scroll_view_example/src/feature/audio/platform/player_engines.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart'
+    show DeviceLibrary;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/widgets.dart' show TargetPlatform;
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_cues/mpx_cues.dart';
-import 'package:mpx_player/mpx_player.dart' show VideoSound;
+import 'package:mpx_player/mpx_player.dart';
+
+/// Makes the players under [arbiter] of what [library] says where it is.
+typedef PlayerEnginesOf =
+    PlayerBackends Function({
+      required DeviceLibrary library,
+      required SoundArbiter arbiter,
+    });
 
 /// The platform's side of the app's sound, which a test replaces with fakes.
 final class SoundPorts {
@@ -12,6 +22,10 @@ final class SoundPorts {
     required this.hands,
     required this.samples,
     required this.hapticsOf,
+    this.hasTouch = true,
+    this.enginesOf,
+    this.systemControls,
+    this.layer,
   });
 
   /// This device's.
@@ -30,6 +44,20 @@ final class SoundPorts {
       samples: PlatformSampleHands.forPlatform(layer: desktop?.layer),
       hapticsOf: (arbiter) =>
           PlatformHapticPlayer.forPlatform(arbiter: arbiter),
+      hasTouch: switch (defaultTargetPlatform) {
+        TargetPlatform.android || TargetPlatform.iOS => true,
+        _ => false,
+      },
+      enginesOf: ({required library, required arbiter}) => $playerEngines(
+        library: library,
+        arbiter: arbiter,
+        layer: desktop?.layer,
+      ),
+      systemControls: () =>
+          WebNowPlayingSurface.inBrowser() ??
+          AndroidNowPlayingSurface.open() ??
+          AppleNowPlayingSurface.open(),
+      layer: desktop?.layer,
     );
   }
 
@@ -44,4 +72,18 @@ final class SoundPorts {
 
   /// Makes what is felt, still where the arbiter says the microphone records.
   final HapticPlayer Function(SoundArbiter arbiter) hapticsOf;
+
+  /// Whether the user has a finger or a pen to point with.
+  final bool hasTouch;
+
+  /// Makes the players of the chat's voices, music and round videos; null
+  /// where nothing plays.
+  final PlayerEnginesOf? enginesOf;
+
+  /// The system's own controls of what plays, null where there are none.
+  final NowPlayingSurface? Function()? systemControls;
+
+  /// The app's one sound device layer (Windows, Linux); null where the
+  /// platform mixes.
+  final SoundDeviceLayer? layer;
 }

@@ -102,6 +102,7 @@ const _steps = [
   'Open the edits',
   'Sync the account',
   'Show the notifications',
+  'Compose the playback',
   'Open the asset cache',
   'Follow the pause policies',
   'Load the emoji catalogue',
