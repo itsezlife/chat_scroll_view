@@ -33,8 +33,8 @@ enum ChatBodyPartGesture {
   /// A secondary click: the message menu.
   secondaryTap,
 
-  /// A long press: the message's (message selection, span), never the
-  /// part's.
+  /// A long press: the message's (message selection, span), or the part's
+  /// where it claims the press (`ChatBodyPartHold`).
   longPress,
 
   /// A horizontal drag the part claims (`ChatBodyPartDrag`), as it is won.
@@ -56,6 +56,9 @@ enum ChatBodyPartOutcome {
 
   /// The drag went to the body.
   drag,
+
+  /// The press that stays went to the body (`ChatBodyPartHold`).
+  hold,
 
   /// The tap dismissed a live text selection and did nothing else.
   dismiss,

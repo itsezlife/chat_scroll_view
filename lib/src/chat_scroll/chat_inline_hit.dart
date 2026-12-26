@@ -1,6 +1,7 @@
 import 'dart:ui' show Offset, Path, Rect;
 
 import 'package:chat_scroll_view/src/chat_scroll/chat_body_part_drag.dart';
+import 'package:chat_scroll_view/src/chat_scroll/chat_body_part_hold.dart';
 import 'package:content_model/content_model.dart' show ContentKey;
 import 'package:flutter/foundation.dart';
 
@@ -109,15 +110,17 @@ sealed class ChatInlineHit {
   /// [role] is all the viewport reads: [ChatBodyPartRole.activate] parts are
   /// the body's and the host's to act on, [ChatBodyPartRole.menu] parts open
   /// the message menu. In message selection every part toggles its message,
-  /// and a long press is always the message's. [rect] is the part's rectangle
+  /// and a long press is the message's unless a [hold] takes it. [rect] is the part's rectangle
   /// in global coordinates when the hit was read. With a [drag] a horizontal
-  /// drag that starts at the place of the hit is the part's.
+  /// drag that starts at the place of the hit is the part's, and with a
+  /// [hold] a press that stays there is.
   const factory ChatInlineHit.bodyPart({
     required int messageId,
     required Object partId,
     required ChatBodyPartRole role,
     required Rect rect,
     ChatBodyPartDrag? drag,
+    ChatBodyPartHold? hold,
   }) = ChatInlineHit$BodyPart;
 
   /// The message ID whose body contains the hit element.
@@ -520,6 +523,7 @@ final class ChatInlineHit$BodyPart extends ChatInlineHit {
     required this.role,
     required this.rect,
     this.drag,
+    this.hold,
   });
 
   @override
@@ -544,6 +548,10 @@ final class ChatInlineHit$BodyPart extends ChatInlineHit {
   /// tap.
   final ChatBodyPartDrag? drag;
 
+  /// The part's claim on a press that stays here, or null where a long press
+  /// is the message's.
+  final ChatBodyPartHold? hold;
+
   @override
   Path? get contourPath => null;
 
@@ -558,10 +566,11 @@ final class ChatInlineHit$BodyPart extends ChatInlineHit {
           other.partId == partId &&
           other.role == role &&
           other.rect == rect &&
-          other.drag == drag;
+          other.drag == drag &&
+          other.hold == hold;
 
   @override
-  int get hashCode => Object.hash(messageId, partId, role, rect, drag);
+  int get hashCode => Object.hash(messageId, partId, role, rect, drag, hold);
 
   @override
   String toString() =>

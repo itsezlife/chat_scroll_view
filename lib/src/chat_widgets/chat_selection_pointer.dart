@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view/src/chat_scroll/chat_body_part_hold.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_double_press_policy.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_selection_controller.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_selection_diagnostics.dart';
@@ -156,6 +157,7 @@ class ChatSelectionPointer {
 
   ChatBodyPartDragRecognizer? _partDrag;
   LongPressGestureRecognizer? _longPress;
+  ChatBodyPartHold? _partHold;
   PanGestureRecognizer? _pan;
   TapGestureRecognizer? _tap;
 
@@ -467,6 +469,7 @@ class ChatSelectionPointer {
     _tap?.onSecondaryTapUp = null;
     _partDrag?.dispose();
     _partDrag = null;
+    _endPartHold(cancelled: true);
     _longPress?.dispose();
     _longPress = null;
     _pan?.dispose();
@@ -543,6 +546,7 @@ class ChatSelectionPointer {
             ..onLongPressStart = _onLongPressStart
             ..onLongPressMoveUpdate = _onLongPressMoveUpdate
             ..onLongPressEnd = (_) {
+              _endPartHold(cancelled: false);
               _clearSpan();
             }
             ..onLongPressCancel = _onLongPressCancel;
@@ -674,6 +678,7 @@ class ChatSelectionPointer {
   /// Arena / pointer cancel before or during long-press — drop membership
   /// preview and abort any armed tap-highlight ink immediately.
   void _onLongPressCancel() {
+    _endPartHold(cancelled: true);
     selection?.abortSpanFeedback();
     _clearSpan();
   }
@@ -701,6 +706,18 @@ class ChatSelectionPointer {
       _ => null,
     };
     final inSelection = selection.isSelectionMode;
+
+    // The part's own hold goes before the message's long press.
+    if (bodyPart?.hold case final hold?
+        when !inSelection && hold.start(details.globalPosition)) {
+      _partHold = hold;
+      _reportBodyPartHit(
+        bodyPart!,
+        ChatBodyPartOutcome.hold,
+        gesture: ChatBodyPartGesture.longPress,
+      );
+      return;
+    }
 
     // The host's platform may make this long press its menu (or nothing)
     // rather than a selection; then no span starts.
@@ -756,6 +773,12 @@ class ChatSelectionPointer {
     _spanPolarity = polarity;
     _spanMembershipFrozen = !selection.isSelectionMode;
     _spanHitId = id;
+  }
+
+  void _endPartHold({required bool cancelled}) {
+    final hold = _partHold;
+    _partHold = null;
+    hold?.end(cancelled: cancelled);
   }
 
   void _onLongPressMoveUpdate(LongPressMoveUpdateDetails details) {

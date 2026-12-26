@@ -89,3 +89,16 @@ this claim as its exception.
 - **It always ends**: a pointer taken away and a viewport that goes both come
   as `end(cancelled: true)`; the row then lets go of the player and moves
   nothing.
+- **A drag may begin at any pointer's press and go in any direction**
+  (`startsAtPress`): a drag round a paused round video's ring. The place is
+  small (the ring's band) and the item is paused, so the list loses nothing it
+  would be scrolled by, and waiting for a sideways slop would lose every drag
+  that leaves the ring's side vertically. A tap on the ring is that drag with
+  no move in it.
+- **A press that stays has a claim of its own** (`ChatBodyPartHold`, on the
+  same hit): hold to scan on a playing round. It is a second object, not a
+  form of the drag: one place offers both, and what comes of the press is
+  decided by the long-press timer, which stays the viewport's. The claim goes
+  before the host's long press and the span, says itself whether it takes the
+  press, and is not offered in message selection, so a round is selected by
+  the middle of its picture and scanned at its sides.

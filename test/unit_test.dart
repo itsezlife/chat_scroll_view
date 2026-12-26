@@ -88,6 +88,8 @@ import 'widgets/chat_body_mount_notify_test.dart'
 import 'widgets/chat_body_part_drag_test.dart'
     as widgets_chat_body_part_drag_test;
 import 'widgets/chat_body_part_hit_test.dart' as chat_body_part_hit_test;
+import 'widgets/chat_body_part_hold_test.dart'
+    as widgets_chat_body_part_hold_test;
 import 'widgets/chat_bottom_padding_compensation_test.dart'
     as chat_bottom_padding_compensation_test;
 import 'widgets/chat_bubble_metrics_test.dart' as chat_bubble_metrics_test;
@@ -486,6 +488,10 @@ void main() {
     widgets_chat_body_part_drag_test.main,
   );
   group('widgets/chat_body_part_hit_test.dart', chat_body_part_hit_test.main);
+  group(
+    'widgets/chat_body_part_hold_test.dart',
+    widgets_chat_body_part_hold_test.main,
+  );
   group(
     'widgets/chat_caption_link_hit_test.dart',
     chat_caption_link_hit_test.main,

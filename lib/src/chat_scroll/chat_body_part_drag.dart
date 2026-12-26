@@ -30,6 +30,11 @@ abstract interface class ChatBodyPartDrag {
   /// never comes.
   bool get startsAtMousePress;
 
+  /// Whether every pointer's primary press is the drag at once, a finger's
+  /// too, and in any direction: neither a scroll, a long press nor a tap can
+  /// start on the part.
+  bool get startsAtPress;
+
   /// The drag is the part's: the pointer went down at [press], and is at
   /// [global] now.
   void start(Offset press, Offset global);

@@ -230,6 +230,9 @@ final class MediaSeekDrag implements ChatBodyPartDrag {
   final bool startsAtMousePress;
 
   @override
+  bool get startsAtPress => false;
+
+  @override
   void start(Offset press, Offset global) =>
       owner.seekStarted(item, press, global);
 

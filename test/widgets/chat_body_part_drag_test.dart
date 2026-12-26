@@ -43,13 +43,20 @@ class _LoadedSource extends ChatDataSource {
 
 /// Keeps what the viewport told it.
 class _Claim implements ChatBodyPartDrag {
-  _Claim({this.slop, this.startsAtMousePress = false});
+  _Claim({
+    this.slop,
+    this.startsAtMousePress = false,
+    this.startsAtPress = false,
+  });
 
   @override
   final double? slop;
 
   @override
   final bool startsAtMousePress;
+
+  @override
+  final bool startsAtPress;
 
   final List<String> heard = [];
   final List<Offset> places = [];
@@ -367,6 +374,51 @@ void main() {
     );
     expect(outer, 1);
     await tester.pumpAndSettle();
+  });
+
+  group('a claim on the press itself', () {
+    testWidgets('has a finger at once: a press that lifts is a drag that went '
+        'nowhere, no tap', (tester) async {
+      final claim = _Claim(startsAtPress: true);
+      await mount(tester, claim);
+      final at = part(tester);
+      final finger = await tester.startGesture(at);
+      expect(claim.heard, ['start']);
+      expect(claim.press, at);
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(claim.heard, ['start', 'end']);
+      expect(heard, isEmpty);
+    });
+
+    testWidgets('goes on up and down, the list still and no long press', (
+      tester,
+    ) async {
+      final claim = _Claim(startsAtPress: true);
+      await mount(tester, claim);
+      final top = topOf(tester);
+      final finger = await tester.startGesture(part(tester));
+      await finger.moveBy(const Offset(0, 60));
+      await tester.pump(const Duration(seconds: 1));
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(claim.heard, ['start', 'update', 'end']);
+      expect(topOf(tester), top);
+      expect(selection.selectedIds, isEmpty);
+    });
+
+    testWidgets('leaves a secondary press alone', (tester) async {
+      final claim = _Claim(startsAtPress: true);
+      await mount(tester, claim, policy: const ChatSelectionPolicy.desktop());
+      final mouse = await tester.startGesture(
+        part(tester),
+        kind: PointerDeviceKind.mouse,
+        buttons: kSecondaryButton,
+      );
+      expect(claim.heard, isEmpty);
+      await mouse.up();
+      await tester.pumpAndSettle();
+    });
   });
 
   group('a mouse', () {

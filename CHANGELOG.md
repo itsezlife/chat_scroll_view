@@ -1,5 +1,15 @@
 ## Unreleased
 
+### Body parts: a press, and a press that stays
+- **ADDED**: `ChatBodyPartHold`, a body part's claim on a press that stays on
+  it, carried by its hit (`ChatInlineHit.bodyPart(hold:)`). It goes before the
+  message's long press; a claim that declines leaves it. Not offered in
+  message selection.
+- **ADDED**: `ChatBodyPartDrag.startsAtPress`: every pointer's press on the
+  part is the drag at once, in any direction. **Breaking** for a class that
+  implements the claim.
+- **ADDED**: `ChatBodyPartOutcome.hold`. **Breaking** for an exhaustive switch.
+
 ### Body parts: a horizontal drag
 - **ADDED**: `ChatBodyPartDrag`, a body part's claim on the horizontal drag
   that starts on it, carried by its hit (`ChatInlineHit.bodyPart(drag:)`).
