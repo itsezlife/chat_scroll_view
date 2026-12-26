@@ -294,6 +294,10 @@ BackendMessageDto _$BackendMessageDtoFromJson(Map<String, dynamic> json) =>
                 ? null
                 : BackendReactionsDto.fromJson(v as Map<String, dynamic>),
           ),
+          contentOpened: $checkedConvert(
+            'content_opened',
+            (v) => v as bool? ?? false,
+          ),
         );
         return val;
       },
@@ -302,6 +306,7 @@ BackendMessageDto _$BackendMessageDtoFromJson(Map<String, dynamic> json) =>
         'createdAt': 'created_at',
         'updatedAt': 'updated_at',
         'clientMessageId': 'client_message_id',
+        'contentOpened': 'content_opened',
       },
     );
 
@@ -482,21 +487,43 @@ BackendPayloadDto$NewMessage _$BackendPayloadDto$NewMessageFromJson(
 
 BackendPayloadDto$EditMessage _$BackendPayloadDto$EditMessageFromJson(
   Map<String, dynamic> json,
-) => $checkedCreate(r'BackendPayloadDto$EditMessage', json, ($checkedConvert) {
-  final val = BackendPayloadDto$EditMessage(
-    message: $checkedConvert(
-      'message',
-      (v) => BackendMessageDto.fromJson(v as Map<String, dynamic>),
-    ),
-    reactions: $checkedConvert(
-      'reactions',
-      (v) => v == null
-          ? null
-          : BackendReactionsDto.fromJson(v as Map<String, dynamic>),
-    ),
-  );
-  return val;
-});
+) => $checkedCreate(
+  r'BackendPayloadDto$EditMessage',
+  json,
+  ($checkedConvert) {
+    final val = BackendPayloadDto$EditMessage(
+      message: $checkedConvert(
+        'message',
+        (v) => BackendMessageDto.fromJson(v as Map<String, dynamic>),
+      ),
+      reactions: $checkedConvert(
+        'reactions',
+        (v) => v == null
+            ? null
+            : BackendReactionsDto.fromJson(v as Map<String, dynamic>),
+      ),
+      contentOpened: $checkedConvert(
+        'content_opened',
+        (v) => v as bool? ?? false,
+      ),
+    );
+    return val;
+  },
+  fieldKeyMap: const {'contentOpened': 'content_opened'},
+);
+
+BackendPayloadDto$ContentOpened _$BackendPayloadDto$ContentOpenedFromJson(
+  Map<String, dynamic> json,
+) =>
+    $checkedCreate(r'BackendPayloadDto$ContentOpened', json, ($checkedConvert) {
+      final val = BackendPayloadDto$ContentOpened(
+        ids: $checkedConvert(
+          'ids',
+          (v) => (v as List<dynamic>).map((e) => (e as num).toInt()).toList(),
+        ),
+      );
+      return val;
+    });
 
 BackendPayloadDto$MessageReactions _$BackendPayloadDto$MessageReactionsFromJson(
   Map<String, dynamic> json,

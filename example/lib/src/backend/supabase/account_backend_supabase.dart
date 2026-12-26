@@ -76,7 +76,7 @@ final class AccountBackend$Supabase implements AccountBackend {
       ),
       commands: commands,
       reactions: AccountReactions$Supabase(client, session: joined),
-      openedContent: OpenedContentServer$Supabase(client),
+      openedContent: OpenedContentServer$Supabase(client, session: joined),
       notifySettings: NotifySettingsServer$Supabase(client),
       push: (
         registry: PushRegistry$Supabase(client),

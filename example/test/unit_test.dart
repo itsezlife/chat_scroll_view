@@ -47,6 +47,7 @@ import 'backend/feed/account_without_a_log_test.dart'
     as account_without_a_log_test;
 import 'backend/feed/sync_source_feed_test.dart' as sync_source_feed_test;
 import 'backend/mention_directory_test.dart' as mention_directory_test;
+import 'backend/opened_content_server_test.dart' as opened_content_server_test;
 import 'backend/supabase/account_library_supabase_test.dart'
     as account_library_supabase_test;
 import 'backend/supabase/backend_adapter_test.dart' as backend_adapter_test;
@@ -135,10 +136,6 @@ import 'common/router/app_sheet_test.dart' as app_sheet_test;
 import 'common/router/app_surface_keyboard_test.dart'
     as app_surface_keyboard_test;
 import 'common/storage/chat_facts_codec_test.dart' as chat_facts_codec_test;
-import 'backend/opened_content_server_test.dart' as opened_content_server_test;
-import 'feature/audio/data/opened_content_report_test.dart'
-    as opened_content_report_test;
-import 'feature/audio/widget/chat_opened_test.dart' as chat_opened_test;
 import 'common/storage/chat_message_cache_codec_test.dart'
     as chat_message_cache_codec_test;
 import 'common/storage/chat_records_test.dart' as chat_records_test;
@@ -198,6 +195,8 @@ import 'feature/audio/data/cue_settings_test.dart' as cue_settings_test;
 import 'feature/audio/data/floating_places_test.dart' as floating_places_test;
 import 'feature/audio/data/message_sound_files_test.dart'
     as message_sound_files_test;
+import 'feature/audio/data/opened_content_report_test.dart'
+    as opened_content_report_test;
 import 'feature/audio/data/playback_composition_test.dart'
     as playback_composition_test;
 import 'feature/audio/data/playback_memory_test.dart' as playback_memory_test;
@@ -210,6 +209,7 @@ import 'feature/audio/data/voice_needs_whole_test.dart'
     as voice_needs_whole_test;
 import 'feature/audio/model/chat_moments_test.dart' as chat_moments_test;
 import 'feature/audio/widget/chat_once_test.dart' as chat_once_test;
+import 'feature/audio/widget/chat_opened_test.dart' as chat_opened_test;
 import 'feature/audio/widget/chat_recording_test.dart' as chat_recording_test;
 import 'feature/audio/widget/chat_sounds_test.dart' as chat_sounds_test;
 import 'feature/audio/widget/cue_settings_section_test.dart'

@@ -198,6 +198,14 @@ final class BackendClient {
     'p_write_tag': ?writeTag,
   });
 
+  // --- Opened content ------------------------------------------------------
+
+  /// The user opened [messageIds] of [chatId] (`open_content`).
+  Future<void> openContent(int chatId, List<int> messageIds) => _transport.rpc(
+    'open_content',
+    {'p_chat_id': chatId, 'p_message_ids': messageIds},
+  );
+
   // --- Reactions -----------------------------------------------------------
 
   /// Makes [reactions] the user's whole set on a message

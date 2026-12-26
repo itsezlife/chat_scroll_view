@@ -141,6 +141,60 @@ final class BackendServer$Fake implements BackendTransport {
     return id;
   }
 
+  /// [user] opens [ids] of [chat], as `open_content`: their devices are told
+  /// of those new to them, each sender of theirs nobody opened before.
+  List<int> open(int chat, List<int> ids, {required int user}) {
+    final room = _chats[chat]!;
+    final fresh = <int>[];
+    final toldTo = <int, List<int>>{};
+    for (final id in {...ids}.toList()..sort()) {
+      final sender = room.messages[id]?['sender_id'] as int?;
+      if (sender == null || sender == user) continue;
+      final opens = room.opens.putIfAbsent(id, () => {});
+      if (opens.isEmpty) (toldTo[sender] ??= []).add(id);
+      if (opens.add(user)) fresh.add(id);
+    }
+    if (fresh.isNotEmpty) toldTo[user] = fresh;
+    for (final MapEntry(key: told, value: ids) in toldTo.entries) {
+      if (room.members.contains(told)) {
+        _append(told, 'content_opened', chat, null, {'ids': ids});
+      }
+    }
+    return fresh;
+  }
+
+  /// [content] in place of the text of [chat]'s message [id], for every
+  /// member.
+  void edit(int chat, int id, {required String content}) {
+    final room = _chats[chat]!;
+    final edited = room.messages[id] = {
+      ...room.messages[id]!,
+      'content': content,
+      'updated_at': _seconds(_now),
+    };
+    for (final member in room.members) {
+      _append(member, 'edit_message', chat, id, {
+        'message': edited,
+        'reactions': null,
+        'content_opened': room.isOpened(id, member),
+      });
+    }
+  }
+
+  /// [chat]'s message [id] is gone, for every member.
+  void delete(int chat, int id) {
+    final room = _chats[chat]!
+      ..messages.remove(id)
+      ..opens.remove(id);
+    for (final member in room.members) {
+      _append(member, 'delete_messages', chat, null, {
+        'ids': [id],
+        'top_changed': false,
+        'new_top': null,
+      });
+    }
+  }
+
   /// Appends an update of a [kind] no client knows to [user]'s log.
   void appendUnknown(int user, {String kind = 'future_kind'}) =>
       _append(user, kind, 1, null, {'whatever': 1});
@@ -294,6 +348,15 @@ final class BackendServer$Fake implements BackendTransport {
           'unread_mentions': 0,
           'read_inbox_max_id': room.readOf(user),
           'read_outbox_max_id': 0,
+        };
+      case 'open_content':
+        final user = _caller();
+        return {
+          'ids': open(
+            params['p_chat_id']! as int,
+            (params['p_message_ids']! as List).cast<int>(),
+            user: user,
+          ),
         };
       case 'set_message_reactions':
         _caller();
@@ -514,29 +577,38 @@ final class BackendServer$Fake implements BackendTransport {
         // The last edit of a message is not applied again.
         if (room.edits[id] == edit) return {'message': message};
         room.edits[id] = edit;
-        final edited = room.messages[id] = {
-          ...message,
-          'content': body['content'],
-          'updated_at': _seconds(_now),
-        };
-        for (final member in room.members) {
-          _append(member, 'edit_message', room.id, id, {'message': edited});
-        }
-        return {'message': edited};
+        this.edit(room.id, id, content: body['content']! as String);
+        return {'message': room.messages[id]};
       case 'delete_message':
         final room = _chats[body['chat_id']! as int]!;
         // One deleted before, or never stored, is deleted too.
         if (room.named(body)?['id'] case final int id) {
-          room.messages.remove(id);
-          for (final member in room.members) {
-            _append(member, 'delete_messages', room.id, null, {
-              'ids': [id],
-              'top_changed': false,
-              'new_top': null,
-            });
-          }
+          delete(room.id, id);
         }
         return {'deleted': true};
+      case 'load_messages':
+        final room = _chats[body['chat_id']! as int]!;
+        final ids = room.messages.keys.toList()..sort();
+        final from = body['from_id']! as int;
+        final to = body['to_id']! as int;
+        return {
+          'messages': [
+            for (final id in ids)
+              if (id >= from && id <= to)
+                {
+                  ...room.messages[id]!,
+                  'reactions': null,
+                  'content_opened': room.isOpened(id, user),
+                },
+          ],
+          'has_more': false,
+          'has_older': ids.isNotEmpty && from > ids.first,
+          'has_newer': ids.isNotEmpty && to < ids.last,
+          'oldest_id': ids.firstOrNull,
+          'newest_id': ids.lastOrNull,
+          'requested_from': from,
+          'requested_to': to,
+        };
       case 'get_state':
         return {'user_id': user, ...state};
       case 'get_difference':
@@ -719,6 +791,17 @@ final class _Chat {
 
   /// The last edit applied to each message.
   final Map<int, String> edits = {};
+
+  /// Who opened each message, by id.
+  final Map<int, Set<int>> opens = {};
+
+  /// Whether [user] sees the message [id] as opened.
+  bool isOpened(int id, int user) => switch (opens[id]) {
+    final opens? =>
+      opens.contains(user) ||
+          opens.isNotEmpty && messages[id]?['sender_id'] == user,
+    null => false,
+  };
 
   /// The message a request's `message_id` or `client_message_id` names.
   Map<String, dynamic>? named(Map<String, Object?> body) =>
