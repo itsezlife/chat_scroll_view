@@ -24,6 +24,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- What plays goes on with the app out of sight (mpx_player), under the
+         foreground service declared below. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <!-- enableOnBackInvokedCallback: the system's back swipe reaches the
          app as predictive back (the pages shrink as it pulls, Android 14
          and later); MainActivity's pre-IME back registers its own
@@ -56,6 +59,17 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Keeps what plays going out of sight, with its entry and buttons in
+             the shade and on the lock screen (mpx_player). Exported: the
+             system, a headset and a watch press its buttons through it. -->
+        <service
+            android:name="dev.mpx.player.MpxPlaybackService"
+            android:foregroundServiceType="mediaPlayback"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService"/>
+            </intent-filter>
+        </service>
         <!-- A message notification's Reply and Mark as read, and its swipe
              away (flutter_local_notifications). -->
         <receiver
