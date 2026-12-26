@@ -5,6 +5,7 @@ import 'package:chat_ui/src/player/player_bar_policy.dart';
 import 'package:chat_ui/src/player/player_bar_state.dart';
 import 'package:chat_ui/src/player/skin/player_bar_slots.dart';
 import 'package:chat_ui/src/player/skin/player_bar_specs.dart';
+import 'package:chat_ui/src/player/skin/player_bar_swipe.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mpx_player/mpx_player.dart' show PlaybackRepeat;
@@ -354,7 +355,18 @@ class _TogglePainter extends CustomPainter {
 /// What lies under the text and takes the press on it: it opens the item.
 class PlayerBarSurface extends StatefulWidget {
   /// The surface of [view].
-  const PlayerBarSurface({required this.view, super.key});
+  const PlayerBarSurface({
+    required this.view,
+    required this.swipe,
+    required this.textWidth,
+    super.key,
+  });
+
+  /// Where a swipe has the text.
+  final PlayerBarSwipe swipe;
+
+  /// How wide the text is.
+  final ValueGetter<double> textWidth;
 
   /// What it opens.
   final PlayerBarView view;
@@ -371,6 +383,8 @@ class _PlayerBarSurfaceState extends State<PlayerBarSurface>
     final tokens = ChromeThemeScope.playerBarOf(context);
     final opens = shown.opens != PlayerBarOpens.nothing;
     final radius = style.text.plateRadius;
+    final swipe = widget.swipe;
+    final speed = ChromeMotionScope.of(context).speed;
     return MouseRegion(
       onEnter: (_) => bar.hoverText(isOver: true),
       onExit: (_) => bar.hoverText(isOver: false),
@@ -378,12 +392,30 @@ class _PlayerBarSurfaceState extends State<PlayerBarSurface>
       child: Semantics(
         button: opens,
         label: opens ? ChromeStringsScope.playerControlsOf(context).open : null,
-        child: ChromeInk(
-          color: tokens.ink,
-          hoverColor: opens && radius > 0 ? tokens.surfaceOver : null,
-          borderRadius: BorderRadius.circular(radius),
-          onTap: opens ? () => guarded(style.tapGuard, bar.open) : null,
-          child: const SizedBox.expand(),
+        child: GestureDetector(
+          onHorizontalDragStart: shown.canSwipe
+              ? (_) => swipe.start(widget.textWidth())
+              : null,
+          onHorizontalDragUpdate: shown.canSwipe
+              ? (details) => swipe.update(widget.view, details.delta.dx)
+              : null,
+          onHorizontalDragEnd: shown.canSwipe
+              ? (details) => swipe.end(
+                  widget.view,
+                  speed,
+                  velocity: details.velocity.pixelsPerSecond.dx,
+                )
+              : null,
+          onHorizontalDragCancel: shown.canSwipe
+              ? () => swipe.end(widget.view, speed)
+              : null,
+          child: ChromeInk(
+            color: tokens.ink,
+            hoverColor: opens && radius > 0 ? tokens.surfaceOver : null,
+            borderRadius: BorderRadius.circular(radius),
+            onTap: opens ? () => guarded(style.tapGuard, bar.open) : null,
+            child: const SizedBox.expand(),
+          ),
         ),
       ),
     );
