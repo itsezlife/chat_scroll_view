@@ -11,9 +11,10 @@ import 'package:mpx_player/mpx_player.dart';
 /// What a row's item is, or null for one the rows do not have.
 typedef ChatPlaybackEntryOf = ChatPlaybackEntry? Function(MediaItemId id);
 
-/// Makes the queue a tap on the row of [entry] starts, or null for that item
-/// alone.
-typedef ChatPlaybackQueueOf = PlaybackQueue? Function(ChatPlaybackEntry entry);
+/// Makes the queue [entry] starts with, or null for that item alone; [start]
+/// is what started it, a tap on its row or the phone raised to the ear.
+typedef ChatPlaybackQueueOf =
+    PlaybackQueue? Function(ChatPlaybackEntry entry, PlaybackStart start);
 
 /// Where [entry] would start, when it was left part way; null for its start.
 typedef ChatPlaybackStartOf = Duration? Function(ChatPlaybackEntry entry);
@@ -38,8 +39,8 @@ final class ChatItemPlayback implements MediaItemPlayback {
   /// The playback of the items of [owner] by [player].
   ///
   /// [queueOf] gives a tapped item its queue, [startOf] the place it was left
-  /// at (the player's store has it), [level] its loudness where the player
-  /// tells it, and [onTranscript] hears that a transcript was asked for.
+  /// at (the player's store has it), [level] its loudness in place of the
+  /// player's own, and [onTranscript] hears that a transcript was asked for.
   ChatItemPlayback({
     required this.player,
     required this.owner,
@@ -69,7 +70,7 @@ final class ChatItemPlayback implements MediaItemPlayback {
   /// Finds where an item was left; null when that is not remembered.
   final ChatPlaybackStartOf? startOf;
 
-  /// Tells an item's loudness; null when nothing does.
+  /// Tells an item's loudness; null for what the player tells.
   final ChatPlaybackLevelOf? level;
 
   /// Hears that the transcript of an item was asked for.
@@ -83,6 +84,7 @@ final class ChatItemPlayback implements MediaItemPlayback {
 
   final Map<MediaItemId, DerivedValue<MediaPlaybackState>> _states = {};
   final Map<MediaItemId, DerivedValue<WidgetBuilder?>> _pictures = {};
+  final Map<MediaItemId, DerivedValue<MediaPlaybackLevel?>> _levels = {};
   final Map<MediaItemId, Duration> _starts = {};
   final Map<MediaItemId, MediaPlaybackRefusal> _refusals = {};
 
@@ -201,7 +203,20 @@ final class ChatItemPlayback implements MediaItemPlayback {
 
   @override
   ValueListenable<MediaPlaybackLevel?> levelOf(MediaItemId id) =>
-      level?.call(id) ?? const StillValue(null);
+      level?.call(id) ??
+      (_levels[id] ??= DerivedValue(
+        [player.watch(_keyOf(id))],
+        () => switch (_slotOf(id)?.level.value) {
+          PlaybackLevel(:final loudness, :final bands) => MediaPlaybackLevel(
+            loudness,
+            bands: bands,
+          ),
+          null => null,
+        },
+        // The slot reads its sound only while somebody listens.
+        follows: () => _slotOf(id)?.level,
+        onUnheard: () => _levels.remove(id),
+      ));
 
   // --- What the user asks ---
 
@@ -221,17 +236,30 @@ final class ChatItemPlayback implements MediaItemPlayback {
       case PlaybackSlotState$Paused():
         slot!.play();
       case PlaybackSlotState$Empty() || null:
-        _start(id);
+        _start(id, PlaybackStart.pressed);
     }
   }
 
-  void _start(MediaItemId id) {
+  /// Plays [id], started by [how]; one that plays already goes on.
+  void start(MediaItemId id, {PlaybackStart how = PlaybackStart.pressed}) {
+    if (_isDisposed) return;
+    switch (_slotOf(id)?.state.value) {
+      case PlaybackSlotState$Loading() || PlaybackSlotState$Playing():
+        break;
+      case PlaybackSlotState$Paused() || PlaybackSlotState$Failed():
+        toggle(id);
+      case PlaybackSlotState$Empty() || null:
+        _start(id, how);
+    }
+  }
+
+  void _start(MediaItemId id, PlaybackStart how) {
     final entry = entryOf(id);
     final item = entry?.toItem();
     if (entry == null || item == null) return;
     // A second refusal is told as the first was.
     if (_refusals.remove(id) != null) _states[id]?.look();
-    player.play(item, queue: queueOf?.call(entry), startAt: _starts[id]);
+    player.play(item, queue: queueOf?.call(entry, how), startAt: _starts[id]);
     if (_slotOf(id) != null) _starts.remove(id);
   }
 
@@ -301,11 +329,13 @@ final class ChatItemPlayback implements MediaItemPlayback {
     for (final derived in [
       ..._states.values,
       ..._pictures.values,
+      ..._levels.values,
       playingRound as DerivedValue<MediaItemId?>,
     ]) {
       derived.dispose();
     }
     _states.clear();
     _pictures.clear();
+    _levels.clear();
   }
 }

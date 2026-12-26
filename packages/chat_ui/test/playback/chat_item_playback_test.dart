@@ -78,7 +78,7 @@ void main() {
     final queues = <PlaybackQueue>[];
     final playback = over(
       player,
-      queueOf: (entry) {
+      queueOf: (entry, _) {
         queues.add(PlaybackList([entry.toItem()!]));
         return queues.last;
       },
@@ -88,6 +88,31 @@ void main() {
       ..toggle(a)
       ..toggle(a);
     expect(queues, hasLength(1));
+  });
+
+  test('the queue is told how the item was started', () {
+    final starts = <PlaybackStart>[];
+    over(
+        player,
+        queueOf: (entry, start) {
+          starts.add(start);
+          return null;
+        },
+      )
+      ..toggle(a)
+      ..start(b, how: PlaybackStart.raised);
+    expect(starts, [PlaybackStart.pressed, PlaybackStart.raised]);
+    expect(player.voice.state.value.item?.key.id, '$b');
+  });
+
+  test('a start plays what waits paused, and leaves alone what plays', () {
+    playback
+      ..toggle(a)
+      ..toggle(a)
+      ..start(a);
+    expect(player.voice.state.value, isA<PlaybackSlotState$Playing>());
+    playback.start(a);
+    expect(player.voice.state.value, isA<PlaybackSlotState$Playing>());
   });
 
   test('V-43 what plays once never plays in its row', () {
@@ -269,6 +294,32 @@ void main() {
     expect(picture.value, isNull);
   });
 
+  test('P-51 an item is as loud as its slot, read only while listened to', () {
+    // The fake's own notifier.
+    // ignore: invalid_use_of_protected_member
+    bool isRead() => player.voice.level.hasListeners;
+    final level = playback.levelOf(a);
+    final told = <MediaPlaybackLevel?>[];
+    void listen() => told.add(level.value);
+    playback.toggle(a);
+    expect(isRead(), isFalse);
+    level.addListener(listen);
+    expect(isRead(), isTrue);
+    player.voice.level.value = const PlaybackLevel(0.5, bands: [0.25, 1]);
+    expect(told, [
+      const MediaPlaybackLevel(0.5, bands: [0.25, 1]),
+    ]);
+    expect(playback.levelOf(b).value, isNull, reason: 'it does not play');
+
+    playback.toggle(b);
+    expect(isRead(), isFalse, reason: 'the slot is another\'s');
+    expect(level.value, isNull);
+    playback.toggle(a);
+    expect(isRead(), isTrue);
+    level.removeListener(listen);
+    expect(isRead(), isFalse);
+  });
+
   test('the level and the transcript are the host\'s', () {
     final level = ValueNotifier<MediaPlaybackLevel?>(MediaPlaybackLevel.silent);
     addTearDown(level.dispose);
@@ -322,7 +373,7 @@ void main() {
       ..upsertMessages([...server.messages.values]);
     final playback = over(
       player,
-      queueOf: (entry) => PlaybackSourceQueue(
+      queueOf: (entry, _) => PlaybackSourceQueue(
         ChatHistoryQueueSource(
           start: entry,
           open: server.history,

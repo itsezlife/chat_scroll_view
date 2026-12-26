@@ -505,6 +505,76 @@ void main() {
       expect(rig.phase, isA<RecordPhase$Idle>(), reason: 'guarded');
     });
 
+    check('raised, it records a voice whatever the button shows', (async) {
+      final rig = ChatRecordRig(async);
+      rig.record.switchKind(RecordKind.round);
+      async.flushMicrotasks();
+      expect(rig.record.start(raised: true), isTrue);
+      async.flushMicrotasks();
+      expect(rig.phase.kind, RecordKind.voice);
+      expect(rig.record.isRaised, isTrue);
+    });
+
+    check('raised where no voice is offered, nothing records', (async) {
+      final rig = ChatRecordRig(async, kinds: const {RecordKind.round});
+      expect(rig.record.mayRecordVoice, isFalse);
+      expect(rig.record.start(raised: true), isFalse);
+      expect(rig.phase, isA<RecordPhase$Idle>());
+    });
+
+    check('the ear left, a raised one waits in its preview', (async) {
+      final rig = ChatRecordRig(async);
+      rig.record.start(raised: true);
+      async.flushMicrotasks();
+      rig.session.record(const Duration(seconds: 2));
+      rig.record.lowered();
+      async.flushMicrotasks();
+      expect(rig.phase, isA<RecordPhase$Preview>());
+      expect(rig.record.isRaised, isTrue);
+
+      expect(rig.record.resumeRaised(), isTrue);
+      async.flushMicrotasks();
+      expect(rig.phase, isA<RecordPhase$RecordingLocked>());
+      rig.record.lowered();
+      async.flushMicrotasks();
+      expect(rig.phase, isA<RecordPhase$Preview>());
+    });
+
+    check('the ear left before a raised one records, it is off', (async) {
+      final rig = ChatRecordRig(async);
+      rig.record.start(raised: true);
+      expect(rig.phase, isA<RecordPhase$Starting>());
+      rig.record.lowered();
+      async.flushMicrotasks();
+      expect(rig.phase, isA<RecordPhase$Idle>());
+      expect(rig.record.isRaised, isFalse);
+    });
+
+    check('the ear has no say in one begun by hand', (async) {
+      final rig = ChatRecordRig(async)..lock();
+      rig.record.lowered();
+      async.flushMicrotasks();
+      expect(rig.phase, isA<RecordPhase$RecordingLocked>());
+      expect(rig.record.isRaised, isFalse);
+      rig.record.tap(RecordButton.pause);
+      async.flushMicrotasks();
+      expect(rig.record.resumeRaised(), isFalse);
+      expect(rig.phase, isA<RecordPhase$Preview>());
+    });
+
+    check('a raised take that is gone leaves nothing to the next', (async) {
+      final rig = ChatRecordRig(async);
+      rig.record.start(raised: true);
+      async.flushMicrotasks();
+      rig.session.record(const Duration(seconds: 2));
+      rig.record.lowered();
+      async.flushMicrotasks();
+      rig.record.tap(RecordButton.cancel);
+      async.flushMicrotasks();
+      rig.lock();
+      expect(rig.record.isRaised, isFalse);
+    });
+
     check('raised, it is one start', (async) {
       final rig = ChatRecordRig(async);
       expect(rig.record.start(raised: true), isTrue);

@@ -243,7 +243,8 @@ enum MediaLevelSource {
 /// The live level behind the control while its item plays.
 @immutable
 final class MediaRowLevel {
-  /// A level from [source], read every [interval] and shown [delay] later.
+  /// A level from [source], taken at most every [interval] and shown [delay]
+  /// later.
   const MediaRowLevel(
     this.source, {
     this.interval = Duration.zero,
@@ -253,7 +254,8 @@ final class MediaRowLevel {
   /// What it follows.
   final MediaLevelSource source;
 
-  /// The least time between two readings.
+  /// The least time between two levels; one that comes sooner is left out.
+  /// Zero takes each: a player tells its own a set time apart already.
   final Duration interval;
 
   /// How long after a reading it shows, so it meets the sound as heard.
@@ -312,7 +314,6 @@ final class MediaVoiceRowPolicy {
     ),
     level: MediaRowLevel(
       MediaLevelSource.spectrum,
-      interval: Duration(milliseconds: 64),
       delay: Duration(milliseconds: 130),
     ),
     look: MediaVoiceRowLook.android,

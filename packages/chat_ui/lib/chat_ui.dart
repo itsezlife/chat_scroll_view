@@ -247,6 +247,8 @@ export 'src/presence/chat_status_subtitle.dart';
 export 'src/presence/presence_strings_wording.dart';
 export 'src/presence/send_action_indicator.dart';
 export 'src/presence/status_line_switcher.dart';
+export 'src/raise/chat_raise_coordinator.dart';
+export 'src/raise/chat_raise_policy.dart';
 export 'src/reactions/chat_reactions.dart';
 export 'src/reactions/quick_reaction_controller.dart';
 export 'src/reactions/quick_reaction_layer.dart';

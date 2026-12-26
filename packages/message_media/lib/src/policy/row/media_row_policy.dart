@@ -35,7 +35,7 @@ enum MediaViewOncePlay {
 /// | Speed button's tap | 1, 1.5, 2 | the same | 1 and the last other, 1.7 at first | the menu |
 /// | Speed menu | long press | long press | hover | tap |
 /// | Speed change told | yes | yes | no | no |
-/// | Level behind the control | spectrum, each 64 ms, 130 ms late | peak | the waveform's | none |
+/// | Level behind the control | spectrum, 130 ms late | peak | the waveform's | none |
 ///
 /// | Audio row | [android] | [ios] | [desktop] | [web] |
 /// | --- | --- | --- | --- | --- |
