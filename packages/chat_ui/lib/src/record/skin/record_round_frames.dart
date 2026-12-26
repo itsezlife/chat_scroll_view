@@ -165,6 +165,13 @@ final class RecordRoundMoment {
 
   /// Whether the row of the composer runs from right to left.
   final bool isMirrored;
+
+  /// How long it was on its way in: it stops coming once it goes. One that is
+  /// sent comes all the way and waits for its row.
+  Duration get cameFor => switch (leaving) {
+    null || RecordLeaving.sent => age,
+    RecordLeaving.cancelled || RecordLeaving.kept => _after(age, leftFor),
+  };
 }
 
 /// Where the picture is and how much of each of its parts is there.
@@ -195,7 +202,7 @@ final class RecordRoundFrame {
     RecordRoundPlace place,
   ) {
     final motion = spec.motion;
-    final came = RecordMoment.progressOf(motion.enter, moment.age);
+    final came = RecordMoment.progressOf(motion.enter, moment.cameFor);
     final rest = place.picture;
 
     var alpha = motion.enterFades ? came : 1.0;
@@ -213,14 +220,14 @@ final class RecordRoundFrame {
       final goesAside =
           moment.leaving == RecordLeaving.cancelled &&
           aside != null &&
-          moment.age > motion.asideAfter;
+          moment.elapsed > motion.asideAfter;
       final x = goesAside ? aside - rest.center.dx : 0.0;
       alpha *= 1 - gone;
       buttons *= 1 - gone;
-      scale *= _mix(1, motion.leaveScale, gone);
-      shift += Offset(
+      scale = _mix(scale, motion.leaveScale, gone);
+      shift = Offset(
         (moment.isMirrored ? -x : x) * gone,
-        place.box.height * motion.leaveShift * gone,
+        _mix(shift.dy, place.box.height * motion.leaveShift, gone),
       );
       isOver = gone >= 1;
     }
@@ -275,7 +282,8 @@ final class RecordRoundFrame {
       picture: flown ?? _scaled(rest, scale).shift(shift),
       alpha: alpha,
       veil: spec.isVeiled
-          ? RecordMoment.progressOf(motion.veil, moment.age) * (1 - unveiled)
+          ? RecordMoment.progressOf(motion.veil, moment.cameFor) *
+                (1 - unveiled)
           : 0,
       ring: ring,
       sweep: switch (moment.longest) {
