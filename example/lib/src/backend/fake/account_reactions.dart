@@ -4,6 +4,7 @@ import 'package:chat_capabilities/chat_capabilities.dart'
     show ReactionCapabilities;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_link.dart';
 import 'package:chat_scroll_view_example/src/common/model/available_reactions.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart';
@@ -16,9 +17,14 @@ final class AccountReactions$Fake implements AccountReactions {
 
   final ChatServer$Fake _server;
 
-  /// The account's, as it was seeded.
   @override
-  Future<AvailableReactions> available() async => _server.seed.reactions;
+  Future<AvailableReactions> available() async {
+    try {
+      return await _server.availableReactions();
+    } on ChatServerUnreachable catch (error, stackTrace) {
+      Error.throwWithStackTrace(ReactionsUnreachable(error), stackTrace);
+    }
+  }
 
   @override
   ReactorsSource get reactors => ReactorsSource$Fake(_server);

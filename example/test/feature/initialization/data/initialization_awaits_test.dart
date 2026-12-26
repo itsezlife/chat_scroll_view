@@ -147,6 +147,7 @@ const _asked = {
     'store chat_list_settings',
     'store app_settings',
     'store message_quick_reaction',
+    'store available_reactions',
     'store kept_edits',
     'store recents',
     'store library',
@@ -168,6 +169,7 @@ const _asked = {
     "start the excerpts' sweep",
   ],
   'Sync the account': ['store account_cache'],
+  'Ask for the reactions': ['start the available reactions'],
   'Show the notifications': [
     'start the notifications plugin',
     'start the notification launch',
@@ -189,6 +191,7 @@ const _waits = {
   'store chat_list_settings': 'Load the stores',
   'store app_settings': 'Load the stores',
   'store message_quick_reaction': 'Load the stores',
+  'store available_reactions': 'Load the stores',
   'store kept_edits': 'Load the stores',
   'store recents': 'Load the stores',
   'store library': 'Load the stores',

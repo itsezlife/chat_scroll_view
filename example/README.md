@@ -118,7 +118,7 @@ of a server. The start-up step "Connect the backend" builds one from
 | `history` | `ChatHistoryRemote` | spans of a chat's messages, where it ends, read marks, changes since a point |
 | `messages` | `AccountMessages` | `chat_outbox`'s message, action and edit senders, and who numbers the rows (`OutboxNumbering`) |
 | `commands` | `AccountCommands` | mute, pin, archive, delete, folders, contacts, drafts |
-| `reactions` | `AccountReactions` | who reacted to a message, the oldest reaction not seen, what the user may react with |
+| `reactions` | `AccountReactions` | which reactions there are, who reacted to a message, the oldest reaction not seen, what the user may react with |
 | `notifySettings` | `NotifySettingsServer` | notification settings per kind of chat |
 | `push` | `AccountPush`: a `PushRegistry` (`content_model`) and a `PushTokenSource` | the device's push registration; nothing calls it yet |
 | `uploads` | `UploadTransport` (`mpx_transfer`) | where media uploads go, unless `CHAT_UPLOAD_SERVER` names a server |
@@ -147,6 +147,7 @@ members have a contract test that both servers here run; add your class to it: `
 | A chat's draft in the list | written by the composer | read from other devices; the composer keeps its own on the device |
 | `@` and `#` suggestions | a fixed list | none, and a pasted mention stays plain text |
 | The user's rights in a chat | set per chat | told for reactions alone (`get_reaction_rules`): a channel is read-only, everything else is allowed |
+| Which reactions there are | a list in the server's order | none named: the message menu has no emoji strip where the chat allows all, the settings no quick reaction to choose, and a chip shows the emoji's glyph; a chat with a list of its own (`reactions_list`) offers that list |
 | The saved chat | one | none |
 | A group's or channel's member count | made up per chat | not told: the header says none |
 | Who wrote an imported message | the bundled discussion's authors | rows of the seeded discussion carry a `legacy_sender`; which of those names are the importing user is a list in `lib/src/backend/supabase/legacy_senders.dart` |

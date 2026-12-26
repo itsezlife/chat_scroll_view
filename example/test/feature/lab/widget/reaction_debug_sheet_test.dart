@@ -6,7 +6,6 @@ import 'package:chat_scroll_view_example/src/backend/fake/reaction_peers.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/seed_rights.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
-import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
@@ -21,10 +20,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/test_account.dart';
 import '../../../support/test_l10n.dart';
+import '../../../support/test_reactions.dart';
 
 void main() {
   const chat = ChatId('c1');
-  final order = const AppReactionSet().order;
+  final order = TestReactions.bundled.order;
   late ChatCapabilitiesBinding rights;
   late ChatServer$Fake server;
   late SyncSource$Fake log;

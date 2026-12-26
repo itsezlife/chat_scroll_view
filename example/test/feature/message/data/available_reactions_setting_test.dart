@@ -27,8 +27,11 @@ void main() {
     return setting.value.value;
   }
 
-  Future<void> stored(String text) =>
-      storage.write('available_reactions', 'last_answer', StoredValue(text, version: 1));
+  Future<void> stored(String text) => storage.write(
+    'available_reactions',
+    'last_answer',
+    StoredValue(text, version: 1),
+  );
 
   test('nothing kept is no reactions', () async {
     expect(await read(), AvailableReactions.none);

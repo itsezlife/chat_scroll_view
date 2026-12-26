@@ -1,112 +1,61 @@
-import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/common/model/available_reactions.dart';
 import 'package:content_model/content_model.dart';
+import 'package:flutter/animation.dart' show AlwaysStoppedAnimation;
+import 'package:flutter/foundation.dart' show ValueListenable;
 
-/// The emoji that can be reactions in the demo, with what draws each:
+/// The app's reactions: which there are is the server's word ([available]),
+/// what draws each is content the app has.
 ///
 /// | Role | An emoji of the set | A custom emoji |
 /// | --- | --- | --- |
-/// | still | the animated pack's file of it, or its glyph where the pack has none | its own document |
-/// | appear, idle, activate | the animated pack's file of it, where the pack has one | its own document |
+/// | still | its animated emoji, or its glyph where there is none | its own document |
+/// | appear, idle, activate | its animated emoji, where there is one | its own document |
 /// | around | none: the package's own effect | none |
 ///
 /// The still is a frame of what plays, so a picture that starts or stops does
 /// not turn into the platform's drawing of the same emoji.
+///
+/// One set lives as long as the account: [order] is what is available now,
+/// and changes as [available] does.
 final class AppReactionSet implements ReactionSet {
-  /// The set.
-  const AppReactionSet();
+  /// The set of what is [available]; [animated] answers the content that
+  /// animates a unicode emoji's key, null where there is none.
+  const AppReactionSet({
+    required this.available,
+    required ContentKey? Function(ContentKey emoji) animated,
+  }) : _animated = animated;
+
+  /// A set without any emoji: a chat with no server behind it.
+  const AppReactionSet.none()
+    : available = const AlwaysStoppedAnimation(AvailableReactions.none),
+      _animated = _nothing;
+
+  static ContentKey? _nothing(ContentKey emoji) => null;
+
+  /// The emoji there are.
+  final ValueListenable<AvailableReactions> available;
+
+  final ContentKey? Function(ContentKey emoji) _animated;
 
   @override
-  List<Reaction> get order => _order;
-
-  static const List<Reaction> _order = [
-    Reaction.emoji('👍'),
-    Reaction.emoji('❤️'),
-    Reaction.emoji('🔥'),
-    Reaction.emoji('🥰'),
-    Reaction.emoji('👏'),
-    Reaction.emoji('😁'),
-    Reaction.emoji('🤔'),
-    Reaction.emoji('🎉'),
-    Reaction.emoji('👎'),
-    Reaction.emoji('🤯'),
-    Reaction.emoji('😱'),
-    Reaction.emoji('🤬'),
-    Reaction.emoji('😢'),
-    Reaction.emoji('🤩'),
-    Reaction.emoji('🤮'),
-    Reaction.emoji('💩'),
-    Reaction.emoji('🙏'),
-    Reaction.emoji('👌'),
-    Reaction.emoji('🕊'),
-    Reaction.emoji('🤡'),
-    Reaction.emoji('🥱'),
-    Reaction.emoji('🥴'),
-    Reaction.emoji('😍'),
-    Reaction.emoji('🐳'),
-    Reaction.emoji('🌚'),
-    Reaction.emoji('🌭'),
-    Reaction.emoji('💯'),
-    Reaction.emoji('🤣'),
-    Reaction.emoji('⚡'),
-    Reaction.emoji('🍌'),
-    Reaction.emoji('🏆'),
-    Reaction.emoji('💔'),
-    Reaction.emoji('🤨'),
-    Reaction.emoji('😐'),
-    Reaction.emoji('🍓'),
-    Reaction.emoji('🍾'),
-    Reaction.emoji('💋'),
-    Reaction.emoji('😈'),
-    Reaction.emoji('😴'),
-    Reaction.emoji('😭'),
-    Reaction.emoji('🤓'),
-    Reaction.emoji('👻'),
-    Reaction.emoji('👨‍💻'),
-    Reaction.emoji('👀'),
-    Reaction.emoji('🎃'),
-    Reaction.emoji('🙈'),
-    Reaction.emoji('😇'),
-    Reaction.emoji('😨'),
-    Reaction.emoji('🤝'),
-    Reaction.emoji('✍️'),
-    Reaction.emoji('🤗'),
-    Reaction.emoji('🫡'),
-    Reaction.emoji('🎅'),
-    Reaction.emoji('🎄'),
-    Reaction.emoji('☃️'),
-    Reaction.emoji('💅'),
-    Reaction.emoji('🤪'),
-    Reaction.emoji('🗿'),
-    Reaction.emoji('🆒'),
-    Reaction.emoji('💘'),
-    Reaction.emoji('🙉'),
-    Reaction.emoji('🦄'),
-    Reaction.emoji('😘'),
-    Reaction.emoji('💊'),
-    Reaction.emoji('🙊'),
-    Reaction.emoji('😎'),
-    Reaction.emoji('👾'),
-    Reaction.emoji('🤷'),
-    Reaction.emoji('😡'),
-  ];
-
-  static final Set<Reaction> _set = _order.toSet();
+  List<Reaction> get order => available.value.order;
 
   @override
-  bool contains(Reaction reaction) => _set.contains(reaction);
+  bool contains(Reaction reaction) => available.value.contains(reaction);
 
   @override
-  ContentKey? contentOf(Reaction reaction, ReactionRole role) =>
-      switch ((reaction, role)) {
-        (_, ReactionRole.around) => null,
-        (Reaction$Custom(:final key), _) => key,
-        _ when !contains(reaction) => null,
-        (Reaction$Emoji(:final key), ReactionRole.still) =>
-          AnimatedEmojiPack.stickerFor(key) ?? key,
-        (
-          Reaction$Emoji(:final key),
-          ReactionRole.appear || ReactionRole.idle || ReactionRole.activate,
-        ) =>
-          AnimatedEmojiPack.stickerFor(key),
-      };
+  ContentKey? contentOf(Reaction reaction, ReactionRole role) => switch ((
+    reaction,
+    role,
+  )) {
+    (_, ReactionRole.around) => null,
+    (Reaction$Custom(:final key), _) => key,
+    _ when !contains(reaction) => null,
+    (Reaction$Emoji(:final key), ReactionRole.still) => _animated(key) ?? key,
+    (
+      Reaction$Emoji(:final key),
+      ReactionRole.appear || ReactionRole.idle || ReactionRole.activate,
+    ) =>
+      _animated(key),
+  };
 }

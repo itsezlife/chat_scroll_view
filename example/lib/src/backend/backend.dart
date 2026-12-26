@@ -294,6 +294,9 @@ abstract interface class AccountReactions {
   /// The emoji a message may be answered with, in the server's order, the same
   /// for every chat; [AvailableReactions.none] for a server that names none.
   /// What a chat allows of them is its rules' to say.
+  ///
+  /// A request, asked again at each launch: no update of the log carries a
+  /// change.
   Future<AvailableReactions> available();
 
   /// Who reacted to a message.

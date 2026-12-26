@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_seeds.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_change.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_link.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_log.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_message.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_reactions.dart';
@@ -10,6 +11,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dar
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_send.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
 import 'package:chat_scroll_view_example/src/backend/reaction_refusal.dart';
+import 'package:chat_scroll_view_example/src/common/model/available_reactions.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart';
@@ -240,6 +242,20 @@ final class ChatServer$Fake {
   /// armed peer of [ChatServerScript.peer]): the demo's presence has the
   /// peer type meanwhile.
   void Function(ChatId chatId)? onPeerWillPost;
+
+  /// The way requests reach the server; null for one asked directly, which
+  /// answers at once. The account's backend sets it as it opens the link.
+  ChatServerLink? link;
+
+  Future<T> _request<T>(T Function() answer) async => switch (link) {
+    final link? => link.request(answer),
+    null => answer(),
+  };
+
+  /// Answers which emoji a message may be answered with, the same for every
+  /// chat.
+  Future<AvailableReactions> availableReactions() =>
+      _request(() => seed.reactions);
 
   static const String _rejectedCode = 'demo.rejected';
 

@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
@@ -15,6 +16,7 @@ final class LabDependencies {
     required this.account,
     required this.notifications,
     required this.journal,
+    required this.reactions,
     required this.saver,
     required this.transfers,
   });
@@ -30,6 +32,9 @@ final class LabDependencies {
 
   /// The process's diagnostics events.
   final DiagnosticsJournal journal;
+
+  /// The reactions there are.
+  final AppReactionSet reactions;
 
   /// The one media saver.
   final MediaSaver saver;
