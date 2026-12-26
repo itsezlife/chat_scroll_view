@@ -363,3 +363,19 @@ second version beside drift's, for tables the host already versions).
 - **Reads beside the viewport's.** A search or a media list takes a span the
   cache holds whole (`cachedSpan`) and hands the server's answer back to it
   otherwise (`rememberSpan`).
+
+## Amendment (2026-12-26, proposed): deletes, arrivals and answers on their way
+
+- **A deleted row is removed.** A refetch writes the rows it is answered and
+  leaves the others in place, so a row deleted on the server stayed on the
+  screen until its chunk was evicted. A row a refresh, a catch-up or account
+  sync says is deleted now leaves the loaded window with `removeMessages`,
+  provisional and held rows aside. Edits keep the refetch: the rejected
+  alternative above stands for them.
+- **A new message refetches the loaded chunk it falls in.** The places past
+  the chat's end were marked absent when that chunk was fetched, and moving
+  the end alone never filled them. The first message of an empty chat is both
+  of its ends.
+- **A change wins over an answer made before it.** A message stored while the
+  server's answer for its span was on the way was tombstoned as the span was
+  written. Rows changed since the request now come from the cache.
