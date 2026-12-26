@@ -6,13 +6,16 @@ import 'package:flutter/foundation.dart';
 /// One sticker of the [StaticStickerPack]: a PNG in the app bundle.
 @immutable
 final class StaticSticker implements BundledItem {
-  const StaticSticker._(this.name, this.spokenName);
+  const StaticSticker._(this.name, this.spokenName, this.byteSize);
 
   /// The file's name, without its extension.
   final String name;
 
   /// The name read aloud for it.
   final String spokenName;
+
+  /// How long its file is.
+  final int byteSize;
 
   /// Its content identity: a document key under the pack's own prefix, so its
   /// cache entry and recents slot never meet another pack's.
@@ -33,6 +36,7 @@ final class StaticSticker implements BundledItem {
       StaticStickerPack._pixelSize,
       StaticStickerPack._pixelSize,
     ),
+    byteSize: byteSize,
     spokenName: spokenName,
     pack: StaticStickerPack.packId,
   );
@@ -72,10 +76,10 @@ abstract final class StaticStickerPack {
   /// The stickers, in the order the pack shows them. Each has a file in
   /// `assets/static_stickers/`; the two are kept by hand.
   static const List<StaticSticker> stickers = [
-    StaticSticker._('sun', 'a sun'),
-    StaticSticker._('moon', 'a crescent moon'),
-    StaticSticker._('kite', 'a kite'),
-    StaticSticker._('cloud', 'a cloud'),
+    StaticSticker._('sun', 'a sun', 17433),
+    StaticSticker._('moon', 'a crescent moon', 19927),
+    StaticSticker._('kite', 'a kite', 14381),
+    StaticSticker._('cloud', 'a cloud', 10102),
   ];
 
   static final Map<ContentKey, StaticSticker> _byKey = {
