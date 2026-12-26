@@ -122,7 +122,7 @@ export 'src/policy/row/media_volume_start.dart';
 export 'src/single_media_layout.dart';
 export 'src/state/media_state_op.dart';
 export 'src/state/media_transcripts.dart';
-export 'src/state/message_media_state.dart';
+export 'src/state/message_media_state.dart' hide MediaStartLookup;
 export 'src/state/message_media_state_scope.dart';
 export 'src/transition/media_layout_transition.dart';
 export 'src/transition/media_transition_policy.dart';
