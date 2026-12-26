@@ -58,7 +58,7 @@ final class FakeMediaItemPlayback implements MediaItemPlayback {
           value.phase != MediaPlaybackPhase.playing) {
         continue;
       }
-      state.value = _with(value, position: value.position + time);
+      state.value = value.copyWith(position: value.position + time);
     }
   }
 
@@ -91,9 +91,9 @@ final class FakeMediaItemPlayback implements MediaItemPlayback {
     switch (state.value) {
       case MediaPlaybackState$Active(phase: MediaPlaybackPhase.paused) &&
           final value:
-        state.value = _with(value, phase: MediaPlaybackPhase.playing);
+        state.value = value.copyWith(phase: MediaPlaybackPhase.playing);
       case MediaPlaybackState$Active() && final value:
-        state.value = _with(value, phase: MediaPlaybackPhase.paused);
+        state.value = value.copyWith(phase: MediaPlaybackPhase.paused);
       case final value:
         final start = switch (value) {
           MediaPlaybackState$Idle(:final start) => start,
@@ -124,7 +124,9 @@ final class FakeMediaItemPlayback implements MediaItemPlayback {
     final state = _stateOf(id);
     final position = length * fraction.clamp(0.0, 1.0);
     state.value = switch (state.value) {
-      final MediaPlaybackState$Active value => _with(value, position: position),
+      final MediaPlaybackState$Active value => value.copyWith(
+        position: position,
+      ),
       _ => MediaPlaybackState.idle(start: position),
     };
   }
@@ -135,7 +137,8 @@ final class FakeMediaItemPlayback implements MediaItemPlayback {
     final state = _stateOf(id);
     if (state.value case final MediaPlaybackState$Active value) {
       _held[id] = value.phase;
-      if (pauses) state.value = _with(value, phase: MediaPlaybackPhase.paused);
+      if (pauses)
+        state.value = value.copyWith(phase: MediaPlaybackPhase.paused);
     }
   }
 
@@ -145,8 +148,7 @@ final class FakeMediaItemPlayback implements MediaItemPlayback {
     final state = _stateOf(id);
     final held = _held.remove(id);
     if (state.value case final MediaPlaybackState$Active value) {
-      state.value = _with(
-        value,
+      state.value = value.copyWith(
         phase: plays ? MediaPlaybackPhase.playing : held,
       );
     }
@@ -157,7 +159,7 @@ final class FakeMediaItemPlayback implements MediaItemPlayback {
     _note('setSpeed', id, speed);
     final state = _stateOf(id);
     if (state.value case final MediaPlaybackState$Active value) {
-      state.value = _with(value, speed: speed);
+      state.value = value.copyWith(speed: speed);
     }
   }
 
@@ -175,18 +177,4 @@ final class FakeMediaItemPlayback implements MediaItemPlayback {
 
   ValueNotifier<MediaPlaybackLevel?> _levelOf(MediaItemId id) =>
       _levels.putIfAbsent(id, () => ValueNotifier(null));
-
-  static MediaPlaybackState$Active _with(
-    MediaPlaybackState$Active state, {
-    MediaPlaybackPhase? phase,
-    Duration? position,
-    double? speed,
-  }) => MediaPlaybackState$Active(
-    phase ?? state.phase,
-    position: position ?? state.position,
-    duration: state.duration,
-    buffered: state.buffered,
-    speed: speed ?? state.speed,
-    inOtherSlot: state.inOtherSlot,
-  );
 }

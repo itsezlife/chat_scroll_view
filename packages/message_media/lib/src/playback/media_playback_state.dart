@@ -93,6 +93,25 @@ sealed class MediaPlaybackState {
   /// from where it would start. 0 without a length.
   double fractionOf(Duration? total);
 
+  /// This state at [share] of an item [total] long, or as it is without a
+  /// length.
+  MediaPlaybackState at(double share, Duration? total) => switch (this) {
+    final MediaPlaybackState$Active state => switch (state.duration ?? total) {
+      final length? => state.copyWith(position: length * share),
+      null => state,
+    },
+    MediaPlaybackState$Idle() || MediaPlaybackState$Queued()
+        when total != null =>
+      MediaPlaybackState.idle(start: total * share),
+    _ => this,
+  };
+
+  /// This state in [phase], where it has one.
+  MediaPlaybackState during(MediaPlaybackPhase phase) => switch (this) {
+    final MediaPlaybackState$Active state => state.copyWith(phase: phase),
+    _ => this,
+  };
+
   static double _share(Duration position, Duration? total) =>
       total == null || total <= Duration.zero
       ? 0
@@ -180,6 +199,20 @@ final class MediaPlaybackState$Active extends MediaPlaybackState {
   @override
   double fractionOf(Duration? total) =>
       MediaPlaybackState._share(position, duration ?? total);
+
+  /// This state with some parts replaced.
+  MediaPlaybackState$Active copyWith({
+    MediaPlaybackPhase? phase,
+    Duration? position,
+    double? speed,
+  }) => MediaPlaybackState$Active(
+    phase ?? this.phase,
+    position: position ?? this.position,
+    duration: duration,
+    buffered: buffered,
+    speed: speed ?? this.speed,
+    inOtherSlot: inOtherSlot,
+  );
 
   /// The share that can play without waiting, 0 to 1, of an item [total]
   /// long.

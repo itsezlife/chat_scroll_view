@@ -35,6 +35,8 @@ import 'package:message_media/src/paint/media_box_cell.dart';
 import 'package:message_media/src/paint/media_cell_builders.dart';
 import 'package:message_media/src/paint/media_playback_select.dart';
 import 'package:message_media/src/paint/media_row_cell.dart';
+import 'package:message_media/src/paint/media_row_hold.dart';
+import 'package:message_media/src/paint/media_seek_drag.dart';
 import 'package:message_media/src/paint/media_transcript_view.dart';
 import 'package:message_media/src/playback/media_item_playback.dart';
 import 'package:message_media/src/playback/media_playback_state.dart';
@@ -236,7 +238,7 @@ class MessageMediaBody extends StatefulWidget {
 }
 
 class _MessageMediaBodyState extends State<MessageMediaBody>
-    implements ChatNonTextBody {
+    implements ChatNonTextBody, MediaSeekDragOwner {
   static const double _seekStep = 0.05;
 
   final Map<MediaItemId, AssetBinding> _bindings = {};
@@ -261,8 +263,8 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
   // The transcripts that opened since the last layout, and come in.
   Set<MediaItemId> _opened = const {};
 
-  // Whether the user holds an item's position.
-  final ValueNotifier<bool> _held = ValueNotifier(false);
+  // The user's hold on an item's position.
+  final MediaSeekSession _seek = MediaSeekSession();
 
   // The item asked to play whose answer is not here yet.
   MediaItemId? _asked;
@@ -295,7 +297,10 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
   void didChangeDependencies() {
     super.didChangeDependencies();
     final playback = MediaItemPlaybackScope.maybeOf(context);
-    if (!identical(playback, _playback)) _forgetAsked();
+    if (!identical(playback, _playback)) {
+      _forgetAsked();
+      _seek.drop();
+    }
     _playback = playback;
     _transcripts = MediaTranscriptsScope.maybeOf(context);
     _syncBindings();
@@ -350,7 +355,7 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
 
   @override
   void dispose() {
-    _held.dispose();
+    _seek.dispose();
     widget.state.detachOrigins(_placeOf);
     _unregister();
     _forgetAsked();
@@ -799,10 +804,35 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
       )
       .shift(cell.rect.topLeft);
 
-  // The share of the seek line the last hit was read at.
-  double? _seekFractionOf(MediaItemId id) {
+  /// The claim of the waveform or the seek line under [local], in layout
+  /// coordinates, or null where no drag moves a position.
+  MediaSeekDrag? _seekDragAt(Offset local) {
+    for (final (block, cell) in _cells) {
+      if (!cell.rect.contains(local)) continue;
+      final item = widget.items[cell.itemId];
+      if (item == null || _controlOf(item) == null) return null;
+      final row = _fileRowOf(block, cell);
+      final (bar, seek) = (row?.seek, _seekOf(item));
+      if (row == null || bar == null || seek == null || !seek.drags) {
+        return null;
+      }
+      return _placedIn(row, cell, bar).contains(local)
+          ? MediaSeekDrag(
+              owner: this,
+              item: item.id,
+              slop: seek.slop,
+              startsAtMousePress: seek.holdsAtPress,
+            )
+          : null;
+    }
+    return null;
+  }
+
+  // Where [global] is along the seek line of [id]: 0 to 1 on it, and beyond
+  // at its sides.
+  double? _seekFractionOf(MediaItemId id, Offset? global) {
     final box = _box;
-    final query = _lastQuery;
+    final query = global;
     if (box == null || query == null) return null;
     for (final (block, cell) in _cells) {
       if (cell.itemId != id) continue;
@@ -816,6 +846,67 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
           : share;
     }
     return null;
+  }
+
+  @override
+  void seekStarted(MediaItemId item, Offset press, Offset global) {
+    final of = widget.items[item];
+    final playback = _playback;
+    if (!mounted || of == null || playback == null) return;
+    final seek = _seekOf(of);
+    final (from, at) = (
+      _seekFractionOf(item, press),
+      _seekFractionOf(item, global),
+    );
+    if (seek == null || from == null || at == null) return;
+    _seek.begin(
+      item,
+      press: from,
+      pointer: at,
+      seek: seek,
+      playback: playback,
+      total: of.descriptor.duration,
+      now: widget.selection?.monotonicClock(),
+    );
+  }
+
+  @override
+  void seekMoved(MediaItemId item, Offset global) {
+    if (!mounted || _seek.itemId != item) return;
+    final at = _seekFractionOf(item, global);
+    if (at != null) _seek.move(at, now: widget.selection?.monotonicClock());
+  }
+
+  @override
+  void seekEnded(MediaItemId item, {required bool cancelled}) {
+    if (!mounted || _seek.itemId != item) return;
+    _seek.end(cancelled: cancelled);
+    _emitOutcome(
+      MediaHitPart(item, part: MediaPart.seek),
+      cancelled ? MediaHitOutcome.cancel : MediaHitOutcome.seek,
+    );
+  }
+
+  // A mouse over the waveform is told the time under it, where the policy
+  // says so.
+  void _pointTime(Offset? local) {
+    MediaRowHold? hold;
+    if (local != null) {
+      final item = _seekDragAt(local)?.item;
+      final seek = item == null ? null : _seekOf(widget.items[item]!);
+      if (item != null && (seek?.hoverTime ?? false)) {
+        final at = _seekFractionOf(item, _hoverAt);
+        if (at != null) {
+          hold = MediaRowHold(
+            item,
+            at.clamp(0.0, 1.0),
+            movesBar: false,
+            movesClock: true,
+          );
+        }
+      }
+    }
+    _seek.point(hold);
   }
 
   void _seekTo(MediaItemId id, double? fraction) {
@@ -1016,6 +1107,11 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
       partId: part,
       role: part.role,
       rect: _toGlobal(box, rect),
+      drag:
+          part is MediaHitPart &&
+              (part.part == MediaPart.seek || part.part == MediaPart.content)
+          ? _seekDragAt(local)
+          : null,
     );
   }
 
@@ -1118,7 +1214,7 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
         widget.onPlaybackRefused?.call(id, MediaPlaybackRefusal.elsewhereOnly);
         _emitOutcome(part, MediaHitOutcome.refused);
       case MediaPartAction.seek:
-        _seekTo(id, _seekFractionOf(id));
+        _seekTo(id, _seekFractionOf(id, _lastQuery));
         _emitOutcome(part, MediaHitOutcome.seek);
       case MediaPartAction.transcript:
         _transcribe(id);
@@ -1298,6 +1394,7 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
             _chromeAt(global) != null
         ? null
         : _partAt(box.globalToLocal(global));
+    _pointTime(found == null ? null : box!.globalToLocal(global!));
     _hovered = switch (found?.$1) {
       MediaHitPart(:final itemId) => itemId,
       _ => null,
@@ -1318,7 +1415,10 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
   }
 
   void _onExit(PointerExitEvent event) {
-    if (_hovered == null && _cursor == MouseCursor.defer) return;
+    if (_hovered == null && _cursor == MouseCursor.defer) {
+      _pointTime(null);
+      return;
+    }
     setState(() => _updateHover(null));
   }
 
@@ -1537,7 +1637,7 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
           look: look,
           type: MediaLayoutText.of(context),
           state: MediaPlaybackSelect.stateOf(context, row.itemId),
-          held: _held,
+          held: _seek.isHeld,
           tint:
               widget.fileRowColors?.seekPlayed ??
               widget.fileRowColors?.disc ??
@@ -1629,7 +1729,8 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
           ),
       ],
     );
-    if (widget.selection == null) return stack;
+    final rows = MediaRowHoldScope(hold: _seek.hold, child: stack);
+    if (widget.selection == null) return rows;
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: (event) => _pointer = event.kind,
@@ -1638,7 +1739,7 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
         opaque: false,
         onHover: _onHover,
         onExit: _onExit,
-        child: stack,
+        child: rows,
       ),
     );
   }

@@ -299,7 +299,12 @@ final class MediaVoiceRowPolicy {
       pick: MediaWaveformPick.first,
       cutOverrun: 2,
     ),
-    seek: MediaRowSeek(reach: MediaSeekReach.always),
+    seek: MediaRowSeek(
+      reach: MediaSeekReach.always,
+      grip: MediaSeekGrip.fromPress,
+      // A fifth of a centimetre.
+      slop: 12.6,
+    ),
     speed: MediaRowSpeed(
       tap: MediaSpeedTap.cycle,
       menu: MediaSpeedMenuTrigger.longPress,
@@ -330,7 +335,10 @@ final class MediaVoiceRowPolicy {
       fill: MediaWaveformFill.blend,
       standsOnBase: true,
     ),
-    seek: MediaRowSeek(reach: MediaSeekReach.active),
+    seek: MediaRowSeek(
+      reach: MediaSeekReach.active,
+      grip: MediaSeekGrip.fromTaken,
+    ),
     speed: MediaRowSpeed(
       tap: MediaSpeedTap.cycle,
       menu: MediaSpeedMenuTrigger.longPress,
@@ -361,8 +369,11 @@ final class MediaVoiceRowPolicy {
     seek: MediaRowSeek(
       reach: MediaSeekReach.active,
       taps: true,
+      holdsAtPress: true,
       pauses: true,
+      playsAfter: true,
       hoverTime: true,
+      movesClock: true,
     ),
     speed: MediaRowSpeed(
       tap: MediaSpeedTap.toggle,
@@ -391,8 +402,10 @@ final class MediaVoiceRowPolicy {
     seek: MediaRowSeek(
       reach: MediaSeekReach.always,
       taps: true,
+      holdsAtPress: true,
       live: true,
       pauses: true,
+      playsAfter: true,
     ),
     touchSeek: MediaRowSeek(reach: MediaSeekReach.playing, taps: true),
     speed: MediaRowSpeed(tap: MediaSpeedTap.menu),

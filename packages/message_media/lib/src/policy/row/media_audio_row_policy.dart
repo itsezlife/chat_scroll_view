@@ -244,6 +244,7 @@ final class MediaAudioRowPolicy {
       seek: MediaRowSeek(
         reach: MediaSeekReach.active,
         taps: true,
+        holdsAtPress: true,
         live: true,
         pauses: true,
       ),

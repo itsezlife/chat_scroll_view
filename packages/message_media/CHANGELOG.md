@@ -18,6 +18,11 @@ this package is pre-1.0.
   and performer, clock and seek line, per platform. An `audio` item was a
   plain file row before; without a `MediaItemPlaybackScope` its control does
   nothing.
+- A drag on the waveform and on the audio row's seek line moves the position
+  (`MediaRowSeek`: `grip`, `slop`, `holdsAtPress`, `live`, `movesClock`,
+  `settle`), and on the desktop the clock tells the time under a mouse. The
+  player is sent `beginScrub`, `seek` and `endScrub`. A cell or slot of a
+  host's follows the held place with `MediaRowHoldScope`.
 - Transcripts: `MediaTranscripts` (the transcription seam, the policy and what
   is open, for one chat) with its scope and `MediaTranscriptsBuilder`; the
   transcribe button's states (`MediaTranscriptGlyph`, `MediaOutlineRun`); the

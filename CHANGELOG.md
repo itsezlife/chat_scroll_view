@@ -1,5 +1,13 @@
 ## Unreleased
 
+### Body parts: a horizontal drag
+- **ADDED**: `ChatBodyPartDrag`, a body part's claim on the horizontal drag
+  that starts on it, carried by its hit (`ChatInlineHit.bodyPart(drag:)`).
+  Past the slop the drag is the body's: no scroll, span, drag selection, tap
+  or long press comes of the pointer. Not offered in message selection.
+- **ADDED**: `ChatBodyPartGesture.drag` and `ChatBodyPartOutcome.drag` in the
+  hit's diagnostics event. **Breaking** for an exhaustive switch over either.
+
 ### Text selection: a second text body
 - **ADDED**: `ChatTextBody`. A message may register a transcript beside its
   own text (`ChatSelectionController.putBody(body:)`, and the same argument on

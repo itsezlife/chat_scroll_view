@@ -348,7 +348,7 @@ class _WaveformPainter extends CustomPainter {
   bool shouldRepaint(_WaveformPainter oldDelegate) =>
       oldDelegate.view.bars != view.bars ||
       oldDelegate.view.waveform != view.waveform ||
-      !identical(oldDelegate.view.state, view.state) ||
+      oldDelegate.view.state != view.state ||
       oldDelegate.view.total != view.total ||
       oldDelegate.view.played != view.played ||
       oldDelegate.view.rest != view.rest ||

@@ -293,8 +293,20 @@ V-43, V-51 to V-53).
 - The words for an unnamed track are the host's (`MediaAudioWords` on the
   policy). Without them the row says the file's name or kind, and the size.
   They move to the chrome strings when a player surface needs the same words.
-- The row takes taps on the seek line; the horizontal drag needs the
-  viewport's arbitration and comes with the waveform's.
+- The waveform and the seek line take the drag through the viewport's
+  arbitration ([ADR 015](015-per-body-scope-owns-continuous-text-gestures.md)
+  amendment). `MediaRowSeek` has all of it: where the position goes as the
+  drag begins (`grip`: Android from the press, the slop with it; iOS from the
+  slop on; the desktop and the web under the pointer), the slop, a mouse's
+  press, live or at the end, silence, whether the clock follows.
+- A held place is the row's own (`MediaRowHold`, over `MediaItemPlayback`): the
+  player is told of it only as the policy says, and the row stays there after
+  the release until the player is within a hundredth, at most `settle`. The
+  control goes on showing that the item plays while it is silent only for the
+  hold.
+- Checked against a recorded take: the played part follows by as much as the
+  finger moved since its press, stays where the finger let go, and the clock
+  does not follow.
 - The seam's contract cases need no test framework, so the package's
   dependencies stay as they were.
 - A voice item is a row of the file stack too (`MediaFileStackPolicy.voice`),

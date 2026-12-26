@@ -233,6 +233,24 @@ void main() {
       web: (true, false),
     );
     _row(
+      'V-29, P-26: where a drag takes the position, and after how far',
+      (policy) => (policy.voice.seek.grip, policy.voice.seek.slop),
+      android: (MediaSeekGrip.fromPress, 12.6),
+      ios: (MediaSeekGrip.fromTaken, null),
+      desktop: (MediaSeekGrip.pointer, null),
+      web: (MediaSeekGrip.pointer, null),
+    );
+    _row(
+      "V-29, P-26: a mouse's press holds, the clock follows, it plays after",
+      (policy) => switch (policy.voice.seek) {
+        final seek => (seek.holdsAtPress, seek.movesClock, seek.playsAfter),
+      },
+      android: (false, false, false),
+      ios: (false, false, false),
+      desktop: (true, true, true),
+      web: (true, false, true),
+    );
+    _row(
       'V-29: an item heard once is never moved',
       (policy) =>
           policy.voice.seek.allows(_playing, lifetime: MediaLifetime.once),

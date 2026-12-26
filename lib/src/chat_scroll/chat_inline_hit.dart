@@ -1,5 +1,6 @@
 import 'dart:ui' show Offset, Path, Rect;
 
+import 'package:chat_scroll_view/src/chat_scroll/chat_body_part_drag.dart';
 import 'package:content_model/content_model.dart' show ContentKey;
 import 'package:flutter/foundation.dart';
 
@@ -109,12 +110,14 @@ sealed class ChatInlineHit {
   /// the body's and the host's to act on, [ChatBodyPartRole.menu] parts open
   /// the message menu. In message selection every part toggles its message,
   /// and a long press is always the message's. [rect] is the part's rectangle
-  /// in global coordinates when the hit was read.
+  /// in global coordinates when the hit was read. With a [drag] a horizontal
+  /// drag that starts at the place of the hit is the part's.
   const factory ChatInlineHit.bodyPart({
     required int messageId,
     required Object partId,
     required ChatBodyPartRole role,
     required Rect rect,
+    ChatBodyPartDrag? drag,
   }) = ChatInlineHit$BodyPart;
 
   /// The message ID whose body contains the hit element.
@@ -516,6 +519,7 @@ final class ChatInlineHit$BodyPart extends ChatInlineHit {
     required this.partId,
     required this.role,
     required this.rect,
+    this.drag,
   });
 
   @override
@@ -535,6 +539,11 @@ final class ChatInlineHit$BodyPart extends ChatInlineHit {
   /// Where the part is drawn, in global coordinates, when the hit was read.
   final Rect rect;
 
+  /// The part's claim on a horizontal drag that starts here, or null where
+  /// such a drag is anyone's. It does not depend on [role], which is about a
+  /// tap.
+  final ChatBodyPartDrag? drag;
+
   @override
   Path? get contourPath => null;
 
@@ -548,10 +557,11 @@ final class ChatInlineHit$BodyPart extends ChatInlineHit {
           other.messageId == messageId &&
           other.partId == partId &&
           other.role == role &&
-          other.rect == rect;
+          other.rect == rect &&
+          other.drag == drag;
 
   @override
-  int get hashCode => Object.hash(messageId, partId, role, rect);
+  int get hashCode => Object.hash(messageId, partId, role, rect, drag);
 
   @override
   String toString() =>

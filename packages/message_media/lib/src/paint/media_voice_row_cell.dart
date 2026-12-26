@@ -16,6 +16,7 @@ import 'package:message_media/src/paint/media_level_view.dart';
 import 'package:message_media/src/paint/media_play_morph_view.dart';
 import 'package:message_media/src/paint/media_playback_select.dart';
 import 'package:message_media/src/paint/media_row_cell.dart';
+import 'package:message_media/src/paint/media_row_hold.dart';
 import 'package:message_media/src/paint/media_transcript_button.dart';
 import 'package:message_media/src/paint/media_waveform_view.dart';
 import 'package:message_media/src/playback/media_playback_state.dart';
@@ -139,7 +140,11 @@ class MediaVoiceRowCell extends StatelessWidget {
             MediaWaveformView(
               bars: voice.bars,
               waveform: MediaWaveformHeights.waveformOf(item),
-              state: state,
+              state: MediaRowHoldScope.barOf(
+                context,
+                item.id,
+                total: item.descriptor.duration,
+              ),
               total: item.descriptor.duration,
               played: played,
               rest:
@@ -278,7 +283,11 @@ class _VoiceClock extends StatelessWidget {
     }
 
     final clock = MediaPlaybackSelect(
-      state: MediaPlaybackSelect.stateOf(context, item.id),
+      state: MediaRowHoldScope.clockOf(
+        context,
+        item.id,
+        total: item.descriptor.duration,
+      ),
       select: (state) =>
           voice.clock.textOf(state, total: item.descriptor.duration),
       builder: line,
@@ -357,7 +366,7 @@ class _VoiceControl extends StatelessWidget {
 
   Widget _status(BuildContext context, AssetLoadState load, Color icon) =>
       MediaPlaybackSelect(
-        state: MediaPlaybackSelect.stateOf(context, data.item.id),
+        state: MediaRowHoldScope.controlOf(context, data.item.id),
         select: (state) =>
             (data.rows ?? const MediaRowPolicy.android()).controlOf(
               data.item.kind,

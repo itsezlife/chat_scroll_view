@@ -1070,6 +1070,7 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
     if (_gestureSettings == value) return;
     _gestureSettings = value;
     _drag?.gestureSettings = value;
+    _selectionPointer?.gestureSettings = value;
   }
 
   /// A press that catches a fling drags at once, as a platform list does:
@@ -1879,6 +1880,7 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
       ..messageIdAt = _presentMessageIdAt
       ..spanHitAt = _spanHitAt
       ..spanChain = _selectSpanChain
+      ..gestureSettings = _gestureSettings
       ..flingCancelSuppresses = () =>
           _controller.flingCancelSuppressesLongPress;
     _selectionPointer!

@@ -163,7 +163,8 @@ In normal mode the view performs the part's action
 | content | opens the viewer (`onOpenViewer`) | the same; a loading item cancels | the same; a loading item cancels | the same; a loading item cancels |
 | status | downloads, cancels, retries | the same | the same | the same |
 | an audio or voice row's control, or the rest of the row | plays, pauses; downloads first where the policy needs the whole file | the same | the same | the same |
-| an audio row's seek line | moves the position | no line | no line | as on Android |
+| an audio row's seek line | moves the position, by a drag too | no line | no line | as on Android; a mouse holds it from its press |
+| a voice row's waveform | a tap plays or pauses; a drag moves the position by as much as the finger went, in any state, once at the end | the same, for the item that plays or is paused | a press holds it under the mouse, the item is silent until the release and plays on; the clock tells the held or hovered time | a mouse holds it from its press and the player follows; a finger taps or drags while it plays |
 | hidden spoiler | reveals only | the same | the same | the same |
 | cursor, hover | none | none | click cursor over a part, a 200 ms highlight on the item; plain in selection | as on desktop for a mouse; none for a touch screen or a stylus, read from each event's pointer kind |
 
@@ -294,6 +295,22 @@ voice: policy.rows.voice.copyWith(
   bars: policy.rows.voice.bars.copyWith(width: 3, gap: 2),
   slots: MediaVoiceRowSlots(dot: (context, data, stock) => const NewBadge()),
 );
+```
+
+#### The seek
+
+`MediaRowSeek` (`voice.seek`, `voice.touchSeek`, `audio.seekLine`) says when a
+position can be moved, by a tap or a drag, where a drag takes it (`grip`),
+whether a mouse holds it from its press, and whether the player follows
+(`live`, `interval`) or hears of it once at the end. The viewport gives the
+drag to the row past the slop and never in message selection.
+
+While it is held the row shows the held place, not the player's. A cell or a
+slot of your own reads it the same way:
+
+```dart
+final bar = MediaRowHoldScope.barOf(context, id, total: length);
+final clock = MediaRowHoldScope.clockOf(context, id, total: length);
 ```
 
 #### Transcripts

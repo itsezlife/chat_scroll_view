@@ -60,13 +60,32 @@ this claim as its exception.
 - **The body part claims the drag; the viewport yields after the slop** —
   accepted.
 
-### Open
+### Settled while building
 
-- How the claim is carried: a third `role` of `ChatInlineHit.bodyPart`
-  beside `activate` and `menu`, or a flag of the part.
-- How the claim meets other horizontal gestures that can start on a row (a
-  row swipe, the route's back swipe). Taken: inside the part's rectangle
-  the part's claim wins; not stated by a ticket.
-- The mouse: on the desktop reference a press on the waveform acts before
-  any move. Whether the claim can start at pointer-down for a mouse is the
-  row policy's value (V-29) and decided at the issue that builds the seek.
+- **The claim is an object on the hit** (`ChatInlineHit$BodyPart.drag`, a
+  `ChatBodyPartDrag`), not a third role and not a flag. The role is about the
+  tap, and one place can both take a tap and a drag (Android's waveform: a tap
+  plays, a drag seeks). A flag would leave the drag's events to a broadcast to
+  every body; with the object the viewport calls the part it hit and nobody
+  else. It has the slop, whether a mouse holds at its press, and `start` (the
+  press and the present place), `update`, `end`.
+- **A body whose taps mean the row's tap still claims.** The hit is named by
+  its tap (`content` on Android's waveform); the claim comes with the place.
+- **Other horizontal gestures.** The claim is offered before the viewport's own
+  recognizers, so it goes first when several pass their slop in one move, and
+  before everything round the list (a page swipe, the route's back swipe). A
+  detector a host puts inside a row would hear the pointer earlier; rows must
+  not have one (the viewport's rule since ADR 003).
+- **A mouse may hold at pointer-down**, as the claim says
+  (`startsAtMousePress`; the row policy's `MediaRowSeek.holdsAtPress`: the
+  desktop's voice row, the web's voice and audio rows). Its click is then the
+  drag's start and end, never a tap: one path for both, as on the references. A
+  secondary press stays the menu's and a finger always waits for the slop.
+- **Not offered** besides message selection: on a press that caught a fling,
+  and on one under a tap barrier. Message selection that begins under the press
+  takes the offer back.
+- **A drag that is won dismisses a text selection in another message**, as a
+  tap on the part does.
+- **It always ends**: a pointer taken away and a viewport that goes both come
+  as `end(cancelled: true)`; the row then lets go of the player and moves
+  nothing.

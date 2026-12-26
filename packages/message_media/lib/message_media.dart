@@ -70,6 +70,7 @@ export 'src/paint/media_box_cell.dart';
 export 'src/paint/media_cell_builders.dart';
 export 'src/paint/media_file_disc.dart';
 export 'src/paint/media_row_cell.dart';
+export 'src/paint/media_row_hold.dart';
 export 'src/paint/media_seek_bar.dart';
 export 'src/paint/media_transcript_button.dart';
 export 'src/paint/media_voice_row_cell.dart';

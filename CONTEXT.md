@@ -461,7 +461,7 @@ The per-platform strategy for the variable parts of the voice, audio and round r
 _Avoid_: Row theme, row style
 
 **Waveform seek**:
-A horizontal drag on a voice row's waveform that belongs to the row after the usual slop; the viewport's span gesture and scroll yield to it. It is not offered while **message selection** is active. The row sends begin scrub, fractions and end scrub through **item playback**.
+A horizontal drag on a voice row's waveform or an audio row's seek line that belongs to the row after the slop (for a mouse, where the policy says so, from the press); the viewport's span gesture and scroll yield to it, by the claim the **body part hit** carries (`ChatBodyPartDrag`). It is not offered while **message selection** is active. The row sends begin scrub, fractions and end scrub through **item playback**.
 _Avoid_: Scrub gesture (unqualified), slider drag
 
 ### Outgoing messages

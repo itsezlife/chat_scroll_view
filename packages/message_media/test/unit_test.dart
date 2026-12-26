@@ -22,6 +22,7 @@ import 'gesture/media_audio_row_gestures_test.dart'
 import 'gesture/media_gesture_rules_test.dart'
     as gesture_media_gesture_rules_test;
 import 'gesture/media_gestures_test.dart' as gesture_media_gestures_test;
+import 'gesture/media_row_seek_test.dart' as gesture_media_row_seek_test;
 import 'gesture/media_transcript_test.dart' as gesture_media_transcript_test;
 import 'gesture/media_voice_row_gestures_test.dart'
     as gesture_media_voice_row_gestures_test;
@@ -105,6 +106,7 @@ void main() {
     gesture_media_gesture_rules_test.main,
   );
   group('gesture/media_gestures_test', gesture_media_gestures_test.main);
+  group('gesture/media_row_seek_test', gesture_media_row_seek_test.main);
   group('gesture/media_transcript_test', gesture_media_transcript_test.main);
   group(
     'gesture/media_voice_row_gestures_test',
