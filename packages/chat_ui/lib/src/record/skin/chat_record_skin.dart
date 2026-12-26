@@ -986,10 +986,12 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
         }
       case final RecordPhase$Preview phase:
         _wait(phase);
-      case RecordPhase$DictatingHeld() ||
-          RecordPhase$DictatingLocked() ||
-          RecordPhase$DictationPaused():
-        _leave(RecordLeaving.kept);
+      case RecordPhase$DictatingHeld(:final dictation):
+        _show(state, _heard(dictation), isLocked: false);
+      case RecordPhase$DictatingLocked(:final dictation):
+        _show(state, _heard(dictation), isLocked: true);
+      case RecordPhase$DictationPaused(:final dictation):
+        _show(state, _heard(dictation), isLocked: true, isPaused: true);
       case RecordPhase$Idle() when _awaitsAt != null && _isSending:
         // Handed over; its row is on the way.
         break;
@@ -1013,6 +1015,14 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
     _settle();
     _refresh();
   }
+
+  /// What the control of a recording draws of [dictation].
+  static LiveRecording _heard(LiveDictation dictation) => LiveRecording(
+    ownerKey: dictation.ownerKey,
+    kind: RecordKind.voice,
+    elapsed: dictation.elapsed,
+    level: dictation.level,
+  );
 
   /// Whether what ended had hardly begun.
   bool _isTakenBack(ChatRecordState state) {

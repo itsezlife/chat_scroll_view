@@ -87,6 +87,7 @@ final class ChatRecordLayout {
 /// | send this kind | — | the gesture's: switches the kind, or a hint | records |
 /// | send only the other kind | — | switches to it | denied |
 /// | send neither | denied | — | — |
+/// | send no voice, but the session offers to dictate instead | — | the gesture's | dictates |
 /// | send, but slow mode holds the start | — | the gesture's | denied |
 /// | send, but the session records elsewhere | nothing | nothing | nothing |
 ///
@@ -94,6 +95,15 @@ final class ChatRecordLayout {
 /// whose host shows it on the topmost surface. A tap keeps the kind when the
 /// other one is denied. While slow mode holds the send, a recording that is
 /// sent stops in its preview, and a preview stays there; both are denied.
+///
+/// ## Dictation
+///
+/// What the session offers of it (`RecordSession.dictationFor`) reaches the
+/// gesture as it is: the host that gives its session a `RecordSpeech` has it,
+/// by the session's `RecordSpeechPolicy`, and without one nothing changes. A
+/// dictation has the panel of a recording and the same control; it is no
+/// recording ([ChatRecordState.isRecording]), and its text goes to the host's
+/// `RecordTextSink`.
 ///
 /// ## Coming and going
 ///
@@ -320,18 +330,21 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
       panel: switch (phase) {
         RecordPhase$RecordingHeld() ||
         RecordPhase$RecordingLocked() ||
-        RecordPhase$Paused() => ChatRecordPanel.recording,
+        RecordPhase$Paused() ||
+        RecordPhase$DictatingHeld() ||
+        RecordPhase$DictatingLocked() ||
+        RecordPhase$DictationPaused() => ChatRecordPanel.recording,
         RecordPhase$Preview() => ChatRecordPanel.preview,
         RecordPhase$Finishing() => value.panel,
         RecordPhase$Idle() ||
         RecordPhase$Starting() ||
-        RecordPhase$Refused() ||
-        RecordPhase$DictatingHeld() ||
-        RecordPhase$DictatingLocked() ||
-        RecordPhase$DictationPaused() => ChatRecordPanel.none,
+        RecordPhase$Refused() => ChatRecordPanel.none,
       },
-      canSwitchKind: other != null && _rightDenial(other) == null,
-      denial: _rightDenial(phase.kind),
+      canSwitchKind: other != null && _buttonDenial(other) == null,
+      denial: _buttonDenial(phase.kind),
+      dictation: phase.kind == RecordKind.voice
+          ? _session.dictationFor(ownerKey)
+          : RecordDictationOffer.none,
       isElsewhere: isElsewhere,
       isLocked: switch (phase) {
         RecordPhase$Starting() => _$locksAtStart,
@@ -552,6 +565,15 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
   DenialReason? _rightDenial(RecordKind kind) =>
       _capabilities?.value.sending.reasonFor(_actionOf(kind));
 
+  /// Why the button gives nothing for [kind]: a voice that may not be sent is
+  /// no reason where the button dictates in its place.
+  DenialReason? _buttonDenial(RecordKind kind) => switch (kind) {
+    RecordKind.voice
+        when _session.dictationFor(ownerKey) == RecordDictationOffer.hold =>
+      null,
+    _ => _rightDenial(kind),
+  };
+
   /// Reports why [kind] may not be sent, or, where slow mode [counts], why
   /// not now. False when it may.
   bool _denies(RecordKind kind, {required bool counts}) {
@@ -653,15 +675,15 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
       switch (value.phase) {
         RecordPhase$RecordingLocked() ||
         RecordPhase$Paused() ||
-        RecordPhase$Preview() => true,
+        RecordPhase$Preview() ||
+        RecordPhase$DictatingLocked() ||
+        RecordPhase$DictationPaused() => true,
         RecordPhase$Idle() ||
         RecordPhase$Starting() ||
         RecordPhase$RecordingHeld() ||
         RecordPhase$Finishing() ||
         RecordPhase$Refused() ||
-        RecordPhase$DictatingHeld() ||
-        RecordPhase$DictatingLocked() ||
-        RecordPhase$DictationPaused() => false,
+        RecordPhase$DictatingHeld() => false,
       } &&
       !_isInside(position) &&
       !_inside.any((region) => region(position));
@@ -763,7 +785,13 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
     if (_$disposed || !_takesPress()) return;
     switch (value.phase) {
       case RecordPhase$Idle():
-        _carryOut(const [RecordIntent.start(), RecordIntent.lock()]);
+        _carryOut([
+          if (value.dictation == RecordDictationOffer.hold)
+            const RecordIntent.dictate()
+          else
+            const RecordIntent.start(),
+          const RecordIntent.lock(),
+        ]);
       case RecordPhase$RecordingLocked() ||
           RecordPhase$Paused() ||
           RecordPhase$Preview():
@@ -800,7 +828,7 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
         policy.gesture.keys.contains(key) &&
         !isRepeat &&
         value.phase is RecordPhase$Idle &&
-        _rightDenial(kind) != null) {
+        _buttonDenial(kind) != null) {
       // The gesture sees no other kind to switch to, and would say nothing.
       return _deniesStart(kind);
     }
@@ -817,6 +845,7 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
       RecordGestureContext(
         phase: value.phase,
         canSwitchKind: value.canSwitchKind,
+        dictation: _session.dictationFor(ownerKey),
         rowWidth: layout.rowWidth,
         lockHeight: layout.lockHeight,
         width: layout.width,
@@ -840,7 +869,11 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
 
   /// Tells the moment a held recording is slid to where letting go cancels.
   void _armCancel(RecordGestureState before, RecordGestureState after) {
-    if (!after.isPressed || value.phase is! RecordPhase$RecordingHeld) return;
+    final isHeld = switch (value.phase) {
+      RecordPhase$RecordingHeld() || RecordPhase$DictatingHeld() => true,
+      _ => false,
+    };
+    if (!after.isPressed || !isHeld) return;
     final at = switch (policy.gesture.rulesFor(_input, layout.width)) {
       RecordPressRules$Hold(
         slide: RecordSlideRules$ByDistance(:final releaseCancels),
@@ -924,6 +957,20 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
     return _session.start(ownerKey, raised: raised);
   }
 
+  /// Turns the held voice into a dictation, or begins one from idle. False when
+  /// the session offers none now.
+  bool _dictate() {
+    final phase = _session.phase.value;
+    if (phase is RecordPhase$Idle) {
+      if (phase.kind != RecordKind.voice) {
+        _session.switchKind(ownerKey, RecordKind.voice);
+      }
+    } else if (!_isMine) {
+      return false;
+    }
+    return _session.dictate(ownerKey);
+  }
+
   bool get _ownsSession => !_$disposed && _isMine;
 
   void _carryOut(List<RecordIntent> intents) {
@@ -933,6 +980,8 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
         case RecordIntent$Start():
           // What follows is about the recording that did not start.
           if (!start()) return;
+        case RecordIntent$Dictate():
+          if (!_dictate()) return;
         case RecordIntent$SwitchKind(:final kind):
           switchKind(kind);
         case RecordIntent$AskToDiscard():
@@ -952,7 +1001,6 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
             RecordIntent$StopToPreview() ||
             RecordIntent$Cancel() ||
             RecordIntent$Pause() ||
-            RecordIntent$Dictate() ||
             RecordIntent$KeepText() ||
             RecordIntent$SendText() ||
             RecordIntent$TogglePreview():

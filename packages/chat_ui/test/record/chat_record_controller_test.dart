@@ -796,10 +796,10 @@ void main() {
       return rig;
     }
 
-    check('has no recording and no panel of one', (async) {
+    check('has the panel of a recording and is none', (async) {
       final rig = dictate(async, sink: FakeRecordTextSink());
       expect(rig.phase, isA<RecordPhase$DictatingHeld>());
-      expect(rig.record.value.panel, ChatRecordPanel.none);
+      expect(rig.record.value.panel, ChatRecordPanel.recording);
       expect(rig.record.value.isRecording, isFalse);
       expect(rig.activity, isEmpty);
     });
@@ -817,6 +817,125 @@ void main() {
       async.flushMicrotasks();
       expect(sink.sent, hasLength(1));
       expect(rig.phase, isA<RecordPhase$Idle>());
+    });
+  });
+
+  group('a dictation by the button', () {
+    ({ChatRecordRig rig, FakeRecordTextSink sink}) open(
+      FakeAsync async, {
+      required RecordSpeechAccess access,
+      ChatCapabilities? capabilities,
+    }) {
+      final sink = FakeRecordTextSink();
+      final rig = ChatRecordRig(
+        async,
+        kinds: const {RecordKind.voice},
+        capabilities: capabilities ?? const ChatCapabilities(),
+        speech: RecordSpeech(
+          recogniser: FakeRecordRecogniser(),
+          sink: sink,
+          accessFor: (_) => access,
+          wantsTranscript: () => false,
+        ),
+      );
+      return (rig: rig, sink: sink);
+    }
+
+    void hear(ChatRecordRig rig) => rig.session.hear(
+      const SpokenText([
+        SpokenWord('Hello', start: Duration.zero, end: Duration(seconds: 1)),
+      ]),
+    );
+
+    check('where a voice is forbidden and a text is not: held it listens, let '
+        'go the text goes to the field, and nothing is denied', (async) {
+      final (:rig, :sink) = open(
+        async,
+        access: RecordSpeechAccess.insteadOfVoice,
+        capabilities: denying(voice: true),
+      );
+      expect(rig.record.value.denial, isNull);
+      expect(rig.record.value.isForbidden, isFalse);
+      expect(rig.record.value.dictation, RecordDictationOffer.hold);
+      rig
+        ..down()
+        ..wait(200);
+      expect(rig.phase, isA<RecordPhase$DictatingHeld>());
+      hear(rig);
+      rig.up();
+      expect(sink.kept, hasLength(1));
+      expect(sink.sent, isEmpty);
+      expect(rig.phase, isA<RecordPhase$Idle>());
+      expect(rig.feedback.denials, isEmpty);
+      expect(rig.takes, isEmpty);
+    });
+
+    check('slid up it goes on by itself, paused and resumed, and the button '
+        'sends the text', (async) {
+      final (:rig, :sink) = open(
+        async,
+        access: RecordSpeechAccess.insteadOfVoice,
+        capabilities: denying(voice: true),
+      );
+      rig
+        ..down()
+        ..wait(200)
+        ..slide(0, 0)
+        ..slide(0, -57)
+        ..up();
+      expect(rig.phase, isA<RecordPhase$DictatingLocked>());
+      hear(rig);
+      rig.record.tap(RecordButton.pause);
+      expect(rig.phase, isA<RecordPhase$DictationPaused>());
+      rig.record.tap(RecordButton.pause);
+      async.flushMicrotasks();
+      expect(rig.phase, isA<RecordPhase$DictatingLocked>());
+      rig
+        ..down()
+        ..up();
+      expect(sink.sent, hasLength(1));
+    });
+
+    check('assistive technology starts one that goes on by itself', (async) {
+      final (:rig, sink: _) = open(
+        async,
+        access: RecordSpeechAccess.insteadOfVoice,
+        capabilities: denying(voice: true),
+      );
+      rig.record.activate();
+      async.flushMicrotasks();
+      expect(rig.phase, isA<RecordPhase$DictatingLocked>());
+    });
+
+    check('beside a voice the slide up and aside turns it into one', (async) {
+      final (:rig, sink: _) = open(
+        async,
+        access: RecordSpeechAccess.besideVoice,
+      );
+      expect(rig.record.value.dictation, RecordDictationOffer.slide);
+      rig
+        ..hold()
+        ..slide(-20, -20);
+      expect(rig.record.value.progress.dictate, greaterThan(0));
+      rig.slide(-46, -46);
+      expect(rig.phase, isA<RecordPhase$DictatingLocked>());
+      expect(rig.takes, isEmpty);
+    });
+
+    check('without a recogniser the control is as it was', (async) {
+      final rig = ChatRecordRig(
+        async,
+        kinds: const {RecordKind.voice},
+        capabilities: denying(voice: true),
+      );
+      expect(rig.record.value.dictation, RecordDictationOffer.none);
+      expect(rig.record.value.isForbidden, isTrue);
+      rig
+        ..down()
+        ..wait(200)
+        ..up();
+      expect(rig.phase, isA<RecordPhase$Idle>());
+      expect(rig.feedback.denials, isNotEmpty);
     });
   });
 

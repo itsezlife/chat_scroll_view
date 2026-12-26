@@ -59,6 +59,7 @@ final class SkinRig {
     RecordSkinPolicy hints = const RecordSkinPolicy(),
     Future<bool> Function(ChatRecordQuestion question)? confirm,
     FakeRecordTakeStore? store,
+    RecordSpeech? speech,
   }) async {
     tester.view
       ..physicalSize = size * pixelRatio
@@ -76,6 +77,7 @@ final class SkinRig {
     );
     final session = FakeRecordSession(
       store: store,
+      speech: speech,
       rules: desk.rules,
       sender: desk,
       skin: hints,

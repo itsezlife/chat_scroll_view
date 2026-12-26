@@ -9,7 +9,7 @@ enum ChatRecordPanel {
   /// Nothing: the row is the text's.
   none,
 
-  /// A recording under way or standing still.
+  /// A recording or a dictation, under way or standing still.
   recording,
 
   /// The recorded take, to be heard, cut and sent.
@@ -28,6 +28,7 @@ final class ChatRecordState {
     this.panel = ChatRecordPanel.none,
     this.canSwitchKind = false,
     this.denial,
+    this.dictation = RecordDictationOffer.none,
     this.isElsewhere = false,
     this.isLocked = false,
     this.wasTooShort = false,
@@ -56,8 +57,13 @@ final class ChatRecordState {
   final bool canSwitchKind;
 
   /// Why the user may not send what the button records now; null when they
-  /// may. Slow mode is not told here.
+  /// may, and where the button dictates in place of a forbidden voice. Slow mode is not told here.
   final DenialReason? denial;
+
+  /// What the button does of dictation, by the session's `RecordSpeech` and
+  /// the user's rights: nothing, a slide of the held voice, or a press in place
+  /// of a voice that may not be sent.
+  final RecordDictationOffer dictation;
 
   /// Whether the session is busy with another owner's recording: the button
   /// gives nothing meanwhile.
@@ -120,6 +126,7 @@ final class ChatRecordState {
       other.panel == panel &&
       other.canSwitchKind == canSwitchKind &&
       other.denial == denial &&
+      other.dictation == dictation &&
       other.isElsewhere == isElsewhere &&
       other.isLocked == isLocked &&
       other.wasTooShort == wasTooShort &&
@@ -134,6 +141,7 @@ final class ChatRecordState {
     panel,
     canSwitchKind,
     denial,
+    dictation,
     isElsewhere,
     isLocked,
     wasTooShort,

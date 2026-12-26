@@ -251,6 +251,10 @@ final class ToldRecordSession implements RecordSession {
   Duration? longestOf(RecordKind kind) => null;
 
   @override
+  RecordDictationOffer dictationFor(Object ownerKey) =>
+      RecordDictationOffer.none;
+
+  @override
   Future<void> restore(Object ownerKey) async {}
 
   @override

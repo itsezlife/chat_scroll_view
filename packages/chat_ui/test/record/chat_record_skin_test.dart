@@ -11,6 +11,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:golden_baseline/golden_baseline.dart';
 import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_core/testing.dart';
 
 import 'chat_record_skin_rig.dart';
 
@@ -68,6 +69,35 @@ void main() {
       expectChromeText(tester);
       rig.skin.dispose();
     });
+  });
+
+  testWidgets('a dictation has the control of a recording: the row, the '
+      'circle, cancel and pause', (tester) async {
+    final sink = FakeRecordTextSink();
+    final rig = await SkinRig.pump(
+      tester,
+      speech: RecordSpeech(
+        recogniser: FakeRecordRecogniser(),
+        sink: sink,
+        accessFor: (_) => RecordSpeechAccess.insteadOfVoice,
+      ),
+    );
+    final press = await rig.hold();
+    expect(rig.record.value.phase, isA<RecordPhase$DictatingHeld>());
+    expect(find.byType(ChatRecordRow), findsOneWidget);
+    expect(rig.skin.moment.isShown, isTrue);
+    await press.up();
+    await rig.run(const Duration(seconds: 1));
+    expect(find.byKey(SkinRig.field), findsOneWidget);
+
+    await rig.lock();
+    expect(rig.record.value.phase, isA<RecordPhase$DictatingLocked>());
+    expect(cancel, findsOneWidget);
+    await tester.tap(cancel);
+    await rig.run(const Duration(seconds: 1));
+    expect(rig.record.value.phase, isA<RecordPhase$Idle>());
+    expect(sink.sent, isEmpty);
+    rig.skin.dispose();
   });
 
   group('a tap', () {
