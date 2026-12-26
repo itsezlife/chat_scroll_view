@@ -1,0 +1,225 @@
+# ADR 063: Audio in the chat
+
+A message can carry a voice message, an audio file or a round video. The
+headless parts (the sound arbiter, engines, the shared player and its queue,
+the recorders and the record session, the codec, the sample player) are
+mpx's and never say "message"; this repo holds the chat's side, in the
+packages that already own each concern and with no new package. The
+**media item** gains three kinds and one typed **audio details** value;
+"listened" is a message flag, **content opened**, carried by sync;
+transcription is a seam of its own outside the message. Rows read playback
+through one narrow **item playback** seam in the media scope, so
+`message_media` takes no player. The **record control** is chat UI in the
+composer's existing panel slot, driven by one new raw pointer action. Short
+feedback goes through one door of named **moments** in `chrome_foundation`,
+which a host binds to its cue layer.
+
+**Status**: Proposed (2026-12-26, audio; decided with the maintainer in the
+audio map, 2026-12-25; nothing is built or measured)  
+**Date**: 2026-12-26  
+**Amends**: [ADR 013](013-viewport-owns-markdown-text-selection.md) (a second
+text body per message),
+[ADR 015](015-per-body-scope-owns-continuous-text-gestures.md) (a body part's
+horizontal drag), [ADR 020](020-package-topology.md) (where each piece
+lands, no new edge), [ADR 026](026-composer-model.md) (a raw pointer
+action), [ADR 047](047-message-media.md) (rows that play),
+[ADR 048](048-outgoing-messages.md) (a recording's send path),
+[ADR 051](051-local-message-cache.md) (the content opened column),
+[ADR 053](053-account-sync.md) (the content opened update),
+[ADR 058](058-message-notifications.md) (the sound choice)  
+**Relates to**: [ADR 049](049-chat-capabilities.md) (entry and denials),
+[ADR 055](055-chat-list-engine.md) (`MessagePreview`),
+[ADR 057](057-presence.md) (the send action while recording),
+[ADR 030](030-testing-policy.md) (fakes and contracts),
+[ADR 064](064-header-panel-stack-and-floating-media-host.md) (the header panel stack and the floating media host),
+mpx ADR 0015 (the sound arbiter), 0016 (audio playback), 0017 (voice
+recording), 0018 (cues and haptics)
+
+Notes: the reference survey per platform, the feature table (277 behaviours
+with a decision each, 58 policy values V-01 to V-58, the bug list B-nn) and
+the decision tickets are in `.scratch/audio/` (`table.md`, `research/`,
+`decisions/`). Every number and per-platform behaviour is the table's; this
+ADR fixes the structure they plug into.
+
+## Context
+
+The chat drew no audio. Its edges were ready (capabilities for voice and
+round, presence send actions, the `voice`, `roundVideo` and `music` preview
+kinds, the notice alert) and its middle was empty: no kinds, no rows, no
+record control, no listened state. The four reference clients agree on the
+shape (a voice row with a waveform, a file row for music, a round video
+that grows when it plays with sound, one player that outlives the chat) and
+disagree on almost every value. The rule taken: each platform is its own
+reference, every disagreement is a policy value whose default is that
+platform's reference and which a host may override; the web is not lifted
+to the phones' feature set and is not the desktop.
+
+## Decided
+
+### Scope
+
+| Area | Decision |
+| ---- | -------- |
+| Default rule | Every behaviour is in as the reference does it on that platform. The disagreements are policy values (V-01 to V-58), pure Dart presets beside the session or row each governs, replaceable by the host. |
+| Left out, each behind a host seam | Who may transcribe and the trial and upsell chrome, transcript rating and translation; the recogniser itself; paid, scheduled and silent sends and slow mode inside the recorder; the music listen report; profile saved music; cover lookup at an outside service; server emoji sounds; keyboard and picker ticks; calls; stories; the system's push sound; noise suppression; the desktop's message summaries; the mention-read rule. |
+| Kept in | Round video recording under the same control and state machine as voice; custom notification sounds over a host's list; the one-platform extras (cast and the car browse tree, hold on a round to scan, the volume-key start, per-chat notification volume, system tones in the picker). |
+| Bugs and guards | The reference's accidents are fixed and each is a recorded deliberate difference; its guards and device rules are copied. A file we write is clean; a file another client wrote with a bug in it is read and drawn as it came. |
+| Deliberate deviation | Recording on the desktop pauses the app's own playback and resumes it after (the reference pauses nothing); a policy value a host can set back (V-03). |
+| Dictation and transcript highlight | In as states of the record session and the row, the Android reference as the default and off by policy elsewhere. The recogniser, streaming and file, is one host seam; without it the gesture and the buttons are not shown. On-device recognition is not built. |
+
+### Content (`content_model`)
+
+| Area | Decision |
+| ---- | -------- |
+| Kinds | `MediaItemKind` gains `voice`, `audio` and `round`. `plays` is true for the three. An `audio` item still lays out as a file row and groups with other audio. |
+| Audio details | One optional sealed value on `MediaItem`. `voice`: the waveform. `audio`: title, performer, cover (a `ContentKey`, absent when the file has none). `round`: none. A voice with a performer cannot be built. `ContentDescriptor` stays general (bytes, duration, MIME type, file name, thumbnail, preview). |
+| Codec | The details are a branch of their own; records written before read without them. A `voice` or `round` item without details still draws (a flat waveform). |
+| Waveform | A small value type. The wire form is the reference's (5-bit peaks packed, 63 bytes for 100 peaks), kept as received. Decoding gives peaks in 0 to 31, tolerant of any length and of files other clients wrote badly. Resampling to a row's bar count is the skin's. |
+| Content opened | A message flag (the reference's inverse, "content unread"). The row's listened dot, a queue's "unlistened only" rule and a view-once item's "already played" read this one flag; the sender sees it on their own message. |
+| Its update | The update log gains one update, content opened for a list of message ids, applied to the account cache in the same transaction as the rest ([ADR 053](053-account-sync.md) amendment). The account cache's table gains the column (a migration step); the cached message gains the field ([ADR 051](051-local-message-cache.md) amendment). |
+| Its report | Playing an item locally sets the flag at once and reports through a seam the host sends in batches and retries offline. |
+| View once | A field of the media item beside `spoiler`: a lifetime (none, once, or seconds), set by a recorded take and by the wire. A consumed one keeps its row and loses its content, by the host's re-mapping after content opened. |
+| Transcription | A seam of its own: "transcribe this item" gives a watchable state per item key: none, pending, partial text, done, failed with a typed reason (the host's access rules map to reasons). The host backs it with its recogniser and decides what to keep on disk. The cache and sync do not change for it. The same seam later carries the live transcript of a recording. |
+| Not content | Playback position, speed and the queue: the shared player's, behind its store seam (mpx ADR 0016). A row finds its slot state by the media item's id. |
+| Previews | No new kinds. `MessagePreviewKind` already has `voice`, `roundVideo` and `music`; music's text is "performer – title", falling back to the file name. A notice and a reply header read the same preview. |
+| What the wire must give for a row to draw without the file | Kind, duration, bytes, MIME type; the waveform for a voice; title and performer (or a file name) for audio; a thumbnail for round; content opened; view once. The cover is optional and loads like any thumbnail. |
+| A recorded take | Maps to a media item by the same types (its waveform is already in wire form), so the provisional row draws as the sent one will. |
+
+`content_assets` maps `voice` and `audio` to mpx's audio media kind and
+`round` to video.
+
+### Rows (`message_media`)
+
+Three rows in one family, beside the box and the file row: a voice row with
+a geometry of its own, the audio form of the file row, and the round box's
+playing state. They read the item playback seam, never the player. The
+transcript is a second text body of the message under the viewport's text
+selection. Geometry, hits, the waveform's seek and the round's picture
+hand-over are the [ADR 047](047-message-media.md) amendment's; the second
+text body is the [ADR 013](013-viewport-owns-markdown-text-selection.md)
+amendment's; the waveform's drag is the
+[ADR 015](015-per-body-scope-owns-continuous-text-gestures.md) amendment's.
+
+| Area | Decision |
+| ---- | -------- |
+| Listened | The dot reads content opened. When it clears (on the tap, at the first "playing", on the server's echo) is the row policy's (V-24). |
+| View once | Never plays in the row: a tap opens its own surface in `chat_ui` by policy, or shows the platform's "cannot play here" form (V-43). |
+| Refusal | A play the arbiter refuses (a call, a recording) goes to the denial feedback on the top surface with the typed reason; the row stays idle. |
+| Provisional | A recorded take draws with the same rows; the control shows upload progress and cancel, then failed and retry, by the outbox's status as for any media. |
+| Transcription access | "On by default without a paid plan" and "falls back to the server for a paying account" are both the host's access rules behind the transcription seam's reasons; nothing in a row depends on them. |
+
+### The record control (`chat_ui`)
+
+| Area | Decision |
+| ---- | -------- |
+| Home | `chat_ui`, over the record session's contract in `mpx_core` (an edge it already has); no edge to `mpx_capture`. A host that records adds `mpx_capture` and gives its session to the control as the contract's type; a host that gives none has no record control. It draws the circle, the lock, the timer, slide to cancel, the preview with trim and the round preview from the record session's phase and the gesture policy's progress (mpx ADR 0017). |
+| The composer | Knows no recording: its only mpx dependency stays `mpx_core`, for its inline content. It gains one general thing ([ADR 026](026-composer-model.md) amendment): an action that gives its raw pointer events instead of one tap. No new slot: the control fills the existing panel slot, whose resolver already names recording and recorded preview. The host puts the control in. A host without recording links no camera or microphone code, whether it takes the composer alone or all of `chat_ui`. |
+| Entry | Asked of `chat_capabilities` (voice or round denied, slow mode; `chat_ui` has the edge) before the session; a denial goes to the usual feedback hook. |
+| Owner key | The chat gives its own key to the app-wide session. The chat keeps a paused take beside its text draft; on return the session lifts it back into the preview. |
+| Presence | While recording the chat sends the presence action for the kind at the policy's cadence (V-18). |
+| Send | Hands the take to `chat_outbox` as one job ([ADR 048](048-outgoing-messages.md) amendment), through a host-fed callback: `chat_ui` has no edge to `chat_outbox`. |
+| Cues | The record session emits its own cue events; the control maps them to the cue door's moments. |
+
+### Player surfaces (`chat_ui`)
+
+| Area | Decision |
+| ---- | -------- |
+| Binding | An adapter in `chat_ui` binds the item playback seam to the shared player; a host may bind its own. A second adapter in `chat_ui` is the player's queue source over the root package's history source (and over shared media or search results). The root package cannot hold either: it has no edge to `mpx_player`. The chat also fills the listened sink (to the content opened report) and the speed and position store. |
+| Bar and float | The player bar is a row in a screen's header panel stack; the round's float sits in the floating media host ([ADR 064](064-header-panel-stack-and-floating-media-host.md)). |
+| Full player for music | Follows each platform's reference: a sheet on the phones (`ChromeSheetRoute`), a playlist panel under the bar on the desktop, none on the web at any width. For a host that is not the web preset the live width and input class chooses between the sheet and the panel. One headless controller under all forms: the queue list with paging and local search, order, repeat, speed, seek with buffered ranges, and the actions forward, share, save, show in chat, each gated by `chat_capabilities`. Cast stays a host seam the sheet shows when present. |
+| View-once surface | Its own route in `chat_ui` with its own small player, outside the slots and the bar. |
+| System surfaces | The now-playing publisher's (mpx ADR 0016). Nothing here draws them. They are the only control where no screen opted in to a bar. |
+
+### The cue door (`chrome_foundation`)
+
+| Area | Decision |
+| ---- | -------- |
+| Door | `ChromeHaptics` grows into the chat's one door for short feedback (working name: chrome cues). Package code names a **moment** ("message sent", "record locked", "row held", "speed step"), never a haptic kind or a file. |
+| Table | One pure table, moment × platform, gives a haptic kind and a sound slot, either of which may be none. Its presets are the reference's per platform (V-45, V-47, the table's rows S); a host replaces a row or the table. |
+| Sink | Replaceable. The default plays Flutter's system haptic and no sound; a host binds the sink to its cue layer (mpx ADR 0018). |
+| One path | Every direct `HapticFeedback` and `Feedback.forLongPress` call in the chat packages moves to the door, so one host switch reaches all of them. |
+| Guards | The door holds the reference's: the minimum gap between two "sent" sounds, no tick while recording where the platform says so. |
+| Ticks | "Sent" is a moment raised by the outbox's confirmation, never an alert. `NoticeAlert.inChat` stays the notification model's output; the host's sink maps it to the door's "received in the open chat" moment. |
+| Samples | The host's. The door names sound slots; the host registers a file per slot when it binds the sink. An empty slot is silent and the moment's haptic still plays. No chat package carries audio assets or depends on the cue player's package. The example ships its own set, rendered by a script; no reference file is copied. |
+| Switches | The host's: it gates the sink ("Sounds", "Haptics", the in-chat sound of [ADR 058](058-message-notifications.md)). |
+
+### Notification sounds
+
+Placed in the [ADR 058](058-message-notifications.md) amendment, not here:
+ADR 058 already holds the notification settings, the policy per platform,
+the alert and the in-app banner's skin, so the sound choice, the group
+limit, the arbiter's inputs, the tone catalog seam, the picker and "save
+for notifications" sit beside them. This ADR only supplies the player's
+side: the alert's sound goes to the host's cue binding.
+
+### Tests
+
+| Area | Decision |
+| ---- | -------- |
+| Seams | One seam, one fake in `testing.dart`, one contract suite. The host seams here (the queue source's chat side, the content opened report, the stores, the tone catalog, transcription) have a fake and a contract only. |
+| Tables | One table test per policy, generated from or checked against its rows of the feature table, so a change to the table fails a test; policy values keep their V-ids in the test names. |
+| Widgets | Rows, the bar, the float, the record control, the picker and the full player get geometry tests on their layout values, goldens through `useGoldenBaselines`, `expectChromeText` on every surface, a tap-burst test on every control with a guard, and semantics checks. No test plays real sound. |
+| Devices | A checklist per milestone, with record and compare against the reference's recordings. Look and motion (the waveform's played tint, the level blob, the round's growth and flight, the bar, the record control) are ported from the reference's draw code with a device loop; no separate prototype. Windows and Linux are accepted by contract suites and marked "not heard" until a machine exists. |
+
+## Why
+
+- Headless behaviour in mpx and skin here lets a host take one part (cues
+  only, a voice row only, the recorder only) without the rest, and lets
+  another host use the player or the recorder without our chat.
+- A typed details value keeps the descriptor general and makes "a voice
+  with a performer" unrepresentable.
+- One flag for "listened" serves the dot, the queue and view once, and
+  rides the sync that already carries read state, so every device agrees.
+- Transcription outside the message keeps the cache and the sync free of a
+  host's recogniser and its access rules.
+- A row that reads a seam can be tested with a fake and used with another
+  player.
+- A door of moments keeps every package free of haptic kinds and files, so
+  one host switch reaches every call site.
+
+## Rejected
+
+| Alternative | Why not |
+| ----------- | ------- |
+| The record control in `chat_composer` | The composer would know recording and the record session, which only a recording host needs. Reversed while deciding (decision `11` amends `09`) |
+| `chat_ui` depending on `mpx_capture` for the control (the handoff's R10) | Every host of `chat_ui` would link the camera and microphone plugin, recording or not. Corrected after the handoff (R19): the session's contract is pure Dart in `mpx_core`, the implementation stays in `mpx_capture`, and only a recording host has that edge |
+| A new package for the chat's audio | Audio lands in the packages that own each concern; the headless parts are in mpx, so nothing here needs a "player" package |
+
+The tickets record no other rejected alternative on the chat's side.
+
+## Consequences
+
+- `content_model` gains the three kinds, the audio details, the waveform
+  value, content opened and its update, the report seam, the view-once
+  lifetime, the transcription seam and (by the ADR 058 amendment) the tone
+  catalog, each seam with a fake and a contract suite. It stays pure Dart.
+- The account cache gains a column and a migration step; a failed step
+  drops the group as [ADR 051](051-local-message-cache.md) says.
+- `chat_ui` gains no edge (the ADR 020 amendment): the record control reads
+  the record session's contract in `mpx_core` and the two adapters use
+  `mpx_player`, both edges it already has.
+- Every chat-side haptic call site changes to the door.
+- A host wires more: the codec into the recorder and the player, the queue
+  source, the content opened report, the stores, the transcription seam,
+  the take store, the cue sink and its samples. A host that records adds
+  `mpx_capture` and gives its session to the record control.
+- Glossary: *audio details*, *waveform*, *content opened*, *view once*,
+  *transcription*, *tone catalog* in the Content and Assets glossary; *item
+  playback*, *row policy*, *record control* in the Chat Scroll glossary;
+  *moment*, *sound slot*, *header panel stack*, *floating media host* in the
+  Chat Chrome glossary. The entries land with this ADR.
+
+## Unverified
+
+Nothing was built or run; every cell of the feature table is from source.
+Of its holes 25 need a device and 8 are unread, and the bar during chat list
+search on Android, the float over the media viewer and during a call, and
+an account switch are left to the device pass.
+
+## Open
+
+- The names: chrome cues, and the two mpx packages.
+- The door's full list of moments (decision `13` gives examples, not the
+  set).
+- The policy that holds V-41 (what is music, names, cover), V-51 (who may
+  transcribe) and V-58 (preview text per platform).

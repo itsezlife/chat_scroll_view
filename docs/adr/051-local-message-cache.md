@@ -12,6 +12,7 @@ filled again.
 migration rules were decided by the maintainer the same day)  
 **Date**: 2026-12-01  
 **Amended**: 2026-12-07 — the cache's tables join the **account cache** with the sync state and the chat summaries, and the catch-up becomes the chat-box tier ([ADR 053](053-account-sync.md)); see the amendment at the end  
+**Amended**: 2026-12-26 (audio, proposed) — a cached message carries **content opened**; the account cache's message table gains the column in one migration step ([ADR 063](063-audio-in-the-chat.md), [ADR 053](053-account-sync.md) amendment); see the amendment at the end  
 **Relates to**: [ADR 001](001-message-id-scheme.md) / [ADR 002](002-position-model.md)
 (sequential ids per chat, full-chunk fetches, absent marking),
 [ADR 020](020-package-topology.md) (amended below: `message_cache_drift`),
@@ -363,3 +364,52 @@ second version beside drift's, for tables the host already versions).
 - **Reads beside the viewport's.** A search or a media list takes a span the
   cache holds whole (`cachedSpan`) and hands the server's answer back to it
   otherwise (`rememberSpan`).
+
+## Amendment (2026-12-26, audio, proposed): content opened
+
+A message can be **content opened**: its media was played or viewed
+([ADR 063](063-audio-in-the-chat.md)). The flag arrives three ways, and the
+cache holds it outside the body so that all three can write it:
+
+| Writer | How |
+| --- | --- |
+| The server's span | `write(chat, fromId, toId, rows)`: each row carries the flag as the wire gave it |
+| Account sync | The content opened update for a list of message ids, applied with the rest of the batch in the store's one transaction ([ADR 053](053-account-sync.md) amendment). The engine has no codec for the body, so the flag cannot live in it |
+| A local play | Set at once, where the platform's policy says so (the listened policy, V-24), then reported through the content opened report seam of `content_model` |
+
+| Area | Decision |
+| --- | --- |
+| `CachedMessage` | Gains the field. `read` returns it; `write` and `put` store it |
+| The table | `cached_messages` gains the column. A tombstone keeps no meaning for it |
+| Migration | One step of the account cache's tables, run in `AccountCacheMigration.step` with its snapshot and migration test. A failed or missing step drops the whole group and the cache refills, as for every step of the group. The host's database moves one schema version |
+| Readers | The row's listened dot, a queue's "unlistened only" rule and a view-once item's "already played", all through the host's mapping of the cached row |
+| Fake and contract | `FakeMessageCache` and `MessageCacheContract` gain the field: it survives `write`, `put` and a restart, and a row is not otherwise changed by setting it |
+
+The cache stays disposable. A dropped cache loses nothing the server does
+not hold: the flag comes back with each span, and an opened id the report
+had not yet sent is the report seam's to keep, not the cache's.
+
+In *The seam*, a row gains this field beside those the cache can query by, as
+it gained the message's reactions ([ADR 061](061-message-reactions.md)); in
+the drift implementation `cached_messages` gains one column. "One column per
+message field" stays rejected: this is one flag the store must change without
+the host's codec.
+
+### Consequences
+
+- `content_model`: `CachedMessage`, the fake and the contract suite change.
+- `account_cache_drift`: the column, the step, a schema snapshot, a
+  migration test. The example's database gains one version.
+- A host's row codec does not change for the flag; its mapping reads the
+  field beside the body.
+
+### Open
+
+- The column's value for rows written before the step. Taken: not opened,
+  until the span's next refresh writes the server's value.
+- How a local play writes the flag: a `put` of the row with the field set,
+  or a member of `MessageCache` that marks a list of ids without reading
+  the rows. Decided at the issue that builds it.
+- Whether the refresh's comparison of a served span with the server's
+  (`CachedChatHistory`) counts a changed flag as a changed row. Taken: yes,
+  the row is what was served.

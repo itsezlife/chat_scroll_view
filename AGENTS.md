@@ -135,6 +135,8 @@ from `packages/` has not landed yet. `scripts/check` enforces the rules.
 | Presence: send actions, user status, own heartbeat, per-platform presets, privacy buckets, group online | [ADR 057](docs/adr/057-presence.md)                                   |
 | Message notifications: notice board projection, sink and push seams, per-platform presets, sealed push wire, settings split, in-app banner | [ADR 058](docs/adr/058-message-notifications.md)                      |
 | Media editor wiring: the editor's result in `attach_model`, entries, host slots, replacing sent media (the editor itself: mpx ADR 0014) | [ADR 060](docs/adr/060-media-editor-wiring.md) |
+| Audio in the chat (proposed): voice, audio and round items, waveform, content opened, view once, transcription, rows over an item playback seam, the record control, the full player, the cue door (the headless parts: mpx ADR 0015 to 0018) | [ADR 063](docs/adr/063-audio-in-the-chat.md) |
+| Header panel stack and floating media host (proposed): the player bar as one row, a tap as a navigation intent, the round's float | [ADR 064](docs/adr/064-header-panel-stack-and-floating-media-host.md) |
 | Native media decoding (moved to mpx: `mpx_lottie`, `mpx_video_decoder`; mpx ADR 0003)    | [ADR 042](docs/adr/042-native-media-decoding.md)                      |
 | Platform texture frames (moved to mpx: `mpx_core`; mpx ADR 0003)                         | [ADR 043](docs/adr/043-platform-texture-frames.md) |
 

@@ -2,6 +2,7 @@
 
 **Status**: Accepted  
 **Date**: 2026-09-12  
+**Amended**: 2026-12-26 (audio, proposed) — a message may hold a second text body, the transcript of a voice or round item; the subject is still the message ([ADR 063](063-audio-in-the-chat.md)); see the amendment at the end  
 **Supersedes**: [ADR 011](011-markdown-selection-bridge.md)
 
 In-bubble **text selection** is a first-class engine responsibility inside
@@ -48,3 +49,36 @@ per-body scope (`ChatBodySelectionScope`, ADR 015). It does not implement a
 range, gestures, handles or copy. A body that paints no text stays a non-text
 body, and may be both: the emoji layout is a text body and a non-text body (for
 its taps).
+
+## Amendment (2026-12-26, audio, proposed): the transcript is a second text body of the message
+
+A voice or round message's transcript is laid out by the same text engine
+as a caption (plain text, no entities, no detection) and registered with
+the viewport as a second text body of the same message. A message may hold
+two bodies. The **text selection subject** is still the message, and a range
+never crosses from one body to the other. Selection and Copy follow the
+platform's **selection policy**, as for any body.
+
+- Where the transcript sits (the caption slot, under the waveform, after
+  the row) is the row policy's ([ADR 047](047-message-media.md) amendment).
+- Its text and state come from the transcription seam
+  ([ADR 063](063-audio-in-the-chat.md)); whether it is open is per-chat media
+  state.
+- Word highlight while the item plays (one platform's reference, off by
+  policy elsewhere) is a range tint on the same body, not a selection.
+- A press on the transcript reaches the viewport as the `transcript text`
+  body part of the row ([ADR 047](047-message-media.md) amendment).
+
+ADR 013's line "character-range text stays one message" is unchanged, and the
+contract of the amendment above (a model, a mounted surface, the one per-body
+scope) holds for each text body.
+
+### Open
+
+- The body registry keys a message's model by the message id alone: several
+  mounts of one body share an entry, and there is no key for a second body.
+  How the second one is named is decided at the issue that builds it, with
+  whether the facade names the body a range is in.
+- Whether Copy of a message with both a caption and a transcript copies one
+  or both: the feature table has it per platform for the transcript alone
+  (V-53).

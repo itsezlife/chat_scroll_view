@@ -14,6 +14,7 @@ neutral rich-text value. It knows neither the panel nor any inset arbiter.
 **Amended**: 2026-10-18 — desktop presentation: a secondary click in the field opens the reference desktop client's context menu at the pointer (the **pointer menu**, drawn by `chrome_foundation`'s `PointerMenu`) under policy `$Desktop`; the floating toolbar stays under `$Mobile` and for touch; the controller gained undo, redo, delete, select-all and a paste probe; Spelling is a host seam; every unverified value is listed in the divergence table (rows added: Pointer menu, Pointer menu rows, Pointer menu divergences; trigger: [ADR 016](016-cross-platform-message-menu.md) amendment, [ADR 027](027-foundation-theme-glass-motion.md), [ADR 038](038-composer-editable-fork.md))  
 **Amended**: 2026-10-18 — the selection menu's sizes and fit are Telegram's floating toolbar, traced value by value (rows 48 dp, 14 dp medium labels, 16 / 24 dp button padding, a 56 by 48 More button, a More page as wide as its widest label and four rows and a half tall, a 48 dp Back row, 16 dp side margins), replacing the fixed 150 dp page and 16 sp labels that were taken from the message menu; every clipboard label is a `ChromeStrings.editMenu` string, not `MaterialLocalizations` (rows changed: Selection menu, Selection menu deviations)  
 **Amended**: 2026-10-23 — the field has a second, public presentation for a host's form, `ComposerFormField`, a `FormField<RichText>` over the same field state under the host's decoration; the menu, its widgets and the gutter stay unexported (row added: Form field)  
+**Amended**: 2026-12-26 (audio, proposed) — an action may give its raw pointer events instead of one tap; it is general, and the record control that uses it is `chat_ui`'s, in the existing panel slot ([ADR 063](063-audio-in-the-chat.md)); see the amendment at the end  
 **Relates to**: [ADR 020](020-package-topology.md), [ADR 021](021-content-identity-and-collections.md), [ADR 027](027-foundation-theme-glass-motion.md), [ADR 028](028-panel-presentation.md), [ADR 034](034-rich-text-wire-and-persistence.md), [ADR 038](038-composer-editable-fork.md)
 
 ## Decided
@@ -117,3 +118,23 @@ Recorded from the code review of the draft-options-overlay branch. They reshape 
 | Tags | Refusals and ignored link taps are enums (`DraftOptionsOpenRefusal`, `DraftLinkTapIgnored`); `desktopNotLoaded` is `notLoaded`, named by the rule. With no draft link an open is refused `noDraft`. |
 | Traces | `chat_scroll_view.overlay.scrimCapture`, `…scrimStill` (an async span from capture to the still made) and `…previewBuild`, for the overlay and the content preview, through each package's trace enum (ADR 041). |
 
+## Amendment (2026-12-26, audio, proposed): a raw pointer action for a host's control
+
+| Area | Decision |
+| ---- | -------- |
+| Raw pointer action | An `ActionDescriptor` may give its raw pointer events (down, move, up, cancel) to the host instead of one tap. The composer renders the button and its place as for any action and interprets nothing: the thresholds, the hold, the slide and the lock are the host's (for a recording, the record gesture policy of mpx ADR 0017). |
+| No new slot | A control that replaces the input row is a panel of the existing panel slot, chosen by the host's resolver. The composer owns the slot's place and its animation in and out; the host owns what fills it. |
+| What uses it | The record control in `chat_ui` ([ADR 063](063-audio-in-the-chat.md)): the host gives the mic action a raw pointer handler and resolves the panel slot to the control while a recording or its preview is shown. The composer does not know recording, the record session or `mpx_capture`. |
+| Text and ink | Whatever fills the slot follows the surface rules of its own package (`ChromeTextRoot`, `ChromeInk`). |
+
+In the *Mode model* row an `ActionDescriptor` now carries either a tap handler
+or a raw pointer handler. The three slots stay as they are.
+
+### Open
+
+- Whether a raw pointer action still shows the composer's press feedback,
+  and how it meets the `wrap` builder. Settled by the issue that builds the
+  action.
+- Whether the composer's own haptic calls move to the cue door in this
+  amendment or with [ADR 063](063-audio-in-the-chat.md)'s sweep (the sweep
+  covers every chat package). Taken with the sweep.

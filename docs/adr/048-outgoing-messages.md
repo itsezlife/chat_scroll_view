@@ -14,6 +14,7 @@ truth, so a restart, a cancel, a failure and a retry all read from it.
 message-media-transfers map, tickets 10, 11, 12 and 18, revised by ticket
 24, the first acceptance pass, ticket 25 and the second acceptance pass)  
 **Date**: 2026-11-26  
+**Amended**: 2026-12-26 (audio, proposed) — a recorded take goes out as one job; the input knows the shape of a file that is still growing, and nothing produces one yet ([ADR 063](063-audio-in-the-chat.md)); see the amendment at the end  
 **Relates to**: [ADR 001](001-message-id-scheme.md) (amended: provisional tail positions),
 [ADR 020](020-package-topology.md) (amended: `chat_outbox`),
 [ADR 039](039-streaming-message-body.md) (host-owned identity of a row),
@@ -643,3 +644,41 @@ text sent offline; a cancel was not told either.
 | Before a restore | A message of an earlier run is told at position 0, without its items; `pendingFor` alone places it. |
 | Sending after a restart | The example opens each chat with a message still sending after the first frame, one at a time, with no screen (`UnsentChats`), so its jobs publish; a chat that cannot be read is tried again once online. A failed message waits for the user. |
 | Where a chat opens | The user's own messages right after the server's read mark count as read: with nothing else after it the chat opens at the tail, and a reading position left among them is restored. |
+
+## Amendment (2026-12-26, audio, proposed): a recorded take
+
+| Area | Decision |
+| ---- | -------- |
+| Input | Send hands the record session's take to the outbox as one job: file, duration, waveform, view once. The take maps to a media item by `content_model`'s types (kind `voice` or `round`, the audio details, the view-once lifetime), so the provisional row draws as the sent one will. |
+| Row | The provisional row appears as for any media. The row's control shows upload progress and cancel, then failed and retry, by the outbox's status ([ADR 047](047-message-media.md) amendment). |
+| Before the job | Entry was asked of `chat_capabilities` before the record session started (voice or round denied, slow mode); the outbox's own checks before creating a job are unchanged. |
+| A growing file | The outbox's input knows a growing output: "written up to byte N", then "finished". In this spec no recorder writes one (the round recorder reports only "finished", mpx ADR 0007 and 0017), so every job the chat makes has a finished file; the growing shape is covered by the fake sender. |
+| Later, with a writer | Where the platform's policy says so (the phones, round video) the record session will offer the growing output to the send seam from the start of the recording. The early upload is then the host sender's; the outbox does not own it. A trim or a cancel after the start discards what was uploaded. |
+| Who calls the outbox | The record control in `chat_ui`, through a host-fed callback: `chat_ui` has no edge to this package. |
+
+Ids, the provisional tail, `rebaseTail`, states, cancel, retry and restart hold
+for a recording as for any media. The row appears at send; nothing is shown in
+the list during the recording.
+
+### What it changes above
+
+| Where | Before | Now |
+| --- | --- | --- |
+| Summary, and the "Does" row | "turns a planned send or a text into one mpx publish job"; "Accepts a planned send or text" | also accepts a recorded take |
+| "Does" row | every item's file exists when the job is made | the job's input knows a file that is still growing ("written up to byte N", then "finished"); nothing produces one yet |
+
+### Open
+
+Deferred with the writer (resolution R1); none blocks this amendment, since
+no job has a growing file until a writer exists:
+
+- **Hold and commit.** The *Does* row ends "The chat does not use the job's
+  hold and commit". An upload that starts while a round is still
+  recording has bytes on their way before the user has sent anything;
+  whether that is a held job the send commits, or an upload outside any job
+  that the later job adopts, is not stated by a ticket.
+- Status while growing: this ADR's `preparing → uploading → publishing`
+  has no stage for "uploading a file that is not finished".
+- Restart: a job whose growing file never finished. The record session's
+  take store decides what survives (a policy value, mpx ADR 0017); how the
+  outbox's restart query meets it is not stated.

@@ -1,0 +1,137 @@
+# ADR 064: The header panel stack and the floating media host
+
+Two general chrome components carry a playing item across screens. A
+**header panel stack** is the ordered set of rows under a screen's header:
+each row has an order key, a replacement rule and enter and leave motion,
+and the stack gives one output, its total height, which the screen passes
+to its list as an inset so the content keeps its place. The shared player's
+**player bar** is one such row, drawn from a headless controller; a pinned
+message or a call row sits in the same stack. A **floating media host** is
+mounted once above navigation and holds slots; the round video's float is
+the first. A tap on the bar is a **navigation intent** the host resolves.
+Playback is owned above navigation: these surfaces observe and command, and
+none can stop it by closing.
+
+**Status**: Proposed (2026-12-26, audio; decided with the maintainer in the
+audio map, 2026-12-25; nothing is built or measured)  
+**Date**: 2026-12-26  
+**Relates to**: [ADR 063](063-audio-in-the-chat.md) (audio in the chat),
+[ADR 020](020-package-topology.md) (amended: no new package),
+[ADR 027](027-foundation-theme-glass-motion.md) (motion presets, width and
+input class), [ADR 047](047-message-media.md) (amended: the row's picture
+surface), [ADR 058](058-message-notifications.md) (the window-level notice
+host, the shape the floating host follows),
+mpx ADR 0015 (the sound arbiter), 0016 (the shared player)
+
+Notes: the per-client host table, the 21 rules a host-agnostic design must
+express ("rule N" below) and the corrections to the feature table's rows
+P-55, P-60, P-63 and P-64 are in
+`.scratch/audio/research/22-player-across-screens.md`; values per platform
+are the feature table's (`.scratch/audio/table.md`: P-55, P-60 to P-64, M-24
+to M-27, V-34, V-39).
+
+## Context
+
+On all four reference clients playback is owned above navigation. The bar
+is not one travelling widget: each opted-in screen (Android, iOS), each
+window (desktop) or the app shell (web) draws its own from the same global
+state, and a screen that appears while something plays shows it already
+open. The bar shares its place with other accessory rows (a pinned message,
+a group call), in an order and with replacement rules that differ per
+client. The round's float is mounted once above navigation (the web has
+none). "The round shows on another page" is never that page's code: the row
+lost the picture, so the float took it.
+
+## Decided
+
+### The header panel stack (`chrome_foundation`)
+
+| Area | Decision |
+| ---- | -------- |
+| What | Ordered rows under a screen's header. General chrome: wider than audio; pinned and future rows sit in the same stack. |
+| Order | An order key per row. The order relative to other rows is the host's, with the reference's order per platform as presets (rule 5). |
+| Replacement | Separate from order: a row may stand in another's place (rule 6). |
+| Motion | Enter and leave from a platform preset (rule 8). |
+| Output | One: the total height. The screen gives it to its list as an inset; the stack floats over the list and the content keeps its place (rule 7). |
+| A screen entering during playback | Builds the row already open, with no appear motion; the row travels with its screen's transition (rule 9). |
+
+### The player bar
+
+| Area | Decision |
+| ---- | -------- |
+| Row | A row for the stack, in `chat_ui`, reading the shared player. |
+| Opt-in | A screen adds the row to its own stack, with an optional filter ("only a queue of this owner and kind") and its own veto (search open, a picker) (rules 2 to 4). An app shell may instead mount the row once: per window on the desktop, per app on the web. |
+| Controller | Headless first, in `chat_ui`. It reads the shared player's two slots and gives one view state: which slot shows (voice over music), the lines of text, which controls exist for this kind and platform (speed, close, previous and next, repeat, volume, seek line, swipe to a neighbour), loading after its debounce. Its content never depends on the host (rule 10). |
+| Intents | Toggle, speed step, speed menu, close, next, previous, open. |
+| Skin | The row is the default skin; a host can draw its own from the controller. |
+| Close | What close does is a policy value per platform (stop everything; stop the voice and bring back the music paused; stop the voice only), executed by the shared player. |
+| No bar | A layout may have no bar while sound plays; the system's media controls are then the only control (rule 21). No design step assumes a visible bar. |
+
+### A tap is a navigation intent
+
+The controller emits "reveal this item" (voice, round) or "open the full
+player" (music) with the item and its owner key; the host's navigator
+scrolls, pops, pushes or switches account (rule 11). `chat_ui`'s opener
+gives the default for a chat. Before close and before a jump the host may
+veto (a recording to discard first). The player spans accounts; the reveal
+intent carries the account (rule 20).
+
+### The floating media host
+
+| Area | Decision |
+| ---- | -------- |
+| Package | `chat_ui`. |
+| Mount | Once, by the app, above navigation, like the notice host; never per screen (rule 12). |
+| Slots | The round float now; a regular video's picture in picture later; each with its own remembered place (rule 18). |
+| Who draws the round | One predicate, "can the row show the picture now": the row reports visibility and that its screen is in the tree. Anything else (scrolled away, a screen pushed over the chat, another screen after leaving) means the float (rule 13). A surface can declare it never shows rows. |
+| Hand-over | No gap: the receiving surface holds the last frame until the engine's picture arrives, and the move is a flight between the two rectangles (rule 14). |
+| Hidden is not closed | The float hides while the round recorder is open or the picture has no frame, and playback goes on (rule 17). |
+| Place and gestures | Place, snapping, margins, the keyboard and the dismissal gesture are a float policy per platform (rules 15, 16). Dismissing stops the voice slot. Tap toggles. |
+| Several windows | The float belongs to the last active window; one bar per window, closed together. |
+
+### Reflect, never decide
+
+Interruptions and accounts are the arbiter's and the shared player's rules;
+the bar and the float only reflect state (rule 19).
+
+## Why
+
+- A stack with an order and a replacement rule expresses all four clients'
+  accessory bars with one component, and the next accessory row is a row,
+  not a layout change in every screen.
+- One height as the output keeps the list's content still while rows come
+  and go.
+- A per-screen row over global state is what the references do, and it
+  makes "already open on entry" fall out of construction.
+- A navigation intent keeps the controller free of routes; only the host
+  knows how to reach an item's owner.
+- One predicate for the round's surface removes every per-screen case: the
+  float shows wherever the row cannot.
+
+## Rejected
+
+The tickets record no rejected alternative for these components.
+
+## Consequences
+
+- `chrome_foundation` gains the header panel stack and stays a leaf.
+- `chat_ui` gains the player bar row and its controller, the default opener,
+  the floating media host and the round float.
+- A screen that wants the bar adds one row and passes one inset; a screen
+  that does not, does nothing.
+- A host supplies the order presets it wants, resolves the navigation
+  intent and mounts the floating media host once.
+- Look and motion (the row's glass and text, the speed button's morph, the
+  float's flight and fling) are ported with a device loop at
+  implementation.
+
+## Unverified
+
+Nothing was built. The motion values per platform (rule 8) and the float's
+place rules are read from source, not seen side by side.
+
+## Open
+
+- Which window owns the float when none is active, and tablet columns.
+- For the device pass: the bar during chat list search on Android, the
+  float over the media viewer and during a call, an account switch.

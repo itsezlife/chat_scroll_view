@@ -20,6 +20,7 @@ layout block.
 message-media-transfers map, tickets 07, 08, 13, 17, the card parts of 22,
 ticket 24's conflict answers and the acceptance pass; refined at issue slicing: `LinkPreviewRequest`, the codec's home, the dismissal type's home, `allowedItemActions`)  
 **Date**: 2026-11-26  
+**Amended**: 2026-12-26 (audio, proposed) — a message can carry a voice message, an audio file and a round video: three rows that play through an item playback seam, new body part hits, a seek by drag ([ADR 063](063-audio-in-the-chat.md)); see the amendment at the end  
 **Relates to**: [ADR 012](012-cross-platform-selection-policies.md) (policy shape),
 [ADR 013](013-viewport-owns-markdown-text-selection.md) (the caption's text selection),
 [ADR 016](016-cross-platform-message-menu.md) (the message menu request),
@@ -205,3 +206,71 @@ does.
   options overlay* in the Chat Scroll glossary; *Media item*, *Link preview
   options*, *Link preview resolver* and the descriptor's file facts in the
   Content and Assets glossary.
+
+## Amendment (2026-12-26, audio, proposed): voice, audio and round rows
+
+Every number and per-platform behaviour is the feature table's
+(`.scratch/audio/table.md`: rows P, M, T; V-21, V-24, V-29, V-30, V-39, V-42,
+V-43, V-51 to V-53).
+
+**Item playback (the media scope).** `message_media` takes no dependency on
+`mpx_player`. Its scope gains one narrow seam:
+
+| Part | Shape |
+| ---- | ----- |
+| State | Watchable per media item id: idle, queued, loading, playing, paused, with position, buffered range, speed, "in the other slot", refused with a reason |
+| Intents | Toggle, seek to a fraction, begin and end a scrub, set speed, open the transcript |
+| Picture surface | For a round that is the slot's item: the player engine's picture, handed over by the seam |
+| Binding | An adapter in `chat_ui` binds it to the shared player; a host may bind its own. Rows are tested with a fake |
+| Ticks | Position ticks reach only the row that plays: a listenable per item, repainting the waveform alone, no rebuild of the list |
+
+**Three rows, one family,** beside the box and the file row:
+
+| Row | Layout | Parts |
+| --- | ------ | ----- |
+| Voice | A new row geometry | The play control (shared with the file disc: download, progress, play, pause), the waveform, the time line, the listened dot, the speed button and the transcript button where the platform's policy has them, the view-once mark |
+| Audio | The file row's geometry | The control as cover or disc, title and performer in the name and info lines, a seek line where the policy has one; groups with other audio as files do |
+| Round | The box, round | A silent loop when idle; ring, time, mute mark and growth when it is the slot's item |
+
+| Area | Decision |
+| ---- | -------- |
+| Geometry | A pure layout value per row, like `MediaFileRow`, so hits, semantics and goldens read rectangles, not widgets. |
+| Row policy | The parts that vary per platform (clock form, bar geometry, which buttons, where the transcript sits, when the dot clears) are one row policy with presets (V-24, V-42, V-53). |
+| Body part hits | New parts: control, waveform, speed, transcript button, transcript text. |
+| Waveform | Peaks are resampled to the bar count the width gives (the policy's bar and gap), drawn once into a picture and tinted by the played fraction. |
+| Seek | A body part gesture: where the policy lets an idle or active row seek (V-29), a horizontal drag on the waveform belongs to the row after the usual slop, and the viewport's span and scroll yield to it. The row sends begin scrub, fractions, end scrub; the policy says whether the engine seeks live or on release. The arbitration is the [ADR 015](015-per-body-scope-owns-continuous-text-gestures.md) amendment's; the drag is not offered while message selection is active. |
+| Transcript | A second text body of the message under the viewport's text selection ([ADR 013](013-viewport-owns-markdown-text-selection.md) amendment). `message_media` still draws no caption. Opening keeps the row's top where the policy says. |
+| Round with sound | One picture, two surfaces. While a round is the voice slot's item its silent loop stops and the row shows the engine's picture. The same surface shows in the floating circle when the row is not visible; one pure policy from the row's visibility decides which of the two draws ("can the row show the picture now", [ADR 064](064-header-panel-stack-and-floating-media-host.md)), and the move between them is a transition between two rectangles. When the item ends or leaves the slot the row returns to the loop. |
+| No video backend | Where a platform has none the row stays a loop and is not offered to the queue. |
+| Listened, view once, refusals | [ADR 063](063-audio-in-the-chat.md). |
+| Provisional rows | A recorded take draws with the same rows; the control shows upload progress and cancel, then failed and retry, by the outbox's status as for any media ([ADR 048](048-outgoing-messages.md)). |
+| Look and motion | The waveform's played tint, the level blob behind the control, the round's growth and its flight to the float are ported from the reference's draw code with a device loop. |
+
+### What it changes above
+
+| Where | Before | Now |
+| --- | --- | --- |
+| Summary | "A message can carry photos, videos, GIFs, files and a link preview." | also a voice message, an audio file and a round video |
+| "The media item", Item row | "`MediaItem` = `MediaItemId` + `ContentDescriptor` + `MediaItemKind` + `spoiler`" | gains the optional audio details and the view-once lifetime ([ADR 063](063-audio-in-the-chat.md)) |
+| Kind row | "`photo`, `video`, `animation` ..., `file` and `custom(tag)`" | gains `voice`, `audio`, `round` |
+| State row | "`MediaItemId` to item state (spoiler revealed now, inline playback later)" | gains "transcript open"; the scope gains the item playback seam (above). Playback state itself is not in `MessageMediaState`: it is the shared player's, read through the seam |
+| Engine seam row | "`MediaHitPart(itemId, part)`, `part` being `content`, `status`, `spoiler` or `options`" | `part` gains `control`, `waveform`, `speed`, `transcriptButton`, `transcriptText` (names open) |
+| Package and dependency direction | the edge list | unchanged: no `mpx_player`. Rows read a seam |
+| Consequences | the root package gains `ChatInlineHit.bodyPart` and the menu request's `partId`, and "nothing else in the viewport changes" | also a body part's horizontal drag ([ADR 015](015-per-body-scope-owns-continuous-text-gestures.md) amendment) |
+| Gestures, Selection row | "in message selection any tap on media ... toggles the message ... drag-select is list-level" | unchanged: the waveform's drag is not offered while message selection is active |
+
+### Consequences
+
+- `message_media` gains three row layouts, the row policy, the item
+  playback seam with a fake, and five body part hits.
+- Semantics: the rows follow this ADR's one node per item (kind, duration,
+  progress); the control, the speed button and the transcript button are
+  separate actions. The tickets fix no label set.
+
+### Open
+
+- The names of the new `part` values.
+- The row's hold gestures on a round (scan) and the volume-key start (in on
+  both phones, P-45) are in by the feature table; their place in the hit
+  model is not stated. Settled by the issue that builds the round's playing
+  state.

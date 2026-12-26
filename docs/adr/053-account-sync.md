@@ -14,6 +14,7 @@ are pure Dart in `content_model`. A host plugs in any backend behind
 **Status**: Proposed (2026-12-07, account-sync spec ticket S0; decisions
 D1–D9 by the maintainer, 2026-12-07)  
 **Date**: 2026-12-07  
+**Amended**: 2026-12-26 (audio, proposed) — the update log gains **content opened** for a list of message ids, applied in the batch's transaction ([ADR 063](063-audio-in-the-chat.md), [ADR 051](051-local-message-cache.md) amendment); see the amendment at the end  
 **Relates to**: [ADR 020](020-package-topology.md) (amended below),
 [ADR 023](023-data-layering-and-persistence.md) (amended: two seams),
 [ADR 030](030-testing-policy.md) (fakes and contracts of the new seams),
@@ -521,3 +522,65 @@ What it changes of this ADR:
 | D8 (a push is a sync trigger) | `pushed(pts)` | a running app's push goes through `MessageNotifications.pushed`, which only calls `engine.pushed(pts)` (an unreadable one: `pushed()`); the sync shows what the push said, by the same key |
 | The sync engine | | unchanged: it does not know notifications |
 
+## Amendment (2026-12-26, audio, proposed): content opened
+
+A message's "listened" or "viewed" state is one flag, **content opened**
+([ADR 063](063-audio-in-the-chat.md)), and it rides the log that already
+carries read state, so every device of the account agrees and the sender sees
+it on their own message.
+
+| Item | Before | Now |
+| --- | --- | --- |
+| Update kinds | | content opened: a chat and a list of message ids. It moves the cursor like any update |
+| The engine | | resolves it into the `SyncApplication`: those ids marked in the same transaction as the rest of the batch. It touches no summary: counters, the top message and read marks do not move |
+| An id the cache does not hold | | skipped: the flag arrives with the row when its span is fetched (the cache answers only for complete spans, [ADR 051](051-local-message-cache.md)) |
+| An older client | | skips the kind as `SyncUpdate.unknown` and still moves its cursor (Migrations, "Wire"); the flag reaches it with the next refresh of the span |
+| The account cache | | `cached_messages` gains the column ([ADR 051](051-local-message-cache.md) amendment); `SyncStore.apply` writes it |
+| The other direction | | a local play is reported through the content opened report seam of `content_model`, which the host sends in batches and retries offline. The engine does not send it and does not wait for its echo |
+
+The mention-read rule of the reference (playing a voice clears its mention) is
+out: it is the chat's read state, behind a host seam
+([ADR 063](063-audio-in-the-chat.md)).
+
+Fakes and contracts: `FakeSyncSource` can log the update; `FakeSyncStore`
+records the opened ids of an application; `SyncStoreContract` gains "an
+application's opened ids are marked with the rest, or not at all".
+
+### What it changes above
+
+| Where | Before | Now |
+| --- | --- | --- |
+| Rule 1 | "Every change the user must see (a new, edited or deleted message, read inbox and outbox, a pin, a folder, a draft, a chat's own changes)" | also a message's content opened |
+| `SyncUpdate` | sealed: `newMessage`, `editMessage`, `deleteMessages`, `readInbox`, `readOutbox`, `chatSummary`, `chatRemoved`, `pinnedOrder`, `draft`, `chatTooLong`, `unknown` (and since then `notifySettings`, `messageReactions` and `filters`) | gains content opened for a chat and a list of message ids |
+| `SyncApplication` | "messages put and deleted per chat, summaries upserted, chats removed, the new state" | gains the message ids marked content opened per chat |
+
+### The backend contract (ours)
+
+A host may plug any backend behind `SyncSource`. Ours gains:
+
+| Piece | Shape |
+| --- | --- |
+| The flag | kept by the server per message or per member, by the open point below |
+| The report | one function taking a chat and message ids; it sets the flag and appends the update inside the writer's transaction, as every writer does |
+| Deno tests | for the new function, as for every new one |
+
+### Consequences
+
+- `content_model` (`src/sync/`): the update variant, the application's
+  field, the engine's case, the fakes and both contract suites.
+- A client that learns the kind in an app update need not force a reset:
+  rows it skipped are corrected by the span's refresh.
+
+### Open
+
+- Who the update is written for. The audio map fixes only "the sender sees
+  it on their own message" and that the opener's other devices agree. Decision
+  D2 writes every update for every member of the chat; whether content
+  opened in a group goes to every member or only to the opener and the
+  sender is not stated by a ticket. Decided at the issue that builds the
+  backend's side.
+- Whether the update carries the ids as a list in one log row or one row
+  per message (`user_updates` has one `message_id` column and a payload).
+- How an open chat's rows and a playing queue learn of an applied update:
+  the commit stream other followers hear, or the source's invalidation.
+  Decided at the issue that builds the engine's case.

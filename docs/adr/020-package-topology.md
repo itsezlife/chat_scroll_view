@@ -26,6 +26,7 @@ API.
 **Amended**: 2026-12-09 (chat-preview ticket P0) — `chrome_foundation` gains the peek core, `panel_pages`' content preview runs on it, `chat_ui` gains the chat preview ([ADR 056](056-peek.md)); see the amendment at the end  
 **Amended**: 2026-12-11 (chat-list-next ticket L11) — `chat_ui` depends on the `swipe_pager` leaf for the chat list's folder pager ([ADR 059](059-chat-list-next.md)); held by convention, as `panel_shell`'s edge  
 **Amended**: 2026-12-25 (message-reactions ticket 08) — `chat_ui` depends on `panel_shell`, `panel_pages` and `panel_catalog` for the reaction picker ([ADR 061](061-message-reactions.md)); see the amendment at the end  
+**Amended**: 2026-12-26 (audio, proposed) — audio lands in the packages that own each concern, with no new package and no new edge; the record control in `chat_ui` reads a contract in `mpx_core` ([ADR 063](063-audio-in-the-chat.md), [ADR 064](064-header-panel-stack-and-floating-media-host.md)); see the amendment at the end  
 **Relates to**: [ADR 006](006-panel-catalog-viewport.md) (package list in its Decided table is replaced by this one), [ADR 007](007-keyboard-panel-controller.md), [ADR 012](012-cross-platform-selection-policies.md)
 
 ## Decided
@@ -307,3 +308,49 @@ keyboard behaviour, in the message menu's place. A second grid in `chat_ui`
 would be a second implementation of all of it. The edges point down: no
 panel package depends on `chat_ui` or on the root package (rule 13 stands).
 They are held by convention, as the `swipe_pager` edge.
+
+## Amendment (2026-12-26, audio, proposed): where audio lands
+
+[ADR 063](063-audio-in-the-chat.md) and
+[ADR 064](064-header-panel-stack-and-floating-media-host.md) place audio
+without a new package (rule 14). The headless parts (the sound arbiter,
+engines, the shared player and queue, the recorders and the record session, the
+codec, the sample player) are mpx's.
+
+| Package | Change |
+| ------- | ------ |
+| `content_model` | Gains the `voice`, `audio` and `round` kinds, the audio details and the waveform value, the view-once lifetime, content opened with its sync update and its report seam, the transcription seam, and the notification sound choice with the tone catalog seam ([ADR 058](058-message-notifications.md) amendment); fakes and contracts. Still a leaf |
+| `content_assets` | Maps `voice` and `audio` to mpx's audio media kind, `round` to video. No new edge |
+| `account_cache_drift` | The content opened column and its migration step ([ADR 051](051-local-message-cache.md) amendment) |
+| `message_media` | Gains the voice row, the audio form of the file row, the round's playing state, the item playback seam in its scope, the new body part hits ([ADR 047](047-message-media.md) amendment). No new edge: it takes no `mpx_player` |
+| `chat_scroll_view` (root) | A message may register a second text body ([ADR 013](013-viewport-owns-markdown-text-selection.md) amendment); a body part may claim a horizontal drag ([ADR 015](015-per-body-scope-owns-continuous-text-gestures.md) amendment). No queue source: the root has no edge to `mpx_player` |
+| `chat_composer` | Gains a raw pointer action ([ADR 026](026-composer-model.md) amendment). No new slot and no new edge (its `mpx_core` one is for inline content) |
+| `chat_outbox` | Accepts a recorded take as one job, and knows the shape of a job whose file is still growing ([ADR 048](048-outgoing-messages.md) amendment). No new edge |
+| `chat_ui` | Gains the record control, the player bar row and its controller, the floating media host and the round float, the full player for music and its controller, the view-once surface, the notification sound picker, and two adapters to the shared player: item playback, and the queue source over the root package's history source. No new edge: the record control reads the record session's contract in `mpx_core`, the adapters use `mpx_player`, both edges it already has |
+| `chrome_foundation` | Gains the cue door and the header panel stack. Still a leaf: no mpx dependency, the sink is the host's to bind |
+
+Rules added:
+
+18. No chat package depends on the cue player's package or on the codec
+    package (mpx's `mpx_cues` and `mpx_opus`, working names). The host binds
+    the cue door's sink and hands the codec to the recorder and the player.
+19. `message_media` never depends on `mpx_player`: rows read the item
+    playback seam, which `chat_ui`'s adapter binds.
+20. `chat_ui` and `chat_composer` never depend on `mpx_capture`; `attach_sheet`
+    stays the only chat package that does, for its camera and for preparing
+    picked media ([ADR 046](046-media-picker.md)). The record control is
+    `chat_ui`'s, reads the record session's contract in `mpx_core` and is put
+    into the composer's panel slot by the host. A host that records adds
+    `mpx_capture` and gives its session to the control; a host that gives none
+    has no record control, and neither of the two packages links camera or
+    microphone code into it.
+
+Declarations stay with the part that needs them, and are the host's: the
+microphone string and service type with the recorder, the audio background
+mode and playback service type with the background player, the vibrate
+permission with the cues.
+
+`chat_ui` already depends on `chat_capabilities` (amendment of 2026-12-25), so
+the record control and the full player read the rights themselves. It has no
+edge to `chat_outbox`: a recorded take reaches the outbox through a callback
+the host feeds.
