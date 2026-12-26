@@ -5785,6 +5785,378 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'{day}.{month}.{year}'**
   String attachFilesDate(String day, String month, String year);
+
+  /// No description provided for @mediaVoiceKind.
+  ///
+  /// In ru, this message translates to:
+  /// **'Голосовое сообщение'**
+  String get mediaVoiceKind;
+
+  /// The spoken action of the speed button, with the speed in digits.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скорость воспроизведения: {speed}'**
+  String mediaSpeedAction(String speed);
+
+  /// No description provided for @mediaUnlistened.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не прослушано'**
+  String get mediaUnlistened;
+
+  /// No description provided for @mediaTranscribeAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Показать расшифровку'**
+  String get mediaTranscribeAction;
+
+  /// No description provided for @mediaCloseTranscriptAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скрыть расшифровку'**
+  String get mediaCloseTranscriptAction;
+
+  /// No description provided for @mediaTranscriptEmpty.
+  ///
+  /// In ru, this message translates to:
+  /// **'Слова не распознаны.'**
+  String get mediaTranscriptEmpty;
+
+  /// No description provided for @mediaTranscriptFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось расшифровать.'**
+  String get mediaTranscriptFailed;
+
+  /// No description provided for @mediaTranscriptTooLong.
+  ///
+  /// In ru, this message translates to:
+  /// **'Запись слишком длинная для расшифровки.'**
+  String get mediaTranscriptTooLong;
+
+  /// No description provided for @mediaRoundKind.
+  ///
+  /// In ru, this message translates to:
+  /// **'Видеосообщение'**
+  String get mediaRoundKind;
+
+  /// How far a held side of a round video has run it.
+  ///
+  /// In ru, this message translates to:
+  /// **'{seconds} сек.'**
+  String mediaScanSeconds(int seconds);
+
+  /// No description provided for @recordSlideToCancel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Влево — отмена'**
+  String get recordSlideToCancel;
+
+  /// No description provided for @recordReleaseToSend.
+  ///
+  /// In ru, this message translates to:
+  /// **'Для отмены отпустите курсор вне поля'**
+  String get recordReleaseToSend;
+
+  /// No description provided for @recordCancel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отмена'**
+  String get recordCancel;
+
+  /// No description provided for @recordPause.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пауза'**
+  String get recordPause;
+
+  /// No description provided for @recordResume.
+  ///
+  /// In ru, this message translates to:
+  /// **'Продолжить'**
+  String get recordResume;
+
+  /// Spoken while recording, with the time as it is shown.
+  ///
+  /// In ru, this message translates to:
+  /// **'Идёт запись, {time}'**
+  String recordRecording(String time);
+
+  /// No description provided for @recordVoiceKind.
+  ///
+  /// In ru, this message translates to:
+  /// **'Голосовое сообщение'**
+  String get recordVoiceKind;
+
+  /// No description provided for @recordRoundKind.
+  ///
+  /// In ru, this message translates to:
+  /// **'Видеосообщение'**
+  String get recordRoundKind;
+
+  /// No description provided for @recordHoldForVoice.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удерживайте для записи звука. Нажмите для переключения в режим видео.'**
+  String get recordHoldForVoice;
+
+  /// No description provided for @recordHoldForRound.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удерживайте для записи видео. Нажмите для переключения в голосовой режим.'**
+  String get recordHoldForRound;
+
+  /// No description provided for @recordHoldForVoiceOnly.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удерживайте для записи звука.'**
+  String get recordHoldForVoiceOnly;
+
+  /// No description provided for @recordHoldForRoundOnly.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удерживайте для записи видео.'**
+  String get recordHoldForRoundOnly;
+
+  /// No description provided for @recordSwitchCamera.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сменить камеру'**
+  String get recordSwitchCamera;
+
+  /// No description provided for @recordFlashOn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Включить вспышку'**
+  String get recordFlashOn;
+
+  /// No description provided for @recordFlashOff.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выключить вспышку'**
+  String get recordFlashOff;
+
+  /// No description provided for @recordDelete.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить'**
+  String get recordDelete;
+
+  /// No description provided for @recordTrimStart.
+  ///
+  /// In ru, this message translates to:
+  /// **'Начало записи'**
+  String get recordTrimStart;
+
+  /// No description provided for @recordTrimEnd.
+  ///
+  /// In ru, this message translates to:
+  /// **'Конец записи'**
+  String get recordTrimEnd;
+
+  /// No description provided for @recordPlay.
+  ///
+  /// In ru, this message translates to:
+  /// **'Прослушать запись'**
+  String get recordPlay;
+
+  /// No description provided for @recordSlideToLock.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проведите вверх, чтобы зафиксировать запись'**
+  String get recordSlideToLock;
+
+  /// No description provided for @recordPauseHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нажмите на паузу, чтобы обрезать или прослушать'**
+  String get recordPauseHint;
+
+  /// No description provided for @recordViewOnce.
+  ///
+  /// In ru, this message translates to:
+  /// **'Одноразовое'**
+  String get recordViewOnce;
+
+  /// No description provided for @recordViewOnceHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нажмите, чтобы сделать сообщение одноразовым.'**
+  String get recordViewOnceHint;
+
+  /// No description provided for @recordViewOnceVoiceOn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Получатель сможет прослушать его только один раз.'**
+  String get recordViewOnceVoiceOn;
+
+  /// No description provided for @recordViewOnceRoundOn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Получатель сможет воспроизвести его только один раз.'**
+  String get recordViewOnceRoundOn;
+
+  /// No description provided for @recordDiscardVoiceTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить голосовое сообщение'**
+  String get recordDiscardVoiceTitle;
+
+  /// No description provided for @recordDiscardVoiceText.
+  ///
+  /// In ru, this message translates to:
+  /// **'Остановить запись и удалить голосовое сообщение?'**
+  String get recordDiscardVoiceText;
+
+  /// No description provided for @recordDiscardVoiceTakeText.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить записанное голосовое сообщение?'**
+  String get recordDiscardVoiceTakeText;
+
+  /// No description provided for @recordDiscardRoundTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить видеосообщение'**
+  String get recordDiscardRoundTitle;
+
+  /// No description provided for @recordDiscardRoundText.
+  ///
+  /// In ru, this message translates to:
+  /// **'Остановить запись и удалить видеосообщение?'**
+  String get recordDiscardRoundText;
+
+  /// No description provided for @recordDiscardRoundTakeText.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить записанное видеосообщение?'**
+  String get recordDiscardRoundTakeText;
+
+  /// No description provided for @recordDiscard.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить'**
+  String get recordDiscard;
+
+  /// No description provided for @recordGoOn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Продолжить'**
+  String get recordGoOn;
+
+  /// No description provided for @recordStopTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Остановить запись'**
+  String get recordStopTitle;
+
+  /// No description provided for @recordStopText.
+  ///
+  /// In ru, this message translates to:
+  /// **'Запись останется в этом чате до вашего возвращения.'**
+  String get recordStopText;
+
+  /// No description provided for @recordStop.
+  ///
+  /// In ru, this message translates to:
+  /// **'Остановить'**
+  String get recordStop;
+
+  /// No description provided for @recordTrimTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обрезать до выбранного фрагмента?'**
+  String get recordTrimTitle;
+
+  /// No description provided for @recordTrimText.
+  ///
+  /// In ru, this message translates to:
+  /// **'Звук за пределами фрагмента будет удалён, и запись сразу продолжится.'**
+  String get recordTrimText;
+
+  /// No description provided for @recordTrimConfirm.
+  ///
+  /// In ru, this message translates to:
+  /// **'ОК'**
+  String get recordTrimConfirm;
+
+  /// No description provided for @playerYou.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вы'**
+  String get playerYou;
+
+  /// No description provided for @playerVoiceKind.
+  ///
+  /// In ru, this message translates to:
+  /// **'Голосовое сообщение'**
+  String get playerVoiceKind;
+
+  /// No description provided for @playerRoundKind.
+  ///
+  /// In ru, this message translates to:
+  /// **'Видеосообщение'**
+  String get playerRoundKind;
+
+  /// No description provided for @playerUnknownTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Неизвестный трек'**
+  String get playerUnknownTitle;
+
+  /// No description provided for @playerUnknownPerformer.
+  ///
+  /// In ru, this message translates to:
+  /// **'Неизвестный исполнитель'**
+  String get playerUnknownPerformer;
+
+  /// No description provided for @playerNormalSpeed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Звук будет проигрываться с обычной скоростью.'**
+  String get playerNormalSpeed;
+
+  /// No description provided for @playerDoubleSpeed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Звук будет проигрываться в два раза быстрее.'**
+  String get playerDoubleSpeed;
+
+  /// Told as the speed changes; the speed is in digits (1.5).
+  ///
+  /// In ru, this message translates to:
+  /// **'Звук будет проигрываться со скоростью {speed}x.'**
+  String playerSpeed(String speed);
+
+  /// No description provided for @playerHoldForSpeeds.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удерживайте для более точного выбора скорости.'**
+  String get playerHoldForSpeeds;
+
+  /// When what plays was sent, after its sender.
+  ///
+  /// In ru, this message translates to:
+  /// **'в {time}'**
+  String playerSentToday(String time);
+
+  /// When what plays was sent, after its sender.
+  ///
+  /// In ru, this message translates to:
+  /// **'вчера в {time}'**
+  String playerSentYesterday(String time);
+
+  /// When what plays was sent, after its sender.
+  ///
+  /// In ru, this message translates to:
+  /// **'{day} {month} в {time}'**
+  String playerSentOnDay(String day, String month, String time);
+
+  /// When what plays was sent, after its sender.
+  ///
+  /// In ru, this message translates to:
+  /// **'{day} {month} {year} в {time}'**
+  String playerSentOnDate(String day, String month, String year, String time);
 }
 
 class _AppLocalizationsDelegate

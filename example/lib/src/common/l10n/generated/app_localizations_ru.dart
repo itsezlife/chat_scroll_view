@@ -3896,4 +3896,221 @@ class AppLocalizationsRu extends AppLocalizations {
   String attachFilesDate(String day, String month, String year) {
     return '$day.$month.$year';
   }
+
+  @override
+  String get mediaVoiceKind => 'Голосовое сообщение';
+
+  @override
+  String mediaSpeedAction(String speed) {
+    return 'Скорость воспроизведения: $speed';
+  }
+
+  @override
+  String get mediaUnlistened => 'Не прослушано';
+
+  @override
+  String get mediaTranscribeAction => 'Показать расшифровку';
+
+  @override
+  String get mediaCloseTranscriptAction => 'Скрыть расшифровку';
+
+  @override
+  String get mediaTranscriptEmpty => 'Слова не распознаны.';
+
+  @override
+  String get mediaTranscriptFailed => 'Не удалось расшифровать.';
+
+  @override
+  String get mediaTranscriptTooLong =>
+      'Запись слишком длинная для расшифровки.';
+
+  @override
+  String get mediaRoundKind => 'Видеосообщение';
+
+  @override
+  String mediaScanSeconds(int seconds) {
+    return '$seconds сек.';
+  }
+
+  @override
+  String get recordSlideToCancel => 'Влево — отмена';
+
+  @override
+  String get recordReleaseToSend => 'Для отмены отпустите курсор вне поля';
+
+  @override
+  String get recordCancel => 'Отмена';
+
+  @override
+  String get recordPause => 'Пауза';
+
+  @override
+  String get recordResume => 'Продолжить';
+
+  @override
+  String recordRecording(String time) {
+    return 'Идёт запись, $time';
+  }
+
+  @override
+  String get recordVoiceKind => 'Голосовое сообщение';
+
+  @override
+  String get recordRoundKind => 'Видеосообщение';
+
+  @override
+  String get recordHoldForVoice =>
+      'Удерживайте для записи звука. Нажмите для переключения в режим видео.';
+
+  @override
+  String get recordHoldForRound =>
+      'Удерживайте для записи видео. Нажмите для переключения в голосовой режим.';
+
+  @override
+  String get recordHoldForVoiceOnly => 'Удерживайте для записи звука.';
+
+  @override
+  String get recordHoldForRoundOnly => 'Удерживайте для записи видео.';
+
+  @override
+  String get recordSwitchCamera => 'Сменить камеру';
+
+  @override
+  String get recordFlashOn => 'Включить вспышку';
+
+  @override
+  String get recordFlashOff => 'Выключить вспышку';
+
+  @override
+  String get recordDelete => 'Удалить';
+
+  @override
+  String get recordTrimStart => 'Начало записи';
+
+  @override
+  String get recordTrimEnd => 'Конец записи';
+
+  @override
+  String get recordPlay => 'Прослушать запись';
+
+  @override
+  String get recordSlideToLock => 'Проведите вверх, чтобы зафиксировать запись';
+
+  @override
+  String get recordPauseHint =>
+      'Нажмите на паузу, чтобы обрезать или прослушать';
+
+  @override
+  String get recordViewOnce => 'Одноразовое';
+
+  @override
+  String get recordViewOnceHint =>
+      'Нажмите, чтобы сделать сообщение одноразовым.';
+
+  @override
+  String get recordViewOnceVoiceOn =>
+      'Получатель сможет прослушать его только один раз.';
+
+  @override
+  String get recordViewOnceRoundOn =>
+      'Получатель сможет воспроизвести его только один раз.';
+
+  @override
+  String get recordDiscardVoiceTitle => 'Удалить голосовое сообщение';
+
+  @override
+  String get recordDiscardVoiceText =>
+      'Остановить запись и удалить голосовое сообщение?';
+
+  @override
+  String get recordDiscardVoiceTakeText =>
+      'Удалить записанное голосовое сообщение?';
+
+  @override
+  String get recordDiscardRoundTitle => 'Удалить видеосообщение';
+
+  @override
+  String get recordDiscardRoundText =>
+      'Остановить запись и удалить видеосообщение?';
+
+  @override
+  String get recordDiscardRoundTakeText => 'Удалить записанное видеосообщение?';
+
+  @override
+  String get recordDiscard => 'Удалить';
+
+  @override
+  String get recordGoOn => 'Продолжить';
+
+  @override
+  String get recordStopTitle => 'Остановить запись';
+
+  @override
+  String get recordStopText =>
+      'Запись останется в этом чате до вашего возвращения.';
+
+  @override
+  String get recordStop => 'Остановить';
+
+  @override
+  String get recordTrimTitle => 'Обрезать до выбранного фрагмента?';
+
+  @override
+  String get recordTrimText =>
+      'Звук за пределами фрагмента будет удалён, и запись сразу продолжится.';
+
+  @override
+  String get recordTrimConfirm => 'ОК';
+
+  @override
+  String get playerYou => 'Вы';
+
+  @override
+  String get playerVoiceKind => 'Голосовое сообщение';
+
+  @override
+  String get playerRoundKind => 'Видеосообщение';
+
+  @override
+  String get playerUnknownTitle => 'Неизвестный трек';
+
+  @override
+  String get playerUnknownPerformer => 'Неизвестный исполнитель';
+
+  @override
+  String get playerNormalSpeed =>
+      'Звук будет проигрываться с обычной скоростью.';
+
+  @override
+  String get playerDoubleSpeed =>
+      'Звук будет проигрываться в два раза быстрее.';
+
+  @override
+  String playerSpeed(String speed) {
+    return 'Звук будет проигрываться со скоростью ${speed}x.';
+  }
+
+  @override
+  String get playerHoldForSpeeds =>
+      'Удерживайте для более точного выбора скорости.';
+
+  @override
+  String playerSentToday(String time) {
+    return 'в $time';
+  }
+
+  @override
+  String playerSentYesterday(String time) {
+    return 'вчера в $time';
+  }
+
+  @override
+  String playerSentOnDay(String day, String month, String time) {
+    return '$day $month в $time';
+  }
+
+  @override
+  String playerSentOnDate(String day, String month, String year, String time) {
+    return '$day $month $year в $time';
+  }
 }

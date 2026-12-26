@@ -2270,5 +2270,146 @@
         "type": "String"
       }
     }
+  },
+  "mediaVoiceKind": "Голосовое сообщение",
+  "mediaSpeedAction": "Скорость воспроизведения: {speed}",
+  "@mediaSpeedAction": {
+    "description": "The spoken action of the speed button, with the speed in digits.",
+    "placeholders": {
+      "speed": {
+        "type": "String"
+      }
+    }
+  },
+  "mediaUnlistened": "Не прослушано",
+  "mediaTranscribeAction": "Показать расшифровку",
+  "mediaCloseTranscriptAction": "Скрыть расшифровку",
+  "mediaTranscriptEmpty": "Слова не распознаны.",
+  "mediaTranscriptFailed": "Не удалось расшифровать.",
+  "mediaTranscriptTooLong": "Запись слишком длинная для расшифровки.",
+  "mediaRoundKind": "Видеосообщение",
+  "mediaScanSeconds": "{seconds} сек.",
+  "@mediaScanSeconds": {
+    "description": "How far a held side of a round video has run it.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "recordSlideToCancel": "Влево — отмена",
+  "recordReleaseToSend": "Для отмены отпустите курсор вне поля",
+  "recordCancel": "Отмена",
+  "recordPause": "Пауза",
+  "recordResume": "Продолжить",
+  "recordRecording": "Идёт запись, {time}",
+  "@recordRecording": {
+    "description": "Spoken while recording, with the time as it is shown.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "recordVoiceKind": "Голосовое сообщение",
+  "recordRoundKind": "Видеосообщение",
+  "recordHoldForVoice": "Удерживайте для записи звука. Нажмите для переключения в режим видео.",
+  "recordHoldForRound": "Удерживайте для записи видео. Нажмите для переключения в голосовой режим.",
+  "recordHoldForVoiceOnly": "Удерживайте для записи звука.",
+  "recordHoldForRoundOnly": "Удерживайте для записи видео.",
+  "recordSwitchCamera": "Сменить камеру",
+  "recordFlashOn": "Включить вспышку",
+  "recordFlashOff": "Выключить вспышку",
+  "recordDelete": "Удалить",
+  "recordTrimStart": "Начало записи",
+  "recordTrimEnd": "Конец записи",
+  "recordPlay": "Прослушать запись",
+  "recordSlideToLock": "Проведите вверх, чтобы зафиксировать запись",
+  "recordPauseHint": "Нажмите на паузу, чтобы обрезать или прослушать",
+  "recordViewOnce": "Одноразовое",
+  "recordViewOnceHint": "Нажмите, чтобы сделать сообщение одноразовым.",
+  "recordViewOnceVoiceOn": "Получатель сможет прослушать его только один раз.",
+  "recordViewOnceRoundOn": "Получатель сможет воспроизвести его только один раз.",
+  "recordDiscardVoiceTitle": "Удалить голосовое сообщение",
+  "recordDiscardVoiceText": "Остановить запись и удалить голосовое сообщение?",
+  "recordDiscardVoiceTakeText": "Удалить записанное голосовое сообщение?",
+  "recordDiscardRoundTitle": "Удалить видеосообщение",
+  "recordDiscardRoundText": "Остановить запись и удалить видеосообщение?",
+  "recordDiscardRoundTakeText": "Удалить записанное видеосообщение?",
+  "recordDiscard": "Удалить",
+  "recordGoOn": "Продолжить",
+  "recordStopTitle": "Остановить запись",
+  "recordStopText": "Запись останется в этом чате до вашего возвращения.",
+  "recordStop": "Остановить",
+  "recordTrimTitle": "Обрезать до выбранного фрагмента?",
+  "recordTrimText": "Звук за пределами фрагмента будет удалён, и запись сразу продолжится.",
+  "recordTrimConfirm": "ОК",
+  "playerYou": "Вы",
+  "playerVoiceKind": "Голосовое сообщение",
+  "playerRoundKind": "Видеосообщение",
+  "playerUnknownTitle": "Неизвестный трек",
+  "playerUnknownPerformer": "Неизвестный исполнитель",
+  "playerNormalSpeed": "Звук будет проигрываться с обычной скоростью.",
+  "playerDoubleSpeed": "Звук будет проигрываться в два раза быстрее.",
+  "playerSpeed": "Звук будет проигрываться со скоростью {speed}x.",
+  "@playerSpeed": {
+    "description": "Told as the speed changes; the speed is in digits (1.5).",
+    "placeholders": {
+      "speed": {
+        "type": "String"
+      }
+    }
+  },
+  "playerHoldForSpeeds": "Удерживайте для более точного выбора скорости.",
+  "playerSentToday": "в {time}",
+  "@playerSentToday": {
+    "description": "When what plays was sent, after its sender.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "playerSentYesterday": "вчера в {time}",
+  "@playerSentYesterday": {
+    "description": "When what plays was sent, after its sender.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "playerSentOnDay": "{day} {month} в {time}",
+  "@playerSentOnDay": {
+    "description": "When what plays was sent, after its sender.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "playerSentOnDate": "{day} {month} {year} в {time}",
+  "@playerSentOnDate": {
+    "description": "When what plays was sent, after its sender.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
   }
 }

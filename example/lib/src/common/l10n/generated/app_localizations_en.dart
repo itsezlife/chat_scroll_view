@@ -3927,4 +3927,217 @@ class AppLocalizationsEn extends AppLocalizations {
   String attachFilesDate(String day, String month, String year) {
     return '$month/$day/$year';
   }
+
+  @override
+  String get mediaVoiceKind => 'Voice message';
+
+  @override
+  String mediaSpeedAction(String speed) {
+    return 'Playback speed: $speed';
+  }
+
+  @override
+  String get mediaUnlistened => 'Not played';
+
+  @override
+  String get mediaTranscribeAction => 'Show transcription';
+
+  @override
+  String get mediaCloseTranscriptAction => 'Hide transcription';
+
+  @override
+  String get mediaTranscriptEmpty => 'No words recognized.';
+
+  @override
+  String get mediaTranscriptFailed => 'Could not transcribe.';
+
+  @override
+  String get mediaTranscriptTooLong =>
+      'This recording is too long to transcribe.';
+
+  @override
+  String get mediaRoundKind => 'Video message';
+
+  @override
+  String mediaScanSeconds(int seconds) {
+    return '$seconds sec.';
+  }
+
+  @override
+  String get recordSlideToCancel => 'Slide to cancel';
+
+  @override
+  String get recordReleaseToSend => 'Release outside this field to cancel';
+
+  @override
+  String get recordCancel => 'Cancel';
+
+  @override
+  String get recordPause => 'Pause';
+
+  @override
+  String get recordResume => 'Resume';
+
+  @override
+  String recordRecording(String time) {
+    return 'Recording, $time';
+  }
+
+  @override
+  String get recordVoiceKind => 'Voice Message';
+
+  @override
+  String get recordRoundKind => 'Video Message';
+
+  @override
+  String get recordHoldForVoice =>
+      'Hold to record audio. Tap to switch to video.';
+
+  @override
+  String get recordHoldForRound =>
+      'Hold to record video. Tap to switch to audio.';
+
+  @override
+  String get recordHoldForVoiceOnly => 'Hold to record audio.';
+
+  @override
+  String get recordHoldForRoundOnly => 'Hold to record video.';
+
+  @override
+  String get recordSwitchCamera => 'Switch camera';
+
+  @override
+  String get recordFlashOn => 'Turn the flash on';
+
+  @override
+  String get recordFlashOff => 'Turn the flash off';
+
+  @override
+  String get recordDelete => 'Delete';
+
+  @override
+  String get recordTrimStart => 'Start of the recording';
+
+  @override
+  String get recordTrimEnd => 'End of the recording';
+
+  @override
+  String get recordPlay => 'Play recording';
+
+  @override
+  String get recordSlideToLock => 'Slide up to lock recording';
+
+  @override
+  String get recordPauseHint => 'Pause to trim or replay';
+
+  @override
+  String get recordViewOnce => 'Play once';
+
+  @override
+  String get recordViewOnceHint => 'Tap to set this message to Play Once.';
+
+  @override
+  String get recordViewOnceVoiceOn =>
+      'The recipient will be able to listen to it only once.';
+
+  @override
+  String get recordViewOnceRoundOn =>
+      'The recipient will be able to play it only once.';
+
+  @override
+  String get recordDiscardVoiceTitle => 'Discard Voice Message';
+
+  @override
+  String get recordDiscardVoiceText =>
+      'Are you sure you want to stop recording and discard your voice message?';
+
+  @override
+  String get recordDiscardVoiceTakeText =>
+      'Are you sure you want to discard your recorded voice message?';
+
+  @override
+  String get recordDiscardRoundTitle => 'Discard Video Message';
+
+  @override
+  String get recordDiscardRoundText =>
+      'Are you sure you want to stop recording and discard your video message?';
+
+  @override
+  String get recordDiscardRoundTakeText =>
+      'Are you sure you want to discard your recorded video message?';
+
+  @override
+  String get recordDiscard => 'Discard';
+
+  @override
+  String get recordGoOn => 'Continue';
+
+  @override
+  String get recordStopTitle => 'Stop Recording';
+
+  @override
+  String get recordStopText =>
+      'Your recording will be kept in this chat until you return.';
+
+  @override
+  String get recordStop => 'Stop';
+
+  @override
+  String get recordTrimTitle => 'Trim to selected range?';
+
+  @override
+  String get recordTrimText =>
+      'Audio outside that range will be discarded, and recording will start immediately.';
+
+  @override
+  String get recordTrimConfirm => 'OK';
+
+  @override
+  String get playerYou => 'You';
+
+  @override
+  String get playerVoiceKind => 'Voice message';
+
+  @override
+  String get playerRoundKind => 'Video message';
+
+  @override
+  String get playerUnknownTitle => 'Unknown title';
+
+  @override
+  String get playerUnknownPerformer => 'Unknown artist';
+
+  @override
+  String get playerNormalSpeed => 'Audio will play at normal speed.';
+
+  @override
+  String get playerDoubleSpeed => 'Audio will play two times faster.';
+
+  @override
+  String playerSpeed(String speed) {
+    return 'Audio will play at ${speed}x speed.';
+  }
+
+  @override
+  String get playerHoldForSpeeds => 'Long tap for more speed values.';
+
+  @override
+  String playerSentToday(String time) {
+    return 'at $time';
+  }
+
+  @override
+  String playerSentYesterday(String time) {
+    return 'yesterday at $time';
+  }
+
+  @override
+  String playerSentOnDay(String day, String month, String time) {
+    return '$day $month at $time';
+  }
+
+  @override
+  String playerSentOnDate(String day, String month, String year, String time) {
+    return '$day $month $year at $time';
+  }
 }

@@ -337,6 +337,16 @@ abstract final class ChromeStringsL10n {
       fileDownload: l10n.mediaFileDownload,
       fileOpenWith: l10n.mediaFileOpenWith,
       fileCancel: l10n.mediaFileCancel,
+      voiceKind: l10n.mediaVoiceKind,
+      speedAction: (speed) => l10n.mediaSpeedAction('$speed'),
+      unlistened: l10n.mediaUnlistened,
+      transcribeAction: l10n.mediaTranscribeAction,
+      closeTranscriptAction: l10n.mediaCloseTranscriptAction,
+      transcriptEmpty: l10n.mediaTranscriptEmpty,
+      transcriptFailed: l10n.mediaTranscriptFailed,
+      transcriptTooLong: l10n.mediaTranscriptTooLong,
+      roundKind: l10n.mediaRoundKind,
+      scanSeconds: l10n.mediaScanSeconds,
     ),
     connection: ConnectionStrings(
       waitingForNetwork: l10n.connectionWaitingForNetwork,
@@ -584,6 +594,60 @@ abstract final class ChromeStringsL10n {
         null => l10n.semanticsReactionChipCustom(count, '$mine'),
       },
     ),
+    record: RecordStrings(
+      slideToCancel: l10n.recordSlideToCancel,
+      releaseToSend: l10n.recordReleaseToSend,
+      cancel: l10n.recordCancel,
+      pause: l10n.recordPause,
+      resume: l10n.recordResume,
+      recording: l10n.recordRecording,
+      voiceKind: l10n.recordVoiceKind,
+      roundKind: l10n.recordRoundKind,
+      holdForVoice: l10n.recordHoldForVoice,
+      holdForRound: l10n.recordHoldForRound,
+      holdForVoiceOnly: l10n.recordHoldForVoiceOnly,
+      holdForRoundOnly: l10n.recordHoldForRoundOnly,
+      switchCamera: l10n.recordSwitchCamera,
+      flashOn: l10n.recordFlashOn,
+      flashOff: l10n.recordFlashOff,
+      delete: l10n.recordDelete,
+      trimStart: l10n.recordTrimStart,
+      trimEnd: l10n.recordTrimEnd,
+      play: l10n.recordPlay,
+      slideToLock: l10n.recordSlideToLock,
+      pauseHint: l10n.recordPauseHint,
+      viewOnce: l10n.recordViewOnce,
+      viewOnceHint: l10n.recordViewOnceHint,
+      viewOnceVoiceOn: l10n.recordViewOnceVoiceOn,
+      viewOnceRoundOn: l10n.recordViewOnceRoundOn,
+      discardVoiceTitle: l10n.recordDiscardVoiceTitle,
+      discardVoiceText: l10n.recordDiscardVoiceText,
+      discardVoiceTakeText: l10n.recordDiscardVoiceTakeText,
+      discardRoundTitle: l10n.recordDiscardRoundTitle,
+      discardRoundText: l10n.recordDiscardRoundText,
+      discardRoundTakeText: l10n.recordDiscardRoundTakeText,
+      discard: l10n.recordDiscard,
+      goOn: l10n.recordGoOn,
+      stopTitle: l10n.recordStopTitle,
+      stopText: l10n.recordStopText,
+      stop: l10n.recordStop,
+      trimTitle: l10n.recordTrimTitle,
+      trimText: l10n.recordTrimText,
+      trimConfirm: l10n.recordTrimConfirm,
+    ),
+    player: PlayerStrings(
+      you: l10n.playerYou,
+      voiceKind: l10n.playerVoiceKind,
+      roundKind: l10n.playerRoundKind,
+      unknownTitle: l10n.playerUnknownTitle,
+      unknownPerformer: l10n.playerUnknownPerformer,
+      sentAt: (sentAt, {required now, required use24h}) =>
+          _sentAt(l10n, sentAt, now: now, use24h: use24h),
+      normalSpeed: l10n.playerNormalSpeed,
+      doubleSpeed: l10n.playerDoubleSpeed,
+      speed: l10n.playerSpeed,
+      holdForSpeeds: l10n.playerHoldForSpeeds,
+    ),
   );
 
   // The Files page's own texts.
@@ -674,6 +738,30 @@ abstract final class ChromeStringsL10n {
     if (use24h) return '${_two(date.hour)}:$minutes';
     final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
     return '$hour:$minutes ${date.hour < 12 ? 'AM' : 'PM'}';
+  }
+
+  // When what plays was sent, after its sender: the day only when it is not
+  // today's, the year only of what is a year old.
+  static String _sentAt(
+    AppLocalizations l10n,
+    DateTime sentAt, {
+    required DateTime now,
+    required bool use24h,
+  }) {
+    final time = _clockTime(sentAt, use24h: use24h);
+    final days = DateTime.utc(
+      now.year,
+      now.month,
+      now.day,
+    ).difference(DateTime.utc(sentAt.year, sentAt.month, sentAt.day)).inDays;
+    final day = '${sentAt.day}';
+    final month = l10n.monthShort(L10nDates.monthOf(sentAt));
+    return switch (days) {
+      0 => l10n.playerSentToday(time),
+      1 => l10n.playerSentYesterday(time),
+      < 365 => l10n.playerSentOnDay(day, month, time),
+      _ => l10n.playerSentOnDate(day, month, '${sentAt.year}', time),
+    };
   }
 
   // A byte count with the language's decimal separator: `512 B`, `1.2 KB`,

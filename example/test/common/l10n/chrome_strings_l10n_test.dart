@@ -52,4 +52,16 @@ void main() {
     expect(ru.chatList.time(date, use24h: true), '15:04');
     expect(en.chatList.time(date, use24h: false), '3:04 PM');
   });
+
+  test('the player says when an item was sent as its language says it', () {
+    final now = DateTime(2026, 5, 7, 20);
+    String ruAt(DateTime at) => ru.player!.sentAt(at, now: now, use24h: true);
+    String enAt(DateTime at) => en.player!.sentAt(at, now: now, use24h: false);
+    expect(ruAt(DateTime(2026, 5, 7, 0, 5)), 'в 00:05');
+    expect(ruAt(DateTime(2026, 5, 6, 23, 59)), 'вчера в 23:59');
+    expect(ruAt(DateTime(2026, 3, 1, 9)), '1 мар. в 09:00');
+    expect(ruAt(DateTime(2024, 3, 1, 9)), '1 мар. 2024 в 09:00');
+    expect(enAt(DateTime(2026, 5, 6, 15, 4)), 'yesterday at 3:04 PM');
+    expect(enAt(DateTime(2024, 3, 1, 9)), '1 Mar 2024 at 9:00 AM');
+  });
 }
