@@ -205,6 +205,8 @@ import 'feature/audio/data/message_sound_files_test.dart'
 import 'feature/audio/data/notice_previews_test.dart' as notice_previews_test;
 import 'feature/audio/data/opened_content_report_test.dart'
     as opened_content_report_test;
+import 'feature/audio/data/outgoing_recording_test.dart'
+    as outgoing_recording_test;
 import 'feature/audio/data/page_recordings_test.dart' as page_recordings_test;
 import 'feature/audio/data/playback_composition_test.dart'
     as playback_composition_test;
@@ -776,6 +778,10 @@ void main() {
   group('backend/mention_directory_test.dart', mention_directory_test.main);
   group('backend/chat_history_remote_test.dart', chat_history_remote_test.main);
   group('feature/audio/data/hint_counts_test.dart', hint_counts_test.main);
+  group(
+    'feature/audio/data/outgoing_recording_test.dart',
+    outgoing_recording_test.main,
+  );
   group(
     'feature/audio/data/page_recordings_test.dart',
     page_recordings_test.main,

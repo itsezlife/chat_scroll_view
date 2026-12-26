@@ -6,6 +6,12 @@ this package is pre-1.0.
 
 ## 0.1.0 (unreleased)
 
+### Added (the held thumb)
+
+- The thumb of an audio row's seek line grows to `MediaSeekLine.heldThumbRadius`
+  while it is held, over `thumbGrows`. `MediaSeekBar` takes the `itemId` and the
+  `hold` it follows.
+
 ### Added (rows that play)
 
 - `MediaRoundClock`: the time of a round video in its pill, for a surface that

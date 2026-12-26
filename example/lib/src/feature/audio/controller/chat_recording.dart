@@ -2,13 +2,11 @@ import 'dart:async';
 
 import 'package:chat_capabilities/chat_capabilities.dart'
     show CapabilityFeedback, ChatCapabilitiesSource;
-import 'package:chat_outbox/chat_outbox.dart'
-    show OutgoingSendItem, OutgoingTake, OutgoingTakeFile;
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
-import 'package:chat_scroll_view_example/src/common/model/outgoing_source.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_recording.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/outgoing_recording.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/take_player.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/model/record_refusals.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/platform/recorded_files.dart';
@@ -19,7 +17,6 @@ import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show Rect;
 import 'package:mpx_core/mpx_core.dart';
-import 'package:mpx_transfer/mpx_transfer.dart' show PublishSource;
 import 'package:uuid/uuid.dart';
 
 /// The recording of one open chat: the control behind its button, and a take
@@ -75,9 +72,6 @@ final class ChatRecording implements RecordingChat {
 
   static const Uuid _uuid = Uuid();
 
-  // What the recorder writes: a square of the round video's own size.
-  static const int _roundSide = 384;
-
   /// The chat.
   final ChatId chatId;
 
@@ -128,51 +122,21 @@ final class ChatRecording implements RecordingChat {
     final size = await _app.sizeOf(take.path);
     if (size == 0 || _$disposed || _outbox.bindingOrNull == null) return false;
     final key = _media.mint();
-    final isRound = take.kind == RecordKind.round;
-    final lifetime = take.viewOnce ? MediaLifetime.once : MediaLifetime.none;
-    final file = OutgoingTakeFile.finished(take.path, byteSize: size);
-    final outgoing = isRound
-        ? OutgoingTake.round(
-            file: file,
-            duration: take.duration,
-            size: const ContentSize(_roundSide, _roundSide),
-            lifetime: lifetime,
-            mimeType: 'video/mp4',
-          )
-        : OutgoingTake.voice(
-            file: file,
-            duration: take.duration,
-            waveform: Waveform.fromPeaks(take.waveform),
-            lifetime: lifetime,
-            mimeType: 'audio/ogg',
-          );
-    final facts = OutgoingMediaItem(
-      mediaKey: key,
-      kind: outgoing.kind,
-      width: isRound ? _roundSide : null,
-      height: isRound ? _roundSide : null,
+    final recording = OutgoingRecording.of(
+      take,
+      key: key,
       byteSize: size,
-      duration: take.duration,
-      mimeType: outgoing.mimeType,
-      form: isRound ? MediaForm.video : null,
-      audio: isRound
-          ? null
-          : AudioDetails.voice(Waveform.fromPeaks(take.waveform)),
-      lifetime: lifetime,
-      // A page's object is no file: it is found by [PageRecordings].
-      source: $recordingsLast ? OutgoingSource.file(take.path) : null,
+      filesLast: $recordingsLast,
     );
-    final localKey = OutgoingMediaItem.localKeyOf(key);
-    final id = MediaItemId('take:${_uuid.v4()}');
+    final facts = recording.facts;
     if (facts.source case final source?) {
       _media.know(key, source, descriptor: facts.mediaDescriptor);
-    }
-    if (!$recordingsLast) {
-      _app.pages.keep(localKey, TakePlayer.uriOf(take.path));
+    } else {
+      _app.pages.keep(recording.item.localKey, TakePlayer.uriOf(take.path));
     }
     final message = _outbox.binding.sendTake(
-      outgoing,
-      itemId: id,
+      recording.take,
+      itemId: MediaItemId('take:${_uuid.v4()}'),
       origin: startFlight?.call(take.kind),
       payload: (item, sentAt) => OutgoingPayload(
         sender: _sender(),
@@ -180,23 +144,7 @@ final class ChatRecording implements RecordingChat {
         items: [facts],
         sentAt: sentAt,
       ),
-      itemOf: (outgoing) => OutgoingSendItem(
-        localKey: localKey,
-        mediaKey: key,
-        source: $recordingsLast
-            ? PublishSource.prepared(
-                PreparedMedia(
-                  kind: isRound ? PreparedKind.video : PreparedKind.file,
-                  path: take.path,
-                  isOriginal: true,
-                  byteSize: size,
-                  mimeType: outgoing.mimeType,
-                  duration: take.duration,
-                  hasAudio: true,
-                ),
-              )
-            : const PublishSource.remote(),
-      ),
+      itemOf: (outgoing) => recording.item,
     );
     return message != null;
   }

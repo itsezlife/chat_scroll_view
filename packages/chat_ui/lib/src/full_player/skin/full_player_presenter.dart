@@ -7,6 +7,7 @@ import 'package:chat_ui/src/full_player/skin/full_player_panel.dart';
 import 'package:chat_ui/src/full_player/skin/full_player_sheet.dart';
 import 'package:chat_ui/src/full_player/skin/full_player_slots.dart';
 import 'package:chat_ui/src/full_player/skin/full_player_style.dart';
+import 'package:chat_ui/src/route/own_route.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
 
@@ -77,13 +78,7 @@ final class FullPlayerPresenter {
       builder: (_) =>
           FullPlayerSheet(key: key, full: full, style: style, slots: slots),
     );
-    _close = () {
-      final page = key.currentContext;
-      final route = page == null ? null : ModalRoute.of(page);
-      if (page == null || route == null || !route.isActive) return;
-      final navigator = Navigator.of(page);
-      route.isCurrent ? navigator.pop() : navigator.removeRoute(route);
-    };
+    _close = () => OwnRoute.leave(key.currentContext);
     unawaited(
       gone.whenComplete(() {
         _close = null;

@@ -6,6 +6,16 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (audio, reviewed)
+
+- `HeaderPanelController`: a listener added twice hears once, and nothing is
+  told after `dispose`. **Breaking**: it implements `Listenable`, is `final`
+  and is no `ChangeNotifier`.
+- `FullPlayerTokens.shadow` and `panelShadow` (**breaking** for a group with
+  every colour given).
+- `SoundPickerStrings` has the words of the picker alone. **Breaking**:
+  `saveForNotices`, `saved` and `savedHint` are the host's own.
+
 ### Added (the sound of notices)
 
 - `SoundPickerStrings` in `ChromeStrings.soundPicker`: optional, so a host

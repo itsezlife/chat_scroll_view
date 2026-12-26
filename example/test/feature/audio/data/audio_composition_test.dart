@@ -42,25 +42,30 @@ void main() {
     await teardowns.unwind();
   });
 
-  AppAudio compose({bool ownsProcess = false, bool canPlay = true}) =>
-      AudioComposition.compose(
-        teardowns: teardowns,
-        start: (what, work, {afterFirstFrame = false, closeWaits = false}) {
-          started[what] = (afterFirstFrame: afterFirstFrame, work: work);
-          return Future.value();
-        },
-        storage: storage,
-        ports: SoundPorts(
-          platform: SoundPlatform.android,
-          hands: FakeSoundHands(),
-          samples: canPlay ? samples : null,
-          hapticsOf: (_) => haptics,
-        ),
-        ownsProcess: ownsProcess,
-      );
+  AppAudio compose({
+    bool ownsProcess = false,
+    bool canPlay = true,
+    SoundPlatform platform = SoundPlatform.android,
+  }) => AudioComposition.compose(
+    teardowns: teardowns,
+    start: (what, work, {afterFirstFrame = false, closeWaits = false}) {
+      started[what] = (afterFirstFrame: afterFirstFrame, work: work);
+      return Future.value();
+    },
+    storage: storage,
+    ports: SoundPorts(
+      platform: platform,
+      hands: FakeSoundHands(),
+      samples: canPlay ? samples : null,
+      hapticsOf: (_) => haptics,
+    ),
+    ownsProcess: ownsProcess,
+  );
 
-  Future<AppAudio> ready() async {
-    final audio = compose();
+  Future<AppAudio> ready([
+    SoundPlatform platform = SoundPlatform.android,
+  ]) async {
+    final audio = compose(platform: platform);
     for (final MapEntry(:value) in started.entries) {
       await value.work();
     }
@@ -156,8 +161,7 @@ void main() {
     expect(heard(), ['sent.wav']);
 
     samples.voices.clear();
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-    final onIOS = await ready();
+    final onIOS = await ready(SoundPlatform.ios);
     for (var i = 0; i < 3; i++) {
       onIOS.door.raise(ChromeMoment.messageSent);
     }

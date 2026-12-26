@@ -6,6 +6,13 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- `WriteBehindRecord`: a small record a host keeps in a `KeyValueStore`,
+  answered from memory at once and written behind; a read or a write that fails
+  is told as a `WriteBehindRecordOp`, and the next write makes up for it.
+  `LatestMap` is a map of the latest entries, up to a limit.
+- `ToneCatalogOp`: what a tone catalog's calls failed with, for the
+  diagnostics.
+
 - The sound of a notice is a choice (ADR 058 amendment): `NoticeSound` is the
   app's own, none, or a tone by the host's id, with an optional volume.
   - `NotificationSettings.sounds` (`NoticeSounds`) holds one per kind of chat

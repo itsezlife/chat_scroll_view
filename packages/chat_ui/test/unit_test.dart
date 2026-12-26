@@ -86,6 +86,7 @@ import 'header/header_panel_inset_test.dart' as header_header_panel_inset_test;
 import 'header/header_tap_guard_test.dart' as header_header_tap_guard_test;
 import 'interaction/emoji_interaction_batcher_test.dart'
     as interaction_emoji_interaction_batcher_test;
+import 'listeners/derived_value_test.dart' as derived_value_test;
 import 'media_viewer/chat_media_gallery_test.dart'
     as media_viewer_chat_media_gallery_test;
 import 'media_viewer/chat_media_origins_test.dart'
@@ -284,6 +285,7 @@ import 'view_once/view_once_policy_test.dart' as view_once_policy_test;
 
 void main() {
   group('full_player/player_cast_test.dart', player_cast_test.main);
+  group('listeners/derived_value_test.dart', derived_value_test.main);
   group('playback/chat_playback_list_test.dart', chat_playback_list_test.main);
   group(
     'reactions/quick_reaction_controller_test.dart',

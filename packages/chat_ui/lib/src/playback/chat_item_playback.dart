@@ -1,5 +1,4 @@
-import 'dart:async';
-
+import 'package:chat_ui/src/listeners/derived_value.dart';
 import 'package:chat_ui/src/playback/chat_playback_entry.dart';
 import 'package:content_model/content_model.dart' show MediaItemId;
 import 'package:flutter/foundation.dart';
@@ -82,8 +81,8 @@ final class ChatItemPlayback implements MediaItemPlayback {
   @override
   final bool playsPictures;
 
-  final Map<MediaItemId, _Derived<MediaPlaybackState>> _states = {};
-  final Map<MediaItemId, _Derived<WidgetBuilder?>> _pictures = {};
+  final Map<MediaItemId, DerivedValue<MediaPlaybackState>> _states = {};
+  final Map<MediaItemId, DerivedValue<WidgetBuilder?>> _pictures = {};
   final Map<MediaItemId, Duration> _starts = {};
   final Map<MediaItemId, MediaPlaybackRefusal> _refusals = {};
 
@@ -108,7 +107,7 @@ final class ChatItemPlayback implements MediaItemPlayback {
 
   @override
   ValueListenable<MediaPlaybackState> stateOf(MediaItemId id) =>
-      _states[id] ??= _Derived(
+      _states[id] ??= DerivedValue(
         [player.watch(_keyOf(id)), player.foremost],
         () => _read(id),
         onUnheard: () => _states.remove(id),
@@ -173,7 +172,7 @@ final class ChatItemPlayback implements MediaItemPlayback {
 
   // What plays by itself stands still for a round video of any chat.
   @override
-  late final ValueListenable<MediaItemId?> playingRound = _Derived(
+  late final ValueListenable<MediaItemId?> playingRound = DerivedValue(
     [player.voice.state],
     () => switch (player.voice.state.value.item) {
       final item? when item.kind == SoundKind.roundMessage =>
@@ -184,8 +183,8 @@ final class ChatItemPlayback implements MediaItemPlayback {
 
   @override
   ValueListenable<WidgetBuilder?> pictureOf(MediaItemId id) => !playsPictures
-      ? const _Still(null)
-      : _pictures[id] ??= _Derived(
+      ? const StillValue(null)
+      : _pictures[id] ??= DerivedValue(
           [player.voice.state, player.voice.picture],
           () => switch (player.voice.picture.value) {
             PlayerState(textureId: _?, firstFrameRendered: true)
@@ -202,7 +201,7 @@ final class ChatItemPlayback implements MediaItemPlayback {
 
   @override
   ValueListenable<MediaPlaybackLevel?> levelOf(MediaItemId id) =>
-      level?.call(id) ?? const _Still(null);
+      level?.call(id) ?? const StillValue(null);
 
   // --- What the user asks ---
 
@@ -302,103 +301,11 @@ final class ChatItemPlayback implements MediaItemPlayback {
     for (final derived in [
       ..._states.values,
       ..._pictures.values,
-      playingRound as _Derived<MediaItemId?>,
+      playingRound as DerivedValue<MediaItemId?>,
     ]) {
       derived.dispose();
     }
     _states.clear();
     _pictures.clear();
   }
-}
-
-/// A value read from others, told when it is another one. It hears them only
-/// while someone hears it.
-final class _Derived<T> extends ChangeNotifier implements ValueListenable<T> {
-  _Derived(List<Listenable> sources, this._read, {this.onUnheard, this.tick})
-    : _sources = Listenable.merge(sources);
-
-  final Listenable _sources;
-  final T Function() _read;
-
-  /// The last listener left.
-  final VoidCallback? onUnheard;
-
-  /// How soon a value is another one without a source saying so; null for
-  /// never.
-  final Duration? Function(T value)? tick;
-
-  late T _value;
-  Timer? _timer;
-  Duration? _interval;
-  bool _isGone = false;
-
-  @override
-  T get value => hasListeners ? _value : _read();
-
-  @override
-  void addListener(VoidCallback listener) {
-    if (_isGone) return;
-    if (!hasListeners) {
-      _value = _read();
-      _sources.addListener(look);
-      _setTimer();
-    }
-    super.addListener(listener);
-  }
-
-  @override
-  void removeListener(VoidCallback listener) {
-    final wasHeard = hasListeners;
-    super.removeListener(listener);
-    if (!wasHeard || hasListeners) return;
-    _leave();
-    onUnheard?.call();
-  }
-
-  /// Reads the value again and tells when it changed.
-  void look() {
-    if (!hasListeners) return;
-    final value = _read();
-    if (value == _value) return;
-    _value = value;
-    _setTimer();
-    notifyListeners();
-  }
-
-  void _setTimer() {
-    final interval = tick?.call(_value);
-    if (interval == _interval) return;
-    _timer?.cancel();
-    _interval = interval;
-    _timer = interval == null ? null : Timer.periodic(interval, (_) => look());
-  }
-
-  void _leave() {
-    _timer?.cancel();
-    _timer = null;
-    _interval = null;
-    _sources.removeListener(look);
-  }
-
-  @override
-  void dispose() {
-    if (_isGone) return;
-    _isGone = true;
-    _leave();
-    super.dispose();
-  }
-}
-
-/// A value that never changes.
-final class _Still<T> implements ValueListenable<T> {
-  const _Still(this.value);
-
-  @override
-  final T value;
-
-  @override
-  void addListener(VoidCallback listener) {}
-
-  @override
-  void removeListener(VoidCallback listener) {}
 }

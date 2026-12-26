@@ -1,3 +1,4 @@
+import 'package:chat_ui/src/route/own_route.dart';
 import 'package:chat_ui/src/sound_picker/skin/sound_picker_slots.dart';
 import 'package:chat_ui/src/sound_picker/skin/sound_picker_specs.dart';
 import 'package:chat_ui/src/sound_picker/skin/sound_picker_style.dart';
@@ -106,7 +107,7 @@ final class SoundPickerPresenter {
       title: title,
       subtitle: subtitle,
       picture: picture,
-      onLeave: () => _leave(key.currentContext),
+      onLeave: () => OwnRoute.leave(key.currentContext),
     );
     Widget rooted(BuildContext context) =>
         ChromeTextRoot(child: Builder(builder: surface));
@@ -148,12 +149,5 @@ final class SoundPickerPresenter {
       notice,
       SoundPickerWords.of(ChromeStringsScope.soundPickerOf(surface), notice),
     );
-  }
-
-  void _leave(BuildContext? surface) {
-    final route = surface == null ? null : ModalRoute.of(surface);
-    if (surface == null || route == null || !route.isActive) return;
-    final navigator = Navigator.of(surface);
-    route.isCurrent ? navigator.pop() : navigator.removeRoute(route);
   }
 }

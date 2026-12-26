@@ -12,6 +12,7 @@ import 'package:chat_ui/src/full_player/skin/full_player_slots.dart';
 import 'package:chat_ui/src/full_player/skin/full_player_specs.dart';
 import 'package:chat_ui/src/full_player/skin/full_player_style.dart';
 import 'package:chat_ui/src/full_player/skin/full_player_tracks.dart';
+import 'package:chat_ui/src/route/own_route.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/services.dart' show TextInputAction;
 import 'package:flutter/widgets.dart';
@@ -167,10 +168,7 @@ class _FullPlayerSheetState extends State<FullPlayerSheet>
   void _leave() {
     if (_isLeaving) return;
     _isLeaving = true;
-    final route = ModalRoute.of(context);
-    if (route == null || !route.isActive) return;
-    final navigator = Navigator.of(context);
-    route.isCurrent ? navigator.pop() : navigator.removeRoute(route);
+    OwnRoute.leave(context);
   }
 
   final GlobalKey _bottomKey = GlobalKey();

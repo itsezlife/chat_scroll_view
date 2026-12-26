@@ -6,6 +6,7 @@ import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:message_media/src/layout/media_transcript.dart';
+import 'package:message_media/src/playback/watched_values.dart';
 import 'package:message_media/src/policy/row/media_row_policy.dart';
 import 'package:message_media/src/state/message_media_state.dart';
 
@@ -341,34 +342,23 @@ class MediaTranscriptsBuilder extends StatefulWidget {
 }
 
 class _MediaTranscriptsBuilderState extends State<MediaTranscriptsBuilder> {
-  Map<MediaItemId, ValueListenable<MediaTranscript?>> _watched = const {};
+  late final _watched = WatchedValues<MediaItemId, MediaTranscript?>(_changed);
 
   void _changed() => setState(() {});
 
-  void _sync(MediaTranscripts? transcripts) {
-    final next = {
-      if (transcripts != null)
-        for (final item in widget.items)
-          item.id: transcripts.of(
-            item,
-            message: widget.message,
-            traits: widget.traits,
-          ),
-    };
-    for (final MapEntry(:key, :value) in next.entries) {
-      if (!identical(_watched[key], value)) value.addListener(_changed);
-    }
-    for (final MapEntry(:key, :value) in _watched.entries) {
-      if (!identical(next[key], value)) value.removeListener(_changed);
-    }
-    _watched = next;
-  }
+  void _sync(MediaTranscripts? transcripts) => _watched.watch({
+    if (transcripts != null)
+      for (final item in widget.items)
+        item.id: transcripts.of(
+          item,
+          message: widget.message,
+          traits: widget.traits,
+        ),
+  });
 
   @override
   void dispose() {
-    for (final watched in _watched.values) {
-      watched.removeListener(_changed);
-    }
+    _watched.dispose();
     super.dispose();
   }
 
@@ -376,7 +366,7 @@ class _MediaTranscriptsBuilderState extends State<MediaTranscriptsBuilder> {
   Widget build(BuildContext context) {
     _sync(MediaTranscriptsScope.maybeOf(context));
     return widget.builder(context, {
-      for (final MapEntry(:key, :value) in _watched.entries) key: ?value.value,
+      for (final MapEntry(:key, :value) in _watched.entries) key: ?value,
     });
   }
 }
