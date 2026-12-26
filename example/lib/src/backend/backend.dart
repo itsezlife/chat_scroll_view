@@ -44,7 +44,7 @@ abstract interface class AccountBackend {
   SyncSource get sync;
 
   /// Whether the update log's live feed is up, for a server whose feed drops
-  /// apart from its [link]; null where the two are one.
+  /// apart from it being [reachable]; null where the two are one.
   ValueListenable<bool>? get feed;
 
   /// Who types and who is online, and what the server tells others of the
@@ -73,8 +73,9 @@ abstract interface class AccountBackend {
   /// What the transfer engine uploads through.
   UploadTransport get uploads;
 
-  /// Whether the server can be reached, on the app's connection status.
-  TransportLink get link;
+  /// Whether the server is reached, as the app's connection status counts it:
+  /// turning true is when what it was not reached about is asked again.
+  ValueListenable<bool> get reachable;
 
   /// The chats the app opens and ships with.
   AccountChats get chats;

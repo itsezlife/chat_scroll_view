@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/util/server_return_watch.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/painting.dart' show TextRange;
@@ -23,15 +24,14 @@ final class PastedMentions {
     ValueListenable<bool>? reachable,
   }) : _chat = chat,
        _directory = directory,
-       _trust = trust,
-       _reachable = reachable {
-    reachable?.addListener(_onReachable);
+       _trust = trust {
+    _returns = ServerReturnWatch(reachable, _askAgain);
   }
 
   final ChatId _chat;
   final MentionDirectory _directory;
   final void Function(String id) _trust;
-  final ValueListenable<bool>? _reachable;
+  late final ServerReturnWatch _returns;
 
   // The users the server was not reached about.
   final Set<String> _$owed = {};
@@ -65,8 +65,8 @@ final class PastedMentions {
     ids.where(known.contains).forEach(_trust);
   }
 
-  void _onReachable() {
-    if (!(_reachable?.value ?? false) || _$owed.isEmpty) return;
+  void _askAgain() {
+    if (_$owed.isEmpty) return;
     final ids = {..._$owed};
     _$owed.clear();
     unawaited(_ask(ids));
@@ -76,6 +76,6 @@ final class PastedMentions {
   void dispose() {
     if (_$disposed) return;
     _$disposed = true;
-    _reachable?.removeListener(_onReachable);
+    _returns.dispose();
   }
 }

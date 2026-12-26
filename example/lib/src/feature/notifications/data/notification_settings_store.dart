@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:chat_scroll_view_example/src/backend/notify_settings_server.dart';
 import 'package:chat_scroll_view_example/src/common/storage/notify_settings_codec.dart';
+import 'package:chat_scroll_view_example/src/common/util/server_return_watch.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/account_cache_owner.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ValueListenableBridge;
@@ -55,7 +56,7 @@ final class NotificationSettingsStore {
   final NotificationSettings _defaults;
   final listen.ValueNotifier<NotificationSettings> _$value;
   NotifySettingsServer? _$server;
-  listen.ValueListenable<bool>? _$reachable;
+  ServerReturnWatch? _$returns;
 
   /// The kinds whose setting here is the user's and not yet the server's: no
   /// answer and no update of the server changes them.
@@ -143,17 +144,13 @@ final class NotificationSettingsStore {
   /// again.
   void connect(
     NotifySettingsServer server, {
-    listen.ValueListenable<bool>? reachable,
+    foundation.ValueListenable<bool>? reachable,
   }) {
     _$server = server;
-    _$reachable?.removeListener(_onReachable);
-    _$reachable = reachable?..addListener(_onReachable);
+    _$returns?.dispose();
+    _$returns = ServerReturnWatch(reachable, () => unawaited(_ask()));
     _$unread = true;
     unawaited(_ask());
-  }
-
-  void _onReachable() {
-    if (_$reachable?.value ?? false) unawaited(_ask());
   }
 
   /// Takes every `notify_settings` update [engine] commits as the account's
@@ -359,7 +356,7 @@ final class NotificationSettingsStore {
   /// Stops following and frees the value.
   void dispose() {
     _$disposed = true;
-    _$reachable?.removeListener(_onReachable);
+    _$returns?.dispose();
     _$stopFollowing?.call();
     _$value.dispose();
   }

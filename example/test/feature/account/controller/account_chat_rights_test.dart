@@ -25,8 +25,8 @@ import 'package:chat_scroll_view_example/src/feature/account/controller/account_
 import 'package:chat_scroll_view_example/src/feature/account/model/chat_facts_state.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:listen/listen.dart' as listen;
 
 const _team = ChatId('team');
 const _silent = ChatRights(writes: false);
@@ -55,7 +55,7 @@ final class _Silent implements AccountChats {
 void main() {
   late _Chats server;
   late FakeKeyValueStore storage;
-  late listen.ValueNotifier<List<ChatSummary>> chats;
+  late ValueNotifier<List<ChatSummary>> chats;
   late AccountChatFacts facts;
   late AccountChatRights rights;
 
@@ -74,12 +74,12 @@ void main() {
 
   setUp(() {
     server = _Chats();
-    chats = listen.ValueNotifier(const []);
+    chats = ValueNotifier(const <ChatSummary>[]);
     storage = FakeKeyValueStore();
     facts = AccountChatFacts(
       chats: server,
       storage: storage,
-      connection: ConnectionMonitor(network: true),
+      reachable: ValueNotifier(true),
     );
     rights = AccountChatRights(facts: facts, chats: chats);
     addTearDown(() {
@@ -144,7 +144,7 @@ void main() {
     final next = AccountChatFacts(
       chats: _Chats()..failure = const ChatsUnreachable(),
       storage: storage,
-      connection: ConnectionMonitor(network: false),
+      reachable: ValueNotifier(false),
     );
     addTearDown(next.dispose);
     final chat = await next.open(_team);
@@ -166,14 +166,14 @@ void main() {
   ({
     AccountChatFacts facts,
     AccountChatRights rights,
-    listen.ValueNotifier<List<ChatSummary>> list,
+    ValueNotifier<List<ChatSummary>> list,
   })
   launch(List<ChatSummary> listed, AccountChats remote) {
-    final list = listen.ValueNotifier(listed);
+    final list = ValueNotifier(listed);
     final facts = AccountChatFacts(
       chats: remote,
       storage: storage,
-      connection: ConnectionMonitor(network: true),
+      reachable: ValueNotifier(true),
     );
     final rights = AccountChatRights(facts: facts, chats: list);
     addTearDown(() {

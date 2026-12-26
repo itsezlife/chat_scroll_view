@@ -59,7 +59,7 @@ final class _Rig {
           account: AccountCacheOwner.demo,
           defaults: const NotificationSettings(),
         )
-        ..connect(settings, reachable: backend.link);
+        ..connect(settings, reachable: backend.reachable);
 
   void dispose() {
     backend.dispose();

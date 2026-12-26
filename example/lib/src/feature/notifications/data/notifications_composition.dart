@@ -79,7 +79,7 @@ abstract final class NotificationsComposition {
         defaults: policy.defaults,
       ),
       (settings) => settings.dispose(),
-    )..connect(backend.notifySettings, reachable: backend.link);
+    )..connect(backend.notifySettings, reachable: backend.reachable);
     final replies = NoticeReplies(
       chats: account.chats,
       outbox: outbox,

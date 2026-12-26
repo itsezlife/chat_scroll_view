@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view_example/src/backend/account_library.dart';
+import 'package:chat_scroll_view_example/src/common/util/server_return_watch.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/held_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/shipped_packs_seed.dart';
@@ -76,9 +77,8 @@ final class AccountPacks {
        _held = held,
        _library = library,
        _seed = seed,
-       _corpus = corpus,
-       _reachable = reachable {
-    reachable?.addListener(_onReachable);
+       _corpus = corpus {
+    _returns = ServerReturnWatch(reachable, _askAgain);
   }
 
   final AccountLibrary _server;
@@ -86,7 +86,7 @@ final class AccountPacks {
   final ContentLibrary _library;
   final ShippedPacksSeed _seed;
   final CorpusStickerPack _corpus;
-  final ValueListenable<bool>? _reachable;
+  late final ServerReturnWatch _returns;
 
   /// Any pack by its id: what is on the device at once, any other from the
   /// server; a refresh asks the server.
@@ -221,9 +221,7 @@ final class AccountPacks {
     _$state.value = AccountPacksState.failed(error);
   }
 
-  // A refusal is not asked again by itself: the server says the same.
-  void _onReachable() {
-    if (!(_reachable?.value ?? false)) return;
+  void _askAgain() {
     if (_$state.value case AccountPacksState$Failed(
       error: AccountLibraryUnreachable(),
     )) {
@@ -243,7 +241,7 @@ final class AccountPacks {
   void dispose() {
     if (_$disposed) return;
     _$disposed = true;
-    _reachable?.removeListener(_onReachable);
+    _returns.dispose();
     source.dispose();
     _$state.dispose();
   }

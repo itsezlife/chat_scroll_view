@@ -18,6 +18,8 @@ import 'package:chat_scroll_view_example/src/backend/supabase/push_registry_supa
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/sync_source_supabase.dart';
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
+import 'package:chrome_foundation/chrome_foundation.dart'
+    show ValueListenableBridge;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:mpx_transfer/mpx_transfer.dart' show UploadTransport;
@@ -95,10 +97,10 @@ final class AccountBackend$Supabase implements AccountBackend {
     required this.notifySettings,
     required this.push,
     required this.uploads,
-    required this.link,
+    required TransportLink link,
     required this.chats,
     required this.library,
-  });
+  }) : _link = link;
 
   @override
   final AccountSession session;
@@ -133,8 +135,10 @@ final class AccountBackend$Supabase implements AccountBackend {
   @override
   final UploadTransport uploads;
 
+  final TransportLink _link;
+
   @override
-  final TransportLink link;
+  late final ValueListenable<bool> reachable = ValueListenableBridge(_link);
 
   @override
   final AccountChats chats;
@@ -154,6 +158,6 @@ final class AccountBackend$Supabase implements AccountBackend {
     _$disposed = true;
     library.dispose();
     sync.dispose();
-    link.dispose();
+    _link.dispose();
   }
 }

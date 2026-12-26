@@ -5,6 +5,7 @@ import 'package:chat_scroll_view_example/src/backend/library_sources.dart'
     show LibraryPage;
 import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/util/server_return_watch.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/mention_suggestions_state.dart';
 import 'package:content_model/content_model.dart' show PageToken;
 import 'package:control/control.dart';
@@ -38,14 +39,13 @@ final class MentionSuggestionsController
   }) : _chat = chat,
        _directory = directory,
        _query = query,
-       _reachable = reachable,
        super(
          initialState: const MentionSuggestionsState.idle(
            data: MentionSuggestionsEntity(),
          ),
        ) {
     query.addListener(_onQuery);
-    reachable?.addListener(_onReachable);
+    _returns = ServerReturnWatch(reachable, _askAgain);
     _onQuery();
   }
 
@@ -61,7 +61,7 @@ final class MentionSuggestionsController
   final ChatId _chat;
   final MentionDirectory _directory;
   final ValueListenable<ComposerInputQuery?> _query;
-  final ValueListenable<bool>? _reachable;
+  late final ServerReturnWatch _returns;
 
   // The answers since the token opened, by its kind and prefix.
   final Map<(String, String), LibraryPage<MentionSuggestion>> _$answers = {};
@@ -236,15 +236,14 @@ final class MentionSuggestionsController
     );
   }
 
-  void _onReachable() {
-    if (!(_reachable?.value ?? false)) return;
+  void _askAgain() {
     if (state.error case MentionsUnreachable()) retry();
   }
 
   @override
   void dispose() {
     _query.removeListener(_onQuery);
-    _reachable?.removeListener(_onReachable);
+    _returns.dispose();
     _turn();
     super.dispose();
   }

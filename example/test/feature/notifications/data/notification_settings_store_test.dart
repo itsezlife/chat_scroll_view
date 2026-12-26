@@ -5,8 +5,8 @@ import 'package:chat_scroll_view_example/src/feature/account/data/account_cache_
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notification_settings_store.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:listen/listen.dart' as listen;
 
 /// A server that keeps the settings and counts its calls.
 final class _Server implements NotifySettingsServer {
@@ -195,7 +195,7 @@ void main() {
 
   test('a read the server was not reached for is asked again as the link is '
       'back; a refused one is not', () async {
-    final link = listen.ValueNotifier(true);
+    final link = ValueNotifier(true);
     addTearDown(link.dispose);
     final store = await load();
     addTearDown(store.dispose);

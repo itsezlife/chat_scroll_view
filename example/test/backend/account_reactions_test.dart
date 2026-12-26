@@ -224,16 +224,16 @@ void main() {
         FakeKeyValueStore(),
       );
       await kept.set(AvailableReactions(const [heart]));
-      final connection = ValueNotifier(ConnectionStatus.online);
+      final reachable = ValueNotifier(true);
       final controller = AvailableReactionsController(
         kept: kept,
         server: reactions,
-        connection: connection,
+        reachable: reachable,
       );
       addTearDown(() {
         controller.dispose();
         kept.dispose();
-        connection.dispose();
+        reachable.dispose();
       });
 
       await controller.refresh();
@@ -241,9 +241,9 @@ void main() {
       expect(controller.available.value.order, [heart]);
 
       server.library.deployed = true;
-      connection
-        ..value = ConnectionStatus.connecting
-        ..value = ConnectionStatus.online;
+      reachable
+        ..value = false
+        ..value = true;
       await pumpEventQueue();
       expect(controller.available.value.order, [heart, thumb]);
     });

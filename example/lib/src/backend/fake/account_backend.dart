@@ -174,7 +174,7 @@ final class AccountBackend$Fake implements AccountBackend {
   );
 
   @override
-  TransportLink get link => serverLink.link;
+  ValueListenable<bool> get reachable => serverLink.reachable;
 
   @override
   final AccountChats chats;

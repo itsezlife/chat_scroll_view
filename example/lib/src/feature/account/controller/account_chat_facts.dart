@@ -6,11 +6,12 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/storage/chat_facts_codec.dart';
 import 'package:chat_scroll_view_example/src/common/storage/chat_records.dart';
+import 'package:chat_scroll_view_example/src/common/util/server_return_watch.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/chat_facts_state.dart';
-import 'package:content_model/content_model.dart';
-import 'package:flutter/foundation.dart' as foundation;
+import 'package:content_model/content_model.dart'
+    show KeyValueStore, StoredValue, SyncEngine, SyncUpdate$ChatSummary;
+import 'package:flutter/foundation.dart';
 import 'package:l/l.dart';
-import 'package:listen/listen.dart' as listen;
 
 /// The facts of the account's chats ([AccountChats.facts]), as far as the app
 /// knows them: the device's copy first, then the server's answer in its place.
@@ -21,7 +22,8 @@ import 'package:listen/listen.dart' as listen;
 /// | as a chat opens, unless its answer is [freshness] young | [open] |
 /// | when account sync told the chat again and someone listens to its facts: at once, or as the answer held turns [freshness] old | [follow], [refresh] |
 /// | when the account's list lost the chat, or has it again, and someone listens | [leave], [rejoin] |
-/// | after a failure, once the connection is back or the chat opens | by itself, [open] |
+/// | after it was not reached, once it is again or the chat opens | by itself, [open] |
+/// | after it refused, as the chat opens | [open] |
 ///
 /// The log tells a chat again for much that is none of its facts (a mute, a
 /// reaction read), so what it tells is a hint and not a reason to ask each
@@ -36,19 +38,18 @@ import 'package:listen/listen.dart' as listen;
 /// answer never takes the place of a newer one. A failure leaves the facts as
 /// they were.
 final class AccountChatFacts {
-  /// The facts [chats] answers, kept in [storage]; [connection] says when a
-  /// request that failed is worth trying again.
+  /// The facts [chats] answers, kept in [storage]; [reachable] says when a
+  /// server that was not reached is worth asking again.
   AccountChatFacts({
     required AccountChats chats,
     required KeyValueStore storage,
-    required listen.ValueListenable<ConnectionStatus> connection,
+    required ValueListenable<bool> reachable,
     this.freshness = defaultFreshness,
     DateTime Function() now = DateTime.now,
   }) : _chats = chats,
        _now = now,
-       _connection = connection,
        _records = ChatRecords(storage, namespace: namespace) {
-    connection.addListener(_onConnection);
+    _returns = ServerReturnWatch(reachable, _askAgain);
   }
 
   /// The key-value namespace of the kept facts, a record a chat.
@@ -62,7 +63,7 @@ final class AccountChatFacts {
 
   final AccountChats _chats;
   final DateTime Function() _now;
-  final listen.ValueListenable<ConnectionStatus> _connection;
+  late final ServerReturnWatch _returns;
   final ChatRecords _records;
   final Map<ChatId, _$Held> _$held = {};
 
@@ -73,8 +74,7 @@ final class AccountChatFacts {
 
   /// The facts of [chat] as they are and as they change. Wanted for the first
   /// time, the device's copy is read and the server asked.
-  foundation.ValueListenable<ChatFactsState> of(ChatId chat) =>
-      _heldOf(chat).state;
+  ValueListenable<ChatFactsState> of(ChatId chat) => _heldOf(chat).state;
 
   /// The facts of [chat] the app has now; null for a chat nobody wanted yet.
   /// Asks nothing.
@@ -83,7 +83,7 @@ final class AccountChatFacts {
   /// The facts of [chat] for a screen that opens it: with the device's copy
   /// read, and the server asked unless it just answered. It never waits for
   /// the server.
-  Future<foundation.ValueListenable<ChatFactsState>> open(ChatId chat) async {
+  Future<ValueListenable<ChatFactsState>> open(ChatId chat) async {
     final known = _$held.containsKey(chat);
     final held = _heldOf(chat);
     if (known) _want(chat, held);
@@ -223,6 +223,7 @@ final class AccountChatFacts {
       ..later = null
       ..asking = true
       ..changed = false
+      ..unreached = false
       ..state.value = ChatFactsState.loading(held.state.value.facts);
     final told = held.told;
     ChatFacts? answer;
@@ -230,6 +231,7 @@ final class AccountChatFacts {
       answer = await _chats.facts(chat);
     } on ChatsUnreachable catch (error) {
       l.i('The facts of a chat wait for the server: $error');
+      held.unreached = true;
     } on Object catch (error, stackTrace) {
       l.w('The facts of a chat were refused: $error', stackTrace);
     }
@@ -254,7 +256,7 @@ final class AccountChatFacts {
     } else {
       held.state.value = ChatFactsState.failed(had);
     }
-    // One that failed waits for the connection, or the next open.
+    // One that failed waits for the server, or the next open.
     if (answer != null && held.changed && held.state.isWatched) {
       _want(chat, held);
     }
@@ -275,10 +277,9 @@ final class AccountChatFacts {
     }
   }
 
-  void _onConnection() {
-    if (_connection.value != ConnectionStatus.online) return;
+  void _askAgain() {
     for (final MapEntry(key: chat, value: held) in _$held.entries.toList()) {
-      if (held.state.value is ChatFactsState$Failed && !held.asking) {
+      if (held.unreached && !held.asking) {
         unawaited(_ask(chat, held));
       }
     }
@@ -289,7 +290,7 @@ final class AccountChatFacts {
   void dispose() {
     if (_$disposed) return;
     _$disposed = true;
-    _connection.removeListener(_onConnection);
+    _returns.dispose();
     for (final stop in _$unfollow) {
       stop();
     }
@@ -310,6 +311,9 @@ final class _$Held {
   /// Whether the server is asked now.
   bool asking = false;
 
+  /// Whether the server was not reached when it was asked last.
+  bool unreached = false;
+
   /// Whether the server told the chat again after it was asked.
   bool changed = false;
 
@@ -324,7 +328,7 @@ final class _$Held {
 }
 
 /// The state of one chat's facts, which knows whether anyone looks at it.
-final class _$State extends foundation.ValueNotifier<ChatFactsState> {
+final class _$State extends ValueNotifier<ChatFactsState> {
   _$State(super._value);
 
   bool get isWatched => hasListeners;

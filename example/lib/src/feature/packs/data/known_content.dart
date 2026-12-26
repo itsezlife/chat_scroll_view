@@ -1,5 +1,6 @@
 import 'package:chat_scroll_view_example/src/backend/account_library.dart';
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
+import 'package:chat_scroll_view_example/src/common/util/server_return_watch.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/data/created_stickers.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/data/kept_edits.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
@@ -44,7 +45,7 @@ final class KnownContent implements ContentResolver {
   final Map<ContentKey, BundledItem> _items;
 
   AccountLibrary? _$server;
-  ValueListenable<bool>? _$reachable;
+  ServerReturnWatch? _$returns;
   // Asked for and not answered: asked again once the server is reached.
   final Set<ContentKey> _$missed = {};
 
@@ -65,12 +66,12 @@ final class KnownContent implements ContentResolver {
   }) {
     _held.follow(account);
     _$server = server;
-    _$reachable?.removeListener(_askAgain);
-    _$reachable = reachable?..addListener(_askAgain);
+    _$returns?.dispose();
+    _$returns = ServerReturnWatch(reachable, _askAgain);
   }
 
   void _askAgain() {
-    if (_$missed.isEmpty || !(_$reachable?.value ?? false)) return;
+    if (_$missed.isEmpty) return;
     resolve(_$missed.toList()).then<void>(
       (_) {},
       onError: (Object error) => l.w('Content was not resolved: $error'),
@@ -206,7 +207,7 @@ final class KnownContent implements ContentResolver {
 
   /// Stops following the server. Idempotent; what is known stays readable.
   void dispose() {
-    _$reachable?.removeListener(_askAgain);
-    _$reachable = null;
+    _$returns?.dispose();
+    _$returns = null;
   }
 }
