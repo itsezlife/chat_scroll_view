@@ -6,6 +6,7 @@ library;
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_player/mpx_player.dart';
@@ -41,5 +42,25 @@ void main() {
     ];
     expect(words, everyElement(matches(RegExp(r'^[А-Яа-яё ]+$'))));
     expect(words.toSet(), hasLength(words.length));
+  });
+
+  test('an item played once hides the window by the device', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    const channel = MethodChannel('chat_scroll_view_example/system');
+    final asked = <Object?>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          ..setMockMethodCallHandler(channel, (call) async {
+            asked.add(call.arguments);
+            return true;
+          });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    SoundPorts.device(recordsSilence: true).viewOnceDevice
+      ..guard(isHidden: true, staysAwake: true)
+      ..release();
+    await pumpEventQueue();
+    expect(asked, [true, false]);
   });
 }

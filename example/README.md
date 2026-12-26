@@ -433,8 +433,8 @@ Protection takes Copy, Forward and Save GIF out of the message menus and Copy
 out of the selection bar and the text selection; a copy tried anyway (the copy
 key) shows the denial. Turning it on keeps a message selection on Android and
 iOS and clears one holding a protected message on desktop. Capture blocking
-sets the window's secure flag on Android and macOS; on iOS, Windows, Linux and
-the web nothing blocks a capture.
+hides the window from captures on Android, macOS and Windows (`SecureWindow`);
+on iOS, Linux and the web nothing can.
 
 ## Saving media
 
@@ -679,9 +679,18 @@ sent it: the mark on one's own voice stays until somebody heard it. One played
 once is over by the same word; `SpentContent` keeps it over on this device
 while no server is in reach.
 
-A message played once opens on its own surface. Nothing keeps the app's window
-out of screenshots meanwhile: `SoundPorts.viewOnceDevice` is where a platform's
-goes, and none is given.
+A message played once opens on its own surface. `ViewOnceDevice$Platform` keeps
+the app's window out of captures meanwhile, through the same `SecureWindow` as a
+protected chat: the window comes back once neither wants it hidden.
+
+| Platform | While it is open |
+| --- | --- |
+| Android | no screenshot is taken, a recording is blank |
+| macOS, Windows | the window is left out of captures (black before Windows 10 2004); whether every capture tool minds it is the system's |
+| iOS | nothing hides it: it does not open while the screen is recorded, and in a chat with one person a screenshot, or a recording that begins, closes it |
+| Linux, the web | nothing; on the web it does not open |
+
+The device tells no volume and does not keep the screen on.
 
 The demo server's voices, music and round videos are computed tones and shapes
 ([`assets/sounds/`](assets/sounds/README.md)).

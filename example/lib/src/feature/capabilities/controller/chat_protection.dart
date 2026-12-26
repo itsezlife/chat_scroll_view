@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
-import 'package:chat_scroll_view_example/src/feature/capabilities/data/secure_window.dart';
+import 'package:chat_scroll_view_example/src/common/platform/secure_window.dart';
 import 'package:content_model/content_model.dart';
 import 'package:listen/listen.dart' as listen;
 import 'package:message_media/message_media.dart' show MediaItemAction;
@@ -17,8 +17,9 @@ enum ChatProtectionOp implements DiagnosticOp {
   /// `cleared`, or `none` when no selection held one).
   protectionApplied,
 
-  /// Capture blocking changed (info): `on`, and whether the platform's
-  /// secure flag was `applied` on this platform.
+  /// Capture blocking changed: `on`, and for a chat (info) whether the
+  /// platform's secure flag was `applied` on this platform; for an item played
+  /// once the `outcome` instead (a warning when it failed).
   captureBlocked,
 }
 
@@ -48,8 +49,9 @@ final class ChatProtectionBinding {
     required this.feedback,
     required this.selection,
     required this.messageProtected,
-    this.setSecure = _setSecureWindow,
-  }) : _protection = capabilities.select((c) => c.protection) {
+    Future<bool> Function({required bool secure})? setSecure,
+  }) : setSecure = setSecure ?? _claimWindow(),
+       _protection = capabilities.select((c) => c.protection) {
     _last = _protection.value;
     _protection.addListener(_onProtection);
     selection.canCopy = _hook;
@@ -71,8 +73,13 @@ final class ChatProtectionBinding {
   /// Sets the platform's secure flag; answers whether it was applied here.
   final Future<bool> Function({required bool secure}) setSecure;
 
-  static Future<bool> _setSecureWindow({required bool secure}) =>
-      SecureWindow.set(secure: secure);
+  // This chat's own claim: the window stays hidden while anything else, a
+  // message played once, still wants it so.
+  static Future<bool> Function({required bool secure}) _claimWindow() {
+    final claim = SecureWindowClaim(SecureWindow.shared);
+    return ({required secure}) async =>
+        await claim.set(secure: secure) == SecureWindowOutcome.applied;
+  }
 
   final listen.ValueListenable<ChatProtection> _protection;
 
@@ -198,8 +205,8 @@ final class ChatProtectionBinding {
     );
   }
 
-  /// Stops following the chat; a capture block still on is lifted, since
-  /// the flag is the window's and outlives the chat.
+  /// Stops following the chat; a capture block still on is given back, since
+  /// the window outlives the chat.
   void dispose() {
     if (_disposed) return;
     _disposed = true;

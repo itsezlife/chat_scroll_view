@@ -12,6 +12,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/platform/secure_window.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_protection.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/controller/message_menu_session.dart';
 import 'package:chat_ui/chat_ui.dart'
@@ -24,6 +25,7 @@ import 'package:chat_ui/chat_ui.dart'
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -352,6 +354,43 @@ void main() {
         diagnostics.whereOp(ChatProtectionOp.captureBlocked).single.fields,
         {'on': true, 'applied': false},
       );
+    });
+
+    test('stays while something else of the app still hides the window, and '
+        'goes with the last', () async {
+      const channel = MethodChannel('chat_scroll_view_example/system');
+      final asked = <Object?>[];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            ..setMockMethodCallHandler(channel, (call) async {
+              asked.add(call.arguments);
+              return true;
+            });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      final once = SecureWindowClaim(SecureWindow.shared);
+      await once.set(secure: true);
+      final selection = ChatSelectionController();
+      addTearDown(selection.dispose);
+      capabilities.value = const ChatCapabilities(
+        protection: ChatProtection(captureBlocked: true),
+      );
+      final host = ChatProtectionBinding(
+        chatId: const ChatId('chat-1'),
+        capabilities: capabilities,
+        feedback: feedback,
+        selection: selection,
+        messageProtected: (_) => false,
+      );
+      await once.set(secure: false);
+      await pumpEventQueue();
+      expect(asked, [true]);
+
+      host.dispose();
+      await pumpEventQueue();
+      expect(asked, [true, false]);
     });
 
     test('is lifted when the chat goes', () async {

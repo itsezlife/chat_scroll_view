@@ -1,8 +1,30 @@
 #include "flutter_window.h"
 
+#include <flutter/standard_method_codec.h>
+
 #include <optional>
+#include <variant>
 
 #include "flutter/generated_plugin_registrant.h"
+
+// Since Windows 10 2004. Before it the window can only be painted black.
+#ifndef WDA_EXCLUDEFROMCAPTURE
+#define WDA_EXCLUDEFROMCAPTURE 0x00000011
+#endif
+
+namespace {
+
+// Leaves |window| out of captures, or gives it the |usual| affinity back.
+// Returns whether the system took it.
+bool SetSecure(HWND window, DWORD usual, bool secure) {
+  if (!secure) {
+    return SetWindowDisplayAffinity(window, usual) != FALSE;
+  }
+  return SetWindowDisplayAffinity(window, WDA_EXCLUDEFROMCAPTURE) != FALSE ||
+         SetWindowDisplayAffinity(window, WDA_MONITOR) != FALSE;
+}
+
+}  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -25,6 +47,7 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  SetUpSystemChannel();
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -39,7 +62,32 @@ bool FlutterWindow::OnCreate() {
   return true;
 }
 
+void FlutterWindow::SetUpSystemChannel() {
+  const HWND window = GetHandle();
+  DWORD usual = WDA_NONE;
+  GetWindowDisplayAffinity(window, &usual);
+  system_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(),
+          "chat_scroll_view_example/system",
+          &flutter::StandardMethodCodec::GetInstance());
+  system_channel_->SetMethodCallHandler(
+      [window, usual](
+          const flutter::MethodCall<flutter::EncodableValue>& call,
+          std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+              result) {
+        if (call.method_name() != "secureWindow") {
+          result->NotImplemented();
+          return;
+        }
+        const bool* secure = std::get_if<bool>(call.arguments());
+        result->Success(flutter::EncodableValue(
+            SetSecure(window, usual, secure != nullptr && *secure)));
+      });
+}
+
 void FlutterWindow::OnDestroy() {
+  system_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }

@@ -1,5 +1,6 @@
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/device_recorder.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/view_once_device_platform.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/platform/player_engines.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/platform/recorded_files.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart'
@@ -101,6 +102,7 @@ final class SoundPorts {
       layer: desktop?.layer,
       recordKinds: recorder.kinds,
       recorderOf: recorder.session,
+      viewOnceDevice: ViewOnceDevice$Platform(),
     );
   }
 
@@ -158,7 +160,7 @@ final class SoundPorts {
   final Future<int> Function(String path) recordingSize;
 
   /// What this device does while an item played once is open: keeps it out of
-  /// screenshots, tells of a recording of the screen. It does nothing unless
-  /// one is given.
+  /// screenshots, tells of a recording of the screen. The default does
+  /// nothing.
   final ViewOnceDevice viewOnceDevice;
 }

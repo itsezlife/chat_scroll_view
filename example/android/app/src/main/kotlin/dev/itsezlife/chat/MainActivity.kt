@@ -96,6 +96,9 @@ class MainActivity : FlutterActivity() {
             result.success(null)
         }
 
+        // As the window came: what it goes back to once nothing hides it.
+        val cameSecure =
+            window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0
         // What decides whether the system confirms a copy by itself
         // (the system's clipboard-toast rule).
         MethodChannel(
@@ -106,15 +109,16 @@ class MainActivity : FlutterActivity() {
                 "clipboardToast" -> result.success(
                     mapOf("sdkInt" to Build.VERSION.SDK_INT, "oneUi40" to isOneUi40()),
                 )
-                // A chat that blocks capture: the window shows blank in
-                // screenshots and recordings while the flag is set.
+                // Content that blocks capture: no screenshot is taken and a
+                // recording is blank while the flag is set. It goes with the
+                // window, so an app that dies leaves nothing behind.
                 "secureWindow" -> {
-                    if (call.arguments == true) {
+                    if (call.arguments == true || cameSecure) {
                         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     } else {
                         window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     }
-                    result.success(null)
+                    result.success(true)
                 }
                 else -> result.notImplemented()
             }

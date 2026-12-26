@@ -130,6 +130,7 @@ import 'common/model/outgoing_payload_test.dart' as outgoing_payload_test;
 import 'common/model/sticker_message_body_test.dart'
     as sticker_message_body_test;
 import 'common/platform/cache_directory_test.dart' as cache_directory_test;
+import 'common/platform/secure_window_test.dart' as secure_window_test;
 import 'common/router/app_navigator_test.dart' as app_navigator_test;
 import 'common/router/app_page_route_test.dart' as app_page_route_test;
 import 'common/router/app_sheet_test.dart' as app_sheet_test;
@@ -206,6 +207,8 @@ import 'feature/audio/data/record_takes_test.dart' as record_takes_test;
 import 'feature/audio/data/sent_recordings_test.dart' as sent_recordings_test;
 import 'feature/audio/data/sound_ports_test.dart' as sound_ports_test;
 import 'feature/audio/data/spent_content_test.dart' as spent_content_test;
+import 'feature/audio/data/view_once_device_platform_test.dart'
+    as view_once_device_platform_test;
 import 'feature/audio/data/voice_needs_whole_test.dart'
     as voice_needs_whole_test;
 import 'feature/audio/model/chat_moments_test.dart' as chat_moments_test;
@@ -2226,5 +2229,10 @@ void main() {
   group(
     'feature/audio/widget/chat_record_keyboard_test.dart',
     chat_record_keyboard_test.main,
+  );
+  group('common/platform/secure_window_test.dart', secure_window_test.main);
+  group(
+    'feature/audio/data/view_once_device_platform_test.dart',
+    view_once_device_platform_test.main,
   );
 }

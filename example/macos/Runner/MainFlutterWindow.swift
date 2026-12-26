@@ -10,8 +10,10 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
 
-    // A chat that blocks capture: the window shows blank in screenshots and
-    // recordings while its sharing type is none.
+    // Content that blocks capture: the window is left out of screenshots and
+    // recordings while its sharing type is none. What it goes back to is read
+    // once, here: after a none some systems keep answering none.
+    let usual = sharingType
     let system = FlutterMethodChannel(
       name: "chat_scroll_view_example/system",
       binaryMessenger: flutterViewController.engine.binaryMessenger
@@ -22,8 +24,8 @@ class MainFlutterWindow: NSWindow {
         return
       }
       let secure = (call.arguments as? Bool) ?? false
-      self?.sharingType = secure ? .none : .readOnly
-      result(nil)
+      self?.sharingType = secure ? .none : usual
+      result(true)
     }
 
     super.awakeFromNib()
