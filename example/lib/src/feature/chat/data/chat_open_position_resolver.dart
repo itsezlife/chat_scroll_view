@@ -25,6 +25,10 @@ final class ChatOpenPositionResolver {
 
   /// Where to open the chat and which message carries the unread separator.
   ///
+  /// The signed-in user's messages right after [storedLastRead] are not unread,
+  /// and count as read here: the server's mark stays behind the user's own
+  /// messages on their way, which it does not have.
+  ///
   /// With a [savedCenterBand] that [ChatReadingPositionPolicy.restores]
   /// (it does not lie past [storedLastRead]) the chat restores it: the
   /// result is a [ChatOpenPosition$CenterBand] whose pending boundary starts
@@ -49,13 +53,14 @@ final class ChatOpenPositionResolver {
     required int? storedLastRead,
     ChatCenterBand? savedCenterBand,
   }) async {
+    final lastRead = _pastOwn(storedLastRead);
     if (savedCenterBand case final centerBand?
         when ChatReadingPositionPolicy.restores(
           centerBand,
-          lastRead: storedLastRead,
+          lastRead: lastRead,
         )) {
       final newest = _source.newestKnownId;
-      final pendingFrom = switch ((storedLastRead, newest)) {
+      final pendingFrom = switch ((lastRead, newest)) {
         (final lastRead?, final newest?) when lastRead < newest => math.max(
           lastRead + 1,
           _source.oldestKnownId ?? 0,
@@ -75,8 +80,9 @@ final class ChatOpenPositionResolver {
       );
     }
     int? boundary;
+    var allOwn = false;
     try {
-      boundary = await unreadBoundary(storedLastRead);
+      (boundary, reachedNewest: allOwn) = await _scan(lastRead);
     } on Object catch (error, stackTrace) {
       dev.log(
         'Unread boundary fetch failed; opening without an unread separator',
@@ -94,7 +100,8 @@ final class ChatOpenPositionResolver {
         pixelOffset: UnreadBoundaryController.rowPixelOffset,
       );
     }
-    final anchor = anchorOf(storedLastRead);
+    // Nothing after the mark but the user's own messages: all is read.
+    final anchor = anchorOf(allOwn ? null : lastRead);
     return ChatOpenPosition.message(
       anchor: anchor,
       alignment: anchor == _source.newestKnownId
@@ -116,19 +123,40 @@ final class ChatOpenPositionResolver {
   /// call; the result is not written into the cache. The scan then continues
   /// through loaded messages only and stops at the next unloaded id, so an
   /// open makes at most one fetch. A fetch error propagates.
-  Future<int?> unreadBoundary(int? storedLastRead) async {
+  Future<int?> unreadBoundary(int? storedLastRead) async =>
+      (await _scan(storedLastRead)).$1;
+
+  // The read mark moved over the loaded messages of the user's own that
+  // follow it with no gap.
+  int? _pastOwn(int? lastRead) {
     final newest = _source.newestKnownId;
-    if (storedLastRead == null || newest == null) return null;
+    if (lastRead == null || newest == null) return lastRead;
+    var mark = lastRead;
+    while (mark < newest) {
+      final next = _source.getMessage(mark + 1);
+      if (next == null || !isSelfMessage(next)) break;
+      mark++;
+    }
+    return mark;
+  }
+
+  // The unread boundary, and whether the scan went through to the newest
+  // message without meeting one.
+  Future<(int?, {bool reachedNewest})> _scan(int? storedLastRead) async {
+    final newest = _source.newestKnownId;
+    if (storedLastRead == null || newest == null) {
+      return (null, reachedNewest: false);
+    }
     var fetched = false;
     var id = math.max(storedLastRead + 1, _source.oldestKnownId ?? 0);
     while (id <= newest) {
       final message = _source.getMessage(id);
       if (message != null) {
-        if (!isSelfMessage(message)) return id;
+        if (!isSelfMessage(message)) return (id, reachedNewest: false);
         id++;
         continue;
       }
-      if (fetched) return null;
+      if (fetched) return (null, reachedNewest: false);
       fetched = true;
       final chunkFirst = id - id % _chunkSize;
       final chunkLast = chunkFirst + _chunkSize - 1;
@@ -142,10 +170,12 @@ final class ChatOpenPositionResolver {
               !isSelfMessage(message))
             message.id,
       ];
-      if (incoming.isNotEmpty) return incoming.reduce(math.min);
+      if (incoming.isNotEmpty) {
+        return (incoming.reduce(math.min), reachedNewest: false);
+      }
       id = chunkLast + 1;
     }
-    return null;
+    return (null, reachedNewest: true);
   }
 
   /// Resolves the message id to pass to [ChatScrollController.jumpTo] on open.

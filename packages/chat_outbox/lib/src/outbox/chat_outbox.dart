@@ -235,7 +235,9 @@ final class ChatOutbox<M> {
       '${tagPrefixOf(chatId)}$clientMessageId';
 
   /// The tag prefix every publish job of [chatId] starts with.
-  static String tagPrefixOf(ChatId chatId) => 'chat:$chatId:';
+  static String tagPrefixOf(ChatId chatId) => '$_tagRoot$chatId:';
+
+  static const String _tagRoot = 'chat:';
 
   /// Whether a message whose job the system's end of the transfer envelope
   /// paused is deleted rather than kept sending; see [ChatOutbox.new].
@@ -1498,6 +1500,55 @@ final class ChatOutbox<M> {
     OutgoingStatus$Failed() => true,
     OutgoingStatus$Sent() || OutgoingStatus$Cancelled() => false,
   };
+
+  /// The outgoing messages of every chat as they stand now and at each
+  /// change, in creation order: from the send on, and after a restart before
+  /// [pendingFor] ran for their chats.
+  ///
+  /// | A message | Here |
+  /// | --- | --- |
+  /// | sent, its job waiting, moving on, failed or retried | with that status |
+  /// | the server accepted it | `sent`, while the engine keeps its job |
+  /// | cancelled or deleted | gone |
+  ///
+  /// It is what a chat list follows to show a chat's newest message before
+  /// the server has it; [ChatOutbox.new]'s `onStatusChanged` hears neither of
+  /// a send nor of a cancel. A message of a chat not restored yet stands at
+  /// position 0, and its items are left out: only [pendingFor] places it.
+  Stream<List<OutgoingMessage>> watchOutgoing() => _transfers
+      .watchJobs(
+        const PublishJobFilter(tagPrefix: _tagRoot, publisher: publisherId),
+      )
+      .map(
+        (jobs) => [
+          for (final job in [...jobs]..sort(_byCreation)) ?_outgoingOf(job),
+        ],
+      );
+
+  OutgoingMessage? _outgoingOf(PublishJobSnapshot job) {
+    final tag = job.tag;
+    if (tag == null) return null;
+    // A client message id never holds `:`; a chat's id may.
+    final end = tag.lastIndexOf(':');
+    if (end <= _tagRoot.length || end == tag.length - 1) return null;
+    final chatId = ChatId(tag.substring(_tagRoot.length, end));
+    final clientMessageId = ClientMessageId(tag.substring(end + 1));
+    if (_projection.lookup(chatId, clientMessageId) case final held?) {
+      return held.status is OutgoingStatus$Sent ||
+              _projection.isUndecodable(chatId, clientMessageId)
+          ? held
+          : held.withStatus(JobProjection.of(job, held.status).status);
+    }
+    final payload = _transfers.payloadOf(job.id);
+    if (payload == null) return null;
+    return OutgoingMessage(
+      chatId: chatId,
+      clientMessageId: clientMessageId,
+      position: 0,
+      status: JobProjection.of(job, const OutgoingStatus.publishing()).status,
+      payload: payload,
+    );
+  }
 
   Future<void> _restore(ChatId chatId) async {
     final jobs = await _transfers

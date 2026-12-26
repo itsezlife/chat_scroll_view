@@ -38,7 +38,8 @@ typedef OutboxParts = ({
 /// Every chat's outgoing messages: the transfer engine their publish jobs
 /// run in, uploading to the backend, and the outbox over it, its sender
 /// registered at once, so a job of an earlier run publishes once its chat is
-/// opened again.
+/// opened again, by its screen or for its unsent messages alone
+/// (`UnsentChats`).
 ///
 /// Where the device numbers the rows, its ids live in the key-value store, so
 /// after a restart a sent message is still sent, where it was.

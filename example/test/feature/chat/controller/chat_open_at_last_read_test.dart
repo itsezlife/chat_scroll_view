@@ -582,8 +582,8 @@ void main() {
       addTearDown(ownTail.dispose);
       final onlyOwnUnread = await _openAtMessage(ownTail, storedLastRead: 96);
       expect(onlyOwnUnread.unreadBoundary, isNull);
-      expect(onlyOwnUnread.anchor, 96);
-      expect(onlyOwnUnread.alignment, 0.8);
+      expect(onlyOwnUnread.anchor, 99, reason: 'nothing is unread');
+      expect(onlyOwnUnread.alignment, 0.0);
       expect(onlyOwnUnread.tailFitFraction, isNull);
     });
 
@@ -1648,6 +1648,46 @@ void main() {
               .having((p) => p.anchor, 'anchor', firstUnread)
               .having((p) => p.unreadBoundary, 'unreadBoundary', firstUnread),
         );
+      });
+
+      test('after the read mark only messages of the user on their way: the '
+          'open goes to the tail, and a place left among them is '
+          'restored', () async {
+        final ds = _PreloadedDataSource(
+          count,
+          selfIds: {for (var id = firstUnread; id < count; id++) id},
+        );
+        addTearDown(ds.dispose);
+
+        final tail = await _openAtMessage(ds, storedLastRead: lastRead);
+        expect(tail.anchor, newest);
+        expect(tail.alignment, 0);
+        expect(tail.unreadBoundary, isNull);
+
+        const left = ChatCenterBand(
+          messageId: firstUnread + 3,
+          offsetFromMessageTop: 10,
+        );
+        expect(
+          await _resolver(
+            ds,
+          ).resolve(storedLastRead: lastRead, savedCenterBand: left),
+          isA<ChatOpenPosition$CenterBand>()
+              .having((p) => p.centerBand, 'centerBand', left)
+              .having((p) => p.pendingBoundaryFrom, 'boundary', isNull),
+        );
+      });
+
+      test('own messages after the read mark, read from the server: the open '
+          'goes to the tail', () async {
+        final ds = _MetadataOnlyDataSource(
+          count,
+          selfIds: {for (var id = newest - 2; id < count; id++) id},
+        );
+        addTearDown(ds.dispose);
+        final open = await _openAtMessage(ds, storedLastRead: newest - 3);
+        expect(open.anchor, newest);
+        expect(open.alignment, 0);
       });
 
       test('a saved Center Band on a deleted message opens on the nearest '
