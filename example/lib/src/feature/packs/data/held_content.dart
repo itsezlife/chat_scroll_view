@@ -34,6 +34,14 @@ final class HeldContent {
   /// How many pieces of content of no pack are kept.
   static const int maxContent = 500;
 
+  /// The most text decoded in place; a longer one goes to another isolate.
+  ///
+  /// The first frame waits for the record: the rows it draws read what a
+  /// sticker is. A quarter of a megabyte is a millisecond or two of a desktop's
+  /// core, less than an isolate is worth; a full store is tens of them, beside
+  /// the other stores' reads.
+  static const int decodedInPlace = 256 * 1024;
+
   static const int _version = 1;
   static const HeldContentCodec _codec = HeldContentCodec();
 
@@ -50,7 +58,9 @@ final class HeldContent {
         version: _version,
         :final value,
       )) {
-        record = _codec.decode(value);
+        record = value.length <= decodedInPlace
+            ? _codec.decode(value)
+            : await compute(_codec.decode, value, debugLabel: 'the kept packs');
       }
     } on Object catch (error, stackTrace) {
       l.w('The kept packs were not read: $error', stackTrace);
