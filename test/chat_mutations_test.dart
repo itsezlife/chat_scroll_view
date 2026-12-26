@@ -251,6 +251,18 @@ void main() {
     });
   });
 
+  test('a removed row is confirmed absent; one held or never read is not', () {
+    final ds = _SpyDataSource()
+      ..insertMessage(_msg(5))
+      ..insertMessage(_msg(6))
+      ..removeMessages([5]);
+    expect(ds.isConfirmedAbsent(5), isTrue);
+    ds.finalizeRemoval(5);
+    expect(ds.isConfirmedAbsent(5), isTrue);
+    expect(ds.isConfirmedAbsent(6), isFalse);
+    expect(ds.isConfirmedAbsent(900), isFalse);
+  });
+
   group('removeMessages batch', () {
     test(
       'one batch mutation with descending ids regardless of caller order',

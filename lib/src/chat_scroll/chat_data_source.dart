@@ -534,7 +534,7 @@ abstract class ChatDataSource {
   void updateMessage(IChatMessage message, {Object? reason}) {
     if (_disposed) return;
     if (_removalStaging.containsKey(message.id) ||
-        _isConfirmedAbsent(message.id)) {
+        isConfirmedAbsent(message.id)) {
       assert(
         false,
         'updateMessage: id ${message.id} is absent or pending removal',
@@ -651,7 +651,7 @@ abstract class ChatDataSource {
     final byId = <int, IChatMessage>{};
     for (final message in messages) {
       if (_removalStaging.containsKey(message.id)) continue;
-      if (_isConfirmedAbsent(message.id)) continue;
+      if (isConfirmedAbsent(message.id)) continue;
       byId[message.id] = message;
     }
     final sorted = byId.values.toList()..sort((a, b) => a.id.compareTo(b.id));
@@ -711,10 +711,10 @@ abstract class ChatDataSource {
     var oldest = _oldestKnownId;
     var newest = _newestKnownId;
 
-    while (oldest != null && _isConfirmedAbsent(oldest)) {
+    while (oldest != null && isConfirmedAbsent(oldest)) {
       oldest = _nextPresentId(oldest);
     }
-    while (newest != null && _isConfirmedAbsent(newest)) {
+    while (newest != null && isConfirmedAbsent(newest)) {
       newest = _previousPresentId(newest);
     }
 
@@ -801,13 +801,16 @@ abstract class ChatDataSource {
   // tail, and a scroll to the newest aims at nothing.
   void _retractNewestPastAbsentTip() {
     final newest = _newestKnownId;
-    if (newest == null || !_isConfirmedAbsent(newest)) return;
+    if (newest == null || !isConfirmedAbsent(newest)) return;
     final present = _previousPresentId(newest);
     if (present == null) return;
     seedBoundaries(newestKnownId: present);
   }
 
-  bool _isConfirmedAbsent(int id) {
+  /// Whether there is certainly no message at [id]: it was removed, or an
+  /// answered fetch had none there. False for a row held, and for one the
+  /// source does not know of ([getMessage] is null for both).
+  bool isConfirmedAbsent(int id) {
     if (_removalStaging.containsKey(id)) return true;
     final chunk = _chunks[ChatScrollChunk.chunkOf(id)];
     if (chunk == null) return false;
@@ -818,7 +821,7 @@ abstract class ChatDataSource {
     final bound = _oldestKnownId;
     if (bound == null) return null;
     for (var probe = id - 1; probe >= bound; probe--) {
-      if (!_isConfirmedAbsent(probe)) return probe;
+      if (!isConfirmedAbsent(probe)) return probe;
     }
     return null;
   }
@@ -827,7 +830,7 @@ abstract class ChatDataSource {
     final bound = _newestKnownId;
     if (bound == null) return null;
     for (var probe = id + 1; probe <= bound; probe++) {
-      if (!_isConfirmedAbsent(probe)) return probe;
+      if (!isConfirmedAbsent(probe)) return probe;
     }
     return null;
   }
@@ -1148,7 +1151,7 @@ abstract class ChatDataSource {
     // Terminates: a position whose chunk is not held is not confirmed absent
     // and has no message, so the walk stops at the first chunk not held.
     for (var id = newest; floor == null || id >= floor; id--) {
-      if (_isConfirmedAbsent(id)) continue;
+      if (isConfirmedAbsent(id)) continue;
       final message = getMessage(id);
       if (message == null || identity(message) == null) break;
       if (_$held.contains(id)) break;
@@ -1299,7 +1302,7 @@ abstract class ChatDataSource {
     unconfirmedTailThroughId: () => _unconfirmedTailThroughId,
     onFetchSuccess: _onRangeFetchSuccess,
     // A held row exists only here: a fetch never writes its slot.
-    skipFetchUpsert: (id) => _isConfirmedAbsent(id) || _$held.contains(id),
+    skipFetchUpsert: (id) => isConfirmedAbsent(id) || _$held.contains(id),
     applyInsideTail: _applyFetchedInsideTail,
     takeEvictedRowCount: _$evictedRows.remove,
   );

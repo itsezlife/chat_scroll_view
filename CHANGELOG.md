@@ -1,5 +1,8 @@
 ## Unreleased
 
+- **ADDED**: `ChatDataSource.isConfirmedAbsent`: whether there is certainly no
+  message at an id, as against one not read yet.
+
 ### Body parts: a press, and a press that stays
 - **ADDED**: `ChatBodyPartHold`, a body part's claim on a press that stays on
   it, carried by its hit (`ChatInlineHit.bodyPart(hold:)`). It goes before the
