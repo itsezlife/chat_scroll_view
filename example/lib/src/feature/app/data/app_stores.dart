@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view_example/src/common/l10n/app_language.dart';
+import 'package:chat_scroll_view_example/src/common/model/available_reactions.dart';
 import 'package:chat_scroll_view_example/src/common/model/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
@@ -7,6 +8,7 @@ import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_se
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store_stored.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/data/kept_edits.dart';
+import 'package:chat_scroll_view_example/src/feature/message/data/available_reactions_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/message_settings.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/quick_reaction_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/shipped_packs_seed.dart';
@@ -26,6 +28,7 @@ typedef LoadedStores = ({
   StoredSetting<LastSeenPrivacy> lastSeen,
   StoredSetting<AppLanguage> language,
   KeptEdits keptEdits,
+  StoredSetting<AvailableReactions> availableReactions,
   ChatCenterBandStore centerBands,
   DraftStore$Stored drafts,
   ShippedPacksSeed packSeed,
@@ -88,6 +91,7 @@ abstract final class AppStores {
       setting(QuickReactionSetting.actionSetting),
       setting(QuickReactionSetting.reactionSetting),
       setting(QuickReactionSetting.controlSetting),
+      setting(AvailableReactionsSetting.declaration),
     ).wait;
     final keptEditsLoad = KeptEdits.load(
       storage,
@@ -130,7 +134,8 @@ abstract final class AppStores {
       swipeAction,
       language,
     ) = await settings;
-    final (quickAction, quickReaction, quickControl) = await quickReactionLoad;
+    final (quickAction, quickReaction, quickControl, availableReactions) =
+        await quickReactionLoad;
     final keptEdits = await keptEditsLoad;
     return (
       recents: recents,
@@ -147,6 +152,7 @@ abstract final class AppStores {
           reaction: quickReaction,
           control: quickControl,
         ),
+        availableReactions: availableReactions.value,
       ),
       chatList: ChatListStores(
         archiveHidden: archiveHidden,
@@ -157,6 +163,7 @@ abstract final class AppStores {
       lastSeen: lastSeen,
       language: language,
       keptEdits: keptEdits,
+      availableReactions: availableReactions,
       centerBands: ChatCenterBandStore(storage),
       drafts: DraftStore$Stored(storage),
       packSeed: packSeed,

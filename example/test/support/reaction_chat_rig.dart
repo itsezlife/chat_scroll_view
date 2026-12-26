@@ -51,22 +51,25 @@ import 'test_account.dart';
 import 'test_l10n.dart';
 import 'test_outbox.dart';
 import 'test_quick_reaction.dart';
+import 'test_reactions.dart';
 
 /// One message of a chat under the app's surfaces, with its chips, its
 /// message menu, the full reaction picker and the double press, over the fake
 /// server: what the chat screen composes for reactions. The menu is the
 /// platform's: a sheet from a press, a popup from a secondary click.
 final class ReactionChatRig {
-  ReactionChatRig._(this.tester);
+  ReactionChatRig._(this.tester, this.set);
 
-  /// Mounts the chat, [reactions] on its message chosen by peers.
+  /// Mounts the chat, [reactions] on its message chosen by peers; [set] is
+  /// which there are, the bundled account's when null.
   static Future<ReactionChatRig> open(
     WidgetTester tester, {
     ReactionCapabilities rights = const ReactionCapabilities(),
     List<Reaction> reactions = const [],
     List<Reaction> recents = const [],
+    AppReactionSet? set,
   }) async {
-    final rig = ReactionChatRig._(tester);
+    final rig = ReactionChatRig._(tester, set ?? TestReactions.bundled);
     for (final recent in recents.reversed) {
       await rig.recents.record(
         recent.key,
@@ -88,6 +91,9 @@ final class ReactionChatRig {
   /// The test.
   final WidgetTester tester;
 
+  /// The reactions there are.
+  final AppReactionSet set;
+
   /// The device's recents.
   final FakeRecentsStore recents = FakeRecentsStore();
 
@@ -104,7 +110,7 @@ final class ReactionChatRig {
   final FakeOutboxTransfers transfers = FakeOutboxTransfers();
 
   /// The flights.
-  final ReactionFlight flight = ReactionFlight(set: const AppReactionSet());
+  late final ReactionFlight flight = ReactionFlight(set: set);
 
   /// What the user chose a double press to do; the platform's default until
   /// changed.
@@ -177,7 +183,7 @@ final class ReactionChatRig {
     ]);
     final search = FakeSearchSource({
       'x': FakePages([
-        [CollectionItem.bare(const AppReactionSet().order[20].key)],
+        [CollectionItem.bare(TestReactions.bundled.order[20].key)],
       ]),
     });
     final selection = ChatSelectionController(
@@ -207,9 +213,9 @@ final class ReactionChatRig {
       flight: flight,
       recents: recents,
     );
-    final order = const AppReactionSet().order;
     final binding = MessageReactionsBinding(
       chat: chat.reactions,
+      set: set,
       kind: ChatKind.group,
       flight: flight,
     );
@@ -232,7 +238,7 @@ final class ReactionChatRig {
     final quick = MessageQuickReaction(
       setting: setting,
       choice: _choice,
-      setOrder: order,
+      set: set,
       isBusy: (_) => false,
       onReply: replied.add,
     );
@@ -330,6 +336,15 @@ final class ReactionChatRig {
     ))
       slot.reaction,
   ];
+
+  /// The open menu's Copy.
+  final Finder menuCopy = find.text(TestL10n.en.actionCopy);
+
+  /// Closes the open menu by a press beside it.
+  Future<void> closeMenu() async {
+    await tester.tapAt(const Offset(4, 890));
+    await tester.pumpAndSettle();
+  }
 
   /// The control that opens the picker.
   final Finder expand = find.byType(MessageMenuReactionExpand);

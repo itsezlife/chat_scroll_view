@@ -1,5 +1,6 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatSwipeAction;
 import 'package:chat_scroll_view_example/src/common/l10n/app_language.dart';
+import 'package:chat_scroll_view_example/src/common/model/available_reactions.dart';
 import 'package:chat_scroll_view_example/src/common/model/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
@@ -8,6 +9,7 @@ import 'package:chat_scroll_view_example/src/feature/message/data/quick_reaction
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_port.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notification_settings_store.dart';
 import 'package:content_model/content_model.dart' show RichClipboard;
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
 
 /// What the settings page shows, one group per feature that owns it. A
@@ -73,6 +75,7 @@ final class MessageSettingsGroup {
     required this.largeEmojiDesktopLimit,
     required this.corners,
     required this.quickReaction,
+    required this.availableReactions,
   });
 
   /// Whether an emoji-only message is enlarged.
@@ -87,6 +90,9 @@ final class MessageSettingsGroup {
 
   /// The quick reaction, and what a double press on a message does.
   final QuickReactionSetting quickReaction;
+
+  /// The reactions the quick one is chosen from.
+  final ValueListenable<AvailableReactions> availableReactions;
 }
 
 /// The settings of the chat list, and the pages it links to.

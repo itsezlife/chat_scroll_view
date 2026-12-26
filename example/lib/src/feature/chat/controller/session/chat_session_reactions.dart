@@ -27,7 +27,8 @@ import 'package:flutter/widgets.dart' show Rect;
 final class ChatSession$Reactions {
   /// The reactions in [chat] of [kind], called [title]: [account]'s server
   /// says the [rights] and counts the unread ones, read as [scroll] brings
-  /// them where [reader] sees them. A picked one joins [recents].
+  /// them where [reader] sees them. [set] is which there are. A picked one
+  /// joins [recents].
   /// [softKeyboard] stands under the picker.
   ChatSession$Reactions(
     TeardownStack teardowns, {
@@ -35,6 +36,7 @@ final class ChatSession$Reactions {
     required ChatDeliveryKind kind,
     required String title,
     required Account account,
+    required AppReactionSet set,
     required RecentsStore recents,
     required ChatScrollController scroll,
     required ChatReader reader,
@@ -47,10 +49,7 @@ final class ChatSession$Reactions {
     final server = account.backend.reactions;
     flight = teardowns.own(
       // A phone's tick as the effect starts.
-      ReactionFlight(
-        set: const AppReactionSet(),
-        onEffect: HapticFeedback.mediumImpact,
-      ),
+      ReactionFlight(set: set, onEffect: HapticFeedback.mediumImpact),
       (flight) => flight.dispose(),
     );
     choice = MessageReactionChoice(
@@ -112,6 +111,7 @@ final class ChatSession$Reactions {
     }
     binding = MessageReactionsBinding(
       chat: outbox.reactions,
+      set: set,
       kind: kind.chatKind,
       flight: flight,
       unread: unread,
