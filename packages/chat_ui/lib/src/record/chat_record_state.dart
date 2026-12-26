@@ -29,6 +29,7 @@ final class ChatRecordState {
     this.isElsewhere = false,
     this.isLocked = false,
     this.wasTooShort = false,
+    this.showsStart = false,
   });
 
   /// Where the chat's recording is; idle while the session records for
@@ -67,8 +68,25 @@ final class ChatRecordState {
   /// keep, so that it ended as if it had never begun. Until the next begins.
   final bool wasTooShort;
 
+  /// Whether a recording that only starts may be drawn already: nothing asks
+  /// the user for the microphone or the camera any more, by
+  /// `ChatRecordPolicy.showsBeforeAccess`. False in every other phase.
+  final bool showsStart;
+
   /// What is recorded, or would be next.
   RecordKind get kind => phase.kind;
+
+  /// What the camera of a round video can do, as soon as it is known: while it
+  /// starts already, where the session tells it then. Its buttons may be drawn
+  /// from then on; they do something only while [isRecording]. Null for a
+  /// voice, and without a recording.
+  RecordCamera? get camera => switch (phase) {
+    RecordPhase$Starting(:final camera) => camera,
+    RecordPhase$RecordingHeld(:final recording) ||
+    RecordPhase$RecordingLocked(:final recording) ||
+    RecordPhase$Paused(:final recording) => recording.camera,
+    RecordPhase() => null,
+  };
 
   /// Whether the kind can be switched now: there is another one, and nothing is
   /// recorded here or for another chat.
@@ -97,7 +115,8 @@ final class ChatRecordState {
       other.denial == denial &&
       other.isElsewhere == isElsewhere &&
       other.isLocked == isLocked &&
-      other.wasTooShort == wasTooShort;
+      other.wasTooShort == wasTooShort &&
+      other.showsStart == showsStart;
 
   @override
   int get hashCode => Object.hash(
@@ -110,6 +129,7 @@ final class ChatRecordState {
     isElsewhere,
     isLocked,
     wasTooShort,
+    showsStart,
   );
 
   @override

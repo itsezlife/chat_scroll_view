@@ -160,8 +160,9 @@ final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
   RecordCamera get camera => _camera;
   RecordCamera _camera = const RecordCamera();
 
-  /// Whether the picture has buttons: it records, and there is a camera that
-  /// can be told something.
+  /// Whether the picture has buttons: the recording is not over, and there is
+  /// a camera that can be told something. They are there while the camera
+  /// opens where it is known by then, and do nothing until it records.
   bool get hasCamera =>
       spec.camera != null &&
       !_moment.isFinished &&
@@ -400,14 +401,17 @@ final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
     }
     switch (phase) {
       case RecordPhase$Starting():
-        if (spec.comesAtStart) _show();
+        if (spec.comesAtStart && record.value.showsStart) {
+          _show();
+          _follow(record.value.camera);
+        }
       case RecordPhase$RecordingHeld(:final recording) ||
           RecordPhase$RecordingLocked(:final recording) ||
           RecordPhase$Paused(:final recording):
         _show();
         _wasRecorded = true;
         _elapsed = recording.elapsed;
-        _follow(recording.camera);
+        _follow(record.value.camera);
         _see(recording.picture);
       case RecordPhase$Preview(:final take, :final picture):
         _show();

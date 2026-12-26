@@ -2,6 +2,8 @@
 /// leaves, and that a host replaces every part of it.
 library;
 
+import 'dart:async';
+
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
@@ -170,6 +172,36 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
       expect(rig.record.value.phase, isA<RecordPhase$RecordingLocked>());
       expect(rig.skin.moment.lockedFor, greaterThan(since), reason: 'once');
+      rig.stop();
+    });
+
+    testWidgets('TB-10 TB-11 TB-12 it is not there before the access is', (
+      tester,
+    ) async {
+      final rig = await SkinRig.pump(tester);
+      final rules = Completer<bool>();
+      rig.session
+        ..rules = RecordRules(mayStart: (ownerKey, kind) => rules.future)
+        ..asksNext = true;
+      await press(rig);
+      void isGone(RecordStartStep step) {
+        final phase = rig.record.value.phase as RecordPhase$Starting;
+        expect(phase.step, step);
+        expect(rig.skin.moment.isShown, isFalse, reason: step.name);
+        expect(rig.skin.panel.value, ChatRecordPanel.none, reason: step.name);
+        expect(find.byKey(SkinRig.field), findsOneWidget, reason: step.name);
+      }
+
+      await rig.run(const Duration(milliseconds: 300));
+      isGone(RecordStartStep.checking);
+      rules.complete(true);
+      await rig.run(const Duration(milliseconds: 300));
+      isGone(RecordStartStep.asking);
+      rig.session.answer(allowed: true);
+      await tester.pump();
+      expect(rig.record.value.phase, isA<RecordPhase$Starting>());
+      expect(rig.skin.moment.isShown, isTrue);
+      expect(rig.skin.panel.value, ChatRecordPanel.recording);
       rig.stop();
     });
 

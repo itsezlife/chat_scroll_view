@@ -650,8 +650,8 @@ final class RecordRoundSpec extends Equatable {
   /// Whether the chat takes no touches meanwhile.
   final bool isModal;
 
-  /// Whether it comes while the camera is still opening, or with the first
-  /// picture.
+  /// Whether it comes while the camera is still opening, from
+  /// `ChatRecordState.showsStart` on, or with the first picture.
   final bool comesAtStart;
 
   /// The buttons of the camera; null for none.

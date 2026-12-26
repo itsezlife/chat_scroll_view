@@ -32,6 +32,7 @@ void main() {
         policy.hintsUnder,
         hint == null ? null : Duration(milliseconds: hint),
       );
+      expect(policy.showsBeforeAccess, isFalse, reason: 'TB-10 TB-11');
     });
   }
 
@@ -64,6 +65,7 @@ void main() {
       deniedRepeatWindow: Duration.zero,
       asksOnPressOutside: true,
       hintsUnder: Duration.zero,
+      showsBeforeAccess: true,
       moments: const {},
     );
     expect(own.gesture, RecordGesturePolicies.web);
@@ -74,6 +76,8 @@ void main() {
     expect(own.asksOnPressOutside, isTrue);
     expect(own, isNot(own.copyWith(asksOnPressOutside: false)));
     expect(own.hintsUnder, Duration.zero);
+    expect(own.showsBeforeAccess, isTrue);
+    expect(own, isNot(own.copyWith(showsBeforeAccess: false)));
     expect(own.moments, isEmpty);
     expect(own, isNot(ChatRecordPolicy.android));
     expect(ChatRecordPolicy.android.copyWith(), ChatRecordPolicy.android);

@@ -16,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 import 'package:mpx_core/mpx_core.dart';
 
+import 'chat_record_rig.dart' show ToldRecordSession;
 import 'chat_record_round_rig.dart';
 
 void main() {
@@ -49,6 +50,33 @@ void main() {
       await tester.pump();
       expect(web.record.value.phase, isA<RecordPhase$Starting>());
       expect(web.round.moment.isShown, isFalse);
+    });
+
+    testWidgets('TB-10 TB-11 TB-12 but not before the access is there', (
+      tester,
+    ) async {
+      for (final style in [ChatRecordStyle.android, ChatRecordStyle.ios]) {
+        final rig = await RoundRig.pump(tester, style: style);
+        final rules = Completer<bool>();
+        rig.session
+          ..rules = RecordRules(mayStart: (ownerKey, kind) => rules.future)
+          ..asksNext = true
+          ..holdsStart = true;
+        await rig.hold();
+        RecordStartStep step() =>
+            (rig.record.value.phase as RecordPhase$Starting).step;
+        await rig.run(200);
+        expect(step(), RecordStartStep.checking);
+        expect(rig.round.moment.isShown, isFalse);
+        rules.complete(true);
+        await rig.run(200);
+        expect(step(), RecordStartStep.asking);
+        expect(rig.round.moment.isShown, isFalse);
+        rig.session.answer(allowed: true);
+        await tester.pump();
+        expect(step(), RecordStartStep.opening);
+        expect(rig.round.moment.isShown, isTrue);
+      }
     });
 
     testWidgets('and goes again when it is refused', (tester) async {
@@ -90,6 +118,66 @@ void main() {
       expect(rig.round.moment.isShown, isFalse);
       expect(rig.round.flight.value, RecordFlight.none);
     });
+  });
+
+  testWidgets('TB-13 TB-14 TB-16 TB-17 by what a session tells, and when', (
+    tester,
+  ) async {
+    final session = ToldRecordSession();
+    final record = ChatRecordController(
+      session: session,
+      desk: ChatRecordDesk(onTake: (ownerKey, take) async => true),
+      ownerKey: 'chat',
+      policy: ChatRecordPolicy.android,
+      confirm: (question) async => true,
+    );
+    final skin = ChatRecordSkin(record: record, vsync: const TestVSync());
+    final round = ChatRecordRoundSkin(skin: skin, vsync: const TestVSync());
+    addTearDown(() {
+      round.dispose();
+      skin.dispose();
+      record.dispose();
+    });
+    const camera = RecordCamera(canSwitch: true);
+    const checking = RecordPhase$Starting(
+      ownerKey: 'chat',
+      kind: RecordKind.round,
+    );
+    const idle = RecordPhase.idle(kind: RecordKind.round);
+    void isShown({required bool shown}) {
+      expect(skin.moment.isShown, shown);
+      expect(round.moment.isShown, shown);
+    }
+
+    // It ends with nothing shown: nothing leaves.
+    session.phase.value = checking;
+    session.phase.value = checking.copyWith(step: RecordStartStep.asking);
+    session.phase.value = idle;
+    isShown(shown: false);
+    expect(skin.dust, isNull);
+    expect(skin.panel.value, ChatRecordPanel.none);
+
+    // It never says how far it is: shown once it records.
+    session.phase.value = checking;
+    session.phase.value = checking.copyWith(camera: camera);
+    isShown(shown: false);
+    session.phase.value = const RecordPhase.recordingHeld(
+      LiveRecording(ownerKey: 'chat', kind: RecordKind.round, camera: camera),
+    );
+    isShown(shown: true);
+    expect(round.hasCamera, isTrue);
+    skin.speed = ChromeMotionSpeed.instant;
+    session.phase.value = idle;
+    isShown(shown: false);
+
+    // The camera is told after the opening.
+    final opening = checking.copyWith(step: RecordStartStep.opening);
+    session.phase.value = opening;
+    isShown(shown: true);
+    expect(round.hasCamera, isFalse);
+    session.phase.value = opening.copyWith(camera: camera);
+    expect(round.hasCamera, isTrue);
+    expect(round.camera, camera);
   });
 
   group('the picture', () {
@@ -477,6 +565,73 @@ void main() {
       await tester.pump();
       expect(rig.flashes, [true, false]);
       semantics.dispose();
+    });
+
+    testWidgets('TB-16 has its buttons while it opens, one camera no change', (
+      tester,
+    ) async {
+      final rig = await RoundRig.pump(tester);
+      rig.session.holdsStart = true;
+      await rig.hold();
+      expect(rig.record.value.phase, isA<RecordPhase$Starting>());
+      await rig.run(200);
+      expect(rig.frame.buttons, 1);
+      expect(find.byKey(ChatRecordRound.switchKey), findsOneWidget);
+      expect(
+        tester.getRect(find.byKey(ChatRecordRound.switchKey)),
+        const Rect.fromLTWH(7, 589, 44, 44),
+      );
+      expect(find.byKey(ChatRecordRound.flashKey), findsOneWidget);
+
+      final one = await RoundRig.pump(
+        tester,
+        camera: const RecordCamera(hasFlash: true, lightsScreen: true),
+      );
+      one.session.holdsStart = true;
+      await one.hold();
+      await one.run(200);
+      expect(find.byKey(ChatRecordRound.switchKey), findsNothing);
+      expect(find.byKey(ChatRecordRound.flashKey), findsOneWidget);
+    });
+
+    testWidgets('TB-18 tapped while it opens it does nothing, then or later', (
+      tester,
+    ) async {
+      final rig = await RoundRig.pump(tester);
+      rig.session.holdsStart = true;
+      rig.record.activate();
+      await tester.pump();
+      await rig.run(300);
+      expect(rig.record.value.phase, isA<RecordPhase$Starting>());
+      for (var i = 0; i < 4; i++) {
+        await tester.tap(find.byKey(ChatRecordRound.switchKey));
+        await tester.tap(find.byKey(ChatRecordRound.flashKey));
+        await rig.run(20);
+      }
+      // A skin of the host's own asks the controller.
+      rig.record
+        ..switchCamera()
+        ..setFlash(on: true);
+      expect(rig.round.canSwitchCamera, isFalse);
+      expect(rig.frame.turn, 0);
+      expect(rig.round.camera.isFlashOn, isFalse);
+      rig.session.open();
+      await tester.pump();
+      await tester.pump();
+      rig.session.show(RoundRig.front);
+      await tester.pump(const Duration(milliseconds: 10));
+      expect(rig.record.value.isRecording, isTrue);
+      expect(rig.switches, 0);
+      expect(rig.flashes, isEmpty);
+      expect(rig.taps, isEmpty);
+      // The first tap counts at once.
+      await tester.tap(find.byKey(ChatRecordRound.flashKey));
+      await tester.pump();
+      expect(rig.flashes, [true]);
+      await tester.tap(find.byKey(ChatRecordRound.switchKey));
+      await rig.run(20);
+      expect(rig.switches, 1);
+      await rig.run(800);
     });
 
     testWidgets('of the front lights with the screen', (tester) async {

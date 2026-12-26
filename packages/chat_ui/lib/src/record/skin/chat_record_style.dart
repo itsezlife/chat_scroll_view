@@ -1733,7 +1733,8 @@ final class ChatRecordStyle extends Equatable {
   final RecordFlightSpec? flight;
 
   /// Whether the control comes as soon as a recording starts, before the
-  /// microphone or the camera answers; otherwise once it records. A round
+  /// microphone or the camera answers; otherwise once it records. Not before
+  /// `ChatRecordState.showsStart`: never under the system's question. A round
   /// video's picture has its own: [RecordRoundSpec.comesAtStart].
   final bool comesAtStart;
 

@@ -25,6 +25,7 @@ enum ChatRecordSlowMode {
 /// | [sendGuard] | 500 ms | 400 ms | 400 ms | 400 ms |
 /// | [asksOnPressOutside] | no | no | no | yes |
 /// | [hintsUnder] | 100 ms | none | none | none |
+/// | [showsBeforeAccess] | no | no | no | no |
 @immutable
 final class ChatRecordPolicy {
   /// Creates a policy.
@@ -36,6 +37,7 @@ final class ChatRecordPolicy {
     this.deniedRepeatWindow = ChromeHintTiming.controlHint,
     this.asksOnPressOutside = false,
     this.hintsUnder,
+    this.showsBeforeAccess = false,
     this.moments = standardMoments,
   });
 
@@ -119,6 +121,16 @@ final class ChatRecordPolicy {
   /// a tap: the hint to hold is shown. Null for none.
   final Duration? hintsUnder;
 
+  /// Whether a recording that starts may be drawn before the microphone and
+  /// the camera are sure to be allowed.
+  ///
+  /// Without it nothing is drawn until the start is at
+  /// [RecordStartStep.opening], so that the control is never under the
+  /// system's question and never flashes up before it. A session that does
+  /// not tell its steps shows it once it records. A host that has asked long
+  /// before may turn it on.
+  final bool showsBeforeAccess;
+
   /// The moment each cue of the session is; one left out plays nothing.
   final Map<RecordCue, ChromeMoment> moments;
 
@@ -131,6 +143,7 @@ final class ChatRecordPolicy {
     Duration? deniedRepeatWindow,
     bool? asksOnPressOutside,
     Duration? hintsUnder,
+    bool? showsBeforeAccess,
     Map<RecordCue, ChromeMoment>? moments,
   }) => ChatRecordPolicy(
     gesture: gesture ?? this.gesture,
@@ -140,6 +153,7 @@ final class ChatRecordPolicy {
     deniedRepeatWindow: deniedRepeatWindow ?? this.deniedRepeatWindow,
     asksOnPressOutside: asksOnPressOutside ?? this.asksOnPressOutside,
     hintsUnder: hintsUnder ?? this.hintsUnder,
+    showsBeforeAccess: showsBeforeAccess ?? this.showsBeforeAccess,
     moments: moments ?? this.moments,
   );
 
@@ -153,6 +167,7 @@ final class ChatRecordPolicy {
       other.deniedRepeatWindow == deniedRepeatWindow &&
       other.asksOnPressOutside == asksOnPressOutside &&
       other.hintsUnder == hintsUnder &&
+      other.showsBeforeAccess == showsBeforeAccess &&
       mapEquals(other.moments, moments);
 
   @override
@@ -164,6 +179,7 @@ final class ChatRecordPolicy {
     deniedRepeatWindow,
     asksOnPressOutside,
     hintsUnder,
+    showsBeforeAccess,
     Object.hashAllUnordered(moments.values),
   );
 }

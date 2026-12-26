@@ -738,6 +738,7 @@ it has left. What a host changes, from small to large:
 | the words | `RecordStrings` of the chrome strings |
 | a size, a curve, a time, the waves, no lock, how a cancel looks | `ChatRecordStyle`, `copyWith` on a preset; `skin.style` may change at any time |
 | whether it comes before it records, and how one that had hardly begun goes | `ChatRecordStyle.comesAtStart`; `takesBack`, `takesBackWithin` and `takeBack` of `RecordMotion`; `ChatRecordPolicy.hintsUnder` for the hint after it |
+| whether it may come before the microphone and the camera are allowed | `ChatRecordPolicy.showsBeforeAccess`, off everywhere: it is never under the system's question; a skin of your own reads `ChatRecordState.showsStart`, and `camera` for the buttons of a round video |
 | the look of one kind of window | `ChatRecordForms`: one style each for touch and mouse, wide and narrow; the skin picks by the live window |
 | the bar of a recording that a click started | `RecordBarSpec` in `RecordRowSpec.bar`, its level bars `RecordLiveWaveSpec` or none; `waveBuilder` and `pauseBuilder` of `ChatRecordRow` |
 | the menu that chooses voice or video | `kindMenuLook`, `kindMenuEntries` or `onOfferKinds` of `ChatRecordButton` |
