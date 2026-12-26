@@ -399,6 +399,80 @@ void main() {
     });
   });
 
+  group('gives the device back', () {
+    for (final (how, isIncoming, leave)
+        in <(String, bool, Future<void> Function(ViewOnceSkinRig))>[
+          (
+            'at its end',
+            true,
+            (rig) async => rig.once.engine.advance(const Duration(seconds: 11)),
+          ),
+          (
+            'by its button',
+            true,
+            (rig) => rig.tester.tap(button(strings.closeAndDelete)),
+          ),
+          (
+            'by a back that is answered with Delete',
+            true,
+            (rig) async {
+              await rig.tester.binding.handlePopRoute();
+              await rig.run(const Duration(milliseconds: 400));
+              await rig.tester.tap(find.text(strings.delete));
+            },
+          ),
+          (
+            'by a press beside it',
+            false,
+            (rig) => rig.tester.tapAt(const Offset(200, 120)),
+          ),
+          ('as its message goes', true, (rig) async => rig.once.once.gone()),
+          (
+            'as its route is taken from under it',
+            true,
+            (rig) async =>
+                rig.navigator.currentState!.popUntil((route) => route.isFirst),
+          ),
+          (
+            'as the app takes its pages away',
+            true,
+            (rig) => rig.tester.pumpWidget(const SizedBox()),
+          ),
+        ]) {
+      testWidgets(how, (tester) async {
+        final rig = await ViewOnceSkinRig.pump(tester, isIncoming: isIncoming);
+        await rig.open();
+        expect(rig.once.device.guarded?.isHidden, isTrue);
+        await leave(rig);
+        await rig.run(const Duration(seconds: 3));
+        expect(rig.once.device.guarded, isNull);
+        expect(rig.once.device.isHeard, isFalse);
+      });
+    }
+
+    testWidgets('not while the app is out of sight: it plays on, hidden in '
+        'the list of apps too', (tester) async {
+      final rig = await ViewOnceSkinRig.pump(tester);
+      await rig.open();
+      [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ].forEach(tester.binding.handleAppLifecycleStateChanged);
+      expect(rig.once.phase, ViewOncePhase.playing);
+      expect(rig.once.device.guarded?.isHidden, isTrue);
+      [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ].forEach(tester.binding.handleAppLifecycleStateChanged);
+      await tester.pump();
+      await tester.tap(button(strings.closeAndDelete));
+      await rig.run(const Duration(seconds: 3));
+      expect(rig.once.device.guarded, isNull);
+    });
+  });
+
   group('swaps', () {
     testWidgets('every part is the host\'s to draw', (tester) async {
       Widget slot(String name) =>

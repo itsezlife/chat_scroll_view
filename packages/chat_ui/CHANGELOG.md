@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- A recording of the screen that begins closes the view-once surface where a screenshot does: `ViewOnceDevice.addScreenshotListener` tells of both. `ViewOnceDeviceContract` in `testing.dart` holds a host's own device to the seam, and `FakeViewOnceDevice` has `startRecording` and `stopRecording`.
 - The on-screen keyboard and the text's focus through a recording: `ChatRecordFocus` over the host's `ChatRecordInput`, by `ChatRecordPolicy.focus` (`ChatRecordFocusPolicy`, a preset per platform, by the live width and input class). On a phone the keyboard stays as it was. `ChatRecordState.ending` tells how the last recording ended.
 - The look of the sound picker: `SoundPickerPresenter` opens `SoundPickerSurface` over a `SoundPickerController`, on a page, a sheet or a box. Tones with a radio or a check, the upload row, the volume, deleting by a hold, a swipe or a menu. `SoundPickerStyle` has a preset per platform, `SoundPickerSlots` a builder for each part; `SoundPickerActions` holds what the surface does beside choosing.
 - A notice plays the tone the user chose, from the host's `ToneCatalog` (`ChatCues.tones`): the default sound while its file is not on the device, and the choice's volume. `NoticeVibration` is how a notice vibrates: the device's own, short, long, a browser's, or only while the ringer is silent (`ChatCuePolicy.vibration`, `ChatCues` `vibration` and `isRingerSilent`).

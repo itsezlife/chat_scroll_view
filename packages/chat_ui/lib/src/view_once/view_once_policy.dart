@@ -104,7 +104,7 @@ final class ViewOnceHintRule {
 /// | Plays | here | here | here | elsewhere |
 /// | Refused with the sound off | incoming | – | – | – |
 /// | Refused while the screen is recorded | no | yes | no | – |
-/// | A screenshot closes it | – | in a personal chat | – | – |
+/// | A screenshot, or a recording that begins, closes it | – | in a personal chat | – | – |
 /// | Kept out of screenshots | yes | no | yes | – |
 /// | Keeps the screen on | yes | yes | no | – |
 /// | Files its sound as | a video's | the message's kind | the message's kind | – |
@@ -197,7 +197,8 @@ final class ViewOncePolicy {
   /// Whether nothing opens while the screen is being recorded.
   final bool refusesRecorded;
 
-  /// In which chats a screenshot closes the surface.
+  /// In which chats a screenshot, or a recording of the screen that begins,
+  /// closes the surface.
   final ViewOnceChats closesAtScreenshot;
 
   /// Whether the system is asked to keep the surface out of screenshots and

@@ -14,3 +14,4 @@ export 'src/testing/fake_chat_playback_list.dart';
 export 'src/testing/fake_player_cast.dart';
 export 'src/testing/fake_view_once_device.dart';
 export 'src/testing/page_down_viewport_fake.dart';
+export 'src/testing/view_once_device_contract.dart';

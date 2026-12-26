@@ -6,7 +6,8 @@ import 'package:flutter/foundation.dart';
 /// known to be off, no recording and no screenshot is noticed, and nothing is
 /// kept out of screenshots.
 ///
-/// Fake: `FakeViewOnceDevice` in `testing.dart`.
+/// Fake: `FakeViewOnceDevice` in `testing.dart`, whose
+/// `ViewOnceDeviceContract` a host's own is held to.
 abstract interface class ViewOnceDevice {
   /// How loud the device plays media, 0 to 1; null when it does not tell.
   Future<double?> readVolume();
@@ -18,7 +19,8 @@ abstract interface class ViewOnceDevice {
   /// Whether the screen is being recorded or shown elsewhere.
   bool get isScreenRecorded;
 
-  /// Calls [listener] after each screenshot.
+  /// Calls [listener] after each screenshot, and as a recording of the screen
+  /// begins: both have taken what is shown.
   void addScreenshotListener(VoidCallback listener);
 
   /// Stops calling [listener].
@@ -42,7 +44,8 @@ abstract interface class ViewOnceDevice {
   /// None of them stops a camera pointed at the screen.
   void guard({required bool isHidden, required bool staysAwake});
 
-  /// The surface has left: what [guard] asked for is over.
+  /// The surface has left: what [guard] asked for is over. Without a guard it
+  /// does nothing.
   void release();
 }
 

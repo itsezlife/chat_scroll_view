@@ -1,7 +1,7 @@
 import 'package:chat_ui/src/view_once/view_once_seams.dart';
 import 'package:flutter/foundation.dart';
 
-/// A [ViewOnceDevice] a test sets.
+/// A [ViewOnceDevice] a test sets; held to `ViewOnceDeviceContract`.
 final class FakeViewOnceDevice implements ViewOnceDevice {
   /// The volume it tells.
   double? volume = 1;
@@ -21,7 +21,18 @@ final class FakeViewOnceDevice implements ViewOnceDevice {
   bool get isHeard => _listeners.isNotEmpty;
 
   /// The user takes a screenshot.
-  void takeScreenshot() {
+  void takeScreenshot() => _tell();
+
+  /// A recording of the screen begins.
+  void startRecording() {
+    isScreenRecorded = true;
+    _tell();
+  }
+
+  /// The recording ends.
+  void stopRecording() => isScreenRecorded = false;
+
+  void _tell() {
     for (final listener in [..._listeners]) {
       listener();
     }

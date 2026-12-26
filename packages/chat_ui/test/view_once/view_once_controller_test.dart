@@ -380,6 +380,20 @@ void main() {
             expect(rig.end, closes ? ViewOnceEnd.screenshot : null);
           });
         });
+
+        test('V-43, P-67 $name: a recording of the screen that begins in a '
+            '${isPersonal ? 'personal chat' : 'group'}', () {
+          fakeAsync((async) {
+            final rig = opened(
+              async,
+              policy,
+              request: ViewOnceRig.request(isPersonal: isPersonal),
+            );
+            rig.device.startRecording();
+            final closes = name == 'ios' && isPersonal;
+            expect(rig.end, closes ? ViewOnceEnd.screenshot : null);
+          });
+        });
       }
     }
   });

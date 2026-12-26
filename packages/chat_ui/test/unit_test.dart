@@ -274,6 +274,7 @@ import 'view_once/skin/view_once_motion_test.dart' as view_once_motion_test;
 import 'view_once/skin/view_once_parts_test.dart' as view_once_parts_test;
 import 'view_once/skin/view_once_surface_test.dart' as view_once_surface_test;
 import 'view_once/view_once_controller_test.dart' as view_once_controller_test;
+import 'view_once/view_once_device_test.dart' as view_once_device_test;
 import 'view_once/view_once_playback_test.dart' as view_once_playback_test;
 import 'view_once/view_once_policy_test.dart' as view_once_policy_test;
 
@@ -762,6 +763,7 @@ void main() {
   group('view_once_parts_test', view_once_parts_test.main);
   group('view_once_surface_test', view_once_surface_test.main);
   group('view_once_controller_test', view_once_controller_test.main);
+  group('view_once_device_test', view_once_device_test.main);
   group('view_once_playback_test', view_once_playback_test.main);
   group('view_once_policy_test', view_once_policy_test.main);
 }
