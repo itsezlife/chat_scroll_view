@@ -1,6 +1,7 @@
 import 'package:chat_ui/src/player/player_bar_controller.dart';
 import 'package:chat_ui/src/player/player_bar_state.dart';
 import 'package:chat_ui/src/player/skin/player_bar_clock.dart';
+import 'package:chat_ui/src/player/skin/player_bar_controls.dart';
 import 'package:chat_ui/src/player/skin/player_bar_layout.dart';
 import 'package:chat_ui/src/player/skin/player_bar_slots.dart';
 import 'package:chat_ui/src/player/skin/player_bar_specs.dart';
@@ -24,6 +25,7 @@ class PlayerBarRow extends StatefulWidget {
     required this.bar,
     required this.style,
     this.slots = const PlayerBarSlots(),
+    this.enters = false,
     this.now,
     super.key,
   });
@@ -42,6 +44,10 @@ class PlayerBarRow extends StatefulWidget {
 
   /// The parts the host draws.
   final PlayerBarSlots slots;
+
+  /// Whether the row comes in as it is built: its glyph then turns from play to
+  /// pause.
+  final bool enters;
 
   /// The local time a date is told against; null for the device's.
   final ValueGetter<DateTime>? now;
@@ -118,7 +124,10 @@ class _PlayerBarRowState extends State<PlayerBarRow> {
         direction: Directionality.of(context),
       ),
       children: [
-        LayoutId(id: PlayerBarLayer.surface, child: const SizedBox()),
+        LayoutId(
+          id: PlayerBarLayer.surface,
+          child: PlayerBarSurface(view: view),
+        ),
         LayoutId(
           id: PlayerBarLayer.text,
           child: KeyedSubtree(
@@ -127,10 +136,13 @@ class _PlayerBarRowState extends State<PlayerBarRow> {
               context,
               view,
               widget.slots.text,
-              PlayerBarLines(
-                view: view,
-                clock: _clock,
-                now: widget.now?.call() ?? DateTime.now(),
+              // The surface under it takes the press.
+              IgnorePointer(
+                child: PlayerBarLines(
+                  view: view,
+                  clock: _clock,
+                  now: widget.now?.call() ?? DateTime.now(),
+                ),
               ),
             ),
           ),
@@ -156,6 +168,15 @@ class _PlayerBarRowState extends State<PlayerBarRow> {
   Widget _partOf(PlayerBarView view, PlayerBarPartSpec spec) =>
       switch (spec.part) {
         PlayerBarPart.time => PlayerBarTime(view: view, clock: _clock),
+        PlayerBarPart.toggle ||
+        PlayerBarPart.close ||
+        PlayerBarPart.previous ||
+        PlayerBarPart.next ||
+        PlayerBarPart.repeat => PlayerBarGlyphButton(
+          view: view,
+          spec: spec,
+          enters: widget.enters,
+        ),
         _ => const SizedBox(),
       };
 

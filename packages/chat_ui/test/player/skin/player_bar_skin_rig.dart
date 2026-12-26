@@ -5,6 +5,7 @@ import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart' hide RichText;
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart' show SoundPlatform;
@@ -29,6 +30,7 @@ final class PlayerBarSkinRig {
     ChromeStrings? strings,
     TextDirection direction = TextDirection.ltr,
     ChromeMotionSpeed speed = ChromeMotionSpeed.normal,
+    bool enters = false,
     double width = 370,
     double pixelRatio = 1,
     TextScaler textScaler = TextScaler.noScaling,
@@ -77,6 +79,7 @@ final class PlayerBarSkinRig {
                               bar: rig.bar,
                               style: style,
                               slots: slots,
+                              enters: enters,
                               now: () => DateTime(2026, 1, 1, 20),
                             ),
                           ),
@@ -113,6 +116,16 @@ final class PlayerBarSkinRig {
   final ValueChanged<PlayerBarStyle> setStyle;
 
   PlayerBarController get bar => rig.bar;
+
+  /// Brings a mouse over the middle of [finder].
+  Future<TestGesture> hover(Finder finder) async {
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: const Offset(1, 500));
+    await mouse.moveTo(tester.getCenter(finder));
+    await tester.pump();
+    return mouse;
+  }
 
   static Finder part(PlayerBarPart part) => find.byKey(ValueKey(part));
 
