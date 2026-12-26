@@ -124,18 +124,25 @@ of a server. The start-up step "Connect the backend" builds one from
 | `uploads` | `UploadTransport` (`mpx_transfer`) | where media uploads go, unless `CHAT_UPLOAD_SERVER` names a server |
 | `link` | `TransportLink` (`content_model`) | whether the server can be reached |
 | `chats` | `AccountChats` | asked of one chat (`facts`): the member count, the slow mode, the documents its messages name, and the user's rights where its summary carries none |
-| `mentions` | `MentionDirectory` | who and which hashtags the composer suggests |
+| `mentions` | `MentionDirectory` | whom and which hashtags a message of one chat may name, a page at a time, and which users a pasted mention may be of |
 | `library` | `AccountLibrary`: an `AccountPackList` (a `CollectionSource`), a `PackSource`, a `SearchSource` and a `ContentResolver` (`content_model`) | the packs the account has, any pack by its id, a search of their content, what a bare key is, and where the app bundle holds a file of a pack or a message |
 
 `dispose()` lets go of the server.
 
+Everything asked of the in-process server goes through its
+`ChatServerRequests`, so any request can be slow, cut off or refused as a real
+server's; `test/backend/fake/chat_server_requests_test.dart` has a case for
+each kind. What the app holds itself is asked of nobody: who is signed in, the
+device's copy of an open chat (`OpenChatFeed`), and what the client knows of
+the server's API (`takesMedia`, `keepsReadMarks`, `numbering`, `queryKinds`).
+
 To add one, write the class, give `AppBackend` a value for it and add its case
 to "Connect the backend" in
-`lib/src/feature/initialization/data/initialize_dependencies.dart`. Five
+`lib/src/feature/initialization/data/initialize_dependencies.dart`. Six
 members have a contract test that both servers here run; add your class to it: `test/backend/account_messages_test.dart`,
 `account_commands_test.dart`, `account_chats_test.dart`,
-`chat_history_remote_test.dart` and `account_reactions_test.dart` (which
-reactions there are). For `sync`, `presence`, `reactions` and `library` (see
+`chat_history_remote_test.dart` `account_reactions_test.dart` (which
+reactions there are) and `mention_directory_test.dart`. For `sync`, `presence`, `reactions` and `library` (see
 `test/backend/account_library_test.dart`), `content_model/testing.dart` has
 `SyncSourceContract`, `PresenceSourceContract`, `ReactorsSourceContract`,
 `UnreadReactionsSourceContract`, `PackSourceContract`,
@@ -149,7 +156,7 @@ reactions there are). For `sync`, `presence`, `reactions` and `library` (see
 | Media in a message | sent and stored | denied: it takes text alone, and the chat says so |
 | Uploads | kept in the process | the same in-process stand-in |
 | Recently sent files on the attach sheet's Files page | the chat's sent documents | none: its messages carry no media; the device's own files are listed |
-| `@` and `#` suggestions | a fixed list | none, and a pasted mention stays plain text |
+| `@` and `#` suggestions | the chat's members, the other users the server knows, the tags used in the chat | none: neither token opens a panel, and a pasted mention is sent as the name it shows |
 | Packs of stickers and custom emoji, and their files | the bundled demo packs, asked for like a real server's | none, and a sticker of one is not described: the panel lists the emoji, the local corpus and Giphy, a lone emoji does not move, the empty file pages show their own icon |
 | The user's rights in a chat | set per chat, told with its summary | not in a summary; told for reactions alone (`get_reaction_rules`): a channel is read-only, everything else is allowed, files up to 2000 MB |
 | Which reactions there are | a list in the server's order | none named: the message menu has no emoji strip where the chat allows all, the settings no quick reaction to choose, and a chip shows the emoji's glyph; a chat with a list of its own (`reactions_list`) offers that list |

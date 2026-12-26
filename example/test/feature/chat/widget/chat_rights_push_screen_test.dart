@@ -28,6 +28,8 @@ import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dar
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/lab_backend.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_markdown_theme.dart';
+import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -57,12 +59,17 @@ void main() {
 
   Future<ChatServer$Fake> open(
     WidgetTester tester,
-    void Function(ChatServerRequests requests) answer,
-  ) async {
+    void Function(ChatServerRequests requests) answer, {
+    FakeKeyValueStore? storage,
+    bool isListed = true,
+  }) async {
     final keyboard = SoftKeyboardPort$Fake();
     addTearDown(keyboard.dispose);
     dependencies = (await tester.runAsync(() async {
-      final dependencies = await createTestDependencies(accountSync: true);
+      final dependencies = await createTestDependencies(
+        accountSync: true,
+        storage: storage,
+      );
       for (
         var i = 0;
         i < 100 && dependencies.accountSync.chatList.value.isEmpty;
@@ -97,7 +104,7 @@ void main() {
     );
     await settle(tester);
     expect(find.byType(ChatScrollView), findsOneWidget);
-    expect(listed(), isTrue);
+    expect(listed(), isListed);
     return server;
   }
 
@@ -111,6 +118,22 @@ void main() {
   );
   final readOnly = panel(const WriteAccess.readOnly());
   final removed = panel(const WriteAccess.custom(ChatRights.removedAccess));
+
+  testWidgets('a chat the user was taken out of in an earlier run opens with '
+      'its input row replaced, and is not in the list', (tester) async {
+    final storage = FakeKeyValueStore();
+    await storage.write(
+      ChatServer$Fake.namespace,
+      'removed',
+      const StoredValue('["design-review"]', version: 1),
+    );
+    await open(tester, (_) {}, storage: storage, isListed: false);
+
+    expect(removed, findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    dependencies.dispose();
+    await tester.pump(const Duration(hours: 1));
+  });
 
   for (final (name, answer) in <(String, void Function(ChatServerRequests))>[
     ('answers', (_) {}),
