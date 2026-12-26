@@ -339,6 +339,11 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
         RecordPhase() => false,
       },
       wasTooShort: _$wasTooShort,
+      showsStart: switch (phase) {
+        RecordPhase$Starting(:final step) =>
+          policy.showsBeforeAccess || step == RecordStartStep.opening,
+        RecordPhase() => false,
+      },
     );
   }
 
@@ -359,10 +364,15 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
     // One long enough finishes or waits before the session is idle again.
     final wasTooShort = phase is RecordPhase$Idle && _$ends;
     final recorded = _recordedOf(value.phase);
+    // The system's question took the press: it was held long enough.
+    final wasAsked = switch (value.phase) {
+      RecordPhase$Starting(:final step) => step == RecordStartStep.asking,
+      RecordPhase() => false,
+    };
     _$wasTooShort = wasTooShort || phase is RecordPhase$Idle && _$wasTooShort;
     _refresh();
     _tellActivity();
-    if (wasTooShort && !_$hints) {
+    if (wasTooShort && !wasAsked && !_$hints) {
       if (policy.hintsUnder case final under? when recorded < under) {
         _request(const RecordIntent.showHint(RecordHint.hold));
       }
@@ -860,13 +870,14 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
   Duration? longestOf(RecordKind kind) => _session.longestOf(kind);
 
   /// Changes a round video that records to the other camera, where its
-  /// `LiveRecording.camera` says that it can.
+  /// `LiveRecording.camera` says that it can. One that only starts takes no
+  /// change, and keeps none for later.
   void switchCamera() {
     if (_ownsSession) _session.switchCamera();
   }
 
   /// Turns the light of a round video that records on or off, where its camera
-  /// has one.
+  /// has one. One that only starts takes no change, and keeps none for later.
   void setFlash({required bool on}) {
     if (_ownsSession) _session.setFlash(on: on);
   }

@@ -109,6 +109,104 @@ void main() {
       expect(rig.record.value.isLocked, isFalse);
     });
 
+    check('TB-10 TB-11 TB-12 TB-13 a start may be drawn once nothing asks any '
+        'more', (async) {
+      for (final platform in SoundPlatform.values) {
+        final policy = ChatRecordPolicy.of(platform);
+        for (final (policy, checking, asking) in [
+          (policy, false, false),
+          (policy.copyWith(showsBeforeAccess: true), true, true),
+        ]) {
+          final rig = ChatRecordRig(async, policy: policy);
+          final rules = Completer<bool>();
+          rig.session
+            ..rules = RecordRules(mayStart: (ownerKey, kind) => rules.future)
+            ..asksNext = true
+            ..holdsStart = true;
+          RecordStartStep step() => (rig.phase as RecordPhase$Starting).step;
+          bool shows() => rig.record.value.showsStart;
+
+          expect(shows(), isFalse);
+          rig.record.activate();
+          async.flushMicrotasks();
+          expect(step(), RecordStartStep.checking);
+          expect(shows(), checking, reason: platform.name);
+          rules.complete(true);
+          async.flushMicrotasks();
+          expect(step(), RecordStartStep.asking);
+          expect(shows(), asking, reason: platform.name);
+          rig.session.answer(allowed: true);
+          async.flushMicrotasks();
+          expect(step(), RecordStartStep.opening);
+          expect(shows(), isTrue, reason: platform.name);
+          rig.session.open();
+          async.flushMicrotasks();
+          expect(rig.record.value.isRecording, isTrue);
+          expect(shows(), isFalse);
+        }
+      }
+    });
+
+    check('TB-15 let go under the question it tells no hint, before it does', (
+      async,
+    ) {
+      List<RecordHint> hintsAt(RecordStartStep step) {
+        final rules = Completer<bool>();
+        final rig = ChatRecordRig(async)
+          ..session.rules = RecordRules(
+            mayStart: (ownerKey, kind) => rules.future,
+          )
+          ..session.asksNext = true
+          ..down()
+          ..wait(200);
+        if (step == RecordStartStep.asking) {
+          rules.complete(true);
+          async.flushMicrotasks();
+        }
+        expect((rig.phase as RecordPhase$Starting).step, step);
+        rig.up();
+        expect(rig.phase, isA<RecordPhase$Idle>());
+        return [
+          for (final intent in rig.requests)
+            if (intent is RecordIntent$ShowHint) intent.hint,
+        ];
+      }
+
+      expect(hintsAt(RecordStartStep.checking), [RecordHint.hold]);
+      expect(hintsAt(RecordStartStep.asking), isEmpty);
+    });
+
+    check('TB-16 the camera is told from the start on, a voice has none', (
+      async,
+    ) {
+      final rig = ChatRecordRig(async)..record.switchKind(RecordKind.round);
+      rig.session.holdsStart = true;
+      expect(rig.record.value.camera, isNull);
+      rig.record.activate();
+      async.flushMicrotasks();
+      expect(rig.phase, isA<RecordPhase$Starting>());
+      expect(rig.record.value.camera, rig.session.camera);
+      rig.session.open();
+      async.flushMicrotasks();
+      expect(rig.record.value.isRecording, isTrue);
+      expect(rig.record.value.camera, rig.session.camera);
+      rig.record.setFlash(on: true);
+      expect(rig.record.value.camera!.isFlashOn, isTrue);
+      rig.session.pause();
+      expect(rig.phase, isA<RecordPhase$Paused>());
+      expect(rig.record.value.camera, isNotNull);
+      rig.record.tap(RecordButton.cancel);
+      async.flushMicrotasks();
+      expect(rig.record.value.camera, isNull);
+
+      final voice = ChatRecordRig(async);
+      voice.session.holdsStart = true;
+      voice.record.activate();
+      async.flushMicrotasks();
+      expect(voice.phase, isA<RecordPhase$Starting>());
+      expect(voice.record.value.camera, isNull);
+    });
+
     check('TB-05 TB-06 let go before the shortest it tells to hold, while '
         'hardly anything is recorded', (async) {
       List<RecordHint> hintsAfter(

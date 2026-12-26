@@ -7,6 +7,7 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart' show SendActionKind;
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart' hide MediaKind;
@@ -231,3 +232,32 @@ ChatCapabilities slowFor(int seconds) => const ChatCapabilities().copyWith(
     nextSendAt: DateTime(2026).add(Duration(seconds: seconds)),
   ),
 );
+
+/// A session a test puts into its phases itself, for one that tells less, or
+/// later, than another.
+final class ToldRecordSession implements RecordSession {
+  @override
+  final ValueNotifier<RecordPhase> phase = ValueNotifier(
+    const RecordPhase.idle(kind: RecordKind.round),
+  );
+
+  @override
+  Stream<RecordCue> get cues => const Stream.empty();
+
+  @override
+  RecordSkinPolicy get skin => const RecordSkinPolicy();
+
+  @override
+  Duration? longestOf(RecordKind kind) => null;
+
+  @override
+  Future<void> restore(Object ownerKey) async {}
+
+  @override
+  RecordLeave leave(Object ownerKey, {bool mayAsk = true}) =>
+      RecordLeave.mayLeave;
+
+  // What a test does not tell it, it does not expect.
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}

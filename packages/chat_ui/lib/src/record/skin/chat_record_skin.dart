@@ -1001,7 +1001,7 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
         );
         _leavePreview(RecordLeaving.cancelled);
       case RecordPhase$Starting(:final ownerKey, :final kind):
-        if (!_style.comesAtStart) break;
+        if (!_style.comesAtStart || !state.showsStart) break;
         _show(
           state,
           LiveRecording(ownerKey: ownerKey, kind: kind),
