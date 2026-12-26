@@ -74,7 +74,12 @@ void main() {
     (tester) async {
       final device = ViewOnceDevice$Platform();
       var heard = 0;
-      device.addScreenshotListener(() => heard++);
+      device.addScreenshotListener(() {
+        heard++;
+        debugPrint(
+          'capture block: told, recorded is ${device.isScreenRecorded}',
+        );
+      });
       await show(tester, 'take a screenshot, then record the screen');
       expect(device.isScreenRecorded, isFalse);
       final clock = Stopwatch()..start();
