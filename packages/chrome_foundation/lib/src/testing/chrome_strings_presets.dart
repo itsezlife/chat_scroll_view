@@ -16,6 +16,7 @@ import 'package:chrome_foundation/src/strings/pack_sheet_strings.dart';
 import 'package:chrome_foundation/src/strings/panel_strings.dart';
 import 'package:chrome_foundation/src/strings/presence_strings.dart';
 import 'package:chrome_foundation/src/strings/reaction_strings.dart';
+import 'package:chrome_foundation/src/strings/record_strings.dart';
 import 'package:chrome_foundation/src/strings/semantics_strings.dart';
 
 /// English and Russian [ChromeStrings] for tests and demos.
@@ -657,6 +658,14 @@ abstract final class ChromeStringsPresets {
       unread: (count) =>
           count == 1 ? '1 unread reaction' : '$count unread reactions',
       readAll: 'Read all reactions',
+    ),
+    record: RecordStrings(
+      slideToCancel: 'Slide to cancel',
+      releaseToSend: 'Release outside this field to cancel',
+      cancel: 'Cancel',
+      pause: 'Pause',
+      resume: 'Resume',
+      recording: (time) => 'Recording, $time',
     ),
     semantics: SemanticsStrings(
       panelOpened: 'Panel opened',
@@ -1311,6 +1320,14 @@ abstract final class ChromeStringsPresets {
         '$count непрочитанных реакций',
       ),
       readAll: 'Прочитать все реакции',
+    ),
+    record: RecordStrings(
+      slideToCancel: 'Влево — отмена',
+      releaseToSend: 'Для отмены отпустите курсор вне поля',
+      cancel: 'Отмена',
+      pause: 'Пауза',
+      resume: 'Продолжить',
+      recording: (time) => 'Идёт запись, $time',
     ),
     semantics: SemanticsStrings(
       panelOpened: 'Панель открыта',
