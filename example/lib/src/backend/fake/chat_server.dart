@@ -810,20 +810,27 @@ final class ChatServer$Fake {
   ChatServerScript? armedOf(ChatId chatId) => _chat(chatId).armed;
 
   /// A peer posts a message to [chatId] now, the user [from] or else the first
-  /// who acts in it ([actorsIn]); it is delivered as any other.
+  /// who acts in it ([actorsIn]), with [media] in its stored form; it is
+  /// delivered as any other.
   ///
   /// Reports `fakeServer` (`peer`) with the chat alone.
   ChatServerMessage postPeer(
     ChatId chatId, {
     String body = 'A peer replies',
     UserId? from,
+    Map<String, Map<String, Object?>> media = const {},
   }) {
     _report(chatId, ChatServerScript.peer, null);
-    return _postPeer(chatId, body, from: from);
+    return _postPeer(chatId, body, from: from, media: media);
   }
 
-  ChatServerMessage _postPeer(ChatId chatId, String body, {UserId? from}) {
-    final message = _storePeer(_chat(chatId), body, from: from);
+  ChatServerMessage _postPeer(
+    ChatId chatId,
+    String body, {
+    UserId? from,
+    Map<String, Map<String, Object?>> media = const {},
+  }) {
+    final message = _storePeer(_chat(chatId), body, from: from, media: media);
     _deliver(chatId, message);
     return message;
   }
@@ -925,13 +932,18 @@ final class ChatServer$Fake {
     return ChatServerAnswer.accepted(message);
   }
 
-  ChatServerMessage _storePeer(_ChatLog chat, String body, {UserId? from}) =>
-      _store(
-        chat,
-        sender: peerName,
-        senderId: from ?? _seed.actorsIn(chat.id).firstOrNull?.id,
-        body: body,
-      );
+  ChatServerMessage _storePeer(
+    _ChatLog chat,
+    String body, {
+    UserId? from,
+    Map<String, Map<String, Object?>> media = const {},
+  }) => _store(
+    chat,
+    sender: peerName,
+    senderId: from ?? _seed.actorsIn(chat.id).firstOrNull?.id,
+    body: body,
+    media: media,
+  );
 
   // A client is signed in as the account's user, so what it sends is theirs
   // whatever name it shows.

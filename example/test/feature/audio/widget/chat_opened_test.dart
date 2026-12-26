@@ -10,6 +10,7 @@
 /// the in-process server is the other device and the other person.
 library;
 
+import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -40,6 +41,48 @@ void main() {
 
     expect((isOpened(rig, 58), isOpened(rig, 59)), (true, false));
     expect(rig.server.openedIn(SoundScreenRig.chat), {58});
+    rig.dependencies.playback.bar.close();
+    await rig.leave();
+  });
+
+  testWidgets('a voice under one that was not sent, whose row is not its id on '
+      'the server, is told by the server\'s', (tester) async {
+    final rig = await SoundScreenRig.pump(tester);
+    final press = await tester.startGesture(
+      tester.getCenter(
+        find.byKey(const ValueKey<String>(ChatComposerActions.primary)).last,
+      ),
+    );
+    await rig.settle(8);
+    rig.session.record(const Duration(seconds: 3));
+    await press.up();
+    await rig.settle(30);
+    await rig.failLast();
+    final unsent = rig.own.single.messageId!;
+
+    final sound = rig.voiceOfPeer();
+    await rig.elsewhere(
+      (server) => server.postPeer(
+        SoundScreenRig.chat,
+        body: '',
+        media: {'item:0': const OutgoingMediaItemCodec().encode(sound)},
+      ),
+    );
+    final stored = rig.server.history(SoundScreenRig.chat).single.id;
+    final row = tester
+        .widgetList<MessageMediaBubbleLayout>(
+          find.byType(MessageMediaBubbleLayout),
+        )
+        .map((bubble) => bubble.messageId!)
+        .firstWhere((id) => id > 59 && id != unsent);
+    expect(row, isNot(stored));
+    expect(isOpened(rig, row), isFalse);
+
+    await rig.press(row);
+    await rig.elsewhere((_) {});
+
+    expect(rig.server.openedIn(SoundScreenRig.chat), {stored});
+    expect(isOpened(rig, row), isTrue);
     rig.dependencies.playback.bar.close();
     await rig.leave();
   });

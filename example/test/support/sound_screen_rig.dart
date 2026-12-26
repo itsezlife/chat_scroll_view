@@ -9,6 +9,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_cha
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
 import 'package:chat_scroll_view_example/src/common/model/outgoing_source.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_width_theme.dart';
@@ -28,7 +29,8 @@ import 'package:mpx_core/testing.dart';
 import 'package:mpx_cues/testing.dart';
 import 'package:mpx_player/mpx_player.dart';
 import 'package:mpx_player/testing.dart';
-import 'package:mpx_transfer/mpx_transfer.dart' show PublishJobState;
+import 'package:mpx_transfer/mpx_transfer.dart'
+    show PublishFailureReason, PublishJobState, PublishStage;
 
 import 'soft_keyboard_port_fake.dart';
 import 'test_dependencies.dart';
@@ -240,6 +242,32 @@ final class SoundScreenRig {
     final rect = tester.getRect(row(message));
     await tester.tapAt(rect.topLeft + Offset(34, rect.height / 2 - 4));
     await settle();
+  }
+
+  /// What was sent last could not be uploaded.
+  Future<void> failLast() async {
+    _transfers.setState(
+      _transfers.jobs.last.id,
+      const PublishJobState.failed(
+        stage: PublishStage.upload,
+        reason: PublishFailureReason.publisherError,
+        retryable: true,
+      ),
+    );
+    await settle();
+  }
+
+  /// A voice as a message of someone else carries it, its file on the device.
+  OutgoingMediaItem voiceOfPeer() {
+    const sound = BundledSounds.hello;
+    return OutgoingMediaItem(
+      mediaKey: dependencies.account.outbox.media.mint(),
+      kind: sound.kind,
+      duration: sound.descriptor.duration,
+      mimeType: sound.descriptor.mimeType,
+      source: OutgoingSource.file(sound.assetPath),
+      audio: sound.audio,
+    );
   }
 
   /// The user's own media bubbles, the oldest first.
