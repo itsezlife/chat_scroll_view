@@ -15,6 +15,7 @@ final class MediaRowHold {
     this.movesBar = true,
     this.movesClock = false,
     this.phase,
+    this.isHeld = false,
   });
 
   /// The item.
@@ -33,6 +34,9 @@ final class MediaRowHold {
   /// one that is silent only while it is held still shows that it plays.
   final MediaPlaybackPhase? phase;
 
+  /// Whether the user has hold of the position, rather than points at it.
+  final bool isHeld;
+
   @override
   bool operator ==(Object other) =>
       other is MediaRowHold &&
@@ -40,10 +44,12 @@ final class MediaRowHold {
       other.share == share &&
       other.movesBar == movesBar &&
       other.movesClock == movesClock &&
-      other.phase == phase;
+      other.phase == phase &&
+      other.isHeld == isHeld;
 
   @override
-  int get hashCode => Object.hash(itemId, share, movesBar, movesClock, phase);
+  int get hashCode =>
+      Object.hash(itemId, share, movesBar, movesClock, phase, isHeld);
 }
 
 /// Gives the cells below it the [hold] of their message, so a cell or a slot
@@ -58,6 +64,10 @@ class MediaRowHoldScope extends InheritedWidget {
 
   /// What is pointed at now; null for nothing.
   final ValueListenable<MediaRowHold?> hold;
+
+  /// What is pointed at below the nearest scope, or null without one.
+  static ValueListenable<MediaRowHold?>? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<MediaRowHoldScope>()?.hold;
 
   /// The state of [id] as its waveform or seek line shows it: the player's,
   /// at the held place while there is one. [total] is the item's length by

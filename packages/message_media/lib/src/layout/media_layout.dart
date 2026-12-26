@@ -7,6 +7,8 @@ import 'package:message_media/src/diagnostics/media_trace.dart';
 import 'package:message_media/src/layout/link_preview_card.dart';
 import 'package:message_media/src/layout/media_corner_radii.dart';
 import 'package:message_media/src/layout/media_file_row.dart';
+import 'package:message_media/src/layout/media_round_geometry.dart';
+import 'package:message_media/src/layout/media_transcript.dart';
 
 // --- Neighbours ---
 
@@ -266,8 +268,8 @@ final class MediaCell {
   String toString() => 'MediaCell($itemId, ${kind.value}, $rect, $fit, $radii)';
 }
 
-/// One vertical run of a [MediaLayout]: boxes, file rows or a link preview
-/// card.
+/// One vertical run of a [MediaLayout]: boxes, file rows, a round video or a
+/// link preview card.
 @immutable
 sealed class MediaBlock {
   const MediaBlock._({required this.rect});
@@ -287,6 +289,19 @@ sealed class MediaBlock {
     Rect? footer,
   }) = MediaBlock$FileStack;
 
+  /// The round video [cell], its parts where [geometry] has them; as a row
+  /// with [row] once its transcript is open.
+  const factory MediaBlock.round({
+    required Rect rect,
+    required MediaCell cell,
+    required MediaRoundGeometry geometry,
+    MediaFileRow? row,
+    Rect? disc,
+    bool isOpen,
+    double? openness,
+    MediaTranscript? transcript,
+  }) = MediaBlock$Round;
+
   /// The link preview card of [page], its media [item] drawn as the cell
   /// [media], laid out as [card].
   const factory MediaBlock.linkPreview({
@@ -303,6 +318,18 @@ sealed class MediaBlock {
 
   /// The cells of the block, in item order.
   List<MediaCell> get cells;
+
+  /// The inner geometry of the cells that are rows, in item order; empty for
+  /// a block of boxes.
+  List<MediaFileRow> get rows => const [];
+
+  /// The row of the item [id], or null when the block has none for it.
+  MediaFileRow? rowOf(MediaItemId id) {
+    for (final row in rows) {
+      if (row.itemId == id) return row;
+    }
+    return null;
+  }
 
   /// The block's kind, as a diagnostics event names it.
   String get kindName;
@@ -364,18 +391,11 @@ final class MediaBlock$FileStack extends MediaBlock {
   final List<MediaCell> cells;
 
   /// Each row's inner geometry, in item order.
+  @override
   final List<MediaFileRow> rows;
 
   /// The extra line under the stack, in layout coordinates; null when none.
   final Rect? footer;
-
-  /// The row of the item [id], or null when the block has none for it.
-  MediaFileRow? rowOf(MediaItemId id) {
-    for (final row in rows) {
-      if (row.itemId == id) return row;
-    }
-    return null;
-  }
 
   @override
   String get kindName => 'fileStack';
@@ -407,6 +427,114 @@ final class MediaBlock$FileStack extends MediaBlock {
 
   @override
   String toString() => 'MediaBlock.fileStack($rect, ${cells.length} rows)';
+}
+
+/// A round video: a circle with its transcribe button beside it, or, once its
+/// transcript is open, a row like a voice message's with the picture in its
+/// disc.
+///
+/// The [cell]'s rect is the circle alone, or the row. Between the two forms a
+/// frame of a transition has both: the picture is [openness] of the way from
+/// the circle to the disc ([picture]).
+final class MediaBlock$Round extends MediaBlock {
+  /// The round [cell] at [geometry]; see [MediaBlock.round].
+  const MediaBlock$Round({
+    required super.rect,
+    required this.cell,
+    required this.geometry,
+    this.row,
+    this.disc,
+    this.isOpen = false,
+    double? openness,
+    this.transcript,
+  }) : assert(!isOpen || row != null, 'An open round has a row.'),
+       assert((row == null) == (disc == null), 'A row has a disc.'),
+       openness = openness ?? (isOpen ? 1 : 0),
+       super._();
+
+  /// The item's cell.
+  final MediaCell cell;
+
+  /// Where the parts of the circle form are, from the block's top left.
+  final MediaRoundGeometry geometry;
+
+  /// The parts of the row form; null while there is nothing of it.
+  final MediaFileRow? row;
+
+  /// Where the row form has the picture, in layout coordinates.
+  final Rect? disc;
+
+  /// Whether the item is a row, or on its way to one.
+  final bool isOpen;
+
+  /// How far it is a row, 0 to 1.
+  final double openness;
+
+  /// What its transcribe button shows; null without one.
+  final MediaTranscript? transcript;
+
+  /// The circle, in layout coordinates.
+  Rect get circle => geometry.circle.shift(rect.topLeft);
+
+  /// The transcribe button beside the circle, in layout coordinates; null
+  /// without one, and for a row, which has its own.
+  Rect? get button =>
+      openness == 0 ? geometry.button?.shift(rect.topLeft) : null;
+
+  /// Where the picture is drawn, in layout coordinates.
+  Rect get picture => switch (disc) {
+    final disc? => Rect.lerp(circle, disc, openness)!,
+    null => circle,
+  };
+
+  @override
+  List<MediaCell> get cells => [cell];
+
+  @override
+  List<MediaFileRow> get rows => isOpen ? [row!] : const [];
+
+  @override
+  String get kindName => 'round';
+
+  @override
+  MediaBlock withCells(List<MediaCell> cells) => MediaBlock$Round(
+    rect: rect,
+    cell: cells.single,
+    geometry: geometry,
+    row: row,
+    disc: disc,
+    isOpen: isOpen,
+    openness: openness,
+    transcript: transcript,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is MediaBlock$Round &&
+      other.rect == rect &&
+      other.cell == cell &&
+      other.geometry == geometry &&
+      other.row == row &&
+      other.disc == disc &&
+      other.isOpen == isOpen &&
+      other.openness == openness &&
+      other.transcript == transcript;
+
+  @override
+  int get hashCode => Object.hash(
+    MediaBlock$Round,
+    rect,
+    cell,
+    geometry,
+    row,
+    disc,
+    isOpen,
+    openness,
+    transcript,
+  );
+
+  @override
+  String toString() => 'MediaBlock.round($rect, open: $openness)';
 }
 
 /// The link preview card: page data, the message's preview options, the
@@ -633,6 +761,18 @@ final class MediaLayout {
 
   final Map<MediaItemId, MediaCell> _cellsById;
 
+  /// How much of the message's bubble shows behind the media, 0 to 1: none
+  /// under a round video alone, which stands on the wallpaper until its
+  /// transcript opens. A host fades its bubble's colour by it.
+  double get bubbleOpacity {
+    var least = 1.0;
+    for (final block in blocks) {
+      if (block is! MediaBlock$Round) return 1;
+      least = math.min(least, block.openness);
+    }
+    return least;
+  }
+
   /// Every cell, block by block, in item order.
   Iterable<MediaCell> get cells => blocks.expand((block) => block.cells);
 
@@ -753,6 +893,13 @@ final class MediaLayout {
           _ => footer,
         },
       ),
+      MediaBlock$Round() => _lerpRound(
+        match is MediaBlock$Round ? match : null,
+        block,
+        rect,
+        cells.single,
+        t,
+      ),
       MediaBlock$LinkPreview(:final page, :final options, :final item) =>
         MediaBlock$LinkPreview(
           rect: rect,
@@ -767,6 +914,29 @@ final class MediaLayout {
           },
         ),
     };
+  }
+
+  static MediaBlock _lerpRound(
+    MediaBlock$Round? from,
+    MediaBlock$Round to,
+    Rect rect,
+    MediaCell cell,
+    double t,
+  ) {
+    if (from == null) return to.withCells([cell]);
+    final openness = lerpDouble(from.openness, to.openness, t)!;
+    // On its way back to a circle it keeps the row it fades out.
+    final keepsRow = to.row != null || openness > 0;
+    return MediaBlock$Round(
+      rect: rect,
+      cell: cell,
+      geometry: MediaRoundGeometry.lerp(from.geometry, to.geometry, t),
+      row: keepsRow ? to.row ?? from.row : null,
+      disc: keepsRow ? to.disc ?? from.disc : null,
+      isOpen: to.isOpen,
+      openness: openness,
+      transcript: to.transcript,
+    );
   }
 
   @override

@@ -18,6 +18,12 @@ final class FakeMediaItemPlayback implements MediaItemPlayback {
   /// How long each item is.
   final Duration length;
 
+  /// The items that are round videos, of which [playingRound] tells.
+  final Set<MediaItemId> rounds = {};
+
+  @override
+  bool playsPictures = true;
+
   /// Every intent so far, in order: its name, the item, and the value it
   /// carried, if any.
   final List<({String name, MediaItemId id, Object? value})> intents = [];
@@ -27,6 +33,7 @@ final class FakeMediaItemPlayback implements MediaItemPlayback {
   final Map<MediaItemId, ValueNotifier<MediaPlaybackLevel?>> _levels = {};
   final Map<MediaItemId, MediaPlaybackRefusal> _refusals = {};
   final Map<MediaItemId, MediaPlaybackPhase> _held = {};
+  final ValueNotifier<MediaItemId?> _round = ValueNotifier(null);
 
   /// Makes every start of [id] refused with [refusal], or allowed again with
   /// null.
@@ -64,6 +71,7 @@ final class FakeMediaItemPlayback implements MediaItemPlayback {
 
   /// Releases the listenables.
   void dispose() {
+    _round.dispose();
     for (final notifier in _states.values) {
       notifier.dispose();
     }
@@ -74,6 +82,9 @@ final class FakeMediaItemPlayback implements MediaItemPlayback {
       notifier.dispose();
     }
   }
+
+  @override
+  ValueListenable<MediaItemId?> get playingRound => _round;
 
   @override
   ValueListenable<MediaPlaybackState> stateOf(MediaItemId id) => _stateOf(id);
@@ -164,13 +175,26 @@ final class FakeMediaItemPlayback implements MediaItemPlayback {
   }
 
   @override
+  void scan(MediaItemId id, double? rate) => _note('scan', id, rate);
+
+  @override
   void openTranscript(MediaItemId id) => _note('openTranscript', id);
 
   void _note(String name, MediaItemId id, [Object? value]) =>
       intents.add((name: name, id: id, value: value));
 
-  ValueNotifier<MediaPlaybackState> _stateOf(MediaItemId id) => _states
-      .putIfAbsent(id, () => ValueNotifier(const MediaPlaybackState.idle()));
+  ValueNotifier<MediaPlaybackState> _stateOf(MediaItemId id) =>
+      _states.putIfAbsent(
+        id,
+        () =>
+            ValueNotifier(const MediaPlaybackState.idle())
+              ..addListener(_findRound),
+      );
+
+  void _findRound() => _round.value = [
+    for (final MapEntry(key: id, value: state) in _states.entries)
+      if (rounds.contains(id) && state.value is MediaPlaybackState$Active) id,
+  ].firstOrNull;
 
   ValueNotifier<WidgetBuilder?> _pictureOf(MediaItemId id) =>
       _pictures.putIfAbsent(id, () => ValueNotifier(null));

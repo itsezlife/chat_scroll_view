@@ -313,14 +313,18 @@ final class MediaCornerPolicy {
   /// [layout] with every cell's radii resolved for [input].
   ///
   /// A link preview card's media keeps the radii its card laid out: it
-  /// sits inside the card, not against the bubble.
+  /// sits inside the card, not against the bubble. A round video is a circle
+  /// whatever is beside it.
   MediaLayout resolve(MediaLayout layout, MediaLayoutInput input) {
-    final inCards = {
+    final laidOut = {
       for (final block in layout.blocks)
-        if (block case MediaBlock$LinkPreview(:final media?)) media.itemId,
+        if (block case MediaBlock$LinkPreview(:final media?))
+          media.itemId
+        else if (block case MediaBlock$Round(:final cell, isOpen: false))
+          cell.itemId,
     };
     return layout.mapCells(
-      (cell) => inCards.contains(cell.itemId)
+      (cell) => laidOut.contains(cell.itemId)
           ? cell
           : cell.copyWith(radii: radiiOf(cell, input)),
     );

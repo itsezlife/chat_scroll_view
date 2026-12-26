@@ -16,7 +16,7 @@ import 'package:message_media/src/outgoing/media_send_state.dart';
 import 'package:message_media/src/paint/link_preview_card_view.dart';
 import 'package:message_media/src/paint/media_row_cell.dart';
 import 'package:message_media/src/paint/message_media_body.dart'
-    show LinkPreviewActivated, MediaChromeHitTest;
+    show LinkPreviewActivated, MediaChromeHitTest, MediaPlaybackRefused;
 import 'package:message_media/src/policy/message_media_policy.dart';
 import 'package:message_media/src/transition/media_layout_transition.dart';
 import 'package:message_media/src/transition/media_transition_policy.dart';
@@ -109,6 +109,10 @@ class MessageMediaBubbleLayout extends StatefulWidget {
     this.sendState = MediaSendState.none,
     this.onItemCancelled,
     this.chromeHitAt,
+    this.isOutgoing = false,
+    this.contentOpened = true,
+    this.onPlaybackRefused,
+    this.onSpeedMenu,
     super.key,
   });
 
@@ -188,6 +192,18 @@ class MessageMediaBubbleLayout extends StatefulWidget {
   /// draws beside it are over the media.
   final MediaChromeHitTest? chromeHitAt;
 
+  /// See `MessageMediaView.isOutgoing`.
+  final bool isOutgoing;
+
+  /// See `MessageMediaView.contentOpened`.
+  final bool contentOpened;
+
+  /// See `MessageMediaView.onPlaybackRefused`.
+  final MediaPlaybackRefused? onPlaybackRefused;
+
+  /// See `MessageMediaView.onSpeedMenu`.
+  final void Function(MediaItemId id, Rect rect)? onSpeedMenu;
+
   @override
   State<MessageMediaBubbleLayout> createState() =>
       _MessageMediaBubbleLayoutState();
@@ -266,6 +282,10 @@ class _MessageMediaBubbleLayoutState extends State<MessageMediaBubbleLayout> {
     sendState: widget.sendState,
     onItemCancelled: widget.onItemCancelled,
     chromeHitAt: widget.chromeHitAt,
+    isOutgoing: widget.isOutgoing,
+    contentOpened: widget.contentOpened,
+    onPlaybackRefused: widget.onPlaybackRefused,
+    onSpeedMenu: widget.onSpeedMenu,
     builder: _bubble,
   );
 
@@ -279,7 +299,7 @@ class _MessageMediaBubbleLayoutState extends State<MessageMediaBubbleLayout> {
     final progress = frame.progress;
     final fileSlots = <MediaItemId, Rect>{
       for (final block in layout.blocks)
-        if (block case MediaBlock$FileStack(:final rows))
+        if (block case MediaBlock(:final rows))
           for (final row in rows) row.itemId: ?row.captionSlot,
     };
     return _MediaBubble(

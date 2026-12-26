@@ -5,7 +5,8 @@
 /// translation. Sizes, durations and progress are functions so a host can
 /// apply its language's number and unit forms.
 final class MediaStrings {
-  /// Media strings; the members of voice messages may be left out, and then
+  /// Media strings; the members of voice messages and round
+  /// videos may be left out, and then
   /// what they name is told as a file or not offered.
   const MediaStrings({
     required this.photoKind,
@@ -32,6 +33,8 @@ final class MediaStrings {
     this.transcriptEmpty,
     this.transcriptFailed,
     this.transcriptTooLong,
+    this.roundKind,
+    this.scanSeconds,
   });
 
   /// A photo as a screen reader names it.
@@ -117,4 +120,12 @@ final class MediaStrings {
   /// As [transcriptFailed], for a recording too long to transcribe; null is
   /// [transcriptFailed].
   final String? transcriptTooLong;
+
+  /// A round video message as a screen reader names it; null names it a
+  /// video.
+  final String? roundKind;
+
+  /// How far a held side of a round video has run it, in whole seconds, as
+  /// it stands on the picture; null shows no time there.
+  final String Function(int seconds)? scanSeconds;
 }

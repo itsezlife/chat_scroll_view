@@ -56,7 +56,7 @@ enum MediaViewOncePlay {
 /// | Grows to | the shorter side − 28, keyboard down, portrait | 404, or the width − 20 | — | — |
 /// | Clock, active | remaining | elapsed | remaining, the started second counted | remaining |
 /// | Mark while silent | — | — | — | a crossed speaker |
-/// | Ring seek | while paused, live, each 100 ms; a hold scans | while playing, taps too, to 0.99, plays after | while paused, on release | none |
+/// | Ring seek | while paused, from the press, live, each 100 ms, plays after; a hold scans | while active, taps too, live, to 0.99, plays after | while paused, on release | none |
 /// | The chat follows to the next | fewer than 5 rows away | when both show | always | never |
 /// | Stands still meanwhile | other rounds | nothing | everything | videos |
 /// | Screen kept on | yes | no | yes | no |
@@ -201,6 +201,23 @@ final class MediaRowPolicy {
         icon: MediaStatusIcon.pause,
       ),
       null => const MediaStatus.icon(MediaStatusIcon.play),
+    };
+  }
+
+  /// What stands in the middle of a round video, or null for nothing: the
+  /// download, or its cancel, of one that is not here; a play glyph where it
+  /// does not loop by itself ([loops]). One that is a slot's has none.
+  MediaStatus? roundMarkOf(
+    MediaStatus transfer,
+    MediaPlaybackState playback, {
+    required bool loops,
+  }) {
+    if (transfer.upload) return transfer;
+    if (playback is MediaPlaybackState$Active) return null;
+    return switch (transfer.icon) {
+      MediaStatusIcon.download || MediaStatusIcon.cancel => transfer,
+      _ when loops => null,
+      _ => const MediaStatus.icon(MediaStatusIcon.play),
     };
   }
 

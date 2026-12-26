@@ -221,7 +221,7 @@ final class MediaLayoutPolicy implements MediaLayoutStep {
     required LinkPreviewCardPolicy linkPreview,
   }) {
     final card = linkPreview;
-    final runs = _runsOf(input);
+    final runs = _runsOf(input, rounds: fileStack.round != null);
     final showsCard = switch (input.linkPreview) {
       MediaLinkPreviewInput(:final page, :final options) =>
         !(options?.removed ?? false) && !LinkPreviewCardPolicy.isEmpty(page),
@@ -234,7 +234,7 @@ final class MediaLayoutPolicy implements MediaLayoutStep {
       final sides = _BlockSides.of(input, index: index, count: blockCount);
       final block = run.boxes
           ? _mosaic(run.items, input, top, sides)
-          : fileStack.layout(
+          : fileStack.blockOf(
               run.items,
               input,
               top: top,
@@ -265,7 +265,12 @@ final class MediaLayoutPolicy implements MediaLayoutStep {
   }
 
   /// Consecutive items of the same layout (box or row), in item order.
-  List<({bool boxes, List<MediaItem> items})> _runsOf(MediaLayoutInput input) {
+  /// With [rounds] each round video is a run of its own.
+  List<({bool boxes, List<MediaItem> items})> _runsOf(
+    MediaLayoutInput input, {
+    required bool rounds,
+  }) {
+    bool stands(MediaItem item) => rounds && item.kind == MediaItemKind.round;
     final runs = <({bool boxes, List<MediaItem> items})>[];
     for (final item in input.items) {
       final boxes = item.kind.isPicture;
@@ -281,7 +286,10 @@ final class MediaLayoutPolicy implements MediaLayoutStep {
           },
         );
       }
-      if (runs.isNotEmpty && runs.last.boxes == boxes) {
+      if (runs.isNotEmpty &&
+          runs.last.boxes == boxes &&
+          !stands(item) &&
+          !stands(runs.last.items.last)) {
         runs.last.items.add(item);
       } else {
         runs.add((boxes: boxes, items: [item]));

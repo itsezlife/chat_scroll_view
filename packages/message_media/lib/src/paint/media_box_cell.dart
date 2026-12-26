@@ -12,6 +12,8 @@ import 'package:message_media/src/layout/media_layout.dart';
 import 'package:message_media/src/outgoing/media_send_state.dart';
 import 'package:message_media/src/outgoing/media_sent_check.dart';
 import 'package:message_media/src/paint/media_cell_builders.dart';
+import 'package:message_media/src/paint/media_stillness_view.dart';
+import 'package:message_media/src/policy/row/media_round_row_policy.dart';
 import 'package:mpx_core/mpx_core.dart';
 
 /// The default box cell: a photo, video or animation drawn through the
@@ -81,19 +83,27 @@ class MediaBoxCell extends StatelessWidget {
     this.downloadContext,
     this.barsBlurSigma = 24,
     this.skin,
+    this.stands = false,
     super.key,
   });
 
   /// The [MediaCellBuilder] of the default box.
   static Widget builder(BuildContext context, MediaCellData data) =>
-      MediaBoxCell(
+      MediaStillnessView(
         item: data.item,
-        size: data.cell.rect.size,
-        radii: data.cell.radii,
-        fit: data.cell.fit ?? const MediaFit.crop(),
-        autoplay: data.autoplay,
-        downloadContext: data.downloadContext,
-        skin: skinOf(data),
+        stills: data.autoplay
+            ? data.rows?.round.stills ?? MediaStillness.none
+            : MediaStillness.none,
+        builder: (context, {required stands}) => MediaBoxCell(
+          item: data.item,
+          size: data.cell.rect.size,
+          radii: data.cell.radii,
+          fit: data.cell.fit ?? const MediaFit.crop(),
+          autoplay: data.autoplay,
+          downloadContext: data.downloadContext,
+          skin: skinOf(data),
+          stands: stands,
+        ),
       );
 
   /// The asset view skin of [data]'s chrome slots: the info badge and the
@@ -215,6 +225,9 @@ class MediaBoxCell extends StatelessWidget {
   /// closest loading style's.
   final AssetViewSkin? skin;
 
+  /// Whether a video that plays by itself stands on its frame for now.
+  final bool stands;
+
   /// The picture's own size, when its descriptor knows it.
   Size? get pictureSize => switch (item.descriptor.size) {
     ContentSize(:final width, :final height) => Size(
@@ -260,19 +273,23 @@ class MediaBoxCell extends StatelessWidget {
     final draw = fit.drawIn(size, pictureSize);
     final key = item.descriptor.key;
     final devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
-    final picture = ContentAssetView(
-      content: key,
-      preset: presetOf(
-        _assetFit,
-        animate: _animates,
-        devicePixelRatio: devicePixelRatio,
+    final picture = TickerMode(
+      enabled: !stands,
+      child: ContentAssetView(
+        content: key,
+        preset: presetOf(
+          _assetFit,
+          animate: _animates,
+          devicePixelRatio: devicePixelRatio,
+        ),
+        status: MediaStatusMode.control(
+          playAction: item.kind == MediaItemKind.video && !autoplay,
+        ),
+        badge: _plays,
+        downloadContext: downloadContext,
+        holdsWhileTickersOff: stands,
+        skin: skin,
       ),
-      status: MediaStatusMode.control(
-        playAction: item.kind == MediaItemKind.video && !autoplay,
-      ),
-      badge: _plays,
-      downloadContext: downloadContext,
-      skin: skin,
     );
     return ClipRRect(
       borderRadius: BorderRadius.only(

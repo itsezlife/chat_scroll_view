@@ -25,14 +25,19 @@ enum MediaVideoAutoplay {
 /// | --- | --- | --- | --- |
 /// | [animations] | yes | yes | yes |
 /// | [video] | single or full width | always (the host maps its energy setting) | single or full width |
+/// | [rounds] | yes | yes | yes |
 ///
 /// A video that does not play shows its still and the play action; one
 /// that plays shows none. So in an album on Android and desktop only a cell
 /// spanning its row plays, and every cell beside another offers play.
 @immutable
 final class MediaAutoplayPolicy {
-  /// Autoplay of [animations] and [video].
-  const MediaAutoplayPolicy({required this.animations, required this.video});
+  /// Autoplay of [animations], [video] and [rounds].
+  const MediaAutoplayPolicy({
+    required this.animations,
+    required this.video,
+    this.rounds = true,
+  });
 
   /// The Android family.
   const MediaAutoplayPolicy.android()
@@ -50,6 +55,7 @@ final class MediaAutoplayPolicy {
   static const off = MediaAutoplayPolicy(
     animations: false,
     video: MediaVideoAutoplay.never,
+    rounds: false,
   );
 
   /// Whether animations (GIFs) play.
@@ -58,9 +64,14 @@ final class MediaAutoplayPolicy {
   /// Which videos play.
   final MediaVideoAutoplay video;
 
+  /// Whether round videos loop; `MediaRoundRowPolicy.loops` may keep one that
+  /// is seen once from it.
+  final bool rounds;
+
   /// Whether [cell] plays inline in [block].
   bool plays(MediaCell cell, MediaBlock block) => switch (cell.kind) {
     MediaItemKind.animation => animations,
+    MediaItemKind.round => rounds,
     MediaItemKind.video => switch (video) {
       MediaVideoAutoplay.never => false,
       MediaVideoAutoplay.always => true,
@@ -73,18 +84,23 @@ final class MediaAutoplayPolicy {
   };
 
   /// A copy with the given values replaced.
-  MediaAutoplayPolicy copyWith({bool? animations, MediaVideoAutoplay? video}) =>
-      MediaAutoplayPolicy(
-        animations: animations ?? this.animations,
-        video: video ?? this.video,
-      );
+  MediaAutoplayPolicy copyWith({
+    bool? animations,
+    MediaVideoAutoplay? video,
+    bool? rounds,
+  }) => MediaAutoplayPolicy(
+    animations: animations ?? this.animations,
+    video: video ?? this.video,
+    rounds: rounds ?? this.rounds,
+  );
 
   @override
   bool operator ==(Object other) =>
       other is MediaAutoplayPolicy &&
       other.animations == animations &&
-      other.video == video;
+      other.video == video &&
+      other.rounds == rounds;
 
   @override
-  int get hashCode => Object.hash(animations, video);
+  int get hashCode => Object.hash(animations, video, rounds);
 }

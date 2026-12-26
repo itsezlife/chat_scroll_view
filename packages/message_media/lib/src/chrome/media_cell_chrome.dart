@@ -124,7 +124,10 @@ class _MediaCellChromeState extends State<MediaCellChrome>
 
   bool get _covers => MediaChromeSlots.coversSpoiler(widget.item, widget.cell);
 
-  bool get _isRow => widget.block is MediaBlock$FileStack;
+  bool get _isRow => switch (widget.block) {
+    MediaBlock$FileStack() || MediaBlock$Round(isOpen: true) => true,
+    _ => false,
+  };
 
   @override
   void initState() {

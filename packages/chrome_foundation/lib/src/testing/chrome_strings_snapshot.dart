@@ -405,6 +405,8 @@ abstract final class ChromeStringsSnapshot {
       'media.transcriptEmpty': ?media.transcriptEmpty,
       'media.transcriptFailed': ?media.transcriptFailed,
       'media.transcriptTooLong': ?media.transcriptTooLong,
+      'media.roundKind': ?media.roundKind,
+      'media.scanSeconds[2]': ?media.scanSeconds?.call(2),
       for (final (key, words) in [
         ('typing', presence.typing),
         ('recordingVoice', presence.recordingVoice),

@@ -83,6 +83,12 @@ final class RowChat {
   /// The recogniser, which the test is.
   final FakeTranscription transcription = FakeTranscription();
 
+  /// Which row has a round's picture; null for a host with rows alone.
+  MediaRowPictures? pictures;
+
+  /// Whether the chat's rows may show it.
+  bool showsPictures = true;
+
   /// The transcripts turned down.
   final List<TranscriptionFailure> transcriptsRefused = [];
 
@@ -144,6 +150,8 @@ final class RowChat {
     MediaLayoutChrome chrome = MediaLayoutChrome.none,
     TextDirection direction = TextDirection.ltr,
     int count = 1,
+    Size? window,
+    bool animates = true,
     ChatSelectionPolicy selectionPolicy = const ChatSelectionPolicy.mobile(),
   }) async {
     selection = ChatSelectionController(
@@ -158,6 +166,7 @@ final class RowChat {
     MessageMediaView view(
       int id,
       Map<MediaItemId, MediaTranscript> transcripts,
+      Set<MediaItemId> playing,
     ) => MessageMediaView(
       layout: policy.layout(
         MediaLayoutInput(
@@ -168,6 +177,8 @@ final class RowChat {
           isOutgoing: isOutgoing,
           transcripts: transcripts,
           chrome: chrome,
+          displaySize: window,
+          playing: playing,
         ),
       ),
       items: items,
@@ -188,9 +199,25 @@ final class RowChat {
       ),
       null => child,
     };
+    Widget pictured(Widget child) => switch (pictures) {
+      final pictures? => MediaRowPicturesScope(
+        pictures: pictures,
+        showsRows: showsPictures,
+        child: child,
+      ),
+      null => child,
+    };
+    playback.rounds.addAll([
+      for (final item in items)
+        if (item.kind == MediaItemKind.round) item.id,
+    ]);
     await tester.pumpWidget(
       MediaScopes.wrap(
         MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: !animates),
+            child: child!,
+          ),
           home: Directionality(
             textDirection: direction,
             child: ContentAssetProvider(
@@ -203,21 +230,30 @@ final class RowChat {
                     body: SizedBox(
                       width: 400,
                       height: 600,
-                      child: list(
-                        ChatScrollView(
-                          dataSource: source,
-                          controller: controller,
-                          selectionController: selection,
-                          messageBuilder: (context, id, message, status, _) =>
-                              MediaTranscriptsBuilder(
-                                items: items,
-                                message: id,
-                                traits: traits,
-                                builder: (context, watched) => Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: view(id, {...watched, ...transcripts}),
+                      child: pictured(
+                        list(
+                          ChatScrollView(
+                            dataSource: source,
+                            controller: controller,
+                            selectionController: selection,
+                            messageBuilder: (context, id, message, status, _) =>
+                                MediaTranscriptsBuilder(
+                                  items: items,
+                                  message: id,
+                                  traits: traits,
+                                  builder: (context, watched) =>
+                                      MediaPlayingBuilder(
+                                        items: items,
+                                        builder: (context, playing) => Align(
+                                          alignment: Alignment.centerLeft,
+                                          child: view(id, {
+                                            ...watched,
+                                            ...transcripts,
+                                          }, playing),
+                                        ),
+                                      ),
                                 ),
-                              ),
+                          ),
                         ),
                       ),
                     ),

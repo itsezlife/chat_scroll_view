@@ -386,6 +386,13 @@ class MessageMediaView extends StatelessWidget {
     );
   }
 
+  bool _autoplays(MediaItem item, MediaCell cell, MediaBlock block) {
+    final plays = policy.autoplay.plays(cell, block);
+    return item.kind == MediaItemKind.round
+        ? policy.rows.round.loops(autoplay: plays, lifetime: item.lifetime)
+        : plays;
+  }
+
   MediaCellData? _dataOf(MediaBlock block, MediaCell cell) {
     final item = items[cell.itemId];
     if (item == null) return null;
@@ -395,14 +402,11 @@ class MessageMediaView extends StatelessWidget {
       item: item,
       block: block,
       family: policy.family,
-      autoplay: policy.autoplay.plays(cell, block),
+      autoplay: _autoplays(item, cell, block),
       downloadContext: downloadContext,
-      fileRow: switch (block) {
-        MediaBlock$FileStack() => block.rowOf(cell.itemId),
-        _ => null,
-      },
+      fileRow: block.rowOf(cell.itemId),
       fileStack: isRow ? policy.fileRows : null,
-      rows: isRow ? policy.rows : null,
+      rows: policy.rows,
       pressable: switch (selection) {
         final selection? => !selection.isSelectionMode,
         null => false,

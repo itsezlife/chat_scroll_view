@@ -8,11 +8,13 @@ import 'package:message_media/src/layout/media_file_row.dart';
 import 'package:message_media/src/layout/media_layout.dart';
 import 'package:message_media/src/layout/media_layout_input.dart';
 import 'package:message_media/src/layout/media_layout_text.dart';
+import 'package:message_media/src/layout/media_round_geometry.dart';
 import 'package:message_media/src/layout/media_transcript.dart';
 import 'package:message_media/src/layout/media_voice_parts.dart';
 import 'package:message_media/src/playback/media_playback_state.dart';
 import 'package:message_media/src/policy/media_file_text.dart';
 import 'package:message_media/src/policy/row/media_audio_row_policy.dart';
+import 'package:message_media/src/policy/row/media_round_row_policy.dart';
 import 'package:message_media/src/policy/row/media_row_clock.dart';
 import 'package:message_media/src/policy/row/media_transcript_look.dart';
 import 'package:message_media/src/policy/row/media_voice_row_policy.dart';
@@ -600,6 +602,7 @@ final class MediaFileStackPolicy {
     this.reservesTimeWidth = false,
     this.audio,
     this.voice,
+    this.round,
     this.transcript,
   });
 
@@ -855,6 +858,10 @@ final class MediaFileStackPolicy {
   /// `MessageMediaPolicy` puts its own rows' here.
   final MediaVoiceRowPolicy? voice;
 
+  /// The form of a `round` item, or null to lay it out as any file; a
+  /// `MessageMediaPolicy` puts its own rows' here.
+  final MediaRoundRowPolicy? round;
+
   /// The transcribe button of the items that have one
   /// (`MediaLayoutInput.transcripts`), or null for none.
   final MediaTranscriptLook? transcript;
@@ -995,6 +1002,97 @@ final class MediaFileStackPolicy {
           ),
         )
         .width;
+  }
+
+  /// The block of [items], a run of the layout: a round video's where this
+  /// has a form of it ([round]), else a stack ([layout]).
+  MediaBlock blockOf(
+    List<MediaItem> items,
+    MediaLayoutInput input, {
+    required double top,
+    required MediaNeighbour topSide,
+    required MediaNeighbour bottomSide,
+    required bool isLastBlock,
+  }) {
+    final round = this.round;
+    final item = items.first;
+    MediaBlock$FileStack stack() => layout(
+      items,
+      input,
+      top: top,
+      topSide: topSide,
+      bottomSide: bottomSide,
+      isLastBlock: isLastBlock,
+    );
+    if (round == null || item.kind != MediaItemKind.round) return stack();
+    final open = _openOf(item, input) != null;
+    final geometry = _roundOf(round, item, input);
+    final hasButton = geometry.hasButton;
+    final neighbours = MediaNeighbours(
+      top: topSide,
+      bottom: bottomSide,
+      left: MediaNeighbour.bubbleEdge,
+      right: MediaNeighbour.bubbleEdge,
+    );
+    if (open) {
+      final MediaBlock$FileStack(:rect, :cells, :rows) = stack();
+      return MediaBlock.round(
+        rect: rect,
+        cell: cells.single,
+        geometry: geometry,
+        row: rows.single,
+        disc: rows.single.control.shift(cells.single.rect.topLeft),
+        isOpen: true,
+        transcript: hasButton ? input.transcripts[item.id] : null,
+      );
+    }
+    return MediaBlock.round(
+      rect: Offset(0, top) & geometry.size,
+      cell: MediaCell(
+        itemId: item.id,
+        kind: item.kind,
+        rect: geometry.circle.translate(0, top),
+        neighbours: neighbours,
+        radii: MediaCornerRadii.all(geometry.diameter / 2),
+      ),
+      geometry: geometry,
+      transcript: hasButton ? input.transcripts[item.id] : null,
+    );
+  }
+
+  MediaRoundGeometry _roundOf(
+    MediaRoundRowPolicy round,
+    MediaItem item,
+    MediaLayoutInput input,
+  ) {
+    final hasButton = _transcriptOf(item, input) != null;
+    final window =
+        input.displaySize ?? Size(input.availableWidth, input.availableWidth);
+    final side = input.tabletMinSide ?? window.shortestSide;
+    final idle = round.look.size.sizeOf(
+      windowSide: side,
+      widthClass: input.windowWidthClass,
+      available:
+          input.availableWidth - (hasButton ? round.look.button.room : 0),
+    );
+    final playing = input.playing.contains(item.id);
+    final grown = switch (round.growth) {
+      final growth? => growth.sizeOf(
+        idle,
+        window: window.width > window.height ? window : Size(side, side),
+        rowWidth: input.availableWidth,
+        keyboardUp: input.keyboardUp,
+      ),
+      null => idle,
+    };
+    return MediaRoundGeometry(
+      look: round.look,
+      idle: idle,
+      grown: math.max(idle, math.min(grown, input.availableWidth)),
+      growth: playing ? 1 : 0,
+      isOutgoing: input.isOutgoing,
+      hasButton: hasButton,
+    );
   }
 
   /// Lays [items] out as one stack whose top is at [top], its outer top and
@@ -1360,8 +1458,13 @@ final class MediaFileStackPolicy {
     );
   }
 
-  MediaVoiceRowPolicy? _voiceOf(MediaItem item) =>
-      item.kind == MediaItemKind.voice ? voice : null;
+  // A round is laid out as a row only once its transcript is open, and then
+  // as a voice message is.
+  MediaVoiceRowPolicy? _voiceOf(MediaItem item) => switch (item.kind) {
+    MediaItemKind.voice => voice,
+    MediaItemKind.round when round != null => voice,
+    _ => null,
+  };
 
   /// The style of a voice row's time over [base].
   TextStyle voiceTimeOver(TextStyle base) =>
@@ -1614,6 +1717,7 @@ final class MediaFileStackPolicy {
     bool? reservesTimeWidth,
     MediaAudioRowPolicy? audio,
     MediaVoiceRowPolicy? voice,
+    MediaRoundRowPolicy? round,
     MediaTranscriptLook? transcript,
   }) => MediaFileStackPolicy(
     width: width ?? this.width,
@@ -1643,6 +1747,7 @@ final class MediaFileStackPolicy {
     reservesTimeWidth: reservesTimeWidth ?? this.reservesTimeWidth,
     audio: audio ?? this.audio,
     voice: voice ?? this.voice,
+    round: round ?? this.round,
     transcript: transcript ?? this.transcript,
   );
 
@@ -1674,6 +1779,7 @@ final class MediaFileStackPolicy {
       other.reservesTimeWidth == reservesTimeWidth &&
       other.audio == audio &&
       other.voice == voice &&
+      other.round == round &&
       other.transcript == transcript;
 
   @override
@@ -1703,6 +1809,7 @@ final class MediaFileStackPolicy {
     reservesTimeWidth,
     audio,
     voice,
+    round,
     transcript,
   ]);
 }
