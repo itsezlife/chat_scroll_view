@@ -131,4 +131,23 @@ void main() {
     rig.dependencies.playback.bar.close();
     await rig.leave();
   });
+
+  testWidgets('back asks before a recording is lost: the user stays with it, '
+      'or lets it go', (tester) async {
+    final rig = await SoundScreenRig.pump(tester);
+    rig.session.onLeave = RecordLeave.asksToDiscard;
+    final press = await hold(rig);
+
+    await tester.binding.handlePopRoute();
+    await rig.settle();
+    expect(find.byKey(const ValueKey('chrome-alert-cancel')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('chrome-alert-cancel')));
+    await rig.settle();
+    expect(find.byType(ChatRecordRow), findsOneWidget);
+    expect(rig.dependencies.recording.session.phase.value.ownerKey, isNotNull);
+
+    await press.cancel();
+    rig.session.onLeave = RecordLeave.mayLeave;
+    await rig.leave();
+  });
 }

@@ -60,7 +60,7 @@ start-up work composes itself in `data/<feature>_composition.dart`.
 | `capabilities/` | the open chat's rights and content protection | `ChatCapabilitiesBinding` | the `ChatCapabilities` that `AccountChats` answers |
 | `wallpaper/` | the chats' wallpaper | `AppWallpaper`, `AppWallpaperScope` | `WallpaperChoice` |
 | `notifications/` | message notifications, the permission, their settings | `NotificationsComposition` | `PlatformNotifications`, `NotifySettingsServer` |
-| `audio/` | who may sound or record, the short sounds and haptics, their two switches | `AudioComposition`, `AppAudio` | `SoundPorts` |
+| `audio/` | who may sound or record; the short sounds and haptics; the one player with its bar, full player and floating round video; the recorder and its place in the composer; what is played once | `AudioComposition`, `PlaybackComposition`, `RecordingComposition`; `AppAudio`, `AppPlayback`, `AppRecording` | `SoundPorts` |
 | `settings/` | the settings page and its row widgets | `SettingsPage` | `SettingsGroups`; a group left out hides its section |
 | `contacts/` | the contacts page | `ContactsController` | `AccountCommands` |
 | `diagnostics/` | the journal and the Logs screen | `DiagnosticsJournal`, `DiagnosticsPage` | `JournalStore` |
@@ -166,7 +166,7 @@ Push is wired on neither ([Notifications](#notifications)).
 These controls exist and answer with a "Not built yet" notice (`NotBuilt`,
 `lib/src/common/l10n/not_built.dart`): forward, reply, pin a message,
 delete from the media viewer, share a picture or a video, copy an image, voice
-messages, opening the Downloads folder, opening a linked page over the chat,
+messages on a device without a recorder, opening the Downloads folder, opening a linked page over the chat,
 sending pasted media, and an emoji's effect on the other side.
 
 Push notifications are declared and not wired; the Supabase backend has the
@@ -529,10 +529,36 @@ it, in the chat on screen.
 The samples in [`assets/cues/`](assets/cues/README.md) are **placeholders**,
 four plain tones, one per sound slot. Replace the files, keep the names.
 
-Some haptics of the app's own code still call the system directly, so the
-"Haptics" switch does not reach them: the chat session's commands and
-reactions, the selection's cap, the composer, its caption dock and the media
-editor's emoji panel.
+The app's own moments (an emoji picked, a link held) are `ChatMoments`, rows
+beside the packages' own. One haptic goes past the door and its switch: the
+selection's cap, a vibration of a length the door's player does not have.
+
+## Voices, round videos and music
+
+One player (`AppPlayback`) plays every chat's voices, round videos and music
+and outlives the chat's screen: the bar under the headers, the full player, the
+floating round video and the system's own controls all show it. A row plays
+through its chat (`ChatPlayback`), which queues what comes next in it.
+
+Holding the composer's button records (`AppRecording`), a tap on it switches
+between a voice and a round video. A recording that waits is kept over a
+restart where files are kept, not in a browser. What an outgoing message cannot
+say yet of a recording, how loud it was and that it plays once, is kept on this
+device by `SentRecordings`; what was played once is kept by `SpentContent`. A
+server would do both.
+
+A message played once opens on its own surface. Nothing keeps the app's window
+out of screenshots meanwhile: `AppPlayback` takes a `ViewOnceDevice`, and the
+app has none.
+
+The bundled voices, music and round videos are computed tones and shapes
+([`assets/sounds/`](assets/sounds/README.md)).
+
+Not built: transcripts and dictation (no recogniser; their buttons do not
+show), playing on in the background on a phone (the declarations are missing).
+
+`integration_test/chat_audio_test.dart` plays one of each on a device, muted.
+On a phone it takes the installed app's place, and its data with it.
 
 ## Account sync on the demo chats
 

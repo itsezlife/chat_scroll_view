@@ -169,11 +169,13 @@ final class OutgoingAttachments {
     return OutgoingMediaItem(
       mediaKey: mediaKey,
       kind: switch ((form, kind)) {
+        // A sound is music however it was sent.
+        (_, AttachKind.audio) => MediaItemKind.audio,
         (SendForm.file, _) => MediaItemKind.file,
         (_, AttachKind.photo) => MediaItemKind.photo,
         (_, AttachKind.video) => MediaItemKind.video,
         (_, AttachKind.animation) => MediaItemKind.animation,
-        (_, AttachKind.audio || AttachKind.file) => MediaItemKind.file,
+        (_, AttachKind.file) => MediaItemKind.file,
       },
       width: prepared?.dimensions?.width ?? item.effectiveDimensions?.width,
       height: prepared?.dimensions?.height ?? item.effectiveDimensions?.height,

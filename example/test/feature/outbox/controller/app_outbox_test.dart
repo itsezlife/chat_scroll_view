@@ -689,6 +689,33 @@ void main() {
       expect(mediaAt(history), hasLength(2));
     });
 
+    test('an attached sound is music in its row, in whichever form it was '
+        'sent', () async {
+      final bound = await openChat();
+      const song = AttachItem(
+        id: AttachItemId('song'),
+        source: AttachSource.file('/music/Morning.mp3'),
+        kind: AttachKind.audio,
+        facts: AttachFacts(
+          name: 'Morning.mp3',
+          byteSize: 2000,
+          mimeType: 'audio/mpeg',
+          duration: Duration(seconds: 90),
+        ),
+      );
+      for (final form in SendForm.values) {
+        final [sent] = bound.sendPlanned(
+          [PlannedSend.single(song, form: form)],
+          bodies: [''],
+          prepared: {song.id: prepared('/music/Morning.mp3')},
+        );
+        final [item] = mediaAt(sent!.position);
+        expect(item.kind, MediaItemKind.audio, reason: form.name);
+        expect(item.descriptor.duration, const Duration(seconds: 90));
+        expect(item.descriptor.fileName, 'Morning.mp3');
+      }
+    });
+
     test('what goes behind a spoiler is behind it in the row, sent and '
         'stored; a file is not', () async {
       final bound = await openChat();

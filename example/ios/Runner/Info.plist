@@ -80,9 +80,9 @@
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Lets you take a photo or a video to send.</string>
+	<string>Lets you take a photo, a video or a round video message to send.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Records the sound of the videos you take.</string>
+	<string>Records your voice messages and the sound of the videos you take.</string>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
 		<string>$(PRODUCT_BUNDLE_IDENTIFIER).mpx.transfer.*</string>

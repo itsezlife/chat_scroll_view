@@ -173,6 +173,9 @@ final class OutgoingMessageSender$Supabase
     MediaItemKind.video => CapabilityAction.sendVideo,
     MediaItemKind.animation => CapabilityAction.sendAnimation,
     MediaItemKind.file => CapabilityAction.sendFile,
+    MediaItemKind.audio => CapabilityAction.sendAudio,
+    MediaItemKind.voice => CapabilityAction.sendVoice,
+    MediaItemKind.round => CapabilityAction.sendRoundVideo,
     _ => CapabilityAction.sendPhoto,
   };
 }
