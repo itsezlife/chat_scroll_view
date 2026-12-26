@@ -1,7 +1,9 @@
 import 'package:chat_outbox/chat_outbox.dart' show OutboxIdStore;
+import 'package:chat_scroll_view_example/src/backend/account_library.dart';
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_chats.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_commands.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_library.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_reactions.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
@@ -47,7 +49,7 @@ final class AccountBackend$Fake implements AccountBackend {
   /// The server's link opens on [monitor], the app's connection status,
   /// whose network going cuts it off; without a log to catch up over, it acts
   /// the catch-up of a reconnect. [commandLatency] is how long a chat list command
-  /// takes, an edit, a delete and a read mark too.
+  /// takes, an edit, a delete, a read mark and a request for packs too.
   ///
   /// The user's own media is told to [media] as its messages are read, the
   /// newest of each chat at once: the chat list's thumbs draw before any chat
@@ -64,11 +66,15 @@ final class AccountBackend$Fake implements AccountBackend {
     KeyValueStore? store,
   }) async {
     bool cut() => !monitor.network;
+    server.requests
+      ..cut = cut
+      ..latency = commandLatency;
     final link = ChatServerLink(monitor, actsCatchUp: draftOf == null);
     final log = await SyncSource$Fake.load(
       server: server,
       listsChats: draftOf != null,
-      describe: describe,
+      // The server names its own content; the app, what only the device has.
+      describe: (key) => server.library.descriptorOf(key) ?? describe(key),
       drafts: switch (draftOf) {
         final draftOf? => await _draftsOf(server.seed, draftOf),
         null => const {},
@@ -185,6 +191,9 @@ final class AccountBackend$Fake implements AccountBackend {
   @override
   MentionDirectory get mentions => MentionDirectory$Fake(server.seed);
 
+  @override
+  late final AccountLibrary library = AccountLibrary$Fake(server);
+
   bool _$disposed = false;
 
   /// Frees the presence, the log and the link; the server is its maker's.
@@ -193,6 +202,7 @@ final class AccountBackend$Fake implements AccountBackend {
     if (_$disposed) return;
     _$disposed = true;
     _$presence?.dispose();
+    library.dispose();
     log.dispose();
     serverLink.dispose();
   }

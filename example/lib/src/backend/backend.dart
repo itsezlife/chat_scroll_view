@@ -11,6 +11,7 @@ import 'package:chat_outbox/chat_outbox.dart'
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatDataSource, IChatMessage;
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
+import 'package:chat_scroll_view_example/src/backend/account_library.dart';
 import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/backend/notify_settings_server.dart';
 import 'package:chat_scroll_view_example/src/backend/push_devices.dart';
@@ -80,6 +81,9 @@ abstract interface class AccountBackend {
 
   /// Who and what a message written in these chats may name.
   MentionDirectory get mentions;
+
+  /// The packs of stickers and custom emoji the server keeps.
+  AccountLibrary get library;
 
   /// Lets go of the server. Idempotent.
   void dispose();

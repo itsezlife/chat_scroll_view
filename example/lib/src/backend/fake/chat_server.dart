@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_seeds.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_change.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_library.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_log.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_message.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_reactions.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_send.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
@@ -164,6 +166,16 @@ final class ChatServer$Fake {
   /// The account the server was made with: who it is of, its people, its
   /// chats and what the user may do in them.
   final AccountSeed seed;
+
+  /// The way in and out of the handlers: [library]'s so far.
+  final ChatServerRequests requests = ChatServerRequests();
+
+  /// The packs the server keeps.
+  late final ChatServerLibrary library = ChatServerLibrary(
+    packs: seed.packs,
+    content: seed.content,
+    requests: requests,
+  );
 
   /// What the chats start with: the [seed]'s, dated [seededAt].
   late final ChatSeeds seeds = ChatSeeds(seed.histories, at: seededAt);

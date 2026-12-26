@@ -9,6 +9,7 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'backend/account_commands_test.dart' as account_commands_test;
+import 'backend/account_library_test.dart' as account_library_test;
 import 'backend/account_messages_test.dart' as account_messages_test;
 import 'backend/backend_imports_test.dart' as backend_imports_test;
 import 'backend/backend_test.dart' as backend_test;
@@ -1405,6 +1406,7 @@ void main() {
     giphy_gif_source_test.main,
   );
   group('backend/account_commands_test.dart', account_commands_test.main);
+  group('backend/account_library_test.dart', account_library_test.main);
   group('backend/account_messages_test.dart', account_messages_test.main);
   group('backend/backend_imports_test.dart', backend_imports_test.main);
   group('backend/backend_test.dart', backend_test.main);
