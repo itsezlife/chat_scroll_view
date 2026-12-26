@@ -3,8 +3,10 @@ import 'package:chat_capabilities/chat_capabilities.dart'
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_client.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_library_adapter.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_reactions_adapter.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_request_adapter.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
 import 'package:chat_scroll_view_example/src/common/model/available_reactions.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart';
@@ -16,21 +18,31 @@ import 'package:content_model/content_model.dart';
 /// | who reacted | `get_message_reactors` |
 /// | the oldest unread one | `get_oldest_unread_reaction` |
 /// | the user's rights | `get_reaction_rules` |
-/// | which there are | none: the schema holds each chat's rules and no list |
+/// | which there are | `get_available_reactions` |
 ///
 /// A server not reached, or answering something else, is
-/// [ReactionsUnreachable]; a refusal goes up as [BackendFailure$Refused].
+/// [ReactionsUnreachable], and so is a project without the function's
+/// migration; a refusal goes up as [BackendFailure$Refused].
 final class AccountReactions$Supabase
     implements AccountReactions, ReactorsSource, UnreadReactionsSource {
-  /// The reactions [_client] answers.
-  const AccountReactions$Supabase(this._client);
+  /// The reactions [_client] answers to [session]'s user.
+  const AccountReactions$Supabase(
+    this._client, {
+    required BackendSession session,
+  }) : _session = session;
 
   final BackendClient _client;
+  final BackendSession _session;
 
-  /// None: `reactions_list` is one chat's rule, told with its [rightsIn], and
-  /// the server takes any emoji where a chat allows all.
+  /// The first question of a launch, maybe the first ever: the session joins
+  /// before it.
   @override
-  Future<AvailableReactions> available() async => AvailableReactions.none;
+  Future<AvailableReactions> available() => _reach(() async {
+    await _session.userId();
+    return BackendLibraryAdapter.reactionsOf(
+      await _client.availableReactions(),
+    );
+  });
 
   @override
   ReactorsSource get reactors => this;

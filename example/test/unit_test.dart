@@ -41,8 +41,12 @@ import 'backend/fake/reactors_source_test.dart' as reactors_source_test;
 import 'backend/fake/sync_source_state_test.dart' as sync_source_state_test;
 import 'backend/fake/sync_source_test.dart' as sync_source_test;
 import 'backend/fake/upload_transport_test.dart' as upload_transport_test;
+import 'backend/supabase/account_library_supabase_test.dart'
+    as account_library_supabase_test;
 import 'backend/supabase/backend_adapter_test.dart' as backend_adapter_test;
 import 'backend/supabase/backend_client_test.dart' as backend_client_test;
+import 'backend/supabase/backend_library_adapter_test.dart'
+    as backend_library_adapter_test;
 import 'backend/supabase/backend_message_cache_test.dart'
     as backend_message_cache_test;
 import 'backend/supabase/backend_reactions_test.dart' as backend_reactions_test;
@@ -56,6 +60,8 @@ import 'backend/supabase/chat_history_remote_supabase_test.dart'
     as chat_history_remote_supabase_test;
 import 'backend/supabase/dto/backend_error_dto_test.dart'
     as backend_error_dto_test;
+import 'backend/supabase/dto/backend_library_dto_test.dart'
+    as backend_library_dto_test;
 import 'backend/supabase/dto/backend_message_dto_test.dart'
     as backend_message_dto_test;
 import 'backend/supabase/dto/backend_presence_dto_test.dart'
@@ -65,6 +71,7 @@ import 'backend/supabase/dto/backend_settings_dto_test.dart'
 import 'backend/supabase/dto/backend_sync_dto_test.dart'
     as backend_sync_dto_test;
 import 'backend/supabase/legacy_senders_test.dart' as legacy_senders_test;
+import 'backend/supabase/library_seed_test.dart' as library_seed_test;
 import 'backend/supabase/presence_source_supabase_test.dart'
     as presence_source_supabase_test;
 import 'backend/supabase/sync_source_supabase_test.dart'
@@ -2029,4 +2036,17 @@ void main() {
     'feature/media_save/data/library_file_save_test.dart',
     library_file_save_test.main,
   );
+  group(
+    'backend/supabase/account_library_supabase_test.dart',
+    account_library_supabase_test.main,
+  );
+  group(
+    'backend/supabase/backend_library_adapter_test.dart',
+    backend_library_adapter_test.main,
+  );
+  group(
+    'backend/supabase/dto/backend_library_dto_test.dart',
+    backend_library_dto_test.main,
+  );
+  group('backend/supabase/library_seed_test.dart', library_seed_test.main);
 }

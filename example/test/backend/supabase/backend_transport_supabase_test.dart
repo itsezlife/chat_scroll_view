@@ -7,6 +7,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport_supabase.dart';
@@ -151,6 +152,16 @@ void main() {
     ('a chat of others', sqlState('42501'), _refused('forbidden')),
     ('a user taken', sqlState('23505'), _refused('user_taken')),
     ('nothing there', sqlState('P0002'), _refused('not_found')),
+    (
+      'a function whose migration is not deployed',
+      sqlState('PGRST202'),
+      _unreachable(answered: true),
+    ),
+    (
+      'a table whose migration is not deployed',
+      sqlState('42P01'),
+      _unreachable(answered: true),
+    ),
     ('any other', sqlState('53300'), _unreachable(answered: true)),
     ('no answer in time', _silent, _unreachable(answered: false)),
     ('a closed socket', _closed, _unreachable(answered: false)),
@@ -166,6 +177,142 @@ void main() {
       );
     });
   }
+
+  group('a file', () {
+    final bytes = Uint8List.fromList([1, 2, 3, 4]);
+
+    test('is asked by its path in the bucket, whole or by range, the last '
+        'byte included, as the signed-in user', () async {
+      final asked = <http.Request>[];
+      final transport = _transport((request) {
+        asked.add(request);
+        return http.Response.bytes(bytes, 206, request: request);
+      });
+
+      expect(await transport.download('library', 'dogs/a b.png'), bytes);
+      await transport.download('library', 'a.png', start: 4, end: 8);
+      await transport.download('library', 'a.png', start: 4);
+
+      expect(asked.first.method, 'GET');
+      expect(asked.first.url.path, '/storage/v1/object/library/dogs/a%20b.png');
+      expect(asked.first.headers['Authorization'], 'Bearer key');
+      expect(
+        [for (final request in asked) request.headers['range']],
+        [null, 'bytes=4-7', 'bytes=4-'],
+      );
+    });
+
+    // Storage tells its own status in the body, whatever the response's.
+    _Answer storage(int status, String code, String message) => _json({
+      'statusCode': '$status',
+      'error': code,
+      'message': message,
+    }, status: 400);
+
+    final failures = <(String, _Answer, Matcher)>[
+      (
+        'there is not',
+        storage(404, 'not_found', 'Object not found'),
+        _refused('not_found'),
+      ),
+      (
+        'there is not, said by the response',
+        _json({'message': 'Object not found'}, status: 404),
+        _refused('not_found'),
+      ),
+      (
+        'of a bucket there is not',
+        storage(404, 'Bucket not found', 'Bucket not found'),
+        _refused('bucket_not_found'),
+      ),
+      (
+        'of a session that ran out',
+        storage(403, 'Unauthorized', 'jwt expired'),
+        _refused('unauthorized'),
+      ),
+      (
+        'with Storage down',
+        (request) => http.Response('<html>', 503, request: request),
+        _unreachable(answered: true),
+      ),
+      (
+        'asked for too often',
+        storage(429, 'too_many_requests', 'slow down'),
+        _unreachable(answered: true),
+      ),
+      ('without an answer in time', _silent, _unreachable(answered: false)),
+      ('over a closed socket', _closed, _unreachable(answered: false)),
+    ];
+    for (final (name, answer, failure) in failures) {
+      test(name, () async {
+        await expectLater(
+          _transport(
+            answer,
+            timeout: _timeoutOf(answer),
+          ).download('library', 'a.png'),
+          throwsA(failure),
+        );
+      });
+    }
+
+    test('may take longer than the timeout while its bytes come, and is given '
+        'up when they stop', () async {
+      const step = Duration(milliseconds: 200);
+      BackendTransport$Supabase over(Stream<List<int>> body) {
+        final client = SupabaseClient(
+          'http://backend.test',
+          'key',
+          httpClient: MockClient.streaming(
+            (request, _) async => http.StreamedResponse(body, 200),
+          ),
+          authOptions: const AuthClientOptions(autoRefreshToken: false),
+        );
+        addTearDown(client.dispose);
+        return BackendTransport$Supabase(
+          client,
+          health: Uri.parse('http://backend.test/auth/v1/health'),
+          apiKey: 'key',
+          timeout: step * 3,
+        );
+      }
+
+      final slow = Stream.periodic(step, (n) => [n]).take(5);
+      expect(await over(slow).download('library', 'a.png'), [0, 1, 2, 3, 4]);
+
+      final stopped = StreamController<List<int>>()..add([1]);
+      addTearDown(stopped.close);
+      await expectLater(
+        over(stopped.stream).download('library', 'a.png'),
+        throwsA(_unreachable(answered: false)),
+      );
+    });
+
+    test('cut in the middle is not reached', () async {
+      final client = SupabaseClient(
+        'http://backend.test',
+        'key',
+        httpClient: MockClient.streaming(
+          (request, _) async => http.StreamedResponse(
+            Stream.fromFutures([
+              Future.value([1, 2]),
+              Future.error(http.ClientException('Connection closed')),
+            ]),
+            200,
+          ),
+        ),
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+      );
+      addTearDown(client.dispose);
+      await expectLater(
+        BackendTransport$Supabase(
+          client,
+          health: Uri.parse('http://backend.test/auth/v1/health'),
+          apiKey: 'key',
+        ).download('library', 'a.png'),
+        throwsA(_unreachable(answered: false)),
+      );
+    });
+  });
 
   final signIns = <(String, _Answer, Matcher)>[
     (

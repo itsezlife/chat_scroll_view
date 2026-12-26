@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
@@ -21,7 +22,16 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// | an RPC refused for a reason the caller caused (SQLSTATE 28000 or PGRST301–303 `unauthorized`, 22023 `malformed_frame`, 42501 `forbidden`, 23505 `user_taken`, P0002 `not_found`) | [BackendFailure$Refused] |
 /// | a reaction refused by the chat's rules (SQLSTATE RX001, the reason as its message) | [BackendFailure$Refused] with that reason (`ReactionRefusal.denialOf`) |
 /// | any other RPC failure | [BackendFailure$Unreachable.answered] |
+/// | a file that is not in its bucket, or not there for the user | [BackendFailure$Refused] `not_found`; without the bucket `bucket_not_found` |
+/// | Storage's 401 / 403, its 5xx / 408 / 429 | [BackendFailure$Refused] `unauthorized`, [BackendFailure$Unreachable.answered] |
 /// | an Auth failure the server may get over: a fetch that can be retried, a 5xx | [BackendFailure$Unreachable], [BackendFailure$Unreachable.answered]; any other is [BackendFailure$Refused] `unauthorized` |
+///
+/// "Any other RPC failure" takes in a function or a table whose migration the
+/// project does not have (PGRST202, 42P01): it may have it later, and until
+/// then nothing it answers may be read as "there is none".
+///
+/// A [download] waits [timeout] for the answer and then for each piece of the
+/// body: a long file may take longer as a whole.
 ///
 /// The two kinds of unreachable differ for the connection status: an HTTP
 /// status, a slug and a database error came from the server (answered); a
@@ -62,7 +72,7 @@ final class BackendTransport$Supabase implements BackendTransport {
   /// The project's publishable key, which the health endpoint takes.
   final String apiKey;
 
-  /// How long one call waits for its answer.
+  /// How long one call waits for its answer, and a file for more of its bytes.
   final Duration timeout;
 
   /// How long a probe waits for its answer.
@@ -131,6 +141,48 @@ final class BackendTransport$Supabase implements BackendTransport {
     } on Exception catch (error) {
       throw _failureOf(error);
     }
+  }
+
+  @override
+  Future<Uint8List> download(
+    String bucket,
+    String path, {
+    int start = 0,
+    int? end,
+  }) async {
+    final file = client.storage.from(bucket);
+    if (start > 0 || end != null) {
+      // The header names the last byte, not the one after it.
+      file.setHeader('range', 'bytes=$start-${end == null ? '' : end - 1}');
+    }
+    try {
+      return await _collected(file.downloadStream(path).timeout(timeout));
+    } on StorageException catch (error) {
+      throw _storageFailureOf(error);
+    } on Exception catch (error) {
+      throw _failureOf(error);
+    }
+  }
+
+  // [chunks] as one, or their first error at once. `Stream.forEach` and an
+  // `await for` end only when the cancel does, and the cancel of a request
+  // nothing answered never does.
+  static Future<Uint8List> _collected(Stream<Uint8List> chunks) {
+    final collected = Completer<Uint8List>();
+    final bytes = BytesBuilder(copy: false);
+    late final StreamSubscription<Uint8List> reading;
+    reading = chunks.listen(
+      bytes.add,
+      onError: (Object error, StackTrace stackTrace) {
+        if (collected.isCompleted) return;
+        collected.completeError(error, stackTrace);
+        unawaited(reading.cancel());
+      },
+      onDone: () {
+        if (!collected.isCompleted) collected.complete(bytes.takeBytes());
+      },
+    );
+    return collected.future;
   }
 
   @override
@@ -253,6 +305,42 @@ final class BackendTransport$Supabase implements BackendTransport {
     // failed lookup, a session it could not refresh).
     _ => BackendFailure.unreachable(error),
   };
+
+  // The same of a file. The client hands over the response's status and its
+  // body as text; Storage puts a status of its own in that body, and it is the
+  // one that counts: a missing file comes as a 400 that says 404.
+  static BackendFailure _storageFailureOf(StorageException error) {
+    final body = switch (_jsonOf(error.message)) {
+      final Map<String, dynamic> body => body,
+      _ => const <String, dynamic>{},
+    };
+    final status = int.tryParse('${body['statusCode'] ?? error.statusCode}');
+    final message = switch (body['message']) {
+      final String message => message,
+      _ => error.message,
+    };
+    return switch (status) {
+      // Not a status: the client's word for a request nothing answered.
+      null => BackendFailure.unreachable(error),
+      >= 500 || 408 || 429 => BackendFailure.busy(error),
+      401 || 403 => BackendFailure.refused('unauthorized', message),
+      404 when message.startsWith('Bucket') => BackendFailure.refused(
+        'bucket_not_found',
+        message,
+      ),
+      404 => BackendFailure.refused('not_found', message),
+      _ => BackendFailure.refused('http_$status', message),
+    };
+  }
+
+  static Object? _jsonOf(String text) {
+    try {
+      return jsonDecode(text) as Object?;
+    } on FormatException {
+      // A gateway's page: the response's own status tells.
+      return null;
+    }
+  }
 
   // The same of a sign-in, whose refusal is Auth's own.
   static BackendFailure _authFailureOf(AuthException error) => switch (error) {

@@ -1,7 +1,9 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_library_dto.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_message_dto.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_presence_dto.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_settings_dto.dart';
@@ -267,6 +269,91 @@ final class BackendClient {
     BackendReactionRulesDto.fromJson,
   );
 
+  /// The reactions there are, each a content key, in the server's order
+  /// (`get_available_reactions`).
+  Future<List<String>> availableReactions() => _decoded(
+    'get_available_reactions',
+    () async =>
+        switch (await _transport.rpc('get_available_reactions', const {})) {
+          final List<Object?> keys => [
+            for (final key in keys)
+              switch (key) {
+                final String key => key,
+                final other => throw FormatException('$other is no reaction'),
+              },
+          ],
+          final other => throw FormatException(
+            'get_available_reactions answered $other',
+          ),
+        },
+  );
+
+  // --- The content library --------------------------------------------------
+
+  /// The most packs, or pieces of content, one page of the library has.
+  static const int libraryPageLimit = 100;
+
+  /// The most keys one [describeContent] takes.
+  static const int describedKeysLimit = 100;
+
+  /// [limit] of the user's packs after [cursor] (`get_installed_packs`).
+  Future<BackendInstalledPacksDto> installedPacks({
+    required int limit,
+    String? cursor,
+  }) => _rpcObject('get_installed_packs', {
+    'p_limit': math.min(limit, libraryPageLimit),
+    'p_cursor': ?cursor,
+  }, BackendInstalledPacksDto.fromJson);
+
+  /// The pack [id] with everything in it; null when there is none
+  /// (`get_pack`).
+  Future<BackendPackDto?> pack(String id) =>
+      _rpcMaybe('get_pack', {'p_pack_id': id}, BackendPackDto.fromJson);
+
+  /// [limit] of what the pack [id] holds after [cursor]
+  /// (`get_pack_contents`).
+  Future<BackendContentPageDto> packContents(
+    String id, {
+    required int limit,
+    String? cursor,
+  }) => _rpcObject('get_pack_contents', {
+    'p_pack_id': id,
+    'p_limit': math.min(limit, libraryPageLimit),
+    'p_cursor': ?cursor,
+  }, BackendContentPageDto.fromJson);
+
+  /// [limit] of the content [query] finds after [cursor]
+  /// (`search_content`).
+  Future<BackendContentPageDto> searchContent(
+    String query, {
+    required int limit,
+    String? cursor,
+  }) => _rpcObject('search_content', {
+    'p_query': query,
+    'p_limit': math.min(limit, libraryPageLimit),
+    'p_cursor': ?cursor,
+  }, BackendContentPageDto.fromJson);
+
+  /// What each of [keys] is, [describedKeysLimit] of them at most; one there
+  /// is not is left out (`describe_content`).
+  Future<List<BackendContentItemDto>> describeContent(List<String> keys) =>
+      _rpcList('describe_content', {
+        'p_keys': keys,
+      }, BackendContentItemDto.fromJson);
+
+  /// Where the file of [key] is; null when there is none
+  /// (`get_content_file`).
+  Future<BackendContentFileDto?> contentFile(String key) => _rpcMaybe(
+    'get_content_file',
+    {'p_key': key},
+    BackendContentFileDto.fromJson,
+  );
+
+  /// The bytes at [path] of the library's bucket from [start] up to but
+  /// without [end]: [BackendTransport.download].
+  Future<Uint8List> downloadContent(String path, {int start = 0, int? end}) =>
+      _transport.download('library', path, start: start, end: end);
+
   // --- The user's chats ----------------------------------------------------
 
   /// Changes the user's settings of [chatId] (`update_chat_settings`).
@@ -470,6 +557,19 @@ final class BackendClient {
     function,
     () async =>
         decode(_objectOf(function, await _transport.rpc(function, params))),
+  );
+
+  // An RPC that answers an object, or null for none.
+  Future<T?> _rpcMaybe<T extends Object>(
+    String function,
+    Map<String, Object?> params,
+    T Function(Map<String, dynamic> json) decode,
+  ) => _decoded(
+    function,
+    () async => switch (await _transport.rpc(function, params)) {
+      null => null,
+      final json => decode(_objectOf(function, json)),
+    },
   );
 
   // An RPC that answers an array of objects.

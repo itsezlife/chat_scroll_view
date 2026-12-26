@@ -22,11 +22,12 @@ flutter run --dart-define-from-file=config/development.supabase.json
 2. `supabase db push`
 3. Apply seed SQL on the target database (or run generator + push seeds)
 4. `supabase functions deploy load_chats load_chat load_messages send_message edit_message delete_message changes_since get_read_state update_read_state get_state get_difference load_dialogs get_peer_dialogs` (the account sync functions verify the caller's JWT: keep `verify_jwt` on)
-5. Seed order: `seed.sql` (disables last-message trigger) → `demo_messages.sql` → `chat_last_message_backfill.sql` (backfill + re-enable trigger) → `sync_demo.sql` (the second user and the other chats)
+5. Seed order: `seed.sql` (disables last-message trigger) → `demo_messages.sql` → `chat_last_message_backfill.sql` (backfill + re-enable trigger) → `sync_demo.sql` (the second user and the other chats) → `content_library.sql` (packs and reactions)
 6. Enable Realtime for `public.messages`, `public.chat_read_state` and `public.user_updates` if not already published
 7. Turn on anonymous sign-ins (Authentication → Sign In / Providers); `config.toml` does it locally
 8. Schedule `select public.purge_user_updates('30 days')` (pg_cron, daily) beside `purge_message_tombstones`
-9. Pushes: [Notifications → Setup](#setup-by-hand) (Firebase, secrets, pg_net, pg_cron, Vault, `push_dispatch`)
+9. Packs and their files: [Content library](#content-library)
+10. Pushes: [Notifications → Setup](#setup-by-hand) (Firebase, secrets, pg_net, pg_cron, Vault, `push_dispatch`)
 
 ## Tests
 
@@ -40,8 +41,8 @@ tests/local/run.sh --seed  # … after loading the seeds too
 `tests/local/run.sh` needs only Postgres binaries (`initdb`, `pg_ctl`,
 `psql`; Homebrew's `postgresql@17` is found on its own): it makes a cluster
 in a temporary directory, loads `tests/local/stub.sql` (the roles,
-`auth.uid()`, the Realtime publication and Realtime's broadcast table and
-functions a Supabase database has) and
+`auth.uid()`, the Realtime publication, Realtime's broadcast table and
+functions, and Storage's two tables a Supabase database has) and
 `tests/local/pgtap.sql` (the pgTAP assertions the tests use), applies every
 migration, runs each `tests/database/*.test.sql`, then each
 `tests/local/*.check.sh`, and removes the cluster. `--keep` leaves it
@@ -472,6 +473,90 @@ hosted project by the change that added it: `supabase db push` first, then
 `supabase functions deploy load_messages changes_since` (they call
 `get_message_reactions`).
 
+## Content library
+
+Packs of stickers and custom emoji, what each piece of content is, the packs
+each user has, the files in Storage, and the reactions there are.
+
+Migration `20261226000000_content_library.sql`:
+
+| Table | A row | Read by |
+| --- | --- | --- |
+| `content_packs` | a pack: kind, title, cover, whether new users are given it (`default_rank`) | every signed-in user |
+| `content_items` | a piece of content by its key: what it is, its pack and place there, its file's `storage_path` | every signed-in user |
+| `user_packs` | a pack a user has, and its place in their list | that user |
+| `available_reactions` | a reaction, and its place | every signed-in user |
+
+Row level security is on for all four, and no client writes them: the first
+two and the reactions are seeded, and a trigger gives a new user the default
+packs (`give_default_packs`, which the seed runs for the users there are).
+Installing and removing a pack stays on the device: there is no call for it.
+
+A file is an object of the private bucket `library`. Its policy lets in who
+the functions do, a signed-in user that has joined.
+
+| RPC | Answers |
+| --- | --- |
+| `get_installed_packs(p_limit, p_cursor)` | `{ packs: [{ id, title }], next_cursor }`, the caller's, in their order |
+| `get_pack(p_pack_id)` | `{ id, kind, title, cover, official, items }`; null when there is none |
+| `get_pack_contents(p_pack_id, p_limit, p_cursor)` | `{ items, next_cursor }`, in the pack's order |
+| `search_content(p_query, p_limit, p_cursor)` | the same, for an emoji it stands for or a part of its name; by key |
+| `describe_content(p_keys)` | an array of items; a key there is not is left out |
+| `get_content_file(p_key)` | `{ path, byte_size }`; null when there is no such file, one not uploaded yet among them |
+| `get_available_reactions()` | an array of reactions, in order |
+
+A page has 1 to 100 entries and a call describes 100 keys at most
+(`malformed_frame` otherwise). A cursor is opaque to the app, and null on the
+last page. An item's keys are `content_item_json`'s.
+
+The app reads the object at `path` from Storage with a `Range`, as the
+signed-in user. One that comes whole is cut; one of another length than
+`byte_size` is not taken, and is looked for again.
+
+### Before the migration
+
+The functions are not found (PGRST202), which the app reads as the server
+unable to answer now, not as an answer of nothing:
+
+| | The app |
+| --- | --- |
+| packs | shows those the device holds, and asks again when the connection is back, as the panel opens and at the next launch |
+| reactions | keeps the last answer, and asks again when the connection is back and at the next launch |
+| a file | fails for now and may be asked for again |
+
+A project migrated and not seeded has answered: no packs and no reactions.
+Seed it right after the migration.
+
+### Setup
+
+From `example/`, linked to the project (`supabase link --project-ref <ref>`):
+
+```bash
+supabase db push
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/seeds/content_library.sql
+SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SECRET_KEY=<secret key> \
+  supabase/seeds/upload_content_library.sh
+```
+
+`DATABASE_URL` is the project's connection string (Dashboard → Connect);
+the SQL editor runs the seed as well. The secret key (or the legacy
+`service_role` key) is under Project Settings → API Keys. There is no
+function to deploy. Locally `supabase db reset` runs the migration and the
+seed, and `supabase status` prints the address and the key for the upload.
+
+Check: `select count(*) from public.content_items i join storage.objects o on
+o.bucket_id = 'library' and o.name = i.storage_path;` answers 50.
+
+The seed and the list of files are generated from the app's fixtures. After
+one of them changes, from `example/`:
+
+```bash
+UPDATE_LIBRARY_SEED=1 flutter test test/backend/supabase/library_seed_test.dart
+```
+
+pgTAP: `tests/database/content_library.test.sql`. Not applied to any hosted
+project by the change that added it.
+
 ## Presence
 
 Who is online, when someone was last seen, and what a member is doing in a
@@ -736,9 +821,10 @@ Anon RLS is permissive for `chat_id = 1` demo only. Tighten policies or enable S
 
 A signed-in user (role `authenticated`, anonymous sign-ins included) reads
 their own `chat_members`, `chat_read_state`, `user_sync_state` and
-`user_updates` rows, every user's profile, and the chats, messages and
-previews of chats they are in. Nobody writes the per-user tables through
-the API: the triggers and the RPCs above do, as security definer
+`user_updates` rows, their own packs, the content library, every user's
+profile, and the chats, messages and previews of chats they are in. Nobody
+writes the per-user tables or the content library through the API: the seed,
+the triggers and the RPCs above do, as security definer
 functions. The Edge Functions that take a user id in the body (the chat
 functions) still trust it; they run with the service role.
 

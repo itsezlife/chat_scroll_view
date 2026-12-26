@@ -1,13 +1,16 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_client.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
 
+import 'backend_library_fake.dart';
+
 /// An in-memory demo backend behind [BackendTransport]: users, chats and
 /// their members, each user's update log, the account sync functions and
-/// RPCs, and Realtime inserts of the log. Its answers have the shapes the
+/// RPCs, the content [library], and Realtime inserts of the log. Its answers have the shapes the
 /// SQL functions send (`example/supabase/README.md`, "Account sync"), so a
 /// test runs the real decoding over it, with no network.
 ///
@@ -40,6 +43,9 @@ final class BackendServer$Fake implements BackendTransport {
 
   /// Answers by function name, sent instead of the server's own.
   final Map<String, Map<String, dynamic>> answers = {};
+
+  /// Answers of the library's functions that are not theirs, by name.
+  final Map<String, Object?> malformed = {};
 
   /// Every call, function or RPC name first.
   final List<(String, Map<String, Object?>)> calls = [];
@@ -75,6 +81,9 @@ final class BackendServer$Fake implements BackendTransport {
 
   /// What `get_reaction_rules` answers, by chat; everything without one.
   final Map<int, Map<String, dynamic>> reactionRules = {};
+
+  /// The packs, their files and the reactions there are.
+  final BackendLibrary$Fake library = BackendLibrary$Fake();
 
   // Each user's pinned chats in order, and their contacts.
   final Map<int, List<int>> _pins = {};
@@ -240,6 +249,11 @@ final class BackendServer$Fake implements BackendTransport {
   @override
   Future<Object?> rpc(String function, Map<String, Object?> params) async {
     _check(function, params);
+    if (BackendLibrary$Fake.functions.contains(function)) {
+      _caller();
+      if (malformed.containsKey(function)) return malformed[function];
+      return _late(() => library.answer(function, params));
+    }
     switch (function) {
       case 'join_demo':
         if (!_signedIn) throw const BackendFailure$Refused('unauthorized');
@@ -416,6 +430,28 @@ final class BackendServer$Fake implements BackendTransport {
         return draft;
     }
     throw BackendFailure$Refused('not_found', function);
+  }
+
+  @override
+  Future<Uint8List> download(
+    String bucket,
+    String path, {
+    int start = 0,
+    int? end,
+  }) async {
+    _check('download', {'path': path, 'start': start, 'end': end});
+    _caller();
+    return _late(() => library.download(path, start, end));
+  }
+
+  // What the library answers, after its latency; lost when the network went
+  // meanwhile.
+  Future<T> _late<T>(Future<T> Function() answer) async {
+    if (library.latency > Duration.zero) {
+      await Future<void>.delayed(library.latency);
+      if (!reachable) throw const BackendFailure$Unreachable('cut off');
+    }
+    return await answer();
   }
 
   // What [user] keeps of [chat]: a chat they are not in is refused.
