@@ -212,6 +212,7 @@ export 'src/playback/chat_playback_history.dart';
 export 'src/playback/chat_playback_list.dart';
 export 'src/playback/chat_playback_op.dart';
 export 'src/playback/chat_playback_store.dart';
+export 'src/playback/chat_volume_key_start.dart';
 export 'src/player/player_bar_controller.dart';
 export 'src/player/player_bar_facts.dart';
 export 'src/player/player_bar_notice.dart';
