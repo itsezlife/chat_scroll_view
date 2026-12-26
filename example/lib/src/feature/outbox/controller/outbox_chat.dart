@@ -97,7 +97,7 @@ final class OutboxChat {
 
   /// The chat on the server, from [bind]; null where the server has nothing
   /// more to say of it.
-  OpenChatRemote? _$remote;
+  OpenChatFeed? _$feed;
   StreamSubscription<OutboxStoredMessage>? _$deliveries;
   void Function()? _$stopReadPoint;
   bool _$disposed = false;
@@ -218,7 +218,7 @@ final class OutboxChat {
     _$source = source;
     // Before the restore puts any row in: the server counts on from the
     // history the source holds.
-    final remote = _$remote = _messages.openChat(chatId, source);
+    final remote = _$feed = _messages.openChat(chatId, source);
     if ((remote, _ownReceipts()) case (final remote?, final receipts?)) {
       _$deliveries = remote.deliveries.listen(binding.deliver);
       final readPoint = remote.readPoint;
@@ -257,7 +257,7 @@ final class OutboxChat {
   // A data change may bring a shipped row, which is read without the
   // reactions the server keeps of it: they show once the change is through.
   void _onData() {
-    if (_$reactionsScheduled || (_$remote?.reacted.isEmpty ?? true)) return;
+    if (_$reactionsScheduled || (_$feed?.reacted.isEmpty ?? true)) return;
     _$reactionsScheduled = true;
     scheduleMicrotask(() {
       _$reactionsScheduled = false;
@@ -320,7 +320,7 @@ final class OutboxChat {
     int serverId,
     MessageReactions Function(MessageReactions? server) taken,
   ) {
-    if (_$remote case final remote?) {
+    if (_$feed case final remote?) {
       _showReactions(serverId, (_) => remote.reactionsOf(serverId));
     } else {
       _showReactions(serverId, taken);
@@ -331,7 +331,7 @@ final class OutboxChat {
   // of every message it has any on, unless given. A chat whose server says
   // nothing more reads its messages again itself.
   void _showServerReactions([Set<int>? messages]) {
-    if (_$remote case final remote?) {
+    if (_$feed case final remote?) {
       for (final serverId in [...messages ?? remote.reacted]) {
         _showReactions(serverId, (_) => remote.reactionsOf(serverId));
       }
@@ -494,7 +494,7 @@ final class OutboxChat {
       unawaited(_sentEdits()?.keep(item));
     }
     if (message.items.isNotEmpty) {
-      _$remote?.sendStarted(message.clientMessageId);
+      _$feed?.sendStarted(message.clientMessageId);
     }
   }
 
@@ -650,7 +650,7 @@ final class OutboxChat {
   /// What the server keeps of the user's media items of the message at row
   /// [id]; empty for a server that says nothing of it.
   Map<MediaItemId, OutgoingMediaItem> keptMediaAt(int id) => switch ((
-    _$remote,
+    _$feed,
     _$binding,
   )) {
     (final remote?, final binding?) => remote.mediaOf(binding.serverIdOf(id)),
@@ -695,11 +695,36 @@ final class OutboxChat {
         return;
       }
       if (!binding.isSendingAt(id) && !binding.isFailedAt(id)) {
-        _$remote?.removeItem(binding.serverIdOf(id), item);
+        unawaited(_removeOnServer(binding.serverIdOf(id), item, of: message));
       }
       _$source?.updateMessage(
         message.copyWith(updatedAt: DateTime.now(), media: rest),
         reason: 'delete-item',
+      );
+    }
+  }
+
+  // The server takes [item] out of its message [serverId]; one it did not take
+  // out is back in the row, where [of] had it.
+  Future<void> _removeOnServer(
+    int serverId,
+    MediaItemId item, {
+    required ChatMessage$User of,
+  }) async {
+    if (await _$feed?.removeItem(serverId, item) ?? true) return;
+    final id = _$disposed ? null : _$binding?.rowOfServer(serverId);
+    if (id == null) return;
+    if (_$source?.getMessage(id) case final ChatMessage$User row) {
+      final shown = {for (final kept in row.media) kept.id: kept};
+      _$source?.updateMessage(
+        row.copyWith(
+          updatedAt: of.updatedAt,
+          media: [
+            for (final had in of.media)
+              if (had.id == item) had else ?shown[had.id],
+          ],
+        ),
+        reason: 'delete-item-refused',
       );
     }
   }
@@ -716,7 +741,7 @@ final class OutboxChat {
   /// position saved on a message since deleted lands, before any row of
   /// the chat is loaded.
   int keptAtOrBefore(int id) {
-    final (remote, source) = (_$remote, _$source);
+    final (remote, source) = (_$feed, _$source);
     if (remote == null || source == null) return id;
     final oldest = source.oldestKnownId ?? 0;
     var probe = id;

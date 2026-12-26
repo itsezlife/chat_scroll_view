@@ -2,38 +2,32 @@ import 'package:chat_outbox/chat_outbox.dart' as outbox show ChatId;
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_history.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_message.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/message_changes_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
-import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/storage/chat_message_cache_codec.dart';
 import 'package:content_model/content_model.dart'
     show CachedChatId, CachedMessage, MessageChangesSource;
 
-/// The in-process server's messages: the history each chat starts with
-/// ([ChatServer$Fake.seeds]) as the user's deletes and edits left it, and what was sent or
-/// posted into the chat where the rows are numbered by the server.
+/// The in-process server's messages ([ChatServerHistory]): the history each
+/// chat starts with as the user's deletes and edits left it, and what was sent
+/// or posted into the chat where the rows are numbered by the server.
 ///
-/// The rows the open waits on (the window it opens at and the viewport's
-/// first read) are answered at once and parsed in place; a page after them
-/// takes [pageLatency], as a server's would, and is parsed off the UI thread.
-/// It answers with the network cut too: the history ships with the app.
+/// Every read is a request like any other ([ChatServerRequests]): the device's
+/// copy is what shows a chat the server cannot be asked for. The rows an open
+/// waits on (the window it opens at and the viewport's first read) are parsed
+/// in place, a page after them off the UI thread.
 final class ChatHistoryRemote$Fake implements ChatHistoryRemote {
   /// The messages of [_server]'s chats, as [_rows] reads them.
   ///
   /// [withSent] says the messages sent into a chat are among them, for rows
   /// that sit at the server's ids; without it they are the outbox's to place
   /// ([OutboxHistory$Fake]).
-  ChatHistoryRemote$Fake(
-    this._server,
-    this._rows, {
-    this.withSent = false,
-    this.pageLatency = const Duration(milliseconds: 120),
-  });
+  ChatHistoryRemote$Fake(this._server, this._rows, {this.withSent = false});
 
   final ChatServer$Fake _server;
   final ChatServerRows _rows;
@@ -41,10 +35,7 @@ final class ChatHistoryRemote$Fake implements ChatHistoryRemote {
   /// Whether what was sent into a chat is among its messages.
   final bool withSent;
 
-  /// How long a page takes that no open waits on.
-  final Duration pageLatency;
-
-  // How many reads of an open are still answered at once, by chat.
+  // How many reads of an open are still parsed in place, by chat.
   final Map<ChatId, int> _$opening = {};
 
   static const int _readsOfOpen = 2;
@@ -61,25 +52,24 @@ final class ChatHistoryRemote$Fake implements ChatHistoryRemote {
       final left? when left > 0 && !scan => left,
       _ => null,
     };
-    if (opens != null) {
-      _$opening[chatId] = opens - 1;
-    } else if (!scan && pageLatency > Duration.zero) {
-      await Future<void>.delayed(pageLatency);
-    }
-    final seed = await _server.seeds.of(chatId);
-    final shipped = await seed.read(fromId, toId, inPlace: opens != null);
-    final changes = _changesOf(chatId);
-    final ends = _endsOf(chatId, seed);
+    if (opens != null) _$opening[chatId] = opens - 1;
+    final (:starting, :sent, :ends) = await _reach(
+      _server.messages.span(
+        chatId,
+        fromId: fromId,
+        toId: toId,
+        withSent: withSent,
+        inPlace: opens != null,
+      ),
+    );
     return ChatHistorySpan(
       [
-        for (final message in shipped)
-          ?_reacted(chatId, changes.apply(message)),
-        for (final message in _sentTo(chatId))
-          if (message.id >= fromId && message.id <= toId)
-            _rows.rowOf(
-              message,
-              reactions: _server.reactionsOf(chatId, message.id),
-            ),
+        ...starting,
+        for (final message in sent)
+          _rows.rowOf(
+            message,
+            reactions: _server.reactionsOf(chatId, message.id),
+          ),
       ],
       oldestId: ends?.oldest,
       newestId: ends?.newest,
@@ -101,7 +91,9 @@ final class ChatHistoryRemote$Fake implements ChatHistoryRemote {
   Future<ChatHistoryEnds> ends(CachedChatId chat) async {
     final chatId = ChatId.ofAccount(chat);
     _$opening[chatId] = _readsOfOpen;
-    final ends = _endsOf(chatId, await _server.seeds.of(chatId));
+    final ends = await _reach(
+      _server.messages.ends(chatId, withSent: withSent),
+    );
     return ChatHistoryEnds(newestId: ends?.newest, oldestId: ends?.oldest);
   }
 
@@ -115,38 +107,18 @@ final class ChatHistoryRemote$Fake implements ChatHistoryRemote {
   @override
   MessageChangesSource get changes => MessageChangesSource$Fake(_server, _rows);
 
-  // A shipped message with the reactions the server holds of it.
-  IChatMessage? _reacted(ChatId chatId, IChatMessage? message) =>
-      switch (message) {
-        final ChatMessage$User message => message.withReactions(
-          _server.reactionsOf(chatId, message.id),
-        ),
-        _ => message,
-      };
-
-  HistoryChanges _changesOf(ChatId chatId) => _server.isOpen(chatId)
-      ? _server.historyChanges(chatId)
-      : HistoryChanges();
-
-  List<ChatServerMessage> _sentTo(ChatId chatId) =>
-      withSent ? _server.history(chatId) : const [];
-
-  // The first and the last message kept; null for an empty chat.
-  ({int oldest, int newest})? _endsOf(ChatId chatId, ChatSeed seed) {
-    final kept = _changesOf(chatId).keptSpan(0, seed.count - 1);
-    final sent = _sentTo(chatId);
-    return switch ((kept, sent)) {
-      (final kept, []) => kept,
-      (final kept, [final first, ...]) => (
-        oldest: kept?.oldest ?? first.id,
-        newest: sent.last.id,
-      ),
-    };
+  static Future<T> _reach<T>(Future<T> call) async {
+    try {
+      return await call;
+    } on ChatServerUnreachable catch (error, stackTrace) {
+      Error.throwWithStackTrace(ChatHistoryUnreachable(error), stackTrace);
+    }
   }
 }
 
 /// The same messages as a chat's binding asks for them, for rows the device
-/// numbers itself.
+/// numbers itself: a request too, whose failure the binding makes good at its
+/// next restore.
 final class OutboxHistory$Fake implements OutboxHistory {
   /// The messages the server stores, as the rows read them.
   const OutboxHistory$Fake(this._server, this._rows);
@@ -155,19 +127,21 @@ final class OutboxHistory$Fake implements OutboxHistory {
   final ChatServerRows _rows;
 
   @override
-  Future<List<OutboxStoredMessage>> messagesOf(outbox.ChatId chatId) async => [
-    for (final message in _server.history(ChatId.ofOutbox(chatId)))
-      _storedOf(ChatId.ofOutbox(chatId), message),
-  ];
+  Future<List<OutboxStoredMessage>> messagesOf(outbox.ChatId chatId) =>
+      _sentTo(ChatId.ofOutbox(chatId));
 
   @override
   Future<List<OutboxStoredMessage>> messagesAt(
     outbox.ChatId chatId,
     Set<int> serverIds,
-  ) async => [
-    for (final message in _server.history(ChatId.ofOutbox(chatId)))
-      if (serverIds.contains(message.id))
-        _storedOf(ChatId.ofOutbox(chatId), message),
+  ) => _sentTo(ChatId.ofOutbox(chatId), ids: serverIds);
+
+  Future<List<OutboxStoredMessage>> _sentTo(
+    ChatId chatId, {
+    Set<int>? ids,
+  }) async => [
+    for (final message in await _server.messages.sent(chatId, ids: ids))
+      _storedOf(chatId, message),
   ];
 
   OutboxStoredMessage _storedOf(ChatId chatId, ChatServerMessage message) =>

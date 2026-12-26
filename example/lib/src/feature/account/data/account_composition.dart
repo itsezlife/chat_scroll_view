@@ -5,6 +5,7 @@ import 'package:account_cache_drift/account_cache_drift.dart'
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/common/storage/database.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
@@ -142,6 +143,18 @@ abstract final class AccountComposition {
     return (sync: sync, presence: presence);
   }
 
+  // Who [row] is from, as this server's rows say it; null for nobody known.
+  static UserId? _senderOf(ChatHistoryRemote history, CachedMessage row) {
+    try {
+      return switch (history.rowOf(row)) {
+        ChatMessage$User(:final senderId) => senderId,
+        _ => null,
+      };
+    } on FormatException {
+      return null;
+    }
+  }
+
   // The account's presence over the backend's, beside [sync]: its chat list
   // gives a chat's kind and peer, its engine the messages heard, and the
   // outbox's uploads are the user's upload actions.
@@ -162,7 +175,7 @@ abstract final class AccountComposition {
         blurHides: platform.presenceBlurHides,
         engine: sync.engine,
         summaryOf: summaryOf,
-        senderOf: backend.presence.userOf,
+        senderOf: (_, message) => _senderOf(backend.history, message),
       ),
       (presence) => presence.dispose(),
     )..followUploads(outbox.unsent.changes, () => outbox.unsent.uploadingKinds);

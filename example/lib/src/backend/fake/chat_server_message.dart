@@ -135,7 +135,7 @@ final class ChatServerMessage {
 /// [FormatException] naming the field.
 final class ChatServerMessageCodec extends Codec<ChatServerMessage, Object?> {
   /// The codec; [legacySenders] says who wrote the rows stored without their
-  /// sender's id (`AccountSeed.legacySenders`).
+  /// sender's id.
   const ChatServerMessageCodec({this.legacySenders = const {}});
 
   /// Who a row without a sender's id is from, by the name it shows.

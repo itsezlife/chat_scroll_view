@@ -17,7 +17,10 @@ abstract final class TestAccount {
   static const AccountSeed seed = AccountSeed(self: me);
 
   /// Its session.
-  static const AccountSession$Fake session = AccountSession$Fake(seed);
+  static const AccountSession$Fake session = AccountSession$Fake(
+    account: 'demo',
+    user: me,
+  );
 
   /// Someone other than its user.
   static const SeedPerson alice = SeedPerson(

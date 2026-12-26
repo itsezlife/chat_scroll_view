@@ -10,12 +10,12 @@ import 'package:chat_scroll_view_example/src/backend/fake/account_backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_history_remote.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rights.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_send.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_people.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/seed_rights.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -45,10 +45,10 @@ void main() {
           kind: ChatDeliveryKind.group,
           actors: [UserId(20)],
           memberCount: 3,
-          rights: SeedRights.slowMode,
+          rights: ChatServerRights.slowMode,
         ),
       ],
-      terms: SeedTerms(slowModeInterval: Duration(seconds: 5)),
+      terms: ChatServerTerms(slowModeInterval: Duration(seconds: 5)),
       hashtags: ['ours'],
     );
     const theirs = AccountSeed(
@@ -201,7 +201,6 @@ Future<AccountBackend$Fake> _backendOf(AccountSeed seed) async {
     server: server,
     draftOf: (_) async => null,
     monitor: monitor,
-    commandLatency: Duration.zero,
     media: OutgoingMedia(),
     describe: BundledPacks.describe,
     ids: LocalIdStore(FakeKeyValueStore()),

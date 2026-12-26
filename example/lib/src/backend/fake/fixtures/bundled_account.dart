@@ -1,4 +1,6 @@
 import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rights.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_histories.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_mentions.dart';
@@ -8,18 +10,35 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photo
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_reactions.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/chat_member_counts.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/discussion_authors.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/seed_rights.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart'
-    show BundledMessages;
+    show AppConfig, BundledMessages;
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/self_user.dart';
-import 'package:content_model/content_model.dart' show UserId;
+import 'package:content_model/content_model.dart' show KeyValueStore, UserId;
 
 /// The account the app ships with, for a run with no server of its own: the
 /// one place its fixtures become the in-process server's seed.
 abstract final class BundledAccount {
+  /// The in-process server of the account ([seed]), its chats the ones [store]
+  /// keeps.
+  static Future<ChatServer$Fake> serve(
+    KeyValueStore store, {
+    required BundledMessages messages,
+    required List<String> showcaseClips,
+    required List<BundledItem> showcaseFiles,
+    required Duration? readDelay,
+  }) => ChatServer$Fake.load(
+    store,
+    seed: seed(
+      messages: messages,
+      showcaseClips: showcaseClips,
+      showcaseFiles: showcaseFiles,
+    ),
+    readDelay: readDelay,
+  );
+
   /// The user the account is.
   static const SelfUser me = SelfUser(UserId(1), 'Hixie');
 
@@ -52,7 +71,7 @@ abstract final class BundledAccount {
     packs: BundledPacks.packs,
     content: BundledPacks.items,
     handles: BundledMentions.users,
-    hashtags: BundledMentions.tags,
+    hashtags: const {AppConfig.bundledChat: BundledMentions.tags},
     reactions: BundledReactions.all,
     legacySenders: DiscussionAuthors.namesOf(me.id),
   );
@@ -88,14 +107,14 @@ abstract final class BundledAccount {
       title: 'Moderated group',
       actors: _members,
       memberCount: ChatMemberCounts.membersOf(const ChatId('moderated')),
-      rights: SeedRights.banned,
+      rights: ChatServerRights.banned,
     ),
     SeedChat(
       id: const ChatId('slow-lane'),
       title: 'Slow lane',
       actors: _members,
       memberCount: ChatMemberCounts.membersOf(const ChatId('slow-lane')),
-      rights: SeedRights.slowMode,
+      rights: ChatServerRights.slowMode,
     ),
     SeedChat(
       id: const ChatId('release-train'),
@@ -150,9 +169,9 @@ abstract final class BundledAccount {
     ),
     // The one the app opens where none is named: not in the list.
     SeedChat(
-      id: AccountSeed.lone,
+      id: AppConfig.bundledChat,
       title: 'Chat',
-      memberCount: ChatMemberCounts.membersOf(AccountSeed.lone),
+      memberCount: ChatMemberCounts.membersOf(AppConfig.bundledChat),
       listed: false,
     ),
   ];

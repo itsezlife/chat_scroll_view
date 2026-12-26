@@ -113,7 +113,6 @@ Future<_Rig> _fake() async {
   addTearDown(server.dispose);
   final log = await SyncSource$Fake.load(
     server: server,
-    latency: Duration.zero,
     describe: BundledPacks.describe,
   );
   addTearDown(log.dispose);
@@ -124,12 +123,7 @@ Future<_Rig> _fake() async {
       server,
       rows: ChatServerRows(OutgoingMedia()),
       cut: cut,
-      latency: Duration.zero,
-      commands: AccountCommands$Fake(
-        log,
-        cut: cut,
-        stateLatency: Duration.zero,
-      ),
+      commands: AccountCommands$Fake(log, cut: cut),
     ),
     source: log,
     chat: chat,

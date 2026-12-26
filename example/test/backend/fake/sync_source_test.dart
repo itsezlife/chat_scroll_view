@@ -68,7 +68,6 @@ Future<(ChatServer$Fake, SyncSource$Fake)> _logOver({
     server: server,
     reachable: reachable,
     store: store,
-    latency: Duration.zero,
     describe: BundledPacks.describe,
   );
   addTearDown(() {
@@ -299,7 +298,6 @@ void main() {
       final second = await SyncSource$Fake.load(
         server: server,
         store: store,
-        latency: Duration.zero,
         describe: BundledPacks.describe,
       );
       addTearDown(second.dispose);
@@ -428,7 +426,6 @@ void main() {
       final second = await SyncSource$Fake.load(
         server: server,
         store: store,
-        latency: Duration.zero,
         describe: BundledPacks.describe,
       );
       addTearDown(second.dispose);
@@ -476,7 +473,6 @@ void main() {
       final second = await SyncSource$Fake.load(
         server: server,
         store: store,
-        latency: Duration.zero,
         describe: BundledPacks.describe,
       );
       addTearDown(second.dispose);
@@ -495,7 +491,6 @@ void main() {
         final log = await SyncSource$Fake.load(
           server: server,
           store: store,
-          latency: Duration.zero,
           describe: BundledPacks.describe,
         );
         addTearDown(log.dispose);
@@ -527,7 +522,6 @@ void main() {
       final seeded = await SyncSource$Fake.load(
         server: updated,
         store: store,
-        latency: Duration.zero,
         describe: BundledPacks.describe,
       );
       addTearDown(seeded.dispose);
@@ -641,7 +635,6 @@ void main() {
       final second = await SyncSource$Fake.load(
         server: server,
         store: store,
-        latency: Duration.zero,
         describe: BundledPacks.describe,
       );
       addTearDown(second.dispose);

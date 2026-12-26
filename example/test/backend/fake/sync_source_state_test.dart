@@ -92,7 +92,6 @@ void main() {
         server: server,
         describe: (key) => null,
         store: store,
-        latency: Duration.zero,
       );
       addTearDown(() {
         log.dispose();

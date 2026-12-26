@@ -1819,6 +1819,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reactionBack => 'Back';
 
   @override
+  String get suggestionsSlow => 'Looking…';
+
+  @override
+  String get suggestionsFailed => 'Couldn\'t load. Tap to retry';
+
+  @override
   String get reactionLoadFailed => 'Couldn\'t load. Tap to retry';
 
   @override

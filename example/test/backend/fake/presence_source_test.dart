@@ -81,13 +81,11 @@ final class _Rig {
     );
     final log = await SyncSource$Fake.load(
       server: server,
-      latency: Duration.zero,
       describe: BundledPacks.describe,
     );
     final demo = PresenceSource$Fake(
       log: log,
       server: server,
-      latency: Duration.zero,
       now: () => clock,
     );
     return _Rig._(server, log, demo);

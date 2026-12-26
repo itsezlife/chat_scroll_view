@@ -59,7 +59,6 @@ Future<_Rig> _fake() async {
   );
   final log = await SyncSource$Fake.load(
     server: server,
-    latency: Duration.zero,
     describe: BundledPacks.describe,
   );
   addTearDown(() {
@@ -68,13 +67,7 @@ Future<_Rig> _fake() async {
   });
   var up = true;
   return (
-    commands: AccountCommands$Fake(
-      log,
-      cut: () => !up,
-      stateLatency: Duration.zero,
-      filterLatency: Duration.zero,
-      contactLatency: Duration.zero,
-    ),
+    commands: AccountCommands$Fake(log, cut: () => !up),
     source: log,
     group: const ChatId('team'),
     other: const ChatId('club'),

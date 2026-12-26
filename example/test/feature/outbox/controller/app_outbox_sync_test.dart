@@ -59,7 +59,6 @@ void main() {
     demo = TestOutbox.over(transfers = FakeOutboxTransfers(), server: server);
     log = await SyncSource$Fake.load(
       server: server,
-      latency: Duration.zero,
       describe: BundledPacks.describe,
     );
     sync = AccountSync(

@@ -10,6 +10,6 @@ abstract final class BundledMentions {
     (id: 'u4', name: 'Boris Ivanov', username: 'boris'),
   ];
 
-  /// The tags.
+  /// The tags the chat of the bundled messages names.
   static const List<String> tags = ['tasks', 'tabletop', 'travel', 'design'];
 }

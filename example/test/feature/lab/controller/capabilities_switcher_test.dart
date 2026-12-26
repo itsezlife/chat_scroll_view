@@ -13,7 +13,7 @@ import 'package:attach_sheet/attach_sheet.dart';
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_composer/chat_composer.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/seed_rights.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rights.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
@@ -42,7 +42,7 @@ void main() {
     now = _start;
     bulletins = BulletinController();
     host = ChatCapabilitiesBinding(
-      initial: SeedCapabilities.of(SeedRights.member, now),
+      initial: SeedCapabilities.of(ChatServerRights.member, now),
       chatId: const ChatId('chat-1'),
       bulletins: BulletinSurfaces()..register(bulletins),
       strings: () => ChatDenialStrings.of(TestL10n.en),
@@ -105,7 +105,7 @@ void main() {
     test('the slow mode and the lift are the ones the server gives', () {
       final over = CapabilitiesSwitcher(
         host,
-        terms: const SeedTerms(
+        terms: const ChatServerTerms(
           slowModeInterval: Duration(seconds: 7),
           unlock: 'gift',
         ),
@@ -288,7 +288,10 @@ void main() {
       final gate = AttachCapabilityGate(host.attach, selection: selection);
       addTearDown(gate.dispose);
       expect(selection.limits.allows(AttachKind.photo), isTrue);
-      expect(selection.limits.fileSizeLimit, const SeedTerms().fileSizeLimit);
+      expect(
+        selection.limits.fileSizeLimit,
+        const ChatServerTerms().fileSizeLimit,
+      );
 
       switcher.toggle(CapabilityToggle.photo);
       expect(selection.limits.allows(AttachKind.photo), isFalse);

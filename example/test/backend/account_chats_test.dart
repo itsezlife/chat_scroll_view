@@ -11,8 +11,8 @@ import 'package:chat_scroll_view_example/src/backend/fake/account_chats.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rights.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_packs.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/seed_rights.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_chats_supabase.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
@@ -47,7 +47,7 @@ ChatServer$Fake _server({DateTime Function() now = DateTime.now}) {
           id: _strict,
           title: 'Strict',
           kind: ChatDeliveryKind.group,
-          rights: SeedRights.banned,
+          rights: ChatServerRights.banned,
         ),
       ],
       documents: {'notes': _notes},
@@ -162,7 +162,6 @@ void main() {
     final server = _server();
     final log = await SyncSource$Fake.load(
       server: server,
-      latency: Duration.zero,
       describe: BundledPacks.describe,
     );
     addTearDown(log.dispose);

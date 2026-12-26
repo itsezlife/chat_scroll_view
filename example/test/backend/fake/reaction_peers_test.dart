@@ -35,7 +35,6 @@ void main() {
     );
     log = await SyncSource$Fake.load(
       server: server,
-      latency: Duration.zero,
       describe: BundledPacks.describe,
     );
     recent = [(id: 9, own: false), (id: 8, own: true), (id: 7, own: true)];

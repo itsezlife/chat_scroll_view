@@ -2750,6 +2750,18 @@ abstract class AppLocalizations {
   /// **'Назад'**
   String get reactionBack;
 
+  /// In place of the people or hashtags a message may name, while the server is slow to answer.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ищем…'**
+  String get suggestionsSlow;
+
+  /// In place of the people or hashtags a message may name, when the server did not answer.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не загрузилось. Нажмите, чтобы повторить'**
+  String get suggestionsFailed;
+
   /// No description provided for @reactionLoadFailed.
   ///
   /// In ru, this message translates to:

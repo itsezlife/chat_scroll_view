@@ -1,5 +1,4 @@
 import 'package:chat_outbox/chat_outbox.dart' show OutboxTransfers;
-import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
@@ -65,7 +64,7 @@ final class InitializationEnvironment {
     this.outboxTransfers,
     this.peerReadDelay = ChatServer$Fake.peerReadDelay,
     this.serverLatency = const Duration(milliseconds: 150),
-    this.serverSeed = BundledAccount.seed,
+    this.startChatServer = BundledAccount.serve,
     this.serverRefusals = const {},
     this.openSupabase = SupabaseProject.open,
     this.accountSync = true,
@@ -171,20 +170,22 @@ final class InitializationEnvironment {
   /// reads it on purpose (`ChatServer$Fake.markRead`).
   final Duration? peerReadDelay;
 
-  /// How long the in-process server takes to answer a request that goes
-  /// through its `requests`; a test that waits for none gives zero.
+  /// How long the in-process server takes to answer, whatever it is asked; a
+  /// test that waits for none gives zero.
   final Duration serverLatency;
 
-  /// Makes the account the in-process server starts with, once per run, where
-  /// [config] names that backend: its chats open with `messages`, a showcase
-  /// with `showcaseClips` among its bodies and `showcaseFiles` among its
-  /// files.
-  final AccountSeed Function({
-    BundledMessages messages,
-    List<String> showcaseClips,
-    List<BundledItem> showcaseFiles,
+  /// Starts the in-process server, once per run, where [config] names that
+  /// backend: the chats `store` keeps of an earlier run, opening with
+  /// `messages`, a showcase with `showcaseClips` among its bodies and
+  /// `showcaseFiles` among its files. A test starts a server of its own.
+  final Future<ChatServer$Fake> Function(
+    KeyValueStore store, {
+    required BundledMessages messages,
+    required List<String> showcaseClips,
+    required List<BundledItem> showcaseFiles,
+    required Duration? readDelay,
   })
-  serverSeed;
+  startChatServer;
 
   /// The requests the in-process server refuses, each with its code; none
   /// unless a test says so.

@@ -2,9 +2,9 @@ import 'package:bulletins/bulletins.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rights.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/reaction_peers.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/seed_rights.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -37,7 +37,7 @@ void main() {
     refused = 0;
     rights = ChatCapabilitiesBinding(
       chatId: chat,
-      initial: SeedCapabilities.of(SeedRights.member, DateTime(2026)),
+      initial: SeedCapabilities.of(ChatServerRights.member, DateTime(2026)),
       strings: () => ChatDenialStrings.of(TestL10n.en),
       bulletins: BulletinSurfaces(),
     );
@@ -48,11 +48,8 @@ void main() {
       peerDelay: Duration.zero,
     );
     log = (await tester.runAsync(
-      () => SyncSource$Fake.load(
-        server: server,
-        latency: Duration.zero,
-        describe: BundledPacks.describe,
-      ),
+      () =>
+          SyncSource$Fake.load(server: server, describe: BundledPacks.describe),
     ))!;
     peers = ReactionPeers(
       log: log,

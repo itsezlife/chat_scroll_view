@@ -111,14 +111,16 @@ InitializationEnvironment testEnvironment({
   AccountSeed? seed,
 }) => InitializationEnvironment(
   config: config,
-  serverSeed: switch (seed) {
+  startChatServer: switch (seed) {
     final seed? =>
-      ({
-        messages = BundledMessages.commentsWithShowcase,
-        showcaseClips = const [],
-        showcaseFiles = const [],
-      }) => seed,
-    null => BundledAccount.seed,
+      (
+        store, {
+        required messages,
+        required showcaseClips,
+        required showcaseFiles,
+        required readDelay,
+      }) => ChatServer$Fake.load(store, seed: seed, readDelay: readDelay),
+    null => BundledAccount.serve,
   },
   openSupabase: ({required url, required publishableKey}) async =>
       supabase ??

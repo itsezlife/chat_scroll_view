@@ -10,7 +10,7 @@ library;
 
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/seed_rights.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rights.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_panel_availability.dart';
@@ -52,7 +52,7 @@ void main() {
     diagnostics = RecordingDiagnostics.install();
     bulletins = BulletinController();
     host = ChatCapabilitiesBinding(
-      initial: SeedCapabilities.of(SeedRights.member, _start),
+      initial: SeedCapabilities.of(ChatServerRights.member, _start),
       chatId: const ChatId('chat-1'),
       bulletins: BulletinSurfaces()..register(bulletins),
       strings: () => ChatDenialStrings.of(TestL10n.en),

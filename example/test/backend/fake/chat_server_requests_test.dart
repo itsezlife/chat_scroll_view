@@ -65,7 +65,6 @@ void main() {
           server: server,
           draftOf: null,
           monitor: monitor,
-          commandLatency: Duration.zero,
           media: OutgoingMedia(),
           describe: BundledPacks.describe,
           ids: LocalIdStore(FakeKeyValueStore()),

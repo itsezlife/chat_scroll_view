@@ -1,6 +1,5 @@
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -51,7 +50,7 @@ void main() {
         server: server,
         clock: of ?? clock(),
         networkCut: cut,
-        latency: AccountMessages$Fake.defaultLatency,
+        latency: TestOutbox.editLatency,
       );
 
   Future<OutboxChat> openChat() async {

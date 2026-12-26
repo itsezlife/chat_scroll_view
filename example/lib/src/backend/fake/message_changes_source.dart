@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/storage/chat_message_cache_codec.dart';
@@ -20,7 +21,17 @@ final class MessageChangesSource$Fake implements MessageChangesSource {
 
   @override
   Future<MessageChanges> changesSince(CachedChatId chat, String? cursor) async {
-    final chatId = ChatId.ofAccount(chat);
+    try {
+      return await _server.requests.answer(
+        ChatServerRequest.messageChanges,
+        () => _since(ChatId.ofAccount(chat), cursor),
+      );
+    } on ChatServerUnreachable catch (error, stackTrace) {
+      Error.throwWithStackTrace(MessageChangesUnreachable(error), stackTrace);
+    }
+  }
+
+  Future<MessageChanges> _since(ChatId chatId, String? cursor) async {
     final head = _server.changesCursor;
     final changed = _server.changedSince(chatId, cursor);
     if (changed == null) return MessageChanges.tooFar(cursor: head);
@@ -38,17 +49,11 @@ final class MessageChangesSource$Fake implements MessageChangesSource {
         ),
       );
     }
-    final seed = await _server.seeds.of(chatId);
-    return switch (await seed.read(id, id)) {
-      [final shipped] => switch (_server
-          .historyChanges(chatId)
-          .apply(shipped)) {
-        final kept? => MessageChange.upsert(
-          _codec.encode(kept).withReactions(_server.reactionsOf(chatId, id)),
-        ),
-        null => MessageChange.delete(id),
-      },
-      _ => MessageChange.delete(id),
+    return switch (await _server.messages.startingAt(chatId, id)) {
+      final kept? => MessageChange.upsert(
+        _codec.encode(kept).withReactions(_server.reactionsOf(chatId, id)),
+      ),
+      null => MessageChange.delete(id),
     };
   }
 }

@@ -6,7 +6,6 @@ import 'package:chat_scroll_view_example/src/backend/fake/account_commands.dart'
 import 'package:chat_scroll_view_example/src/backend/fake/account_library.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_reactions.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_history_remote.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
@@ -39,18 +38,17 @@ final class AccountBackend$Fake implements AccountBackend {
     required this.chats,
   });
 
-  /// The account of [server], as its seed has it, its log loaded from
-  /// [store] (kept for the run without one).
+  /// The account of [server], its log loaded from [store] (kept for the run
+  /// without one).
   ///
-  /// The log starts with the chats of the server's seed, each with the draft
+  /// The log starts with the server's chats, each with the draft
   /// [draftOf] reads from the device. Null where nothing reads the log, which
   /// then lists no chat.
   ///
   /// The server's link opens on [monitor], the app's connection status,
   /// whose network going cuts it off; without a log to catch up over, it acts
-  /// the catch-up of a reconnect. [commandLatency] is how long a chat list command
-  /// takes, an edit, a delete and a read mark too; what goes through the server's
-  /// `requests` has its own.
+  /// the catch-up of a reconnect. How long an answer takes is the server's own
+  /// (`ChatServerRequests.latency`), one for everything asked of it.
   ///
   /// The user's own media is told to [media] as its messages are read, the
   /// newest of each chat at once: the chat list's thumbs draw before any chat
@@ -60,22 +58,20 @@ final class AccountBackend$Fake implements AccountBackend {
     required ChatServer$Fake server,
     required Future<RichText?> Function(ChatId chatId)? draftOf,
     required ConnectionMonitor monitor,
-    required Duration commandLatency,
     required OutgoingMediaRegistry media,
     required DescribeContent describe,
     required OutboxIdStore ids,
     KeyValueStore? store,
   }) async {
-    bool cut() => !monitor.network;
     final link = ChatServerLink(monitor, actsCatchUp: draftOf == null);
-    server.requests.isCut = () => !link.reachable.value;
+    server.requests.isCut = () => !link.carries;
     final log = await SyncSource$Fake.load(
       server: server,
       listsChats: draftOf != null,
       // The server names its own content; the app, what only the device has.
       describe: (key) => server.library.descriptorOf(key) ?? describe(key),
       drafts: switch (draftOf) {
-        final draftOf? => await _draftsOf(server.seed, draftOf),
+        final draftOf? => await _draftsOf(server, draftOf),
         null => const {},
       },
       reachable: link.reachable,
@@ -87,11 +83,7 @@ final class AccountBackend$Fake implements AccountBackend {
         rows.mediaOf(newest);
       }
     }
-    final commands = AccountCommands$Fake(
-      log,
-      cut: cut,
-      stateLatency: commandLatency,
-    );
+    final commands = AccountCommands$Fake(server, log);
     return AccountBackend$Fake._(
       server: server,
       serverLink: link,
@@ -100,13 +92,11 @@ final class AccountBackend$Fake implements AccountBackend {
       messages: AccountMessages$Fake(
         server,
         rows: rows,
-        cut: cut,
-        latency: commandLatency,
         commands: commands,
         ids: ids,
       ),
       history: ChatHistoryRemote$Fake(server, rows),
-      session: AccountSession$Fake(server.seed),
+      session: AccountSession$Fake(account: server.account, user: server.self),
       chats: AccountChats$Fake(server),
     );
   }
@@ -114,10 +104,10 @@ final class AccountBackend$Fake implements AccountBackend {
   // The drafts the device kept of the account's chats, a blank one left out:
   // each dates its chat from the first frame.
   static Future<Map<ChatId, ChatDraft>> _draftsOf(
-    AccountSeed seed,
+    ChatServer$Fake server,
     Future<RichText?> Function(ChatId chatId) draftOf,
   ) async {
-    final chats = [for (final chat in seed.listed) chat.id];
+    final chats = [for (final chat in server.chats) chat.id];
     final now = DateTime.now().toUtc();
     // Side by side: the first frame waits for them.
     final kept = await [for (final chat in chats) draftOf(chat)].wait;
@@ -172,7 +162,7 @@ final class AccountBackend$Fake implements AccountBackend {
 
   @override
   NotifySettingsServer$Fake get notifySettings =>
-      NotifySettingsServer$Fake(log);
+      NotifySettingsServer$Fake(server, log);
 
   @override
   AccountPush get push =>
@@ -188,7 +178,7 @@ final class AccountBackend$Fake implements AccountBackend {
   final AccountChats chats;
 
   @override
-  MentionDirectory get mentions => MentionDirectory$Fake(server.seed);
+  MentionDirectory get mentions => MentionDirectory$Fake(server);
 
   @override
   late final AccountLibrary library = AccountLibrary$Fake(server);

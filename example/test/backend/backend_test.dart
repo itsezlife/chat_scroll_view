@@ -9,7 +9,6 @@ library;
 import 'package:chat_outbox/chat_outbox.dart'
     show OutboxNumbering$Local, OutboxNumbering$Server;
 import 'package:chat_scroll_view_example/src/backend/fake/account_backend.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_histories.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_session_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
@@ -389,7 +388,7 @@ void main() {
         messages: BundledMessages.showcase,
         self: TestAccount.me,
         showcaseClips: clips,
-      ).of(AccountSeed.lone, at: DateTime.utc(2026))).count;
+      ).of(AppConfig.bundledChat, at: DateTime.utc(2026))).count;
 
       // Four rounds of the bodies.
       expect(await count(const ['A clip']), await count(const []) + 4);

@@ -1783,6 +1783,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get reactionBack => 'Назад';
 
   @override
+  String get suggestionsSlow => 'Ищем…';
+
+  @override
+  String get suggestionsFailed => 'Не загрузилось. Нажмите, чтобы повторить';
+
+  @override
   String get reactionLoadFailed => 'Не загрузилось. Нажмите, чтобы повторить';
 
   @override

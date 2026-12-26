@@ -73,6 +73,11 @@ final class ChatServerLink {
     link,
   );
 
+  /// Whether a request gets through now, whatever the app believes of the
+  /// link: the network is there and the server is not [silent]. True before
+  /// [reachable] says so again, whose probe is what finds it out.
+  bool get carries => _monitor.network && !silent.value;
+
   Timer? _$handshake;
   Completer<bool>? _$probe;
   Timer? _$catchUpTimer;

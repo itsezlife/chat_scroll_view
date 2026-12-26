@@ -6,7 +6,6 @@ import 'package:attach_model/testing.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
@@ -44,7 +43,7 @@ void main() {
   AppOutbox outboxOver(FakeOutboxTransfers transfers) => TestOutbox.over(
     transfers,
     server: server,
-    latency: AccountMessages$Fake.defaultLatency,
+    latency: TestOutbox.editLatency,
   );
 
   Future<OutboxChat> openChat({AppOutbox? over}) async {
@@ -345,7 +344,7 @@ void main() {
         server: server,
         positions: OutgoingPositionStore(storage),
         localIds: LocalIdStore(storage),
-        latency: AccountMessages$Fake.defaultLatency,
+        latency: TestOutbox.editLatency,
       );
       final bound = await openChat();
       final failed = await failedPhoto(bound);
@@ -361,7 +360,7 @@ void main() {
         server: server,
         positions: OutgoingPositionStore(storage),
         localIds: LocalIdStore(storage),
-        latency: AccountMessages$Fake.defaultLatency,
+        latency: TestOutbox.editLatency,
       );
       addTearDown(restarted.dispose);
       await restarted.chat(chat).bind(history2).restore();
@@ -773,7 +772,7 @@ void main() {
         FakeOutboxTransfers(),
         server: server,
         media: media,
-        latency: AccountMessages$Fake.defaultLatency,
+        latency: TestOutbox.editLatency,
       );
       server.history(chat).forEach(ChatServerRows(media).mediaOf);
 

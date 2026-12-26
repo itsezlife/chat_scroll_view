@@ -14,7 +14,6 @@ import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/animated_emoji_pack.dart';
@@ -81,7 +80,7 @@ void main() {
     demo = TestOutbox.over(
       transfers,
       server: server,
-      latency: AccountMessages$Fake.defaultLatency,
+      latency: TestOutbox.editLatency,
     );
     source = GeneratedChatDataSource(messageCount: history);
     addTearDown(scope.dispose);

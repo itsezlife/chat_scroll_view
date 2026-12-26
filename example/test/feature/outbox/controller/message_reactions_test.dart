@@ -260,7 +260,6 @@ void main() {
       demo = outboxOver();
       log = await SyncSource$Fake.load(
         server: server,
-        latency: Duration.zero,
         describe: BundledPacks.describe,
       );
       sync = AccountSync(

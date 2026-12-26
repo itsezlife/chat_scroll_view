@@ -1080,6 +1080,14 @@
   },
   "reactionEveryone": "Все",
   "reactionBack": "Назад",
+  "suggestionsSlow": "Ищем…",
+  "@suggestionsSlow": {
+    "description": "In place of the people or hashtags a message may name, while the server is slow to answer."
+  },
+  "suggestionsFailed": "Не загрузилось. Нажмите, чтобы повторить",
+  "@suggestionsFailed": {
+    "description": "In place of the people or hashtags a message may name, when the server did not answer."
+  },
   "reactionLoadFailed": "Не загрузилось. Нажмите, чтобы повторить",
   "reactionTodayAt": "сегодня в {time}",
   "@reactionTodayAt": {

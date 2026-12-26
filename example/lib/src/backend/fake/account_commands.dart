@@ -8,42 +8,27 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatFilterWrite$PinnedOrder,
         ChatFilterWrite$Save;
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart'
     show ChatKind, ChatSummary, RichText;
 
 /// The account's commands on the in-process server: its update log takes
-/// each one, and nothing but a draft gets through while [cut] says the server
-/// cannot be reached.
+/// each one, which goes the way of the server's other requests
+/// ([ChatServerRequests]), all but a draft.
 ///
 /// Read marks are the server's own ([chatState] does not take them): the
 /// chat's messages and their read marks live there, not in the log.
 final class AccountCommands$Fake implements AccountCommands {
-  /// Commands over [log], each kind as long on its way as its latency says,
-  /// so what waits for an answer shows.
-  const AccountCommands$Fake(
-    this.log, {
-    required this.cut,
-    this.stateLatency = const Duration(milliseconds: 700),
-    this.filterLatency = const Duration(milliseconds: 400),
-    this.contactLatency = const Duration(milliseconds: 300),
-  });
+  /// The commands of [_server]'s account over its [log].
+  const AccountCommands$Fake(this._server, this.log);
+
+  final ChatServer$Fake _server;
 
   /// The account's update log.
   final SyncSource$Fake log;
-
-  /// Whether the server cannot be reached now.
-  final bool Function() cut;
-
-  /// How long a [chatState] takes.
-  final Duration stateLatency;
-
-  /// How long a [filter] takes.
-  final Duration filterLatency;
-
-  /// How long a [contact] takes.
-  final Duration contactLatency;
 
   @override
   Future<AccountCommandOutcome>? chatState(ChatId chatId, ChatAction action) {
@@ -69,12 +54,12 @@ final class AccountCommands$Fake implements AccountCommands {
         () => log.setPinnedOrder(folder, [for (final id in chats) ChatId(id)]),
       _ => null,
     };
-    return apply == null ? null : _answer(stateLatency, apply);
+    return apply == null ? null : _answer(ChatServerRequest.chatCommand, apply);
   }
 
   @override
   Future<AccountCommandOutcome> filter(ChatFilterWrite write) =>
-      _answer(filterLatency, () {
+      _answer(ChatServerRequest.filterCommand, () {
         switch (write) {
           case ChatFilterWrite$Save(:final filter):
             log.saveFilter(filter);
@@ -100,12 +85,12 @@ final class AccountCommands$Fake implements AccountCommands {
       );
     }
     return _answer(
-      contactLatency,
+      ChatServerRequest.contactCommand,
       () => log.setContact(ChatId.ofAccount(chat.chat), contact: contact),
     );
   }
 
-  /// At once and while [cut] too: the row shows the draft as the chat is
+  /// At once, with the server cut off too: the row shows the draft as the chat is
   /// left, and nothing would send one that did not get through again.
   @override
   Future<AccountCommandOutcome> draft(ChatId chatId, RichText? text) async {
@@ -113,15 +98,17 @@ final class AccountCommands$Fake implements AccountCommands {
     return const AccountCommandOutcome.done();
   }
 
-  // The server may go away while the call is out: nothing is applied then.
   Future<AccountCommandOutcome> _answer(
-    Duration latency,
+    ChatServerRequest request,
     void Function() apply,
   ) async {
-    if (cut()) return const AccountCommandOutcome.unreachable();
-    if (latency > Duration.zero) await Future<void>.delayed(latency);
-    if (cut()) return const AccountCommandOutcome.unreachable();
-    apply();
-    return const AccountCommandOutcome.done();
+    try {
+      await _server.requests.answer(request, apply);
+      return const AccountCommandOutcome.done();
+    } on ChatServerUnreachable {
+      return const AccountCommandOutcome.unreachable();
+    } on ChatServerRefused catch (refused) {
+      return AccountCommandOutcome.refused(refused.code);
+    }
   }
 }
