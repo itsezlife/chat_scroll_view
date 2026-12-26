@@ -15,7 +15,8 @@ Decisions: [ADR 021](../adr/021-content-identity-and-collections.md),
 [ADR 042](../adr/042-native-media-decoding.md) (native decoders),
 [ADR 044](../adr/044-content-library-packs-and-preview.md) (content library, packs, preview, pack sheets),
 [ADR 047](../adr/047-message-media.md) (media item, link preview model, options and resolver; descriptor file facts),
-[ADR 053](../adr/053-account-sync.md) (account sync).
+[ADR 053](../adr/053-account-sync.md) (account sync),
+[ADR 063](../adr/063-audio-in-the-chat.md) (proposed: audio details, content opened, transcription).
 
 ## Language
 
@@ -100,6 +101,18 @@ _Avoid_: Icons or localized titles inside data sources
 **Media item**:
 One piece of media a message shows: a stable id unique in its chat, a content descriptor, a kind (photo, video, animation for GIFs, file, or a host kind drawn as a file) and a spoiler flag. A link preview's photo or media is a media item too, with an id derived from its message. The unit of message media layout, cells, status and hit-testing, and what the picker and the outbox name; none of them know whether the items came from one message or from several.
 _Avoid_: Attachment, media message, album entry, message media (for one item)
+
+**Audio details**:
+The optional sealed value on a **media item** that holds what only audio has: for a `voice` item its **waveform**; for an `audio` item its title, performer and cover key. A `round` item has none. An item without details still draws.
+_Avoid_: Audio metadata, track info, attributes
+
+**Waveform**:
+A small value that keeps a voice item's loudness profile in its packed wire form as received (100 five-bit peaks in 63 bytes) and decodes to peaks from 0 to 31, tolerant of any length. Resampling to a row's bar count is the row's.
+_Avoid_: Amplitudes, samples, spectrum
+
+**View once**:
+A lifetime on a **media item**, beside the spoiler flag: none, once, or a number of seconds. A consumed item keeps its row and loses its content.
+_Avoid_: Self-destruct, disappearing media, secret media
 
 **Link preview options**:
 A message's own choices about its link preview: which URL it shows, small, large or automatic media, and whether the preview is removed. Travels with the message and persists with the draft, apart from the page itself; the dismissal state the composer keeps lives in the draft only and is never sent. Whether the card sits above the text is not an option: it is the message's one above-or-below flag, which also places a caption above media.
@@ -394,6 +407,26 @@ _Avoid_: Sort index, last activity sort
 The device's disposable copy of the account: the message cache, the **chat summaries** and the **sync state**, dropped together (a failed migration step, a user's clear, a reset), so a cursor never outlives the rows it vouches for. The outbox's journals are never in it.
 _Avoid_: Database, offline storage, message cache (that is one part of it)
 
+**Content opened**:
+A message flag: its media was played or viewed. A local play sets it at once; the **content opened report** carries it out; the update log carries it in from other devices as one update for a list of message ids, applied in the same transaction as the rest. The listened dot, an "unlistened only" queue and a view-once item's consumed state all read this one flag.
+_Avoid_: Listened flag, played flag, media unread
+
+**Content opened report**:
+The seam a host implements to send opened message ids: in batches, retried while offline.
+_Avoid_: Read receipt (that is for messages), listen report (that is the heard ranges of a track)
+
+### Transcription
+
+Decisions: [ADR 063](../adr/063-audio-in-the-chat.md) (proposed).
+
+**Transcription seam**:
+The seam that takes "transcribe this item" and gives a watchable **transcription state** per item key. The host backs it with its recogniser and decides what it keeps on disk. The message, the cache and sync do not carry transcripts.
+_Avoid_: Speech service, transcript store
+
+**Transcription state**:
+One item's state: none, pending, partial text, done, or failed with a typed reason. The host's access rules map to reasons (locked, hidden, too long).
+_Avoid_: Transcript status flag, loading flag
+
 ### Presence
 
 Decisions: [ADR 057](../adr/057-presence.md).
@@ -469,3 +502,15 @@ _Avoid_: Push token (that is one field), subscription
 **Notification settings**:
 Per kind of chat (private, groups, channels) on or off and preview: the account's, on the server, so the push sender obeys them; in-app sound, vibrate and preview, the open chat's sound and what the badge counts: the device's.
 _Avoid_: Notification preferences, mute settings (a chat's mute is its own)
+
+**Sound choice**:
+The sealed notification setting for which sound an **alert** plays: the default, none, or a tone by an opaque id, with an optional volume. It exists at the chat and chat type levels and is resolved chat, then chat type, by the model that resolves mute; the alert carries the resolved choice. Where it is kept (the device or the server) is the host's.
+_Avoid_: Sound flag, ringtone, sound path
+
+**Tone catalog**:
+The seam a host implements for notification tones: list them (id, title, origin: built in, account, system), resolve an id to a file or "not on disk yet", add a tone from an audio file, remove one. A tone that cannot be resolved falls back to the default sound.
+_Avoid_: Ringtone list, sound library
+
+**Custom tone check**:
+The one pure check of an audio file against the tone limits (size, length, count, MIME types), used wherever a file is offered as a tone, so every entry agrees.
+_Avoid_: Tone validator (per call site)

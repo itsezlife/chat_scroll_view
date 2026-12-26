@@ -269,6 +269,10 @@ _Avoid_: Message selection, SelectableRegion, cross-message character range (cha
 The single message that owns the active character-range text selection. Under mobile policy it is one of the message-selected members (message selection is preserved intact); under desktop/web policy it owns the range while the selected set is empty.
 _Avoid_: Gesture origin, document id, anchor, “the selected message” (as the only meaning)
 
+**Transcript body**:
+The transcript of a voice or round item laid out as a second text body of the same message: plain text, no entities, no **entity detection**. A message may hold two text bodies; the **text selection subject** is still the message, and a range never crosses from one body to the other. Selection and Copy follow the **selection policy**. A word range may be tinted while the item plays.
+_Avoid_: Transcript bubble, caption (a caption is the message's own text)
+
 **Text selection chrome**:
 The mobile handles and adaptive toolbar that present and act on the live **text selection** for the **text selection subject**. Owned with that selection (per-body scope + facade sync); not **message selection** chrome, not the **message menu**, and not overlay chrome. On desktop/web, Flutter’s built-in text context menu remains the default when the host does not handle **secondary message tap**; when the host does under `$Desktop`, text-range actions belong in the **message menu** instead of a second popup. Under `$Mobile`, the adaptive toolbar stays even when secondary is also wired (message menu entry is idle primary).
 _Avoid_: Context menu (alone), selection overlay (Flutter), floating toolbar (host), magnifier
@@ -414,7 +418,7 @@ _Avoid_: Sticker effect (the effect is the host's drawing), tap animation
 
 ### Message media
 
-A **media item** is a Content and Assets term ([docs/content/CONTEXT.md](docs/content/CONTEXT.md)).
+A **media item** is a Content and Assets term ([docs/content/CONTEXT.md](docs/content/CONTEXT.md)). Rows that play: [ADR 063](docs/adr/063-audio-in-the-chat.md) (proposed).
 
 **Message media policy**:
 The per-platform strategy that turns a list of **media items** into a **media layout** and paints it: box sizes, fit, corners by neighbour, cell builders per kind and chrome slots (time pill rect, badge, status control, spoiler, options affordance). A host overrides one step or one builder.
@@ -425,12 +429,40 @@ The value a **message media policy** lays out: ordered blocks (mosaic of boxes, 
 _Avoid_: Mosaic (for the whole result), grouped layout, album layout
 
 **Body part hit**:
-An **inline hit** on a non-text part of a message body (for media: which item, and whether its picture, status control, spoiler or options; for a link preview card: its body or its action button), named by a payload only the body understands, with a role the viewport does understand: activate (the body and host decide) or menu (opens the **message menu**, toggles in **message selection**). Media items and the link preview card answer with it; in message selection every tap on them toggles.
+An **inline hit** on a non-text part of a message body (for media: which item, and whether its picture, status control, spoiler or options; for a link preview card: its body or its action button), named by a payload only the body understands, with a role the viewport does understand: activate (the body and host decide) or menu (opens the **message menu**, toggles in **message selection**). Media items and the link preview card answer with it; in message selection every tap on them toggles. Rows that play answer with parts of their own: the control, the waveform, the speed button, the transcript button and the transcript text.
 _Avoid_: Media hit, media tap, attachment gesture
 
 **Draft options overlay**:
 The composer's overlay for one part of the draft (the link preview now; reply and forward later), a page per part, with a live preview drawn as the real message bubble. Mobile applies changes at once; desktop applies them on save.
 _Avoid_: Link preview menu, preview settings sheet, link options popup
+
+**Item playback**:
+The seam in the media scope through which a row reads the playback state of one **media item** by its id (idle, queued, loading, playing, paused, with position, buffered range, speed, "in the other slot", or refused with a reason) and sends its intents (toggle, seek to a fraction, begin and end a scrub, set speed, open the transcript). A row is a view of playback and never owns it; the host binds the seam to its player. Position ticks reach only the row that plays.
+_Avoid_: Row player, audio controller, playback delegate
+
+**Voice row**:
+The row of a `voice` **media item**: a play control, a waveform, a time line, a listened dot, and by the **row policy** a speed button, a transcript button and a view-once mark. Its geometry is a pure layout value that hits, semantics and tests read.
+_Avoid_: Voice bubble, audio message cell
+
+**Audio row**:
+The audio form of the file row for an `audio` **media item**: the control as a cover or a disc, title and performer in the name and info lines, a seek line where the **row policy** has one. It groups with other audio as files do.
+_Avoid_: Music cell, track row (as a separate row type)
+
+**Round playing state**:
+The state of a round box while its item is the playing one: the silent loop stops and the box shows the player's **picture surface** with a progress ring, the time, a mute mark and, by policy, a larger size. When the item stops the box returns to the loop.
+_Avoid_: Round player, video note player
+
+**Picture surface**:
+The player's picture of a playing round item, handed over by **item playback**. One surface is drawn in one place at a time: in the row while the row can show it, otherwise in the **floating media host**. The receiving place holds the last frame until the picture arrives.
+_Avoid_: Texture (that is the engine's), video widget
+
+**Row policy**:
+The per-platform strategy for the variable parts of the voice, audio and round rows: the clock's form, the waveform's bar and gap, which buttons exist, where the transcript sits, when an idle row may seek, whether a seek is live or on release.
+_Avoid_: Row theme, row style
+
+**Waveform seek**:
+A horizontal drag on a voice row's waveform that belongs to the row after the usual slop; the viewport's span gesture and scroll yield to it. It is not offered while **message selection** is active. The row sends begin scrub, fractions and end scrub through **item playback**.
+_Avoid_: Scrub gesture (unqualified), slider drag
 
 ### Outgoing messages
 
@@ -461,6 +493,10 @@ _Avoid_: Ticks (in prose), read receipt, seen status (a per-member list is a dif
 **Send origin**:
 Where each sent media item was on screen when the user sent it (its thumbnail's rectangle in the picker), handed with the send, by the item's order in it, so the item can fly from there into its cell once on first paint. The **outbox** re-keys the rectangles by the items' ids and hands each out once. Without one, the platform's default appearance applies.
 _Avoid_: Hero tag, source frame, transition anchor (the viewer origin frame of a media hit is a different thing)
+
+**Growing file**:
+A file an outgoing job may be given while a recorder still writes it, with "written up to byte N" and "finished" reports. The job's input knows the shape; no recorder produces one yet, so every job today has a finished file.
+_Avoid_: Streaming upload, partial file
 
 ### Message menu
 
