@@ -16,6 +16,7 @@ import 'package:chat_scroll_view_example/src/feature/audio/data/floating_places.
 import 'package:chat_scroll_view_example/src/feature/audio/data/playback_memory.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart' show FakeContentOpenedReport;
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
@@ -55,6 +56,7 @@ void main() {
       places: FloatingPlaces(),
       self: () => me,
       mark: (chat, ids) async => marked.add((chat, ids)),
+      report: FakeContentOpenedReport(),
       surface: () => system,
       words: () => ChromeStringsL10n.of(
         lookupAppLocalizations(const Locale('en')),

@@ -97,7 +97,10 @@ final class ChatPlayback implements MessageSounds {
   ]);
 
   @override
-  bool isSpent(int messageId) => _app.spent.has(chat, messageId);
+  bool isSpent(int messageId) => switch (_source.getMessage(messageId)) {
+    final ChatMessage$User message => _app.isGone(chat, message),
+    _ => _app.spent.has(chat, messageId),
+  };
 
   @override
   SoundPlatform get platform => _app.platform;

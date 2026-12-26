@@ -5,9 +5,11 @@
 /// **Seam:** `PlaybackComposition.compose` over fake engines.
 library;
 
+import 'package:chat_scroll_view_example/src/backend/opened_content_server.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_playback.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/opened_content_report.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/playback_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart';
@@ -15,7 +17,7 @@ import 'package:chat_ui/chat_ui.dart';
 import 'package:chat_ui/testing.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
-import 'package:flutter/widgets.dart' show Locale;
+import 'package:flutter/widgets.dart' show Locale, ValueNotifier;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
@@ -60,6 +62,12 @@ void main() {
     transfers: null,
     self: () => null,
     mark: (_, _) async {},
+    report: OpenedContentReport(
+      server: _NoServer(),
+      reachable: ValueNotifier(false),
+      storage: storage,
+      account: 'demo',
+    ),
     l10n: () => lookupAppLocalizations(const Locale('en')),
   );
 
@@ -77,6 +85,7 @@ void main() {
       'the playback memory',
       'the spent content',
       'the floating places',
+      'what was opened',
     });
 
     storage.failure = null;
@@ -130,4 +139,10 @@ void main() {
     await pumpEventQueue();
     expect(engines.created, hasLength(1));
   });
+}
+
+final class _NoServer implements OpenedContentServer {
+  @override
+  Future<void> open(CachedChatId chat, Set<int> messages) =>
+      throw const OpenedContentUnreachable();
 }

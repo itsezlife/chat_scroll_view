@@ -24,7 +24,8 @@ import 'package:mpx_core/mpx_core.dart'
         TrackedTransfers;
 import 'package:mpx_player/mpx_player.dart';
 
-/// Tells the account that the messages of a chat were opened here.
+/// Has the device's copy of the account say that the messages of a chat, by
+/// their rows, were opened here.
 typedef MarkContentOpened =
     Future<void> Function(CachedChatId chat, Set<int> ids);
 
@@ -38,7 +39,8 @@ final class AppPlayback {
   /// [platform].
   ///
   /// [memory] and [places] keep what is remembered over a restart. [mark]
-  /// tells the account what was opened. [surface] makes the system's controls,
+  /// has the device's copy of the account say what was opened, and [report]
+  /// tells the server, both by the chat's own rows. [surface] makes the system's controls,
   /// null where there are none, and [words] what they and the bar say. [know]
   /// hears of every item a chat offers before it plays.
   AppPlayback({
@@ -50,6 +52,7 @@ final class AppPlayback {
     required FloatingPlaces places,
     required UserId? Function() self,
     required MarkContentOpened mark,
+    required ContentOpenedReport report,
     required NowPlayingSurface? Function() surface,
     required PlayerStrings Function() words,
     this.sent,
@@ -61,6 +64,7 @@ final class AppPlayback {
        _places = places,
        _self = self,
        _mark = mark,
+       _report = report,
        _surface = surface,
        _words = words,
        _know = know,
@@ -72,6 +76,7 @@ final class AppPlayback {
   final FloatingPlaces _places;
   final UserId? Function() _self;
   final MarkContentOpened _mark;
+  final ContentOpenedReport _report;
   final NowPlayingSurface? Function() _surface;
   final PlayerStrings Function() _words;
   final void Function(MediaItem item)? _know;
@@ -97,7 +102,7 @@ final class AppPlayback {
         openedContent.add(chat, ids);
         return _mark(chat, ids);
       },
-      report: openedContent,
+      report: _report,
     );
     final player = PolicySharedPlayer(
       backends: backends,
@@ -164,10 +169,11 @@ final class AppPlayback {
   /// What is known of the user's own recordings; null knows nothing.
   final SentRecordings? sent;
 
-  /// What was opened in this run.
+  /// What was opened here in this run: shown before the account says it.
   final OpenedContent openedContent = OpenedContent();
 
-  /// What was played once and is gone.
+  /// What was played once here and is gone, [isGone] before the account says
+  /// it.
   final SpentContent spent = SpentContent();
 
   /// Which rows of the chats can show the playing round video.
@@ -225,9 +231,21 @@ final class AppPlayback {
   bool isOpened(ChatId chat, ChatMessage$User message) =>
       message.contentOpened || openedContent.has(chat, message.id);
 
+  /// Whether what [message] of [chat] had is over: it was to go once it was
+  /// opened, and it was closed here, or opened elsewhere. One still open here
+  /// is not over, whatever the account says.
+  bool isGone(ChatId chat, ChatMessage$User message) =>
+      spent.has(chat, message.id) ||
+      message.contentOpened &&
+          !openedContent.has(chat, message.id) &&
+          message.media.any(_goes);
+
+  bool _goes(MediaItem item) =>
+      _kinds.contains(item.kind) && item.lifetime is! MediaLifetime$None;
+
   /// What [message] of [chat] has to play.
   List<ChatPlaybackEntry> entriesOf(ChatId chat, IChatMessage message) {
-    if (message is! ChatMessage$User || spent.has(chat, message.id)) {
+    if (message is! ChatMessage$User || isGone(chat, message)) {
       return const [];
     }
     final isOwn = message.isFrom(_self());

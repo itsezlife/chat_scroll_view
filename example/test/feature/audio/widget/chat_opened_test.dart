@@ -29,6 +29,21 @@ void main() {
       )
       .contentOpened;
 
+  testWidgets('a voice played here loses its mark, and the server is told of '
+      'it', (tester) async {
+    final rig = await SoundScreenRig.pump(tester);
+    await rig.elsewhere((_) {});
+    expect(rig.server.openedIn(SoundScreenRig.chat), isEmpty);
+
+    await rig.press(58);
+    await rig.elsewhere((_) {});
+
+    expect((isOpened(rig, 58), isOpened(rig, 59)), (true, false));
+    expect(rig.server.openedIn(SoundScreenRig.chat), {58});
+    rig.dependencies.playback.bar.close();
+    await rig.leave();
+  });
+
   testWidgets('a voice heard on another device loses its mark here, the ones '
       'not heard keep it', (tester) async {
     final rig = await SoundScreenRig.pump(tester);

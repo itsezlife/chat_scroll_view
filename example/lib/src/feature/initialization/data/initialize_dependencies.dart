@@ -8,6 +8,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/account_backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_backend_supabase.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/platform/database.dart';
 import 'package:chat_scroll_view_example/src/common/storage/database.dart';
 import 'package:chat_scroll_view_example/src/common/util/server_return_watch.dart';
@@ -21,6 +22,7 @@ import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/audio_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/message_sound_files.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/opened_content_report.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/playback_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/recording_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sent_recordings.dart';
@@ -61,6 +63,7 @@ import 'package:chat_scroll_view_example/src/feature/wallpaper/data/app_wallpape
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ValueListenableBridge;
 import 'package:content_assets/content_assets.dart';
+import 'package:content_model/content_model.dart' show CachedChatId;
 import 'package:control/control.dart';
 import 'package:emoji_catalog_pack/emoji_catalog_pack.dart'
     show EmojiCatalogPackAssets, EmojiCatalogStructure;
@@ -830,6 +833,12 @@ _dependencySteps = <String, _InitializationStep>{
     final sent = context.recordings;
     context.deviceLibrary.files = (otherwise) =>
         TakePlayer.route(sent.route(messages.route(otherwise)));
+    // A chat that numbers what is sent on the device has rows of its own.
+    Set<int> serverIdsOf(CachedChatId chat, Set<int> rows) =>
+        switch (account.outbox.chat(ChatId.ofAccount(chat)).bindingOrNull) {
+          final binding? => {for (final row in rows) binding.serverIdOf(row)},
+          null => rows,
+        };
     dependencies.playback = PlaybackComposition.compose(
       teardowns: context.teardowns,
       start: context.start,
@@ -844,9 +853,19 @@ _dependencySteps = <String, _InitializationStep>{
       transfers: context.localTransfers,
       self: () => account.backend.session.user?.id,
       mark: switch (account) {
-        Account$Synced(:final sync) => sync.engine.openedHere,
+        Account$Synced(:final sync) => (chat, rows) => sync.engine.openedHere(
+          chat,
+          serverIdsOf(chat, rows),
+        ),
         Account$Unsynced() => (_, _) async {},
       },
+      report: OpenedContentReport(
+        server: account.backend.openedContent,
+        reachable: account.backend.reachable,
+        storage: dependencies.keyValueStore,
+        account: account.backend.session.account,
+        serverIdsOf: serverIdsOf,
+      ),
       l10n: () => dependencies.language.value.value.localizations,
     );
     dependencies.recording = RecordingComposition.compose(

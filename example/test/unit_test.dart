@@ -135,6 +135,10 @@ import 'common/router/app_sheet_test.dart' as app_sheet_test;
 import 'common/router/app_surface_keyboard_test.dart'
     as app_surface_keyboard_test;
 import 'common/storage/chat_facts_codec_test.dart' as chat_facts_codec_test;
+import 'backend/opened_content_server_test.dart' as opened_content_server_test;
+import 'feature/audio/data/opened_content_report_test.dart'
+    as opened_content_report_test;
+import 'feature/audio/widget/chat_opened_test.dart' as chat_opened_test;
 import 'common/storage/chat_message_cache_codec_test.dart'
     as chat_message_cache_codec_test;
 import 'common/storage/chat_records_test.dart' as chat_records_test;
@@ -2204,4 +2208,13 @@ void main() {
     'common/storage/chat_message_cache_codec_test.dart',
     chat_message_cache_codec_test.main,
   );
+  group(
+    'backend/opened_content_server_test.dart',
+    opened_content_server_test.main,
+  );
+  group(
+    'feature/audio/data/opened_content_report_test.dart',
+    opened_content_report_test.main,
+  );
+  group('feature/audio/widget/chat_opened_test.dart', chat_opened_test.main);
 }
