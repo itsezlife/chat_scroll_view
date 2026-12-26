@@ -22,7 +22,8 @@ import 'package:listen/listen.dart' as listen;
 ///
 /// A summary is pushed, so a change of the rights in it is here at once. A
 /// group or channel gone from the list is kept as left, so the next launch,
-/// whose list never had it, opens it so too, with or without the server.
+/// whose list never had it, opens it so too, with or without the server; it is
+/// the user's again once a list has it.
 final class AccountChatRights {
   /// The rights the summaries of [chats] and the [facts] say. [chats] is null
   /// for an account nothing keeps current: its rights are the facts' alone.
@@ -98,6 +99,10 @@ final class AccountChatRights {
       _$removed.remove(chat);
       if (listed[chat]?.kind != ChatKind.direct) _facts.rejoin(chat);
     }
+    _facts.listed([
+      for (final MapEntry(key: chat, value: summary) in listed.entries)
+        if (summary.kind != ChatKind.direct) chat,
+    ]);
     _$listed = listed;
     _$changes.value++;
   }

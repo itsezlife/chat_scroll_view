@@ -13,6 +13,8 @@
 /// `AccountChatFacts` of a server that is asked.
 library;
 
+import 'dart:async';
+
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_facts.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -20,6 +22,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/storage/chat_rights_codec.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_chat_facts.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_chat_rights.dart';
+import 'package:chat_scroll_view_example/src/feature/account/model/chat_facts_state.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,6 +44,12 @@ final class _Chats implements AccountChats {
     if (failure case final failure?) throw failure;
     return answer;
   }
+}
+
+/// Never answers.
+final class _Silent implements AccountChats {
+  @override
+  Future<ChatFacts> facts(ChatId chat) => Completer<ChatFacts>().future;
 }
 
 void main() {
@@ -152,6 +161,72 @@ void main() {
     chats.value = [summary(rights: _small)];
     expect(await nextLaunch(), isNull);
   });
+
+  // The next launch, whose list has [listed]; its server answers as [remote].
+  ({
+    AccountChatFacts facts,
+    AccountChatRights rights,
+    listen.ValueNotifier<List<ChatSummary>> list,
+  })
+  launch(List<ChatSummary> listed, AccountChats remote) {
+    final list = listen.ValueNotifier(listed);
+    final facts = AccountChatFacts(
+      chats: remote,
+      storage: storage,
+      connection: ConnectionMonitor(network: true),
+    );
+    final rights = AccountChatRights(facts: facts, chats: list);
+    addTearDown(() {
+      rights.dispose();
+      facts.dispose();
+      list.dispose();
+    });
+    return (facts: facts, rights: rights, list: list);
+  }
+
+  test('a chat the user was removed from is one at the next launch with the '
+      'server reached too, whose facts say nothing of it', () async {
+    chats.value = [summary()];
+    chats.value = const [];
+    await pumpEventQueue();
+
+    // The server is asked, and tells what it tells of every chat.
+    final next = launch(
+      const [],
+      _Chats()..answer = const ChatFacts(rights: _small, memberCount: 3),
+    );
+    final chat = await next.facts.open(_team);
+    await pumpEventQueue();
+    expect(chat.value, isA<ChatFactsState$Loaded>());
+    expect(chat.value.facts.memberCount, 3);
+    expect(next.rights.now(_team), const ChatRights.removed());
+
+    // And the launch after it.
+    expect(await nextLaunch(), const ChatRights.removed());
+  });
+
+  for (final (name, listed) in [
+    ('its list has it from the start', true),
+    ('its list has it later', false),
+  ]) {
+    test('a chat the user is back in at the next launch is written in before '
+        'the server answers for it: $name', () async {
+      chats.value = [summary()];
+      chats.value = const [];
+      await pumpEventQueue();
+
+      final next = launch([if (listed) summary()], _Silent());
+      await next.facts.open(_team);
+      if (!listed) {
+        expect(next.rights.now(_team), const ChatRights.removed());
+        next.list.value = [summary()];
+      }
+
+      expect(next.rights.now(_team), const ChatRights());
+      await pumpEventQueue();
+      expect(await nextLaunch(), isNull);
+    });
+  }
 
   test('an answer asked for before the user was removed is not kept', () async {
     chats.value = [summary(rights: _silent)];

@@ -28,6 +28,10 @@ import 'package:listen/listen.dart' as listen;
 /// time. What must reach an open chat at once is told by the summary itself
 /// (the user's rights).
 ///
+/// That the user is no longer in a chat is the account's list's to tell
+/// ([leave]) and to take back ([rejoin], [listed]): it is kept from one launch
+/// to the next, and an answer that says nothing of it does not undo it.
+///
 /// One request at a time for each chat: one wanted meanwhile joins it, so an
 /// answer never takes the place of a newer one. A failure leaves the facts as
 /// they were.
@@ -61,6 +65,9 @@ final class AccountChatFacts {
   final listen.ValueListenable<ConnectionStatus> _connection;
   final ChatRecords _records;
   final Map<ChatId, _$Held> _$held = {};
+
+  // The chats the account's list has: a removal kept of one is over.
+  final Set<ChatId> _$listed = {};
   final List<void Function()> _$unfollow = [];
   bool _$disposed = false;
 
@@ -98,13 +105,29 @@ final class AccountChatFacts {
   /// The user is no longer in [chat], as the account's list tells before the
   /// server is asked: kept, so the next launch opens the chat so too, and an
   /// answer to what was asked before is dropped.
-  void leave(ChatId chat) => _replace(
-    chat,
-    ChatFacts(
-      rights: const ChatRights.removed(),
-      documents: known(chat)?.documents ?? const {},
-    ),
-  );
+  void leave(ChatId chat) {
+    _$listed.remove(chat);
+    _replace(
+      chat,
+      ChatFacts(
+        rights: const ChatRights.removed(),
+        documents: known(chat)?.documents ?? const {},
+      ),
+    );
+  }
+
+  /// The account's list has [chats]: one an earlier run kept as left is the
+  /// user's again.
+  void listed(Iterable<ChatId> chats) {
+    for (final chat in chats) {
+      if (_$listed.add(chat) && _isLeft(known(chat))) rejoin(chat);
+    }
+  }
+
+  static bool _isLeft(ChatFacts? facts) => switch (facts?.rights) {
+    ChatRights(:final member) => !member,
+    null => false,
+  };
 
   /// The user is in [chat] again: what was kept of it as [leave] left it goes.
   void rejoin(ChatId chat) => _replace(chat, null);
@@ -184,6 +207,10 @@ final class AccountChatFacts {
       return;
     }
     if (_$disposed || held.answeredAt != null || held.told > 0) return;
+    if (_isLeft(facts) && _$listed.contains(chat)) {
+      unawaited(_keep(chat, null));
+      return;
+    }
     held.state.value = switch (held.state.value) {
       ChatFactsState$Failed() => ChatFactsState.failed(facts),
       _ => ChatFactsState.loading(facts),
@@ -206,6 +233,8 @@ final class AccountChatFacts {
     } on Object catch (error, stackTrace) {
       l.w('The facts of a chat were refused: $error', stackTrace);
     }
+    // What the device kept says whether the user left the chat.
+    await held.kept;
     if (_$disposed) return;
     held.asking = false;
     if (told != held.told) {
@@ -215,7 +244,9 @@ final class AccountChatFacts {
     }
     final had = held.state.value.facts;
     if (answer != null) {
-      final said = answer;
+      final said = _isLeft(had)
+          ? answer.withRights(const ChatRights.removed())
+          : answer;
       held.answeredAt = _now();
       if (said != had) unawaited(_keep(chat, said));
       // The same facts stay the same value: nothing over them is redone.
