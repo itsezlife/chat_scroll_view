@@ -10,6 +10,7 @@ import 'package:chrome_foundation/src/strings/connection_strings.dart';
 import 'package:chrome_foundation/src/strings/draft_options_strings.dart';
 import 'package:chrome_foundation/src/strings/edit_menu_strings.dart';
 import 'package:chrome_foundation/src/strings/formatting_strings.dart';
+import 'package:chrome_foundation/src/strings/full_player_strings.dart';
 import 'package:chrome_foundation/src/strings/media_strings.dart';
 import 'package:chrome_foundation/src/strings/notification_strings.dart';
 import 'package:chrome_foundation/src/strings/pack_sheet_strings.dart';
@@ -734,6 +735,26 @@ abstract final class ChromeStringsPresets {
       doubleSpeed: 'Audio will play two times faster.',
       speed: (speed) => 'Audio will play at ${speed}x speed.',
       holdForSpeeds: 'Long tap for more speed values.',
+    ),
+    fullPlayer: FullPlayerStrings(
+      title: 'Music',
+      back: 'Back',
+      search: 'Search',
+      searchHint: 'Search',
+      clearSearch: 'Clear',
+      nothingFound: 'No music found',
+      listFailed: "Couldn't load more",
+      retryList: 'Try again',
+      more: 'More options',
+      forward: 'Forward',
+      share: 'Share',
+      save: 'Save to music',
+      showInChat: 'Show in chat',
+      cast: 'Play on another device',
+      showCover: 'Show cover',
+      closeCover: 'Close cover',
+      nothingFoundFor: (query) => 'There is no music that matches “$query”.',
+      castingTo: (device) => 'Playing on $device',
     ),
     playerControls: PlayerControlStrings(
       play: 'Play',
@@ -1490,6 +1511,26 @@ abstract final class ChromeStringsPresets {
       doubleSpeed: 'Звук будет проигрываться в два раза быстрее.',
       speed: (speed) => 'Звук будет проигрываться со скоростью ${speed}x.',
       holdForSpeeds: 'Удерживайте для более точного выбора скорости.',
+    ),
+    fullPlayer: FullPlayerStrings(
+      title: 'Музыка',
+      back: 'Назад',
+      search: 'Поиск',
+      searchHint: 'Поиск',
+      clearSearch: 'Очистить',
+      nothingFound: 'Музыка не найдена',
+      listFailed: 'Не удалось загрузить ещё',
+      retryList: 'Повторить',
+      more: 'Ещё',
+      forward: 'Переслать',
+      share: 'Поделиться',
+      save: 'Сохранить в музыку',
+      showInChat: 'Показать в чате',
+      cast: 'Воспроизвести на другом устройстве',
+      showCover: 'Показать обложку',
+      closeCover: 'Закрыть обложку',
+      nothingFoundFor: (query) => 'Нет музыки по запросу «$query».',
+      castingTo: (device) => 'Играет на $device',
     ),
     playerControls: PlayerControlStrings(
       play: 'Воспроизвести',

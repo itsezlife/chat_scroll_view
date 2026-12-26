@@ -4,6 +4,7 @@ import 'package:chrome_foundation/src/tokens/attach_tokens.dart';
 import 'package:chrome_foundation/src/tokens/bulletin_tokens.dart';
 import 'package:chrome_foundation/src/tokens/chat_list_tokens.dart';
 import 'package:chrome_foundation/src/tokens/composer_tokens.dart';
+import 'package:chrome_foundation/src/tokens/full_player_tokens.dart';
 import 'package:chrome_foundation/src/tokens/glass_material_tokens.dart';
 import 'package:chrome_foundation/src/tokens/panel_tokens.dart';
 import 'package:chrome_foundation/src/tokens/placeholder_tokens.dart';
@@ -40,6 +41,7 @@ final class ChromeThemeData {
     required this.reactionChip,
     required this.record,
     required this.playerBar,
+    required this.fullPlayer,
   });
 
   /// The theme where each group is derived from [palette], except those the
@@ -60,6 +62,7 @@ final class ChromeThemeData {
     ReactionChipTokens? reactionChip,
     RecordTokens? record,
     PlayerBarTokens? playerBar,
+    FullPlayerTokens? fullPlayer,
   }) => ChromeThemeData(
     palette: palette,
     composer: composer ?? ComposerTokens.fromPalette(palette),
@@ -76,6 +79,7 @@ final class ChromeThemeData {
     reactionChip: reactionChip ?? ReactionChipTokens.fromPalette(palette),
     record: record ?? RecordTokens.fromPalette(palette),
     playerBar: playerBar ?? PlayerBarTokens.fromPalette(palette),
+    fullPlayer: fullPlayer ?? FullPlayerTokens.fromPalette(palette),
   );
 
   /// The semantic roles the groups were derived from.
@@ -123,6 +127,9 @@ final class ChromeThemeData {
   /// Player bar colours.
   final PlayerBarTokens playerBar;
 
+  /// Full player colours.
+  final FullPlayerTokens fullPlayer;
+
   /// A copy with the named parts replaced.
   ///
   /// Replacing [palette] does not re-derive the groups: a group that was
@@ -144,6 +151,7 @@ final class ChromeThemeData {
     ReactionChipTokens? reactionChip,
     RecordTokens? record,
     PlayerBarTokens? playerBar,
+    FullPlayerTokens? fullPlayer,
   }) => ChromeThemeData(
     palette: palette ?? this.palette,
     composer: composer ?? this.composer,
@@ -160,6 +168,7 @@ final class ChromeThemeData {
     reactionChip: reactionChip ?? this.reactionChip,
     record: record ?? this.record,
     playerBar: playerBar ?? this.playerBar,
+    fullPlayer: fullPlayer ?? this.fullPlayer,
   );
 
   /// Interpolates the palette and every group between [a] and [b].
@@ -190,6 +199,7 @@ final class ChromeThemeData {
         ),
         record: RecordTokens.lerp(a.record, b.record, t),
         playerBar: PlayerBarTokens.lerp(a.playerBar, b.playerBar, t),
+        fullPlayer: FullPlayerTokens.lerp(a.fullPlayer, b.fullPlayer, t),
       );
 
   @override
@@ -210,7 +220,8 @@ final class ChromeThemeData {
           chatList == other.chatList &&
           reactionChip == other.reactionChip &&
           record == other.record &&
-          playerBar == other.playerBar;
+          playerBar == other.playerBar &&
+          fullPlayer == other.fullPlayer;
 
   @override
   int get hashCode => Object.hash(
@@ -229,6 +240,7 @@ final class ChromeThemeData {
     reactionChip,
     record,
     playerBar,
+    fullPlayer,
   );
 
   @override

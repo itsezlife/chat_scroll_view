@@ -5,6 +5,7 @@ import 'package:chrome_foundation/src/strings/composer_strings.dart';
 import 'package:chrome_foundation/src/strings/connection_strings.dart';
 import 'package:chrome_foundation/src/strings/edit_menu_strings.dart';
 import 'package:chrome_foundation/src/strings/formatting_strings.dart';
+import 'package:chrome_foundation/src/strings/full_player_strings.dart';
 import 'package:chrome_foundation/src/strings/media_strings.dart';
 import 'package:chrome_foundation/src/strings/notification_strings.dart';
 import 'package:chrome_foundation/src/strings/pack_sheet_strings.dart';
@@ -30,8 +31,9 @@ import 'package:chrome_foundation/src/strings/semantics_strings.dart';
 /// The UI locale is independent of the search language set.
 final class ChromeStrings {
   /// Strings made of the fourteen groups every host has, [record] where the
-  /// host records, [player] where it has a player bar and [playerControls]
-  /// where it shows a player's controls.
+  /// host records, [player] where it has a player bar [playerControls]
+  /// where it shows a player's controls and [fullPlayer] where it has a full
+  /// player.
   const ChromeStrings({
     required this.panel,
     required this.composer,
@@ -50,6 +52,7 @@ final class ChromeStrings {
     this.record,
     this.player,
     this.playerControls,
+    this.fullPlayer,
   });
 
   /// Panel copy.
@@ -101,6 +104,9 @@ final class ChromeStrings {
 
   /// The controls of a player; null in a host that shows none.
   final PlayerControlStrings? playerControls;
+
+  /// The full player; null in a host without one.
+  final FullPlayerStrings? fullPlayer;
 
   /// Announcements and labels for assistive technology.
   final SemanticsStrings semantics;

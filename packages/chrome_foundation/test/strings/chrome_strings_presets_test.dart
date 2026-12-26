@@ -59,6 +59,7 @@ void main() {
         'presence': 'lib/src/strings/presence_strings.dart',
         'player': 'lib/src/strings/player_strings.dart',
         'playerControls': 'lib/src/strings/player_control_strings.dart',
+        'fullPlayer': 'lib/src/strings/full_player_strings.dart',
       };
       final field = RegExp(r'^  final .+ (\w+);$', multiLine: true);
       for (final group in groups.entries) {

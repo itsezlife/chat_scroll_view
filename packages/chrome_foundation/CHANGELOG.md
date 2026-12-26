@@ -6,6 +6,13 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (the full player)
+
+- `FullPlayerTokens` in the theme (`ChromeThemeScope.fullPlayerOf`): the colours
+  of the full player's sheet and panel, its line, controls and rows.
+- `FullPlayerStrings` in `ChromeStrings.fullPlayer`, optional: a host without a
+  full player gives none; `ChromeStringsScope.fullPlayerOf` asserts them.
+
 ### Added (the player bar)
 
 - `PlayerStrings` in `ChromeStrings.player`: optional, so a host without a
