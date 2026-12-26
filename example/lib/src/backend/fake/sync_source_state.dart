@@ -27,6 +27,7 @@ final class SyncSourceState {
     this.filters,
     this.contacts,
     this.seeded = false,
+    this.told = const {},
     this.notifySettings = AccountNotifySettings.standard,
   });
 
@@ -64,6 +65,10 @@ final class SyncSourceState {
   /// Whether the demo's seed went in.
   final bool seeded;
 
+  /// The rights in each chat as the log told them last; empty for a log an
+  /// earlier build kept, which told none.
+  final Map<ChatId, EncodedChatRights> told;
+
   /// The account's notification settings.
   final AccountNotifySettings notifySettings;
 }
@@ -82,6 +87,7 @@ final class SyncSourceState {
 /// | `cleared` | [SyncSourceState.cleared], an object of ints by chat id |
 /// | `filters` | [SyncSourceState.filters], a list of objects: `id`, `title`, `kinds` (the bits), `excludeMuted`, `excludeRead`, `excludeArchived`, and the chat ids `always`, `never`, `pinned` |
 /// | `seeded` | `true` once the seed went in; left out before |
+/// | `told` | [SyncSourceState.told], an object of texts by chat id |
 /// | `notify` | [SyncSourceState.notifySettings] in [NotifySettingsCodec]'s form |
 ///
 /// All but `pts` and `read` came with later builds: one that is absent, or
@@ -117,6 +123,7 @@ abstract final class _Key {
   static const String filters = 'filters';
   static const String contacts = 'contacts';
   static const String seeded = 'seeded';
+  static const String told = 'told';
   static const String notify = 'notify';
 }
 
@@ -149,6 +156,7 @@ final class _Encoder extends Converter<SyncSourceState, Object?> {
       _Key.filters: [for (final filter in filters.all) _filter(filter)],
     if (input.contacts case final contacts?) _Key.contacts: [...contacts],
     if (input.seeded) _Key.seeded: true,
+    if (input.told.isNotEmpty) _Key.told: input.told,
     _Key.notify: const NotifySettingsCodec().encode(input.notifySettings),
   };
 
@@ -191,6 +199,12 @@ final class _Decoder extends Converter<Object?, SyncSourceState> {
           _ => null,
         },
         seeded: input[_Key.seeded] == true,
+        told: {
+          if (input[_Key.told] case final Map<String, Object?> told)
+            for (final MapEntry(:key, :value) in told.entries)
+              if (value case final String rights)
+                ChatId(key): EncodedChatRights(rights),
+        },
         notifySettings: _notify(input[_Key.notify]),
       ),
     _ => throw const FormatException(

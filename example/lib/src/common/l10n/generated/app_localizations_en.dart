@@ -2061,6 +2061,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get denialRequestToJoin => 'Ask to join the chat to write here.';
 
   @override
+  String get denialRemoved => 'You are no longer in this chat.';
+
+  @override
   String denialSlowModeWait(String countdown) {
     return 'Slow mode is on. You can send again in $countdown.';
   }

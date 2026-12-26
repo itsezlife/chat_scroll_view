@@ -1702,7 +1702,7 @@ return until the real one exists.
 | --- | --- | --- | --- |
 | 1 | `link`: a `TransportLink` on the app's `ConnectionMonitor` | the connection status; it is made before the calls that report to it | no |
 | 2 | `session`: `AccountSession` | everything. `signIn` runs before any chat opens, and `account` names the cache, which is dropped when the account changes | no |
-| 3 | `chats`: `AccountChats` | the chat opened by default; `facts`, asked as a chat opens and again when the log tells its summary: the user's rights, the member count, the documents its messages name | `bundled` empty, `isSaved` false, `facts` an empty `ChatFacts` |
+| 3 | `chats`: `AccountChats` | `facts`: the member count, the slow mode, the documents its messages name. Asked as a chat opens, at most once a minute | an empty `ChatFacts` |
 | 4 | `history`: `ChatHistoryRemote` | reading a chat, from the device's cache first | `changes` null: a cached chat then does not catch up by itself after a log too long to list |
 | 5 | `messages`: `AccountMessages` | sending, editing, deleting, read marks | `openChat` null when account sync brings the chat's changes |
 | 6 | `sync`: `SyncSource`, with `feed` | the chat list, unread counts, live changes, notifications | `feed` null when it drops together with `link` |
@@ -1728,9 +1728,19 @@ Rules the interfaces do not show in their signatures:
 - **Whose message.** Every message carries its sender's id, and
   `session.user` says which id is the user's. Alignment, unread counts and
   following the tail all read that one comparison.
-- **Drafts.** The composer's draft goes to `commands.draft` for the chats in
-  `chats.bundled` alone. A server that lists none there keeps drafts on the
-  device, and drafts from other devices still show in the list.
+- **Drafts.** The composer's draft goes to `commands.draft` for every chat of
+  the account's list. The draft of any other chat stays on the device.
+- **Rights.** Send what the user may do in a chat with its summary
+  (`ChatSummary.rights`, the text of `ChatRightsCodec`) when the server knows
+  it: the chat list then asks nothing, and a change reaches an open chat at
+  once. A server that cannot leaves the field out and answers it in
+  `chats.facts`; an open chat then hears of a change within a minute. A chat
+  the user was removed from is `chatRemoved` in the log.
+- **The saved chat** is the one whose summary has `saved` set.
+- **Files.** `library.file` answers a range of the bytes of any key the chats
+  show, a pack's or a message's: null for a file the server does not have,
+  which is not asked for again, and a failure for one that could not be
+  answered now, which is. Each answer names the whole file's length.
 
 Test `sync` and `presence` with `SyncSourceContract` and
 `PresenceSourceContract` from `content_model/testing.dart`. For `messages`,
@@ -1763,8 +1773,7 @@ documents, photos and the histories the chats start with) is one value, an
 in `example/lib/src/backend/fake/fixtures/` only build it
 (`BundledAccount.seed`, named once, by `InitializationEnvironment.serverSeed`);
 the in-process server is made with it, and every part of that backend answers
-from its server's. A server of your own ships no chats in
-`AccountBackend.chats`.
+from its server's. No other code reads it.
 
 To remove the in-process server, take out its case in "Connect the backend"
 and the parts of `InitializationContext` and

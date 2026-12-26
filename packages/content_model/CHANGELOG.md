@@ -6,6 +6,11 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- `ChatSummary.rights` (`EncodedChatRights`, null unless the server tells
+  them with the chat): what the user may do in the chat, in the host's own
+  encoding, stored and compared as text; an encoder writes equal rights as
+  equal text. `ChatSummary.saved`: the user's own saved chat, as the server
+  marks it. Both are in the `SyncStore` contract.
 - Message reactions (`src/reactions/`, ADR 061):
   - Model: `Reaction`, `ReactionCount`, `Reactor`, `MessageReactions`,
     `ReactionLimits`, `ReactionsMode`.

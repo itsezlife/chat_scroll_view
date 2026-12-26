@@ -8,10 +8,12 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server_change.dar
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_message.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source_state.dart';
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message_preview.dart';
 import 'package:chat_scroll_view_example/src/common/model/self_user.dart';
+import 'package:chat_scroll_view_example/src/common/storage/chat_rights_codec.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' as foundation;
 import 'package:l/l.dart';
@@ -54,7 +56,8 @@ typedef _Listed = ({
 /// | the user muted or unmuted a chat ([setMuted]) | `chatSummary` |
 /// | the user marked a chat unread or took the mark off ([setMarkedUnread]) | `chatSummary` |
 /// | the user archived a chat or brought it back ([setArchived]) | `chatSummary` |
-/// | the user deleted a chat or left it ([deleteChat]) | `chatRemoved` |
+/// | the user deleted a chat or left it ([deleteChat]), or was taken out of it | `chatRemoved` |
+/// | what the server says of a chat beside its messages changed | `chatSummary`, with the user's rights in it |
 /// | a message's reactions changed: the user's own, a peer's ([peerReacts]), or seen by the user ([readReactions]) | `messageReactions`, the whole picture; then `chatSummary` when the count of messages with an unread one changed |
 /// | the user added or removed a contact ([setContact]) | `chatSummary` |
 /// | the user's chat filters changed ([saveFilter], [deleteFilter], [reorderFilters], [pinInFilter], [reorderFilterPinned]) | `filters`, the whole list |
@@ -70,6 +73,11 @@ typedef _Listed = ({
 ///
 /// An edit of the shipped history is not in the log: the server holds no
 /// row of it, and the chat applies it from the changes the server keeps.
+///
+/// The server tells the user's rights in a chat with its summary. Rights that
+/// are others than the log told last (a dated ban of another run, a log of a
+/// build that told none) are in the log as the chat's summary again at the
+/// next [load].
 ///
 /// The server's counters are the log's: an incoming message the server
 /// stores above the user's read mark is unread; the shipped history is
@@ -117,6 +125,7 @@ final class SyncSource$Fake implements SyncSource {
        _$left = {...kept.left},
        _$cleared = {...kept.cleared},
        _$seeded = kept.seeded,
+       _$told = {...kept.told},
        _$drafts = {...drafts},
        _chats = {for (final listed in chats) listed.chat.id: listed},
        _reachable = reachable,
@@ -186,12 +195,13 @@ final class SyncSource$Fake implements SyncSource {
     }
     // A first run's filters reach a device that kept its cursor too.
     if (kept.filters == null) log._append(SyncUpdate.filters(log._$filters));
-    if (seeds.isEmpty) return log;
+    final retold = {...seeds, ...log._takeUntold()};
+    if (retold.isEmpty) return log;
     // A log that already has updates: a device may follow it, and hears of
-    // the seeded chats only through it.
+    // the seeded chats and of other rights only through it.
     if (kept.pts > 0) {
-      for (final chat in seeds) {
-        if (log._chats.containsKey(chat)) {
+      for (final chat in retold) {
+        if (log._chats.containsKey(chat) && !log.isGone(chat)) {
           log._append(SyncUpdate.chatSummary(log._summaryOf(chat)));
         }
       }
@@ -304,6 +314,9 @@ final class SyncSource$Fake implements SyncSource {
   /// Whether the demo's seed went in ([load]): kept, so it goes in once.
   bool _$seeded;
   AccountNotifySettings _$notifySettings;
+
+  /// The rights in each chat as the log told them last.
+  final Map<ChatId, EncodedChatRights> _$told;
 
   /// The chat whose next peer message mentions the user ([postPeer]).
   ChatId? _$mentionNext;
@@ -546,16 +559,21 @@ final class SyncSource$Fake implements SyncSource {
       case ChatDeletion.forMe || ChatDeletion.forEveryone:
         _$cleared[chatId] = _newestIdOf(chatId) ?? -1;
     }
-    _$pinned.remove(chatId);
-    _$markedUnread.remove(chatId);
-    _$drafts.remove(chatId);
-    _persist();
-    _append(SyncUpdate.chatRemoved(chatId));
+    _takeOut(chatId);
     if (how == ChatDeletion.forEveryone) {
       for (final message in [..._server.history(chatId)]) {
         _server.applyDelete(chatId, message.id);
       }
     }
+  }
+
+  // The chat out of the user's list, and what the user kept of it.
+  void _takeOut(ChatId chatId) {
+    _$pinned.remove(chatId);
+    _$markedUnread.remove(chatId);
+    _$drafts.remove(chatId);
+    _persist();
+    _append(SyncUpdate.chatRemoved(chatId));
   }
 
   /// How many of the user's messages in [chatId] have a reaction the user has
@@ -625,6 +643,11 @@ final class SyncSource$Fake implements SyncSource {
       _reacted(change.chatId, id, reactions);
       return;
     }
+    if (change case ChatServerChange$Removed(:final chatId)) {
+      if (!_chats.containsKey(chatId)) return;
+      _$left.add(chatId);
+      return _takeOut(chatId);
+    }
     final chat = change.chatId;
     final update = switch (change) {
       ChatServerChange$Stored(:final chatId, :final message) => _newMessage(
@@ -648,11 +671,14 @@ final class SyncSource$Fake implements SyncSource {
         chatId,
         upTo,
       ),
-      // Told as the chat again: a device that holds its facts asks for them.
+      // Told as the chat again, with the rights in it: a device that shows the
+      // rest of its facts asks for them.
       ChatServerChange$Facts() when _chats.containsKey(chat) =>
         SyncUpdate.chatSummary(_summaryOf(chat)),
-      // Told by [_reacted] above.
-      ChatServerChange$Facts() || ChatServerChange$Reacted() => null,
+      // Told above: [_reacted], [_takeOut].
+      ChatServerChange$Facts() ||
+      ChatServerChange$Reacted() ||
+      ChatServerChange$Removed() => null,
     };
     if (update != null) _append(update);
   }
@@ -787,6 +813,11 @@ final class SyncSource$Fake implements SyncSource {
   void _append(SyncUpdate update) {
     final date = _now().toUtc();
     final pts = ++_$pts;
+    if (update case SyncUpdate$ChatSummary(
+      summary: ChatSummary(:final chat, :final rights?),
+    )) {
+      _$told[ChatId.ofAccount(chat)] = rights;
+    }
     _$log.add((update: update, pts: pts, date: date));
     _persist();
     if (!_$feedUp) return;
@@ -813,6 +844,7 @@ final class SyncSource$Fake implements SyncSource {
           filters: _$filters,
           contacts: _$contacts,
           seeded: _$seeded,
+          told: _$told,
           notifySettings: _$notifySettings,
         ),
       ),
@@ -827,6 +859,22 @@ final class SyncSource$Fake implements SyncSource {
               l.w('The demo update log was not kept: $error', stack),
         );
   }
+
+  // The chats whose rights are not the ones the log told last, which are from
+  // now on: whoever has no summary of a chat yet reads it with them.
+  Set<ChatId> _takeUntold() {
+    final untold = <ChatId>{};
+    for (final chat in _chats.keys) {
+      final rights = _rightsIn(chat);
+      if (_$told[chat] == rights) continue;
+      _$told[chat] = rights;
+      untold.add(chat);
+    }
+    return untold;
+  }
+
+  EncodedChatRights _rightsIn(ChatId chatId) =>
+      ChatRightsCodec.textOf(_server.rightsIn(chatId));
 
   // --- The server's view of a chat --------------------------------------------
 
@@ -885,6 +933,8 @@ final class SyncSource$Fake implements SyncSource {
       contact:
           chat.loggedKind == ChatKind.direct && _$contacts.contains(chatId),
       bot: chat.bot,
+      saved: chat.kind == ChatDeliveryKind.savedMessages,
+      rights: _rightsIn(chatId),
       markedUnread: _$markedUnread.contains(chatId),
       folder: _$archived.contains(chatId)
           ? ChatFolder.archive

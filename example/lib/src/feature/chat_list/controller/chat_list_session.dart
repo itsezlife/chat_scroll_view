@@ -144,7 +144,7 @@ final class ChatListSession {
 
   /// The account's rules.
   late final ChatListActionPolicy policy = ChatListActionPolicy(
-    isSaved: (summary) => dependencies.isSaved(summary.chat),
+    isSaved: (summary) => summary.saved,
   );
 
   final List<VoidCallback> _$changeListeners = [];

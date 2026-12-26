@@ -51,7 +51,7 @@ the epoch.
 | `chat_bounds` | `chat_id` | `oldest_id`, `newest_id`, `reached_oldest`, `reached_newest` |
 | `catch_up_cursors` | `chat_id` | `cursor`, the server's opaque catch-up cursor |
 | `sync_state` | `id` (always 0: one row) | `pts`, `server_date`; none before the first sync or after a reset |
-| `chat_summaries` | `chat_id` | `title`, `kind` (`direct` / `group` / `channel`), `avatar_version`, `top_message` (JSON), the server's counters (`unread_count`, `unread_mentions`, `unread_reactions`), `read_inbox_max_id`, `read_outbox_max_id`, `marked_unread`, `pinned_rank`, `folder`, `draft` (JSON), `muted`, `peer_user_id`, `contact`, `bot` |
+| `chat_summaries` | `chat_id` | `title`, `kind` (`direct` / `group` / `channel`), `avatar_version`, `top_message` (JSON), the server's counters (`unread_count`, `unread_mentions`, `unread_reactions`), `read_inbox_max_id`, `read_outbox_max_id`, `marked_unread`, `pinned_rank`, `folder`, `draft` (JSON), `muted`, `peer_user_id`, `contact`, `bot`, `saved`, `rights` (the host's encoding, null where the server does not tell it with the chat) |
 | `chat_filters` | `id` | `position`, `title`, `kinds`, `exclude_muted`, `exclude_read`, `exclude_archived`, `always_chats`, `never_chats`, `pinned_chats` (JSON arrays) |
 
 The chat list is read whole and sorted on the device by the summary's order

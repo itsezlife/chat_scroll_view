@@ -17,6 +17,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dar
 import 'package:chat_scroll_view_example/src/common/model/chat_facts.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_open_window.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_rights.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/chat_facts_state.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_open_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_open_state.dart';
@@ -112,6 +113,7 @@ final class _Rig {
       source: source,
       outbox: chat,
       facts: ValueNotifier(const ChatFactsState.loading(ChatFacts())),
+      rights: ValueNotifier(const ChatRights()),
       readMark: null,
       position: const ChatOpenPosition.message(
         anchor: 1,

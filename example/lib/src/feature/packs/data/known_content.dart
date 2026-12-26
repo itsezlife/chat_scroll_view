@@ -17,14 +17,14 @@ typedef NoticeStickers = ({ContentKey empty, ContentKey notFound});
 /// What the app knows of a piece of content by its key, one answer for every
 /// reader (the pipeline, the panel's recents, the message rules, the chat
 /// list's previews): what the device holds of the account's packs, the
-/// files beside them ([add]), the corpus, the clips the GIF provider
-/// listed this session and the stickers the user made.
+/// corpus, the clips the GIF provider listed this session and the stickers the
+/// user made.
 ///
 /// What is not here is asked of the account's server ([resolve]) and kept:
 /// [describe] answers it from then on, and [changes] tells.
 final class KnownContent implements ContentResolver {
-  /// What is in [held], the [corpus] and [giphy], with [items] beside them
-  /// and the stickers of [kept]. The server is there once [follow]ed.
+  /// What is in [held], the [corpus] and [giphy], with the build's own [items]
+  /// and the stickers of [kept] beside them. The server is there once [follow]ed.
   KnownContent({
     HeldContent? held,
     CorpusStickerPack corpus = CorpusStickerPack.none,
@@ -34,15 +34,14 @@ final class KnownContent implements ContentResolver {
   }) : _held = held ?? HeldContent.unkept(),
        _corpus = corpus,
        _giphy = giphy,
-       _kept = kept {
-    add(items);
-  }
+       _items = {for (final item in items) item.key: item},
+       _kept = kept;
 
   final HeldContent _held;
   final CorpusStickerPack _corpus;
   final GiphyContent? _giphy;
   final KeptEdits? _kept;
-  final Map<ContentKey, BundledItem> _$added = {};
+  final Map<ContentKey, BundledItem> _items;
 
   AccountLibrary? _$server;
   ValueListenable<bool>? _$reachable;
@@ -55,14 +54,6 @@ final class KnownContent implements ContentResolver {
   /// Tells that something was learned: a reader that showed a key nobody
   /// described looks again.
   Listenable get changes => _held.record;
-
-  /// Knows [items], files the account's messages carry that are in no pack,
-  /// from now on.
-  void add(Iterable<BundledItem> items) {
-    for (final item in items) {
-      _$added[item.key] = item;
-    }
-  }
 
   /// Asks [server] for what is not here from now on, and holds the content of
   /// [account] alone. What it did not answer is asked again when [reachable]
@@ -88,7 +79,7 @@ final class KnownContent implements ContentResolver {
 
   /// What [key] is; a [DescribeContent].
   ContentDescriptor? describe(ContentKey key) =>
-      _$added[key]?.descriptor ??
+      _items[key]?.descriptor ??
       _held.record.value.describe(key) ??
       _corpus.of(key)?.descriptor ??
       _giphy?.descriptorOf(key) ??
@@ -185,7 +176,7 @@ final class KnownContent implements ContentResolver {
   /// Everything known without asking anyone, for the asset pipeline.
   Iterable<ContentDescriptor> get descriptors => [
     ..._held.record.value.descriptors,
-    for (final item in _$added.values) item.descriptor,
+    for (final item in _items.values) item.descriptor,
     ..._corpus.descriptors,
     ...?_kept?.value.stickers.map(CreatedStickers.descriptorOf),
   ];

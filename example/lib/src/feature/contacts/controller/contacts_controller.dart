@@ -14,18 +14,16 @@ import 'package:control/control.dart';
 /// while the first is on its way, which is the guard against a burst of
 /// taps. The page asks before and tells the outcome after.
 final class ContactsController extends StateController<ContactsState> {
-  /// The people of [data]'s direct chats but the user's own
-  /// ([isSaved]), changed through [commands].
+  /// The people of [data]'s direct chats but the user's own saved
+  /// chat, changed through [commands].
   ContactsController({
     required ChatListDataSource data,
     required AccountCommands commands,
-    required bool Function(CachedChatId chat) isSaved,
   }) : _source = data,
        _commands = commands,
-       _isSaved = isSaved,
        super(
          initialState: ContactsState.initial(
-           data: ContactsStateEntity(people: _peopleOf(data.chats, isSaved)),
+           data: ContactsStateEntity(people: _peopleOf(data.chats)),
          ),
        ) {
     _source.addChatsListener(_onChats);
@@ -33,7 +31,6 @@ final class ContactsController extends StateController<ContactsState> {
 
   final ChatListDataSource _source;
   final AccountCommands _commands;
-  final bool Function(CachedChatId chat) _isSaved;
 
   /// Makes the person of [chat] a contact ([contact]) or not, and answers
   /// how that ended; null when it was dropped, a change of theirs being on
@@ -83,7 +80,7 @@ final class ContactsController extends StateController<ContactsState> {
       state.data.copyWith(changing: {...state.data.changing}..remove(id));
 
   void _onChats(List<ChatSummary> chats) =>
-      _commit(state.data.copyWith(people: _peopleOf(chats, _isSaved)), 'chats');
+      _commit(state.data.copyWith(people: _peopleOf(chats)), 'chats');
 
   // Changes overlap, so the phase is read from what is still on its way.
   void _commit(ContactsStateEntity data, String message) => setState(
@@ -92,13 +89,11 @@ final class ContactsController extends StateController<ContactsState> {
         : ContactsState.processing(data: data, message: message),
   );
 
-  static List<ChatSummary> _peopleOf(
-    List<ChatSummary> chats,
-    bool Function(CachedChatId chat) isSaved,
-  ) => List.unmodifiable([
-    for (final chat in chats)
-      if (chat.kind == ChatKind.direct && !isSaved(chat.chat)) chat,
-  ]);
+  static List<ChatSummary> _peopleOf(List<ChatSummary> chats) =>
+      List.unmodifiable([
+        for (final chat in chats)
+          if (chat.kind == ChatKind.direct && !chat.saved) chat,
+      ]);
 
   @override
   void dispose() {

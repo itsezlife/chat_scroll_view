@@ -27,10 +27,12 @@ abstract interface class AccountLibrary {
   /// A new search of the packs' content, by what it stands for or is called.
   SearchSource search();
 
-  /// What a bare key is: a sticker of a message, a clip of no pack.
+  /// What a bare key is: a sticker or a document of a message, a clip of no
+  /// pack.
   ContentResolver get contents;
 
-  /// The bytes of the file of [key], from [start] up to but without [end]
+  /// The bytes of the file of [key], a pack's or a message's (a photo, a
+  /// document), from [start] up to but without [end]
   /// (the file's end where null, or where the file ends sooner); null when
   /// the server has no file of it.
   ///

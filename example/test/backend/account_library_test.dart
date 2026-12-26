@@ -101,6 +101,30 @@ void main() {
       );
     });
 
+    test('a file of a message is described as a pack\'s is, and no search '
+        'finds it', () async {
+      const photo = TestContent('dog-photo');
+      final rig = TestLibrary(
+        packs: [_pack],
+        content: _dogs,
+        files: const [photo],
+      );
+      expect(await rig.library.contents.resolve([photo.key]), {
+        photo.key: photo.descriptor,
+      });
+      final search = rig.library.search();
+      addTearDown(search.dispose);
+      await search.search('dog-photo');
+      expect(
+        search.results.value.contents,
+        isA<CollectionContents$Loaded>().having(
+          (loaded) => loaded.items,
+          'items',
+          isEmpty,
+        ),
+      );
+    });
+
     group('a file', () {
       final sticker = LottieStickerPack.stickers.first;
       const photo = BundledPhotos.pebble;
@@ -309,7 +333,6 @@ void main() {
       server.project,
       monitor: monitor,
       store: FakeKeyValueStore(),
-      startChatId: 1,
       uploads: UploadTransport$Fake(),
       describe: (_) => null,
     );

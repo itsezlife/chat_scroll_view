@@ -55,12 +55,11 @@ void main() {
     return known;
   }
 
-  test('a file beside the packs is known once it is added', () {
-    final known = open();
+  test('a file of the build is known from the start', () {
     const photo = BundledPhotos.harbour;
-    expect(known.describe(photo.key), isNull);
+    final known = KnownContent(held: held, items: const [photo]);
+    addTearDown(known.dispose);
 
-    known.add(BundledPhotos.all);
     expect(known.describe(photo.key)?.byteSize, photo.byteSize);
     expect(
       known.descriptors.map((descriptor) => descriptor.key),

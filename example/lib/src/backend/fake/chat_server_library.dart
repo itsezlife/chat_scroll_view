@@ -11,16 +11,19 @@ import 'package:flutter/foundation.dart' show FlutterError;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:l/l.dart';
 
-/// The packs the in-process server keeps, and its handlers over them. Each
+/// The packs the in-process server keeps and the files of its messages, and
+/// its handlers over them. Each
 /// request goes the way of every other one ([ChatServerRequests]).
 final class ChatServerLibrary {
-  /// The [packs] an account starts with, every piece of [content] there is, a
-  /// clip of no pack among it, and the [files] its messages carry beside it.
+  /// The [packs] an account starts with and every piece of [content] there
+  /// is, a clip of no pack among it. [files] are the photos and documents its
+  /// messages carry: described and stored as the content is, found by no
+  /// search.
   ChatServerLibrary({
     required List<Pack> packs,
     required List<BundledItem> content,
-    required List<BundledItem> files,
     required ChatServerRequests requests,
+    List<BundledItem> files = const [],
   }) : _packs = packs,
        _content = {for (final item in content) item.key: item},
        _files = {for (final item in files) item.key: item},
@@ -90,7 +93,7 @@ final class ChatServerLibrary {
   );
 
   /// What [key] is, for the server's own use: the line its chat list names a
-  /// sticker by.
+  /// sticker or a photo by.
   ContentDescriptor? descriptorOf(ContentKey key) => _itemOf(key)?.descriptor;
 
   /// The bytes of the file of [key] from [start] up to but without [end], its

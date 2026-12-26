@@ -349,7 +349,7 @@ void main() {
   group('the history of an open chat:', () {
     Future<ChatHistory> open(Dependencies dependencies, [ChatId? chat]) async {
       final history = await ChatComposition.history(
-        chat ?? dependencies.account.backend.chats.start,
+        chat ?? dependencies.config.startChat,
         backend: dependencies.account.backend,
         cache: dependencies.messageCache,
       );
@@ -365,8 +365,7 @@ void main() {
         (BundledMessages.sizes, 6000, 6000),
       ]) {
         final dependencies = await start(AppConfig(bundledMessages: messages));
-        final chats = dependencies.account.backend.chats;
-        expect(chats.start, 'chat');
+        expect(dependencies.config.startChat, 'chat');
         final shown = await open(dependencies);
         final other = await open(dependencies, const ChatId('ada'));
         expect(shown.oldestKnownId, 0);
@@ -377,7 +376,7 @@ void main() {
         // Messages generated at each open are no conversation to come back
         // to.
         expect(
-          chats.outliveLaunch,
+          dependencies.config.chatsOutliveLaunch,
           messages != BundledMessages.showcase &&
               messages != BundledMessages.sizes,
           reason: '$messages',
@@ -404,7 +403,7 @@ void main() {
           },
         };
       final dependencies = await start(_supabase, server: server);
-      expect(dependencies.account.backend.chats.start, 'backend.2');
+      expect(dependencies.config.startChat, 'backend.2');
       final history = await open(dependencies);
       expect(history.newestKnownId, 9);
       final (_, body) = server.calls.lastWhere((c) => c.$1 == 'load_chat');

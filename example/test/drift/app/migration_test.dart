@@ -10,6 +10,7 @@ import 'generated/schema_v2.dart' as v2;
 import 'generated/schema_v3.dart' as v3;
 import 'generated/schema_v4.dart' as v4;
 import 'generated/schema_v5.dart' as v5;
+import 'generated/schema_v6.dart' as v6;
 
 void main() {
   late SchemaVerifier verifier;
@@ -209,6 +210,76 @@ void main() {
     );
 
     expect(dropped, isEmpty);
+  });
+
+  test('5 to 6 keeps the chat list, its rows not saved and without '
+      'rights', () async {
+    final dropped = <Object?>[];
+    await verifier.testWithDataIntegrity(
+      oldVersion: 5,
+      newVersion: 6,
+      createOld: v5.DatabaseAtV5.new,
+      createNew: v6.DatabaseAtV6.new,
+      openTestedDatabase: (executor) => Database.connect(
+        executor,
+        onAccountCacheDropped: (_, _, error, _) => dropped.add(error),
+      ),
+      createItems: (batch, old) {
+        batch
+          ..insert(
+            old.chatSummaries,
+            v5.ChatSummariesCompanion.insert(
+              chatId: 'c',
+              title: 't',
+              kind: 'direct',
+              unreadCount: 0,
+              unreadMentions: 0,
+              unreadReactions: 0,
+              readInboxMaxId: 0,
+              readOutboxMaxId: 0,
+              markedUnread: 0,
+              folder: 0,
+              muted: 0,
+            ),
+          )
+          ..insert(old.kv, v5.KvCompanion.insert(k: 'k'));
+      },
+      validateItems: (database) async {
+        final rows = await database.select(database.chatSummaries).get();
+        expect(
+          [for (final row in rows) (row.chatId, row.saved, row.rights)],
+          [('c', 0, null)],
+        );
+        expect(await database.select(database.kv).get(), hasLength(1));
+      },
+    );
+
+    expect(dropped, isEmpty);
+  });
+
+  test('5 to 6 on a chat list its step cannot change drops the account cache '
+      'alone', () async {
+    final dropped = <Object?>[];
+    final schema = await verifier.schemaAt(5);
+    schema.rawDatabase
+      ..execute('ALTER TABLE chat_summaries ADD COLUMN saved INTEGER')
+      ..execute("INSERT INTO kv (k, vstring) VALUES ('k', 'v')")
+      ..execute(
+        'INSERT INTO cached_messages '
+        '(chat_id, id, sender, created_at, updated_at, body) '
+        "VALUES ('c', 1, 's', 5, 5, 'b')",
+      );
+    final database = Database.connect(
+      schema.newConnection(),
+      onAccountCacheDropped: (_, _, error, _) => dropped.add(error),
+    );
+    addTearDown(database.close);
+
+    await verifier.migrateAndValidate(database, 6);
+
+    expect(dropped, [isNotNull]);
+    expect(await database.select(database.cachedMessages).get(), isEmpty);
+    expect(await database.select(database.kv).get(), hasLength(1));
   });
 
   test('the latest snapshot is this build\'s version', () {

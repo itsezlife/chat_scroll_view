@@ -3,7 +3,6 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatSelectionController;
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/common/model/chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/util/mapped_value_listenable.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
@@ -11,6 +10,7 @@ import 'package:chat_scroll_view_example/src/feature/capabilities/controller/cha
 import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart';
+import 'package:flutter/foundation.dart' show Listenable;
 import 'package:listen/listen.dart' as listen;
 
 /// What the user may do in the open chat.
@@ -28,25 +28,30 @@ final class ChatSession$Rights {
     required ChatSession$Feedback feedback,
     required ChatSelectionController selection,
   }) {
-    ChatCapabilities resolve(ChatRights rights) => rights.resolve(
+    final slowMode = teardowns.own(
+      chat.facts.map((state) => state.facts.slowMode),
+      (slowMode) => slowMode.dispose(),
+    );
+    ChatCapabilities resolve() => chat.rights.value.resolve(
       DateTime.now(),
       kind: kind,
       messageLength: messageLength,
-    );
-    final said = teardowns.own(
-      chat.facts.map((state) => state.facts.rights),
-      (said) => said.dispose(),
+      slowMode: slowMode.value,
     );
     host = teardowns.own(
       ChatCapabilitiesBinding(
         chatId: chat.chatId,
-        initial: resolve(said.value),
+        initial: resolve(),
         bulletins: feedback.bulletinSurfaces,
         strings: () => ChatDenialStrings.of(feedback.l10n),
       ),
       (host) => host.dispose(),
     );
-    said.addListener(() => host.takeRights(resolve(said.value)));
+    void take() => host.takeRights(resolve());
+    for (final said in <Listenable>[chat.rights, slowMode]) {
+      said.addListener(take);
+      teardowns.add(() => said.removeListener(take));
+    }
     protection = teardowns.own(
       ChatProtectionBinding(
         chatId: chat.chatId,

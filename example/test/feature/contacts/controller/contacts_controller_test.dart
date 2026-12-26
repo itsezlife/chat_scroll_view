@@ -21,11 +21,13 @@ ChatSummary _chat(
   String id, {
   ChatKind kind = ChatKind.direct,
   bool contact = false,
+  bool saved = false,
 }) => ChatSummary(
   chat: CachedChatId(id),
   title: id,
   kind: kind,
   contact: contact,
+  saved: saved,
 );
 
 void main() {
@@ -37,17 +39,13 @@ void main() {
     final list = FakeChatListCommands([
       _chat('ada', contact: true),
       _chat('bob'),
-      _chat('saved'),
+      _chat('saved', saved: true),
       _chat('team', kind: ChatKind.group),
     ]);
     data = list.fakeData;
     addTearDown(data.dispose);
     commands = ContactCommands();
-    controller = ContactsController(
-      data: data,
-      commands: commands,
-      isSaved: (chat) => chat == const CachedChatId('saved'),
-    );
+    controller = ContactsController(data: data, commands: commands);
     addTearDown(controller.dispose);
   });
 
@@ -136,11 +134,7 @@ void main() {
   );
 
   test('an answer after the page has gone changes nothing', () async {
-    final own = ContactsController(
-      data: data,
-      commands: commands,
-      isSaved: (_) => false,
-    );
+    final own = ContactsController(data: data, commands: commands);
     final change = own.change(person(_ada), contact: false);
     own.dispose();
     commands.answer(const AccountCommandOutcome.done());

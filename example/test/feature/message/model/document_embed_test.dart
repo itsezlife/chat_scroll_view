@@ -18,6 +18,7 @@ import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
 
 import '../../../support/test_dependencies.dart';
+import '../../../support/test_library.dart';
 
 const _metrics = InlineEmbedMetrics(
   fontSize: 15,
@@ -178,12 +179,15 @@ void main() {
   });
 
   group('the demo\'s documents', () {
-    test('are known without asking, and the SVG one is a vector image', () {
+    test('are told by the server, the SVG one a vector image', () async {
       final diagram = BundledDocuments.document('diagram')!;
       final notes = BundledDocuments.document('notes')!;
 
-      final known = KnownContent(items: BundledDocuments.all);
-      expect(known.describe(diagram.key)?.mediaForm, MediaForm.vectorImage);
+      final server = TestLibrary(files: BundledDocuments.all);
+      final known = KnownContent()..follow(server.library, account: 'demo');
+      addTearDown(known.dispose);
+      final said = await known.resolve([diagram.key]);
+      expect(said[diagram.key]?.mediaForm, MediaForm.vectorImage);
       expect(SvgDocumentPreview.isSvg(name: notes.name), isFalse);
       expect(BundledDocuments.document('missing'), isNull);
     });

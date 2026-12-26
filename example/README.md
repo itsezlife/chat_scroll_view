@@ -57,7 +57,7 @@ start-up work composes itself in `data/<feature>_composition.dart`.
 | `media_save/` | saving, sharing and opening media and files | `ChatMediaSaves`, `DeviceFiles` | mpx's `MediaSaver`, `FileOpener` |
 | `media_stack/` | the bytes store, decoders, asset cache and pipeline | `MediaStackComposition`, `MediaPipelineComposition` | `PlaybackTuning`, `MediaTrace` |
 | `packs/` | what the panel lists: emoji, stickers, GIFs, installed packs, and the commands on them | `PacksComposition`, `PanelContent`, `LibraryActions` | `CollectionSource`, `SearchSource`, `PackSource` |
-| `capabilities/` | the open chat's rights and content protection | `ChatCapabilitiesBinding` | the chat's `ChatRights`, live in `OpenedChat.facts` |
+| `capabilities/` | the open chat's rights and content protection | `ChatCapabilitiesBinding` | the chat's `ChatRights`, live in `OpenedChat.rights` |
 | `wallpaper/` | the chats' wallpaper | `AppWallpaper`, `AppWallpaperScope` | `WallpaperChoice` |
 | `notifications/` | message notifications, the permission, their settings | `NotificationsComposition` | `PlatformNotifications`, `NotifySettingsServer` |
 | `settings/` | the settings page and its row widgets | `SettingsPage` | `SettingsGroups`; a group left out hides its section |
@@ -112,7 +112,7 @@ of a server. The start-up step "Connect the backend" builds one from
 | Member | Type | What it answers |
 | --- | --- | --- |
 | `session` | `AccountSession` | who is signed in, and the sign-in |
-| `sync` | `SyncSource` (`content_model`) | the account's update log: state, differences, the live feed |
+| `sync` | `SyncSource` (`content_model`) | the account's update log: state, differences, the live feed. A chat's summary in it says which chat is the saved one and may carry the user's rights |
 | `feed` | `ValueListenable<bool>?` | whether the live feed is up; null where it drops together with `link` |
 | `presence` | `PresenceRemote`, a `PresenceSource` (`content_model`) | who types, who is online; takes the last-seen privacy |
 | `history` | `ChatHistoryRemote` | spans of a chat's messages, where it ends, read marks, changes since a point |
@@ -123,9 +123,9 @@ of a server. The start-up step "Connect the backend" builds one from
 | `push` | `AccountPush`: a `PushRegistry` (`content_model`) and a `PushTokenSource` | the device's push registration; nothing calls it yet |
 | `uploads` | `UploadTransport` (`mpx_transfer`) | where media uploads go, unless `CHAT_UPLOAD_SERVER` names a server |
 | `link` | `TransportLink` (`content_model`) | whether the server can be reached |
-| `chats` | `AccountChats` | the chat opened by default, chats known before sync; asked of one chat (`facts`): the user's rights, the member count, the documents its messages name |
+| `chats` | `AccountChats` | asked of one chat (`facts`): the member count, the slow mode, the documents its messages name, and the user's rights where its summary carries none |
 | `mentions` | `MentionDirectory` | who and which hashtags the composer suggests |
-| `library` | `AccountLibrary`: an `AccountPackList` (a `CollectionSource`), a `PackSource`, a `SearchSource` and a `ContentResolver` (`content_model`) | the packs the account has, any pack by its id, a search of their content, what a bare key is |
+| `library` | `AccountLibrary`: an `AccountPackList` (a `CollectionSource`), a `PackSource`, a `SearchSource` and a `ContentResolver` (`content_model`) | the packs the account has, any pack by its id, a search of their content, what a bare key is, and where the app bundle holds a file of a pack or a message |
 
 `dispose()` lets go of the server.
 
@@ -149,10 +149,9 @@ reactions there are). For `sync`, `presence`, `reactions` and `library` (see
 | Media in a message | sent and stored | denied: it takes text alone, and the chat says so |
 | Uploads | kept in the process | the same in-process stand-in |
 | Recently sent files on the attach sheet's Files page | the chat's sent documents | none: its messages carry no media; the device's own files are listed |
-| A chat's draft in the list | written by the composer | read from other devices; the composer keeps its own on the device |
 | `@` and `#` suggestions | a fixed list | none, and a pasted mention stays plain text |
 | Packs of stickers and custom emoji, and their files | the bundled demo packs, asked for like a real server's | none, and a sticker of one is not described: the panel lists the emoji, the local corpus and Giphy, a lone emoji does not move, the empty file pages show their own icon |
-| The user's rights in a chat | set per chat | told for reactions alone (`get_reaction_rules`): a channel is read-only, everything else is allowed, files up to 2000 MB |
+| The user's rights in a chat | set per chat, told with its summary | not in a summary; told for reactions alone (`get_reaction_rules`): a channel is read-only, everything else is allowed, files up to 2000 MB |
 | Which reactions there are | a list in the server's order | none named: the message menu has no emoji strip where the chat allows all, the settings no quick reaction to choose, and a chip shows the emoji's glyph; a chat with a list of its own (`reactions_list`) offers that list |
 | The saved chat | one | none |
 | A group's or channel's member count | made up per chat | not told: the header says none |
@@ -327,6 +326,13 @@ Offline or with a busy server the page shows "Couldn't load GIFs" with a
 retry button under the saved GIFs; there are no demo clips beneath it.
 
 ## Chat rights
+
+The app has one value of the user's rights in a chat (`AccountChatRights`):
+what the chat's summary carries, else what `AccountChats.facts` said, else
+nothing denied beside what the chat's kind does. The chat list reads it and
+asks nothing. A change on the server reaches an open chat at once, as a new
+summary; a group or a channel the user was taken out of leaves the list, and
+the open chat stays with a bar that says so in place of the input row.
 
 Each chat in the list resolves its own chat capabilities: the private chats
 and "Design review" allow everything, the channels are read only, "Moderated

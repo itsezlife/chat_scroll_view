@@ -17,6 +17,7 @@ import 'package:chat_scroll_view_example/src/common/model/available_reactions.da
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_facts.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_rights.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:l/l.dart';
@@ -323,7 +324,8 @@ final class ChatServer$Fake {
         _$journal.add((chat: change.chatId, id: id));
       case ChatServerChange$PeerRead() ||
           ChatServerChange$UserRead() ||
-          ChatServerChange$Facts():
+          ChatServerChange$Facts() ||
+          ChatServerChange$Removed():
         break;
     }
     if (!_$changes.isClosed) _$changes.add(change);
@@ -358,10 +360,18 @@ final class ChatServer$Fake {
   /// Answers what the server says of [chatId] beside its messages, through
   /// [requests]. One the account does not have is answered with the terms of
   /// every chat.
-  Future<ChatFacts> chatFacts(ChatId chatId) => requests.answer(
-    ChatServerRequest.chatFacts,
-    () => _$facts[chatId] ?? _seededFactsOf(chatId),
-  );
+  Future<ChatFacts> chatFacts(ChatId chatId) =>
+      requests.answer(ChatServerRequest.chatFacts, () => _factsOf(chatId));
+
+  /// What the user may do in [chatId], as the server tells it with the chat's
+  /// summary: the rights of [chatFacts].
+  ChatRights rightsIn(ChatId chatId) =>
+      _factsOf(chatId).rights ?? const ChatRights();
+
+  /// Takes the user out of the group or channel [chatId]: the account's
+  /// devices hear that it is no longer theirs.
+  void removeFromChat(ChatId chatId) =>
+      _changed(ChatServerChange.removed(chatId));
 
   /// Changes what the server says of [chatId] beside its messages: told to
   /// the account's devices, and answered from then on ([chatFacts]).
@@ -377,6 +387,9 @@ final class ChatServer$Fake {
   // same for every chat and answer.
   late final DateTime _bannedUntil = _serverNow().add(const Duration(days: 1));
 
+  ChatFacts _factsOf(ChatId chatId) =>
+      _$facts[chatId] ?? _seededFactsOf(chatId);
+
   ChatFacts _seededFactsOf(ChatId chatId) {
     final chat = seed.chat(chatId);
     return ChatFacts(
@@ -385,6 +398,7 @@ final class ChatServer$Fake {
         bannedUntil: _bannedUntil,
         terms: seed.terms,
       ),
+      slowMode: chat?.rights?.waitOn(seed.terms),
       memberCount: chat?.memberCount,
       documents: seed.documents,
     );

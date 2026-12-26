@@ -11,8 +11,11 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server_send.dart'
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_facts.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_rights.dart';
+import 'package:chat_scroll_view_example/src/common/storage/chat_rights_codec.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart';
@@ -312,6 +315,63 @@ void main() {
       ])).single;
       expect(summary.readInboxMaxId, peer.id);
       expect(summary.unreadCount, 1);
+    });
+  });
+
+  group("the user's rights in a chat", () {
+    const ada = ChatId('ada');
+    const silent = ChatRights(writes: false);
+
+    // The updates [log] has after the cursor [pts].
+    Future<List<SyncUpdate>> since(SyncSource$Fake log, int pts) async =>
+        switch (await log.difference(
+          SyncState(pts: pts, date: DateTime.utc(2025)),
+        )) {
+          Difference$Complete(:final updates) => updates,
+          Difference$Empty() => const [],
+          final other => fail('$other'),
+        };
+
+    test('are in its summary, and a change tells the summary again', () async {
+      final (server, log) = await _logOver();
+      final [before] = await log.chatsById([ada]);
+      expect(ChatRightsCodec.ofText(before.rights!), server.rightsIn(ada));
+
+      final pts = log.pts;
+      server.changeChatFacts(ada, const ChatFacts(rights: silent));
+      final [update] = await since(log, pts);
+      expect(
+        (update as SyncUpdate$ChatSummary).summary.rights,
+        ChatRightsCodec.textOf(silent),
+      );
+    });
+
+    test('that are others than the log told last are told at the next run, '
+        'once', () async {
+      final store = FakeKeyValueStore();
+      final (server, log) = await _logOver(store: store);
+      server.changeChatFacts(ada, const ChatFacts(rights: silent));
+      final pts = log.pts;
+
+      // The rights of a run are its own: the next server is the seed's again.
+      final (_, second) = await _logOver(store: store);
+      final [update] = await since(second, pts);
+      expect(update, isA<SyncUpdate$ChatSummary>());
+      final (_, third) = await _logOver(store: store);
+      expect(third.pts, second.pts);
+    });
+
+    test('a user taken out of a chat: it is out of the list, and nothing '
+        'brings it back', () async {
+      final (server, log) = await _logOver();
+      final pts = log.pts;
+      server
+        ..removeFromChat(ada)
+        ..removeFromChat(const ChatId('nobody'));
+
+      expect(await since(log, pts), [const SyncUpdate.chatRemoved(ada)]);
+      log.postPeer(ada, body: 'hello');
+      expect(await log.chatsById([ada]), isEmpty);
     });
   });
 

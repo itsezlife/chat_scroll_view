@@ -16,7 +16,13 @@ void main() {
     ChatRights rights, {
     ChatDeliveryKind kind = ChatDeliveryKind.group,
     DateTime? at,
-  }) => rights.resolve(at ?? now, kind: kind, messageLength: 100);
+    Duration? slowMode,
+  }) => rights.resolve(
+    at ?? now,
+    kind: kind,
+    messageLength: 100,
+    slowMode: slowMode,
+  );
 
   test('rights that deny nothing allow everything, a message as long as the '
       'app lets it be', () {
@@ -34,10 +40,10 @@ void main() {
           MediaKind.file: const DenialReason.everyone(),
         },
         stickers: const DenialReason.unlockable('boost'),
-        slowMode: const Duration(seconds: 30),
         fileSize: 5,
         editsEveryMessage: true,
       ),
+      slowMode: const Duration(seconds: 30),
     );
 
     expect(value.writeAccess, const WriteAccess.canWrite());
@@ -102,6 +108,32 @@ void main() {
         writable,
         reason: '$writes',
       );
+    }
+  });
+
+  test('a group or a channel the user is no longer in is not written in and '
+      'nothing is edited there; a direct chat is written in again', () {
+    const access = WriteAccess.custom(ChatRights.removedAccess);
+    for (final kind in ChatDeliveryKind.values) {
+      final value = resolve(
+        const ChatRights.removed(),
+        kind: kind,
+        slowMode: const Duration(seconds: 30),
+      );
+      final left = switch (kind) {
+        ChatDeliveryKind.group || ChatDeliveryKind.channel => true,
+        ChatDeliveryKind.privateChat || ChatDeliveryKind.savedMessages => false,
+      };
+      expect(value.writeAccess == access, left, reason: kind.name);
+      expect(value.writeAccess.canWrite, !left, reason: kind.name);
+      expect(
+        value.editing.text == value.editing.media &&
+            value.editing.text ==
+                const Capability.denied(DenialReason.noWriteAccess(access)),
+        left,
+        reason: kind.name,
+      );
+      expect(value.brokenRules, isEmpty, reason: kind.name);
     }
   });
 }

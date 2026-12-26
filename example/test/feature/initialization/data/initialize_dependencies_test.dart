@@ -652,7 +652,14 @@ void main() {
   group("the server's files", () {
     const photo = BundledPhotos.harbour;
 
-    AssetBinding attach(Dependencies dependencies) {
+    // What the photo is is known by then, as of one in a message: its file is
+    // what the server is asked for.
+    Future<AssetBinding> attach(
+      Dependencies dependencies, {
+      void Function()? before,
+    }) async {
+      await dependencies.panel.known.resolve([photo.key]);
+      before?.call();
       final binding = dependencies.assets.attach(
         photo.key,
         const AssetSpec(pixelWidth: 96, pixelHeight: 96),
@@ -672,12 +679,13 @@ void main() {
         'with, and is whole once the server is reached', () async {
       final dependencies = await createTestDependencies();
       addTearDown(dependencies.dispose);
-      final silent =
-          (dependencies.account.backend as AccountBackend$Fake)
-              .serverLink
-              .silent
-            ..value = true;
-      final binding = attach(dependencies);
+      final silent = (dependencies.account.backend as AccountBackend$Fake)
+          .serverLink
+          .silent;
+      final binding = await attach(
+        dependencies,
+        before: () => silent.value = true,
+      );
 
       await until(() => binding.lastError != null);
       expect(binding.lastError, isNotNull);
@@ -693,7 +701,7 @@ void main() {
         serverRefusals: {ChatServerRequest.file: 'not_now'},
       );
       addTearDown(dependencies.dispose);
-      final binding = attach(dependencies);
+      final binding = await attach(dependencies);
 
       await until(() => binding.lastError != null);
       expect(binding.readiness.stage, AssetStage.preview);
@@ -704,7 +712,7 @@ void main() {
         serverLatency: const Duration(milliseconds: 100),
       );
       addTearDown(dependencies.dispose);
-      final binding = attach(dependencies);
+      final binding = await attach(dependencies);
 
       await until(() => binding.readiness.stage != AssetStage.none);
       expect(binding.readiness.stage, AssetStage.preview);

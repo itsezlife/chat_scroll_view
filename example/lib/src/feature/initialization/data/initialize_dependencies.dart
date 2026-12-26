@@ -13,6 +13,7 @@ import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/platform/database.dart';
 import 'package:chat_scroll_view_example/src/common/storage/database.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_chat_facts.dart';
+import 'package:chat_scroll_view_example/src/feature/account/controller/account_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/account_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/app/controller/frame_rate_boost.dart';
@@ -529,7 +530,6 @@ _dependencySteps = <String, _InitializationStep>{
         ),
         monitor: context.connection.monitor,
         store: dependencies.keyValueStore,
-        startChatId: config.backendChatId,
         uploads: UploadTransport$Fake(),
         describe: context.known.describe,
       ),
@@ -572,22 +572,14 @@ _dependencySteps = <String, _InitializationStep>{
       backend,
       (backend) => backend.dispose(),
     );
-    // What the chats the server ships show: nothing for a server whose
-    // files are its own.
-    final files = backend.chats.bundledFiles;
     // What the device holds is another account's until it is followed: the
     // server's packs are asked for behind it.
-    context.known
-      ..add(files)
-      ..follow(
-        backend.library,
-        account: backend.session.account,
-        reachable: ValueListenableBridge(backend.link),
-      );
+    context.known.follow(
+      backend.library,
+      account: backend.session.account,
+      reachable: ValueListenableBridge(backend.link),
+    );
     context.teardowns.add(context.known.dispose);
-    MediaPipelineComposition.know(context.pipeline, [
-      for (final file in files) file.descriptor,
-    ]);
   },
   // Awaited: it restores the sends a previous run left pending, which the
   // first frame's rows show, and account sync follows it. Before the asset
@@ -694,6 +686,10 @@ _dependencySteps = <String, _InitializationStep>{
       (facts) => facts.dispose(),
     );
     if (followed?.sync.engine case final engine?) chatFacts.follow(engine);
+    final chatRights = context.teardowns.own(
+      AccountChatRights(facts: chatFacts, chats: followed?.sync.chatList),
+      (rights) => rights.dispose(),
+    );
     final chats = ChatComposition.repository(
       backend: backend,
       cache: dependencies.messageCache,
@@ -701,7 +697,9 @@ _dependencySteps = <String, _InitializationStep>{
       centerBands: stores.centerBands,
       drafts: stores.drafts,
       facts: chatFacts,
+      rights: chatRights,
       sync: followed?.sync,
+      outliveLaunch: dependencies.config.chatsOutliveLaunch,
     );
     dependencies.account = switch (followed) {
       (:final sync, :final presence) => Account.synced(
@@ -710,6 +708,7 @@ _dependencySteps = <String, _InitializationStep>{
         outbox: outbox,
         chats: chats,
         chatFacts: chatFacts,
+        chatRights: chatRights,
         lastSeen: stores.lastSeen,
         sync: sync,
         presence: presence,
@@ -720,6 +719,7 @@ _dependencySteps = <String, _InitializationStep>{
         outbox: outbox,
         chats: chats,
         chatFacts: chatFacts,
+        chatRights: chatRights,
         lastSeen: stores.lastSeen,
       ),
     };

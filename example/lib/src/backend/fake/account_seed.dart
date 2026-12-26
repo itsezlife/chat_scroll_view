@@ -23,8 +23,6 @@ final class AccountSeed {
   const AccountSeed({
     required this.self,
     this.account = 'demo',
-    this.start = lone,
-    this.outlivesLaunch = true,
     this.people = const [],
     this.chats = const [],
     this.histories = const SeedHistories.none(),
@@ -39,7 +37,8 @@ final class AccountSeed {
     this.legacySenders = const {},
   });
 
-  /// The [start] unless given.
+  /// The chat a seed may hold outside the account's list, which the app opens
+  /// where none is named.
   static const ChatId lone = ChatId('chat');
 
   /// The signed-in user: no one else on the server shares the id.
@@ -48,12 +47,6 @@ final class AccountSeed {
   /// Which account the device's cache of these chats is of: another
   /// conversation under the same chat ids is another account.
   final String account;
-
-  /// The chat the app opens where none is named.
-  final ChatId start;
-
-  /// Whether a chat holds the same conversation at the next launch.
-  final bool outlivesLaunch;
 
   /// The people of [chats] beside [self].
   final List<SeedPerson> people;
@@ -67,7 +60,8 @@ final class AccountSeed {
   /// The documents the messages name, by the id they name them with.
   final Map<String, ChatDocument> documents;
 
-  /// The files of the app bundle the messages carry.
+  /// The files of the messages: each is in the app bundle, for the bytes a
+  /// server would store.
   final List<BundledItem> files;
 
   /// The packs the account starts with, in order.

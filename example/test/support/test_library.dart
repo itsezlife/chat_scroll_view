@@ -11,8 +11,8 @@ import 'test_account.dart';
 /// The packs of an in-process server and how its requests go: cut off, late
 /// or refused as a test says. Freed with the test.
 final class TestLibrary {
-  /// The library of a server with [packs], [content] and the [files] its
-  /// messages carry, its lists read [pageSize] at a time.
+  /// The library of a server with [packs] and [content], its messages
+  /// carrying [files], its lists read [pageSize] at a time.
   TestLibrary({
     List<Pack> packs = const [],
     List<BundledItem> content = const [],
