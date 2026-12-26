@@ -150,6 +150,18 @@ void main() {
           expect(rig.device.isHeard, isFalse);
         });
       });
+
+      for (final hides in [true, false]) {
+        test('$name: a host ${hides ? 'blocks' : 'allows'} screen capture', () {
+          fakeAsync((async) {
+            final rig = opened(
+              async,
+              policy.copyWith(hidesFromScreenshots: hides),
+            );
+            expect(rig.device.guarded?.isHidden, hides);
+          });
+        });
+      }
     }
 
     for (final (reason, refusal) in [

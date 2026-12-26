@@ -200,7 +200,8 @@ final class ViewOncePolicy {
   /// In which chats a screenshot closes the surface.
   final ViewOnceChats closesAtScreenshot;
 
-  /// Whether the system is asked to keep the surface out of screenshots.
+  /// Whether the system is asked to keep the surface out of screenshots and
+  /// recordings, through `ViewOnceDevice.guard`, which says where it can.
   final bool hidesFromScreenshots;
 
   /// Whether the screen stays on while the surface is open.

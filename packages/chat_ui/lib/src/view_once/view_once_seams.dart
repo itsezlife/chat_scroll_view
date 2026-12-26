@@ -26,6 +26,20 @@ abstract interface class ViewOnceDevice {
 
   /// A surface opened: [isHidden] keeps the app's window out of screenshots
   /// and recordings, [staysAwake] keeps the screen on.
+  ///
+  /// What [isHidden] can be on each platform, for the host that fills it:
+  ///
+  /// - Android: `FLAG_SECURE` on the activity's window. The system refuses the
+  ///   screenshot and a recording is black.
+  /// - macOS: `NSWindow.sharingType = .none`; Windows:
+  ///   `SetWindowDisplayAffinity`, `WDA_EXCLUDEFROMCAPTURE`, or `WDA_MONITOR`
+  ///   before Windows 10 2004. The window is left out or black; whether every
+  ///   capture tool minds it is the system's.
+  /// - iOS: no public call. A recording is seen ([isScreenRecorded]), a
+  ///   screenshot only once taken ([addScreenshotListener]).
+  /// - Linux and the web: nothing.
+  ///
+  /// None of them stops a camera pointed at the screen.
   void guard({required bool isHidden, required bool staysAwake});
 
   /// The surface has left: what [guard] asked for is over.
