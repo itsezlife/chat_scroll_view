@@ -155,8 +155,11 @@ final class ChatServerRequests {
   final Map<ChatServerRequest, String> refusals = {};
 
   /// How many requests went out to the server, whatever became of them.
-  int get asked => _$asked;
-  int _$asked = 0;
+  int get asked => _$asked.values.fold(0, (sum, count) => sum + count);
+
+  /// [asked] by the kind of request; a kind never asked is not there.
+  Map<ChatServerRequest, int> get askedByKind => Map.unmodifiable(_$asked);
+  final Map<ChatServerRequest, int> _$asked = {};
 
   static bool _never() => false;
 
@@ -171,7 +174,7 @@ final class ChatServerRequests {
     FutureOr<T> Function() handler,
   ) async {
     if (isCut()) throw const ChatServerUnreachable();
-    _$asked++;
+    _$asked.update(request, (count) => count + 1, ifAbsent: () => 1);
     final latency = latencies[request] ?? this.latency;
     if (latency > Duration.zero) {
       await Future<void>.delayed(latency);
