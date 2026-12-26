@@ -473,4 +473,178 @@ void main() {
       );
     });
   });
+
+  // --- A chosen tone ----------------------------------------------------------
+
+  group('N-14 a notice with a tone chosen', () {
+    const knock = NoticeToneId('knock');
+    const tones = [
+      NoticeTone(id: knock, title: 'Knock', origin: NoticeToneOrigin.account),
+    ];
+    final file = FakeToneCatalog.fileOf(knock);
+
+    late FakeToneCatalog catalog;
+    ChatNoticeCueSink over(FakeToneCatalog tones, [_System on = _android]) {
+      catalog = tones;
+      addTearDown(tones.dispose);
+      return ChatNoticeCueSink(
+        drawn,
+        cues: ChatCues(
+          policy: ChatCuePolicy.forPlatform(on.platform, web: on.web),
+          tones: tones,
+          door: ChromeCues(
+            table: ChromeCueTable.forPlatform(on.platform, web: on.web),
+            sink: heard,
+            isRecording: () => recording,
+            now: () => now,
+          ),
+        ),
+      );
+    }
+
+    NoticeAlert inApp(NoticeSound sound, {bool vibrate = false}) =>
+        NoticeAlert.inApp(sound: sound, vibrate: vibrate, preview: false);
+    List<Uri?> samples() => [
+      for (final (_, cue) in heard.played)
+        if (cue.sound == noticeSlot) cue.sample,
+    ];
+
+    test('plays its file, as a notice, at its volume', () async {
+      await over(
+        FakeToneCatalog(known: tones),
+      ).alert(inApp(const NoticeSound.tone(knock, volume: 0.5)), chat: chat);
+      await pumpEventQueue();
+      expect(samples(), [file]);
+      expect(heard.played.single.$2.volume, 0.5);
+    });
+
+    test('plays the default once while its file is on its way, and the tone '
+        'the next time', () async {
+      final sink = over(FakeToneCatalog(known: tones, pending: {knock}));
+      await sink.alert(inApp(const NoticeSound.tone(knock)), chat: chat);
+      await pumpEventQueue();
+      expect(samples(), [null]);
+
+      catalog.bring(knock);
+      await sink.alert(inApp(const NoticeSound.tone(knock)), chat: chat);
+      await pumpEventQueue();
+      expect(samples(), [null, file]);
+    });
+
+    test('plays the default when the tone is gone, when the catalogue throws '
+        'and when there is none', () async {
+      await over(
+        FakeToneCatalog(),
+      ).alert(inApp(const NoticeSound.tone(knock)), chat: chat);
+      await over(
+        FakeToneCatalog(known: tones)..failure = Exception(),
+      ).alert(inApp(const NoticeSound.tone(knock)), chat: chat);
+      cues(_android).alert(inApp(const NoticeSound.tone(knock)));
+      await pumpEventQueue();
+      expect(samples(), [null, null, null]);
+    });
+
+    test('is felt at once, before its file is found, and once', () async {
+      final sink = over(FakeToneCatalog(known: tones));
+      catalog.gate.pause();
+      await sink.alert(
+        inApp(const NoticeSound.tone(knock), vibrate: true),
+        chat: chat,
+      );
+      expect(heard.haptics, [trembles]);
+      expect(samples(), isEmpty);
+      catalog.gate.resume();
+      await pumpEventQueue();
+      expect(heard.haptics, [trembles]);
+      expect(samples(), [file]);
+    });
+
+    test('of a banner is left out of what is drawn', () async {
+      await over(FakeToneCatalog(known: tones), _iOS).alert(
+        NoticeAlert.banner(
+          notice,
+          sound: const NoticeSound.tone(knock),
+          vibrate: false,
+        ),
+        chat: chat,
+      );
+      await pumpEventQueue();
+      expect(samples(), [file]);
+      expect(drawn.alerts, hasLength(1));
+    });
+
+    test('the volume of the choice is the default sound\'s too', () {
+      cues(_desktop).alert(inApp(const NoticeSound.standard(volume: 0.25)));
+      expect(heard.played.single.$2.volume, 0.25);
+    });
+  });
+
+  group('N-07 how a notice vibrates', () {
+    const vibrates = NoticeAlert.inApp(
+      sound: NoticeSound.none(),
+      vibrate: true,
+      preview: false,
+    );
+
+    // Its preset; what is felt of a notice that is to vibrate.
+    const presets = [
+      (_android, NoticeVibration.standard, 1),
+      (_iOS, NoticeVibration.standard, 1),
+      (_desktop, NoticeVibration.standard, 0),
+      (_web, NoticeVibration.browser, 1),
+    ];
+    for (final (system, vibration, times) in presets) {
+      test('on ${name(system)}', () {
+        cues(system).alert(vibrates);
+        expect(
+          ChatCuePolicy.forPlatform(system.platform, web: system.web).vibration,
+          vibration,
+        );
+        expect(heard.haptics, List.filled(times, trembles));
+        expect([
+          for (final (_, cue) in heard.played) cue.pattern,
+        ], List.filled(times, vibration.pattern));
+      });
+    }
+
+    // The user's choice; whether the ringer is silent, null for unknown;
+    // whether it is felt, and its steps in milliseconds.
+    const modes = [
+      (NoticeVibration.standard, null, true, null),
+      (NoticeVibration.short, null, true, [0, 100, 0, 100]),
+      (NoticeVibration.long, null, true, [0, 1000]),
+      (NoticeVibration.browser, null, true, [0, 200, 100, 200]),
+      (null, null, false, null),
+      (NoticeVibration.whenRingerSilent, true, true, null),
+      (NoticeVibration.whenRingerSilent, false, false, null),
+      (NoticeVibration.whenRingerSilent, null, false, null),
+    ];
+    for (final (mode, silent, isFelt, steps) in modes) {
+      test('$mode with the ringer silent: $silent', () {
+        ChatCues(
+          policy: ChatCuePolicy.android,
+          vibration: () => mode,
+          isRingerSilent: silent == null ? null : () => silent,
+          door: ChromeCues(table: ChromeCueTable.android, sink: heard),
+        ).alert(vibrates);
+        expect(heard.haptics, [if (isFelt) trembles]);
+        if (!isFelt) return;
+        expect(
+          heard.played.single.$2.pattern?.steps,
+          steps?.map((step) => Duration(milliseconds: step)),
+        );
+      });
+    }
+
+    test('one the settings keep still stays still', () {
+      cues(_android).alert(
+        const NoticeAlert.inApp(
+          sound: NoticeSound.none(),
+          vibrate: false,
+          preview: false,
+        ),
+      );
+      expect(heard.played, isEmpty);
+    });
+  });
 }

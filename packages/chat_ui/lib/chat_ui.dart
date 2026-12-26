@@ -132,6 +132,7 @@ export 'src/connection/connection_status_line.dart';
 export 'src/cue/chat_cue_policy.dart';
 export 'src/cue/chat_cues.dart';
 export 'src/cue/chat_ui_cues.dart';
+export 'src/cue/notice_vibration.dart';
 export 'src/floating/floating_media_controller.dart';
 export 'src/floating/floating_media_layout.dart';
 export 'src/floating/floating_media_place.dart';

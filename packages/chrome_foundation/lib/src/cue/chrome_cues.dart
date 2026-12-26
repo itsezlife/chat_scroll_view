@@ -77,11 +77,27 @@ final class ChromeCues {
   /// Without [sound] or [haptic] that half of the row is left out: for a
   /// moment whose settings have already said which of the two is wanted, as a
   /// notice's have.
-  void raise(ChromeMoment moment, {bool sound = true, bool haptic = true}) {
+  ///
+  /// [sample] is a file to play in place of the slot's, at [volume] of the
+  /// row's; [pattern] the vibration to feel in place of the kind's. Neither
+  /// gives a row a sound or a haptic it does not have.
+  void raise(
+    ChromeMoment moment, {
+    bool sound = true,
+    bool haptic = true,
+    Uri? sample,
+    double volume = 1,
+    ChromeHapticPattern? pattern,
+  }) {
     var cue = table[moment];
     if (!haptic) cue = cue.copyWith(haptic: () => null);
     if (!sound || !_sounds(moment, cue)) cue = cue.copyWith(sound: () => null);
     if (cue.isNone) return;
+    cue = cue.copyWith(
+      volume: (cue.volume * volume).clamp(0, 1),
+      sample: cue.sound == null || sample == null ? null : () => sample,
+      pattern: cue.haptic == null || pattern == null ? null : () => pattern,
+    );
     try {
       sink.play(moment, cue);
     } on Object catch (error, stack) {
