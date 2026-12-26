@@ -322,6 +322,14 @@ _Avoid_: Jump callback, open chat action
 The one overlay above navigation (in the chat's UI package), mounted once by the app, that holds floating pictures, each kind with its own remembered place. The first draws a playing round item's **picture surface** whenever no row can. Hidden is not closed: a hidden float keeps playing.
 _Avoid_: Picture in picture (that is the platform's window), overlay player
 
+**View-once surface**:
+The route a **view once** item plays on, over the chat (in the chat's UI package): the message comes out of its row, plays with a small player of its own, and goes back to its row or, **spent**, to dust. The shared player and the **player bar** never hear of it. What it does is a policy per platform; the web has none, and its row says to open the message elsewhere.
+_Avoid_: One-time viewer, secret player
+
+**Spent**:
+Said of a **view once** message its receiver has played: its content goes, its row stays. An item that never sounded is not spent, nor is one its sender plays.
+_Avoid_: Consumed, expired (a timer's word)
+
 **Float policy**:
 The per-platform strategy of a floating slot: default place, snapping, margins, keyboard avoidance, the dismissal gesture.
 _Avoid_: Float config

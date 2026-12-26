@@ -1,0 +1,792 @@
+import 'package:chat_ui/src/view_once/view_once_state.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:flutter/animation.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
+import 'package:mpx_core/mpx_core.dart' show SoundPlatform;
+
+/// How a view-once surface looks and moves: every size, colour, curve and
+/// time of it, one preset per platform.
+///
+/// | Part | [android] | [ios] | [desktop] |
+/// | --- | --- | --- | --- |
+/// | Behind | the chat, blurred | the chat, blurred and dimmed | the same, darker |
+/// | A voice message goes | towards the middle | to the middle | the same |
+/// | A round video | grows to most of the width | grows to the width | stays as large |
+/// | The waveform | drains from its end, reversed | drains | drains |
+/// | The control | a flame in a ring that empties | the same | the same |
+/// | Spent | to dust where it is | the same | fades |
+/// | Not spent | back to its row | the same | fades |
+///
+/// A browser opens none by its policy; a host that lets it has the desktop's.
+///
+/// ```dart
+/// final style = ViewOnceStyle.android.copyWith(
+///   button: const ViewOnceButtonLook(bottom: 32),
+/// );
+/// ```
+@immutable
+final class ViewOnceStyle {
+  /// A look of the given parts.
+  const ViewOnceStyle({
+    this.backdrop = const ViewOnceBackdropLook(),
+    this.motion = const ViewOnceMotion(),
+    this.place = const ViewOnceSpot(),
+    this.round = const ViewOnceRoundLook(),
+    this.voice = const ViewOnceVoiceLook(),
+    this.hint = const ViewOnceHintLook(),
+    this.button = const ViewOnceButtonLook(),
+    this.dust = const ViewOnceDustLook(),
+  });
+
+  /// The preset of [platform].
+  static ViewOnceStyle of(SoundPlatform platform) => switch (platform) {
+    SoundPlatform.android => android,
+    SoundPlatform.ios => ios,
+    SoundPlatform.desktop || SoundPlatform.web => desktop,
+  };
+
+  /// Android's.
+  static const ViewOnceStyle android = ViewOnceStyle();
+
+  /// iOS's.
+  static const ViewOnceStyle ios = ViewOnceStyle(
+    backdrop: ViewOnceBackdropLook(
+      lightTone: (saturation: 0, brightness: 0),
+      darkTone: (saturation: 0, brightness: 0),
+      lightDim: Color(0x33000A26),
+      darkDim: Color(0x99000000),
+    ),
+    motion: ViewOnceMotion(
+      open: Duration(milliseconds: 420),
+      openCurve: Cubic(0.33, 0.52, 0.25, 0.99),
+      stretch: 1,
+      back: Duration(milliseconds: 350),
+      spent: Duration(milliseconds: 350),
+      spentDelay: Duration(milliseconds: 200),
+    ),
+    place: ViewOnceSpot(pull: 0),
+    round: ViewOnceRoundLook(
+      size: ViewOnceRoundSize(most: 404, margin: 2),
+      ring: ViewOnceRingLook(
+        width: 4,
+        inset: 6,
+        color: Color(0x99FFFFFF),
+        sparks: ViewOnceSparkLook(
+          most: 80,
+          perStep: 1,
+          speed: (min: 12.5, max: 14.5),
+          life: (min: 0.25, max: 1.25),
+          fades: ViewOnceFade.early,
+          size: 1.4,
+          alpha: 0.8,
+        ),
+      ),
+    ),
+    voice: ViewOnceVoiceLook(
+      reversed: false,
+      sparks: ViewOnceSparkLook(
+        most: 200,
+        spread: (from: -65, to: 35),
+        speed: (min: 40, max: 42),
+        life: (min: 0.65, max: 1.65),
+        fades: ViewOnceFade.early,
+        size: 1.4,
+      ),
+      control: ViewOnceControlLook(
+        ring: ViewOnceRingLook(
+          width: 1.67,
+          inset: 2.17,
+          color: null,
+          sparks: ViewOnceSparkLook(
+            most: 90,
+            perStep: 1,
+            speed: (min: 10, max: 12),
+            life: (min: 0.4, max: 1.4),
+            fades: ViewOnceFade.early,
+            size: 1.3,
+          ),
+        ),
+      ),
+    ),
+    hint: ViewOnceHintLook(
+      fill: Color(0xFF18181A),
+      radius: 11,
+      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      maxWidth: 240,
+      arrow: Size(20, 8),
+      show: Duration(milliseconds: 200),
+      curve: Curves.easeInOut,
+      showScale: 0.8,
+    ),
+    button: ViewOnceButtonLook(
+      bottom: 10,
+      padding: EdgeInsets.symmetric(horizontal: 17),
+      height: 36,
+      textStyle: TextStyle(fontSize: 17),
+      lightFill: Color(0x1AFFFFFF),
+      darkFill: Color(0x1AFFFFFF),
+      press: null,
+    ),
+    dust: ViewOnceDustLook(
+      speed: (min: 42, max: 84),
+      life: (min: 0.7, max: 1.5),
+      pull: -120,
+      sweep: 0.8,
+      ramp: 0.2,
+      decay: 1,
+      tail: 0.3,
+    ),
+  );
+
+  /// macOS, Windows and Linux.
+  static const ViewOnceStyle desktop = ViewOnceStyle(
+    backdrop: ViewOnceBackdropLook(
+      downscale: 4,
+      blur: 24,
+      lightTone: (saturation: 0, brightness: 0),
+      darkTone: (saturation: 0, brightness: 0),
+      lightDim: Color(0xC0101010),
+      darkDim: Color(0x80101010),
+    ),
+    motion: ViewOnceMotion(
+      open: Duration(milliseconds: 200),
+      openCurve: Curves.linear,
+      stretch: 1,
+      back: Duration(milliseconds: 200),
+      spent: Duration(milliseconds: 200),
+      travels: false,
+    ),
+    place: ViewOnceSpot(pull: 0, isCentred: true),
+    round: ViewOnceRoundLook(
+      size: null,
+      ring: ViewOnceRingLook(sparks: ViewOnceSparkLook.desktopRing),
+    ),
+    voice: ViewOnceVoiceLook(
+      reversed: false,
+      control: ViewOnceControlLook(
+        ring: ViewOnceRingLook(
+          width: 1.66,
+          inset: 3,
+          color: null,
+          sparks: ViewOnceSparkLook.desktopRing,
+        ),
+      ),
+    ),
+    hint: ViewOnceHintLook(
+      radius: 4,
+      padding: EdgeInsets.fromLTRB(10, 3, 10, 5),
+      maxWidth: 200,
+      arrow: Size(8, 4),
+      gap: 16,
+      isCentred: true,
+      show: Duration(milliseconds: 200),
+      curve: Curves.linear,
+      showScale: 1,
+    ),
+    button: ViewOnceButtonLook(
+      bottom: 14,
+      height: 31,
+      padding: EdgeInsets.symmetric(horizontal: 16),
+      textStyle: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+      lightFill: Color(0x54000000),
+      darkFill: Color(0x54000000),
+      press: null,
+    ),
+    dust: null,
+  );
+
+  /// What is behind the message.
+  final ViewOnceBackdropLook backdrop;
+
+  /// How it comes and goes.
+  final ViewOnceMotion motion;
+
+  /// Where the message goes.
+  final ViewOnceSpot place;
+
+  /// The round video.
+  final ViewOnceRoundLook round;
+
+  /// The voice message's draining parts.
+  final ViewOnceVoiceLook voice;
+
+  /// The words that say it plays once.
+  final ViewOnceHintLook hint;
+
+  /// The button that closes it.
+  final ViewOnceButtonLook button;
+
+  /// What a spent message crumbles into; null fades it.
+  final ViewOnceDustLook? dust;
+
+  /// This look with some parts replaced. A look that has no dust, or takes
+  /// it away, is made by the constructor.
+  ViewOnceStyle copyWith({
+    ViewOnceBackdropLook? backdrop,
+    ViewOnceMotion? motion,
+    ViewOnceSpot? place,
+    ViewOnceRoundLook? round,
+    ViewOnceVoiceLook? voice,
+    ViewOnceHintLook? hint,
+    ViewOnceButtonLook? button,
+    ViewOnceDustLook? dust,
+  }) => ViewOnceStyle(
+    backdrop: backdrop ?? this.backdrop,
+    motion: motion ?? this.motion,
+    place: place ?? this.place,
+    round: round ?? this.round,
+    voice: voice ?? this.voice,
+    hint: hint ?? this.hint,
+    button: button ?? this.button,
+    dust: dust ?? this.dust,
+  );
+}
+
+/// How much more vivid and how much brighter a blurred chat is, each a
+/// fraction of the whole.
+typedef ViewOnceTone = ({double saturation, double brightness});
+
+/// The chat behind the message: a small, blurred still of it, and a dim.
+@immutable
+final class ViewOnceBackdropLook {
+  /// A still 1/[downscale] as large, blurred by [blur] of its pixels.
+  const ViewOnceBackdropLook({
+    this.downscale = 14,
+    this.blur = 14,
+    this.lightTone = (saturation: 0.25, brightness: -0.04),
+    this.darkTone = (saturation: 0.05, brightness: -0.02),
+    this.lightDim = const Color(0x00000000),
+    this.darkDim = const Color(0x00000000),
+    this.bare = const Color(0xCC000000),
+  });
+
+  /// How much smaller the still is than the window.
+  final double downscale;
+
+  /// The blur's radius, in the still's pixels.
+  final int blur;
+
+  /// The still's tone in a light theme.
+  final ViewOnceTone lightTone;
+
+  /// The still's tone in a dark theme.
+  final ViewOnceTone darkTone;
+
+  /// Over the still in a light theme.
+  final Color lightDim;
+
+  /// Over the still in a dark theme.
+  final Color darkDim;
+
+  /// What is behind the message where the host has no
+  /// `BackdropSnapshotSource` around its navigator.
+  final Color bare;
+}
+
+/// How the surface comes and goes. Under an instant motion speed it does
+/// neither, and has no sparks and no dust.
+@immutable
+final class ViewOnceMotion {
+  /// Times and curves of the given values.
+  const ViewOnceMotion({
+    this.open = const Duration(milliseconds: 520),
+    this.openCurve = const Cubic(0.23, 1, 0.32, 1),
+    this.stretch = 1.5,
+    this.back = const Duration(milliseconds: 330),
+    this.backCurve = const Cubic(0.23, 1, 0.32, 1),
+    this.spent = const Duration(milliseconds: 520),
+    this.spentDelay = Duration.zero,
+    this.travels = true,
+    this.drainOpen = Curves.easeOut,
+    this.drainBack = Curves.easeIn,
+    this.drainHaste = 1.25,
+  });
+
+  /// The way in.
+  final Duration open;
+
+  /// How it goes in.
+  final Curve openCurve;
+
+  /// How much longer than [open] the ring of a round video takes.
+  final double stretch;
+
+  /// The way back to the row.
+  final Duration back;
+
+  /// How it goes back.
+  final Curve backCurve;
+
+  /// How long what is around a spent message takes to go.
+  final Duration spent;
+
+  /// How long it waits before.
+  final Duration spentDelay;
+
+  /// Whether the message comes from its row and goes back to it, or fades in
+  /// its place.
+  final bool travels;
+
+  /// How the waveform and the control turn into their draining form.
+  final Curve drainOpen;
+
+  /// How they turn back.
+  final Curve drainBack;
+
+  /// How much faster than the way they do.
+  final double drainHaste;
+}
+
+/// Where in the window the message goes.
+@immutable
+final class ViewOnceSpot {
+  /// The row's middle, kept [band] of the window from its ends, and of its
+  /// way from the window's middle [pull].
+  const ViewOnceSpot({
+    this.band = 0.3,
+    this.pull = 0.78,
+    this.isCentred = false,
+  });
+
+  /// How much of the window's height at either end is not for its middle.
+  final double band;
+
+  /// How much of its distance from the middle it keeps: 0 is the middle, 1
+  /// its own place.
+  final double pull;
+
+  /// Whether it goes to the middle across the window too.
+  final bool isCentred;
+}
+
+/// How large a round video grows.
+@immutable
+final class ViewOnceRoundSize {
+  /// [share] of the window's shorter side less [margin], [most] at most.
+  const ViewOnceRoundSize({
+    this.most = double.infinity,
+    this.margin = 0,
+    this.share = 1,
+  });
+
+  /// The most, before [share].
+  final double most;
+
+  /// What stays free of the window.
+  final double margin;
+
+  /// How much of it the circle is.
+  final double share;
+
+  /// The circle's diameter in [window].
+  double diameterIn(Size window) =>
+      (window.shortestSide - margin).clamp(0.0, most) * share;
+}
+
+/// The round video.
+@immutable
+final class ViewOnceRoundLook {
+  /// A circle that grows to [size], or stays as large as its row's.
+  const ViewOnceRoundLook({
+    this.size = const ViewOnceRoundSize(most: 360, share: 0.92),
+    this.ring = const ViewOnceRingLook(
+      width: 3.33,
+      inset: 7,
+      color: Color(0xB2FFFFFF),
+      sparks: ViewOnceSparkLook(
+        most: 120,
+        perStep: 3,
+        thins: 12,
+        speed: (min: 50, max: 83),
+        life: (min: 0.6, max: 0.8),
+        fades: ViewOnceFade.early,
+        size: 2.8,
+      ),
+    ),
+    this.pictureIn = const Duration(milliseconds: 120),
+  });
+
+  /// How large it grows; null keeps the row's size.
+  final ViewOnceRoundSize? size;
+
+  /// What is left of it, around its edge.
+  final ViewOnceRingLook ring;
+
+  /// How long the moving picture takes to come over the still one.
+  final Duration pictureIn;
+}
+
+/// A ring that empties as the item plays: it starts at the top, goes against
+/// the clock and burns down to where it started.
+@immutable
+final class ViewOnceRingLook {
+  /// A ring [width] thick, its middle [inset] inside its circle's edge.
+  const ViewOnceRingLook({
+    this.width = 3.33,
+    this.inset = 7,
+    this.color = const Color(0xB2FFFFFF),
+    this.sparks,
+  });
+
+  /// How thick it is.
+  final double width;
+
+  /// How far inside the circle.
+  final double inset;
+
+  /// Its colour; null for that of the control's icon.
+  final Color? color;
+
+  /// What flies off its end; null for nothing.
+  final ViewOnceSparkLook? sparks;
+}
+
+/// The parts of a voice message that drain as it plays.
+@immutable
+final class ViewOnceVoiceLook {
+  /// A waveform that drains, and a [control] that counts down.
+  const ViewOnceVoiceLook({
+    this.drains = true,
+    this.reversed = true,
+    this.sparks = const ViewOnceSparkLook(
+      most: 250,
+      spread: (from: -80, to: 120),
+      stretch: Offset(1.131, 1.414),
+      shift: Offset(0, -0.2),
+      speed: (min: 20, max: 34),
+      life: (min: 0.42, max: 0.55),
+      lift: 2,
+    ),
+    this.sparksUntil = 0.99,
+    this.control = const ViewOnceControlLook(),
+  });
+
+  /// Whether what was played goes from the waveform; otherwise it is the
+  /// host's own.
+  final bool drains;
+
+  /// Whether the recording starts at the end, so that the bar that burns is
+  /// the one that sounds.
+  final bool reversed;
+
+  /// What flies off the last bar; null for nothing.
+  final ViewOnceSparkLook? sparks;
+
+  /// The share of the item from which none do.
+  final double sparksUntil;
+
+  /// The play control's draining form; null keeps the host's own.
+  final ViewOnceControlLook? control;
+}
+
+/// What the play control is while the item plays. While it is held the row's
+/// own play glyph stands there: a press goes on with it.
+@immutable
+final class ViewOnceControlLook {
+  /// A [glyph] in a [ring].
+  const ViewOnceControlLook({
+    this.glyph = ChromeIconId.flame,
+    this.glyphSize = 24,
+    this.ring = const ViewOnceRingLook(
+      width: 1.66,
+      inset: 3,
+      color: null,
+      sparks: ViewOnceSparkLook(
+        most: 40,
+        perStep: 3,
+        thins: 12,
+        speed: (min: 33, max: 40),
+        life: (min: 0.4, max: 0.5),
+        fades: ViewOnceFade.early,
+        size: 1.66,
+      ),
+    ),
+  });
+
+  /// What stands in the ring while it plays; null for nothing.
+  final ChromeIconId? glyph;
+
+  /// How large it is.
+  final double glyphSize;
+
+  /// The ring.
+  final ViewOnceRingLook ring;
+}
+
+/// How a spark goes out over its life.
+enum ViewOnceFade {
+  /// Evenly.
+  even,
+
+  /// Fast at first.
+  early;
+
+  /// What is left [age] of its life in.
+  double at(double age) => switch (this) {
+    even => 1 - age,
+    early => (1 - age) * (1 - age),
+  };
+}
+
+/// The sparks that fly off what burns down.
+///
+/// A spark flies the way of the burning end, turned by an angle of [spread],
+/// its direction scaled by [stretch] and moved by [shift].
+@immutable
+final class ViewOnceSparkLook {
+  /// At most [most] sparks, [perStep] of them each sixtieth of a second.
+  const ViewOnceSparkLook({
+    required this.most,
+    required this.speed,
+    required this.life,
+    this.perStep = 4,
+    this.thins,
+    this.spread = (from: -70, to: 70),
+    this.stretch = const Offset(1, 1),
+    this.shift = Offset.zero,
+    this.lift = 0,
+    this.fades = ViewOnceFade.even,
+    this.size = 1.33,
+    this.alpha = 1,
+  });
+
+  /// A ring's on a desktop.
+  static const ViewOnceSparkLook desktopRing = ViewOnceSparkLook(
+    most: 40,
+    perStep: 3,
+    thins: 12,
+    speed: (min: 100, max: 120),
+    life: (min: 0.4, max: 0.5),
+    fades: ViewOnceFade.early,
+    size: 1.66,
+  );
+
+  /// The most there are at once.
+  final int most;
+
+  /// The most that start in a step.
+  final int perStep;
+
+  /// One starts for this many still free, so that fewer do as they get
+  /// many; null for [perStep] always.
+  final int? thins;
+
+  /// The angles, in degrees.
+  final ({double from, double to}) spread;
+
+  /// What the direction is multiplied by.
+  final Offset stretch;
+
+  /// What is added to it.
+  final Offset shift;
+
+  /// How fast a spark is, in logical pixels a second.
+  final ({double min, double max}) speed;
+
+  /// How long it lives, in seconds.
+  final ({double min, double max}) life;
+
+  /// How much the direction turns upwards, a second.
+  final double lift;
+
+  /// How it goes out.
+  final ViewOnceFade fades;
+
+  /// How large it is.
+  final double size;
+
+  /// How opaque it is at first.
+  final double alpha;
+}
+
+/// The words over the message.
+@immutable
+final class ViewOnceHintLook {
+  /// A box of the given measures over the message, pointing at it.
+  const ViewOnceHintLook({
+    this.fill = const Color(0xE6282828),
+    this.color = const Color(0xFFFFFFFF),
+    this.textStyle = const TextStyle(fontSize: 14),
+    this.nameStyle = const TextStyle(fontWeight: FontWeight.w700),
+    this.radius = 12,
+    this.padding = const EdgeInsets.fromLTRB(15, 8, 15, 8),
+    this.maxWidth = 250,
+    this.arrow = const Size(14, 6),
+    this.arrowAt = 34,
+    this.gap = 8,
+    this.edge = 8,
+    this.isCentred = false,
+    this.show = const Duration(milliseconds: 350),
+    this.curve = const Cubic(0.23, 1, 0.32, 1),
+    this.showScale = 0.75,
+  });
+
+  /// The box.
+  final Color fill;
+
+  /// Its words.
+  final Color color;
+
+  /// Laid over the chrome's text.
+  final TextStyle textStyle;
+
+  /// Laid over that for the receiver's name.
+  final TextStyle nameStyle;
+
+  /// Its corners.
+  final double radius;
+
+  /// Around the words.
+  final EdgeInsets padding;
+
+  /// The widest it is.
+  final double maxWidth;
+
+  /// The arrow's width and height; empty for none.
+  final Size arrow;
+
+  /// How far from a voice message's start the arrow points.
+  final double arrowAt;
+
+  /// Between the arrow and the message.
+  final double gap;
+
+  /// What stays free beside the window's edge.
+  final double edge;
+
+  /// Whether it stands over the message's middle; a round video's always
+  /// does.
+  final bool isCentred;
+
+  /// How long it takes to come and to go.
+  final Duration show;
+
+  /// How it does.
+  final Curve curve;
+
+  /// The size it comes from, about the arrow's tip.
+  final double showScale;
+}
+
+/// The button that closes the surface.
+@immutable
+final class ViewOnceButtonLook {
+  /// A pill of the given measures at the window's lower edge.
+  const ViewOnceButtonLook({
+    this.lightFill = const Color(0x2E000000),
+    this.darkFill = const Color(0x20FFFFFF),
+    this.pressed = const Color(0x22FFFFFF),
+    this.color = const Color(0xFFFFFFFF),
+    this.textStyle = const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+    this.padding = const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    this.height,
+    this.bottom = 18,
+    this.press = const ChromeInkBounce(
+      factor: 0.9,
+      pressDuration: Duration(milliseconds: 80),
+      releaseDuration: Duration(milliseconds: 350),
+      releaseCurve: OvershootCurve(1.5),
+    ),
+  });
+
+  /// The pill in a light theme.
+  final Color lightFill;
+
+  /// The pill in a dark theme.
+  final Color darkFill;
+
+  /// The ink of a press.
+  final Color pressed;
+
+  /// The words.
+  final Color color;
+
+  /// Laid over the chrome's text.
+  final TextStyle textStyle;
+
+  /// Around the words.
+  final EdgeInsets padding;
+
+  /// Its height; null for that of its words.
+  final double? height;
+
+  /// From the window's lower safe edge.
+  final double bottom;
+
+  /// How it answers a press; null for its ink alone.
+  final ChromeInkScale? press;
+}
+
+/// The dust a spent message crumbles into: its picture in small squares, each
+/// on a way of its own. It crumbles from its start to its end.
+@immutable
+final class ViewOnceDustLook {
+  /// Squares of the given flight.
+  const ViewOnceDustLook({
+    this.least = 1.5,
+    this.most = 14000,
+    this.speed = (min: 26, max: 52),
+    this.life = (min: 0.61, max: 1.3),
+    this.pull = -65,
+    this.sweep = 0.6,
+    this.early = 0.1,
+    this.ramp = 0.2,
+    this.decay = 1.2,
+    this.tail = 0.55,
+  });
+
+  /// The smallest side of a square.
+  final double least;
+
+  /// The most squares there are; a large message has larger ones.
+  final int most;
+
+  /// How fast one flies off, in logical pixels a second.
+  final ({double min, double max}) speed;
+
+  /// How long one lives, in seconds.
+  final ({double min, double max}) life;
+
+  /// How fast they turn downwards, in logical pixels a second squared; less
+  /// than 0 is up.
+  final double pull;
+
+  /// How many seconds later than the start the end begins.
+  final double sweep;
+
+  /// How many seconds before the message goes the first ones have begun.
+  final double early;
+
+  /// How long one takes to come loose, in seconds.
+  final double ramp;
+
+  /// How much of its life a second takes.
+  final double decay;
+
+  /// The last seconds of its life, in which it goes out.
+  final double tail;
+}
+
+/// How a surface that is [ViewOnceState$Leaving] goes away.
+enum ViewOnceLeave {
+  /// Back to its row.
+  toRow,
+
+  /// It crumbles where it is.
+  toDust,
+
+  /// It fades where it is.
+  fades;
+
+  /// How [state] goes by [style], with its row on the screen or not.
+  static ViewOnceLeave of(
+    ViewOnceState$Leaving state,
+    ViewOnceStyle style, {
+    required bool hasRow,
+  }) {
+    if (state.isSpent) return style.dust == null ? fades : toDust;
+    if (state.end == ViewOnceEnd.gone || !hasRow) return fades;
+    return style.motion.travels ? toRow : fades;
+  }
+}

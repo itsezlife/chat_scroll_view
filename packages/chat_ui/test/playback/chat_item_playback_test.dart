@@ -90,6 +90,25 @@ void main() {
     expect(queues, hasLength(1));
   });
 
+  test('V-43 what plays once never plays in its row', () {
+    final once = ChatPlaybackEntry(
+      chat: const CachedChatId('7'),
+      messageId: 9,
+      item: MediaItemFixtures.voice(id: 'once', lifetime: MediaLifetime.once),
+      isIncoming: true,
+    );
+    put(once);
+    playback
+      ..toggle(once.item.id)
+      ..seek(once.item.id, 0.5)
+      ..toggle(once.item.id);
+    expect(player.voice.state.value, isA<PlaybackSlotState$Empty>());
+    expect(
+      playback.stateOf(once.item.id).value,
+      isNot(isA<MediaPlaybackState$Active>()),
+    );
+  });
+
   test('an item moved while it was idle starts there', () {
     playback
       ..seek(a, 0.5)

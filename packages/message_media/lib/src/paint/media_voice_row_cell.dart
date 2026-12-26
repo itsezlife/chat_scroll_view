@@ -219,6 +219,55 @@ class MediaVoiceRowCell extends StatelessWidget {
       data.fileRowColors?.discIcon ?? const Color(0xFFFFFFFF);
 }
 
+/// The glyph on a voice row's control: play, pause, a download, as the row's
+/// [look] draws it.
+class MediaVoiceStatusGlyph extends StatelessWidget {
+  /// The glyph of [status] on a control [diameter] wide, in [color].
+  const MediaVoiceStatusGlyph({
+    required this.status,
+    required this.look,
+    required this.diameter,
+    required this.color,
+    super.key,
+  });
+
+  /// What the control shows.
+  final MediaStatus status;
+
+  /// The row's look.
+  final MediaVoiceRowLook look;
+
+  /// The control's side.
+  final double diameter;
+
+  /// The glyph's colour.
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final outer = MediaLoadingStyleScope.resolve(context);
+    return MediaLoadingStyleScope(
+      style: (_) => outer.copyWith(
+        status: outer.status.copyWith(
+          discColor: const Color(0x00000000),
+          iconColor: color,
+          arcColor: color,
+        ),
+      ),
+      skin: MediaLoadingStyleScope.skinOf(context),
+      child: switch (look.morph) {
+        final morph? => MediaPlayMorphView(
+          status: status,
+          morph: morph,
+          diameter: diameter,
+          color: color,
+        ),
+        null => MediaStatusControl(status: status, diameter: diameter),
+      },
+    );
+  }
+}
+
 /// What a round video with its transcript open brings to its row.
 @immutable
 final class MediaVoiceRowRound {
@@ -405,15 +454,12 @@ class _VoiceControl extends StatelessWidget {
               state,
             ),
         builder: (context, status) {
-          final stock = switch (look.morph) {
-            final morph? => MediaPlayMorphView(
-              status: status,
-              morph: morph,
-              diameter: extent,
-              color: icon,
-            ),
-            null => MediaStatusControl(status: status, diameter: extent),
-          };
+          final stock = MediaVoiceStatusGlyph(
+            status: status,
+            look: look,
+            diameter: extent,
+            color: icon,
+          );
           final skin = MediaBoxCell.skinOf(data, keepsFailed: true);
           return skin.status?.call(context, load, stock) ?? stock;
         },

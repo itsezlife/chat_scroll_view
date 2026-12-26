@@ -42,6 +42,10 @@
 /// (`ChatHistoryQueueSource`, `ChatListQueueSource`), what was listened to
 /// (`ChatListenedSink`) and what is remembered (`ChatPlaybackStore`).
 ///
+/// What plays once, on a surface of its own: `ViewOnceController`, by a
+/// `ViewOncePolicy`, with a small player beside the shared one; its look is
+/// `ViewOnceSurface`, by a `ViewOnceStyle`.
+///
 /// The player bar, with no widget: `PlayerBarController` over the app's shared
 /// player, by a `PlayerBarPolicy`.
 ///
@@ -289,3 +293,26 @@ export 'src/record/skin/record_round_style.dart';
 export 'src/record/skin/record_strip_motion.dart';
 export 'src/record/skin/record_trim_line.dart';
 export 'src/record/skin/record_wave.dart';
+export 'src/view_once/skin/view_once_burn.dart';
+export 'src/view_once/skin/view_once_button.dart';
+export 'src/view_once/skin/view_once_control.dart';
+export 'src/view_once/skin/view_once_dust.dart';
+export 'src/view_once/skin/view_once_dust_view.dart';
+export 'src/view_once/skin/view_once_frame.dart';
+export 'src/view_once/skin/view_once_hint.dart';
+export 'src/view_once/skin/view_once_media.dart';
+export 'src/view_once/skin/view_once_ring.dart';
+export 'src/view_once/skin/view_once_round.dart';
+export 'src/view_once/skin/view_once_row.dart';
+export 'src/view_once/skin/view_once_scope.dart';
+export 'src/view_once/skin/view_once_slots.dart';
+export 'src/view_once/skin/view_once_sparks.dart';
+export 'src/view_once/skin/view_once_style.dart';
+export 'src/view_once/skin/view_once_surface.dart';
+export 'src/view_once/skin/view_once_waveform.dart';
+export 'src/view_once/view_once_controller.dart';
+export 'src/view_once/view_once_playback.dart';
+export 'src/view_once/view_once_policy.dart';
+export 'src/view_once/view_once_request.dart';
+export 'src/view_once/view_once_seams.dart';
+export 'src/view_once/view_once_state.dart';

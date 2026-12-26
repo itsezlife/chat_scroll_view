@@ -94,6 +94,12 @@ void main() {
     expect(ChromeIconId.stockIds, contains(ChromeIconId.viewOnce));
   });
 
+  test('a thing that burns down as it plays has a flame', () {
+    expect(ChromeIconId.strokeIds, contains(ChromeIconId.flame));
+    expect(ChromeIconId.stockIds, contains(ChromeIconId.flame));
+    expect(ChromeIconRegistry.stock.contains(ChromeIconId.flame), isTrue);
+  });
+
   test('a player has glyphs for its neighbours, order, repeat and volume', () {
     expect(
       ChromeIconId.strokeIds,

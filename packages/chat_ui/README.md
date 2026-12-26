@@ -504,6 +504,54 @@ MediaItemPlaybackScope(playback: playback, child: chat);
 | what plays, and as what | the entries you read from a message |
 | how loud an item is, its transcript | `level`, `onTranscript` |
 
+### What plays once
+
+A voice message or a round video of `MediaLifetime.once` never plays in its
+row. A tap opens it on a surface of its own, with a small player that the
+shared one, its queues and the player bar never hear of. Where a platform
+does not play it the tap is refused, and the row says to open it elsewhere.
+
+```dart
+final once = ViewOnceController(
+  backend: backend, // the app's
+  arbiter: arbiter, // the app's
+  policy: ViewOncePolicy.of(platform),
+  opened: contentOpened,
+  onSpent: (request) => chat.dropContent(request.entry), // map it again
+  device: device, // volume, screenshots, screen recording: the host's
+);
+
+// The row leaves its place while its item is away.
+ViewOnceRow(once: once, itemId: item.id, child: bubble);
+
+// The media view's onOpenViewer, for such an item:
+ViewOnceSurface.open(
+  context,
+  once: once,
+  request: ViewOnceRequest(entry: entry, peerName: firstName),
+  style: ViewOnceStyle.of(platform),
+  anchor: () => ViewOnceAnchor.between(rowBox(), chatBox()),
+  message: (context, surface) => VoiceBubble(
+    message,
+    policy: ViewOnceMedia.over(chatPolicy, surface.style),
+  ), // for a round video: its still picture
+  onRefused: denials.show,
+);
+```
+
+It needs `ChromeStrings.viewOnce`, and a `BackdropSnapshotSource` around the
+app's navigator for the blurred chat; without one the chat is dimmed.
+
+| To change | Give |
+| --- | --- |
+| when it opens, closes, asks and is spent | `ViewOncePolicy` |
+| whether screenshots and recordings are blocked | `ViewOncePolicy.hidesFromScreenshots` (on for Android and the desktop); it needs a `ViewOnceDevice`, whose `guard` says what each platform can do |
+| which other sounds make room | `ViewOncePolicy.voiceSound`, `roundSound` |
+| a size, a colour, a curve, the sparks, the dust | `ViewOnceStyle` |
+| one part | `ViewOnceSlots`: backdrop, round, ring, waveform, control, hint, close |
+| the bubble | `message`; it is the host's |
+| all of it | your own widgets over `ViewOnceController`; call `left` once they have gone |
+
 ### Recording
 
 The host brings the record session; `chat_ui` knows only its contract. With no

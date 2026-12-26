@@ -6,6 +6,12 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (what plays once)
+
+- `ViewOnceStrings` in `ChromeStrings.viewOnce`: optional, so a host that opens
+  no such message gives none; `ChromeStringsScope.viewOnceOf` asserts them.
+- Icon `flame`, one stroked path.
+
 ### Added (the player bar)
 
 - `PlayerStrings` in `ChromeStrings.player`: optional, so a host without a
