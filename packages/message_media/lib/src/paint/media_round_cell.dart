@@ -597,6 +597,7 @@ class _RoundClock extends StatelessWidget {
           ? const SizedBox.shrink()
           : SizedBox(
               width: look.markRoom,
+              height: look.height,
               child: Center(
                 child: ChromeIcon(
                   ChromeIconId.muted,

@@ -14,6 +14,8 @@ package is pre-1.0.
   `transcriptEmpty`, `transcriptFailed` and `transcriptTooLong`, each
   optional: the transcribe button for a screen reader, and what stands in
   place of a transcript.
+- `MediaStrings.roundKind` and `scanSeconds`, each optional: a round video's
+  name, and how far a held side has run it.
 
 ### Added (the record control)
 

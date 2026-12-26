@@ -92,6 +92,7 @@ void main() {
       rows.copyWith(
         audio: policy.rows.audio,
         voice: policy.rows.voice,
+        round: policy.rows.round,
         transcript: policy.rows.transcript,
       ),
     ]);

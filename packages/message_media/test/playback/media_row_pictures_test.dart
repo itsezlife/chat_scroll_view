@@ -5,6 +5,8 @@
 /// that report to it, and `MediaPictureView` as another surface.
 library;
 
+import 'dart:async';
+
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
@@ -63,9 +65,12 @@ void main() {
       expect(pictures.canShow(_id).value, isTrue);
       expect(find.byKey(_pictureKey), findsOneWidget);
       final navigator = tester.state<NavigatorState>(find.byType(Navigator));
-      navigator.push(
-        PageRouteBuilder<void>(
-          pageBuilder: (_, _, _) => const ColoredBox(color: Color(0xFF000000)),
+      unawaited(
+        navigator.push(
+          PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) =>
+                const ColoredBox(color: Color(0xFF000000)),
+          ),
         ),
       );
       for (var at = 0; at < 30; at++) {

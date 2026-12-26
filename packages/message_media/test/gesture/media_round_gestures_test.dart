@@ -332,7 +332,7 @@ void main() {
     expect(shown.length, inInclusiveRange(2, 6));
     expect(shown.map((it) => it.kind).toSet(), {MediaItemKind.round});
     expect(shown.any((it) => it.visible == 1), isTrue);
-    expect(const MediaVolumeStart(wholeFirst: true).choose(shown), _id);
+    expect(MediaVolumeStart.android.choose(shown), _id);
     await tester.pumpWidget(const SizedBox());
     expect(chat.state.startCandidates(), isEmpty);
   });
