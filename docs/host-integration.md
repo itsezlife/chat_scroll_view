@@ -1750,6 +1750,28 @@ Test `sync` and `presence` with `SyncSourceContract` and
 `commands` and `history`, add the new class to the contract tests in
 `example/test/backend/`, which run once per server.
 
+### A backend with no update log
+
+A server that only pushes events over a socket and answers the account as it is
+now, with no numbered log to read from a cursor, still goes behind `SyncSource`.
+Write an `AccountFeed` (`example/lib/src/backend/feed/account_feed.dart`) for it
+and give account sync a `SyncSource$Feed` over that; nothing above the seam
+changes. The feed says each event as the `SyncUpdate`s it means, whether the
+socket is up (find a dead one with the socket's own heartbeat), and answers a
+page of the chat list, chats by id and the filters. An event that names a chat
+but not what changed in it is `SyncUpdate.chatTooLong`.
+
+After every drop and at every launch the app starts over: one request for the
+first page of chats, one for each hundred chats the device lists past it, one
+for the filters, and for an open chat its end and the rows it has loaded. Leave
+`ChatHistoryRemote.changes` null, or every cached chat is asked for too.
+
+What such a server cannot give: a notification for a message that came while
+the socket was down, other than by push; the messages missed in a chat not
+opened since, when offline; and a read on another device, a change of the
+notification settings or the outcome of an unanswered send, when the event was
+missed. A log per account, however short, gives all of them back.
+
 ### The interfaces beside the server
 
 | Interface | Shipped implementation | Replace it when |
