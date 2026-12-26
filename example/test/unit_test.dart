@@ -193,6 +193,7 @@ import 'feature/audio/data/cue_settings_test.dart' as cue_settings_test;
 import 'feature/audio/data/floating_places_test.dart' as floating_places_test;
 import 'feature/audio/data/message_sound_files_test.dart'
     as message_sound_files_test;
+import 'feature/audio/data/notice_previews_test.dart' as notice_previews_test;
 import 'feature/audio/data/playback_composition_test.dart'
     as playback_composition_test;
 import 'feature/audio/data/playback_memory_test.dart' as playback_memory_test;
@@ -204,6 +205,7 @@ import 'feature/audio/data/spent_content_test.dart' as spent_content_test;
 import 'feature/audio/data/tone_catalog_device_test.dart'
     as tone_catalog_device_test;
 import 'feature/audio/data/tone_length_test.dart' as tone_length_test;
+import 'feature/audio/data/tone_picking_test.dart' as tone_picking_test;
 import 'feature/audio/data/voice_needs_whole_test.dart'
     as voice_needs_whole_test;
 import 'feature/audio/model/chat_moments_test.dart' as chat_moments_test;
@@ -285,6 +287,7 @@ import 'feature/chat/widget/chat_screen_source_test.dart'
 import 'feature/chat/widget/chat_scroll_to_bottom_button_test.dart'
     as chat_scroll_to_bottom_button_test;
 import 'feature/chat/widget/chat_selection_test.dart' as chat_selection_test;
+import 'feature/chat/widget/chat_sound_menu_test.dart' as chat_sound_menu_test;
 import 'feature/chat/widget/chat_surfaces_screen_test.dart'
     as chat_surfaces_screen_test;
 import 'feature/chat/widget/copy_feedback_test.dart' as copy_feedback_test;
@@ -638,6 +641,8 @@ import 'feature/notifications/platform/notice_answers_vm_test.dart'
     as notice_answers_vm_test;
 import 'feature/notifications/platform/platform_notifications_vm_test.dart'
     as platform_notifications_vm_test;
+import 'feature/notifications/widget/notice_sound_row_test.dart'
+    as notice_sound_row_test;
 import 'feature/notifications/widget/notification_prompt_gate_test.dart'
     as notification_prompt_gate_test;
 import 'feature/notifications/widget/notification_settings_section_test.dart'
@@ -740,8 +745,6 @@ import 'panel_perf/acceptance_runner_test.dart'
 import 'panel_perf/acceptance_test.dart' as panel_perf_acceptance_test;
 import 'panel_perf/frame_metrics_test.dart' as panel_perf_frame_metrics_test;
 import 'panel_perf/report_test.dart' as panel_perf_report_test;
-import 'feature/audio/data/notice_previews_test.dart' as notice_previews_test;
-import 'feature/audio/data/tone_picking_test.dart' as tone_picking_test;
 
 void main() {
   group('backend/mention_directory_test.dart', mention_directory_test.main);
@@ -2235,4 +2238,9 @@ void main() {
     notice_previews_test.main,
   );
   group('feature/audio/data/tone_picking_test.dart', tone_picking_test.main);
+  group(
+    'feature/notifications/widget/notice_sound_row_test.dart',
+    notice_sound_row_test.main,
+  );
+  group('feature/chat/widget/chat_sound_menu_test.dart', chat_sound_menu_test.main);
 }

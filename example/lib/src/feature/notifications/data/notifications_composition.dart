@@ -14,6 +14,7 @@ import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_e
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/account_notifications.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/chat_open_requests.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notice_replies.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/notice_sound_pickers.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_prompt.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notification_settings_store.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/platform_notifications.dart';
@@ -35,7 +36,8 @@ abstract final class NotificationsComposition {
   /// account's outbox, a reply to a chat not opened yet once it is. A notice
   /// inside the app sounds through what [cuesOf] makes of the tones [tonesOf]
   /// gives the account; with [playsPosted] a notification the system draws
-  /// does too. It is quiet by [activity] and [quietModes].
+  /// does too. It is quiet by [activity] and [quietModes]. The user chooses
+  /// the sounds through what [soundPickersOf] makes.
   static Future<NotificationsGroup> show({
     required TeardownStack teardowns,
     required StartWork start,
@@ -45,6 +47,11 @@ abstract final class NotificationsComposition {
     required Account account,
     required ToneCatalog$Device Function(AccountCacheOwner account) tonesOf,
     required ChatCues Function(ToneCatalog tones) cuesOf,
+    required NoticeSoundPickers Function(
+      NotificationSettingsStore settings,
+      ToneCatalog tones,
+    )
+    soundPickersOf,
     required bool playsPosted,
     required NoticeActivity Function() activity,
     QuietModes? quietModes,
@@ -131,6 +138,7 @@ abstract final class NotificationsComposition {
       settings: settings,
       messages: notifications,
       tones: tones,
+      soundPickers: soundPickersOf(settings, tones),
     );
   }
 }

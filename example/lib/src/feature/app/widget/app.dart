@@ -315,8 +315,16 @@ class _AppState extends State<App> {
     ),
     lastSeen: _account.lastSeen,
     notifications: switch (_dependencies.notifications) {
-      NotificationsGroup$Synced(:final settings, :final access) =>
-        NotificationSettingsGroup(store: settings, access: access),
+      NotificationsGroup$Synced(
+        :final settings,
+        :final access,
+        :final soundPickers,
+      ) =>
+        NotificationSettingsGroup(
+          store: settings,
+          access: access,
+          sounds: soundPickers,
+        ),
       NotificationsGroup$Unsynced() => null,
     },
     audio: _dependencies.audio,

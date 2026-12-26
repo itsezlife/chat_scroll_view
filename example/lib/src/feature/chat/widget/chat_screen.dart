@@ -48,6 +48,7 @@ import 'package:chat_scroll_view_example/src/feature/message/widget/body_prefill
 import 'package:chat_scroll_view_example/src/feature/message/widget/chat_reactor_people.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/row_entrance.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/model/settings_groups.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page.dart';
 import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/app_wallpaper_scope.dart';
@@ -928,6 +929,22 @@ class _ChatLayoutState extends State<_ChatLayout> {
           icon: const Icon(Icons.bug_report_outlined),
           label: context.l10n.pageDebugTools,
           onSelected: () => unawaited(debug.show(context)),
+        ),
+      // The notes to oneself notify of nothing.
+      if (dependencies.notifications case NotificationsGroup$Synced(
+        :final soundPickers,
+      ) when widget.kind != ChatDeliveryKind.savedMessages)
+        ChromeMenuEntry.action(
+          id: 'sound',
+          icon: const ChromeIcon(ChromeIconId.unmute),
+          label: context.l10n.soundPickerTitle,
+          onSelected: () => unawaited(
+            soundPickers.open(
+              context,
+              SoundPickerScope.chat(_session.chat.chatId, widget.kind.chatKind),
+              name: _title,
+            ),
+          ),
         ),
       ChromeMenuEntry.action(
         id: 'settings',

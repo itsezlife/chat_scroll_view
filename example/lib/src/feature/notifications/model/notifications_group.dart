@@ -1,6 +1,7 @@
 import 'package:chat_scroll_view_example/src/feature/audio/data/tone_catalog_device.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/account_notifications.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/chat_open_requests.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/notice_sound_pickers.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_port.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_prompt.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notification_settings_store.dart';
@@ -27,6 +28,7 @@ sealed class NotificationsGroup {
     required NotificationSettingsStore settings,
     required AccountNotifications messages,
     required ToneCatalog$Device tones,
+    required NoticeSoundPickers soundPickers,
   }) = NotificationsGroup$Synced;
 
   /// See [NotificationsGroup$Unsynced].
@@ -62,6 +64,7 @@ final class NotificationsGroup$Synced extends NotificationsGroup {
     required this.settings,
     required this.messages,
     required this.tones,
+    required this.soundPickers,
   }) : super._();
 
   /// The settings: per kind of chat on the server, in-app and badge on the
@@ -73,6 +76,9 @@ final class NotificationsGroup$Synced extends NotificationsGroup {
 
   /// The tones the account's notices can sound with.
   final ToneCatalog$Device tones;
+
+  /// Opens the choice of a chat's sound, or a kind of chats'.
+  final NoticeSoundPickers soundPickers;
 }
 
 /// The permission alone: no sync, so no message to notify of.

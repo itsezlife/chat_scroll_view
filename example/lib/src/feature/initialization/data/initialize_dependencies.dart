@@ -25,6 +25,7 @@ import 'package:chat_scroll_view_example/src/feature/audio/data/playback_composi
 import 'package:chat_scroll_view_example/src/feature/audio/data/recording_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sent_recordings.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/take_player.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/tone_picking.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/unsent_chats.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_stores.dart';
@@ -51,11 +52,13 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/controller/syst
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_stack_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/reactions_composition.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/notice_sound_pickers.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/app_notice_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notifications_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/local_id_store.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outbox_composition.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/platform/local_file.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/packs_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/wallpaper/data/app_wallpaper.dart';
@@ -826,6 +829,17 @@ _dependencySteps = <String, _InitializationStep>{
         account: account,
       ),
       cuesOf: dependencies.audio.noticeCues,
+      soundPickersOf: (settings, tones) => NoticeSoundPickers(
+        settings: settings,
+        tones: tones,
+        previews: dependencies.audio.previews,
+        platform: context.sound.platform,
+        pickFile: TonePicking(
+          intake: context.sound.fileIntake,
+          maxBytes: tones.rules.maxBytes,
+          read: $readLocalFile,
+        ).pick,
+      ),
       playsPosted: context.sound.playsNotices,
       activity: () => dependencies.audio.activity,
       quietModes: context.sound.quietModes,

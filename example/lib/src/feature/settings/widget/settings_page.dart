@@ -170,6 +170,7 @@ class SettingsPage extends StatelessWidget {
           store: notifications.store,
           policy: AppPlatformPolicy.current().notificationPolicy,
           access: notifications.access,
+          sounds: notifications.sounds,
         ),
       if (groups.audio case final audio?) CueSettingsSection(audio: audio),
       if (groups.language case final language?)

@@ -1,5 +1,6 @@
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/cue_settings.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/notice_previews.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/model/chat_moments.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatCuePolicy, ChatCues, ChatUiCues;
@@ -25,6 +26,7 @@ final class AppAudio {
     required this.arbiter,
     required ChromeCueSink sink,
     required this.settings,
+    required this.previews,
     required this.vibrates,
   }) {
     door = ChromeCues(
@@ -55,6 +57,9 @@ final class AppAudio {
 
   /// The user's switches.
   final CueSettings settings;
+
+  /// Plays the sound the user is choosing for notices.
+  final NoticePreviews previews;
 
   /// Whether this device has haptics.
   final bool vibrates;

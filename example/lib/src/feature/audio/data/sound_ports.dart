@@ -14,6 +14,7 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/widgets.dart' show TargetPlatform;
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_cues/mpx_cues.dart';
+import 'package:mpx_library/mpx_library.dart' show FileIntake, PlatformIntake;
 import 'package:mpx_player/mpx_player.dart';
 
 /// Makes the players under [arbiter] of what [library] says where it is.
@@ -59,6 +60,7 @@ final class SoundPorts {
     this.viewOnceDevice = const ViewOnceDevice$None(),
     this.systemTones = const SystemTones.none(),
     this.toneFiles = ToneFiles.none,
+    this.fileIntake = PlatformIntake.fileIntake,
     this.quietModes,
   });
 
@@ -175,6 +177,9 @@ final class SoundPorts {
 
   /// Opens the files of the tones the user added.
   final ToneFiles Function() toneFiles;
+
+  /// The system's file dialog, a tone to add picked through it.
+  final Future<FileIntake> Function() fileIntake;
 
   /// What the device asks apps to be quiet for; null where it does not
   /// tell.

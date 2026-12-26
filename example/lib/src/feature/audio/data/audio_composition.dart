@@ -6,6 +6,7 @@ import 'package:chat_scroll_view_example/src/feature/account/data/account_cache_
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_audio.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/chrome_cue_sink_samples.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/cue_settings.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/notice_previews.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/tone_catalog_device.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/model/cue_samples.dart';
@@ -67,6 +68,7 @@ abstract final class AudioComposition {
       arbiter: arbiter,
       sink: sink,
       settings: settings,
+      previews: NoticePreviews(player: player),
       vibrates: haptics is! NoHapticPlayer,
     );
     unawaited(start('the cue switches', () => settings.load(storage)));
