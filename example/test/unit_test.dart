@@ -731,6 +731,9 @@ import 'panel_perf/acceptance_runner_test.dart'
 import 'panel_perf/acceptance_test.dart' as panel_perf_acceptance_test;
 import 'panel_perf/frame_metrics_test.dart' as panel_perf_frame_metrics_test;
 import 'panel_perf/report_test.dart' as panel_perf_report_test;
+import 'feature/audio/data/tone_catalog_device_test.dart'
+    as tone_catalog_device_test;
+import 'feature/audio/data/tone_length_test.dart' as tone_length_test;
 
 void main() {
   group('backend/mention_directory_test.dart', mention_directory_test.main);
@@ -2198,4 +2201,9 @@ void main() {
     'backend/feed/account_without_a_log_test.dart',
     account_without_a_log_test.main,
   );
+  group(
+    'feature/audio/data/tone_catalog_device_test.dart',
+    tone_catalog_device_test.main,
+  );
+  group('feature/audio/data/tone_length_test.dart', tone_length_test.main);
 }
