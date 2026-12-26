@@ -11,8 +11,9 @@ import 'package:chat_scroll_view_example/src/common/storage/chat_facts_codec.dar
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-// Devices hold this text: it decodes for good.
-const _kept =
+// Devices hold this text: it decodes for good. The build that wrote it kept
+// the slow mode among the rights.
+const _earlier =
     '{"rights":{"writes":false,'
     '"media":{"photo":{"is":"restricted","until":1798761600000000},'
     '"voice":{"is":"restricted"},"file":{"is":"everyone"},'
@@ -35,10 +36,10 @@ void main() {
         MediaKind.animation: const DenialReason.other('host'),
       },
       stickers: const DenialReason.unlockable('boost'),
-      slowMode: const Duration(seconds: 30),
       fileSize: 5,
       editsEveryMessage: true,
     ),
+    slowMode: const Duration(seconds: 30),
     memberCount: 12,
     documents: const {
       'notes': ChatDocument(
@@ -50,15 +51,26 @@ void main() {
     },
   );
 
-  test('writes the kept text and reads it back', () {
-    expect(codec.encode(facts), _kept);
-    expect(codec.decode(_kept), facts);
+  test('writes a text and reads it back', () {
+    expect(codec.decode(codec.encode(facts)), facts);
+    expect(
+      codec.encode(const ChatFacts(slowMode: Duration(seconds: 30))),
+      '{"slowMode":30000}',
+    );
+  });
+
+  test('reads what an earlier build kept', () {
+    expect(codec.decode(_earlier), facts);
   });
 
   test('what the server did not say is left out', () {
     const nothing = ChatFacts();
-    expect(codec.encode(nothing), '{"rights":{}}');
-    expect(codec.decode('{"rights":{}}'), nothing);
+    expect(codec.encode(nothing), '{}');
+    expect(codec.decode('{}'), nothing);
+    // Rights that deny nothing are said all the same.
+    const said = ChatFacts(rights: ChatRights());
+    expect(codec.encode(said), '{"rights":{}}');
+    expect(codec.decode('{"rights":{}}'), said);
   });
 
   test('a kind of media this build does not know is passed over, and a '
@@ -68,13 +80,13 @@ void main() {
       '"photo":{"is":"later"}}}}',
     );
 
-    expect(read.rights.media, {
+    expect(read.rights?.media, {
       MediaKind.photo: const DenialReason.restricted(),
     });
   });
 
   test('text that holds no facts throws a FormatException', () {
-    for (final text in ['', 'no', '[]', '{}', '{"rights":3}']) {
+    for (final text in ['', 'no', '[]', '{"rights":3}']) {
       expect(() => codec.decode(text), throwsFormatException, reason: text);
     }
   });

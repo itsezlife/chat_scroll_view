@@ -16,14 +16,19 @@ import 'package:listen/listen.dart' as listen;
 ///
 /// | The server is asked | |
 /// | --- | --- |
-/// | as a chat opens | [open] |
 /// | the first time a chat's facts are wanted | [of] |
-/// | when account sync tells the chat again | [follow], [refresh] |
-/// | after a failure, once the connection is back | by itself |
+/// | as a chat opens, unless its answer is [freshness] young | [open] |
+/// | when account sync told the chat again and someone listens to its facts: at once, or as the answer held turns [freshness] old | [follow], [refresh] |
+/// | after a failure, once the connection is back or the chat opens | by itself, [open] |
 ///
-/// One request at a time for each chat: one wanted meanwhile joins it, and a
-/// change told meanwhile asks once more after it, so an answer never takes the
-/// place of a newer one. A failure leaves the facts as they were.
+/// The log tells a chat again for much that is none of its facts (a mute, a
+/// reaction read), so what it tells is a hint and not a reason to ask each
+/// time. What must reach an open chat at once is told by the summary itself
+/// (the user's rights).
+///
+/// One request at a time for each chat: one wanted meanwhile joins it, so an
+/// answer never takes the place of a newer one. A failure leaves the facts as
+/// they were.
 final class AccountChatFacts {
   /// The facts [chats] answers, kept in [storage]; [connection] says when a
   /// request that failed is worth trying again.
@@ -31,7 +36,10 @@ final class AccountChatFacts {
     required AccountChats chats,
     required KeyValueStore storage,
     required listen.ValueListenable<ConnectionStatus> connection,
+    this.freshness = defaultFreshness,
+    DateTime Function() now = DateTime.now,
   }) : _chats = chats,
+       _now = now,
        _connection = connection,
        _records = ChatRecords(storage, namespace: namespace) {
     connection.addListener(_onConnection);
@@ -40,7 +48,14 @@ final class AccountChatFacts {
   /// The key-value namespace of the kept facts, a record a chat.
   static const String namespace = 'chat_facts';
 
+  /// The [freshness] unless given.
+  static const Duration defaultFreshness = Duration(minutes: 1);
+
+  /// How long an answer is good enough not to ask again.
+  final Duration freshness;
+
   final AccountChats _chats;
+  final DateTime Function() _now;
   final listen.ValueListenable<ConnectionStatus> _connection;
   final ChatRecords _records;
   final Map<ChatId, _$Held> _$held = {};
@@ -52,27 +67,57 @@ final class AccountChatFacts {
   foundation.ValueListenable<ChatFactsState> of(ChatId chat) =>
       _heldOf(chat).state;
 
+  /// The facts of [chat] the app has now; null for a chat nobody wanted yet.
+  /// Asks nothing.
+  ChatFacts? known(ChatId chat) => _$held[chat]?.state.value.facts;
+
   /// The facts of [chat] for a screen that opens it: with the device's copy
-  /// read, and the server asked anew. It never waits for the server.
+  /// read, and the server asked unless it just answered. It never waits for
+  /// the server.
   Future<foundation.ValueListenable<ChatFactsState>> open(ChatId chat) async {
     final known = _$held.containsKey(chat);
     final held = _heldOf(chat);
-    if (known && !held.asking) unawaited(_ask(chat, held));
+    if (known) _want(chat, held);
     await held.kept;
     return held.state;
   }
 
-  /// Asks for the facts of [chat] again, which the server says changed; a chat
-  /// nobody wanted yet is left for when it is.
+  /// The server told [chat] again, so its facts may have changed: they are
+  /// asked for when someone listens to them, and no sooner than the answer
+  /// held is [freshness] old. Of a chat nobody listens to they are left for
+  /// when it opens.
   void refresh(ChatId chat) {
     final held = _$held[chat];
     if (held == null || _$disposed) return;
-    if (held.asking) {
-      held.changed = true;
-    } else {
+    held.changed = true;
+    if (held.state.isWatched) _want(chat, held);
+  }
+
+  // Asks where the answer held is old or none; a fresh one that may have
+  // changed is asked for once it is old, if someone still listens then.
+  void _want(ChatId chat, _$Held held) {
+    if (held.asking || _$disposed) return;
+    final left = _freshFor(held);
+    if (left <= Duration.zero) {
       unawaited(_ask(chat, held));
+    } else if (held.changed) {
+      held.later ??= Timer(left, () {
+        held.later = null;
+        if (held.changed && held.state.isWatched) _want(chat, held);
+      });
     }
   }
+
+  // How long the answer held is still fresh. A device's clock may be set back
+  // meanwhile: an answer of the future is old.
+  Duration _freshFor(_$Held held) =>
+      switch ((held.state.value, held.answeredAt)) {
+        (ChatFactsState$Failed(), _) || (_, null) => Duration.zero,
+        (_, final answeredAt?) => switch (_now().difference(answeredAt)) {
+          final age when age.isNegative => Duration.zero,
+          final age => freshness - age,
+        },
+      };
 
   /// Follows [engine] until [dispose]: a chat whose summary the server tells
   /// again, or lists again after a gap, may have other facts.
@@ -110,7 +155,7 @@ final class AccountChatFacts {
       l.w('The kept facts of a chat were not read: $error', stackTrace);
       return;
     }
-    if (_$disposed || held.answered) return;
+    if (_$disposed || held.answeredAt != null) return;
     held.state.value = switch (held.state.value) {
       ChatFactsState$Failed() => ChatFactsState.failed(facts),
       _ => ChatFactsState.loading(facts),
@@ -118,7 +163,9 @@ final class AccountChatFacts {
   }
 
   Future<void> _ask(ChatId chat, _$Held held) async {
+    held.later?.cancel();
     held
+      ..later = null
       ..asking = true
       ..changed = false
       ..state.value = ChatFactsState.loading(held.state.value.facts);
@@ -135,14 +182,17 @@ final class AccountChatFacts {
     final had = held.state.value.facts;
     if (answer != null) {
       final said = answer;
-      held.answered = true;
+      held.answeredAt = _now();
       if (said != had) unawaited(_keep(chat, said));
       // The same facts stay the same value: nothing over them is redone.
       held.state.value = ChatFactsState.loaded(said == had ? had : said);
     } else {
       held.state.value = ChatFactsState.failed(had);
     }
-    if (held.changed) unawaited(_ask(chat, held));
+    // One that failed waits for the connection, or the next open.
+    if (answer != null && held.changed && held.state.isWatched) {
+      _want(chat, held);
+    }
   }
 
   Future<void> _keep(ChatId chat, ChatFacts facts) async {
@@ -178,6 +228,7 @@ final class AccountChatFacts {
       stop();
     }
     for (final held in _$held.values) {
+      held.later?.cancel();
       held.state.dispose();
     }
   }
@@ -185,8 +236,7 @@ final class AccountChatFacts {
 
 /// One chat's facts, and where their request is.
 final class _$Held {
-  final foundation.ValueNotifier<ChatFactsState> state =
-      foundation.ValueNotifier(const ChatFactsState.loading(ChatFacts()));
+  final _$State state = _$State(const ChatFactsState.loading(ChatFacts()));
 
   /// The read of the device's copy.
   Future<void> kept = Future.value();
@@ -194,9 +244,19 @@ final class _$Held {
   /// Whether the server is asked now.
   bool asking = false;
 
-  /// Whether the server told of a change after it was asked.
+  /// Whether the server told the chat again after it was asked.
   bool changed = false;
 
-  /// Whether the server answered in this run.
-  bool answered = false;
+  /// When the server answered last in this run; null before it did.
+  DateTime? answeredAt;
+
+  /// Asks again when the answer held is old.
+  Timer? later;
+}
+
+/// The state of one chat's facts, which knows whether anyone looks at it.
+final class _$State extends foundation.ValueNotifier<ChatFactsState> {
+  _$State(super._value);
+
+  bool get isWatched => hasListeners;
 }

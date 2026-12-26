@@ -28,7 +28,7 @@ final class AccountBackend$Supabase implements AccountBackend {
   ///
   /// The session's user is kept in [store].
   /// [monitor] is the app's connection status, on which the backend has a
-  /// link of its own. [startChatId] is the chat opened where none is named.
+  /// link of its own.
   /// [uploads] stands in for the backend's storage, which takes no media
   /// yet. [describe] is what the app knows of a piece of content, for the
   /// chat list's previews.
@@ -36,7 +36,6 @@ final class AccountBackend$Supabase implements AccountBackend {
     SupabaseProject project, {
     required ConnectionMonitor monitor,
     required KeyValueStore store,
-    required int startChatId,
     required UploadTransport uploads,
     required DescribeContent describe,
   }) {
@@ -79,7 +78,7 @@ final class AccountBackend$Supabase implements AccountBackend {
       ),
       uploads: uploads,
       link: link,
-      chats: AccountChats$Supabase(startChatId: startChatId),
+      chats: const AccountChats$Supabase(),
     );
   }
 

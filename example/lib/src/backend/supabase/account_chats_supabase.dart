@@ -1,34 +1,12 @@
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
-import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_facts.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_rights.dart';
-import 'package:content_model/content_model.dart'
-    show CachedChatId, ChatSummary;
 
-/// The backend's chats: all its own, none known before the log is read.
+/// What the backend says of its chats.
 final class AccountChats$Supabase implements AccountChats {
-  /// The app opens [startChatId] where no chat is named.
-  const AccountChats$Supabase({required this.startChatId});
-
-  /// The backend's id of [start].
-  final int startChatId;
-
-  @override
-  ChatId get start => ChatId.ofBackend(startChatId);
-
-  @override
-  bool get outliveLaunch => true;
-
-  @override
-  List<ChatSummary> get bundled => const [];
-
-  // The server has no saved chat yet.
-  @override
-  bool isSaved(CachedChatId chat) => false;
-
-  @override
-  List<BundledItem> get bundledFiles => const [];
+  /// The chats of a server that is asked nothing about them yet.
+  const AccountChats$Supabase();
 
   /// The longest file the server takes: 2000 MB.
   static const int fileSizeLimit = 2000 * 1024 * 1024;

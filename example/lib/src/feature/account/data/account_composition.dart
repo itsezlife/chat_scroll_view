@@ -17,6 +17,7 @@ import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_poli
 import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store_stored.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
+import 'package:collection/collection.dart' show IterableExtension;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' as foundation;
 import 'package:mpx/mpx.dart' show NetworkClass;
@@ -76,18 +77,6 @@ abstract final class AccountComposition {
       store,
       AccountCacheOwner(backend.session.account, user: storedUser?.id.value),
     );
-    final bundled = {
-      for (final chat in backend.chats.bundled) ChatId.ofAccount(chat.chat),
-    };
-    // The composer's draft of a bundled chat is the account's draft of it:
-    // the row shows it, dates the chat by it, and a send clears it.
-    void onDraft(ChatId chatId, ComposerDraft? draft) {
-      if (!bundled.contains(chatId)) return;
-      unawaited(backend.commands.draft(chatId, draftOf(draft)));
-    }
-
-    drafts.addWriteListener(onDraft);
-    teardowns.add(() => drafts.removeWriteListener(onDraft));
     final sync = teardowns.own<AccountSync>(
       AccountSync(
         source: backend.sync,
@@ -108,6 +97,18 @@ abstract final class AccountComposition {
       ),
       (sync) => sync.dispose(),
     );
+    ChatSummary? summaryOf(CachedChatId chat) =>
+        sync.chatList.value.firstWhereOrNull((summary) => summary.chat == chat);
+    // The composer's draft of a chat the server knows (it came through the
+    // sync) is the account's draft of it: the row shows it, dates the chat by
+    // it, and a send clears it. Any other chat's stays on the device.
+    void onDraft(ChatId chatId, ComposerDraft? draft) {
+      if (summaryOf(chatId) == null) return;
+      unawaited(backend.commands.draft(chatId, draftOf(draft)));
+    }
+
+    drafts.addWriteListener(onDraft);
+    teardowns.add(() => drafts.removeWriteListener(onDraft));
     // A feed that drops on its own is the status's too: connecting while it
     // is down.
     if (backend.feed case final feed?) {
@@ -118,6 +119,7 @@ abstract final class AccountComposition {
             teardowns: teardowns,
             backend: backend,
             sync: sync,
+            summaryOf: summaryOf,
             outbox: outbox,
             // The user's own actions never come back to them; before the
             // first join the id is unknown and nothing is the user's.
@@ -147,6 +149,7 @@ abstract final class AccountComposition {
     required TeardownStack teardowns,
     required AccountBackend backend,
     required AccountSync sync,
+    required ChatSummary? Function(CachedChatId chat) summaryOf,
     required AppOutbox outbox,
     required UserId self,
   }) {
@@ -158,13 +161,7 @@ abstract final class AccountComposition {
         policy: platform.presencePolicy,
         blurHides: platform.presenceBlurHides,
         engine: sync.engine,
-        isSaved: backend.chats.isSaved,
-        summaryOf: (chat) {
-          for (final summary in sync.chatList.value) {
-            if (summary.chat == chat) return summary;
-          }
-          return null;
-        },
+        summaryOf: summaryOf,
         senderOf: backend.presence.userOf,
       ),
       (presence) => presence.dispose(),

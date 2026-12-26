@@ -1300,6 +1300,7 @@
   "denialReadOnly": "Писать в этом канале могут только администраторы.",
   "denialJoin": "Вступите в чат, чтобы писать.",
   "denialRequestToJoin": "Подайте заявку на вступление, чтобы писать.",
+  "denialRemoved": "Вы больше не состоите в этом чате.",
   "denialSlowModeWait": "Включён медленный режим. Отправить снова можно через {countdown}.",
   "@denialSlowModeWait": {
     "placeholders": {

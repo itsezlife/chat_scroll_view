@@ -95,6 +95,31 @@ void main() {
       );
     });
 
+    test('a file of a message is described and its place told as a pack\'s '
+        'is, and no search finds it', () async {
+      const photo = TestContent('dog-photo');
+      final rig = TestLibrary(
+        packs: [_pack],
+        content: _dogs,
+        files: const [photo],
+      );
+      expect(await rig.library.fileOf(photo.key), 'assets/dog-photo.png');
+      expect(await rig.library.contents.resolve([photo.key]), {
+        photo.key: photo.descriptor,
+      });
+      final search = rig.library.search();
+      addTearDown(search.dispose);
+      await search.search('dog-photo');
+      expect(
+        search.results.value.contents,
+        isA<CollectionContents$Loaded>().having(
+          (loaded) => loaded.items,
+          'items',
+          isEmpty,
+        ),
+      );
+    });
+
     test('a file of the bundle is told with the server cut off', () async {
       final rig = _open()..cut = true;
       expect(await rig.library.fileOf(_loose.key), 'assets/wave.png');
@@ -238,7 +263,6 @@ void main() {
       server.project,
       monitor: monitor,
       store: FakeKeyValueStore(),
-      startChatId: 1,
       uploads: UploadTransport$Fake(),
       describe: (_) => null,
     );

@@ -30,6 +30,8 @@ const _team = ChatId('team');
 const _kept = ChatFacts(rights: ChatRights(writes: false), memberCount: 7);
 const _changed = ChatFacts(memberCount: 13);
 
+enum _Act { open, told, tolds }
+
 /// The facts of one account over a server that takes a second to answer.
 final class _Rig {
   _Rig(this.time, {bool kept = false}) {
@@ -39,8 +41,20 @@ final class _Rig {
       chats: AccountChats$Fake(server),
       storage: store,
       connection: connection,
+      now: time.getClock(DateTime.utc(2026, 12, 26)).now,
     );
+    server.requests.isCut = () {
+      if (!cut) asked++;
+      return cut;
+    };
   }
+
+  /// Whether the server cannot be reached.
+  bool cut = false;
+
+  /// How many times a request met the server: as it came, and again as its
+  /// answer went out.
+  int asked = 0;
 
   final FakeAsync time;
   final FakeKeyValueStore store = FakeKeyValueStore();
@@ -142,20 +156,105 @@ void main() {
     expect(state.value, isA<ChatFactsState$Loaded>());
   });
 
-  _test('an open while the server is asked does not ask again; a change told '
-      'meanwhile does, once the answer is here', (time) {
+  // What makes the app ask again, by how old the answer it holds is.
+  const minute = AccountChatFacts.defaultFreshness;
+  for (final (what, age, watched, act, at) in [
+    ('an open', minute ~/ 2, true, _Act.open, null),
+    ('an open', minute, false, _Act.open, Duration.zero),
+    ('told again, watched', minute ~/ 4, true, _Act.told, minute * 3 ~/ 4),
+    ('told again, watched', minute, true, _Act.told, Duration.zero),
+    ('told again, unwatched', minute ~/ 4, false, _Act.told, null),
+    ('told again, unwatched', minute * 2, false, _Act.told, null),
+    ('told ten times, watched', minute ~/ 4, true, _Act.tolds, minute * 3 ~/ 4),
+  ]) {
+    final asks = switch (at) {
+      null => 'asks nothing',
+      Duration.zero => 'asks at once',
+      final at => 'asks once, ${at.inSeconds} s later',
+    };
+    _test('an answer ${age.inSeconds} s old, $what: $asks', (time) {
+      final rig = _Rig(time);
+      final state = rig.open();
+      if (watched) state.addListener(() {});
+      rig.answer();
+      time.elapse(age);
+      rig.asked = 0;
+
+      switch (act) {
+        case _Act.open:
+          rig.open();
+        case _Act.told:
+          rig.facts.refresh(_team);
+        case _Act.tolds:
+          for (var i = 0; i < 10; i++) {
+            rig.facts.refresh(_team);
+          }
+      }
+      time.flushMicrotasks();
+      expect(rig.asked, at == Duration.zero ? 1 : 0);
+      if (at case final at? when at > Duration.zero) {
+        time.elapse(at - const Duration(milliseconds: 1));
+        expect(rig.asked, 0);
+        time.elapse(const Duration(milliseconds: 1));
+        expect(rig.asked, 1);
+      }
+      rig.asked = 0;
+      time.elapse(minute * 5);
+      expect(rig.asked, at == null ? 0 : 1, reason: 'the answer going out');
+      expect(time.pendingTimers, isEmpty);
+    });
+  }
+
+  _test('a chat told again while nobody looked is asked for when it opens, '
+      'once its answer is old', (time) {
     final rig = _Rig(time);
-    final state = rig.open();
+    rig.open();
+    rig.answer();
+    rig.server.changeChatFacts(_team, _changed);
+    rig.facts.refresh(_team);
+
+    final state = rig.open()..addListener(() {});
+    expect(state.value.facts.memberCount, 12);
+    time.elapse(minute + const Duration(seconds: 1));
+    expect(state.value.facts, _changed);
+  });
+
+  _test('one that waits to be asked is not, once nobody looks or the account '
+      'is gone', (time) {
+    final rig = _Rig(time);
+    void listener() {}
+    final state = rig.open()..addListener(listener);
+    rig.answer();
+    rig.facts.refresh(_team);
+    state.removeListener(listener);
+    rig.asked = 0;
+    time.elapse(minute * 2);
+    expect(rig.asked, 0);
+
+    state.addListener(listener);
+    rig.facts.refresh(_team);
+    rig.answer();
+    rig.facts
+      ..refresh(_team)
+      ..dispose();
+    expect(time.pendingTimers, isEmpty);
+  });
+
+  _test('an open while the server is asked does not ask again; a change told '
+      'meanwhile does, once the answer is a minute old', (time) {
+    final rig = _Rig(time);
+    final state = rig.open()..addListener(() {});
     rig
       ..open()
       ..open();
     time.elapse(const Duration(milliseconds: 500));
     rig.facts.refresh(_team);
     time.elapse(const Duration(milliseconds: 500));
-    expect(state.value, isA<ChatFactsState$Loading>());
+    expect(state.value, isA<ChatFactsState$Loaded>());
     expect(state.value.facts.memberCount, 12);
 
     rig.server.changeChatFacts(_team, _changed);
+    time.elapse(minute);
     rig.answer();
     expect(state.value, const ChatFactsState.loaded(_changed));
     expect(time.pendingTimers, isEmpty);

@@ -1,7 +1,7 @@
 /// The account the in-process server starts with: the bundled chats as its
-/// update log lists them, and as the app is told of them.
+/// update log lists them, and as the server tells of them.
 ///
-/// **Seam:** `BundledAccount` and `AccountBackend.chats`.
+/// **Seam:** `BundledAccount` and `AccountChats.facts`.
 library;
 
 import 'package:chat_scroll_view_example/src/backend/fake/account_backend.dart';
@@ -10,7 +10,6 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/seed_rights.dart';
-import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/local_id_store.dart';
@@ -19,7 +18,6 @@ import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/backend_server_fake.dart';
 import '../../../support/test_dependencies.dart';
 
 void main() {
@@ -106,6 +104,13 @@ void main() {
       [1000001, 1000006, 1000008, 1000011],
     );
     expect((saved.kind, saved.contact), (ChatKind.direct, true));
+    expect(
+      [
+        for (final summary in summaries)
+          if (summary.saved) summary.title,
+      ],
+      ['Saved Messages'],
+    );
     expect(saved.peer, isNull, reason: 'the saved chat has no other user');
     expect((bot.contact, bot.bot), (false, true));
     expect(summaries[5].kind, ChatKind.channel);
@@ -141,40 +146,6 @@ void main() {
     }, contains(ChatDeliveryKind.channel));
   });
 
-  test('the backend names the chats the build ships and which one is the '
-      'user\'s own; a real server ships none', () async {
-    final fake = await createTestDependencies();
-    addTearDown(fake.dispose);
-    final bundled = fake.account.backend.chats.bundled;
-    expect(bundled, hasLength(12));
-    expect(bundled.first.title, 'Design review');
-    expect(
-      [
-        for (final chat in bundled)
-          if (chat.folder == ChatFolder.archive) chat.chat.value,
-      ],
-      ['weekly-digest', 'old-project', 'linus'],
-    );
-    expect(
-      [
-        for (final chat in bundled)
-          if (fake.account.backend.chats.isSaved(chat.chat)) chat.title,
-      ],
-      ['Saved Messages'],
-    );
-
-    final supabase = await createTestDependencies(
-      config: const AppConfig(backend: AppBackend.supabase, backendChatId: 2),
-      supabase: BackendServer$Fake().project,
-    );
-    addTearDown(supabase.dispose);
-    expect(supabase.account.backend.chats.bundled, isEmpty);
-    expect(
-      supabase.account.backend.chats.isSaved(const CachedChatId('backend.2')),
-      isFalse,
-    );
-  });
-
   test('the server says of each chat what its fixture has: the rights and '
       'the member count', () async {
     final fake = await createTestDependencies();
@@ -184,7 +155,7 @@ void main() {
       final facts = await fake.account.backend.chats.facts(chat.id);
       expect(facts.memberCount, chat.memberCount, reason: chat.title);
       expect(
-        (facts.rights.media.isNotEmpty, facts.rights.slowMode != null),
+        (facts.rights!.media.isNotEmpty, facts.slowMode != null),
         (chat.rights == SeedRights.banned, chat.rights == SeedRights.slowMode),
         reason: chat.title,
       );

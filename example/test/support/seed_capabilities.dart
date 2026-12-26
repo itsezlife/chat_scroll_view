@@ -11,8 +11,11 @@ abstract final class SeedCapabilities {
     SeedRights rights,
     DateTime now, {
     int messageLength = AppConfig.defaultMessageLengthMax,
-  }) => SeedRights.of(
-    rights,
-    bannedUntil: now.add(const Duration(days: 1)),
-  ).resolve(now, kind: ChatDeliveryKind.group, messageLength: messageLength);
+  }) => SeedRights.of(rights, bannedUntil: now.add(const Duration(days: 1)))
+      .resolve(
+        now,
+        kind: ChatDeliveryKind.group,
+        messageLength: messageLength,
+        slowMode: rights.waitOn(const SeedTerms()),
+      );
 }

@@ -40,12 +40,10 @@ final class AccountPresence {
     required UserId? Function(CachedChatId chat, CachedMessage message)
     senderOf,
     SyncEngine? engine,
-    bool Function(CachedChatId chat)? isSaved,
     this.blurHides = false,
     DateTime Function()? now,
   }) : _summaryOf = summaryOf,
-       _senderOf = senderOf,
-       _isSaved = isSaved {
+       _senderOf = senderOf {
     presence = Presence(
       source: _ObservedPresenceSource(source),
       self: self,
@@ -71,7 +69,6 @@ final class AccountPresence {
 
   final ChatSummary? Function(CachedChatId chat) _summaryOf;
   final UserId? Function(CachedChatId chat, CachedMessage message) _senderOf;
-  final bool Function(CachedChatId chat)? _isSaved;
 
   void Function()? _$stopCommits;
   AppLifecycleListener? _$lifecycle;
@@ -151,13 +148,10 @@ final class AccountPresence {
 
   /// Whether the user's send actions in [chat] go to its members: not in
   /// the saved chat, not in a channel.
-  bool canSendActions(CachedChatId chat) {
-    if (_isSaved?.call(chat) ?? false) return false;
-    return switch (_summaryOf(chat)?.kind) {
-      ChatKind.channel => false,
-      _ => true,
-    };
-  }
+  bool canSendActions(CachedChatId chat) => switch (_summaryOf(chat)) {
+    ChatSummary(saved: true) || ChatSummary(kind: ChatKind.channel) => false,
+    _ => true,
+  };
 
   /// The other user of the direct chat [chat]; null for any other chat.
   UserId? peerOf(CachedChatId chat) => switch (_summaryOf(chat)) {

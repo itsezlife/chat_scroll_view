@@ -121,6 +121,7 @@ import 'common/router/app_surface_keyboard_test.dart'
     as app_surface_keyboard_test;
 import 'common/storage/chat_facts_codec_test.dart' as chat_facts_codec_test;
 import 'common/storage/chat_records_test.dart' as chat_records_test;
+import 'common/storage/chat_rights_codec_test.dart' as chat_rights_codec_test;
 import 'common/storage/database_test.dart' as database_test;
 import 'common/storage/drift_web_assets_test.dart' as drift_web_assets_test;
 import 'common/storage/notify_settings_codec_test.dart'
@@ -136,6 +137,8 @@ import 'common/widget/app_text_button_test.dart' as app_text_button_test;
 import 'drift/app/migration_test.dart' as migration_test;
 import 'feature/account/controller/account_chat_facts_test.dart'
     as account_chat_facts_test;
+import 'feature/account/controller/account_chat_rights_test.dart'
+    as account_chat_rights_test;
 import 'feature/account/controller/account_connection_test.dart'
     as connection_status_test;
 import 'feature/account/controller/backend_account_sync_test.dart'
@@ -217,6 +220,8 @@ import 'feature/chat/widget/chat_preview_screen_test.dart'
     as chat_preview_screen_test;
 import 'feature/chat/widget/chat_read_on_visible_test.dart'
     as chat_read_on_visible_test;
+import 'feature/chat/widget/chat_rights_push_screen_test.dart'
+    as chat_rights_push_screen_test;
 import 'feature/chat/widget/chat_screen_bodies_test.dart'
     as chat_screen_bodies_test;
 import 'feature/chat/widget/chat_screen_media_test.dart'
@@ -855,6 +860,10 @@ void main() {
   group(
     'common/storage/chat_facts_codec_test.dart',
     chat_facts_codec_test.main,
+  );
+  group(
+    'common/storage/chat_rights_codec_test.dart',
+    chat_rights_codec_test.main,
   );
   group('common/storage/chat_records_test.dart', chat_records_test.main);
   group('common/storage/stored_setting_test.dart', stored_setting_test.main);
@@ -1862,8 +1871,16 @@ void main() {
     account_chat_facts_test.main,
   );
   group(
+    'feature/account/controller/account_chat_rights_test.dart',
+    account_chat_rights_test.main,
+  );
+  group(
     'feature/chat/widget/chat_facts_screen_test.dart',
     chat_facts_screen_test.main,
+  );
+  group(
+    'feature/chat/widget/chat_rights_push_screen_test.dart',
+    chat_rights_push_screen_test.main,
   );
   group('common/model/chat_kind_test.dart', chat_kind_test.main);
   group(

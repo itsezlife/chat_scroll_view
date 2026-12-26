@@ -60,7 +60,7 @@ void main() {
       () => createTestDependencies(accountSync: true),
     ))!;
     addTearDown(dependencies.dispose);
-    final facts = dependencies.account.chatFacts;
+    final rights = dependencies.account.chatRights;
     final list = await ChatListRig.dependenciesOver(
       chatList: dependencies.accountSync.chatList,
       unsent: ChatListUnsent(
@@ -69,11 +69,8 @@ void main() {
         wasSent: (_) => false,
         changes: ValueNotifier<int>(0),
       ),
-      capabilitiesOf: (entry) => facts
-          .of(entry.id)
-          .value
-          .facts
-          .rights
+      capabilitiesOf: (entry) => rights
+          .now(entry.id)
           .resolve(
             DateTime.now(),
             kind: entry.kind,

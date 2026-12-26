@@ -55,14 +55,12 @@ void main() {
     return known;
   }
 
-  test('a file beside the packs is known once it is added, with its place in '
-      'the bundle', () async {
-    final known = open();
+  test('a file of the build is known from the start, with its place in the '
+      'bundle', () async {
     const photo = BundledPhotos.harbour;
-    expect(known.describe(photo.key), isNull);
-    expect(await known.fileOf(photo.key), isNull);
+    final known = KnownContent(held: held, items: const [photo]);
+    addTearDown(known.dispose);
 
-    known.add(BundledPhotos.all);
     expect(await known.fileOf(photo.key), photo.assetPath);
     expect(known.describe(photo.key)?.byteSize, photo.byteSize);
     expect(

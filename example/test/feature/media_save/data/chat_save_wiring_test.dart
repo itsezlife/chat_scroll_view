@@ -20,6 +20,8 @@ import 'package:mpx_core/testing.dart' show FakeTrackedTransfers;
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_library/testing.dart';
 
+import '../../../support/test_library.dart';
+
 void main() {
   late RecordingDiagnostics diagnostics;
 
@@ -158,7 +160,9 @@ void main() {
     setUp(() {
       // The bundle is read through the binding's asset channel.
       TestWidgetsFlutterBinding.ensureInitialized();
-      final known = KnownContent(items: BundledDocuments.all);
+      final server = TestLibrary(files: BundledDocuments.all);
+      final known = KnownContent()..follow(server.library, account: 'demo');
+      addTearDown(known.dispose);
       engine = FakeTrackedTransfers();
       transfers = ChatSaveWiring.withLocal(
         engine,

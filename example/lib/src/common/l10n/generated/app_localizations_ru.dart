@@ -2037,6 +2037,9 @@ class AppLocalizationsRu extends AppLocalizations {
       'Подайте заявку на вступление, чтобы писать.';
 
   @override
+  String get denialRemoved => 'Вы больше не состоите в этом чате.';
+
+  @override
   String denialSlowModeWait(String countdown) {
     return 'Включён медленный режим. Отправить снова можно через $countdown.';
   }

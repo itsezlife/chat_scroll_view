@@ -18,6 +18,7 @@ import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
 
 import '../../../support/test_dependencies.dart';
+import '../../../support/test_library.dart';
 
 const _metrics = InlineEmbedMetrics(
   fontSize: 15,
@@ -183,9 +184,12 @@ void main() {
       final diagram = BundledDocuments.document('diagram')!;
       final notes = BundledDocuments.document('notes')!;
 
-      final known = KnownContent(items: BundledDocuments.all);
+      final server = TestLibrary(files: BundledDocuments.all);
+      final known = KnownContent()..follow(server.library, account: 'demo');
+      addTearDown(known.dispose);
       expect(await known.fileOf(diagram.key), isNotNull);
-      expect(known.describe(diagram.key)?.mediaForm, MediaForm.vectorImage);
+      final said = await known.resolve([diagram.key]);
+      expect(said[diagram.key]?.mediaForm, MediaForm.vectorImage);
       expect(SvgDocumentPreview.isSvg(name: notes.name), isFalse);
       expect(BundledDocuments.document('missing'), isNull);
     });

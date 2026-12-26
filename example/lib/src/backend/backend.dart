@@ -16,7 +16,6 @@ import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/backend/notify_settings_server.dart';
 import 'package:chat_scroll_view_example/src/backend/push_devices.dart';
 import 'package:chat_scroll_view_example/src/common/model/available_reactions.dart';
-import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_facts.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/last_seen_privacy.dart';
@@ -318,36 +317,18 @@ abstract interface class AccountReactions {
 /// build has a push service's configuration.
 typedef AccountPush = ({PushRegistry registry, PushTokenSource tokens});
 
-/// The chats the server opens the app with, and what they are.
+/// What the server says of a chat when it is asked: what is in no summary the
+/// account's update log tells.
+// ignore: one_member_abstracts
 abstract interface class AccountChats {
-  /// The chat the app opens where none is named.
-  ChatId get start;
-
-  /// Whether a chat's id names the same conversation at the next launch, so
-  /// that its reading position and unsent text are worth keeping.
-  bool get outliveLaunch;
-
-  /// The chats the app ships with, archived ones included, known before the
-  /// update log is read; empty for a server whose chats are all its own. The
-  /// user's drafts of these are the account's; other chats keep theirs on
-  /// the device alone so far.
-  List<ChatSummary> get bundled;
-
-  /// Whether [chat] is the user's own saved chat.
-  bool isSaved(CachedChatId chat);
-
-  /// The files of the app bundle the messages of the [bundled] chats carry
-  /// (photos, documents), for the media pipeline to know and read; empty for a
-  /// server whose files are its own.
-  List<BundledItem> get bundledFiles;
-
   /// What the server says of [chat] beside its messages and its place in the
-  /// list: the user's rights in it, how many members it has, the documents
-  /// its messages name. A chat the server does not have is answered with what
-  /// holds in every chat.
+  /// list: how many members it has, its slow mode, the documents its messages
+  /// name, and the user's rights in it where the server tells them here (one
+  /// that tells them with the chat's summary may leave them out). A chat the
+  /// server does not have is answered with what holds in every chat.
   ///
-  /// Asked as a chat opens. Facts that change later come through account
-  /// sync: the log tells the chat's summary again, and they are asked anew.
+  /// Asked as a chat opens. Facts may change when account sync tells the
+  /// chat's summary again.
   ///
   /// Throws [ChatsUnreachable] when the server cannot be reached; anything
   /// else thrown is the server's refusal.

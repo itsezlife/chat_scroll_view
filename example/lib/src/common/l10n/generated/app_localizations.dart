@@ -3008,6 +3008,12 @@ abstract class AppLocalizations {
   /// **'Подайте заявку на вступление, чтобы писать.'**
   String get denialRequestToJoin;
 
+  /// No description provided for @denialRemoved.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вы больше не состоите в этом чате.'**
+  String get denialRemoved;
+
   /// No description provided for @denialSlowModeWait.
   ///
   /// In ru, this message translates to:
