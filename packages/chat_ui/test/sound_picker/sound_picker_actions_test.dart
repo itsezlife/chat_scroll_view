@@ -222,4 +222,22 @@ void main() {
       expect(rig.notices, const [SoundPickerNotice.removeFailed()]);
     });
   });
+
+  test(
+    'a surface on its way out may still listen, and hears nothing',
+    () async {
+      final rig = await _open();
+      var heard = 0;
+      rig.actions.dispose();
+      expect(() => rig.actions.addListener(() => heard++), returnsNormally);
+      expect(rig.actions.toggle(_one.id), isFalse);
+      rig.actions
+        ..clearSelection()
+        ..shareSelected();
+      await rig.actions.upload();
+      await rig.actions.delete([_one.id]);
+      expect(heard, 0);
+      expect(rig.titles, ['Bell', 'One', 'Two']);
+    },
+  );
 }

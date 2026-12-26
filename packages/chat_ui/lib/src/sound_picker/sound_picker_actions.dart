@@ -148,6 +148,12 @@ final class SoundPickerActions extends ChangeNotifier {
 
   void _notify(SoundPickerNotice notice) => _onNotice?.call(notice);
 
+  // A surface on its way out may be built again after the picker was left.
+  @override
+  void addListener(VoidCallback listener) {
+    if (!_isDisposed) super.addListener(listener);
+  }
+
   @override
   void dispose() {
     if (_isDisposed) return;

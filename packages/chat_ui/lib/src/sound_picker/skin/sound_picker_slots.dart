@@ -72,7 +72,6 @@ final class SoundPickerSlots {
   const SoundPickerSlots({
     this.header,
     this.selectionHeader,
-    this.picture,
     this.title,
     this.note,
     this.row,
@@ -85,9 +84,6 @@ final class SoundPickerSlots {
 
   /// The bar while tones are selected.
   final SoundPickerPartBuilder? selectionHeader;
-
-  /// The picture at the end of the bar, of whose sound this is; null for none.
-  final WidgetBuilder? picture;
 
   /// The words over a section.
   final SoundPickerWordsBuilder? title;

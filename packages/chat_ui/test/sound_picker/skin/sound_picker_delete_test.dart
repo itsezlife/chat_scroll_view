@@ -114,7 +114,7 @@ void main() {
           warnIfMissed: false,
         );
         await tester.pump(const Duration(milliseconds: 20));
-        expect(find.text('Delete'), findsAtMost(1));
+        expect(find.text('Delete'), anyOf(findsNothing, findsOneWidget));
       }
       await tester.pumpAndSettle();
       expect(rig.picker.value.tones, hasLength(4));

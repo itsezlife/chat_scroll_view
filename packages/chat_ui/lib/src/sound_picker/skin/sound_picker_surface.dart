@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:chat_ui/src/sound_picker/skin/sound_picker_appear.dart';
 import 'package:chat_ui/src/sound_picker/skin/sound_picker_colors.dart';
+import 'package:chat_ui/src/sound_picker/skin/sound_picker_fold.dart';
 import 'package:chat_ui/src/sound_picker/skin/sound_picker_footer.dart';
 import 'package:chat_ui/src/sound_picker/skin/sound_picker_header.dart';
 import 'package:chat_ui/src/sound_picker/skin/sound_picker_mark.dart';
@@ -11,9 +13,11 @@ import 'package:chat_ui/src/sound_picker/skin/sound_picker_selection_header.dart
 import 'package:chat_ui/src/sound_picker/skin/sound_picker_slots.dart';
 import 'package:chat_ui/src/sound_picker/skin/sound_picker_specs.dart';
 import 'package:chat_ui/src/sound_picker/skin/sound_picker_style.dart';
+import 'package:chat_ui/src/sound_picker/skin/sound_picker_swipe.dart';
 import 'package:chat_ui/src/sound_picker/skin/sound_picker_volume.dart';
 import 'package:chat_ui/src/sound_picker/sound_picker_actions.dart';
 import 'package:chat_ui/src/sound_picker/sound_picker_controller.dart';
+import 'package:chat_ui/src/sound_picker/sound_picker_state.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
@@ -35,6 +39,7 @@ class SoundPickerSurface extends StatefulWidget {
     this.slots = const SoundPickerSlots(),
     this.title,
     this.subtitle,
+    this.picture,
     super.key,
   });
 
@@ -74,6 +79,9 @@ class SoundPickerSurface extends StatefulWidget {
   /// Under the title, such as what is chosen where the title says of whom.
   final String? subtitle;
 
+  /// At the end of the bar: a picture of whose sound this is, or null.
+  final WidgetBuilder? picture;
+
   @override
   State<SoundPickerSurface> createState() => _SoundPickerSurfaceState();
 }
@@ -110,6 +118,48 @@ class _SoundPickerSurfaceState extends State<SoundPickerSurface> {
   void _hold(NoticeToneId id) {
     if (_actions.isSelecting) return;
     if (_actions.toggle(id)) ChromeCues.play(ChromeMoment.rowHeld);
+  }
+
+  // The row pulled aside from its action.
+  final ValueNotifier<Object?> _pulledAside = ValueNotifier(null);
+
+  // The tones the list had, null until it came; and those that came later and
+  // have not shown yet.
+  Set<NoticeToneId>? _known;
+  final Set<NoticeToneId> _fresh = {};
+
+  void _onPicker() {
+    final state = widget.picker.value;
+    final known = _known;
+    if (known == null && state is SoundPickerState$Loading) return;
+    final now = {for (final tone in state.tones) tone.id};
+    if (known != null) _fresh.addAll(now.difference(known));
+    _known = now;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.picker.addListener(_onPicker);
+    _onPicker();
+  }
+
+  @override
+  void didUpdateWidget(SoundPickerSurface oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(oldWidget.picker, widget.picker)) return;
+    oldWidget.picker.removeListener(_onPicker);
+    widget.picker.addListener(_onPicker);
+    _known = null;
+    _fresh.clear();
+    _onPicker();
+  }
+
+  @override
+  void dispose() {
+    widget.picker.removeListener(_onPicker);
+    _pulledAside.dispose();
+    super.dispose();
   }
 
   ChromeMenuHandle? _menu;
@@ -231,7 +281,7 @@ class _SoundPickerSurfaceState extends State<SoundPickerSurface> {
       view: view,
       title: widget.title ?? ChromeStringsScope.soundPickerOf(context).title,
       subtitle: widget.subtitle,
-      picture: widget.slots.picture,
+      picture: widget.picture,
     );
     final bar = widget.slots.header?.call(context, view, stock) ?? stock;
     if (view.style.delete != SoundPickerDelete.hold) return bar;
@@ -286,7 +336,7 @@ class _SoundPickerSurfaceState extends State<SoundPickerSurface> {
     final bottom = style.footer == null
         ? MediaQuery.paddingOf(context).bottom
         : 0.0;
-    return ListView.builder(
+    final list = ListView.builder(
       physics: physics,
       shrinkWrap: shrinks,
       padding: EdgeInsets.only(
@@ -295,6 +345,14 @@ class _SoundPickerSurfaceState extends State<SoundPickerSurface> {
       ),
       itemCount: parts.length,
       itemBuilder: (context, index) => parts[index],
+    );
+    if (style.delete != SoundPickerDelete.swipe) return list;
+    return NotificationListener<ScrollStartNotification>(
+      onNotification: (_) {
+        _pulledAside.value = null;
+        return false;
+      },
+      child: list,
     );
   }
 
@@ -325,20 +383,32 @@ class _SoundPickerSurfaceState extends State<SoundPickerSurface> {
     }
 
     final last = section.rows.length - 1;
+    final folds = section.rows.contains(const SoundPickerRow.volume());
+    Widget folding(Widget part) => folds
+        ? SoundPickerFold(
+            isOpen: view.state.hasVolume,
+            duration: view.style.volume.fold,
+            child: part,
+          )
+        : part;
     return [
-      if (!isFirst && card.gap > 0) SizedBox(height: card.gap),
+      if (!isFirst && card.gap > 0) folding(SizedBox(height: card.gap)),
       if (title != null)
-        isOnCard
-            ? onCard(title, isTop: true, isBottom: false)
-            : Padding(
-                padding: EdgeInsets.symmetric(horizontal: card.inset),
-                child: title,
-              ),
+        folding(
+          isOnCard
+              ? onCard(title, isTop: true, isBottom: false)
+              : Padding(
+                  padding: EdgeInsets.symmetric(horizontal: card.inset),
+                  child: title,
+                ),
+        ),
       for (final (index, row) in section.rows.indexed)
-        onCard(
-          _divided(view, _row(context, view, row), isLast: index == last),
-          isTop: index == 0 && !isOnCard,
-          isBottom: index == last,
+        folding(
+          onCard(
+            _divided(view, _row(context, view, row), isLast: index == last),
+            isTop: index == 0 && !isOnCard,
+            isBottom: index == last,
+          ),
         ),
       ?_note(context, view, section),
     ];
@@ -478,7 +548,7 @@ class _SoundPickerSurfaceState extends State<SoundPickerSurface> {
           ? () => _actions.toggle(id)
           : null,
     );
-    return MergeSemantics(
+    final choice = MergeSemantics(
       key: SoundPickerSurface.rowKey(row.sound),
       child: Semantics(
         checked: isSelecting ? isSelected : isChosen,
@@ -490,7 +560,16 @@ class _SoundPickerSurfaceState extends State<SoundPickerSurface> {
         child: id == null
             ? tile
             : switch (delete) {
-                SoundPickerDelete.none || SoundPickerDelete.swipe => tile,
+                SoundPickerDelete.none => tile,
+                SoundPickerDelete.swipe => SoundPickerSwipe(
+                  id: id,
+                  open: _pulledAside,
+                  spec: view.style.swipe,
+                  colors: view.colors,
+                  label: strings.delete,
+                  onAction: () => _delete([id]),
+                  child: tile,
+                ),
                 SoundPickerDelete.hold => GestureDetector(
                   onLongPress: () => _hold(id),
                   excludeFromSemantics: true,
@@ -504,6 +583,14 @@ class _SoundPickerSurfaceState extends State<SoundPickerSurface> {
                 ),
               },
       ),
+    );
+    final tone = row.tone?.id;
+    if (!_fresh.contains(tone)) return choice;
+    return SoundPickerAppear(
+      key: ValueKey(tone),
+      duration: view.style.row.appear,
+      onEnd: () => _fresh.remove(tone),
+      child: choice,
     );
   }
 
