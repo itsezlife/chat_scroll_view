@@ -68,6 +68,31 @@ void main() {
     expect(rig.runsOf('Voice message').single.style?.color, tokens.time);
   });
 
+  testWidgets('beside Android the first line is all in the strong colour', (
+    tester,
+  ) async {
+    final theme = ChromeThemeData.fromPalette(const ChromePalette.dark());
+    for (final platform in SoundPlatform.values) {
+      final rig = await PlayerBarSkinRig.pump(
+        tester,
+        platform: platform,
+        theme: theme,
+        item: PlayerBarRig.music('song'),
+        facts: PlayerBarSkinRig.track('Ada', 'A song'),
+        width: 700,
+      );
+      final title = rig.words.firstWhere((words) => words.contains('A song'));
+      expect(
+        rig.runsOf(title).last.style?.color,
+        platform == SoundPlatform.android
+            ? theme.playerBar.title
+            : theme.playerBar.strong,
+        reason: platform.name,
+      );
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('the running time goes on by itself', (tester) async {
     final rig = await PlayerBarSkinRig.pump(
       tester,

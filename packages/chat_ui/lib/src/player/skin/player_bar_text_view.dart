@@ -109,7 +109,7 @@ class PlayerBarLines extends StatelessWidget {
     final title = face.copyWith(
       fontSize: spec.titleSize,
       fontWeight: spec.titleWeight,
-      color: tokens.title,
+      color: spec.isStrong ? tokens.strong : tokens.title,
     );
     final second = face.copyWith(
       fontSize: spec.secondSize,

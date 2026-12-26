@@ -128,6 +128,7 @@ final class PlayerBarStyle extends Equatable {
       lineGap: 1.5,
       drop: -1,
       isCentred: true,
+      isStrong: true,
       edgeFade: 12,
     ),
     toggle: PlayerBarToggleSpec(
@@ -237,6 +238,7 @@ final class PlayerBarStyle extends Equatable {
       titleSize: 13,
       strongWeight: FontWeight.w600,
       drop: -1,
+      isStrong: true,
       fillsRow: false,
     ),
     toggle: PlayerBarToggleSpec(
@@ -353,6 +355,7 @@ final class PlayerBarStyle extends Equatable {
       lineGap: 0,
       plate: EdgeInsetsDirectional.fromSTEB(8, 4, 4, 4),
       plateRadius: 8,
+      isStrong: true,
       fillsRow: false,
     ),
     speed: PlayerBarSpeedSpec(suffix: 'x', roll: null),

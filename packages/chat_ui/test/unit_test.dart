@@ -86,6 +86,26 @@ import 'player/player_bar_policy_test.dart' as player_player_bar_policy_test;
 import 'player/player_bar_speed_test.dart' as player_player_bar_speed_test;
 import 'player/player_bar_table_test.dart' as player_player_bar_table_test;
 import 'player/player_bar_text_test.dart' as player_player_bar_text_test;
+import 'player/skin/player_bar_controls_test.dart'
+    as player_skin_player_bar_controls_test;
+import 'player/skin/player_bar_frames_test.dart'
+    as player_skin_player_bar_frames_test;
+import 'player/skin/player_bar_geometry_test.dart'
+    as player_skin_player_bar_geometry_test;
+import 'player/skin/player_bar_line_test.dart'
+    as player_skin_player_bar_line_test;
+import 'player/skin/player_bar_looks_test.dart'
+    as player_skin_player_bar_looks_test;
+import 'player/skin/player_bar_panel_test.dart'
+    as player_skin_player_bar_panel_test;
+import 'player/skin/player_bar_speed_test.dart'
+    as player_skin_player_bar_speed_test;
+import 'player/skin/player_bar_swipe_test.dart'
+    as player_skin_player_bar_swipe_test;
+import 'player/skin/player_bar_text_view_test.dart'
+    as player_skin_player_bar_text_view_test;
+import 'player/skin/player_bar_volume_test.dart'
+    as player_skin_player_bar_volume_test;
 import 'presence/chat_status_subtitle_test.dart'
     as presence_chat_status_subtitle_test;
 import 'presence/presence_golden_test.dart' as presence_presence_golden_test;
@@ -477,4 +497,44 @@ void main() {
   group('player_player_bar_speed_test', player_player_bar_speed_test.main);
   group('player_player_bar_table_test', player_player_bar_table_test.main);
   group('player_player_bar_text_test', player_player_bar_text_test.main);
+  group(
+    'player_skin_player_bar_controls_test',
+    player_skin_player_bar_controls_test.main,
+  );
+  group(
+    'player_skin_player_bar_frames_test',
+    player_skin_player_bar_frames_test.main,
+  );
+  group(
+    'player_skin_player_bar_geometry_test',
+    player_skin_player_bar_geometry_test.main,
+  );
+  group(
+    'player_skin_player_bar_line_test',
+    player_skin_player_bar_line_test.main,
+  );
+  group(
+    'player_skin_player_bar_looks_test',
+    player_skin_player_bar_looks_test.main,
+  );
+  group(
+    'player_skin_player_bar_panel_test',
+    player_skin_player_bar_panel_test.main,
+  );
+  group(
+    'player_skin_player_bar_speed_test',
+    player_skin_player_bar_speed_test.main,
+  );
+  group(
+    'player_skin_player_bar_swipe_test',
+    player_skin_player_bar_swipe_test.main,
+  );
+  group(
+    'player_skin_player_bar_text_view_test',
+    player_skin_player_bar_text_view_test.main,
+  );
+  group(
+    'player_skin_player_bar_volume_test',
+    player_skin_player_bar_volume_test.main,
+  );
 }

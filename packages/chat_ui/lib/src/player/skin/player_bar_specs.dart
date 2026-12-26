@@ -138,6 +138,7 @@ final class PlayerBarTextSpec extends Equatable {
     this.edgeFade = 0,
     this.plate = EdgeInsets.zero,
     this.plateRadius = 0,
+    this.isStrong = false,
     this.fillsRow = true,
     this.maxScale = 1.3,
   });
@@ -178,6 +179,9 @@ final class PlayerBarTextSpec extends Equatable {
   /// The corners of that.
   final double plateRadius;
 
+  /// Whether all of the first line has the colour of its strong words.
+  final bool isStrong;
+
   /// Whether a press anywhere beside the controls opens the item, not only one on
   /// the lines.
   final bool fillsRow;
@@ -199,6 +203,7 @@ final class PlayerBarTextSpec extends Equatable {
     double? edgeFade,
     EdgeInsetsGeometry? plate,
     double? plateRadius,
+    bool? isStrong,
     bool? fillsRow,
     double? maxScale,
   }) => PlayerBarTextSpec(
@@ -214,6 +219,7 @@ final class PlayerBarTextSpec extends Equatable {
     edgeFade: edgeFade ?? this.edgeFade,
     plate: plate ?? this.plate,
     plateRadius: plateRadius ?? this.plateRadius,
+    isStrong: isStrong ?? this.isStrong,
     fillsRow: fillsRow ?? this.fillsRow,
     maxScale: maxScale ?? this.maxScale,
   );
@@ -232,6 +238,7 @@ final class PlayerBarTextSpec extends Equatable {
     edgeFade,
     plate,
     plateRadius,
+    isStrong,
     fillsRow,
     maxScale,
   ];

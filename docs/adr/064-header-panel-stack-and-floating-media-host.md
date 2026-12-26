@@ -92,7 +92,7 @@ with it until the reader scrolls (`ChatScrollView.topPadding`).
 | No bar | A layout may have no bar while sound plays; the system's media controls are then the only control (rule 21). No design step assumes a visible bar. |
 
 Built 2026-12-26: `PlayerBarController` (headless), `PlayerBarPolicy`, the
-sealed `PlayerBarState`. The row's skin is not.
+sealed `PlayerBarState`; then the row's skin, below.
 
 | Point | Settled as |
 | ----- | ---------- |
@@ -103,7 +103,23 @@ sealed `PlayerBarState`. The row's skin is not.
 | Music's speed | From a length on, 10 or 20 minutes by platform; an unknown length has none |
 | Speed notices | A rule beside the tap's rule: Android and iOS tell the same change differently |
 | Seek | Only on the desktop (music) and the web. Silent while held; the item follows the pointer or only its release, by the policy |
-| Order | Not in the bar yet: the shared player has none |
+| Order | Not in the bar yet: the pinned shared player has none |
+
+The row as built (`PlayerBarRow`, `PlayerBarStyle`, `PlayerBarPanel`,
+`PlayerBarShell`, `PlayerBarChatOpener`):
+
+| Point | Settled as |
+| ----- | ---------- |
+| One row | The chat, the chat list and the shared media draw the same row; only the card and its insets differ, and those are the stack's |
+| Parts | Two lists of parts, from each end inwards, each with its room; the text has what is left. A part the bar does not have takes no room |
+| Leaving | The row keeps the last item and its position until it has gone; Android holds it 200 ms first |
+| Entering | A row in the stack's first rows is at rest; one that comes later turns its glyph from play to pause |
+| Position | A clock ticks as often as the line gets a pixel longer, only while the item plays and the row is seen |
+| Neighbours by a swipe | The text goes out and the next item's comes in from the other side: the bar knows only the item it shows, so the neighbour's words are not seen under the finger, as they are on iOS |
+| Speed menu | The chrome menu, with the speed slider; under a resting pointer it goes once the pointer has left it, and a press on the button under it is still the button's |
+| A burst of closes | One: what plays behind comes in at once, and a second press in half a second does not close it too |
+| Notices | The host's, on the surface the bar is on; the hint at the speed button is the row's |
+| Presets | Android is measured against a recording; iOS, desktop and web are from source and unchecked |
 
 ### A tap is a navigation intent
 
