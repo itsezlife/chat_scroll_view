@@ -2443,5 +2443,80 @@
         "type": "String"
       }
     }
+  },
+  "soundPickerTitle": "Звук уведомлений",
+  "soundPickerBack": "Назад",
+  "soundPickerClose": "Закрыть",
+  "soundPickerSave": "Сохранить",
+  "soundPickerCancel": "Отмена",
+  "soundPickerChoose": "Выберите звук",
+  "soundPickerOwnTones": "Ваши звуки",
+  "soundPickerAppTones": "Звуки приложения",
+  "soundPickerSystemTones": "Системные звуки",
+  "soundPickerNone": "Без звука",
+  "soundPickerStandard": "По умолчанию",
+  "soundPickerUpload": "Загрузить звук",
+  "soundPickerUploadHint": "Удерживайте короткое голосовое сообщение или файл MP3 в чате и выберите «Сохранить для уведомлений». Звук появится здесь.",
+  "soundPickerSaveHint": "Нажмите правой кнопкой на короткое голосовое сообщение или файл MP3 в чате и выберите «Сохранить для уведомлений». Звук появится здесь.",
+  "soundPickerVolume": "Громкость",
+  "soundPickerListFailed": "Не удалось загрузить ваши звуки",
+  "soundPickerRetryList": "Повторить",
+  "soundPickerDelete": "Удалить",
+  "soundPickerShare": "Поделиться",
+  "soundPickerWrongType": "Этот файл не подходит. Выберите файл MP3.",
+  "soundPickerAddFailed": "Не удалось добавить звук. Попробуйте ещё раз.",
+  "soundPickerRemoveFailed": "Не удалось удалить звук. Попробуйте ещё раз.",
+  "soundPickerSaveForNotices": "Сохранить для уведомлений",
+  "soundPickerSaved": "Звук добавлен",
+  "soundPickerSavedHint": "Его можно выбрать в настройках уведомлений.",
+  "soundPickerSelected": "Выбрано: {count}",
+  "@soundPickerSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "soundPickerDeleteOneTitle": "Удалить звук",
+  "soundPickerDeleteTitle": "{count, plural, one{Удалить {count} звук} few{Удалить {count} звука} many{Удалить {count} звуков} other{Удалить {count} звука}}",
+  "@soundPickerDeleteTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "soundPickerDeleteText": "Удалить звук «{name}»?",
+  "@soundPickerDeleteText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "soundPickerDeleteTexts": "Удалить эти звуки уведомлений?",
+  "soundPickerTooLarge": "Файл слишком большой. Он должен быть меньше {kilobytes} КБ.",
+  "@soundPickerTooLarge": {
+    "placeholders": {
+      "kilobytes": {
+        "type": "int"
+      }
+    }
+  },
+  "soundPickerTooLong": "Звук слишком длинный. Он должен быть короче {seconds} секунд.",
+  "@soundPickerTooLong": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "soundPickerTooMany": "У вас уже {count} звуков. Сначала удалите один.",
+  "@soundPickerTooMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

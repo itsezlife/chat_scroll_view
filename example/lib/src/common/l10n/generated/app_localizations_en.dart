@@ -4218,4 +4218,128 @@ class AppLocalizationsEn extends AppLocalizations {
   String playerSentOnDate(String day, String month, String year, String time) {
     return '$day $month $year at $time';
   }
+
+  @override
+  String get soundPickerTitle => 'Notification sound';
+
+  @override
+  String get soundPickerBack => 'Back';
+
+  @override
+  String get soundPickerClose => 'Close';
+
+  @override
+  String get soundPickerSave => 'Save';
+
+  @override
+  String get soundPickerCancel => 'Cancel';
+
+  @override
+  String get soundPickerChoose => 'Choose your tone';
+
+  @override
+  String get soundPickerOwnTones => 'Your tones';
+
+  @override
+  String get soundPickerAppTones => 'Alert tones';
+
+  @override
+  String get soundPickerSystemTones => 'System tones';
+
+  @override
+  String get soundPickerNone => 'No sound';
+
+  @override
+  String get soundPickerStandard => 'Default';
+
+  @override
+  String get soundPickerUpload => 'Upload sound';
+
+  @override
+  String get soundPickerUploadHint =>
+      'Press and hold a short voice message or MP3 file in a chat and choose “Save for notifications”. It will appear here.';
+
+  @override
+  String get soundPickerSaveHint =>
+      'Right click on a short voice message or MP3 file in a chat and choose “Save for notifications”. It will appear here.';
+
+  @override
+  String get soundPickerVolume => 'Volume';
+
+  @override
+  String get soundPickerListFailed => 'Couldn\'t load your tones';
+
+  @override
+  String get soundPickerRetryList => 'Try again';
+
+  @override
+  String get soundPickerDelete => 'Delete';
+
+  @override
+  String get soundPickerShare => 'Share';
+
+  @override
+  String get soundPickerWrongType =>
+      'This file can\'t be a tone. Please choose an MP3 file.';
+
+  @override
+  String get soundPickerAddFailed =>
+      'Couldn\'t add the sound. Please try again.';
+
+  @override
+  String get soundPickerRemoveFailed =>
+      'Couldn\'t delete the sound. Please try again.';
+
+  @override
+  String get soundPickerSaveForNotices => 'Save for notifications';
+
+  @override
+  String get soundPickerSaved => 'Sound added';
+
+  @override
+  String get soundPickerSavedHint =>
+      'You can choose it in your notification settings.';
+
+  @override
+  String soundPickerSelected(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get soundPickerDeleteOneTitle => 'Delete tone';
+
+  @override
+  String soundPickerDeleteTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delete $count tones',
+      one: 'Delete $count tone',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String soundPickerDeleteText(String name) {
+    return 'Do you want to delete “$name”?';
+  }
+
+  @override
+  String get soundPickerDeleteTexts =>
+      'Do you want to delete these notification sounds?';
+
+  @override
+  String soundPickerTooLarge(int kilobytes) {
+    return 'The file is too large. It must be under $kilobytes KB.';
+  }
+
+  @override
+  String soundPickerTooLong(int seconds) {
+    return 'The file is too long. It must be under $seconds seconds.';
+  }
+
+  @override
+  String soundPickerTooMany(int count) {
+    return 'You have $count tones already. Please delete one first.';
+  }
 }
