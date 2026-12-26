@@ -17,34 +17,37 @@ Matcher _refuses(String define) => throwsA(
 );
 
 void main() {
-  test('a build without defines runs offline from the chat list, its disk '
-      'caches on, and of the lab the debug tools of a debug build', () {
-    for (final config in [const AppConfig(), AppConfig.fromEnvironment()]) {
-      expect(config.backend, AppBackend.fake);
-      expect(config.bundledMessages, BundledMessages.commentsWithShowcase);
-      expect(config.startAt, StartDestination.chatList);
-      expect(config.supabaseUrl, 'http://127.0.0.1:54321');
-      expect(config.supabasePublishableKey, isEmpty);
-      expect(config.backendChatId, 1);
-      expect(config.messageLengthMax, 4096);
-      expect(config.uploadServer, isNull);
-      expect(config.giphyApiKey, isEmpty);
-      expect(config.speechKey, isEmpty);
-      expect(config.corpusDirectory, isEmpty);
-      expect(config.resolveHistoryLinkPreviews, isFalse);
-      expect(config.wallpaper, WallpaperChoice.mask);
-      expect(config.wallpaperArtwork, WallpaperArtwork.bundled);
-      expect(config.glassLite, isFalse);
-      expect(config.frameTextures, isFalse);
-      expect(config.lottieWorkers, 0);
-      expect(config.emojiArtVersion, isEmpty);
-      expect(config.diskCache, isTrue);
-      expect(config.lab.scrollLab, isFalse);
-      expect(config.lab.panelTrace, isFalse);
-      expect(config.lab.frameCounterGifs, isFalse);
-      expect(config.lab.debugTools, kDebugMode);
-    }
-  });
+  test(
+    'a build without defines runs offline from the chat list, its disk '
+    'caches on, and of the lab the debug tools of a debug or profile build',
+    () {
+      for (final config in [const AppConfig(), AppConfig.fromEnvironment()]) {
+        expect(config.backend, AppBackend.fake);
+        expect(config.bundledMessages, BundledMessages.commentsWithShowcase);
+        expect(config.startAt, StartDestination.chatList);
+        expect(config.supabaseUrl, 'http://127.0.0.1:54321');
+        expect(config.supabasePublishableKey, isEmpty);
+        expect(config.backendChatId, 1);
+        expect(config.messageLengthMax, 4096);
+        expect(config.uploadServer, isNull);
+        expect(config.giphyApiKey, isEmpty);
+        expect(config.speechKey, isEmpty);
+        expect(config.corpusDirectory, isEmpty);
+        expect(config.resolveHistoryLinkPreviews, isFalse);
+        expect(config.wallpaper, WallpaperChoice.mask);
+        expect(config.wallpaperArtwork, WallpaperArtwork.bundled);
+        expect(config.glassLite, isFalse);
+        expect(config.frameTextures, isFalse);
+        expect(config.lottieWorkers, 0);
+        expect(config.emojiArtVersion, isEmpty);
+        expect(config.diskCache, isTrue);
+        expect(config.lab.scrollLab, isFalse);
+        expect(config.lab.panelTrace, isFalse);
+        expect(config.lab.frameCounterGifs, isFalse);
+        expect(config.lab.debugTools, !kReleaseMode);
+      }
+    },
+  );
 
   test('one place reads which server the app is on: the initialization', () {
     final readers = [

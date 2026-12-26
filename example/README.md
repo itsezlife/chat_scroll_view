@@ -108,7 +108,7 @@ against the comments there.
 | `LOTTIE_WORKERS` | The Lottie render isolates to start, 1 to 4; the device's default without it. |
 | `EMOJI_ART_VERSION` | A fixed text in place of the system's emoji art version, to simulate an OS emoji update. |
 | `DISK_CACHE` | `false` keeps every disk cache in memory, so each launch starts cold; on by default. |
-| `LAB` | Whether the build carries the lab: its debug tools, and what the switches below turn on. On by default in a debug build and where one of them is set; `false` leaves its code out. |
+| `LAB` | Whether the build carries the lab: its debug tools, and what the switches below turn on. On by default in a debug and a profile build and where one of them is set; `false` leaves its code out (a measured profile run passes it). |
 | `SCROLL_LAB` | `true` mounts the scroll lab: its switches, the frame log and the pointer tape. |
 | `PANEL_TRACE` | `true` logs the panel's signals, frame by frame. |
 | `FRAME_COUNTER_GIFS` | `true` lists the frame counter clips first on the GIF page. |
@@ -568,7 +568,7 @@ placeholder. On the web the browser decodes the clips; see "On the web" in
 The lab adds an open chat's debug tools under "Debug tools" in the chat
 header's menu: Fake server, Outbox, Presence, Reactions, Chat
 rights, Notifications and Saves. Those that drive the in-process server show
-only on it. A debug build has the lab; `LAB=true` puts it in any build and
+only on it. A debug and a profile build have the lab; `LAB=true` puts it in any build and
 `LAB=false` leaves its code out.
 
 ## Outgoing messages and the outbox debug panel

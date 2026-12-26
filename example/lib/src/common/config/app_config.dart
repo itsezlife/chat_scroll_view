@@ -207,10 +207,10 @@ final class AppConfig {
 /// The lab's switches: the debug and measuring tools a build carries.
 @immutable
 final class LabConfig {
-  /// The switches: the debug tools on in a debug build, the rest off, unless
-  /// given.
+  /// The switches: the debug tools on in a debug and a profile build, the
+  /// rest off, unless given.
   const LabConfig({
-    this.debugTools = kDebugMode,
+    this.debugTools = !kReleaseMode,
     this.scrollLab = false,
     this.panelTrace = false,
     this.frameCounterGifs = false,
@@ -458,11 +458,12 @@ abstract final class _Defines {
   );
 
   /// Whether the build carries the lab: its debug tools, and what the
-  /// switches below turn on. On by default in a debug build and where one of
-  /// them is set; `false` leaves its code out.
+  /// switches below turn on. On by default in a debug and a profile build and
+  /// where one of them is set; `false` leaves its code out (a measured
+  /// profile run passes it).
   static const bool lab = bool.fromEnvironment(
     'LAB',
-    defaultValue: kDebugMode || scrollLab || panelTrace || frameCounterGifs,
+    defaultValue: !kReleaseMode || scrollLab || panelTrace || frameCounterGifs,
   );
 
   /// `true` mounts the scroll lab: its switches, the frame log and the
