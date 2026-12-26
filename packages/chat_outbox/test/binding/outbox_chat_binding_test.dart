@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show Rect;
 
 import 'package:attach_model/attach_model.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
@@ -71,8 +72,13 @@ void main() {
             source: const PublishSource.remote(),
           ),
           atBottom: true,
+          origin: const Rect.fromLTWH(1, 2, 3, 3),
         )!;
 
+        expect(
+          host.outbox.takeSendOrigin(message.items.single.id),
+          const Rect.fromLTWH(1, 2, 3, 3),
+        );
         expect(host.rows, {3: 'voice ${message.items.single.id}'});
         expect(stamped, host.now);
         expect(host.binding.deliveryOf(3), DeliveryMark.clock);

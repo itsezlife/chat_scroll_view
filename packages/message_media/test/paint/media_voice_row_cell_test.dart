@@ -386,6 +386,7 @@ void main() {
     ) async {
       const names = [
         'level',
+        'control',
         'waveform',
         'clock',
         'dot',
@@ -401,6 +402,7 @@ void main() {
           speed: voice.speed.copyWith(onRow: true),
           slots: MediaVoiceRowSlots(
             level: own('level'),
+            control: own('control'),
             waveform: own('waveform'),
             clock: own('clock'),
             dot: own('dot'),

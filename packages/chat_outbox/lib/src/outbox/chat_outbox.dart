@@ -481,12 +481,17 @@ final class ChatOutbox<M> {
   /// nothing through the engine: the host's sender gets the file in
   /// [OutgoingSendRequest.growing] and answers once it has sent all of it.
   /// The chat's later messages wait for that answer.
+  ///
+  /// [origin] is the take's send origin: where in the window the control that
+  /// recorded it lets it go. The row asks for it as for an attach item's, with
+  /// [takeSendOrigin].
   OutgoingMessage? sendTake(
     ChatId chatId,
     OutgoingTake take, {
     required M Function(MediaItem item) payload,
     required OutgoingTakeResolver itemOf,
     MediaItemId? itemId,
+    Rect? origin,
   }) {
     _checkNotDisposed();
     _projection.origins.expire(_now());
@@ -533,6 +538,7 @@ final class ChatOutbox<M> {
       payload: (ids) => payload(take.itemOf(ids.single, item.localKey)),
       hasText: false,
       growing: growing,
+      origins: origin == null ? null : [origin],
     );
   }
 

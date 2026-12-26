@@ -707,13 +707,14 @@ final class OutboxChatBinding<M, E extends Object> {
 
   /// Sends the recording [take] as one message; null when the chat's
   /// capabilities refuse it. [payload] also gets the take's media item;
-  /// [itemOf] and [itemId] are [ChatOutbox.sendTake]'s, the rest is as for
+  /// [itemOf], [itemId] and [origin] are [ChatOutbox.sendTake]'s, the rest is as for
   /// [send].
   OutgoingMessage? sendTake(
     OutgoingTake take, {
     required M Function(MediaItem item, DateTime sentAt) payload,
     required OutgoingTakeResolver itemOf,
     MediaItemId? itemId,
+    Rect? origin,
     bool? atBottom,
   }) {
     if (_gone) return null;
@@ -724,6 +725,7 @@ final class OutboxChatBinding<M, E extends Object> {
       payload: (item) => payload(item, sentAt),
       itemOf: itemOf,
       itemId: itemId,
+      origin: origin,
     );
     return message == null ? null : _sending(message, atBottom: atBottom);
   }

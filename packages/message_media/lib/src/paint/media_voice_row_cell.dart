@@ -131,6 +131,7 @@ class MediaVoiceRowCell extends StatelessWidget {
               once: parts.once,
               preset: round?.preset ?? MediaRowCell.presetOf(row),
             ),
+            slot: slots.control,
           ),
           if (parts.once)
             at(

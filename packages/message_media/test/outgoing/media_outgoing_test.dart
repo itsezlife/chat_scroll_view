@@ -613,6 +613,26 @@ void main() {
       expect(event.correlation.clientMessageId, 'client-1');
     });
 
+    testWidgets('a recording leaves its origin to whoever flies it', (
+      tester,
+    ) async {
+      final asked = <MediaItemId>[];
+      items.value = [
+        MediaItemFixtures.voice(id: 'v'),
+        MediaItemFixtures.round(id: 'r'),
+      ];
+      await pump(
+        tester,
+        policy: const MessageMediaPolicy.ios(),
+        sendOrigin: (id) {
+          asked.add(id);
+          return origin;
+        },
+      );
+      expect(asked, isEmpty);
+      expect(flying(), findsNothing);
+    });
+
     testWidgets('ios under reduce motion: asked, shown in place', (
       tester,
     ) async {

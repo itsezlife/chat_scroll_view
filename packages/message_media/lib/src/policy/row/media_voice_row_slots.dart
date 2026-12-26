@@ -16,6 +16,7 @@ final class MediaVoiceRowSlots {
   /// The given builders.
   const MediaVoiceRowSlots({
     this.level,
+    this.control,
     this.waveform,
     this.clock,
     this.dot,
@@ -26,6 +27,11 @@ final class MediaVoiceRowSlots {
 
   /// What moves behind the control while the item plays.
   final MediaVoiceSlotBuilder? level;
+
+  /// The whole control, its disc with it: for what moves it, as a recording's
+  /// flight into its row does. Its picture alone is
+  /// `MediaChromeSlots.statusControl`.
+  final MediaVoiceSlotBuilder? control;
 
   /// The waveform.
   final MediaVoiceSlotBuilder? waveform;
@@ -48,6 +54,7 @@ final class MediaVoiceRowSlots {
   /// These slots with some builders replaced.
   MediaVoiceRowSlots copyWith({
     MediaVoiceSlotBuilder? level,
+    MediaVoiceSlotBuilder? control,
     MediaVoiceSlotBuilder? waveform,
     MediaVoiceSlotBuilder? clock,
     MediaVoiceSlotBuilder? dot,
@@ -56,6 +63,7 @@ final class MediaVoiceRowSlots {
     MediaVoiceSlotBuilder? transcriptButton,
   }) => MediaVoiceRowSlots(
     level: level ?? this.level,
+    control: control ?? this.control,
     waveform: waveform ?? this.waveform,
     clock: clock ?? this.clock,
     dot: dot ?? this.dot,
@@ -68,6 +76,7 @@ final class MediaVoiceRowSlots {
   bool operator ==(Object other) =>
       other is MediaVoiceRowSlots &&
       other.level == level &&
+      other.control == control &&
       other.waveform == waveform &&
       other.clock == clock &&
       other.dot == dot &&
@@ -78,6 +87,7 @@ final class MediaVoiceRowSlots {
   @override
   int get hashCode => Object.hash(
     level,
+    control,
     waveform,
     clock,
     dot,

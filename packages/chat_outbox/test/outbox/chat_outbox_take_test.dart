@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'dart:ui' show Rect;
+
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_capabilities/testing.dart';
 import 'package:chat_outbox/chat_outbox.dart';
@@ -82,18 +84,30 @@ void main() {
     ),
   );
 
-  OutgoingMessage? send(OutgoingTake take, {MediaItemId? itemId}) =>
-      outbox.sendTake(
-        chat,
-        take,
-        payload: (item) => item,
-        itemOf: (take) => OutgoingSendItem(
-          localKey: localKeyOf('take'),
-          mediaKey: mediaKeyOf('take'),
-          source: sourceOf(take),
-        ),
-        itemId: itemId,
-      );
+  OutgoingMessage? send(
+    OutgoingTake take, {
+    MediaItemId? itemId,
+    Rect? origin,
+  }) => outbox.sendTake(
+    chat,
+    take,
+    payload: (item) => item,
+    itemOf: (take) => OutgoingSendItem(
+      localKey: localKeyOf('take'),
+      mediaKey: mediaKeyOf('take'),
+      source: sourceOf(take),
+    ),
+    itemId: itemId,
+    origin: origin,
+  );
+
+  test('its send origin is handed out once, to its one item', () {
+    const circle = Rect.fromLTWH(300, 700, 82, 82);
+    final id = send(voice, origin: circle)!.items.single.id;
+    expect(outbox.takeSendOrigin(id), circle);
+    expect(outbox.takeSendOrigin(id), isNull);
+    expect(outbox.takeSendOrigin(send(round)!.items.single.id), isNull);
+  });
 
   group('one job and one provisional row', () {
     for (final (name, take, item) in [

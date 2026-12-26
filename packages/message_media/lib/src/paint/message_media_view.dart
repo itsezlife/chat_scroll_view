@@ -322,16 +322,20 @@ class MessageMediaView extends StatelessWidget {
     MediaBlock block,
     MediaCell cell,
     Widget child,
-  ) => MediaSendFlight(
-    itemId: cell.itemId,
-    size: cell.rect.size,
-    state: state,
-    policy: policy.sendFlight,
-    family: policy.family,
-    correlation: correlation,
-    flying: (context) => _cell(context, block, cell),
-    child: child,
-  );
+  ) => switch (cell.kind) {
+    // A recording flies from its control, which asks for the origin itself.
+    MediaItemKind.voice || MediaItemKind.round => child,
+    _ => MediaSendFlight(
+      itemId: cell.itemId,
+      size: cell.rect.size,
+      state: state,
+      policy: policy.sendFlight,
+      family: policy.family,
+      correlation: correlation,
+      flying: (context) => _cell(context, block, cell),
+      child: child,
+    ),
+  };
 
   Widget _chromed(
     BuildContext context,
