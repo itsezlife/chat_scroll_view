@@ -206,7 +206,12 @@ final class MediaGesturePolicy {
     bool fileRow = false,
   }) => switch (part) {
     MediaPart.spoiler => MediaPartAction.reveal,
-    MediaPart.options => MediaPartAction.none,
+    MediaPart.options ||
+    MediaPart.control ||
+    MediaPart.seek ||
+    MediaPart.speed ||
+    MediaPart.transcriptButton ||
+    MediaPart.transcriptText => MediaPartAction.none,
     MediaPart.status || MediaPart.content
         when sentCheck && state.transfer is AssetTransfer$Sent =>
       MediaPartAction.none,

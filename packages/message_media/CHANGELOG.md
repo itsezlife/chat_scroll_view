@@ -6,6 +6,16 @@ this package is pre-1.0.
 
 ## 0.1.0 (unreleased)
 
+### Added (rows that play)
+
+- `MediaItemPlayback`: how rows read and drive the playback of their items,
+  by media item id, with `MediaItemPlaybackScope` to provide it. The host
+  binds it to its player. `testing.dart` has a fake and the contract.
+- `MediaRowPolicy` (`MessageMediaPolicy.rows`): what varies on voice, audio
+  and round rows, with presets for Android, iOS, the desktop and the web.
+- Body part hits on `control`, `seek`, `speed`, `transcriptButton` and
+  `transcriptText`, and `MessageMediaState.setTranscriptOpen`.
+
 ### Added (spoiler particles)
 
 - `MediaSpoilerParticles`: the spoiler cover's particles alone, moved by a

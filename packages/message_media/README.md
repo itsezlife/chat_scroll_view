@@ -215,6 +215,36 @@ cell built for the first time asks the chat's
 over 300 ms, in the overlay, re-reading its rect every frame; reduce
 motion shows it in place. The row's own appearance is the host's.
 
+## Rows that play
+
+A row shows playback, it never owns it. `MediaItemPlayback` is the seam it
+reads: `stateOf(id)` is a listenable per media item, so a position tick
+reaches only the row that plays, and the user's intents (`toggle`, `seek`,
+`beginScrub`, `endScrub`, `setSpeed`, `openTranscript`) go back through it.
+Bind it to your player and put it above the chats:
+
+```dart
+MediaItemPlaybackScope(playback: myPlayback, child: app);
+```
+
+`MessageMediaPolicy.rows` (`MediaRowPolicy`) is what varies per platform:
+clocks, bars, seeks, the speed button, a round's growth, where a transcript
+stands. Its documentation has the table of the presets; change a part with
+`copyWith`:
+
+```dart
+policy.copyWith(
+  rows: policy.rows.copyWith(
+    voice: policy.rows.voice.copyWith(
+      speed: policy.rows.voice.speed.copyWith(onRow: true),
+    ),
+  ),
+);
+```
+
+Tests use `FakeMediaItemPlayback` from `testing.dart`, and an implementation
+runs the cases of `MediaItemPlaybackContract`.
+
 ## Transitions
 
 `MediaLayout.lerp(a, b, t)` interpolates two layouts cell by cell, matched
@@ -316,7 +346,7 @@ on the right and, on desktop, the thumbnail on the left.
 | `GroupedMessagePosition`, `GroupedPositionFlags` | One cell's grid bounds, abstract size and outer edges. |
 | `MosaicLayout`, `MosaicCellLayout` | The positions projected into pixels (`cellOf(id)`), rows by the width or by a given row height unit. |
 | `MediaLayoutMetrics` | The mosaic's constants. |
-| `MessageMediaHitPart`: `MediaHitPart`, `LinkPreviewHitPart` | The part a body part hit (`ChatInlineHit.bodyPart`) is on: a media item's content, status control, spoiler or options affordance, or a link preview card's body or button. The host reads it back from the activation and from the message menu request's `partId`. |
+| `MessageMediaHitPart`: `MediaHitPart`, `LinkPreviewHitPart` | The part a body part hit (`ChatInlineHit.bodyPart`) is on: a media item's content, status control, spoiler, options affordance, play control, seek, speed button, transcript button or transcript text, or a link preview card's body or button. The host reads it back from the activation and from the message menu request's `partId`. |
 
 ## Diagnostics
 

@@ -104,6 +104,7 @@ final class MediaItemState {
     this.viewerHidden = false,
     this.viewerCovered = false,
     this.watched,
+    this.transcriptOpen = false,
   });
 
   /// Whether the viewer revealed the item's spoiler.
@@ -124,6 +125,9 @@ final class MediaItemState {
   /// the platform does (`MediaChromeSlots.watchBar`).
   final MediaWatchPosition? watched;
 
+  /// Whether the item's transcript is open under its row.
+  final bool transcriptOpen;
+
   /// Whether the cell's overlays show: the item is neither hidden nor
   /// covered by the viewer.
   bool get overlaysShown => !viewerHidden && !viewerCovered;
@@ -133,11 +137,13 @@ final class MediaItemState {
     bool? spoilerRevealed,
     bool? viewerHidden,
     bool? viewerCovered,
+    bool? transcriptOpen,
   }) => MediaItemState(
     spoilerRevealed: spoilerRevealed ?? this.spoilerRevealed,
     viewerHidden: viewerHidden ?? this.viewerHidden,
     viewerCovered: viewerCovered ?? this.viewerCovered,
     watched: watched,
+    transcriptOpen: transcriptOpen ?? this.transcriptOpen,
   );
 
   @override
@@ -146,7 +152,8 @@ final class MediaItemState {
       other.spoilerRevealed == spoilerRevealed &&
       other.viewerHidden == viewerHidden &&
       other.viewerCovered == viewerCovered &&
-      other.watched == watched;
+      other.watched == watched &&
+      other.transcriptOpen == transcriptOpen;
 
   @override
   int get hashCode => Object.hash(
@@ -155,12 +162,13 @@ final class MediaItemState {
     viewerHidden,
     viewerCovered,
     watched,
+    transcriptOpen,
   );
 }
 
 /// What a chat's media items remember while it is open: `MediaItemId` to
 /// [MediaItemState] (a spoiler revealed, the viewer over an item, how far a
-/// video was watched).
+/// video was watched, a transcript open).
 ///
 /// Headless and not persisted: a new state starts with every spoiler hidden,
 /// so re-entering a chat hides them again. The host owns one per chat and
@@ -256,7 +264,23 @@ final class MessageMediaState {
       viewerHidden: value.viewerHidden,
       viewerCovered: value.viewerCovered,
       watched: watched,
+      transcriptOpen: value.transcriptOpen,
     );
+  }
+
+  /// Whether the transcript of [id] is open.
+  bool isTranscriptOpen(MediaItemId id) {
+    _assertAlive();
+    return _items[id]?.value.transcriptOpen ?? false;
+  }
+
+  /// Opens or closes the transcript of [id]. Kept while the chat is open; a
+  /// host that keeps it longer (`TranscriptionPolicy.keepsOpen`) sets it
+  /// again when it builds the chat's state.
+  void setTranscriptOpen(MediaItemId id, {required bool open}) {
+    if (_disposed) return;
+    final notifier = _notifier(id);
+    notifier.value = notifier.value.copyWith(transcriptOpen: open);
   }
 
   /// Hands out the origin [revealSpoiler] was given for [id] once, or null.
