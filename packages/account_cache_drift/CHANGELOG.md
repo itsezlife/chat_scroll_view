@@ -7,6 +7,15 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- `cached_messages.content_opened` (`NOT NULL DEFAULT FALSE`, the table's
+  last column): `CachedMessage.contentOpened` stored and read back.
+  `DriftSyncStore.apply` marks the opened messages an application carries in
+  the same transaction, and `markOpened` those opened on this device; only
+  messages held change. A host whose database already has the table adds the
+  column in its next version's step, inside `AccountCacheMigration.step`; a
+  row stored before it reads as not opened, and a failed step drops the
+  group. A host without the step fails on the first read of a message.
+
 - A stored top message keeps `MessagePreview.viewOnce`, left out when false;
   one written before it reads as false.
 

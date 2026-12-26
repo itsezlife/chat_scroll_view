@@ -24,8 +24,8 @@ import 'package:drift/drift.dart';
 /// and closes it. The store never reads, clears or drops a table that is not
 /// the account cache's; the outbox's journals stay whatever happens here.
 ///
-/// [apply] writes the message rows, their reactions, the summaries and the state in one
-/// transaction, so the stored state never vouches for rows that are not
+/// [apply] writes the message rows, their reactions and opened flags, the
+/// summaries and the state in one transaction, so the stored state never vouches for rows that are not
 /// there. [reset] empties every table of the group in one transaction.
 final class DriftSyncStore implements SyncStore {
   /// A store over the tables [database] includes, with its own
@@ -93,6 +93,9 @@ final class DriftSyncStore implements SyncStore {
         in application.reactions.entries) {
       await messages.putReactions(chat, pictures);
     }
+    for (final MapEntry(key: chat, value: ids) in application.opened.entries) {
+      await messages.markOpened(chat, ids);
+    }
     for (final chat in application.removedChats) {
       await (_db.delete(
         _t.chatSummaries,
@@ -125,6 +128,10 @@ final class DriftSyncStore implements SyncStore {
           ),
         );
   });
+
+  @override
+  Future<void> markOpened(CachedChatId chat, Set<int> ids) =>
+      messages.markOpened(chat, ids);
 
   @override
   Future<void> reset() => _db.transaction(() async {

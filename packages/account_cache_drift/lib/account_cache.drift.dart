@@ -14,6 +14,7 @@ typedef $CachedMessagesCreateCompanionBuilder =
       i0.Value<bool> deleted,
       required String body,
       i0.Value<i2.Uint8List?> reactions,
+      i0.Value<bool> contentOpened,
       i0.Value<int> rowid,
     });
 typedef $CachedMessagesUpdateCompanionBuilder =
@@ -26,6 +27,7 @@ typedef $CachedMessagesUpdateCompanionBuilder =
       i0.Value<bool> deleted,
       i0.Value<String> body,
       i0.Value<i2.Uint8List?> reactions,
+      i0.Value<bool> contentOpened,
       i0.Value<int> rowid,
     });
 
@@ -75,6 +77,11 @@ class $CachedMessagesFilterComposer
 
   i0.ColumnFilters<i2.Uint8List> get reactions => $composableBuilder(
     column: $table.reactions,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<bool> get contentOpened => $composableBuilder(
+    column: $table.contentOpened,
     builder: (column) => i0.ColumnFilters(column),
   );
 }
@@ -127,6 +134,11 @@ class $CachedMessagesOrderingComposer
     column: $table.reactions,
     builder: (column) => i0.ColumnOrderings(column),
   );
+
+  i0.ColumnOrderings<bool> get contentOpened => $composableBuilder(
+    column: $table.contentOpened,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
 }
 
 class $CachedMessagesAnnotationComposer
@@ -161,6 +173,11 @@ class $CachedMessagesAnnotationComposer
 
   i0.GeneratedColumn<i2.Uint8List> get reactions =>
       $composableBuilder(column: $table.reactions, builder: (column) => column);
+
+  i0.GeneratedColumn<bool> get contentOpened => $composableBuilder(
+    column: $table.contentOpened,
+    builder: (column) => column,
+  );
 }
 
 class $CachedMessagesTableManager
@@ -206,6 +223,7 @@ class $CachedMessagesTableManager
                 i0.Value<bool> deleted = const i0.Value.absent(),
                 i0.Value<String> body = const i0.Value.absent(),
                 i0.Value<i2.Uint8List?> reactions = const i0.Value.absent(),
+                i0.Value<bool> contentOpened = const i0.Value.absent(),
                 i0.Value<int> rowid = const i0.Value.absent(),
               }) => i1.CachedMessagesCompanion(
                 chatId: chatId,
@@ -216,6 +234,7 @@ class $CachedMessagesTableManager
                 deleted: deleted,
                 body: body,
                 reactions: reactions,
+                contentOpened: contentOpened,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -228,6 +247,7 @@ class $CachedMessagesTableManager
                 i0.Value<bool> deleted = const i0.Value.absent(),
                 required String body,
                 i0.Value<i2.Uint8List?> reactions = const i0.Value.absent(),
+                i0.Value<bool> contentOpened = const i0.Value.absent(),
                 i0.Value<int> rowid = const i0.Value.absent(),
               }) => i1.CachedMessagesCompanion.insert(
                 chatId: chatId,
@@ -238,6 +258,7 @@ class $CachedMessagesTableManager
                 deleted: deleted,
                 body: body,
                 reactions: reactions,
+                contentOpened: contentOpened,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -1841,6 +1862,18 @@ class CachedMessages extends i0.Table
         requiredDuringInsert: false,
         $customConstraints: '',
       );
+  static const i0.VerificationMeta _contentOpenedMeta =
+      const i0.VerificationMeta('contentOpened');
+  late final i0.GeneratedColumn<bool> contentOpened = i0.GeneratedColumn<bool>(
+    'content_opened',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.bool,
+    requiredDuringInsert: false,
+    $customConstraints:
+        'NOT NULL DEFAULT FALSE CHECK (content_opened IN (0, 1))',
+    defaultValue: const i0.CustomExpression('FALSE'),
+  );
   @override
   List<i0.GeneratedColumn> get $columns => [
     chatId,
@@ -1851,6 +1884,7 @@ class CachedMessages extends i0.Table
     deleted,
     body,
     reactions,
+    contentOpened,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1921,6 +1955,15 @@ class CachedMessages extends i0.Table
         reactions.isAcceptableOrUnknown(data['reactions']!, _reactionsMeta),
       );
     }
+    if (data.containsKey('content_opened')) {
+      context.handle(
+        _contentOpenedMeta,
+        contentOpened.isAcceptableOrUnknown(
+          data['content_opened']!,
+          _contentOpenedMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1962,6 +2005,10 @@ class CachedMessages extends i0.Table
         i0.DriftSqlType.blob,
         data['${effectivePrefix}reactions'],
       ),
+      contentOpened: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.bool,
+        data['${effectivePrefix}content_opened'],
+      )!,
     );
   }
 
@@ -2002,9 +2049,14 @@ class MessageRow extends i0.DataClass implements i0.Insertable<i1.MessageRow> {
 
   /// The message's reactions, the bytes of `MessageReactionsCodec`; null
   /// without any, and for a row stored before the column was added (the
-  /// next fetch of the message fills it). Last: a host's step adds it to a
-  /// table an older version made, at its end.
+  /// next fetch of the message fills it). A host's step adds it to a table
+  /// an older version made, at its end.
   final i2.Uint8List? reactions;
+
+  /// Whether the message's media was played or viewed; false for a row
+  /// stored before the column was added, until the message is fetched
+  /// again. Last, for the same reason.
+  final bool contentOpened;
   const MessageRow({
     required this.chatId,
     required this.id,
@@ -2014,6 +2066,7 @@ class MessageRow extends i0.DataClass implements i0.Insertable<i1.MessageRow> {
     required this.deleted,
     required this.body,
     this.reactions,
+    required this.contentOpened,
   });
   @override
   Map<String, i0.Expression> toColumns(bool nullToAbsent) {
@@ -2028,6 +2081,7 @@ class MessageRow extends i0.DataClass implements i0.Insertable<i1.MessageRow> {
     if (!nullToAbsent || reactions != null) {
       map['reactions'] = i0.Variable<i2.Uint8List>(reactions);
     }
+    map['content_opened'] = i0.Variable<bool>(contentOpened);
     return map;
   }
 
@@ -2043,6 +2097,7 @@ class MessageRow extends i0.DataClass implements i0.Insertable<i1.MessageRow> {
       reactions: reactions == null && nullToAbsent
           ? const i0.Value.absent()
           : i0.Value(reactions),
+      contentOpened: i0.Value(contentOpened),
     );
   }
 
@@ -2060,6 +2115,7 @@ class MessageRow extends i0.DataClass implements i0.Insertable<i1.MessageRow> {
       deleted: serializer.fromJson<bool>(json['deleted']),
       body: serializer.fromJson<String>(json['body']),
       reactions: serializer.fromJson<i2.Uint8List?>(json['reactions']),
+      contentOpened: serializer.fromJson<bool>(json['content_opened']),
     );
   }
   @override
@@ -2074,6 +2130,7 @@ class MessageRow extends i0.DataClass implements i0.Insertable<i1.MessageRow> {
       'deleted': serializer.toJson<bool>(deleted),
       'body': serializer.toJson<String>(body),
       'reactions': serializer.toJson<i2.Uint8List?>(reactions),
+      'content_opened': serializer.toJson<bool>(contentOpened),
     };
   }
 
@@ -2086,6 +2143,7 @@ class MessageRow extends i0.DataClass implements i0.Insertable<i1.MessageRow> {
     bool? deleted,
     String? body,
     i0.Value<i2.Uint8List?> reactions = const i0.Value.absent(),
+    bool? contentOpened,
   }) => i1.MessageRow(
     chatId: chatId ?? this.chatId,
     id: id ?? this.id,
@@ -2095,6 +2153,7 @@ class MessageRow extends i0.DataClass implements i0.Insertable<i1.MessageRow> {
     deleted: deleted ?? this.deleted,
     body: body ?? this.body,
     reactions: reactions.present ? reactions.value : this.reactions,
+    contentOpened: contentOpened ?? this.contentOpened,
   );
   MessageRow copyWithCompanion(i1.CachedMessagesCompanion data) {
     return MessageRow(
@@ -2106,6 +2165,9 @@ class MessageRow extends i0.DataClass implements i0.Insertable<i1.MessageRow> {
       deleted: data.deleted.present ? data.deleted.value : this.deleted,
       body: data.body.present ? data.body.value : this.body,
       reactions: data.reactions.present ? data.reactions.value : this.reactions,
+      contentOpened: data.contentOpened.present
+          ? data.contentOpened.value
+          : this.contentOpened,
     );
   }
 
@@ -2119,7 +2181,8 @@ class MessageRow extends i0.DataClass implements i0.Insertable<i1.MessageRow> {
           ..write('updatedAt: $updatedAt, ')
           ..write('deleted: $deleted, ')
           ..write('body: $body, ')
-          ..write('reactions: $reactions')
+          ..write('reactions: $reactions, ')
+          ..write('contentOpened: $contentOpened')
           ..write(')'))
         .toString();
   }
@@ -2134,6 +2197,7 @@ class MessageRow extends i0.DataClass implements i0.Insertable<i1.MessageRow> {
     deleted,
     body,
     i0.$driftBlobEquality.hash(reactions),
+    contentOpened,
   );
   @override
   bool operator ==(Object other) =>
@@ -2146,7 +2210,8 @@ class MessageRow extends i0.DataClass implements i0.Insertable<i1.MessageRow> {
           other.updatedAt == this.updatedAt &&
           other.deleted == this.deleted &&
           other.body == this.body &&
-          i0.$driftBlobEquality.equals(other.reactions, this.reactions));
+          i0.$driftBlobEquality.equals(other.reactions, this.reactions) &&
+          other.contentOpened == this.contentOpened);
 }
 
 class CachedMessagesCompanion extends i0.UpdateCompanion<i1.MessageRow> {
@@ -2158,6 +2223,7 @@ class CachedMessagesCompanion extends i0.UpdateCompanion<i1.MessageRow> {
   final i0.Value<bool> deleted;
   final i0.Value<String> body;
   final i0.Value<i2.Uint8List?> reactions;
+  final i0.Value<bool> contentOpened;
   final i0.Value<int> rowid;
   const CachedMessagesCompanion({
     this.chatId = const i0.Value.absent(),
@@ -2168,6 +2234,7 @@ class CachedMessagesCompanion extends i0.UpdateCompanion<i1.MessageRow> {
     this.deleted = const i0.Value.absent(),
     this.body = const i0.Value.absent(),
     this.reactions = const i0.Value.absent(),
+    this.contentOpened = const i0.Value.absent(),
     this.rowid = const i0.Value.absent(),
   });
   CachedMessagesCompanion.insert({
@@ -2179,6 +2246,7 @@ class CachedMessagesCompanion extends i0.UpdateCompanion<i1.MessageRow> {
     this.deleted = const i0.Value.absent(),
     required String body,
     this.reactions = const i0.Value.absent(),
+    this.contentOpened = const i0.Value.absent(),
     this.rowid = const i0.Value.absent(),
   }) : chatId = i0.Value(chatId),
        id = i0.Value(id),
@@ -2195,6 +2263,7 @@ class CachedMessagesCompanion extends i0.UpdateCompanion<i1.MessageRow> {
     i0.Expression<bool>? deleted,
     i0.Expression<String>? body,
     i0.Expression<i2.Uint8List>? reactions,
+    i0.Expression<bool>? contentOpened,
     i0.Expression<int>? rowid,
   }) {
     return i0.RawValuesInsertable({
@@ -2206,6 +2275,7 @@ class CachedMessagesCompanion extends i0.UpdateCompanion<i1.MessageRow> {
       if (deleted != null) 'deleted': deleted,
       if (body != null) 'body': body,
       if (reactions != null) 'reactions': reactions,
+      if (contentOpened != null) 'content_opened': contentOpened,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2219,6 +2289,7 @@ class CachedMessagesCompanion extends i0.UpdateCompanion<i1.MessageRow> {
     i0.Value<bool>? deleted,
     i0.Value<String>? body,
     i0.Value<i2.Uint8List?>? reactions,
+    i0.Value<bool>? contentOpened,
     i0.Value<int>? rowid,
   }) {
     return i1.CachedMessagesCompanion(
@@ -2230,6 +2301,7 @@ class CachedMessagesCompanion extends i0.UpdateCompanion<i1.MessageRow> {
       deleted: deleted ?? this.deleted,
       body: body ?? this.body,
       reactions: reactions ?? this.reactions,
+      contentOpened: contentOpened ?? this.contentOpened,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2261,6 +2333,9 @@ class CachedMessagesCompanion extends i0.UpdateCompanion<i1.MessageRow> {
     if (reactions.present) {
       map['reactions'] = i0.Variable<i2.Uint8List>(reactions.value);
     }
+    if (contentOpened.present) {
+      map['content_opened'] = i0.Variable<bool>(contentOpened.value);
+    }
     if (rowid.present) {
       map['rowid'] = i0.Variable<int>(rowid.value);
     }
@@ -2278,6 +2353,7 @@ class CachedMessagesCompanion extends i0.UpdateCompanion<i1.MessageRow> {
           ..write('deleted: $deleted, ')
           ..write('body: $body, ')
           ..write('reactions: $reactions, ')
+          ..write('contentOpened: $contentOpened, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
