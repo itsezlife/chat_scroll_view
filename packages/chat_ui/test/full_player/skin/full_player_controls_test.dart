@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -87,6 +89,23 @@ void main() {
     await tester.pump();
     expect(rig.full.isScanning, isFalse);
     expect(rig.rig.shown.item.key.id, '1');
+  });
+
+  testWidgets('a burst on a step button goes one track each, to the end', (
+    tester,
+  ) async {
+    final rig = await android(tester);
+    for (var i = 0; i < 5; i++) {
+      await tester.tap(part(FullPlayerPart.next));
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    expect(rig.rig.shown.item.key.id, '0');
+    await tester.tap(part(FullPlayerPart.previous));
+    await tester.pump(const Duration(milliseconds: 10));
+    await tester.tap(part(FullPlayerPart.previous));
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(rig.rig.shown.item.key.id, '2');
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
   });
 
   testWidgets('a finger that leaves a step button does not step', (
@@ -200,6 +219,44 @@ void main() {
     await tester.tap(part(FullPlayerPart.repeat));
     await tester.pump();
     expect(rig.rig.shown.repeat, PlaybackRepeat.one);
+  });
+
+  testWidgets('iOS: a burst ends where the last press leads', (tester) async {
+    final rig = await ios(tester);
+    final modes = rig.rig.policy.queue;
+    for (var i = 0; i < modes.orders.length + 1; i++) {
+      await tester.tap(part(FullPlayerPart.order));
+    }
+    for (var i = 0; i < modes.repeats.length + 1; i++) {
+      await tester.tap(part(FullPlayerPart.repeat));
+    }
+    await tester.pump();
+    expect(rig.rig.shown.order, modes.orders[1]);
+    expect(rig.rig.shown.repeat, modes.repeats[1]);
+  });
+
+  testWidgets('a burst on the one action asks the host once', (tester) async {
+    final done = Completer<void>();
+    var asked = 0;
+    await FullPlayerSkinRig.pumpControls(
+      tester,
+      rig: FullPlayerRig(
+        policy: FullPlayerPolicy.ios,
+        onAction: (action, item) {
+          asked++;
+          return done.future;
+        },
+      ),
+      style: FullPlayerStyle.ios,
+      size: const Size(390, 800),
+    );
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(part(FullPlayerPart.actions));
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    expect(asked, 1);
+    done.complete();
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
   });
 
   testWidgets('the actions have a menu; a burst asks the host once', (

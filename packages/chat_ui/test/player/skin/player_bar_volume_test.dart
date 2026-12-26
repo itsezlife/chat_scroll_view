@@ -43,6 +43,23 @@ void main() {
     expect(rig.bar.volume.value.isMuted, isFalse);
   });
 
+  testWidgets('a burst of presses ends where the last one leads', (
+    tester,
+  ) async {
+    final rig = await pump(tester);
+    // All of them before the next frame.
+    for (var tap = 0; tap < 4; tap++) {
+      await tester.tap(button);
+    }
+    await tester.pump();
+    expect(rig.bar.volume.value.isMuted, isFalse);
+    for (var tap = 0; tap < 5; tap++) {
+      await tester.tap(button);
+    }
+    await tester.pump();
+    expect(rig.bar.volume.value.isMuted, isTrue);
+  });
+
   testWidgets('its glyph has fewer waves while it is low', (tester) async {
     final rig = await pump(tester);
     rig.bar.setVolume(0.5);

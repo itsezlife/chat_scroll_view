@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
@@ -90,6 +92,39 @@ void main() {
       await tester.binding.handlePopRoute();
       await rig.settle();
       expect(sheet, findsNothing);
+    });
+
+    testWidgets('a burst on its back button leaves the page under it', (
+      tester,
+    ) async {
+      final rig = await FullPlayerSkinRig.pumpOpener(
+        tester,
+        rig: FullPlayerRig(count: 30),
+        at: 29,
+        opens: false,
+      );
+      const page = ValueKey('page');
+      unawaited(
+        tester
+            .state<NavigatorState>(find.byType(Navigator))
+            .push(
+              PageRouteBuilder<void>(
+                pageBuilder: (context, _, _) =>
+                    const SizedBox.expand(key: page),
+              ),
+            ),
+      );
+      await rig.settle();
+      rig.presenter.open(tester.element(find.byKey(page)));
+      await rig.settle();
+      await scrollTo(rig, 600);
+      final back = tester.getCenter(find.bySemanticsLabel('Back'));
+      for (var tap = 0; tap < 3; tap++) {
+        await tester.tapAt(back);
+      }
+      await rig.settle();
+      expect(sheet, findsNothing);
+      expect(find.byKey(page), findsOneWidget);
     });
 
     testWidgets('it closes the keyboard and does not bring it back', (

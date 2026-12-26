@@ -89,7 +89,8 @@ class _PlayerBarVolumeButtonState extends State<PlayerBarVolumeButton>
           builder: (context, volume, _) => PlayerBarButton(
             spec: widget.spec,
             label: volume.isMuted ? strings.unmute : strings.mute,
-            onTap: () => bar.setMuted(isMuted: !volume.isMuted),
+            // By what it is at the press: a burst comes before the next frame.
+            onTap: () => bar.setMuted(isMuted: !bar.volume.value.isMuted),
             child: ChromeIcon(
               _isSilent(volume)
                   ? ChromeIconId.muted

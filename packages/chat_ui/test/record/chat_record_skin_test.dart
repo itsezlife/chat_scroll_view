@@ -5,6 +5,7 @@ library;
 import 'dart:async';
 
 import 'package:chat_ui/chat_ui.dart';
+import 'package:chat_ui/src/record/skin/record_painters.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:flutter/widgets.dart';
