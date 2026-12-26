@@ -136,18 +136,23 @@ class _AppState extends State<App> {
       :final backend,
       :final outbox,
       :final connection,
+      :final chatFacts,
     ) =>
       ChatListDependencies(
         chatList: sync.chatList,
         localChanges: sync.localChanges,
         presence: presence?.chatList,
         isSaved: backend.chats.isSaved,
-        capabilitiesOf: (entry) => backend.chats.capabilitiesOf(
-          entry.id,
-          kind: entry.kind,
-          messageLength: _dependencies.config.messageLengthMax,
-          now: DateTime.now(),
-        ),
+        capabilitiesOf: (entry) => chatFacts
+            .of(entry.id)
+            .value
+            .facts
+            .rights
+            .resolve(
+              DateTime.now(),
+              kind: entry.kind,
+              messageLength: _dependencies.config.messageLengthMax,
+            ),
         stores: _dependencies.chatListStores,
         unsent: ChatListUnsent(
           statusOf: outbox.unsent.statusOf,

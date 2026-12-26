@@ -28,4 +28,15 @@ final class ChatDocument {
 
   /// Its size in bytes, when the host knows it.
   final int? byteSize;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChatDocument &&
+      other.key == key &&
+      other.name == name &&
+      other.mimeType == mimeType &&
+      other.byteSize == byteSize;
+
+  @override
+  int get hashCode => Object.hash(key, name, mimeType, byteSize);
 }

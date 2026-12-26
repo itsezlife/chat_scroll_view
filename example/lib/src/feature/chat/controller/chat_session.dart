@@ -184,12 +184,8 @@ final class ChatSession {
         (teardowns) => ChatSession$Rights(
           teardowns,
           chat: chat,
-          initial: account.backend.chats.capabilitiesOf(
-            chat.chatId,
-            kind: kind,
-            messageLength: dependencies.messageLengthMax,
-            now: DateTime.now(),
-          ),
+          kind: kind,
+          messageLength: dependencies.messageLengthMax,
           feedback: feedback,
           selection: viewport.selection,
         ),
@@ -321,6 +317,7 @@ final class ChatSession {
         ChatSessionGroup.bodies,
         (teardowns) => ChatSession$Bodies(
           teardowns,
+          chat: chat,
           kind: kind,
           dependencies: dependencies,
           feedback: feedback,

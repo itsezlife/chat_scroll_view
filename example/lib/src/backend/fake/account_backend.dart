@@ -47,7 +47,8 @@ final class AccountBackend$Fake implements AccountBackend {
   /// The server's link opens on [monitor], the app's connection status,
   /// whose network going cuts it off; without a log to catch up over, it acts
   /// the catch-up of a reconnect. [commandLatency] is how long a chat list command
-  /// takes, an edit, a delete, a read mark and a request over the link too.
+  /// takes, an edit, a delete and a read mark too; what goes through the server's
+  /// `requests` has its own.
   ///
   /// The user's own media is told to [media] as its messages are read, the
   /// newest of each chat at once: the chat list's thumbs draw before any chat
@@ -64,11 +65,8 @@ final class AccountBackend$Fake implements AccountBackend {
     KeyValueStore? store,
   }) async {
     bool cut() => !monitor.network;
-    final link = server.link = ChatServerLink(
-      monitor,
-      actsCatchUp: draftOf == null,
-      latency: commandLatency,
-    );
+    final link = ChatServerLink(monitor, actsCatchUp: draftOf == null);
+    server.requests.isCut = () => !link.reachable.value;
     final log = await SyncSource$Fake.load(
       server: server,
       listsChats: draftOf != null,
@@ -106,7 +104,7 @@ final class AccountBackend$Fake implements AccountBackend {
       ),
       history: ChatHistoryRemote$Fake(server, rows),
       session: AccountSession$Fake(server.seed),
-      chats: AccountChats$Fake(server.seed),
+      chats: AccountChats$Fake(server),
     );
   }
 
@@ -196,6 +194,7 @@ final class AccountBackend$Fake implements AccountBackend {
   void dispose() {
     if (_$disposed) return;
     _$disposed = true;
+    server.requests.isCut = () => true;
     _$presence?.dispose();
     log.dispose();
     serverLink.dispose();

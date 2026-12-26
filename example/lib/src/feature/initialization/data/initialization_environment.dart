@@ -62,6 +62,7 @@ final class InitializationEnvironment {
     this.deviceSignals,
     this.outboxTransfers,
     this.peerReadDelay = ChatServer$Fake.peerReadDelay,
+    this.serverLatency = const Duration(milliseconds: 150),
     this.serverSeed = BundledAccount.seed,
     this.openSupabase = SupabaseProject.open,
     this.accountSync = true,
@@ -166,6 +167,10 @@ final class InitializationEnvironment {
   /// reads it (the second check); null leaves it unread, for a test that
   /// reads it on purpose (`ChatServer$Fake.markRead`).
   final Duration? peerReadDelay;
+
+  /// How long the in-process server takes to answer a request that goes
+  /// through its `requests`; a test that waits for none gives zero.
+  final Duration serverLatency;
 
   /// Makes the account the in-process server starts with, once per run, where
   /// [config] names that backend: its chats open with `messages`, a showcase

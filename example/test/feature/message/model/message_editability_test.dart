@@ -8,7 +8,6 @@ library;
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:chat_scroll_view_example/src/backend/fake/seed_rights.dart';
-import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/content/lottie_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/content/static_sticker_pack.dart';
@@ -20,6 +19,7 @@ import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.da
 import 'package:chat_ui/chat_ui.dart' show MessageMenuDelivery;
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../../../support/seed_capabilities.dart';
 
 ChatMessage$User _message(String content) => ChatMessage$User(
   id: 1,
@@ -36,12 +36,7 @@ bool _canEdit(
   ChatCapabilities? chat,
 }) => MessageEditability.canEdit(
   message,
-  chat:
-      chat ??
-      SeedRights.member.resolve(
-        DateTime(2026),
-        messageLength: AppConfig.defaultMessageLengthMax,
-      ),
+  chat: chat ?? SeedCapabilities.of(SeedRights.member, DateTime(2026)),
   policy: MessageEditPolicy.android,
   now: DateTime(2026, 12, 24),
   isOwn: false,

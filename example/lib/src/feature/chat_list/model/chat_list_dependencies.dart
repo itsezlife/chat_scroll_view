@@ -57,8 +57,9 @@ final class ChatListDependencies {
   /// Whether a chat is the user's own saved one.
   final bool Function(CachedChatId chat) isSaved;
 
-  /// What the user may do now in the chat an entry opens: whether its row
-  /// takes files dragged over it.
+  /// What the user may do now in the chat an entry opens, as far as the app
+  /// knows: whether its row takes files dragged over it. Read for a row only
+  /// when a drag is over it, as a chat not asked about yet is asked then.
   final ChatCapabilities Function(ChatListEntry entry) capabilitiesOf;
 
   /// The choices kept on the device.

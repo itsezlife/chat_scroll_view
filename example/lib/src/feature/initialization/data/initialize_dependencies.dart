@@ -13,6 +13,7 @@ import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/platform/database.dart';
 import 'package:chat_scroll_view_example/src/common/storage/database.dart';
+import 'package:chat_scroll_view_example/src/feature/account/controller/account_chat_facts.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/account_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/app/controller/frame_rate_boost.dart';
@@ -523,13 +524,14 @@ _dependencySteps = <String, _InitializationStep>{
       AppBackend.fake => await AccountBackend$Fake.open(
         server: context.teardowns.own(
           await ChatServer$Fake.load(
-            dependencies.keyValueStore,
-            seed: context.environment.serverSeed(
-              messages: config.bundledMessages,
-              showcaseClips: dependencies.lab.showcaseBodies,
-            ),
-            readDelay: context.environment.peerReadDelay,
-          ),
+              dependencies.keyValueStore,
+              seed: context.environment.serverSeed(
+                messages: config.bundledMessages,
+                showcaseClips: dependencies.lab.showcaseBodies,
+              ),
+              readDelay: context.environment.peerReadDelay,
+            )
+            ..requests.latency = context.environment.serverLatency,
           (server) => server.dispose(),
         ),
         // Without account sync nothing reads the log: it lists no chat
@@ -655,12 +657,22 @@ _dependencySteps = <String, _InitializationStep>{
             withPresence: environment.presence,
           )
         : null;
+    final chatFacts = context.teardowns.own(
+      AccountChatFacts(
+        chats: backend.chats,
+        storage: dependencies.keyValueStore,
+        connection: connection.monitor,
+      ),
+      (facts) => facts.dispose(),
+    );
+    if (followed?.sync.engine case final engine?) chatFacts.follow(engine);
     final chats = ChatComposition.repository(
       backend: backend,
       cache: dependencies.messageCache,
       outbox: outbox,
       centerBands: stores.centerBands,
       drafts: stores.drafts,
+      facts: chatFacts,
       sync: followed?.sync,
     );
     dependencies.account = switch (followed) {
@@ -669,6 +681,7 @@ _dependencySteps = <String, _InitializationStep>{
         connection: connection,
         outbox: outbox,
         chats: chats,
+        chatFacts: chatFacts,
         lastSeen: stores.lastSeen,
         sync: sync,
         presence: presence,
@@ -678,6 +691,7 @@ _dependencySteps = <String, _InitializationStep>{
         connection: connection,
         outbox: outbox,
         chats: chats,
+        chatFacts: chatFacts,
         lastSeen: stores.lastSeen,
       ),
     };

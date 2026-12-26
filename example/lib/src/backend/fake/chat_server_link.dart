@@ -28,17 +28,11 @@ import 'package:flutter/foundation.dart' as foundation;
 /// tells the app, only the probe.
 ///
 /// At launch the link is up when the network is, with no acted catch-up.
-///
-/// ## Requests
-///
-/// What the app asks the server passes [request], so each takes [latency] and
-/// meets the cut and a refusal ([nextRefusal]) alike.
 final class ChatServerLink {
   /// The server's link on [monitor], up while the monitor has a network.
   ChatServerLink(
     ConnectionMonitor monitor, {
     this.actsCatchUp = true,
-    this.latency = Duration.zero,
     this.handshake = const Duration(milliseconds: 700),
     this.catchUp = const Duration(milliseconds: 900),
     LinkProbePolicy policy = LinkProbePolicy.standard,
@@ -64,9 +58,6 @@ final class ChatServerLink {
   /// How long the link takes to come back: one probe's round trip.
   final Duration handshake;
 
-  /// How long a [request] takes.
-  final Duration latency;
-
   /// How long the acted catch-up after a reconnect runs.
   final Duration catchUp;
 
@@ -87,29 +78,6 @@ final class ChatServerLink {
   Timer? _$catchUpTimer;
   ConnectionCatchUp? _$catchUp;
   bool _$disposed = false;
-
-  /// The code the server refuses the next [request] with, once; null lets
-  /// it answer.
-  String? nextRefusal;
-
-  /// The server's [answer], [latency] from now.
-  ///
-  /// Throws [ChatServerUnreachable] when the server is not reached, on the
-  /// way there or back, and [ChatServerRefused] for a refusal.
-  Future<T> request<T>(T Function() answer) async {
-    _checkReached();
-    if (latency > Duration.zero) await Future<void>.delayed(latency);
-    _checkReached();
-    if (nextRefusal case final code?) {
-      nextRefusal = null;
-      throw ChatServerRefused(code);
-    }
-    return answer();
-  }
-
-  void _checkReached() {
-    if (_$disposed || !reachable.value) throw const ChatServerUnreachable();
-  }
 
   void _follow() {
     if (!_monitor.network) _stopReconnect();
@@ -165,25 +133,4 @@ final class ChatServerLink {
     link.dispose();
     silent.dispose();
   }
-}
-
-/// The in-process server was not reached by a [ChatServerLink.request].
-final class ChatServerUnreachable implements Exception {
-  /// The failure.
-  const ChatServerUnreachable();
-
-  @override
-  String toString() => 'ChatServerUnreachable()';
-}
-
-/// The in-process server refused a [ChatServerLink.request].
-final class ChatServerRefused implements Exception {
-  /// The refusal with [code].
-  const ChatServerRefused(this.code);
-
-  /// Why, as the server names it.
-  final String code;
-
-  @override
-  String toString() => 'ChatServerRefused($code)';
 }

@@ -1,6 +1,7 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_open_window.dart';
+import 'package:chat_scroll_view_example/src/feature/account/model/chat_facts_state.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_open_position.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
@@ -19,6 +20,7 @@ final class OpenedChat {
     required this.chatId,
     required this.source,
     required this.outbox,
+    required this.facts,
     required this.readMark,
     required this.position,
     required this.centerBand,
@@ -41,6 +43,11 @@ final class OpenedChat {
   /// The chat's side of the outbox, bound to [source] and restored: every
   /// chat sends, edits and deletes through it.
   final OutboxChat outbox;
+
+  /// What the server says of the chat beside its messages, live: the user's
+  /// rights, the member count, the documents the messages name. It opens with
+  /// what the device kept, and the server's answer takes its place.
+  final ValueListenable<ChatFactsState> facts;
 
   /// The newest row read as the chat opened; null where no mark is known, or
   /// where none is kept ([sendsReadMarks]).

@@ -2,6 +2,8 @@
 /// dependencies.
 library;
 
+import 'dart:ui' show FrameTiming;
+
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization.dart';
@@ -10,6 +12,7 @@ import 'package:chat_scroll_view_example/src/feature/initialization/model/depend
 import 'package:chat_scroll_view_example/src/feature/initialization/widget/app_error.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:l/l.dart';
 
 import '../../../support/test_dependencies.dart';
 
@@ -77,5 +80,61 @@ void main() {
     await tester.pump();
     expect(tester.binding.sendFramesToEngine, isTrue);
     expect(made, same(injected.dependencies));
+  });
+
+  testWidgets('the start logs how long the first frame took, once', (
+    tester,
+  ) async {
+    // Starts of other tests still wait for a frame to report.
+    tester.binding.platformDispatcher.onReportTimings?.call([
+      FrameTiming(
+        vsyncStart: 0,
+        buildStart: 0,
+        buildFinish: 0,
+        rasterStart: 0,
+        rasterFinish: 0,
+        rasterFinishWallTime: 0,
+      ),
+    ]);
+    final lines = <String>[];
+    final logged = l.listen((message) {
+      if ('${message.message}'.contains('first frame')) {
+        lines.add('${message.message}');
+      }
+    });
+    addTearDown(logged.cancel);
+    final startedAt = DateTime.now();
+    await tester.runAsync(
+      () => $initializeApp(
+        environment: testEnvironment(),
+        run: (_) {},
+        onSuccess: (dependencies) => addTearDown(dependencies.dispose),
+      ),
+    );
+
+    // The engine's report of a frame on the screen 5 s after the start.
+    FrameTiming frameAt(DateTime rasterized) => FrameTiming(
+      vsyncStart: 0,
+      buildStart: 0,
+      buildFinish: 0,
+      rasterStart: 0,
+      rasterFinish: 0,
+      rasterFinishWallTime: rasterized.microsecondsSinceEpoch,
+    );
+    final report = tester.binding.platformDispatcher.onReportTimings!;
+    report([frameAt(startedAt.add(const Duration(seconds: 5)))]);
+    tester.binding.platformDispatcher.onReportTimings?.call([
+      frameAt(startedAt.add(const Duration(seconds: 9))),
+    ]);
+    await tester.runAsync(pumpEventQueue);
+    // Lets the held first frame go.
+    tester.binding.scheduleFrame();
+    await tester.pump();
+
+    expect(lines, hasLength(1));
+    final ms = int.parse(
+      RegExp(r'first frame \| (\d+) ms').firstMatch(lines.single)!.group(1)!,
+    );
+    expect(ms, inInclusiveRange(4000, 5000));
   });
 }

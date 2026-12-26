@@ -8,6 +8,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dar
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_open_window.dart';
+import 'package:chat_scroll_view_example/src/feature/account/controller/account_chat_facts.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_center_band_store.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_history.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_open_position_resolver.dart';
@@ -25,30 +26,34 @@ import 'package:flutter/foundation.dart';
 /// | --- | --- |
 /// | the source | the one the outbox kept from an earlier open, else a new one |
 /// | the outbox | bound to the source and restored: the messages an earlier run left sending are in |
+/// | the facts | what the device kept of them, the server asked beside |
 /// | the read mark | the latest of what the server, the account's list and the device's own unsent mark say |
 /// | the position | from the read mark and the reading position kept on the device |
 final class ChatOpening {
   /// Opens chats sending through [outbox] as [session]'s user, their places
   /// and unsent texts kept in [centerBands] and [drafts].
   ///
-  /// [accountReadMark] is the read mark the account's chat list has of a
+  /// [facts] is what the app knows of each chat. [accountReadMark] is the read mark the account's chat list has of a
   /// chat; null where account sync does not run.
   const ChatOpening({
     required AppOutbox outbox,
     required AccountSession session,
     required ChatCenterBandStore centerBands,
     required DraftStore drafts,
+    required AccountChatFacts facts,
     required int? Function(ChatId chatId)? accountReadMark,
   }) : _outbox = outbox,
        _session = session,
        _centerBands = centerBands,
        _drafts = drafts,
+       _facts = facts,
        _accountReadMark = accountReadMark;
 
   final AppOutbox _outbox;
   final AccountSession _session;
   final ChatCenterBandStore _centerBands;
   final DraftStore _drafts;
+  final AccountChatFacts _facts;
   final int? Function(ChatId chatId)? _accountReadMark;
 
   /// Opens [chatId], its source made by [load] where the outbox holds none.
@@ -58,6 +63,8 @@ final class ChatOpening {
     required Future<ChatDataSource> Function() load,
     required bool outlivesLaunch,
   }) async {
+    // Beside the messages: the device's copy, never the server's answer.
+    final facts = _facts.open(chatId);
     final chat = _outbox.chat(chatId);
     final source = chat.source ?? await _load(chat, load);
     final OutboxBinding binding;
@@ -109,6 +116,7 @@ final class ChatOpening {
       chatId: chatId,
       source: source,
       outbox: chat,
+      facts: await facts,
       readMark: readMark,
       position: position,
       centerBand: centerBand,

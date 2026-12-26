@@ -2,6 +2,7 @@ import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/feature/account/controller/account_chat_facts.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_lab.dart';
@@ -43,6 +44,7 @@ abstract final class ChatComposition {
     required AppOutbox outbox,
     required ChatCenterBandStore centerBands,
     required DraftStore drafts,
+    required AccountChatFacts facts,
     required AccountSync? sync,
   }) => ChatRepository$Account(
     opening: opening(
@@ -50,6 +52,7 @@ abstract final class ChatComposition {
       outbox: outbox,
       centerBands: centerBands,
       drafts: drafts,
+      facts: facts,
       sync: sync,
     ),
     history: (chatId) => history(
@@ -155,12 +158,14 @@ abstract final class ChatComposition {
     required AppOutbox outbox,
     required ChatCenterBandStore centerBands,
     required DraftStore drafts,
+    required AccountChatFacts facts,
     required AccountSync? sync,
   }) => ChatOpening(
     outbox: outbox,
     session: session,
     centerBands: centerBands,
     drafts: drafts,
+    facts: facts,
     accountReadMark: sync?.readMarkOf,
   );
 }

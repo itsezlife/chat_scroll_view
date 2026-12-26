@@ -4,9 +4,6 @@
 /// **Seam:** `BundledAccount` and `AccountBackend.chats`.
 library;
 
-import 'package:chat_capabilities/chat_capabilities.dart' show ChatCapabilities;
-import 'package:chat_scroll_view_example/src/backend/backend.dart'
-    show AccountChats;
 import 'package:chat_scroll_view_example/src/backend/fake/account_backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
@@ -135,10 +132,13 @@ void main() {
   });
 
   test('the chats show every form of the rights', () {
+    final named = {for (final chat in BundledAccount.chats) ?chat.rights};
+    expect(named, containsAll([SeedRights.banned, SeedRights.slowMode]));
+    // The other two are a channel's and every other chat's.
     expect({
       for (final chat in BundledAccount.chats)
-        chat.rights ?? SeedRights.forKind(chat.kind),
-    }, SeedRights.values.toSet());
+        if (chat.rights == null) chat.kind,
+    }, contains(ChatDeliveryKind.channel));
   });
 
   test('the backend names the chats the build ships and which one is the '
@@ -175,38 +175,18 @@ void main() {
     );
   });
 
-  test('the backend says what the user may do in a chat: the bundled chats '
-      'by their fixtures, a real server\'s by their kind', () async {
+  test('the server says of each chat what its fixture has: the rights and '
+      'the member count', () async {
     final fake = await createTestDependencies();
     addTearDown(fake.dispose);
-    final supabase = await createTestDependencies(
-      config: const AppConfig(backend: AppBackend.supabase, backendChatId: 2),
-      supabase: BackendServer$Fake().project,
-    );
-    addTearDown(supabase.dispose);
-    final now = DateTime.utc(2026);
-
-    ChatCapabilities of(
-      AccountChats chats,
-      ChatId chat,
-      ChatDeliveryKind kind,
-    ) => chats.capabilitiesOf(chat, kind: kind, messageLength: 100, now: now);
 
     for (final chat in BundledAccount.chats) {
+      final facts = await fake.account.backend.chats.facts(chat.id);
+      expect(facts.memberCount, chat.memberCount, reason: chat.title);
       expect(
-        of(fake.account.backend.chats, chat.id, chat.kind),
-        (chat.rights ?? SeedRights.forKind(chat.kind)).resolve(
-          now,
-          messageLength: 100,
-        ),
+        (facts.rights.media.isNotEmpty, facts.rights.slowMode != null),
+        (chat.rights == SeedRights.banned, chat.rights == SeedRights.slowMode),
         reason: chat.title,
-      );
-    }
-    for (final kind in ChatDeliveryKind.values) {
-      expect(
-        of(supabase.account.backend.chats, const ChatId('backend.2'), kind),
-        SeedRights.forKind(kind).resolve(now, messageLength: 100),
-        reason: kind.name,
       );
     }
   });

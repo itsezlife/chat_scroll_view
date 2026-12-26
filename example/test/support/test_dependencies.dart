@@ -152,6 +152,9 @@ InitializationEnvironment testEnvironment({
   // No peer reads on a timer: a test reads on purpose (`markRead`), and no
   // timer outlives it.
   peerReadDelay: null,
+  // Its answers come with no timer of their own; a test that wants a slow
+  // server says so (`ChatServer$Fake.requests`).
+  serverLatency: Duration.zero,
 );
 
 /// The app's dependencies over [testEnvironment], for host-integration

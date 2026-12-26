@@ -57,7 +57,7 @@ start-up work composes itself in `data/<feature>_composition.dart`.
 | `media_save/` | saving, sharing and opening media and files | `ChatMediaSaves`, `DeviceFiles` | mpx's `MediaSaver`, `FileOpener` |
 | `media_stack/` | the bytes store, decoders, asset cache and pipeline | `MediaStackComposition`, `MediaPipelineComposition` | `PlaybackTuning`, `MediaTrace` |
 | `packs/` | what the panel lists: emoji, stickers, GIFs, installed packs, and the commands on them | `PacksComposition`, `PanelContent`, `LibraryActions` | `CollectionSource`, `SearchSource`, `PackSource` |
-| `capabilities/` | the open chat's rights and content protection | `ChatCapabilitiesBinding` | the `ChatCapabilities` that `AccountChats` answers |
+| `capabilities/` | the open chat's rights and content protection | `ChatCapabilitiesBinding` | the chat's `ChatRights`, live in `OpenedChat.facts` |
 | `wallpaper/` | the chats' wallpaper | `AppWallpaper`, `AppWallpaperScope` | `WallpaperChoice` |
 | `notifications/` | message notifications, the permission, their settings | `NotificationsComposition` | `PlatformNotifications`, `NotifySettingsServer` |
 | `settings/` | the settings page and its row widgets | `SettingsPage` | `SettingsGroups`; a group left out hides its section |
@@ -123,17 +123,18 @@ of a server. The start-up step "Connect the backend" builds one from
 | `push` | `AccountPush`: a `PushRegistry` (`content_model`) and a `PushTokenSource` | the device's push registration; nothing calls it yet |
 | `uploads` | `UploadTransport` (`mpx_transfer`) | where media uploads go, unless `CHAT_UPLOAD_SERVER` names a server |
 | `link` | `TransportLink` (`content_model`) | whether the server can be reached |
-| `chats` | `AccountChats` | the chat opened by default, chats known before sync, the user's rights in a chat |
+| `chats` | `AccountChats` | the chat opened by default, chats known before sync; asked of one chat (`facts`): the user's rights, the member count, the documents its messages name |
 | `mentions` | `MentionDirectory` | who and which hashtags the composer suggests |
 
 `dispose()` lets go of the server.
 
 To add one, write the class, give `AppBackend` a value for it and add its case
 to "Connect the backend" in
-`lib/src/feature/initialization/data/initialize_dependencies.dart`. Four
+`lib/src/feature/initialization/data/initialize_dependencies.dart`. Five
 members have a contract test that both servers here run; add your class to it: `test/backend/account_messages_test.dart`,
-`account_commands_test.dart`, `chat_history_remote_test.dart` and
-`account_reactions_test.dart` (which reactions there are). For `sync`,
+`account_commands_test.dart`, `account_chats_test.dart`,
+`chat_history_remote_test.dart` and `account_reactions_test.dart` (which
+reactions there are). For `sync`,
 `presence` and `reactions`, `content_model/testing.dart` has
 `SyncSourceContract`, `PresenceSourceContract`, `ReactorsSourceContract` and
 `UnreadReactionsSourceContract`.
@@ -147,10 +148,11 @@ members have a contract test that both servers here run; add your class to it: `
 | Recently sent files on the attach sheet's Files page | the chat's sent documents | none: its messages carry no media; the device's own files are listed |
 | A chat's draft in the list | written by the composer | read from other devices; the composer keeps its own on the device |
 | `@` and `#` suggestions | a fixed list | none, and a pasted mention stays plain text |
-| The user's rights in a chat | set per chat | told for reactions alone (`get_reaction_rules`): a channel is read-only, everything else is allowed |
+| The user's rights in a chat | set per chat | told for reactions alone (`get_reaction_rules`): a channel is read-only, everything else is allowed, files up to 2000 MB |
 | Which reactions there are | a list in the server's order | none named: the message menu has no emoji strip where the chat allows all, the settings no quick reaction to choose, and a chip shows the emoji's glyph; a chat with a list of its own (`reactions_list`) offers that list |
 | The saved chat | one | none |
 | A group's or channel's member count | made up per chat | not told: the header says none |
+| Documents a message names by id | two of the bundled files | none: the message shows the document's name |
 | Who wrote an imported message | the bundled discussion's authors | rows of the seeded discussion carry a `legacy_sender`; which of those names are the importing user is a list in `lib/src/backend/supabase/legacy_senders.dart` |
 | A message from a peer while the app is away | the lab posts it | send it from another device |
 

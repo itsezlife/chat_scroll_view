@@ -11,7 +11,9 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_facts.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/feature/account/model/chat_facts_state.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_history.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_opening.dart';
@@ -130,6 +132,7 @@ void main() {
         session: dependencies.account.backend.session,
         centerBands: dependencies.chatStores.centerBands,
         drafts: dependencies.chatStores.drafts,
+        facts: dependencies.account.chatFacts,
         accountReadMark: accountReadMark,
       ),
       history: (_) async {
@@ -324,6 +327,7 @@ void main() {
         outbox: dependencies.account.outbox,
         centerBands: dependencies.chatStores.centerBands,
         drafts: dependencies.chatStores.drafts,
+        facts: dependencies.account.chatFacts,
         sync: null,
       );
 
@@ -367,6 +371,7 @@ void main() {
         outbox: synced.account.outbox,
         centerBands: synced.chatStores.centerBands,
         drafts: synced.chatStores.drafts,
+        facts: synced.account.chatFacts,
         sync: sync,
       ).open(chat);
 
@@ -391,6 +396,26 @@ void main() {
       server.markReadByUser(chat, second.id);
       await _until(() => sync.readMarkOf(chat) == second.id);
       expect(heard, 1);
+    });
+
+    test('a chat never waits for what the server says of it, and hears what '
+        'the server changes by the account sync', () async {
+      final synced = await createTestDependencies(accountSync: true);
+      addTearDown(synced.dispose);
+      const chat = ChatId('ada');
+      final server = LabBackend(synced.account).server!;
+      var reached = false;
+      server.requests.isCut = () => !reached;
+
+      final opened = await synced.account.chats.open(chat);
+      expect(opened.facts.value.facts, const ChatFacts());
+
+      await _until(() => opened.facts.value is ChatFactsState$Failed);
+      reached = true;
+      const facts = ChatFacts(memberCount: 3);
+      server.changeChatFacts(chat, facts);
+      await _until(() => opened.facts.value is ChatFactsState$Loaded);
+      expect(opened.facts.value.facts, facts);
     });
 
     test("a harness's chat opens over its own messages, and is no server's "

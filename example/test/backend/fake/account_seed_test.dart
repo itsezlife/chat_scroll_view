@@ -6,7 +6,6 @@
 /// server, its stored form and the parts of `AccountBackend$Fake`.
 library;
 
-import 'package:chat_capabilities/chat_capabilities.dart' show SlowMode$Active;
 import 'package:chat_scroll_view_example/src/backend/fake/account_backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_history_remote.dart';
@@ -75,24 +74,10 @@ void main() {
       expect((a.session.account, b.session.account), ('ours', 'theirs'));
       expect(a.chats.bundled.single.title, 'Ours');
       expect(b.chats.bundled.single.title, 'Theirs');
-      expect(a.chats.memberCountOf(_group, kind: ChatDeliveryKind.group), 3);
-      expect(b.chats.memberCountOf(_group, kind: ChatDeliveryKind.channel), 9);
-      final now = DateTime.utc(2026);
-      expect(
-        a.chats
-            .capabilitiesOf(
-              _group,
-              kind: ChatDeliveryKind.group,
-              messageLength: 10,
-              now: now,
-            )
-            .slowMode,
-        isA<SlowMode$Active>().having(
-          (mode) => mode.interval,
-          'interval',
-          const Duration(seconds: 5),
-        ),
-      );
+      final facts = (await a.chats.facts(_group), await b.chats.facts(_group));
+      expect((facts.$1.memberCount, facts.$2.memberCount), (3, 9));
+      expect(facts.$1.rights.slowMode, const Duration(seconds: 5));
+      expect(facts.$2.rights.slowMode, isNull);
       expect(a.mentions.suggestionsOf('hashtag', '').single.label, '#ours');
       expect(b.mentions.suggestionsOf('hashtag', '').single.label, '#theirs');
     });
