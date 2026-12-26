@@ -360,6 +360,46 @@ final bar = PlayerBarController(
 | which items a screen shows, when it has no bar | `filter`, `isSuppressed` |
 | the words | `ChromeStrings.player` |
 
+### Playing a chat's items
+
+The app has one `SharedPlayer`; a chat gives it what its rows show. A
+`ChatPlaybackEntry` is one voice, round video or piece of music of a message;
+the host reads them from its messages.
+
+```dart
+final store = await ChatPlaybackStore.load(keyValues, namespace: 'player');
+final player = PolicySharedPlayer(
+  // …
+  store: store,
+  listened: ChatListenedSink(contentOpened), // its policy says what counts
+);
+
+// With the chat's screen; what plays goes on without it.
+final playback = ChatItemPlayback(
+  player: player,
+  owner: chatId,
+  entryOf: rows.playbackEntryOf,
+  startOf: (entry) => store.positionOf(entry.key),
+  queueOf: (entry) => PlaybackSourceQueue(
+    ChatHistoryQueueSource(
+      start: entry,
+      shown: source,
+      open: () => histories.open(chatId), // a ChatPlaybackHistory of its own
+      entriesOf: playbackEntriesOf,
+    ),
+    policy: queuePolicy,
+  ),
+);
+MediaItemPlaybackScope(playback: playback, child: chat);
+```
+
+| To change | Give |
+| --- | --- |
+| what a tap starts | `queueOf`: any `PlaybackQueue`; over a list of your own, `ChatListQueueSource` |
+| what counts as listened to | the `ContentOpenedPolicy` of `ContentOpened`, `ChatListenedSink.kinds` |
+| what plays, and as what | the entries you read from a message |
+| how loud an item is, its transcript | `level`, `onTranscript` |
+
 ### Recording
 
 The host brings the record session; `chat_ui` knows only its contract. With no

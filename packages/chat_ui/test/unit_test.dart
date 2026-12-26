@@ -81,6 +81,18 @@ import 'page_down/page_down_controller_test.dart'
     as page_down_page_down_controller_test;
 import 'page_down/page_down_read_policy_test.dart'
     as page_down_page_down_read_policy_test;
+import 'playback/chat_history_queue_source_test.dart'
+    as playback_chat_history_queue_source_test;
+import 'playback/chat_item_playback_test.dart'
+    as playback_chat_item_playback_test;
+import 'playback/chat_list_queue_source_test.dart'
+    as playback_chat_list_queue_source_test;
+import 'playback/chat_listened_sink_test.dart'
+    as playback_chat_listened_sink_test;
+import 'playback/chat_playback_entry_test.dart'
+    as playback_chat_playback_entry_test;
+import 'playback/chat_playback_store_test.dart'
+    as playback_chat_playback_store_test;
 import 'player/player_bar_notice_test.dart' as player_player_bar_notice_test;
 import 'player/player_bar_policy_test.dart' as player_player_bar_policy_test;
 import 'player/player_bar_speed_test.dart' as player_player_bar_speed_test;
@@ -472,6 +484,30 @@ void main() {
   );
   group('record_record_live_wave_test', record_record_live_wave_test.main);
   group('record_record_wave_test', record_record_wave_test.main);
+  group(
+    'playback_chat_history_queue_source_test',
+    playback_chat_history_queue_source_test.main,
+  );
+  group(
+    'playback_chat_item_playback_test',
+    playback_chat_item_playback_test.main,
+  );
+  group(
+    'playback_chat_list_queue_source_test',
+    playback_chat_list_queue_source_test.main,
+  );
+  group(
+    'playback_chat_listened_sink_test',
+    playback_chat_listened_sink_test.main,
+  );
+  group(
+    'playback_chat_playback_entry_test',
+    playback_chat_playback_entry_test.main,
+  );
+  group(
+    'playback_chat_playback_store_test',
+    playback_chat_playback_store_test.main,
+  );
   group('player_player_bar_notice_test', player_player_bar_notice_test.main);
   group('player_player_bar_policy_test', player_player_bar_policy_test.main);
   group('player_player_bar_speed_test', player_player_bar_speed_test.main);

@@ -37,6 +37,11 @@
 /// Recording in a chat, with no widget: `ChatRecordController` over the app's
 /// record session, which asks the `ChatRecordDesk`.
 ///
+/// A chat's voices, round videos and music in the app's shared player: the
+/// rows' playback (`ChatItemPlayback`), the queue beside a tapped item
+/// (`ChatHistoryQueueSource`, `ChatListQueueSource`), what was listened to
+/// (`ChatListenedSink`) and what is remembered (`ChatPlaybackStore`).
+///
 /// The player bar, with no widget: `PlayerBarController` over the app's shared
 /// player, by a `PlayerBarPolicy`.
 ///
@@ -149,6 +154,14 @@ export 'src/page_down/page_down_controller.dart';
 export 'src/page_down/page_down_read_policy.dart';
 export 'src/page_down/page_down_state.dart';
 export 'src/page_down/page_down_viewport.dart';
+export 'src/playback/chat_history_queue_source.dart';
+export 'src/playback/chat_item_playback.dart';
+export 'src/playback/chat_list_queue_source.dart';
+export 'src/playback/chat_listened_sink.dart';
+export 'src/playback/chat_playback_entry.dart';
+export 'src/playback/chat_playback_history.dart';
+export 'src/playback/chat_playback_list.dart';
+export 'src/playback/chat_playback_store.dart';
 export 'src/player/player_bar_controller.dart';
 export 'src/player/player_bar_facts.dart';
 export 'src/player/player_bar_notice.dart';
