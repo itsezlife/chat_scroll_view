@@ -365,7 +365,7 @@ second version beside drift's, for tables the host already versions).
   otherwise (`rememberSpan`; `askSpan` since 2026-12-26, which asks too, so
   that a change made meanwhile wins over the answer).
 
-## Amendment (2026-12-26, proposed): deletes, arrivals and answers on their way
+## Amendment (2026-12-26): deletes, arrivals and answers on their way
 
 - **A deleted row is removed, by `removeMessages`.** A refetch writes the rows
   it is answered and leaves the others in place, so a row deleted on the
