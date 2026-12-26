@@ -9,13 +9,10 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/discussion_au
 import 'package:chat_scroll_view_example/src/backend/fake/seed_rights.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart'
     show BundledMessages;
-import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
-import 'package:chat_scroll_view_example/src/common/content/lottie_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/common/content/static_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/common/content/video_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/self_user.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:content_model/content_model.dart' show UserId;
 
 /// The account the app ships with, for a run with no server of its own: the
@@ -54,18 +51,8 @@ abstract final class BundledAccount {
         document.id: document.document,
     },
     files: const [...BundledDocuments.all, ...BundledPhotos.all],
-    packs: [
-      LottieStickerPack.pack,
-      StaticStickerPack.pack,
-      VideoStickerPack.pack,
-      AnimatedEmojiPack.pack,
-    ],
-    content: const [
-      ...AnimatedEmojiPack.emoji,
-      ...LottieStickerPack.stickers,
-      ...StaticStickerPack.stickers,
-      ...VideoStickerPack.items,
-    ],
+    packs: BundledPacks.packs,
+    content: BundledPacks.items,
     handles: BundledMentions.users,
     hashtags: BundledMentions.tags,
     legacySenders: DiscussionAuthors.namesOf(me.id),

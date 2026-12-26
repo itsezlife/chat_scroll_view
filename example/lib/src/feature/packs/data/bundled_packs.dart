@@ -3,23 +3,30 @@ import 'package:chat_scroll_view_example/src/common/content/lottie_sticker_pack.
 import 'package:chat_scroll_view_example/src/common/content/static_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/content/video_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundle_fetcher.dart';
 import 'package:content_model/content_model.dart';
-import 'package:flutter/services.dart';
-import 'package:mpx_core/mpx_core.dart';
 
-/// The packs the app bundles, as the host's asset pipeline, its recents and
-/// its pack source see them: one lookup, one fetcher, one resolver, one list
-/// of descriptors and one pack lookup over all of them, so a pack added here
-/// is served, described and known in one place.
+/// The packs whose files the app bundles, as what the in-process server
+/// starts with: a pack added here is served, described and searched.
 abstract final class BundledPacks {
-  /// The descriptor of every item of every pack, for the asset pipeline.
-  static Iterable<ContentDescriptor> get descriptors => [
-    ...AnimatedEmojiPack.descriptors,
-    ...LottieStickerPack.descriptors,
-    ...StaticStickerPack.descriptors,
-    ...VideoStickerPack.descriptors,
+  /// The packs, in the order an account is given them.
+  static final List<Pack> packs = [
+    LottieStickerPack.pack,
+    StaticStickerPack.pack,
+    VideoStickerPack.pack,
+    AnimatedEmojiPack.pack,
   ];
+
+  /// Every piece of content, the clips and GIFs of no pack among it.
+  static const List<BundledItem> items = [
+    ...AnimatedEmojiPack.emoji,
+    ...LottieStickerPack.stickers,
+    ...StaticStickerPack.stickers,
+    ...VideoStickerPack.items,
+  ];
+
+  /// What each of [items] is.
+  static Iterable<ContentDescriptor> get descriptors =>
+      items.map((item) => item.descriptor);
 
   /// The item of [key] in any pack, or null for content of none.
   static BundledItem? of(ContentKey key) =>
@@ -32,33 +39,11 @@ abstract final class BundledPacks {
   /// [DescribeContent] over the bundled packs alone.
   static ContentDescriptor? describe(ContentKey key) => of(key)?.descriptor;
 
-  /// The pack [id] as the host's pack source serves it, or null for an id
+  /// The pack [id], or null for an id
   /// that is no bundled pack. Each item's descriptor names the pack it is in.
   static Pack? packOf(PackId id) => _packs[id];
 
   static final Map<PackId, Pack> _packs = {
-    for (final pack in [
-      AnimatedEmojiPack.pack,
-      LottieStickerPack.pack,
-      StaticStickerPack.pack,
-      VideoStickerPack.pack,
-    ])
-      pack.id: pack,
+    for (final pack in packs) pack.id: pack,
   };
-
-  /// A fetcher that reads every pack's files from [bundle].
-  static ContentFetcher fetcher(AssetBundle bundle) =>
-      BundleFetcher(bundle, pathOf: (key) => of(key)?.assetPath);
-
-  /// A resolver that knows the keys of every pack and nothing else.
-  static ContentResolver resolver() => const _PacksResolver();
-}
-
-final class _PacksResolver implements ContentResolver {
-  const _PacksResolver();
-
-  @override
-  Future<Map<ContentKey, ContentDescriptor>> resolve(
-    Iterable<ContentKey> keys,
-  ) async => {for (final key in keys) key: ?BundledPacks.of(key)?.descriptor};
 }

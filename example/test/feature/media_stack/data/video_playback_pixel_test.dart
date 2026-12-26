@@ -20,6 +20,8 @@ import 'package:mpx_core/testing.dart';
 import 'package:mpx_video_decoder/mpx_video_decoder.dart';
 import 'package:mpx_video_decoder/testing.dart';
 
+import '../../../support/bundled_packs_fetcher.dart';
+
 /// The app bundle as the files under `assets/` on disk.
 final class _DiskBundle extends CachingAssetBundle {
   @override
@@ -28,6 +30,9 @@ final class _DiskBundle extends CachingAssetBundle {
 }
 
 void main() {
+  // The cache tells its readers through the scheduler.
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   late PlaybackClock clock;
   late ChangeNotifier pressure;
 
@@ -84,7 +89,7 @@ void main() {
     expect(playback, isNotNull);
 
     final pipeline = AssetPipeline(
-      fetcher: BundledPacks.fetcher(_DiskBundle()),
+      fetcher: BundledPacksFetcher.of(_DiskBundle()),
       decoders: DecoderRegistry()..register(MediaKind.video, playback!.decoder),
     );
     for (final descriptor in BundledPacks.descriptors) {

@@ -14,6 +14,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
 
+import '../../../support/bundled_packs_fetcher.dart';
+
 /// The app bundle as the files under `assets/` on disk.
 final class _DiskBundle extends CachingAssetBundle {
   @override
@@ -64,7 +66,7 @@ void main() {
       ticks = ManualPlaybackTickSource();
       // The still form only: the animated one has no part in a sticker.
       pipeline = AssetPipeline(
-        fetcher: BundledPacks.fetcher(_DiskBundle()),
+        fetcher: BundledPacksFetcher.of(_DiskBundle()),
         decoders: DecoderRegistry()
           ..register(MediaKind.still, const ImageCodecDecoder()),
       );

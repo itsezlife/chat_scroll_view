@@ -18,6 +18,8 @@ import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
 import 'package:mpx_lottie/mpx_lottie.dart';
 
+import '../../../support/bundled_packs_fetcher.dart';
+
 /// The app bundle as the files under `assets/` on disk.
 final class _DiskBundle extends CachingAssetBundle {
   @override
@@ -79,7 +81,7 @@ void main() {
         startTimer: timers.start,
       );
       pipeline = AssetPipeline(
-        fetcher: BundledPacks.fetcher(_DiskBundle()),
+        fetcher: BundledPacksFetcher.of(_DiskBundle()),
         decoders: DecoderRegistry()
           ..register(
             MediaKind.vectorAnimation,
