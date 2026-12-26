@@ -715,6 +715,31 @@ void main() {
       }
     });
 
+    test(
+      'an attached sound is of the type its file is, not of any other\'s',
+      () async {
+        final bound = await openChat();
+        for (final (name, type) in [
+          ('a.ogg', 'audio/ogg'),
+          ('b.flac', 'audio/flac'),
+        ]) {
+          final song = AttachItem(
+            id: AttachItemId(name),
+            source: AttachSource.file('/music/$name'),
+            kind: AttachKind.audio,
+            facts: AttachFacts(name: name, byteSize: 2000, mimeType: type),
+          );
+          final [sent] = bound.sendPlanned(
+            [PlannedSend.single(song, form: SendForm.file)],
+            bodies: [''],
+            prepared: {song.id: prepared('/music/$name')},
+          );
+          final [item] = mediaAt(sent!.position);
+          expect(item.descriptor.mimeType, type);
+        }
+      },
+    );
+
     test('what goes behind a spoiler is behind it in the row, sent and '
         'stored; a file is not', () async {
       final bound = await openChat();

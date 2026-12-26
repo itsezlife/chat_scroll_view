@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:chat_capabilities/chat_capabilities.dart' show CapabilityAction;
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view_example/src/common/model/outgoing_source.dart';
 import 'package:content_assets/content_assets.dart'
@@ -80,6 +81,18 @@ final class OutgoingPayload {
   /// What each media item of the message is, in the send's order.
   final List<OutgoingMediaItem> items;
 
+  /// The right a send of it asks for: its first item's kind's own, or text's.
+  CapabilityAction get action => switch (items.firstOrNull?.kind) {
+    null => CapabilityAction.sendText,
+    MediaItemKind.video => CapabilityAction.sendVideo,
+    MediaItemKind.animation => CapabilityAction.sendAnimation,
+    MediaItemKind.file => CapabilityAction.sendFile,
+    MediaItemKind.audio => CapabilityAction.sendAudio,
+    MediaItemKind.voice => CapabilityAction.sendVoice,
+    MediaItemKind.round => CapabilityAction.sendRoundVideo,
+    _ => CapabilityAction.sendPhoto,
+  };
+
   /// The time the row shows until the server stores the message: the
   /// server's clock as the device reckoned it at the send
   /// (`OutgoingClock.stamp`), in UTC. Kept with the message, so a row put
@@ -150,6 +163,7 @@ final class OutgoingMediaItem {
     this.byteSize,
     this.duration,
     this.fileName,
+    this.mimeType,
     this.source,
     this.form,
     this.isMade = false,
@@ -194,6 +208,10 @@ final class OutgoingMediaItem {
 
   /// The file's name. User content: never logged.
   final String? fileName;
+
+  /// The file's MIME type, where what plays it is chosen by it (a sound); null
+  /// for any other item.
+  final String? mimeType;
 
   /// Where the item's picture comes from; null where nothing on the device
   /// holds it (a web blob).
@@ -244,6 +262,7 @@ final class OutgoingMediaItem {
     byteSize: byteSize,
     duration: duration,
     fileName: fileName,
+    mimeType: mimeType,
     source: source,
     form: form,
     isMade: isMade,
@@ -301,6 +320,7 @@ final class OutgoingMediaItem {
     byteSize: byteSize,
     duration: duration,
     fileName: fileName,
+    mimeType: mimeType,
     // Only a picture has one: a file row draws a square for a descriptor
     // that names a thumbnail, which a document that is no picture would
     // leave empty in place of its icon.
@@ -326,6 +346,7 @@ final class OutgoingMediaItem {
       other.byteSize == byteSize &&
       other.duration == duration &&
       other.fileName == fileName &&
+      other.mimeType == mimeType &&
       other.source == source &&
       other.form == form &&
       other.isMade == isMade &&
@@ -341,6 +362,7 @@ final class OutgoingMediaItem {
     byteSize,
     duration,
     fileName,
+    mimeType,
     source,
     form,
     isMade,
@@ -510,6 +532,7 @@ final class _Decoder extends Converter<Object?, OutgoingPayload> {
 /// | `bytes` | the byte size, an integer; left out when unknown |
 /// | `ms` | the duration in milliseconds, an integer; left out when unknown |
 /// | `name` | the file name, a string; left out when unknown |
+/// | `mime` | [OutgoingMediaItem.mimeType], a string; left out when unknown |
 /// | `source` | [OutgoingSource.encoded], a string; left out when none |
 /// | `form` | [OutgoingMediaItem.form]'s `MediaForm` name, a string; left out when none |
 /// | `made` | [OutgoingMediaItem.isMade], a bool; left out when false |
@@ -517,8 +540,8 @@ final class _Decoder extends Converter<Object?, OutgoingPayload> {
 /// | `preview` | [OutgoingMediaItem.preview], base64, a string; left out when none |
 ///
 /// A missing field, or a value of the wrong type, throws a
-/// [FormatException] naming the field. An item kept before `preview`, `made`
-/// or `spoiler` was written reads as one without.
+/// [FormatException] naming the field. An item kept before `preview`, `made`,
+/// `spoiler` or `mime` was written reads as one without.
 final class OutgoingMediaItemCodec
     extends Codec<OutgoingMediaItem, Map<String, Object?>> {
   /// The codec.
@@ -541,6 +564,7 @@ abstract final class _ItemKey {
   static const String byteSize = 'bytes';
   static const String duration = 'ms';
   static const String name = 'name';
+  static const String mimeType = 'mime';
   static const String source = 'source';
   static const String form = 'form';
   static const String made = 'made';
@@ -561,6 +585,7 @@ final class _ItemEncoder
     _ItemKey.byteSize: ?input.byteSize,
     _ItemKey.duration: ?input.duration?.inMilliseconds,
     _ItemKey.name: ?input.fileName,
+    _ItemKey.mimeType: ?input.mimeType,
     _ItemKey.source: ?input.source?.encoded,
     _ItemKey.form: ?input.form?.name,
     if (input.isMade) _ItemKey.made: true,
@@ -601,6 +626,7 @@ final class _ItemDecoder
         null => null,
       },
       fileName: optionalText(_ItemKey.name),
+      mimeType: optionalText(_ItemKey.mimeType),
       source: switch (optionalText(_ItemKey.source)) {
         final source? => _parsed(
           () => OutgoingSource.parse(source),

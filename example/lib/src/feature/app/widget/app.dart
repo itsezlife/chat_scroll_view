@@ -125,6 +125,7 @@ class _AppState extends State<App> {
   late final ChatOpenRouter _chatOpens = ChatOpenRouter(
     navigator: () => _navigator.currentState,
     entryOf: _entryOf,
+    mayLeave: _dependencies.playback.mayLeave,
     onOpen: _onChatOpened,
     chat: _chatOf,
   );

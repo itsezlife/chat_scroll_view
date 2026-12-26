@@ -6,9 +6,12 @@
 /// `NotificationsGroup.opens`, where every such tap ends.
 library;
 
+import 'dart:async';
+
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
@@ -153,6 +156,41 @@ void main() {
     await settle(tester);
 
     expect(open(tester), [(first.id, first.title)]);
+    await close(tester);
+  });
+
+  testWidgets('a chat with a recording to lose is asked first, once: it stays, '
+      'or the last chat asked for opens', (tester) async {
+    await start(tester);
+    await pumpApp(tester);
+    request(first.id);
+    await settle(tester);
+    final source = GeneratedChatDataSource(messageCount: 1);
+    addTearDown(source.dispose);
+    var asked = 0;
+    late Completer<bool> answer;
+    final recording =
+        dependencies.playback.open(const ChatId('recording'), source)
+          ..mayLeave = () {
+            asked++;
+            return (answer = Completer()).future;
+          };
+
+    request(second.id);
+    await settle(tester);
+    expect(open(tester), [(first.id, first.title)]);
+    answer.complete(false);
+    await settle(tester);
+    expect(open(tester), [(first.id, first.title)]);
+
+    request('nobody');
+    request(second.id);
+    await settle(tester);
+    expect(asked, 2);
+    answer.complete(true);
+    await settle(tester);
+    expect(open(tester), [(second.id, second.title)]);
+    recording.close();
     await close(tester);
   });
 

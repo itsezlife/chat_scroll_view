@@ -178,6 +178,51 @@ void main() {
     );
     expect(server.history(team), isEmpty);
   });
+
+  for (final (kind, action) in [
+    (MediaItemKind.photo, CapabilityAction.sendPhoto),
+    (MediaItemKind.video, CapabilityAction.sendVideo),
+    (MediaItemKind.audio, CapabilityAction.sendAudio),
+    (MediaItemKind.voice, CapabilityAction.sendVoice),
+    (MediaItemKind.round, CapabilityAction.sendRoundVideo),
+  ]) {
+    test('AccountMessages\$Fake: a refused send of media (${kind.value}) names '
+        'its own right', () async {
+      const team = ChatId('team');
+      final server = ChatServer$Fake(
+        seed: TestAccount.of(shipped: 0, const [
+          SeedChat(id: team, title: 'Team', kind: ChatDeliveryKind.group),
+        ]),
+      )..open(team, nextId: 0);
+      addTearDown(server.dispose);
+      final messages = AccountMessages$Fake(
+        server,
+        rows: ChatServerRows(OutgoingMedia()),
+      );
+      server.removeFromChat(team);
+
+      expect(
+        await messages.sender.send(
+          _send(
+            team,
+            'c1',
+            '',
+            items: [
+              OutgoingMediaItem(
+                mediaKey: const MediaKey.remote('local:1'),
+                kind: kind,
+              ),
+            ],
+          ),
+        ),
+        isA<OutgoingSendAnswer$Denied<OutgoingPayload>>().having(
+          (answer) => answer.action,
+          'action',
+          action,
+        ),
+      );
+    });
+  }
 }
 
 OutgoingSendRequest<OutgoingPayload> _send(
@@ -527,6 +572,9 @@ void _supabaseOnly() {
     (MediaItemKind.video, CapabilityAction.sendVideo),
     (MediaItemKind.animation, CapabilityAction.sendAnimation),
     (MediaItemKind.file, CapabilityAction.sendFile),
+    (MediaItemKind.audio, CapabilityAction.sendAudio),
+    (MediaItemKind.voice, CapabilityAction.sendVoice),
+    (MediaItemKind.round, CapabilityAction.sendRoundVideo),
   ]) {
     test('media (${kind.value}) is denied without a call: the server takes '
         'text alone', () async {

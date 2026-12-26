@@ -13,7 +13,6 @@ import 'package:chat_scroll_view_example/src/backend/supabase/backend_reactions_
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/message_edit.dart';
 import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
-import 'package:content_model/content_model.dart' show MediaItemKind;
 
 /// The user's messages, edits, deletes and read marks on the backend, each
 /// attempt one call as the signed-in user ([AccountSession.signIn] when they
@@ -138,7 +137,7 @@ final class OutgoingMessageSender$Supabase
     final payload = request.payload;
     if (request.items.isNotEmpty) {
       return OutgoingSendAnswer.denied(
-        _actionOf(payload.items.firstOrNull?.kind),
+        payload.action,
         const DenialReason.everyone(),
       );
     }
@@ -168,16 +167,6 @@ final class OutgoingMessageSender$Supabase
       refused: (slug) => OutgoingSendAnswer.rejected(slug, retryable: true),
     );
   }
-
-  static CapabilityAction _actionOf(MediaItemKind? kind) => switch (kind) {
-    MediaItemKind.video => CapabilityAction.sendVideo,
-    MediaItemKind.animation => CapabilityAction.sendAnimation,
-    MediaItemKind.file => CapabilityAction.sendFile,
-    MediaItemKind.audio => CapabilityAction.sendAudio,
-    MediaItemKind.voice => CapabilityAction.sendVoice,
-    MediaItemKind.round => CapabilityAction.sendRoundVideo,
-    _ => CapabilityAction.sendPhoto,
-  };
 }
 
 /// Sends an edit; see [AccountMessages$Supabase].

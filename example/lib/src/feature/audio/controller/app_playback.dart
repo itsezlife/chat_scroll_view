@@ -114,7 +114,7 @@ final class AppPlayback {
         player: player,
         policy: PlayerBarPolicy.of(platform, hasTouch: _hasTouch),
         factsOf: factsOf,
-        mayAct: (_, _) => _mayAct(),
+        mayAct: (_, _) => mayLeave(),
       )..addOpenListener(_go),
       full: FullPlayerController(
         player: player,
@@ -321,7 +321,9 @@ final class AppPlayback {
     return reveal?.chat == chat ? reveal?.message : null;
   }
 
-  FutureOr<bool> _mayAct() {
+  /// Whether the open chats may be left, or what plays be closed: each is
+  /// asked, the topmost first, and one that refuses ends it.
+  FutureOr<bool> mayLeave() {
     final asked = [for (final chat in _$open.reversed) ?chat.mayLeave];
     return switch (asked) {
       [] => true,

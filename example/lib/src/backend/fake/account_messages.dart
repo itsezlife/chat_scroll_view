@@ -210,9 +210,7 @@ final class OutgoingMessageSender$Fake
   ) async {
     final payload = request.payload;
     final chatId = ChatId.ofOutbox(request.chatId);
-    final action = request.items.isEmpty
-        ? CapabilityAction.sendText
-        : CapabilityAction.sendPhoto;
+    final action = payload.action;
     final ChatServerAnswer answer;
     try {
       answer = await _server.send(

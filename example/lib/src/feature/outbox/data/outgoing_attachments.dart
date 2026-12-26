@@ -184,6 +184,7 @@ final class OutgoingAttachments {
       byteSize: prepared?.byteSize ?? item.effectiveByteSize,
       duration: item.effectiveDuration,
       fileName: AttachPreparation.fileNameOf(item),
+      mimeType: kind == AttachKind.audio ? facts.mimeType : null,
       // A picture sent as a file is still that picture: its row's square
       // draws it, which needs its form. A document from the file system is
       // one when its type says so (an image or a video), however it was

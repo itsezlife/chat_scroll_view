@@ -14,15 +14,18 @@ import 'package:flutter/widgets.dart';
 /// | A request, with | Effect |
 /// | --- | --- |
 /// | a page, a sheet or another chat open | they close, then the chat opens over the first page: back returns to the list |
+/// | an open chat that asks before it is left (a recording to lose) | the user is asked once; a refusal leaves everything open, else the last chat asked for opens |
 /// | a chat the account does not have | what is open closes; nothing opens |
 /// | the app not shown yet (the tap launched it) | it waits for [follow] |
 final class ChatOpenRouter {
   /// Opens on [navigator]'s navigator.
   ///
-  /// [entryOf] answers what a chat opens as, null for none; [onOpen] hears
+  /// [mayLeave] answers whether what is open may close. [entryOf] answers what
+  /// a chat opens as, null for none; [onOpen] hears
   /// a chat about to open; [chat] builds its page.
   ChatOpenRouter({
     required this.navigator,
+    required this.mayLeave,
     required this.entryOf,
     required this.onOpen,
     required this.chat,
@@ -30,6 +33,9 @@ final class ChatOpenRouter {
 
   /// The app's navigator, once it is mounted.
   final NavigatorState? Function() navigator;
+
+  /// Whether what is open may close.
+  final FutureOr<bool> Function() mayLeave;
 
   /// What a chat opens as.
   final ChatListEntry? Function(CachedChatId chat) entryOf;
@@ -43,6 +49,10 @@ final class ChatOpenRouter {
   final HeldOpen _opens = HeldOpen();
   void Function()? _$stop;
 
+  // The chat to open once the user has answered.
+  CachedChatId? _$waiting;
+  bool _$disposed = false;
+
   /// Opens every chat [requests] asks for from now on, the waiting one
   /// first. Called once the navigator is mounted and not while it builds: a
   /// waiting request pushes at once.
@@ -55,6 +65,30 @@ final class ChatOpenRouter {
   void open(CachedChatId id) => _open(id);
 
   void _open(CachedChatId id) {
+    final isAsking = _$waiting != null;
+    _$waiting = id;
+    if (isAsking) return;
+    switch (mayLeave()) {
+      case final bool may:
+        _answered(may: may);
+      case final asked:
+        unawaited(_whenAnswered(asked));
+    }
+  }
+
+  Future<void> _whenAnswered(Future<bool> asked) async {
+    var may = false;
+    try {
+      may = await asked;
+    } finally {
+      _answered(may: may);
+    }
+  }
+
+  void _answered({required bool may}) {
+    final id = _$waiting;
+    _$waiting = null;
+    if (id == null || !may || _$disposed) return;
     final navigator = this.navigator();
     if (navigator == null) return;
     navigator.popUntil((route) => route.isFirst);
@@ -71,6 +105,7 @@ final class ChatOpenRouter {
 
   /// Stops following; later requests wait for the next follower.
   void dispose() {
+    _$disposed = true;
     _$stop?.call();
     _$stop = null;
     _opens.dispose();

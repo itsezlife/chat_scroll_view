@@ -61,6 +61,7 @@ abstract final class PlaybackComposition {
         sent: sent,
         know: files?.know,
         transfers: transfers,
+        device: ports.viewOnceDevice,
       ),
       (playback) => playback.dispose(),
     );

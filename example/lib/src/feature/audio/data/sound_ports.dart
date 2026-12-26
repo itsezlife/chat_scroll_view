@@ -3,7 +3,8 @@ import 'package:chat_scroll_view_example/src/feature/audio/platform/player_engin
 import 'package:chat_scroll_view_example/src/feature/audio/platform/recorded_files.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart'
     show DeviceLibrary;
-import 'package:chat_ui/chat_ui.dart' show ChatRecordDesk;
+import 'package:chat_ui/chat_ui.dart'
+    show ChatRecordDesk, ViewOnceDevice, ViewOnceDevice$None;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/widgets.dart' show TargetPlatform;
 import 'package:mpx_core/mpx_core.dart';
@@ -50,6 +51,7 @@ final class SoundPorts {
     this.recordKinds = const {},
     this.recorderOf,
     this.recordingSize = $recordingSize,
+    this.viewOnceDevice = const ViewOnceDevice$None(),
   });
 
   /// This device's.
@@ -133,4 +135,9 @@ final class SoundPorts {
 
   /// How many bytes the recording at a path has; 0 for none.
   final Future<int> Function(String path) recordingSize;
+
+  /// What this device does while an item played once is open: keeps it out of
+  /// screenshots, tells of a recording of the screen. It does nothing unless
+  /// one is given.
+  final ViewOnceDevice viewOnceDevice;
 }

@@ -181,6 +181,12 @@ void main() {
           kind: MediaItemKind.file,
           source: OutgoingSource.file('/files/b.pdf'),
         ),
+        const OutgoingMediaItem(
+          mediaKey: MediaKey.remote('local:e'),
+          kind: MediaItemKind.audio,
+          fileName: 'a.flac',
+          mimeType: 'audio/flac',
+        ),
         // A photo sent as a file.
         const OutgoingMediaItem(
           mediaKey: MediaKey.remote('local:d'),
@@ -306,6 +312,7 @@ void main() {
       byteSize: 4,
       duration: Duration(seconds: 5),
       fileName: 'a.mp4',
+      mimeType: 'video/mp4',
       source: OutgoingSource.file('/a.mp4'),
       form: MediaForm.video,
     );
