@@ -121,7 +121,11 @@ final class SyncSource$Fake implements SyncSource {
        _$muted = {...kept.muted},
        _$markedUnread = {...kept.markedUnread},
        _$archived = {...kept.archived},
-       _$left = {...kept.left},
+       _$left = {
+         ...kept.left,
+         for (final (:chat, shippedCount: _, newest: _, date: _) in chats)
+           if (server.isRemovedFrom(chat.id)) chat.id,
+       },
        _$cleared = {...kept.cleared},
        _$seeded = kept.seeded,
        _$told = {...kept.told},

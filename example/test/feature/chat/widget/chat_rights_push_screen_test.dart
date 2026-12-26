@@ -137,7 +137,11 @@ void main() {
 
   for (final (name, answer) in <(String, void Function(ChatServerRequests))>[
     ('answers', (_) {}),
-    ('is slow', (requests) => requests.latency = const Duration(hours: 1)),
+    (
+      'is slow',
+      (requests) => requests.latencies[ChatServerRequest.chatFacts] =
+          const Duration(hours: 1),
+    ),
     (
       'fails',
       (requests) => requests.refusals[ChatServerRequest.chatFacts] = 'no',

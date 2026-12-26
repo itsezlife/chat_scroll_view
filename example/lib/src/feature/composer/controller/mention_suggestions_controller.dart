@@ -93,7 +93,7 @@ final class MentionSuggestionsController
             items: answer.items,
             next: answer.next,
           ),
-          message: 'answered before',
+          message: 'known',
         ),
       );
       return;
@@ -108,7 +108,7 @@ final class MentionSuggestionsController
                 if (item.matches(query.text)) item,
           ],
         ),
-        message: 'the token changed',
+        message: 'changed',
       ),
     );
     if (had == null) {
@@ -127,7 +127,7 @@ final class MentionSuggestionsController
     setState(
       const MentionSuggestionsState.idle(
         data: MentionSuggestionsEntity(),
-        message: 'the token closed',
+        message: 'closed',
       ),
     );
   }
@@ -191,7 +191,7 @@ final class MentionSuggestionsController
         setState(
           MentionSuggestionsState.failed(
             data: state.data.copyWith(isSlow: false),
-            message: 'not answered',
+            message: 'unanswered',
             error: error,
           ),
         );
@@ -207,10 +207,7 @@ final class MentionSuggestionsController
     if (!state.isFailed || query == null || isDisposed) return;
     _turn();
     setState(
-      MentionSuggestionsState.processing(
-        data: state.data,
-        message: 'asking again',
-      ),
+      MentionSuggestionsState.processing(data: state.data, message: 'retrying'),
     );
     unawaited(_ask(query));
   }
