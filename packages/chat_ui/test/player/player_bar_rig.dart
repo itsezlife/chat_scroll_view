@@ -16,7 +16,8 @@ final class PlayerBarRig {
     this.mayAct,
     this.otherSpeed,
     SharedPlayer? player,
-  }) : _player = player ?? FakeSharedPlayer();
+  }) : _player =
+           player ?? FakeSharedPlayer(policy: SharedPlayerPolicy.$Android);
 
   final PlayerBarPolicy policy;
   final PlayerBarFilter? filter;
