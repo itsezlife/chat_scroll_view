@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:attach_model/attach_model.dart' show EditFile;
 import 'package:attach_sheet/attach_sheet.dart' show AttachSentEdits;
 import 'package:chat_capabilities/chat_capabilities.dart';
@@ -83,13 +85,13 @@ final class AppOutbox {
       onStoredAfterCancel: (stored) =>
           _bindingOf(stored.message.chatId)?.onStoredAfterCancel(stored),
       onStatusChanged: (message) {
-        unsent.note(message);
         _$chats[ChatId.ofOutbox(message.chatId)]?.onStatusChanged(message);
       },
       localKeyOf: OutgoingMediaItem.localKeyOf,
       appearance: appearance,
       positions: positions,
     )..registerSender(_DatedSender(messages.sender, this.clock, _attachments));
+    _outgoing = outbox.watchOutgoing().listen(unsent.show);
     edits = outbox.edits<MessageEdit>(
       codec: const MessageEditCodec(),
       // The app edits a sent message alone (an unsent one is not
@@ -181,6 +183,9 @@ final class AppOutbox {
 
   /// The outbox itself: statuses, lookups, cancel, retry and delete.
   late final ChatOutbox<OutgoingPayload> outbox;
+
+  // What [unsent] is told of; it follows every chat from the launch on.
+  late final StreamSubscription<void> _outgoing;
 
   /// The messages of every chat on their way or failed, for the chat list and
   /// the user's presence.
@@ -295,6 +300,7 @@ final class AppOutbox {
     if (_$disposed) return;
     _$disposed = true;
     _$settledListeners.clear();
+    await _outgoing.cancel();
     final chats = [..._$chats.values];
     for (final chat in chats) {
       chat.dispose();

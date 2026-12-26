@@ -6,6 +6,11 @@ this package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (every chat's outgoing messages)
+
+- `ChatOutbox.watchOutgoing()`: the outgoing messages of every chat from the
+  send on, restored or not, for a chat list's previews.
+
 ### Changed (edited items)
 
 - A send of an edited item is held against the chat's file size limit by the

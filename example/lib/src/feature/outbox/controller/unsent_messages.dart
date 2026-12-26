@@ -4,12 +4,13 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message_preview.dart';
 import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
 import 'package:content_model/content_model.dart';
-import 'package:flutter/foundation.dart' show Listenable, ValueNotifier;
+import 'package:flutter/foundation.dart'
+    show Listenable, ValueNotifier, immutable, listEquals, mapEquals;
 
 /// The messages on their way or failed, by chat, as the outbox last reported
-/// them: what the chat list marks a chat's top message with, and what the
-/// chat's members are told while media goes up. A message sent or cancelled
-/// leaves.
+/// them: what the chat list shows and marks as a chat's top message, and what
+/// the chat's members are told while media goes up. A message is here from
+/// its send on, one of an earlier run too; sent or cancelled, it leaves.
 final class UnsentMessages {
   /// None yet; [describe] tells a sticker from text in a preview.
   UnsentMessages({required DescribeContent describe}) : _describe = describe;
@@ -26,29 +27,57 @@ final class UnsentMessages {
   /// Notifies when any answer here may change.
   Listenable get changes => _$revision;
 
-  /// Takes [message]'s new status, as the outbox tells it.
-  void note(OutgoingMessage message) {
-    final chatId = ChatId.ofOutbox(message.chatId);
-    final chat = _$messages.putIfAbsent(chatId, () => {});
-    switch (message.status) {
-      case OutgoingStatus$Sent() || OutgoingStatus$Cancelled():
-        if (chat.remove(message.clientMessageId) == null) return;
-        _$lastLeftSent[chatId] = switch (message.status) {
-          OutgoingStatus$Sent() => true,
-          _ => false,
-        };
-      case _:
-        chat[message.clientMessageId] = message;
+  /// Takes every outgoing message of the outbox as it is now, in creation
+  /// order (`ChatOutbox.watchOutgoing`).
+  void show(List<OutgoingMessage> outgoing) {
+    if (_$disposed) return;
+    final unsent = <ChatId, Map<ClientMessageId, OutgoingMessage>>{};
+    final sent = <(ChatId, ClientMessageId)>{};
+    for (final message in outgoing) {
+      final chat = ChatId.ofOutbox(message.chatId);
+      switch (message.status) {
+        case OutgoingStatus$Sent():
+          sent.add((chat, message.clientMessageId));
+        case OutgoingStatus$Cancelled():
+          break;
+        case _:
+          (unsent[chat] ??= {})[message.clientMessageId] = message;
+      }
     }
-    if (!_$disposed) _$revision.value++;
+    if (mapEquals(_$messages.map(_plain), unsent.map(_plain))) return;
+    for (final MapEntry(key: chat, value: before) in _$messages.entries) {
+      for (final id in before.keys) {
+        if (unsent[chat]?.containsKey(id) ?? false) continue;
+        _$lastLeftSent[chat] = sent.contains((chat, id));
+      }
+    }
+    _$messages
+      ..clear()
+      ..addAll(unsent);
+    _$revision.value++;
   }
+
+  // One comparable entry of a chat: its messages in order.
+  static MapEntry<ChatId, _Messages> _plain(
+    ChatId chat,
+    Map<ClientMessageId, OutgoingMessage> messages,
+  ) => MapEntry(chat, _Messages([...messages.values]));
+
+  /// The chats with a message still on its way, not failed.
+  Iterable<ChatId> get sendingChats => [
+    for (final MapEntry(key: chat, value: messages) in _$messages.entries)
+      if (messages.values.any(
+        (message) => message.status is! OutgoingStatus$Failed,
+      ))
+        chat,
+  ];
 
   /// The newest unsent message of each chat, as the chat list shows it in
   /// the chat's top message's place.
   Map<ChatId, ChatTopMessage> get tops => {
     for (final MapEntry(key: chat, value: messages) in _$messages.entries)
       if (messages.values.toList() case final list when list.isNotEmpty)
-        chat: ?_topOf(list.reduce((a, b) => a.position >= b.position ? a : b)),
+        chat: ?_topOf(list.reduce((a, b) => a.position > b.position ? a : b)),
   };
 
   /// Whether the last message of [chatId] that stopped being unsent was
@@ -57,7 +86,7 @@ final class UnsentMessages {
 
   /// What the chat list marks [chatId]'s own top message with while a
   /// message of it is unsent: failed when one failed, else on its way; null
-  /// when none is. Known from each message's first status change this run.
+  /// when none is.
   OutgoingStatus? statusOf(ChatId chatId) {
     final statuses = [
       for (final message
@@ -134,4 +163,18 @@ final class UnsentMessages {
     r'\.(mp3|m4a|aac|ogg|oga|opus|wav|flac)$',
     caseSensitive: false,
   );
+}
+
+@immutable
+final class _Messages {
+  const _Messages(this.list);
+
+  final List<OutgoingMessage> list;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _Messages && listEquals(other.list, list);
+
+  @override
+  int get hashCode => Object.hashAll(list);
 }
