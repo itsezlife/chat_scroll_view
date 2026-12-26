@@ -2,7 +2,6 @@ import 'dart:developer' as dev;
 
 import 'package:chat_ui/chat_ui.dart' show ChatPlaybackStore;
 import 'package:content_model/content_model.dart' show KeyValueStore;
-import 'package:flutter/foundation.dart';
 import 'package:mpx_player/mpx_player.dart';
 
 /// What the player remembers over a restart, read without the first frame
@@ -17,13 +16,10 @@ final class PlaybackMemory implements PlaybackStore {
 
   static const String _namespace = 'playback';
 
-  final ValueNotifier<ChatPlaybackStore?> _$store = ValueNotifier(null);
+  ChatPlaybackStore? _$store;
   final Map<PlaybackSlotKind, PlaybackKeptSpeed> _$speeds = {};
   // Null is a place forgotten.
   final Map<PlaybackItemKey, Duration?> _$positions = {};
-
-  /// Tells that the device's copy was read.
-  Listenable get loaded => _$store;
 
   /// Reads what [storage] has. One that cannot be read leaves the memory to
   /// this run.
@@ -48,33 +44,33 @@ final class PlaybackMemory implements PlaybackStore {
     }
     _$speeds.clear();
     _$positions.clear();
-    _$store.value = store;
+    _$store = store;
   }
 
   @override
   PlaybackKeptSpeed? speedOf(PlaybackSlotKind slot) =>
-      _$store.value?.speedOf(slot) ?? _$speeds[slot];
+      _$store?.speedOf(slot) ?? _$speeds[slot];
 
   @override
   void keepSpeed(PlaybackSlotKind slot, PlaybackKeptSpeed speed) =>
-      switch (_$store.value) {
+      switch (_$store) {
         final store? => store.keepSpeed(slot, speed),
         null => _$speeds[slot] = speed,
       };
 
   @override
   Duration? positionOf(PlaybackItemKey key) =>
-      _$store.value?.positionOf(key) ?? _$positions[key];
+      _$store?.positionOf(key) ?? _$positions[key];
 
   @override
   void keepPosition(PlaybackItemKey key, Duration position) =>
-      switch (_$store.value) {
+      switch (_$store) {
         final store? => store.keepPosition(key, position),
         null => _$positions[key] = position,
       };
 
   @override
-  void forgetPosition(PlaybackItemKey key) => switch (_$store.value) {
+  void forgetPosition(PlaybackItemKey key) => switch (_$store) {
     final store? => store.forgetPosition(key),
     null => _$positions[key] = null,
   };

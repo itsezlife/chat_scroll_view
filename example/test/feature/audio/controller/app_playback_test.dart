@@ -1,0 +1,216 @@
+/// The app's one player with what a chat gives it: what plays next, what the
+/// bar and the system's controls say of it, and what counts as listened to.
+///
+/// **Seam:** `AppPlayback` over fake engines, a fake arbiter and a chat
+/// source in memory.
+library;
+
+import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/chrome_strings_l10n.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/controller/app_playback.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/controller/chat_playback.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/floating_places.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/playback_memory.dart';
+import 'package:chat_ui/chat_ui.dart';
+import 'package:content_model/content_model.dart';
+import 'package:flutter/widgets.dart' show Locale;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:message_media/message_media.dart';
+import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_core/testing.dart' show FakeSoundArbiter;
+import 'package:mpx_player/mpx_player.dart';
+import 'package:mpx_player/testing.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  const chat = ChatId('ann');
+  const me = UserId(7);
+  final sentAt = DateTime(2026, 12, 26, 10);
+
+  late FakePlayerBackend engines;
+  late FakeNowPlayingSurface system;
+  late List<(CachedChatId, Set<int>)> marked;
+  late _Messages source;
+  late AppPlayback playback;
+  late ChatPlayback opened;
+
+  MediaItemId idOf(int message) => MediaItemId('$message.0');
+
+  setUp(() {
+    engines = FakePlayerBackend();
+    system = FakeNowPlayingSurface();
+    marked = [];
+    playback = AppPlayback(
+      platform: SoundPlatform.android,
+      hasTouch: true,
+      arbiter: FakeSoundArbiter(),
+      backends: PlayerBackends(
+        table: PlayerEngineTable.$Android,
+        backends: {PlayerEngineKind.system: engines},
+      ),
+      memory: PlaybackMemory(),
+      places: FloatingPlaces(),
+      self: () => me,
+      mark: (chat, ids) async => marked.add((chat, ids)),
+      surface: system,
+      words: () => ChromeStringsL10n.of(
+        lookupAppLocalizations(const Locale('en')),
+      ).player!,
+    );
+    source = _Messages([
+      _message(1, MediaItemKind.voice, sentAt),
+      _message(2, MediaItemKind.voice, sentAt),
+      _message(3, MediaItemKind.audio, sentAt, sender: me),
+    ])..seedBoundaries(oldestKnownId: 1, newestKnownId: 3);
+    opened = playback.open(chat, source);
+    addTearDown(() {
+      opened.close();
+      playback.dispose();
+      source.dispose();
+    });
+  });
+
+  Future<void> read() async {
+    // As the viewport asks for its rows, and builds them.
+    // ignore: invalid_use_of_internal_member
+    source.requestChunks(0, 0);
+    await pumpEventQueue();
+    for (var id = 1; id <= 3; id++) {
+      opened.shows(source.getMessage(id)!);
+    }
+  }
+
+  PlaybackSlotState voice() => playback.player.voice.state.value;
+
+  test('a voice of the chat plays, and the bar and the system say who sent '
+      'it', () async {
+    await read();
+    opened.items.toggle(idOf(1));
+    await pumpEventQueue();
+
+    expect(voice(), isA<PlaybackSlotState$Playing>());
+    final facts = playback.factsOf(voice().item!).value;
+    expect(facts?.sender, 'Ann');
+    expect(facts?.isOwn, isFalse);
+    expect(facts?.sentAt, sentAt);
+    expect(playback.bar.value, isA<PlayerBarState$Shown>());
+    expect(
+      system.shown.last,
+      isA<NowPlayingState$Shown>().having(
+        (state) => state.details,
+        'details',
+        const NowPlayingDetails(title: 'Ann', performer: 'Voice message'),
+      ),
+    );
+  });
+
+  test('a voice heard to its end goes on to the next', () async {
+    await read();
+    opened.items.toggle(idOf(1));
+    await pumpEventQueue();
+    engines.live.last.advance(const Duration(seconds: 61));
+    await pumpEventQueue();
+
+    expect(voice().item?.key.id, '${idOf(2)}');
+  });
+
+  test('a voice of someone else is listened to once it plays; the row hears '
+      'it', () async {
+    await read();
+    expect(opened.isOpened(1), isFalse);
+    var told = 0;
+    playback.openedContent.addListener(() => told++);
+
+    opened.items.toggle(idOf(1));
+    await pumpEventQueue();
+
+    expect(marked, hasLength(1));
+    expect(marked.single.$1, chat);
+    expect(marked.single.$2, {1});
+    expect(opened.isOpened(1), isTrue);
+    expect(told, 1);
+  });
+
+  test('what plays goes on when its chat is left, and the bar leads there '
+      'through the app', () async {
+    await read();
+    final gone = <Object>[];
+    playback.goes = gone.add;
+    final revealed = <int>[];
+    opened.reveal = revealed.add;
+    opened.items.toggle(idOf(2));
+    await pumpEventQueue();
+
+    playback.bar.open();
+    expect(revealed, [2]);
+    expect(gone, isEmpty);
+
+    opened.close();
+    expect(voice(), isA<PlaybackSlotState$Playing>());
+    playback.bar.open();
+    expect(revealed, [2]);
+    expect(gone, hasLength(1));
+  });
+
+  test('an open chat may refuse to let what plays be closed', () async {
+    await read();
+    opened
+      ..mayLeave = (() => false)
+      ..items.toggle(idOf(1));
+    await pumpEventQueue();
+
+    playback.bar.close();
+    await pumpEventQueue();
+    expect(voice(), isA<PlaybackSlotState$Playing>());
+
+    opened.mayLeave = null;
+    playback.bar.close();
+    await pumpEventQueue();
+    expect(voice(), isA<PlaybackSlotState$Empty>());
+  });
+}
+
+ChatMessage _message(
+  int id,
+  MediaItemKind kind,
+  DateTime at, {
+  UserId? sender,
+}) => ChatMessage.user(
+  id: id,
+  sender: 'Ann',
+  senderId: sender,
+  createdAt: at,
+  updatedAt: at,
+  content: '',
+  hasMedia: true,
+  media: [
+    MediaItem(
+      id: MediaItemId('$id.0'),
+      kind: kind,
+      descriptor: ContentDescriptor(
+        key: ContentKey.document('sound-$id'),
+        duration: const Duration(seconds: 60),
+        mimeType: 'audio/ogg',
+      ),
+    ),
+  ],
+);
+
+final class _Messages extends ChatDataSource {
+  _Messages(this._messages);
+
+  final List<ChatMessage> _messages;
+
+  @override
+  Future<List<IChatMessage>> fetchRange({
+    required int fromId,
+    required int toId,
+  }) async => [
+    for (final message in _messages)
+      if (message.id >= fromId && message.id <= toId) message,
+  ];
+}
