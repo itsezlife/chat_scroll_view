@@ -6,6 +6,9 @@ import 'package:mpx_core/mpx_core.dart';
 
 /// The composer's text field, as far as a recording touches it. The host has
 /// one over its own composer.
+///
+/// Fake: `FakeChatRecordInput`, contract: `ChatRecordInputContract`, in
+/// `testing.dart`.
 abstract interface class ChatRecordInput {
   /// Whether the field has the focus.
   bool get hasFocus;

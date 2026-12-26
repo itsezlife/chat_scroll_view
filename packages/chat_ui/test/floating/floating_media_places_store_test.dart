@@ -6,6 +6,7 @@ import 'dart:ui' show Size;
 import 'package:chat_ui/src/floating/floating_media_place.dart';
 import 'package:chat_ui/src/floating/floating_media_places.dart';
 import 'package:chat_ui/src/floating/floating_media_places_store.dart';
+import 'package:chat_ui/testing.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,6 +32,11 @@ void main() {
     isBottom: true,
     area: 'chat',
   );
+
+  FloatingMediaPlacesContract.run(load);
+  group('the fake', () {
+    FloatingMediaPlacesContract.run(FakeFloatingMediaPlaces.new);
+  });
 
   test('places are there after a restart, kept in one write', () async {
     (await load())

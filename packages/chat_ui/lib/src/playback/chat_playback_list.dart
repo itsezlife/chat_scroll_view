@@ -8,7 +8,8 @@ import 'package:mpx_player/mpx_player.dart' show PlaybackEnd;
 /// It tells its listeners after every change of [entries]. The queue holds on
 /// to it, so it lives while something plays from it, whatever screen shows it.
 ///
-/// Fake: `FakeChatPlaybackList` in `testing.dart`.
+/// Fake: `FakeChatPlaybackList`, contract: `ChatPlaybackListContract`, in
+/// `testing.dart`.
 abstract interface class ChatPlaybackList implements Listenable {
   /// What is loaded, oldest first, each once.
   List<ChatPlaybackEntry> get entries;

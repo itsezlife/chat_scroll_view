@@ -6,6 +6,10 @@ import 'package:flutter/painting.dart' show Size;
 typedef FloatingMediaPlaceKey = ({String slot, Size? window});
 
 /// Where the places the user gave floating pictures are kept over a restart.
+/// What is kept is answered with at once.
+///
+/// Fake: `FakeFloatingMediaPlaces`, contract: `FloatingMediaPlacesContract`, in
+/// `testing.dart`.
 abstract interface class FloatingMediaPlaces {
   /// The kept place, or null.
   FloatingMediaPlace? placeOf(FloatingMediaPlaceKey key);

@@ -69,6 +69,7 @@ import 'full_player/full_player_policy_test.dart'
     as full_player_full_player_policy_test;
 import 'full_player/full_player_table_test.dart'
     as full_player_full_player_table_test;
+import 'full_player/player_cast_test.dart' as player_cast_test;
 import 'full_player/skin/full_player_controls_test.dart'
     as full_player_skin_full_player_controls_test;
 import 'full_player/skin/full_player_frames_test.dart'
@@ -125,6 +126,7 @@ import 'playback/chat_listened_sink_test.dart'
     as playback_chat_listened_sink_test;
 import 'playback/chat_playback_entry_test.dart'
     as playback_chat_playback_entry_test;
+import 'playback/chat_playback_list_test.dart' as chat_playback_list_test;
 import 'playback/chat_playback_store_test.dart'
     as playback_chat_playback_store_test;
 import 'player/player_bar_notice_test.dart' as player_player_bar_notice_test;
@@ -217,6 +219,7 @@ import 'record/chat_record_focus_policy_test.dart'
     as record_chat_record_focus_policy_test;
 import 'record/chat_record_focus_test.dart' as record_chat_record_focus_test;
 import 'record/chat_record_forms_test.dart' as record_chat_record_forms_test;
+import 'record/chat_record_input_test.dart' as chat_record_input_test;
 import 'record/chat_record_keys_test.dart' as record_chat_record_keys_test;
 import 'record/chat_record_kind_hint_test.dart'
     as record_chat_record_kind_hint_test;
@@ -275,10 +278,13 @@ import 'view_once/skin/view_once_parts_test.dart' as view_once_parts_test;
 import 'view_once/skin/view_once_surface_test.dart' as view_once_surface_test;
 import 'view_once/view_once_controller_test.dart' as view_once_controller_test;
 import 'view_once/view_once_device_test.dart' as view_once_device_test;
+import 'view_once/view_once_hint_store_test.dart' as view_once_hint_store_test;
 import 'view_once/view_once_playback_test.dart' as view_once_playback_test;
 import 'view_once/view_once_policy_test.dart' as view_once_policy_test;
 
 void main() {
+  group('full_player/player_cast_test.dart', player_cast_test.main);
+  group('playback/chat_playback_list_test.dart', chat_playback_list_test.main);
   group(
     'reactions/quick_reaction_controller_test.dart',
     reactions_quick_reaction_controller_test.main,
@@ -501,6 +507,11 @@ void main() {
   group(
     'message_menu/message_menu_policy_test.dart',
     message_menu_policy_test.main,
+  );
+  group('record/chat_record_input_test.dart', chat_record_input_test.main);
+  group(
+    'view_once/view_once_hint_store_test.dart',
+    view_once_hint_store_test.main,
   );
   group(
     'reactions_reaction_chips_golden_test',

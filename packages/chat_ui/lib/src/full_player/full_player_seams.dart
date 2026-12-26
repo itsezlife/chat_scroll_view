@@ -174,7 +174,7 @@ final class PlayerCastState$Connected extends PlayerCastState {
 /// The seam to a host that can play on another device. A host without one
 /// gives none, and the full player has no control for it.
 ///
-/// Fake: `FakePlayerCast` in `testing.dart`.
+/// Fake: `FakePlayerCast`, contract: `PlayerCastContract`, in `testing.dart`.
 abstract interface class PlayerCast {
   /// Whether there is a device, and which one is used.
   ValueListenable<PlayerCastState> get state;

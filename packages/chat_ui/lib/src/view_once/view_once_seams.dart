@@ -78,6 +78,9 @@ final class ViewOnceDevice$None implements ViewOnceDevice {
 
 /// How many times the user saw that an item plays once, for each kind of item
 /// and each side. The host keeps it over restarts.
+///
+/// In memory: [ViewOnceHintStore$Memory]; contract: `ViewOnceHintStoreContract`
+/// in `testing.dart`.
 abstract interface class ViewOnceHintStore {
   /// How many times it was shown.
   int timesOf({required bool isRound, required bool isIncoming});

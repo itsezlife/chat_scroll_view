@@ -4,10 +4,9 @@ library;
 
 import 'package:chat_ui/src/floating/floating_media_controller.dart';
 import 'package:chat_ui/src/floating/floating_media_layout.dart';
-import 'package:chat_ui/src/floating/floating_media_place.dart';
-import 'package:chat_ui/src/floating/floating_media_places.dart';
 import 'package:chat_ui/src/floating/floating_media_policy.dart';
 import 'package:chat_ui/src/floating/floating_media_state.dart';
+import 'package:chat_ui/testing.dart';
 import 'package:content_model/content_model.dart' show MediaItemId;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
@@ -30,17 +29,6 @@ const _picture = PlayerState(
   firstFrameRendered: true,
 );
 
-final class _Places implements FloatingMediaPlaces {
-  final Map<FloatingMediaPlaceKey, FloatingMediaPlace> kept = {};
-
-  @override
-  FloatingMediaPlace? placeOf(FloatingMediaPlaceKey key) => kept[key];
-
-  @override
-  void keepPlace(FloatingMediaPlaceKey key, FloatingMediaPlace place) =>
-      kept[key] = place;
-}
-
 /// A float over a fake player, with frames that end by hand.
 final class _Rig {
   _Rig([this.policy = FloatingMediaPolicy.android]);
@@ -51,7 +39,7 @@ final class _Rig {
   );
   final MediaRowPictures rows = MediaRowPictures();
   final ValueNotifier<bool> recording = ValueNotifier(false);
-  final _Places places = _Places();
+  final FakeFloatingMediaPlaces places = FakeFloatingMediaPlaces();
   final Object row = Object();
   final List<PlaybackItem> revealed = [];
   final List<FloatingMediaState> told = [];

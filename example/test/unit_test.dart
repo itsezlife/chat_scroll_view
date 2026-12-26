@@ -376,6 +376,8 @@ import 'feature/composer/controller/chat_link_preview_test.dart'
     as chat_link_preview_test;
 import 'feature/composer/controller/composer_keyboard_intent_host_test.dart'
     as composer_keyboard_intent_host_test;
+import 'feature/composer/controller/composer_record_input_test.dart'
+    as composer_record_input_test;
 import 'feature/composer/controller/composer_session_seams_test.dart'
     as composer_session_seams_test;
 import 'feature/composer/controller/composer_session_test.dart'
@@ -827,6 +829,10 @@ void main() {
   group(
     'feature/chat/widget/chat_read_on_visible_test.dart',
     chat_read_on_visible_test.main,
+  );
+  group(
+    'feature/composer/controller/composer_record_input_test.dart',
+    composer_record_input_test.main,
   );
   group(
     'feature/message/widget/document_row_bubble_test.dart',

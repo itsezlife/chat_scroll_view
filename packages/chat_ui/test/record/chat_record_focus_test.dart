@@ -3,6 +3,7 @@
 library;
 
 import 'package:chat_ui/chat_ui.dart';
+import 'package:chat_ui/testing.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
@@ -10,35 +11,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 
 import 'chat_record_rig.dart';
-
-/// A text field with an on-screen keyboard, that writes down what it is told.
-final class _Input implements ChatRecordInput {
-  @override
-  bool hasFocus = false;
-  @override
-  bool isKeyboardUp = false;
-  @override
-  bool dropsText = false;
-  int shown = 0;
-
-  @override
-  void takeFocus({required bool raisesKeyboard}) {
-    hasFocus = true;
-    if (raisesKeyboard) isKeyboardUp = true;
-  }
-
-  @override
-  void releaseFocus() {
-    hasFocus = false;
-    isKeyboardUp = false;
-  }
-
-  @override
-  void showKeyboard() {
-    shown++;
-    isKeyboardUp = true;
-  }
-}
 
 final class _Rig {
   _Rig(
@@ -62,7 +34,7 @@ final class _Rig {
   }
 
   final ChatRecordRig chat;
-  final _Input input = _Input();
+  final FakeChatRecordInput input = FakeChatRecordInput();
   late final ChatRecordFocus focus;
 
   (bool, bool) get field => (input.hasFocus, input.isKeyboardUp);
