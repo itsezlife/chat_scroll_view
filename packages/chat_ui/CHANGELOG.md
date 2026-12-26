@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- The record control comes as soon as a recording starts, before the microphone or the camera answers, and locks then too (`ChatRecordStyle.comesAtStart`, on for Android; `ChatRecordState.isLocked`).
+- A recording let go before it was long enough, or cancelled while the control still came in, goes the way it came, with no bin (`RecordLeaving.takenBack`, `RecordMotion.takesBack`, `takesBackWithin`, `takeBack`, on for Android; `ChatRecordState.wasTooShort`). With hardly anything recorded the hint to hold is shown (`ChatRecordPolicy.hintsUnder`).
+- The picture of a cancelled round video turns back from where it is, and goes to the bin only when more than `RecordRoundMotion.asideAfter` was recorded.
+- The record button takes a press again at once after one that was let go before it recorded.
 - The look of the full player: `FullPlayerPresenter` opens `FullPlayerSheet` or `FullPlayerPanel` over a `FullPlayerController`, by the form its policy gives the window. The list with its search, the block of controls, the cover shown large, menus of repeat, order, speed and the actions. `FullPlayerStyle` has a preset per platform, `FullPlayerSlots` a builder for each part.
 - The player bar's clock, speed button, menus and seek area work over any `PlayerControls`; the bar and the full player share them.
 - The speed menu of Android stands on two cards, the slider and the steps, with the digits of a step for its icon (`PlayerBarMenuSpec.stepIcon`, `hasSliderLabel`).

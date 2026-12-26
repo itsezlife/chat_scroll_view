@@ -241,6 +241,18 @@ void main() {
       await rig.run(const Duration(milliseconds: 80));
       expect(rig.skin.panel.value, ChatRecordPanel.none);
       expect(rig.skin.moment.isShown, isTrue);
+      // Its row is gone, what is left of the dot is not.
+      final dot = RecordRowFrame.at(rig.skin.moment, rig.skin.style);
+      expect(dot.dotRadius, greaterThan(1));
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is CustomPaint && widget.painter is RecordLeavePainter,
+        ),
+        paints
+          ..circle(radius: dot.glowRadius)
+          ..circle(radius: dot.dotRadius),
+      );
       await rig.run(const Duration(milliseconds: 80));
       expect(rig.skin.moment.isShown, isFalse);
       expect(rig.sent, isEmpty);
