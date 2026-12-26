@@ -16,8 +16,8 @@ account fills them again from no sync state.
 
 | Type | Role |
 | --- | --- |
-| `DriftSyncStore` | A `SyncStore` over any database that includes `account_cache.drift`: `apply` writes the messages, their reactions, the chat summaries and the sync state in one transaction; `reset` empties the whole group; `messages` is its `DriftMessageCache`. |
-| `DriftMessageCache` | A `MessageCache` over the same tables; `putReactions` changes the reactions of messages held; `trim(maxMessages:)` holds it to a size. |
+| `DriftSyncStore` | A `SyncStore` over any database that includes `account_cache.drift`: `apply` writes the messages, their reactions and opened flags, the chat summaries and the sync state in one transaction; `reset` empties the whole group; `messages` is its `DriftMessageCache`. |
+| `DriftMessageCache` | A `MessageCache` over the same tables; `putReactions` changes the reactions of messages held, `markOpened` marks them as opened; `trim(maxMessages:)` holds it to a size. |
 | `AccountCacheMigration` | The account cache's part of the host's `onUpgrade`: a failed or missing step drops the whole group, never the host's tables. |
 | `AccountCacheDropped` | The callback told when the group was dropped and made anew. |
 
@@ -46,7 +46,7 @@ the epoch.
 
 | Table | Key | Columns |
 | --- | --- | --- |
-| `cached_messages` | `chat_id`, `id` | `sender`, `created_at`, `updated_at`, `deleted` (a tombstone), `body` (the host's encoding of the rest), `reactions` (the bytes of `MessageReactionsCodec`, null without any); index `cached_messages_updated` on (`chat_id`, `updated_at`) |
+| `cached_messages` | `chat_id`, `id` | `sender`, `created_at`, `updated_at`, `deleted` (a tombstone), `body` (the host's encoding of the rest), `reactions` (the bytes of `MessageReactionsCodec`, null without any), `content_opened`; index `cached_messages_updated` on (`chat_id`, `updated_at`) |
 | `complete_spans` | `chat_id`, `from_id` | `to_id`; disjoint, a write merges the spans it touches |
 | `chat_bounds` | `chat_id` | `oldest_id`, `newest_id`, `reached_oldest`, `reached_newest` |
 | `catch_up_cursors` | `chat_id` | `cursor`, the server's opaque catch-up cursor |

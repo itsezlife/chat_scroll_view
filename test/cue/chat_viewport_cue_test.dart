@@ -46,7 +46,9 @@ void main() {
         child: SelectableMessage(
           id: 1,
           controller: selection,
-          allowed: () => true,
+          allowed: ChatSelectionAllowed.all,
+          chromeBuilder: (context, state, child) =>
+              GestureDetector(onLongPress: state.onLongPress, child: child),
           child: const SizedBox(width: 200, height: 60, child: Text('m')),
         ),
       ),

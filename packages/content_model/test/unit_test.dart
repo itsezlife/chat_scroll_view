@@ -35,6 +35,8 @@ import 'markdown/markdown_username_hashtag_test.dart'
     as markdown_username_hashtag_test;
 import 'media/media_item_codec_test.dart' as media_item_codec_test;
 import 'media/media_item_test.dart' as media_item_test;
+import 'media/music_policy_test.dart' as music_policy_test;
+import 'media/waveform_test.dart' as waveform_test;
 import 'notifications/message_notifications_test.dart'
     as message_notifications_test;
 import 'notifications/notice_board_test.dart' as notice_board_test;
@@ -74,6 +76,8 @@ import 'sync/chat_filter_test.dart' as chat_filter_test;
 import 'sync/chat_list_patch_test.dart' as chat_list_patch_test;
 import 'sync/chat_list_test.dart' as chat_list_test;
 import 'sync/chat_summary_test.dart' as chat_summary_test;
+import 'sync/content_opened_test.dart' as content_opened_test;
+import 'sync/message_preview_policy_test.dart' as message_preview_policy_test;
 import 'sync/message_preview_test.dart' as message_preview_test;
 import 'sync/sync_application_test.dart' as sync_application_test;
 import 'sync/sync_engine_test.dart' as sync_engine_test;
@@ -81,6 +85,8 @@ import 'sync/update_batch_test.dart' as update_batch_test;
 import 'testing/fake_collection_source_test.dart'
     as fake_collection_source_test;
 import 'testing/fake_content_library_test.dart' as fake_content_library_test;
+import 'testing/fake_content_opened_report_test.dart'
+    as fake_content_opened_report_test;
 import 'testing/fake_content_resolver_test.dart' as fake_content_resolver_test;
 import 'testing/fake_glyph_support_test.dart' as fake_glyph_support_test;
 import 'testing/fake_key_value_store_test.dart' as fake_key_value_store_test;
@@ -98,7 +104,10 @@ import 'testing/fake_rich_clipboard_test.dart' as fake_rich_clipboard_test;
 import 'testing/fake_search_source_test.dart' as fake_search_source_test;
 import 'testing/fake_sync_source_test.dart' as fake_sync_source_test;
 import 'testing/fake_sync_store_test.dart' as fake_sync_store_test;
+import 'testing/fake_transcription_test.dart' as fake_transcription_test;
 import 'testing/recording_diagnostics_test.dart' as recording_diagnostics_test;
+import 'transcription/transcription_policy_test.dart'
+    as transcription_policy_test;
 
 void main() {
   group('collection/collection_id_test.dart', collection_id_test.main);
@@ -141,6 +150,8 @@ void main() {
   );
   group('media/media_item_codec_test.dart', media_item_codec_test.main);
   group('media/media_item_test.dart', media_item_test.main);
+  group('media/music_policy_test.dart', music_policy_test.main);
+  group('media/waveform_test.dart', waveform_test.main);
   group(
     'notifications/message_notifications_test.dart',
     message_notifications_test.main,
@@ -207,6 +218,11 @@ void main() {
   group('sync/chat_list_patch_test.dart', chat_list_patch_test.main);
   group('sync/chat_list_test.dart', chat_list_test.main);
   group('sync/chat_summary_test.dart', chat_summary_test.main);
+  group('sync/content_opened_test.dart', content_opened_test.main);
+  group(
+    'sync/message_preview_policy_test.dart',
+    message_preview_policy_test.main,
+  );
   group('sync/message_preview_test.dart', message_preview_test.main);
   group('sync/sync_application_test.dart', sync_application_test.main);
   group('sync/sync_engine_test.dart', sync_engine_test.main);
@@ -218,6 +234,10 @@ void main() {
   group(
     'testing/fake_content_library_test.dart',
     fake_content_library_test.main,
+  );
+  group(
+    'testing/fake_content_opened_report_test.dart',
+    fake_content_opened_report_test.main,
   );
   group(
     'testing/fake_content_resolver_test.dart',
@@ -252,8 +272,13 @@ void main() {
   group('testing/fake_search_source_test.dart', fake_search_source_test.main);
   group('testing/fake_sync_source_test.dart', fake_sync_source_test.main);
   group('testing/fake_sync_store_test.dart', fake_sync_store_test.main);
+  group('testing/fake_transcription_test.dart', fake_transcription_test.main);
   group(
     'testing/recording_diagnostics_test.dart',
     recording_diagnostics_test.main,
+  );
+  group(
+    'transcription/transcription_policy_test.dart',
+    transcription_policy_test.main,
   );
 }

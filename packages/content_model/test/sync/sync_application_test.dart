@@ -107,6 +107,40 @@ void main() {
             removedChats: const {a},
           ),
         ),
+        (
+          'an opened message put',
+          () => SyncApplication(
+            state: state,
+            puts: {
+              a: [message(1)],
+            },
+            opened: const {
+              a: {1},
+            },
+          ),
+        ),
+        (
+          'an opened message deleted',
+          () => SyncApplication(
+            state: state,
+            deletes: const {
+              a: {1},
+            },
+            opened: const {
+              a: {1},
+            },
+          ),
+        ),
+        (
+          'a chat removed with messages opened',
+          () => SyncApplication(
+            state: state,
+            opened: const {
+              a: {1},
+            },
+            removedChats: const {a},
+          ),
+        ),
       ];
 
       for (final (wrong, make) in table) {
@@ -171,6 +205,14 @@ void main() {
           preview: MessagePreview.text('p'),
           outgoing: true,
         ),
+      );
+      expect(
+        const SyncUpdate.contentOpened(a, [1, 2]),
+        const SyncUpdate.contentOpened(a, [1, 2]),
+      );
+      expect(
+        const SyncUpdate.contentOpened(a, [1]),
+        isNot(const SyncUpdate.contentOpened(a, [2])),
       );
       MessageReactions liked(int count) => MessageReactions([
         ReactionCount(const Reaction.emoji('👍'), count: count),

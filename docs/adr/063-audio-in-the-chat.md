@@ -300,5 +300,19 @@ an account switch are left to the device pass.
 ## Open
 
 - The names of the two mpx packages.
-- The policy that holds V-41 (what is music, names, cover), V-51 (who may
-  transcribe) and V-58 (preview text per platform).
+
+Settled since:
+
+- V-51 (who may transcribe) has no preset: it is the host's answer behind the
+  seam (`Transcription.accessTo`: allowed, locked, hidden, too long), each
+  refusal a typed failure. `TranscriptionPolicy`, beside the seam in
+  `content_model`, holds what a platform decides: which messages have the
+  button, what each answer looks like on it, and V-52.
+- V-41 (what is music, names, cover) is `MusicPolicy`, beside the media item
+  in `content_model`. The outside cover lookup it may allow stays the host's.
+- V-58 (preview text per platform) is `MessagePreviewPolicy`, beside
+  `MessagePreview`: one form for the chat list and one for a reply. A stored
+  preview holds no words of a language, so the names of missing tags come
+  from the host when a preview is made to be shown, not kept.
+  `MessagePreview` gains `viewOnce` (no new kind), for the platforms with a
+  word of its own.

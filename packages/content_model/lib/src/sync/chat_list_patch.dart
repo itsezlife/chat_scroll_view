@@ -140,6 +140,7 @@ final class ChatListPatch {
       // and the filters as they come; the notification settings go to their
       // own store.
       case SyncUpdate$MessageReactions() ||
+          SyncUpdate$ContentOpened() ||
           SyncUpdate$Filters() ||
           SyncUpdate$NotifySettings() ||
           SyncUpdate$Unknown():

@@ -1,11 +1,13 @@
 import 'package:content_model/src/emoji/emoji_only_text.dart';
 import 'package:content_model/src/identity/content_descriptor.dart';
 import 'package:content_model/src/identity/content_key.dart';
+import 'package:content_model/src/media/audio_details.dart';
 import 'package:content_model/src/media/media_item.dart';
 import 'package:content_model/src/media/media_item_kind.dart';
 import 'package:content_model/src/rich_text/entity.dart';
 import 'package:content_model/src/rich_text/entity_kind.dart';
 import 'package:content_model/src/rich_text/rich_text.dart';
+import 'package:content_model/src/sync/message_preview_policy.dart';
 import 'package:content_model/src/value_equality.dart';
 import 'package:meta/meta.dart';
 
@@ -40,7 +42,9 @@ enum MessagePreviewKind {
   /// A round video message.
   roundVideo('round_video'),
 
-  /// A song; [MessagePreview.text] is its performer and title.
+  /// A song; [MessagePreview.text] is its performer and title, or its file
+  /// name (a [MessagePreviewForm] may order them otherwise, or show the
+  /// caption).
   music('music'),
 
   /// An album of more than one kind of media.
@@ -159,6 +163,7 @@ final class MessagePreview {
     this.thumbs = const [],
     this.fileName,
     this.emoji,
+    this.viewOnce = false,
   }) : assert(count >= 1, 'A preview names at least one item.');
 
   /// A preview of words only: [text] as one line.
@@ -172,17 +177,25 @@ final class MessagePreview {
   /// | no media, a body of one document-keyed emoji [describe] calls a sticker | [MessagePreviewKind.sticker], [emoji] the descriptor's, else the alt when that is an emoji; no text | none: a sticker is named by its emoji |
   /// | no media, a body of one document-keyed emoji [describe] calls a GIF | [MessagePreviewKind.gif]; no text | the document |
   /// | no media | [MessagePreviewKind.text] | none |
-  /// | one item, or several of one kind | that kind (a photo, a video, an animation as a GIF, a file), [count] of them; the body is the caption | each picture, up to [maxThumbs] |
+  /// | one item, or several of one kind | that kind (a photo, a video, an animation as a GIF, a voice message, a round video, a file), [count] of them; the body is the caption | each picture, up to [maxThumbs] |
+  /// | a song, or several | [MessagePreviewKind.music]; the text is the first one's performer and title as [form] puts them, else its file name | the covers, when [form] shows them |
   /// | several of more than one kind | [MessagePreviewKind.media] | each picture, up to [maxThumbs] |
   ///
-  /// A file has no thumb. [fileName] is the first item's name, so an album
-  /// of files reads as its first file, as one of a single file does. [service] makes the body a service line
+  /// A file or a voice message has no thumb. [fileName] is the first item's
+  /// name, so an album of files reads as its first file, as one of a single
+  /// file does. [service] makes the body a service line
   /// ([MessagePreviewKind.service]), whatever else the message holds.
+  ///
+  /// [form] is the place's, from a [MessagePreviewPolicy]; [songWords] are
+  /// the words it takes for a song's missing names. A preview kept with
+  /// them keeps the language they were in, so a stored one leaves them out.
   factory MessagePreview.of(
     RichText body, {
     List<MediaItem> media = const [],
     ContentDescriptor? Function(ContentKey key)? describe,
     bool service = false,
+    MessagePreviewForm form = MessagePreviewForm.standard,
+    SongWords? songWords,
   }) {
     if (service) {
       return MessagePreview(
@@ -195,20 +208,24 @@ final class MessagePreview {
       return MessagePreview(text: oneLine(body));
     }
     final kinds = {for (final item in media) _kindOf(item.kind)};
+    final kind = kinds.length == 1 ? kinds.single : MessagePreviewKind.media;
+    final names =
+        kind == MessagePreviewKind.music &&
+        form.song != SongPreviewText.caption;
     return MessagePreview(
-      kind: kinds.length == 1 ? kinds.single : MessagePreviewKind.media,
+      kind: kind,
       count: media.length,
-      text: oneLine(body),
+      text: oneLine(
+        names
+            ? RichText.plain(form.songLine(media.first, words: songWords))
+            : body,
+      ),
       thumbs: [
         for (final item in media)
-          if (item.kind.isPicture)
-            MessagePreviewThumb.of(
-              item.descriptor,
-              plays: item.kind.plays,
-              spoiler: item.spoiler,
-            ),
+          if (form.showsThumb(item)) ?_thumbOf(item),
       ].take(maxThumbs).toList(growable: false),
       fileName: media.first.descriptor.fileName,
+      viewOnce: media.any((item) => item.lifetime.isLimited),
     );
   }
 
@@ -230,6 +247,10 @@ final class MessagePreview {
 
   /// The emoji a sticker stands for, or null.
   final String? emoji;
+
+  /// Whether an item goes after it is opened, so a place may give it a word
+  /// of its own.
+  final bool viewOnce;
 
   /// How long [text] may be: a row shows one line, and the rest is never
   /// laid out.
@@ -301,7 +322,24 @@ final class MessagePreview {
     MediaItemKind.photo => MessagePreviewKind.photo,
     MediaItemKind.video => MessagePreviewKind.video,
     MediaItemKind.animation => MessagePreviewKind.gif,
+    MediaItemKind.voice => MessagePreviewKind.voice,
+    MediaItemKind.audio => MessagePreviewKind.music,
+    MediaItemKind.round => MessagePreviewKind.roundVideo,
     _ => MessagePreviewKind.file,
+  };
+
+  // A song's picture is its cover, a content of its own; it does not play.
+  static MessagePreviewThumb? _thumbOf(MediaItem item) => switch (item.audio) {
+    AudioDetails$Track(:final cover?) => MessagePreviewThumb(
+      cover,
+      spoiler: item.spoiler,
+    ),
+    _ when item.kind == MediaItemKind.audio => null,
+    _ => MessagePreviewThumb.of(
+      item.descriptor,
+      plays: item.kind.plays,
+      spoiler: item.spoiler,
+    ),
   };
 
   // A body of one document-keyed emoji the host calls a sticker or a GIF.
@@ -349,11 +387,19 @@ final class MessagePreview {
       other.text == text &&
       ValueEquality.lists(other.thumbs, thumbs) &&
       other.fileName == fileName &&
-      other.emoji == emoji;
+      other.emoji == emoji &&
+      other.viewOnce == viewOnce;
 
   @override
-  int get hashCode =>
-      Object.hash(kind, count, text, Object.hashAll(thumbs), fileName, emoji);
+  int get hashCode => Object.hash(
+    kind,
+    count,
+    text,
+    Object.hashAll(thumbs),
+    fileName,
+    emoji,
+    viewOnce,
+  );
 
   // The text is user content: it stays out of logs.
   @override

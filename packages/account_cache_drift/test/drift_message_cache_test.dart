@@ -83,7 +83,15 @@ void main() {
   test('the tables are STRICT: a value of another type is refused', () async {
     await expectLater(
       database.customStatement(
-        "INSERT INTO cached_messages VALUES ('c', 'one', 's', 1, 1, 0, 'b', NULL)",
+        'INSERT INTO cached_messages VALUES '
+        "('c', 'one', 's', 1, 1, 0, 'b', NULL, 0)",
+      ),
+      throwsA(isA<SqliteException>()),
+    );
+    await expectLater(
+      database.customStatement(
+        'INSERT INTO cached_messages VALUES '
+        "('c', 1, 's', 1, 1, 0, 'b', NULL, 2)",
       ),
       throwsA(isA<SqliteException>()),
     );

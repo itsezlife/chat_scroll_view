@@ -254,6 +254,19 @@ final class DriftMessageCache implements MessageCache {
     });
   }
 
+  /// Marks the messages [ids] of [chat] as opened. Only messages held
+  /// change, and only in that: one that is not held, or is a tombstone, is
+  /// left out, and no change time or complete span moves.
+  Future<void> markOpened(CachedChatId chat, Set<int> ids) async {
+    _checkChat(chat);
+    if (ids.isEmpty) return;
+    await (_db.update(_t.cachedMessages)..where(
+          (m) =>
+              m.chatId.equals(chat) & m.id.isIn(ids) & m.deleted.equals(false),
+        ))
+        .write(const CachedMessagesCompanion(contentOpened: Value(true)));
+  }
+
   Future<void> _upsert(CachedChatId chat, List<CachedMessage> messages) =>
       _db.batch(
         (batch) => batch.insertAllOnConflictUpdate(_t.cachedMessages, [
@@ -266,8 +279,9 @@ final class DriftMessageCache implements MessageCache {
               updatedAt: message.updatedAt.microsecondsSinceEpoch,
               deleted: const Value(false),
               body: message.body,
-              // Set even when null: a put replaces the row whole.
+              // Both set even at their defaults: a put replaces the row whole.
               reactions: Value(_reactionBytes(message.reactions)),
+              contentOpened: Value(message.contentOpened),
             ),
         ]),
       );
@@ -309,6 +323,7 @@ final class DriftMessageCache implements MessageCache {
     updatedAt: DateTime.fromMicrosecondsSinceEpoch(row.updatedAt, isUtc: true),
     body: row.body,
     reactions: _reactions(row),
+    contentOpened: row.contentOpened,
   );
 
   static const MessageReactionsCodec _reactionsCodec = MessageReactionsCodec();

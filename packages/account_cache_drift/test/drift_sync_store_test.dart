@@ -15,12 +15,19 @@ void main() {
 
   final databases = Expando<TestDatabase>();
 
-  SyncStoreContract.run(() {
-    final database = TestDatabase(NativeDatabase.memory());
-    final store = DriftSyncStore(database);
-    databases[store] = database;
-    return store;
-  }, close: (store) => databases[store]!.close());
+  SyncStoreContract.run(
+    () {
+      final database = TestDatabase(NativeDatabase.memory());
+      final store = DriftSyncStore(database);
+      databases[store] = database;
+      return store;
+    },
+    refuseWrites: (store) => databases[store]!.customStatement(
+      'CREATE TRIGGER refuse_state BEFORE INSERT ON sync_state '
+      "BEGIN SELECT RAISE(ABORT, 'refused'); END",
+    ),
+    close: (store) => databases[store]!.close(),
+  );
 
   const chat = CachedChatId('c');
   final at = DateTime.utc(2026, 12, 7);

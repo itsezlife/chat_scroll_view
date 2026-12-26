@@ -407,9 +407,13 @@ the host's codec.
 
 - The column's value for rows written before the step. Taken: not opened,
   until the span's next refresh writes the server's value.
-- How a local play writes the flag: a `put` of the row with the field set,
-  or a member of `MessageCache` that marks a list of ids without reading
-  the rows. Decided at the issue that builds it.
+- How a local play writes the flag. Settled: `SyncStore.markOpened(chat,
+  ids)`, by id and without reading the rows, reached through
+  `SyncEngine.openedHere`, which also tells the open chat. Not a `put`: a row
+  read and put back would undo a write of account sync in between. Not a
+  member of `MessageCache`: only the account store marks, and `put` and
+  `write` already carry the field. A span or an edit the server sent before
+  it knew of the play still writes its older flag, until the update comes.
 - Whether the refresh's comparison of a served span with the server's
   (`CachedChatHistory`) counts a changed flag as a changed row. Taken: yes,
   the row is what was served.

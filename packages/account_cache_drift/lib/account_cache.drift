@@ -40,9 +40,14 @@ CREATE TABLE IF NOT EXISTS cached_messages (
     body TEXT NOT NULL,
     -- The message's reactions, the bytes of `MessageReactionsCodec`; null
     -- without any, and for a row stored before the column was added (the
-    -- next fetch of the message fills it). Last: a host's step adds it to a
-    -- table an older version made, at its end.
+    -- next fetch of the message fills it). A host's step adds it to a table
+    -- an older version made, at its end.
     reactions BLOB,
+    -- Whether the message's media was played or viewed; false for a row
+    -- stored before the column was added, until the message is fetched
+    -- again. Last, for the same reason.
+    content_opened BOOLEAN NOT NULL DEFAULT FALSE
+        CHECK (content_opened IN (0, 1)),
     PRIMARY KEY (chat_id, id)
 ) STRICT AS MessageRow;
 

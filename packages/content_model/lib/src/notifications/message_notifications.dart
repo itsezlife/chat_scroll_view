@@ -264,6 +264,7 @@ final class MessageNotifications {
         case SyncUpdate$NewMessage() ||
             SyncUpdate$EditMessage() ||
             SyncUpdate$MessageReactions() ||
+            SyncUpdate$ContentOpened() ||
             SyncUpdate$ReadOutbox() ||
             SyncUpdate$ChatSummary() ||
             SyncUpdate$PinnedOrder() ||
