@@ -74,8 +74,9 @@ final class ChatServerPeople {
   final AccountSeed _seed;
 
   /// [limit] of those who may be mentioned in [chatId] and whose name or
-  /// username begins with [query], after the cursor [after]: the chat's
-  /// members first, then everyone else the server knows.
+  /// username begins with [query], after the cursor [after]: the two of a
+  /// direct chat; of any other its members first, then everyone else the
+  /// server knows.
   Future<LibraryPage<ChatServerMember>> members(
     ChatId chatId, {
     required String query,
@@ -137,11 +138,21 @@ final class ChatServerPeople {
     unicode: true,
   );
 
-  Iterable<ChatServerMember> _mentionableIn(ChatId chatId) => [
-    for (final person in _seed.actorsIn(chatId))
-      (id: '${person.id.value}', name: person.name, username: null),
-    ..._seed.handles,
-  ];
+  Iterable<ChatServerMember> _mentionableIn(ChatId chatId) {
+    final members = _seed.actorsIn(chatId);
+    final people = switch (_seed.chat(chatId)?.kind) {
+      // The saved chat is with the user alone.
+      ChatDeliveryKind.privateChat || ChatDeliveryKind.savedMessages => [
+        ...members,
+        SeedPerson.self(_seed.self),
+      ],
+      _ => {...members, ..._seed.people},
+    };
+    return [
+      for (final SeedPerson(:id, :name, :username) in people)
+        (id: '${id.value}', name: name, username: username),
+    ];
+  }
 
   // A cursor is how many came before.
   static LibraryPage<T> _page<T>(List<T> all, int limit, PageToken? after) {

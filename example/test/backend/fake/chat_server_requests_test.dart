@@ -112,7 +112,7 @@ Future<bool> _reached(
       '',
       limit: 1,
     ),
-    ChatServerRequest.mentionable => backend.mentions.mentionable(_ada, {'u1'}),
+    ChatServerRequest.mentionable => backend.mentions.mentionable(_ada, {'7'}),
     ChatServerRequest.chatFacts => backend.chats.facts(_ada),
     ChatServerRequest.availableReactions => backend.reactions.available(),
     ChatServerRequest.installedPacks => server.library.installed(limit: 1),

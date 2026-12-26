@@ -21,6 +21,7 @@ import '../support/test_account.dart';
 
 const _team = ChatId('team');
 const _club = ChatId('club');
+const _direct = ChatId('direct');
 const _boris = UserId(20);
 
 ChatServer$Fake _server() {
@@ -30,8 +31,8 @@ ChatServer$Fake _server() {
       people: [
         SeedPerson(_boris, 'Boris Orlov'),
         SeedPerson(UserId(21), 'Bella Kay'),
+        SeedPerson(UserId(22), 'Bo Nine', username: 'bo'),
       ],
-      handles: [(id: 'u9', name: 'Bo Nine', username: 'bo')],
       chats: [
         SeedChat(
           id: _team,
@@ -44,6 +45,12 @@ ChatServer$Fake _server() {
           title: 'Club',
           kind: ChatDeliveryKind.group,
           actors: [UserId(21)],
+        ),
+        SeedChat(
+          id: _direct,
+          title: 'Bo',
+          kind: ChatDeliveryKind.privateChat,
+          actors: [UserId(22)],
         ),
       ],
       hashtags: {
@@ -102,13 +109,30 @@ void main() {
         item.label,
     ];
 
-    test('the chat\'s members come first, and another chat\'s not at '
-        'all', () async {
-      expect(await labels(_team, 'username', 'b'), ['Boris Orlov', '@bo']);
-      expect(await labels(_club, 'username', 'B'), ['Bella Kay', '@bo']);
-      expect(await directory.mentionable(_team, {'20', '21', 'u9'}), {
+    test('a group\'s members come first, then the others the server '
+        'knows', () async {
+      expect(await labels(_team, 'username', 'b'), [
+        'Boris Orlov',
+        'Bella Kay',
+        '@bo',
+      ]);
+      expect(await labels(_club, 'username', 'B'), [
+        'Bella Kay',
+        'Boris Orlov',
+        '@bo',
+      ]);
+      expect(await directory.mentionable(_team, {'20', '21', '22', '99'}), {
         '20',
-        'u9',
+        '21',
+        '22',
+      });
+    });
+
+    test('a direct chat offers its two and nobody else', () async {
+      expect(await labels(_direct, 'username', ''), ['@bo', 'Hixie']);
+      expect(await directory.mentionable(_direct, {'1', '20', '22'}), {
+        '1',
+        '22',
       });
     });
 
@@ -128,8 +152,8 @@ void main() {
         limit: 1,
         after: first.next,
       );
-      expect(second.items.single.label, '@bo');
-      expect(second.next, isNull);
+      expect(second.items.single.label, 'Bella Kay');
+      expect(second.next, isNotNull);
     });
 
     test('a hashtag used in the chat is offered there, the last used '

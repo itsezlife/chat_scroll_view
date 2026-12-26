@@ -228,7 +228,7 @@ in `test/backend/` run over both servers here; add your class to them:
 | Media in a message | sent and stored | denied: it takes text alone, and the chat says so |
 | Uploads | kept in the process | the same in-process stand-in |
 | Recently sent files on the attach sheet's Files page | the chat's sent documents | none: its messages carry no media; the device's own files are listed |
-| `@` and `#` suggestions | the chat's members, the other users the server knows, the tags used in the chat | none: neither token opens a panel, and a pasted mention is sent as the name it shows |
+| `@` and `#` suggestions | the two of a direct chat; of any other its members, then the other users the server knows; the tags used in the chat | none: neither token opens a panel, and a pasted mention is sent as the name it shows |
 | Packs of stickers and custom emoji, and their files | the bundled demo packs, asked for like a real server's | the same packs once the project has the [content library](supabase/README.md#content-library): its migration, its seed and its files. Until then the panel lists what the device holds, the emoji, the local corpus and Giphy |
 | The user's rights in a chat | set per chat, told with its summary | not in a summary; told for reactions alone (`get_reaction_rules`): a channel is read-only, everything else is allowed, files up to 2000 MB |
 | Which reactions there are | a list in the server's order | the same list, with the [content library](supabase/README.md#content-library). Until then the last answer stays, and before any the message menu has no emoji strip where the chat allows all, the settings no quick reaction to choose, and a chip shows the emoji's glyph; a chat with a list of its own (`reactions_list`) offers that list |

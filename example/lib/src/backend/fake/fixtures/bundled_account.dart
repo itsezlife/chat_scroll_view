@@ -70,7 +70,6 @@ abstract final class BundledAccount {
     files: [...BundledDocuments.all, ...BundledPhotos.all, ...showcaseFiles],
     packs: BundledPacks.packs,
     content: BundledPacks.items,
-    handles: BundledMentions.users,
     hashtags: const {AppConfig.bundledChat: BundledMentions.tags},
     reactions: BundledReactions.all,
     legacySenders: DiscussionAuthors.namesOf(me.id),
