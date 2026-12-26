@@ -160,6 +160,8 @@ final class DriftSyncStore implements SyncStore {
         peerUserId: Value(summary.peer),
         contact: Value(summary.contact),
         bot: Value(summary.bot),
+        saved: Value(summary.saved),
+        rights: Value(summary.rights),
       );
 
   /// A stored row back as its summary. Throws a [FormatException] when a
@@ -193,6 +195,11 @@ final class DriftSyncStore implements SyncStore {
     },
     contact: row.contact,
     bot: row.bot,
+    saved: row.saved,
+    rights: switch (row.rights) {
+      final rights? => EncodedChatRights(rights),
+      null => null,
+    },
   );
 
   static ChatFilterTableCompanion _filterRow(ChatFilter filter, int position) =>
