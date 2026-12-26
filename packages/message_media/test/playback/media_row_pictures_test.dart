@@ -89,6 +89,20 @@ void main() {
       expect(pictures.canShow(_id).value, isFalse);
     });
 
+    testWidgets('tells where its picture is, and keeps it for what flies out '
+        'of it', (tester) async {
+      expect(pictures.rectOf(_id), isNull);
+      await play(tester);
+      final rect = tester.getRect(find.byKey(_loopKey));
+      expect(pictures.rectOf(_id)!.center, rect.center);
+      expect(pictures.rectOf(_id)!.width, lessThanOrEqualTo(rect.width));
+      expect(pictures.rectOf(_id)!.width, greaterThan(100));
+      final was = pictures.rectOf(_id);
+      await tester.pumpWidget(const SizedBox());
+      expect(pictures.canShow(_id).value, isFalse);
+      expect(pictures.rectOf(_id), was);
+    });
+
     testWidgets('of a surface that never shows rows has it never', (
       tester,
     ) async {

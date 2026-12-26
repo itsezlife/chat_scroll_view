@@ -7,7 +7,6 @@ import 'package:chat_ui/src/floating/floating_media_layout.dart';
 import 'package:chat_ui/src/floating/floating_media_place.dart';
 import 'package:chat_ui/src/floating/floating_media_places.dart';
 import 'package:chat_ui/src/floating/floating_media_policy.dart';
-import 'package:chat_ui/src/floating/floating_media_release.dart';
 import 'package:chat_ui/src/floating/floating_media_state.dart';
 import 'package:content_model/content_model.dart' show MediaItemId;
 import 'package:flutter/foundation.dart';
@@ -475,5 +474,29 @@ void main() {
       ),
     );
     expect(rig.float.progress, isNull);
+  });
+
+  test('F-03, F-04 it knows where the row has the picture, or had it as the '
+      'float came', () {
+    final rig = _Rig()..float;
+    void row({required bool shows, Rect? rect}) => rig.rows.report(
+      rig.row,
+      const MediaItemId('a'),
+      shows: shows,
+      rect: rect,
+    );
+    const first = Rect.fromLTWH(10, 20, 200, 200);
+    rig.player.play(_a);
+    row(shows: true, rect: first);
+    rig.frames(2);
+    row(shows: false);
+    expect(rig.float.rowRect, first);
+    // Played again from elsewhere, where the row was then says nothing.
+    rig.player.voice.close();
+    expect(rig.float.rowRect, isNull);
+    rig.player.play(_a);
+    rig.frames(2);
+    expect(rig.float.value, _shown(_a));
+    expect(rig.float.rowRect, isNull);
   });
 }

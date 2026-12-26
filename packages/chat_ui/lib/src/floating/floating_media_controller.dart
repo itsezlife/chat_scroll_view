@@ -82,6 +82,7 @@ final class FloatingMediaController
   PlaybackQueue? _thrown;
   PlaybackItem? _item;
   ValueListenable<bool>? _row;
+  bool _rowHad = false;
   // The look that is waited for: a row tells what it shows at the end of a
   // frame, so an item that has just started is not judged before.
   Object? _wait;
@@ -92,6 +93,7 @@ final class FloatingMediaController
     if (item != _item) {
       _row?.removeListener(_look);
       _item = item;
+      _rowHad = false;
       final id = item == null ? null : _itemOf(item);
       _row = id == null ? null : _rows.canShow(id);
       _row?.addListener(_look);
@@ -126,6 +128,7 @@ final class FloatingMediaController
       }
       return;
     }
+    _rowHad = _rowHad || (_row?.value ?? false);
     if (_wait != null || was is FloatingMediaState$Dismissing) return;
     if (_row?.value ?? false) {
       if (was.item != null) {
@@ -181,6 +184,14 @@ final class FloatingMediaController
     if (length == null || length <= Duration.zero) return null;
     final at = _player.voice.position.inMicroseconds / length.inMicroseconds;
     return at.clamp(0, 1).toDouble();
+  }
+
+  /// Where the item's row has its picture, or had it as the float came in for
+  /// it, in the window's coordinates; null when no row had it since the item
+  /// started. For a picture that flies between the two.
+  Rect? get rowRect {
+    final id = _rowHad && _item != null ? _itemOf(_item!) : null;
+    return id == null ? null : _rows.rectOf(id);
   }
 
   /// Hides the float for a while; its item plays on.

@@ -67,8 +67,15 @@ sealed class FloatingMediaState {
   @override
   int get hashCode => Object.hash(runtimeType, Object.hashAll(_parts));
 
+  String get _name => switch (this) {
+    FloatingMediaState$Absent() => 'absent',
+    FloatingMediaState$Hidden() => 'hidden',
+    FloatingMediaState$Shown() => 'shown',
+    FloatingMediaState$Dismissing() => 'dismissing',
+  };
+
   @override
-  String toString() => '$runtimeType(${_parts.join(', ')})';
+  String toString() => 'FloatingMediaState.$_name(${_parts.join(', ')})';
 }
 
 /// See [FloatingMediaState.absent].

@@ -33,8 +33,13 @@ sealed class FloatingMediaPlace {
   @override
   int get hashCode => Object.hash(runtimeType, Object.hashAll(_parts));
 
+  String get _name => switch (this) {
+    FloatingMediaPlace$Side() => 'side',
+    FloatingMediaPlace$Corner() => 'corner',
+  };
+
   @override
-  String toString() => '$runtimeType(${_parts.join(', ')})';
+  String toString() => 'FloatingMediaPlace.$_name(${_parts.join(', ')})';
 }
 
 /// See [FloatingMediaPlace.side].

@@ -20,6 +20,7 @@ final class MediaRowPictures {
 
   final Map<MediaItemId, ValueNotifier<bool>> _can = {};
   final Map<MediaItemId, List<Object>> _showing = {};
+  final Map<MediaItemId, Rect> _rects = {};
   bool _disposed = false;
 
   /// Whether some row can show the picture of [id].
@@ -31,9 +32,14 @@ final class MediaRowPictures {
   bool has(Object row, MediaItemId id) =>
       identical(_showing[id]?.firstOrNull, row);
 
-  /// [row] can show the picture of [id], or can not. Not to be called while
-  /// widgets build.
-  void report(Object row, MediaItemId id, {required bool shows}) {
+  /// Where a row showed the picture of [id] last, in the window's
+  /// coordinates, for a surface whose picture flies out of the row or into
+  /// it; null when none did.
+  Rect? rectOf(MediaItemId id) => _rects[id];
+
+  /// [row] can show the picture of [id] at [rect], or can not. Not to be
+  /// called while widgets build.
+  void report(Object row, MediaItemId id, {required bool shows, Rect? rect}) {
     if (_disposed) return;
     final rows = _showing.putIfAbsent(id, () => []);
     if (!shows) {
@@ -41,6 +47,7 @@ final class MediaRowPictures {
     } else if (!rows.contains(row)) {
       rows.add(row);
     }
+    if (shows && rect != null && has(row, id)) _rects[id] = rect;
     _tell(id);
   }
 

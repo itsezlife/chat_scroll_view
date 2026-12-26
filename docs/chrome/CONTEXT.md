@@ -319,7 +319,7 @@ The navigation intent a tap on the **player bar** emits: "reveal this item" or "
 _Avoid_: Jump callback, open chat action
 
 **Floating media host**:
-The one overlay above navigation (in the chat's UI package), mounted once by the app, that holds floating pictures in slots, each slot with its own remembered place. It draws a playing round item's **picture surface** whenever no row can. Hidden is not closed: a hidden float keeps playing.
+The one overlay above navigation (in the chat's UI package), mounted once by the app, that holds floating pictures, each kind with its own remembered place. The first draws a playing round item's **picture surface** whenever no row can. Hidden is not closed: a hidden float keeps playing.
 _Avoid_: Picture in picture (that is the platform's window), overlay player
 
 **Float policy**:

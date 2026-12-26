@@ -90,6 +90,9 @@
 /// The reactions the user has not seen (`UnreadReactionsController`) are read
 /// as their messages come into view; a side control
 /// (`UnreadReactionsControl`) counts them and goes to the next.
+///
+/// A playing round video floats over the app while no row can show it
+/// (`FloatingMediaController`, `FloatingMediaHost`, `FloatingRound`).
 library;
 
 export 'src/back/chat_back_ladder.dart';
@@ -125,6 +128,24 @@ export 'src/connection/connection_status_line.dart';
 export 'src/cue/chat_cue_policy.dart';
 export 'src/cue/chat_cues.dart';
 export 'src/cue/chat_ui_cues.dart';
+export 'src/floating/floating_media_controller.dart';
+export 'src/floating/floating_media_layout.dart';
+export 'src/floating/floating_media_place.dart';
+export 'src/floating/floating_media_places.dart';
+export 'src/floating/floating_media_places_store.dart';
+export 'src/floating/floating_media_policy.dart';
+export 'src/floating/floating_media_release.dart';
+export 'src/floating/floating_media_rest.dart';
+export 'src/floating/floating_media_state.dart';
+export 'src/floating/skin/floating_media_areas.dart';
+export 'src/floating/skin/floating_media_drag_motion.dart';
+export 'src/floating/skin/floating_media_host.dart';
+export 'src/floating/skin/floating_media_motion.dart';
+export 'src/floating/skin/floating_media_passage.dart';
+export 'src/floating/skin/floating_round.dart';
+export 'src/floating/skin/floating_round_parts.dart';
+export 'src/floating/skin/floating_round_style.dart';
+export 'src/floating/skin/floating_round_surface.dart';
 export 'src/full_player/full_player_controller.dart';
 export 'src/full_player/full_player_policy.dart';
 export 'src/full_player/full_player_seams.dart';

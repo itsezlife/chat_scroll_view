@@ -337,7 +337,7 @@ widget: `MediaRoundGeometry`, `MediaRoundMotion`, `MediaRoundWait`.
   `MediaRowPictures` over the chats with `MediaRowPicturesScope`. While
   `canShow(id)` is true the row has the picture; otherwise show it yourself
   with `MediaPictureView`, which keeps its stand-in until the picture is
-  there.
+  there. `rectOf(id)` is where the row has it, for a picture that flies.
 - **Volume keys.** Hear the key, then toggle what
   `policy.rows.round.volumeStart` chooses of
   `MessageMediaState.startCandidates()`.
