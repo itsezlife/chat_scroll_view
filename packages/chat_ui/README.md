@@ -387,7 +387,8 @@ controller only.
 | --- | --- |
 | a size, the order of the parts, a motion | `PlayerBarStyle` (`copyWith`, `withPart`) |
 | the colours | `PlayerBarTokens` in the theme |
-| a part, the text, the line, the hint, the menu's rows | `PlayerBarSlots` |
+| a part, the text, the line, the hint, the menus' rows | `PlayerBarSlots` |
+| the orders in the menu of the order button | `PlayerBarKindRule.orders` |
 | the menu's look | `PlayerBarMenuSpec.look` |
 | where the bar stands in an app | `PlayerBarShell.builder` |
 

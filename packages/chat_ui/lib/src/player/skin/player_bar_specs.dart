@@ -21,6 +21,9 @@ enum PlayerBarPart {
   /// The volume.
   volume,
 
+  /// The button of the order.
+  order,
+
   /// The repeat button.
   repeat,
 

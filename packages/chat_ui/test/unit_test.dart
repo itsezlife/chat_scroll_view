@@ -112,6 +112,8 @@ import 'player/skin/player_bar_line_test.dart'
     as player_skin_player_bar_line_test;
 import 'player/skin/player_bar_looks_test.dart'
     as player_skin_player_bar_looks_test;
+import 'player/skin/player_bar_order_test.dart'
+    as player_skin_player_bar_order_test;
 import 'player/skin/player_bar_panel_test.dart'
     as player_skin_player_bar_panel_test;
 import 'player/skin/player_bar_speed_test.dart'
@@ -564,6 +566,10 @@ void main() {
   group(
     'player_skin_player_bar_looks_test',
     player_skin_player_bar_looks_test.main,
+  );
+  group(
+    'player_skin_player_bar_order_test',
+    player_skin_player_bar_order_test.main,
   );
   group(
     'player_skin_player_bar_panel_test',

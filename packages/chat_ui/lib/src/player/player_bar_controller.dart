@@ -336,6 +336,15 @@ final class PlayerBarController implements ValueListenable<PlayerBarState> {
   PlaybackSlot _slotBehind(PlaybackSlot slot) =>
       slot.kind == PlaybackSlotKind.voice ? _player.music : _player.voice;
 
+  /// Sets the order the queue is played in, where the bar offers [order]; the
+  /// active one again is the normal one.
+  void chooseOrder(PlaybackOrder order) {
+    final shown = _shown;
+    if (shown == null) return;
+    if (!_policy.kindOf(shown.item.kind).orders.contains(order)) return;
+    _slot?.setOrder(shown.order == order ? PlaybackOrder.normal : order);
+  }
+
   /// Sets the next thing to repeat, where the bar has the button.
   void cycleRepeat() {
     final shown = _shown;
@@ -610,6 +619,7 @@ final class PlayerBarController implements ValueListenable<PlayerBarState> {
       seekPosition: _seekPosition,
       speed: held.speed,
       menuSpeed: _speed.waiting,
+      order: held.order,
       repeat: held.repeat,
       opens: facts.isElsewhere ? rule.opensElsewhere : rule.opens,
     );
@@ -633,6 +643,7 @@ final class PlayerBarController implements ValueListenable<PlayerBarState> {
     return {
       if (hasSteps) ...[PlayerBarControl.previous, PlayerBarControl.next],
       if (hasSpeed) PlayerBarControl.speed,
+      if (rule.orders.isNotEmpty) PlayerBarControl.order,
       if (rule.repeats.isNotEmpty) PlayerBarControl.repeat,
       if (rule.hasVolume) PlayerBarControl.volume,
     };

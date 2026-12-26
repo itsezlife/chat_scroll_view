@@ -142,10 +142,14 @@ void main() {
       expect(of(PlayerBarPolicy.android), isEmpty);
       expect(of(PlayerBarPolicy.ios), isEmpty);
       expect(of(PlayerBarPolicy.desktop), {
+        PlayerBarControl.order,
         PlayerBarControl.repeat,
         PlayerBarControl.volume,
       });
-      expect(of(PlayerBarPolicy.web), PlayerBarControl.values.toSet());
+      expect(
+        of(PlayerBarPolicy.web),
+        PlayerBarControl.values.toSet()..remove(PlayerBarControl.order),
+      );
       expect(show(PlayerBarPolicy.ios, _song).canSwipe, isTrue);
       expect(show(PlayerBarPolicy.web, _song).canSwipe, isFalse);
     });
@@ -336,6 +340,41 @@ void main() {
       rig.player.play(_voice);
       rig.bar.cycleRepeat();
       expect(rig.player.voice.state.value.repeat, PlaybackRepeat.off);
+    });
+
+    test('B-26: no order without its button, nor one it does not offer', () {
+      final rig = PlayerBarRig(policy: PlayerBarPolicy.desktop)..bar;
+      rig.player.play(_voice);
+      rig.bar.chooseOrder(PlaybackOrder.reversed);
+      expect(rig.player.voice.state.value.order, PlaybackOrder.normal);
+      rig.bar.policy = PlayerBarPolicy.desktop.copyWith(
+        music: PlayerBarPolicy.desktop.music.copyWith(
+          orders: [PlaybackOrder.shuffled],
+        ),
+      );
+      rig.player.play(_song);
+      rig.bar.chooseOrder(PlaybackOrder.reversed);
+      expect(rig.shown.order, PlaybackOrder.normal);
+    });
+
+    test('B-26: an order is set, and the same one again is the normal one', () {
+      final rig = PlayerBarRig(policy: PlayerBarPolicy.desktop)..bar;
+      rig.player.play(_song);
+      expect(rig.shown.order, PlaybackOrder.normal);
+      final seen = <PlaybackOrder>[];
+      for (final order in [
+        PlaybackOrder.reversed,
+        PlaybackOrder.shuffled,
+        PlaybackOrder.shuffled,
+      ]) {
+        rig.bar.chooseOrder(order);
+        seen.add(rig.shown.order);
+      }
+      expect(seen, [
+        PlaybackOrder.reversed,
+        PlaybackOrder.shuffled,
+        PlaybackOrder.normal,
+      ]);
     });
   });
 
@@ -959,6 +998,7 @@ void main() {
           ..previous()
           ..close()
           ..open()
+          ..chooseOrder(PlaybackOrder.reversed)
           ..cycleRepeat()
           ..tapSpeed()
           ..holdSpeed()
@@ -984,6 +1024,7 @@ void main() {
         final state = rig.player.music.state.value;
         expect(state, isA<PlaybackSlotState$Playing>());
         expect(state.speed, 1);
+        expect(state.order, PlaybackOrder.normal);
         expect(rig.player.volume.value.isMuted, isFalse);
       });
     });

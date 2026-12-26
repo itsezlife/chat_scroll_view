@@ -4,7 +4,7 @@ import 'package:chat_ui/src/player/player_bar_speed.dart';
 import 'package:chat_ui/src/player/player_bar_text.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart' show SoundPlatform;
-import 'package:mpx_player/mpx_player.dart' show PlaybackRepeat;
+import 'package:mpx_player/mpx_player.dart' show PlaybackOrder, PlaybackRepeat;
 
 const _minute = Duration(minutes: 1);
 
@@ -53,6 +53,19 @@ void main() {
       PlayerBarSteps.swipe,
       PlayerBarSteps.buttonsWhenLeading,
       PlayerBarSteps.buttons,
+    ],
+  );
+  _row(
+    'M-14: orders beside the normal one, for music only',
+    (p) {
+      expect([...p.voice.orders, ...p.round.orders], isEmpty);
+      return p.music.orders;
+    },
+    [
+      isEmpty,
+      isEmpty,
+      [PlaybackOrder.reversed, PlaybackOrder.shuffled],
+      isEmpty,
     ],
   );
   _row(

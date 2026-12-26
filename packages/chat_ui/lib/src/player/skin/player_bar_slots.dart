@@ -30,7 +30,7 @@ final class PlayerBarView {
 typedef PlayerBarPartBuilder =
     Widget Function(BuildContext context, PlayerBarView view, Widget stock);
 
-/// The rows of the speed menu in place of [stock].
+/// The rows of a menu in place of [stock].
 typedef PlayerBarMenuEntries =
     List<ChromeMenuEntry> Function(
       BuildContext context,
@@ -49,6 +49,7 @@ final class PlayerBarSlots {
     this.line,
     this.hint,
     this.menuEntries,
+    this.orderEntries,
   });
 
   /// The controls and the time.
@@ -65,4 +66,7 @@ final class PlayerBarSlots {
 
   /// The speed menu's rows.
   final PlayerBarMenuEntries? menuEntries;
+
+  /// The order menu's rows.
+  final PlayerBarMenuEntries? orderEntries;
 }

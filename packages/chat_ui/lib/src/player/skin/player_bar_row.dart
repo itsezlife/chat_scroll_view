@@ -5,6 +5,7 @@ import 'package:chat_ui/src/player/skin/player_bar_clock.dart';
 import 'package:chat_ui/src/player/skin/player_bar_controls.dart';
 import 'package:chat_ui/src/player/skin/player_bar_layout.dart';
 import 'package:chat_ui/src/player/skin/player_bar_line_view.dart';
+import 'package:chat_ui/src/player/skin/player_bar_order_button.dart';
 import 'package:chat_ui/src/player/skin/player_bar_slots.dart';
 import 'package:chat_ui/src/player/skin/player_bar_specs.dart';
 import 'package:chat_ui/src/player/skin/player_bar_speed_button.dart';
@@ -119,6 +120,7 @@ class _PlayerBarRowState extends State<PlayerBarRow>
         PlayerBarControl.previous => PlayerBarPart.previous,
         PlayerBarControl.next => PlayerBarPart.next,
         PlayerBarControl.speed => PlayerBarPart.speed,
+        PlayerBarControl.order => PlayerBarPart.order,
         PlayerBarControl.repeat => PlayerBarPart.repeat,
         PlayerBarControl.volume => PlayerBarPart.volume,
       },
@@ -289,6 +291,11 @@ class _PlayerBarRowState extends State<PlayerBarRow>
           view: view,
           spec: spec,
           enters: widget.enters,
+        ),
+        PlayerBarPart.order => PlayerBarOrderButton(
+          view: view,
+          spec: spec,
+          slots: widget.slots,
         ),
         PlayerBarPart.speed => PlayerBarSpeedButton(
           view: view,

@@ -29,6 +29,9 @@ enum PlayerBarControl {
   /// The speed button.
   speed,
 
+  /// The button of the order the queue is played in.
+  order,
+
   /// The repeat button.
   repeat,
 
@@ -61,6 +64,7 @@ sealed class PlayerBarState {
     Duration? seekPosition,
     double speed,
     double? menuSpeed,
+    PlaybackOrder order,
     PlaybackRepeat repeat,
     PlayerBarOpens opens,
   }) = PlayerBarState$Shown;
@@ -90,6 +94,7 @@ final class PlayerBarState$Shown extends PlayerBarState {
     this.seekPosition,
     this.speed = 1,
     double? menuSpeed,
+    this.order = PlaybackOrder.normal,
     this.repeat = PlaybackRepeat.off,
     this.opens = PlayerBarOpens.nothing,
   }) : menuSpeed = menuSpeed ?? speed;
@@ -136,6 +141,9 @@ final class PlayerBarState$Shown extends PlayerBarState {
   /// The speed its menu shows: the slider's, until that is set.
   final double menuSpeed;
 
+  /// The order its queue is played in.
+  final PlaybackOrder order;
+
   /// What it repeats.
   final PlaybackRepeat repeat;
 
@@ -156,6 +164,7 @@ final class PlayerBarState$Shown extends PlayerBarState {
     seekPosition,
     speed,
     menuSpeed,
+    order,
     repeat,
     opens,
   ];

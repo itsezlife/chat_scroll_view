@@ -3,7 +3,7 @@ import 'package:chat_ui/src/player/player_bar_speed.dart';
 import 'package:chat_ui/src/player/player_bar_text.dart';
 import 'package:flutter/foundation.dart';
 import 'package:mpx_core/mpx_core.dart' show SoundKind, SoundPlatform;
-import 'package:mpx_player/mpx_player.dart' show PlaybackRepeat;
+import 'package:mpx_player/mpx_player.dart' show PlaybackOrder, PlaybackRepeat;
 
 /// How the player bar goes to the previous and the next item.
 enum PlayerBarSteps {
@@ -79,6 +79,7 @@ final class PlayerBarKindRule {
     required this.text,
     this.speedFrom = Duration.zero,
     this.steps = PlayerBarSteps.none,
+    this.orders = const [],
     this.repeats = const [],
     this.hasVolume = false,
     this.progress = PlayerBarProgress.shown,
@@ -96,6 +97,10 @@ final class PlayerBarKindRule {
 
   /// How the user goes to its neighbours.
   final PlayerBarSteps steps;
+
+  /// What the menu of the order button offers, the normal order aside: choosing
+  /// the active one again goes back to it. Empty for no button.
+  final List<PlaybackOrder> orders;
 
   /// What the repeat button goes through; empty for no button.
   final List<PlaybackRepeat> repeats;
@@ -121,6 +126,7 @@ final class PlayerBarKindRule {
     PlayerBarTextRule? text,
     Duration? Function()? speedFrom,
     PlayerBarSteps? steps,
+    List<PlaybackOrder>? orders,
     List<PlaybackRepeat>? repeats,
     bool? hasVolume,
     PlayerBarProgress? progress,
@@ -131,6 +137,7 @@ final class PlayerBarKindRule {
     text: text ?? this.text,
     speedFrom: speedFrom == null ? this.speedFrom : speedFrom(),
     steps: steps ?? this.steps,
+    orders: orders ?? this.orders,
     repeats: repeats ?? this.repeats,
     hasVolume: hasVolume ?? this.hasVolume,
     progress: progress ?? this.progress,
@@ -145,6 +152,7 @@ final class PlayerBarKindRule {
       other.text == text &&
       other.speedFrom == speedFrom &&
       other.steps == steps &&
+      listEquals(other.orders, orders) &&
       listEquals(other.repeats, repeats) &&
       other.hasVolume == hasVolume &&
       other.progress == progress &&
@@ -157,6 +165,7 @@ final class PlayerBarKindRule {
     text,
     speedFrom,
     steps,
+    Object.hashAll(orders),
     Object.hashAll(repeats),
     hasVolume,
     progress,
@@ -198,7 +207,7 @@ final class PlayerBarSeekRule {
   int get hashCode => Object.hash(isLive, playsAfter, endGap);
 }
 
-/// Which gesture opens the speed menu, beside a tap that has no next speed.
+/// Which gesture opens a button's menu, beside the tap that does.
 enum PlayerBarMenuGesture {
   /// Only that tap.
   none,
@@ -331,6 +340,7 @@ final class PlayerBarPolicy {
     required this.round,
     required this.music,
     required this.speed,
+    this.orderMenu = PlayerBarMenuGesture.hover,
     this.seek = const PlayerBarSeekRule(),
     this.closes = PlayerBarCloses.shown,
     this.asks = const {PlayerBarAction.close, PlayerBarAction.open},
@@ -425,6 +435,7 @@ final class PlayerBarPolicy {
       text: PlayerBarTextRule$Desktop(),
       speedFrom: Duration(minutes: 20),
       steps: PlayerBarSteps.buttonsWhenLeading,
+      orders: [PlaybackOrder.reversed, PlaybackOrder.shuffled],
       repeats: [PlaybackRepeat.off, PlaybackRepeat.one, PlaybackRepeat.all],
       hasVolume: true,
       progress: PlayerBarProgress.seeks,
@@ -523,6 +534,9 @@ final class PlayerBarPolicy {
   /// The speed button and its menu.
   final PlayerBarSpeedRule speed;
 
+  /// Which gesture opens the menu of the order button, beside a press.
+  final PlayerBarMenuGesture orderMenu;
+
   /// How the line moves the position.
   final PlayerBarSeekRule seek;
 
@@ -548,6 +562,7 @@ final class PlayerBarPolicy {
     PlayerBarKindRule? round,
     PlayerBarKindRule? music,
     PlayerBarSpeedRule? speed,
+    PlayerBarMenuGesture? orderMenu,
     PlayerBarSeekRule? seek,
     PlayerBarCloses? closes,
     Set<PlayerBarAction>? asks,
@@ -557,6 +572,7 @@ final class PlayerBarPolicy {
     round: round ?? this.round,
     music: music ?? this.music,
     speed: speed ?? this.speed,
+    orderMenu: orderMenu ?? this.orderMenu,
     seek: seek ?? this.seek,
     closes: closes ?? this.closes,
     asks: asks ?? this.asks,
