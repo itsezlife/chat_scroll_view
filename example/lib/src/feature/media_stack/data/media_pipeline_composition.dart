@@ -37,9 +37,9 @@ abstract final class MediaPipelineComposition {
   /// [bytesClient] is the bytes store's HTTP client when Giphy made one; the
   /// captures read through it, or through one made here. Everything [known]
   /// describes is told to the pipeline now and as it is learned, and
-  /// fetched from its own place, the server's from [files]; a key it does not describe is
-  /// resolved through it. A file added beside the packs is told by whoever
-  /// adds it ([know]). [edits] holds the edited photos.
+  /// fetched from its own place, the server's from [files]; a key it does not
+  /// describe is resolved through it. A file added beside the packs is told by
+  /// whoever adds it ([know]). [edits] holds the edited photos.
   static ({
     AssetPipeline pipeline,
     ContentFetcher fetcher,
