@@ -52,6 +52,9 @@ enum MessageMenuLabel {
   /// "Save GIF".
   saveGif,
 
+  /// "Save for Notifications".
+  saveTone,
+
   /// "Edit".
   edit,
 

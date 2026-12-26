@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:chat_scroll_view_example/src/feature/audio/model/cue_samples.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:mpx_cues/mpx_cues.dart';
@@ -42,10 +44,32 @@ final class ChromeCueSink$Samples implements ChromeCueSink {
           const ChromeCue(sound: ChromeSoundSlot.systemClick),
         );
       case final slot:
-        if (samples.of[slot] case final source?) {
-          player?.play(source, volume: cue.volume, use: samples.useOf(slot));
+        if (cue.sample case final file? when file.isScheme('file')) {
+          unawaited(_playFile(SampleSource.file(file.toFilePath()), slot, cue));
+        } else {
+          _playSlot(slot, cue);
         }
     }
+  }
+
+  void _playSlot(ChromeSoundSlot slot, ChromeCue cue) {
+    if (samples.of[slot] case final source?) {
+      player?.play(source, volume: cue.volume, use: samples.useOf(slot));
+    }
+  }
+
+  // A sample sounds only once it is read; one that cannot be gives way to
+  // the slot's own.
+  Future<void> _playFile(
+    SampleSource source,
+    ChromeSoundSlot slot,
+    ChromeCue cue,
+  ) async {
+    final player = this.player;
+    if (player == null) return;
+    await player.load(source);
+    if (!player.isLoaded(source)) return _playSlot(slot, cue);
+    player.play(source, volume: cue.volume, use: samples.useOf(slot));
   }
 
   static HapticKind _hapticOf(ChromeHapticKind kind) => switch (kind) {

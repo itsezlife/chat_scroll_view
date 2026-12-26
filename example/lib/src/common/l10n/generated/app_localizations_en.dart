@@ -2369,6 +2369,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'viewPack': 'View Pack',
       'saveToGifs': 'Save to GIFs',
       'saveGif': 'Save GIF',
+      'saveTone': 'Save for Notifications',
       'edit': 'Edit',
       'pin': 'Pin',
       'forward': 'Forward',

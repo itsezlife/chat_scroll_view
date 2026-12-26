@@ -2327,6 +2327,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'viewPack': 'Посмотреть набор',
       'saveToGifs': 'Сохранить в GIF',
       'saveGif': 'Сохранить GIF',
+      'saveTone': 'Сохранить для уведомлений',
       'edit': 'Изменить',
       'pin': 'Закрепить',
       'forward': 'Переслать',
