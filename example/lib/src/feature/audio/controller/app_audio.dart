@@ -9,7 +9,8 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart'
     show NoticeActivity, NotificationSettings, ToneCatalog;
 import 'package:flutter/foundation.dart';
-import 'package:mpx_core/mpx_core.dart' show SoundArbiter, SoundPlatform;
+import 'package:mpx_core/mpx_core.dart'
+    show RaiseDetector, SoundArbiter, SoundPlatform;
 
 /// The app's sound: the one owner of what sounds and records, and the door
 /// its short sounds and haptics go through.
@@ -24,12 +25,13 @@ final class AppAudio {
   /// The app's sound on [platform] under [arbiter], its cues played by [sink] as far as
   /// [settings] allow. [vibrates]: whether this device has haptics.
   AppAudio({
-    required SoundPlatform platform,
+    required this.platform,
     required this.arbiter,
     required ChromeCueSink sink,
     required this.settings,
     required this.previews,
     required this.vibrates,
+    this.ear,
     this.isRingerSilent,
   }) {
     door = ChromeCues(
@@ -63,6 +65,9 @@ final class AppAudio {
   /// its claims with this one.
   final SoundArbiter arbiter;
 
+  /// Whose rules the sound follows.
+  final SoundPlatform platform;
+
   /// The user's switches.
   final CueSettings settings;
 
@@ -71,6 +76,10 @@ final class AppAudio {
 
   /// Whether this device has haptics.
   final bool vibrates;
+
+  /// Tells that the phone is at the ear; the arbiter's. Null without an
+  /// earpiece.
+  final RaiseDetector? ear;
 
   /// Whether the device's ringer makes no sound now; null where the device
   /// does not tell.

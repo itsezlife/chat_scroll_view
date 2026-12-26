@@ -32,6 +32,8 @@
     <uses-permission
         android:name="android.permission.MODIFY_AUDIO_SETTINGS"
         android:maxSdkVersion="30"/>
+    <!-- The screen goes dark while the phone is at the ear (mpx_core). -->
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <!-- enableOnBackInvokedCallback: the system's back swipe reaches the
          app as predictive back (the pages shrink as it pulls, Android 14
          and later); MainActivity's pre-IME back registers its own

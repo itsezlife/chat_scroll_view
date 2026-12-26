@@ -1892,6 +1892,11 @@
   "cuesSoundsDetail": "Отправка и приём сообщений, уведомления в приложении",
   "cuesHaptics": "Виброотклик",
   "cuesHapticsDetail": "Долгие нажатия, свайпы, запись",
+  "raiseToListen": "Слушать у уха",
+  "raiseToListenDetail": "Поднесите телефон к уху, и голосовое сообщение зазвучит в разговорном динамике",
+  "raiseToListenBothDetail": "У уха голосовые сообщения звучат в разговорном динамике, а если слушать нечего, начинается запись",
+  "raiseToSpeak": "Говорить у уха",
+  "raiseToSpeakDetail": "В чате телефон у уха включает первое непрослушанное голосовое сообщение или начинает запись",
   "cuesNoticeVibration": "Вибрация уведомлений в приложении",
   "cuesNoticeVibrationOf": "{choice, select, standard{По умолчанию} short{Короткая} long{Длинная} whenRingerSilent{Только без звука} other{}}",
   "@cuesNoticeVibrationOf": {

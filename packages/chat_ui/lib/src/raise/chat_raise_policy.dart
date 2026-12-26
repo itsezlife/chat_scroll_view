@@ -49,6 +49,7 @@ enum ChatRaiseTake {
 final class ChatRaiseFacts {
   /// The default is a chat at rest where the user may record.
   const ChatRaiseFacts({
+    this.isCovered = false,
     this.isPlayerBusy = false,
     this.take = ChatRaiseTake.none,
     this.mayRecord = true,
@@ -57,6 +58,9 @@ final class ChatRaiseFacts {
     this.isSearching = false,
     this.panel = ChatRaisePanel.closed,
   });
+
+  /// Whether something stands over the chat that is no page: a menu.
+  final bool isCovered;
 
   /// Whether the player has something, paused or not.
   final bool isPlayerBusy;
@@ -81,6 +85,7 @@ final class ChatRaiseFacts {
 
   /// A copy with the given values replaced.
   ChatRaiseFacts copyWith({
+    bool? isCovered,
     bool? isPlayerBusy,
     ChatRaiseTake? take,
     bool? mayRecord,
@@ -89,6 +94,7 @@ final class ChatRaiseFacts {
     bool? isSearching,
     ChatRaisePanel? panel,
   }) => ChatRaiseFacts(
+    isCovered: isCovered ?? this.isCovered,
     isPlayerBusy: isPlayerBusy ?? this.isPlayerBusy,
     take: take ?? this.take,
     mayRecord: mayRecord ?? this.mayRecord,
@@ -109,6 +115,7 @@ final class ChatRaiseFacts {
 /// | A raise with nothing sounding | [$Android] | [$IOS] |
 /// | --- | --- | --- |
 /// | at rest | plays the first unheard, else records | the same |
+/// | a menu stands over the chat | nothing | nothing |
 /// | something in the player, or a recording goes on | nothing | nothing |
 /// | a take begun by hand waits | nothing | only plays |
 /// | a take a raise began waits | goes on with it | only plays |
@@ -183,6 +190,7 @@ final class ChatRaisePolicy {
     required ValueGetter<bool> hasUnheard,
   }) {
     if (!isOn ||
+        facts.isCovered ||
         facts.isPlayerBusy ||
         facts.isEditing ||
         facts.take == ChatRaiseTake.recording ||

@@ -25,6 +25,7 @@ void main() {
 
   for (final (name, facts, android, ios) in [
     ('at rest', _rest, _all, _all),
+    ('a menu is open', _rest.copyWith(isCovered: true), _none, _none),
     (
       'something in the player',
       _rest.copyWith(isPlayerBusy: true),
