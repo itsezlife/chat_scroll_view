@@ -28,8 +28,8 @@ final class NotificationSink$VM implements NotificationSink {
     required this.ready,
     required this.answers,
     required this.channels,
-    this.toneUri,
     required FlutterLocalNotificationsPlugin plugin,
+    this.toneUri,
   }) : _plugin = plugin;
 
   /// The words.

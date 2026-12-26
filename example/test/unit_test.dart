@@ -184,6 +184,7 @@ import 'feature/app/widget/mouse_back_button_test.dart'
     as mouse_back_button_test;
 import 'feature/audio/controller/app_audio_test.dart' as app_audio_test;
 import 'feature/audio/controller/app_playback_test.dart' as app_playback_test;
+import 'feature/audio/controller/notice_sounds_test.dart' as notice_sounds_test;
 import 'feature/audio/data/audio_composition_test.dart'
     as audio_composition_test;
 import 'feature/audio/data/chrome_cue_sink_samples_test.dart'
@@ -200,9 +201,17 @@ import 'feature/audio/data/player_backend_on_demand_test.dart'
 import 'feature/audio/data/record_takes_test.dart' as record_takes_test;
 import 'feature/audio/data/sent_recordings_test.dart' as sent_recordings_test;
 import 'feature/audio/data/spent_content_test.dart' as spent_content_test;
+import 'feature/audio/data/tone_catalog_device_test.dart'
+    as tone_catalog_device_test;
+import 'feature/audio/data/tone_length_test.dart' as tone_length_test;
 import 'feature/audio/data/voice_needs_whole_test.dart'
     as voice_needs_whole_test;
 import 'feature/audio/model/chat_moments_test.dart' as chat_moments_test;
+import 'feature/audio/platform/quiet_modes_system_test.dart'
+    as quiet_modes_system_test;
+import 'feature/audio/platform/system_tones_android_test.dart'
+    as system_tones_android_test;
+import 'feature/audio/platform/tone_files_vm_test.dart' as tone_files_vm_test;
 import 'feature/audio/widget/chat_once_test.dart' as chat_once_test;
 import 'feature/audio/widget/chat_recording_test.dart' as chat_recording_test;
 import 'feature/audio/widget/chat_sounds_test.dart' as chat_sounds_test;
@@ -731,12 +740,6 @@ import 'panel_perf/acceptance_runner_test.dart'
 import 'panel_perf/acceptance_test.dart' as panel_perf_acceptance_test;
 import 'panel_perf/frame_metrics_test.dart' as panel_perf_frame_metrics_test;
 import 'panel_perf/report_test.dart' as panel_perf_report_test;
-import 'feature/audio/data/tone_catalog_device_test.dart'
-    as tone_catalog_device_test;
-import 'feature/audio/data/tone_length_test.dart' as tone_length_test;
-import 'feature/audio/platform/system_tones_android_test.dart'
-    as system_tones_android_test;
-import 'feature/audio/platform/tone_files_vm_test.dart' as tone_files_vm_test;
 
 void main() {
   group('backend/mention_directory_test.dart', mention_directory_test.main);
@@ -2216,5 +2219,13 @@ void main() {
   group(
     'feature/audio/platform/tone_files_vm_test.dart',
     tone_files_vm_test.main,
+  );
+  group(
+    'feature/audio/platform/quiet_modes_system_test.dart',
+    quiet_modes_system_test.main,
+  );
+  group(
+    'feature/audio/controller/notice_sounds_test.dart',
+    notice_sounds_test.main,
   );
 }

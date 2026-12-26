@@ -64,11 +64,6 @@ final class NoticeChannel {
     );
   }
 
-  // The same at every launch, unlike a hash code.
-  static String _toned(Uri? tone) => tone == null
-      ? ''
-      : '_t${'$tone'.codeUnits.fold(0x811c9dc5, (hash, unit) => ((hash ^ unit) * 0x01000193) & 0x7fffffff).toRadixString(16)}';
-
   /// The summary's channel: it never alerts.
   factory NoticeChannel.other(NoticeStrings strings) => NoticeChannel._(
     id: 'other',
@@ -77,6 +72,11 @@ final class NoticeChannel {
     sound: false,
     vibrate: false,
   );
+
+  // The same at every launch, unlike a hash code.
+  static String _toned(Uri? tone) => tone == null
+      ? ''
+      : '_t${'$tone'.codeUnits.fold(0x811c9dc5, (hash, unit) => ((hash ^ unit) * 0x01000193) & 0x7fffffff).toRadixString(16)}';
 
   static String _base(ChatKind kind) => switch (kind) {
     ChatKind.direct => 'private',

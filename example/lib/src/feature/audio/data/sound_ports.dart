@@ -1,6 +1,7 @@
 import 'package:chat_scroll_view_example/src/feature/audio/data/device_recorder.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/tone_ports.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/platform/player_engines.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/platform/quiet_modes_system.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/platform/recorded_files.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/platform/system_tones_android.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/platform/tone_files.dart';
@@ -112,6 +113,10 @@ final class SoundPorts {
         _ => const SystemTones.none(),
       },
       toneFiles: $toneFiles,
+      quietModes: switch (defaultTargetPlatform) {
+        TargetPlatform.macOS when !kIsWeb => QuietModes$System(),
+        _ => null,
+      },
     );
   }
 
