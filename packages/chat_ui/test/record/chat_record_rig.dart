@@ -115,6 +115,10 @@ final class ChatRecordRig {
   }
 
   RecordPhase get phase => record.value.phase;
+  RecordPlayback? get playback => switch (phase) {
+    RecordPhase$Preview(:final playback) => playback,
+    _ => null,
+  };
   List<String> get moments => [for (final moment in sink.moments) moment.name];
 
   int _pointer = 0;

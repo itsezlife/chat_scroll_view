@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The key that plays or pauses a recorded take is carried out by the record session; `ChatRecordController.addRequestListener` no longer hears `RecordIntent.togglePreview`.
+
 - Round videos in the record control. `ChatRecordRoundSkin` beside a `ChatRecordSkin`, drawn by `ChatRecordRound`: the camera's circle over a dimmed chat, the ring that fills with the time, the buttons that change the camera and turn the light on (the host's `ChatRoundCamera`), and a sent one's flight into its row (`flight`, `land`). `ChatRecordRoundPreview` is the composer's row for the take, with a trim line (`ChatRecordTrimStrip`, `RecordTrimLine`). `ChatRecordStyle.round` has the sizes and motions for each platform, and each part has a builder.
 - A tap on the record button shows what holding it records: `ChatRecordKindHint`, inside `ChatRecordButton`, as often as the session's `RecordSkinPolicy` says; `ChatRecordStyle.hint` is its look. `ChatRecordState.offersKindSwitch` tells whether the kind can be switched now, `ChatRecordController.skinPolicy` gives the session's answers.
 

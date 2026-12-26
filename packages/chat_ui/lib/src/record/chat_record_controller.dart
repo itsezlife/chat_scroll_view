@@ -100,9 +100,8 @@ final class ChatRecordLayout {
 /// ## Listeners
 ///
 /// [addListener] hears [value] change; [addRequestListener] what only the
-/// skin can do: a hint to show, the kinds to offer, the preview to play or
-/// pause. A listener added twice hears once. After [dispose] every call is a
-/// silent no-op.
+/// skin can do: a hint to show, the kinds to offer. A listener added twice
+/// hears once. After [dispose] every call is a silent no-op.
 final class ChatRecordController implements ValueListenable<ChatRecordState> {
   /// A control of [session] for the chat with [ownerKey].
   ///
@@ -231,8 +230,7 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
   }
 
   /// Hears the intents that are the control's to carry out
-  /// (`RecordIntent.isForControl`): the hint to show, the kinds to offer, the
-  /// preview to play or pause.
+  /// (`RecordIntent.isForControl`): the hint to show, the kinds to offer.
   void addRequestListener(ValueChanged<RecordIntent> listener) {
     if (_$disposed || _$requestListeners.contains(listener)) return;
     _$requestListeners.add(listener);
@@ -754,11 +752,10 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
             RecordIntent$Pause() ||
             RecordIntent$Dictate() ||
             RecordIntent$KeepText() ||
-            RecordIntent$SendText():
-          _applyToMine(intent);
-        case RecordIntent$ShowHint() ||
-            RecordIntent$OfferKinds() ||
+            RecordIntent$SendText() ||
             RecordIntent$TogglePreview():
+          _applyToMine(intent);
+        case RecordIntent$ShowHint() || RecordIntent$OfferKinds():
           for (final listener in List.of(_$requestListeners)) {
             listener(intent);
           }

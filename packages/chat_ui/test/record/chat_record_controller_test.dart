@@ -336,7 +336,10 @@ void main() {
       rig.record.tap(RecordButton.pause);
       expect(rig.record.value.panel, ChatRecordPanel.preview);
       expect(rig.record.key(RecordKey.togglePreview), isTrue);
-      expect(rig.requests, [const RecordIntent.togglePreview()]);
+      expect(rig.playback?.isPlaying, isTrue);
+      expect(rig.record.key(RecordKey.togglePreview), isTrue);
+      expect(rig.playback?.isPlaying, isFalse);
+      expect(rig.requests, isEmpty, reason: 'the session plays it');
       expect(rig.record.key(RecordKey.submit), isTrue);
       async.flushMicrotasks();
       expect(rig.takes, hasLength(1));
@@ -357,8 +360,10 @@ void main() {
     });
 
     check('the preview is cut, opened once, recorded on, thrown away', (async) {
-      final rig = ChatRecordRig(async)..preview();
-      const range = RecordTrim(Duration.zero, Duration(milliseconds: 500));
+      final rig = ChatRecordRig(async)..lock();
+      rig.session.record(const Duration(seconds: 3));
+      rig.record.tap(RecordButton.pause);
+      const range = RecordTrim(Duration.zero, Duration(milliseconds: 1500));
       rig.record.trim(range);
       expect((rig.phase as RecordPhase$Preview).take.trim, range);
       rig.record
