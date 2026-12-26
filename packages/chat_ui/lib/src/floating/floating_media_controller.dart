@@ -20,9 +20,27 @@ typedef FloatingMediaItemOf = MediaItemId? Function(PlaybackItem item);
 /// The round video that floats over the app while its row cannot show it,
 /// with no widget: the shared player and the rows in, one
 /// [FloatingMediaState] out, and what the user does on it.
+///
+/// One for the app, above its screens. It observes playback and commands it;
+/// a float that hides or a window that goes leaves the item playing, and only
+/// one the user throws out ends it. The player and the rows are the host's and
+/// are not disposed here.
+///
+/// | Call | Shown | Otherwise |
+/// | --- | --- | --- |
+/// | [toggle] | pauses or plays | nothing |
+/// | [reveal] | tells the reveal listeners, where the policy reveals | nothing |
+/// | [letGo] | rests and keeps the place, or throws it out | nothing |
+/// | [dismiss] | throws it out; the skin answers with [dismissed] | nothing |
 final class FloatingMediaController
     implements ValueListenable<FloatingMediaState> {
-  /// See the fields.
+  /// The float of [player]'s round videos.
+  ///
+  /// [rows] knows whether a row shows an item's picture; it is the one the
+  /// chats have in scope. [recording] is whether a round is being recorded
+  /// now. [itemOf] finds the media item of what plays, which a
+  /// [ChatPlaybackEntry] tells by itself. [afterFrame] calls back at the end
+  /// of a frame, for tests.
   FloatingMediaController({
     required SharedPlayer player,
     required MediaRowPictures rows,
