@@ -4,11 +4,11 @@ import 'dart:ui' show lerpDouble;
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/theme/glass_header_metrics.dart';
 import 'package:chat_scroll_view_example/src/common/widget/glass_header.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/model/chat_moments.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_header_commands.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_header_action.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/cap_hit_shake.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header_motion.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/selection_cap_haptic.dart';
 import 'package:chat_ui/chat_ui.dart'
     show
         ChatAvatar,
@@ -466,7 +466,7 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
       child: switch (widget.selectionCapHits) {
         final hits? => CapHitShake(
           hits: hits,
-          onHit: SelectionCapHaptic.play,
+          onHit: () => ChromeCues.play(ChatMoments.selectionFull),
           child: count,
         ),
         null => count,

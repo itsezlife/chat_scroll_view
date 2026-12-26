@@ -20,6 +20,9 @@ abstract final class ChatMoments {
   /// Code in a message was held, which copies it.
   static const ChromeMoment codeHeld = ChromeMoment('codeHeld');
 
+  /// A selection was asked to grow past what it holds.
+  static const ChromeMoment selectionFull = ChromeMoment('selectionFull');
+
   /// All of them.
   static const List<ChromeMoment> values = [
     contentPicked,
@@ -28,6 +31,7 @@ abstract final class ChatMoments {
     reactionLanded,
     linkHeld,
     codeHeld,
+    selectionFull,
   ];
 
   /// [table] with their rows. A desktop, where the chrome's held menu is not
@@ -35,6 +39,13 @@ abstract final class ChatMoments {
   static ChromeCueTable over(ChromeCueTable table) {
     const light = ChromeCue(haptic: ChromeHapticKind.light);
     const medium = ChromeCue(haptic: ChromeHapticKind.medium);
+    const full = ChromeCue(
+      haptic: ChromeHapticKind.error,
+      pattern: ChromeHapticPattern([
+        Duration.zero,
+        Duration(milliseconds: 200),
+      ]),
+    );
     const selection = ChromeCue(haptic: ChromeHapticKind.selection);
     return table.withRows(
       table[ChromeMoment.menuHeld].haptic == null
@@ -46,6 +57,7 @@ abstract final class ChatMoments {
               reactionLanded: medium,
               linkHeld: light,
               codeHeld: light,
+              selectionFull: full,
             },
     );
   }

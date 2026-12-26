@@ -66,6 +66,26 @@ void main() {
     );
   });
 
+  test('a pattern is felt in place of its kind, which stands by for a device '
+      'that takes none', () {
+    const cue = ChromeCue(
+      haptic: ChromeHapticKind.error,
+      pattern: ChromeHapticPattern([
+        Duration.zero,
+        Duration(milliseconds: 200),
+      ]),
+    );
+    sink.play(moment, cue);
+
+    expect(haptics.played, isEmpty);
+    expect(haptics.playedPatterns, [
+      HapticPattern.alternating(const [
+        Duration.zero,
+        Duration(milliseconds: 200),
+      ], nearest: HapticKind.error),
+    ]);
+  });
+
   test('a slot with no file is silent, and its haptic plays', () {
     sink.play(
       moment,

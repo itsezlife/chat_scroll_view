@@ -6,8 +6,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
 import android.os.Environment
-import android.os.Vibrator
-import android.os.VibratorManager
 import android.view.KeyEvent
 import android.view.Surface
 import android.view.SurfaceView
@@ -96,17 +94,6 @@ class MainActivity : FlutterActivity() {
                 }
             }
             result.success(null)
-        }
-        MethodChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
-            HAPTIC_CHANNEL,
-        ).setMethodCallHandler { call, result ->
-            if (call.method == "playError") {
-                playSelectionLimit()
-                result.success(null)
-            } else {
-                result.notImplemented()
-            }
         }
 
         // What decides whether the system confirms a copy by itself
@@ -245,20 +232,6 @@ class MainActivity : FlutterActivity() {
         else -> null
     }
 
-    /// Selecting past the 100-message cap: `vibrator.vibrate(200)` — a 200 ms
-    /// one-shot, not `APP_ERROR`.
-    private fun playSelectionLimit() {
-        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val manager = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
-            manager.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-        }
-        @Suppress("DEPRECATION")
-        vibrator.vibrate(200)
-    }
-
     /// `OneUIUtilities.hasBuiltInClipboardToasts`: One UI 4.0 exactly.
     private fun isOneUi40(): Boolean = try {
         val field = Build.VERSION::class.java.getDeclaredField("SEM_PLATFORM_INT")
@@ -283,7 +256,6 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         private const val FRAME_RATE_CHANNEL = "chat_scroll_view_example/frame_rate"
-        private const val HAPTIC_CHANNEL = "chat_scroll_view_example/selection_cap_haptic"
         private const val LAB_CHANNEL = "chat_scroll_view_example/lab"
         private const val PATHS_CHANNEL = "chat_scroll_view_example/paths"
         private const val PRE_IME_BACK_CHANNEL = "chat_scroll_view_example/pre_ime_back"

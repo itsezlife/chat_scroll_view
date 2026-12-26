@@ -23,9 +23,7 @@ void main() {
           ))
             file.path,
     ];
-    // The one with a channel of its own: the door's player has no vibration
-    // of its length.
-    expect(past, ['lib/src/feature/chat/widget/selection_cap_haptic.dart']);
+    expect(past, isEmpty);
   });
 
   test('each moment has its row on every platform: a phone feels it, a '
@@ -44,6 +42,7 @@ void main() {
             ChatMoments.reactionLanded: ChromeHapticKind.medium,
             ChatMoments.linkHeld: ChromeHapticKind.light,
             ChatMoments.codeHeld: ChromeHapticKind.light,
+            ChatMoments.selectionFull: ChromeHapticKind.error,
           },
           _ => {for (final moment in ChatMoments.values) moment: null},
         },
@@ -54,5 +53,15 @@ void main() {
         ChromeCueTable.forPlatform(platform)[ChromeMoment.menuHeld],
       );
     }
+  });
+
+  test('a selection that cannot grow is one long vibration', () {
+    final table = ChatMoments.over(
+      ChromeCueTable.forPlatform(TargetPlatform.android),
+    );
+    expect(
+      table[ChatMoments.selectionFull].pattern,
+      const ChromeHapticPattern([Duration.zero, Duration(milliseconds: 200)]),
+    );
   });
 }

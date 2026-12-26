@@ -33,7 +33,15 @@ final class ChromeCueSink$Samples implements ChromeCueSink {
 
   @override
   void play(ChromeMoment moment, ChromeCue cue) {
-    if (cue.haptic case final kind?) haptics.play(_hapticOf(kind));
+    if (cue.haptic case final kind?) {
+      final felt = _hapticOf(kind);
+      switch (cue.pattern) {
+        case ChromeHapticPattern(:final steps):
+          haptics.playPattern(HapticPattern.alternating(steps, nearest: felt));
+        case null:
+          haptics.play(felt);
+      }
+    }
     switch (cue.sound) {
       case null:
         break;

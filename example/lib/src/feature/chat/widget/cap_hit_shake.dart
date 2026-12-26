@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/widgets.dart';
@@ -21,7 +19,7 @@ class CapHitShake extends StatefulWidget {
   final Widget child;
 
   /// Optional extra reaction (haptic). Called when the spring starts.
-  final Future<void> Function()? onHit;
+  final VoidCallback? onHit;
 
   @override
   State<CapHitShake> createState() => _CapHitShakeState();
@@ -61,8 +59,7 @@ class _CapHitShakeState extends State<CapHitShake>
   }
 
   void _onHit() {
-    final onHit = widget.onHit;
-    if (onHit != null) unawaited(onHit());
+    widget.onHit?.call();
     _c
       ..value = 0
       ..animateWith(SpringSimulation(_spring, 0, 0, -250));

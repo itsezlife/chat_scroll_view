@@ -38,21 +38,5 @@ import flutter_local_notifications
           .first?.path
       )
     }
-    let channel = FlutterMethodChannel(
-      name: "chat_scroll_view_example/selection_cap_haptic",
-      binaryMessenger: engineBridge.pluginRegistry.registrar(
-        forPlugin: "SelectionCapHaptic"
-      )!.messenger()
-    )
-    channel.setMethodCallHandler { call, result in
-      guard call.method == "playError" else {
-        result(FlutterMethodNotImplemented)
-        return
-      }
-      let generator = UINotificationFeedbackGenerator()
-      generator.prepare()
-      generator.notificationOccurred(.error)
-      result(nil)
-    }
   }
 }
