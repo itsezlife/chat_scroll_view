@@ -40,7 +40,7 @@ void main() {
       label: 'Save to Downloads',
       destination: downloads,
     ));
-    expect(of(entries.entryOf(const MediaItemKind.custom('voice'))), (
+    expect(of(entries.entryOf(const MediaItemKind.custom('contact'))), (
       label: 'Save to Downloads',
       destination: downloads,
     ));
