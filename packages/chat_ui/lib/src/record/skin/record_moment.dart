@@ -33,6 +33,7 @@ final class RecordMoment {
     this.level = 0,
     this.isOutside = false,
     this.paused = 0,
+    this.isResumed = false,
     this.rowWidth = double.infinity,
     this.clock = Duration.zero,
     this.leaving,
@@ -71,6 +72,10 @@ final class RecordMoment {
 
   /// How far the control has come to show a recording that stands still.
   final double paused;
+
+  /// Whether the recording went on from its preview: the pill over the button
+  /// is there already.
+  final bool isResumed;
 
   /// How wide the row is that the button slides over.
   final double rowWidth;
@@ -122,4 +127,46 @@ final class RecordMoment {
     >= 1 => 1,
     _ => curve.transform(t),
   };
+}
+
+/// The recorded take that waits, at one instant.
+@immutable
+final class RecordPreviewMoment {
+  /// Creates a moment.
+  const RecordPreviewMoment({
+    this.isShown = true,
+    this.kind = RecordKind.voice,
+    this.age = Duration.zero,
+    this.wasRecorded = false,
+    this.canRecordOn = false,
+    this.leaving,
+    this.leftFor = Duration.zero,
+  });
+
+  /// No take waits and none leaves.
+  static const RecordPreviewMoment none = RecordPreviewMoment(isShown: false);
+
+  /// Whether there is one.
+  final bool isShown;
+
+  /// What was recorded.
+  final RecordKind kind;
+
+  /// Since it came.
+  final Duration age;
+
+  /// Whether it was recorded just now, and not kept from before.
+  final bool wasRecorded;
+
+  /// Whether the recording can go on after it.
+  final bool canRecordOn;
+
+  /// How it left; null while it waits.
+  final RecordLeaving? leaving;
+
+  /// Since it left.
+  final Duration leftFor;
+
+  /// Whether it is there to be touched.
+  bool get isWaiting => isShown && leaving == null;
 }

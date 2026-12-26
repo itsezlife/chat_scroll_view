@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- A recorded voice message waits in `ChatRecordPreview`: a trim line with its waveform that plays, seeks and cuts, a bin, and over the button the pause that goes on with the recording and the switch that lets it be opened only once. The circle flows out into the line as it is paused, and a line that is thrown away crumbles into the bin. `ChatRecordStyle.preview` (`RecordPreviewSpec`) has a preset per platform; each part has a builder.
+- `ChatRecordController` drives that take: `trim`, `playPreview`, `pausePreview`, `togglePreview`, `seekPreview`. It counts the hints now: `hintsShown` and `onHintShown` moved to it from `ChatRecordSkin`. Going on with a take that was cut asks `ChatRecordQuestion.trim`.
+- Hints beside the lock, the pause and the switch (`ChatRecordSideHint`), and `ChatRecordAlert`, the control's questions in the chrome's alert.
+- `ChatRecordTrimStrip` and `RecordTrimLine` take the session's `RecordTrimRules`, which replace `RecordTrimSpec.shortest` and `ChatRecordRoundPreview.canTrim`; the strip has its own file and draws pictures or a waveform.
+
 - The key that plays or pauses a recorded take is carried out by the record session; `ChatRecordController.addRequestListener` no longer hears `RecordIntent.togglePreview`.
 
 - Round videos in the record control. `ChatRecordRoundSkin` beside a `ChatRecordSkin`, drawn by `ChatRecordRound`: the camera's circle over a dimmed chat, the ring that fills with the time, the buttons that change the camera and turn the light on (the host's `ChatRoundCamera`), and a sent one's flight into its row (`flight`, `land`). `ChatRecordRoundPreview` is the composer's row for the take, with a trim line (`ChatRecordTrimStrip`, `RecordTrimLine`). `ChatRecordStyle.round` has the sizes and motions for each platform, and each part has a builder.

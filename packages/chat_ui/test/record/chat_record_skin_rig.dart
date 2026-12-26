@@ -9,6 +9,7 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
 
 /// A control, its session and its skin on a page as wide as a phone.
@@ -33,6 +34,18 @@ final class SkinRig {
     ChatRecordPartBuilder? timeBuilder,
     ChatRecordPartBuilder? hintBuilder,
     ChatRecordPartBuilder? rowCancelBuilder,
+    ChatRecordPartBuilder? dropBuilder,
+    ChatRecordPartBuilder? onceBuilder,
+    ChatRecordPartBuilder? sideHintBuilder,
+    ChatRecordPartBuilder? deleteBuilder,
+    ChatRecordPartBuilder? stripBuilder,
+    bool offersViewOnce = false,
+    bool recordsOn = true,
+    bool plays = true,
+    RecordTrimRules? trimRules = RecordTrimRules.android,
+    RecordSkinPolicy hints = const RecordSkinPolicy(),
+    Future<bool> Function(ChatRecordQuestion question)? confirm,
+    FakeRecordTakeStore? store,
   }) async {
     tester.view
       ..physicalSize = size * pixelRatio
@@ -45,14 +58,23 @@ final class SkinRig {
         sent.add(ownerKey);
         return true;
       },
+      host: RecordRules(offersViewOnce: (ownerKey, kind) => offersViewOnce),
     );
-    final session = FakeRecordSession(rules: desk.rules, sender: desk);
+    final session = FakeRecordSession(
+      store: store,
+      rules: desk.rules,
+      sender: desk,
+      skin: hints,
+      trimRules: trimRules,
+      plays: plays,
+      recordsOn: recordsOn ? const {RecordKind.voice} : const <RecordKind>{},
+    );
     final record = ChatRecordController(
       session: session,
       desk: desk,
       ownerKey: 'chat',
       policy: policy,
-      confirm: (question) async => true,
+      confirm: confirm ?? (question) async => true,
       clock: () => tester.binding.clock.now().difference(start),
     );
     final skin = ChatRecordSkin(
@@ -101,6 +123,11 @@ final class SkinRig {
                                     hintBuilder: hintBuilder,
                                     cancelBuilder: rowCancelBuilder,
                                   ),
+                                  ChatRecordPanel.preview => ChatRecordPreview(
+                                    skin: skin,
+                                    deleteBuilder: deleteBuilder,
+                                    stripBuilder: stripBuilder,
+                                  ),
                                   _ => Row(
                                     children: [
                                       ChatRecordLeading(
@@ -127,7 +154,10 @@ final class SkinRig {
                               circleBuilder: circleBuilder,
                               lockBuilder: lockBuilder,
                               leaveBuilder: leaveBuilder,
-                              child: RigButton(onPointer: record.onPointer),
+                              dropBuilder: dropBuilder,
+                              onceBuilder: onceBuilder,
+                              sideHintBuilder: sideHintBuilder,
+                              child: RigButton(record: record),
                             ),
                           ],
                         ),
@@ -187,6 +217,45 @@ final class SkinRig {
     }
   }
 
+  /// The take in the preview; null while there is none.
+  RecordedTake? get take => switch (record.value.phase) {
+    RecordPhase$Preview(:final take) => take,
+    _ => null,
+  };
+
+  /// What is heard of it.
+  RecordPlayback? get playback => switch (record.value.phase) {
+    RecordPhase$Preview(:final playback) => playback,
+    _ => null,
+  };
+
+  /// Records [time] at levels that differ, and pauses it with the pill.
+  Future<void> preview({
+    Duration time = const Duration(seconds: 11),
+    bool settles = true,
+  }) async {
+    await lock();
+    const step = Duration(milliseconds: 100);
+    final locked = skin.elapsed;
+    for (var at = locked; at < time; at += step) {
+      final phase = at.inMilliseconds / 700;
+      session.record(
+        time - at < step ? time - at : step,
+        level: (math.sin(phase) * math.sin(phase * 3)).abs(),
+      );
+    }
+    await tester.pump();
+    await tester.tapAt(middle + const Offset(0, -78));
+    await tester.pump();
+    await tester.pump();
+    if (settles) await run(const Duration(milliseconds: 900));
+  }
+
+  /// Stops all motion, for a test that ends in the middle of one.
+  void stop() => skin
+    ..hideSideHint()
+    ..speed = ChromeMotionSpeed.instant;
+
   /// Holds and slides up until it is locked and settled.
   Future<void> lock() async {
     final press = await hold();
@@ -197,27 +266,54 @@ final class SkinRig {
   }
 }
 
-/// The composer's button for a raw action.
+/// The composer's button for a raw action: the kind, and the send button
+/// while a take waits.
 class RigButton extends StatelessWidget {
-  const RigButton({required this.onPointer, super.key});
+  const RigButton({required this.record, super.key});
 
-  final ValueChanged<PointerEvent> onPointer;
+  final ChatRecordController record;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    container: true,
-    button: true,
-    label: 'Record',
-    child: Listener(
-      behavior: HitTestBehavior.opaque,
-      onPointerDown: onPointer,
-      onPointerMove: onPointer,
-      onPointerUp: onPointer,
-      onPointerCancel: onPointer,
-      child: const SizedBox.square(
-        dimension: 44,
-        child: Center(child: ChromeIcon(ChromeIconId.voice, size: 24)),
+  Widget build(BuildContext context) {
+    final tokens = ChromeThemeScope.recordOf(context);
+    return Semantics(
+      container: true,
+      button: true,
+      label: 'Record',
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: record.onPointer,
+        onPointerMove: record.onPointer,
+        onPointerUp: record.onPointer,
+        onPointerCancel: record.onPointer,
+        child: SizedBox.square(
+          dimension: 44,
+          child: Center(
+            child: ListenableBuilder(
+              listenable: record,
+              builder: (context, _) =>
+                  record.value.panel == ChatRecordPanel.preview
+                  ? SizedBox.square(
+                      dimension: 38,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: tokens.button,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Center(
+                          child: ChromeIcon(
+                            ChromeIconId.send,
+                            size: 24,
+                            color: tokens.onButton,
+                          ),
+                        ),
+                      ),
+                    )
+                  : const ChromeIcon(ChromeIconId.voice, size: 24),
+            ),
+          ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

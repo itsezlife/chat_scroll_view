@@ -255,6 +255,9 @@ extension type const ChromeIconId._(String value) {
   /// A camera's light, off.
   static const ChromeIconId flashOff = ChromeIconId('flashOff');
 
+  /// Opened only once: a one in a ring that is half broken.
+  static const ChromeIconId viewOnce = ChromeIconId('viewOnce');
+
   /// Every id the stock registry paints.
   static const List<ChromeIconId> stockIds = [
     emoji,
@@ -335,6 +338,7 @@ extension type const ChromeIconId._(String value) {
     switchCamera,
     flash,
     flashOff,
+    viewOnce,
   ];
 
   /// The stock ids painted as filled outlines rather than font glyphs:
@@ -348,5 +352,6 @@ extension type const ChromeIconId._(String value) {
     switchCamera,
     flash,
     flashOff,
+    viewOnce,
   ];
 }

@@ -25,6 +25,7 @@ final class RecordTrimLine {
     required this.width,
     required this.duration,
     required this.spec,
+    this.rules,
     this.trim,
   });
 
@@ -40,9 +41,27 @@ final class RecordTrimLine {
   /// The look.
   final RecordTrimSpec spec;
 
+  /// How the session lets the take be cut; null when it does not.
+  final RecordTrimRules? rules;
+
   /// Whether there is anything to cut: a take no longer than the shortest part
   /// is kept whole.
-  bool get canTrim => duration > spec.shortest && _room > 0;
+  bool get canTrim => switch (rules) {
+    final rules? =>
+      rules.offersFor(duration) && _room > 0 && duration > shortest,
+    null => false,
+  };
+
+  /// The shortest part the handles leave.
+  Duration get shortest => switch (rules) {
+    null => duration,
+    final rules when spec.followsWidth => rules.shortestIn(
+      duration,
+      width: _room,
+      centre: spec.centre,
+    ),
+    final rules => rules.shortest,
+  };
 
   double get _room => width - 2 * spec.inset;
 
@@ -68,12 +87,19 @@ final class RecordTrimLine {
     RecordTrimHandle.end => end,
   });
 
+  /// Where a finger takes [handle].
+  double centreOf(RecordTrimHandle handle) {
+    final shift = spec.grabsHandle ? spec.handleShift : 0.0;
+    return placeOf(handle) +
+        (handle == RecordTrimHandle.start ? -shift : shift);
+  }
+
   /// The handle a finger at [x] takes, the nearer one of two; null for
   /// neither.
   RecordTrimHandle? handleAt(double x) {
     if (!canTrim) return null;
-    final toStart = (x - placeOf(RecordTrimHandle.start)).abs();
-    final toEnd = (x - placeOf(RecordTrimHandle.end)).abs();
+    final toStart = (x - centreOf(RecordTrimHandle.start)).abs();
+    final toEnd = (x - centreOf(RecordTrimHandle.end)).abs();
     if (math.min(toStart, toEnd) > spec.grab) return null;
     return toStart <= toEnd ? RecordTrimHandle.start : RecordTrimHandle.end;
   }
@@ -82,16 +108,17 @@ final class RecordTrimLine {
   /// Null for the whole take.
   RecordTrim? moved(RecordTrimHandle handle, Duration time) {
     if (!canTrim) return trim;
+    final shortest = this.shortest;
     Duration within(Duration time, Duration low, Duration high) =>
         time < low ? low : (time > high ? high : time);
     final (start, end) = switch (handle) {
       RecordTrimHandle.start => (
-        within(time, Duration.zero, this.end - spec.shortest),
+        within(time, Duration.zero, this.end - shortest),
         this.end,
       ),
       RecordTrimHandle.end => (
         this.start,
-        within(time, this.start + spec.shortest, duration),
+        within(time, this.start + shortest, duration),
       ),
     };
     return start <= Duration.zero && end >= duration

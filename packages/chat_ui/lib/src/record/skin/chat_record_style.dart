@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:chat_ui/src/record/skin/record_preview_style.dart';
 import 'package:chat_ui/src/record/skin/record_round_style.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:equatable/equatable.dart';
@@ -1097,6 +1098,7 @@ final class ChatRecordStyle extends Equatable {
     this.motion = const RecordMotion(),
     this.round = const RecordRoundSpec(),
     this.hint = const RecordHintSpec(),
+    this.preview = RecordPreviewSpec.android,
   });
 
   /// The preset of [platform].
@@ -1290,6 +1292,7 @@ final class ChatRecordStyle extends Equatable {
         flightAside: Cubic(0.199, 0.011, 0.279, 0.91),
       ),
     ),
+    preview: RecordPreviewSpec.ios,
   );
 
   /// The desktop: a small circle that turns red outside the bar, a round lock
@@ -1428,6 +1431,7 @@ final class ChatRecordStyle extends Equatable {
         flight: null,
       ),
     ),
+    preview: RecordPreviewSpec.desktop,
   );
 
   /// The web: no circle and no lock; a bar with a bin, the time and a pause.
@@ -1508,6 +1512,7 @@ final class ChatRecordStyle extends Equatable {
         flightAside: Cubic(0.23, 1, 0.32, 1),
       ),
     ),
+    preview: RecordPreviewSpec.web,
   );
 
   /// A spring that passes its rest once and comes back.
@@ -1538,6 +1543,9 @@ final class ChatRecordStyle extends Equatable {
   /// The hint over the button.
   final RecordHintSpec hint;
 
+  /// A recorded voice message that waits to be sent.
+  final RecordPreviewSpec preview;
+
   /// Whether a circle grows out of the composer's button.
   bool get hasCircle => circle.radius > 0 || circle.levelGrowth > 0;
 
@@ -1551,6 +1559,7 @@ final class ChatRecordStyle extends Equatable {
     RecordMotion? motion,
     RecordRoundSpec? round,
     RecordHintSpec? hint,
+    RecordPreviewSpec? preview,
   }) => ChatRecordStyle(
     circle: circle ?? this.circle,
     waves: waves ?? this.waves,
@@ -1559,8 +1568,18 @@ final class ChatRecordStyle extends Equatable {
     motion: motion ?? this.motion,
     round: round ?? this.round,
     hint: hint ?? this.hint,
+    preview: preview ?? this.preview,
   );
 
   @override
-  List<Object?> get props => [circle, waves, lock, row, motion, round, hint];
+  List<Object?> get props => [
+    circle,
+    waves,
+    lock,
+    row,
+    motion,
+    round,
+    hint,
+    preview,
+  ];
 }

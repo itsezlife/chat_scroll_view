@@ -141,16 +141,16 @@ void main() {
     await tap(web);
     expect(web.skin.kindHint.value, isNull);
 
-    final heard = <RecordHint>[];
+    final heard = <(RecordHint, int)>[];
     final rig = await RoundRig.pump(
       tester,
       hints: const RecordSkinPolicy(hints: {RecordHint.hold: 3}),
       hintsShown: (hint) => 2 + heard.length,
-      onHintShown: heard.add,
+      onHintShown: (hint, times) => heard.add((hint, times)),
     );
     await tap(rig);
     expect(rig.skin.kindHint.value, RecordHint.hold);
-    expect(heard, [RecordHint.hold]);
+    expect(heard, [(RecordHint.hold, 3)]);
     rig.skin.hideHint();
     await tap(rig);
     expect(rig.skin.kindHint.value, isNull);

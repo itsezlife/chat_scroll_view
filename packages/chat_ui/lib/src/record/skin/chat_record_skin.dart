@@ -7,12 +7,37 @@ import 'package:chat_ui/src/record/skin/chat_record_style.dart';
 import 'package:chat_ui/src/record/skin/record_dust.dart';
 import 'package:chat_ui/src/record/skin/record_frames.dart';
 import 'package:chat_ui/src/record/skin/record_moment.dart';
+import 'package:chat_ui/src/record/skin/record_preview_frames.dart';
+import 'package:chat_ui/src/record/skin/record_preview_style.dart';
 import 'package:chat_ui/src/record/skin/record_wave.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mpx_core/mpx_core.dart';
+
+/// A hint beside the buttons over the record button.
+enum RecordSideHint {
+  /// Slide up to the lock.
+  lock,
+
+  /// The pause lets the recording be heard and cut.
+  pause,
+
+  /// The recording can be opened only once.
+  viewOnce,
+
+  /// It was set to be.
+  viewOnceOn,
+}
+
+/// The trim line as it is drawn now: its frame, how high its bars are, and
+/// where it is in the window.
+typedef RecordStripLook = ({
+  RecordStripFrame frame,
+  List<double> heights,
+  Offset origin,
+});
 
 /// What the stock skin of a chat's record control runs on: it turns the
 /// states of a [ChatRecordController] into one [RecordMoment] a frame, and
@@ -31,20 +56,12 @@ import 'package:mpx_core/mpx_core.dart';
 final class ChatRecordSkin extends ChangeNotifier {
   /// A skin of [record] in [style], [ChatRecordStyle.android] by default.
   /// The same [random] gives the same waves and grains.
-  ///
-  /// [hintsShown] tells how often a hint was shown before, for the ones that
-  /// are shown a few times only, and [onHintShown] hears of each: the host
-  /// keeps the count. Without them every skin counts for itself.
   ChatRecordSkin({
     required this.record,
     required TickerProvider vsync,
     ChatRecordStyle style = ChatRecordStyle.android,
     math.Random? random,
-    int Function(RecordHint hint)? hintsShown,
-    ValueChanged<RecordHint>? onHintShown,
-  }) : _hintsShown = hintsShown,
-       _onHintShown = onHintShown,
-       _style = style,
+  }) : _style = style,
        _random = random ?? math.Random() {
     _ticker = vsync.createTicker(_onTick);
     _makeWaves();
@@ -149,11 +166,105 @@ final class ChatRecordSkin extends ChangeNotifier {
     ChatRecordPanel.none,
   );
 
+  // --- The take that waits ---------------------------------------------------
+
+  /// The recorded take now, while it waits and while it leaves.
+  RecordPreviewMoment get preview => _preview;
+  RecordPreviewMoment _preview = RecordPreviewMoment.none;
+
+  /// The take itself, what is heard of it and how it may be cut. It stays as
+  /// it was while the take leaves; null without one.
+  RecordPhase$Preview? get waiting => _waiting;
+  RecordPhase$Preview? _waiting;
+
+  /// The circle on its way into the send button and the trim line; null
+  /// without one.
+  RecordDropFrame? get drop {
+    final spec = _style.preview.drop;
+    final from = _dropFrom;
+    final strip = _stripPlace;
+    if (spec == null || from == null || strip == null) return null;
+    if (_leaving != RecordLeaving.kept || !_preview.isWaiting) return null;
+    return RecordDropFrame.at(
+      _moment.leftFor,
+      spec,
+      from: from.centre,
+      radius: from.radius,
+      strip: strip,
+    );
+  }
+
+  RecordCircleFrame? _dropFrom;
+
+  /// Where the trim line is from the middle of the button, in the row's
+  /// direction; null while no row is laid out.
+  Rect? get stripPlace => _stripPlace;
+  Rect? _stripPlace;
+
+  /// Where the bin beside it is.
+  Offset? get binPlace => _binPlace;
+  Offset? _binPlace;
+
+  /// When the row of a take that leaves is the composer's again.
+  Duration get previewFreesRow => _previewTimes().row;
+
+  /// What the pill over the button is drawn by: the recording's moment, or
+  /// one that stands still while a take waits that can go on.
+  RecordMoment get lockMoment {
+    final preview = _preview;
+    return preview.isShown && preview.canRecordOn ? _still : _moment;
+  }
+
+  /// What the button for once is drawn by, over the place of that pill: it is
+  /// there too while a take waits that cannot go on.
+  RecordMoment get onceMoment => _preview.isShown ? _still : _moment;
+
+  RecordMoment get _still => RecordMoment(
+    kind: _preview.kind,
+    age: _farAhead,
+    lockedFor: _farAhead,
+    paused: _paused,
+    isResumed: true,
+    leaving: _preview.leaving == null ? null : RecordLeaving.kept,
+    leftFor: _preview.leftFor,
+  );
+
+  /// What the composer's own buttons come back by.
+  RecordMoment get backMoment {
+    final preview = _preview;
+    if (preview.leaving == null) return _moment;
+    return RecordMoment(
+      kind: preview.kind,
+      age: _farAhead,
+      lockedFor: _farAhead,
+      leaving: preview.leaving,
+      leftFor: preview.leftFor,
+    );
+  }
+
+  /// Whether the recording or the take may be opened only once, if the user
+  /// wants it to.
+  bool get offersOnce => _style.preview.once != null && _offersOnce;
+  bool _offersOnce = false;
+
+  /// Whether it will be.
+  bool get isOnce => _isOnce;
+  bool _isOnce = false;
+
+  /// Since that was switched.
+  Duration get onceFor => _since(_onceAt);
+  Duration _onceAt = -_farAhead;
+
+  RecordStripLook? Function()? _stripLook;
+
+  /// The trim line tells how it looks, for what is left of it once it is
+  /// thrown away; null takes it back.
+  // See [placeButton].
+  // ignore: use_setters_to_change_properties
+  void placeStrip(RecordStripLook? Function()? look) => _stripLook = look;
+
   // --- The hint --------------------------------------------------------------
 
-  final int Function(RecordHint hint)? _hintsShown;
-  final ValueChanged<RecordHint>? _onHintShown;
-  final Map<RecordHint, int> _hintCounts = {};
   Timer? _hintTimer;
 
   /// The hint over the button that tells what holding and tapping it does;
@@ -168,15 +279,63 @@ final class ChatRecordSkin extends ChangeNotifier {
     if (!_$disposed) _kindHint.value = null;
   }
 
+  /// The hint beside the pill over the button; null while there is none.
+  ValueListenable<RecordSideHint?> get sideHint => _sideHint;
+  final ValueNotifier<RecordSideHint?> _sideHint = ValueNotifier(null);
+  Timer? _sideHintTimer;
+  bool _wasLockHinted = false;
+  bool _wasOnceHinted = false;
+
+  /// Takes that hint away.
+  void hideSideHint() => _setSideHint(null);
+
+  void _setSideHint(RecordSideHint? hint, {bool stays = false}) {
+    _sideHintTimer?.cancel();
+    _sideHintTimer = null;
+    if (_$disposed) return;
+    _sideHint.value = hint;
+    if (hint == null || stays) return;
+    _sideHintTimer = Timer(_style.preview.sideHint.shows, hideSideHint);
+  }
+
+  /// The hints that come by themselves.
+  void _hint() {
+    final spec = _style.preview.sideHint;
+    if (_style.lock == null) return;
+    final isHeld = _shownAt != null && _leaving == null && _lockedAt == null;
+    if (isHeld) {
+      final wants =
+          _wantsLock &&
+          _liftProgress <= spec.lockLift &&
+          _moment.age >= spec.lockDelay;
+      if (!wants) {
+        if (_sideHint.value == RecordSideHint.lock) hideSideHint();
+      } else if (!_wasLockHinted) {
+        _wasLockHinted = true;
+        if (record.takeHint(RecordHint.lock)) {
+          _setSideHint(RecordSideHint.lock, stays: true);
+        }
+      }
+      return;
+    }
+    if (_preview.isWaiting &&
+        offersOnce &&
+        !_isOnce &&
+        !_wasOnceHinted &&
+        _preview.age >= _previewSettles) {
+      _wasOnceHinted = true;
+      if (record.takeHint(RecordHint.viewOnce)) {
+        _setSideHint(RecordSideHint.viewOnce);
+      }
+    }
+  }
+
   void _onRequest(RecordIntent intent) {
     if (_$disposed || intent is! RecordIntent$ShowHint) return;
     final hint = intent.hint;
     // The others are not about the button.
     if (hint != RecordHint.hold && hint != RecordHint.kind) return;
-    final before = _hintsShown?.call(hint) ?? _hintCounts[hint] ?? 0;
-    if (!record.skinPolicy.shows(hint, shown: before)) return;
-    _hintCounts[hint] = before + 1;
-    _onHintShown?.call(hint);
+    if (!record.takeHint(hint)) return;
     _kindHint.value = hint;
     _hintTimer?.cancel();
     _hintTimer = Timer(_style.hint.shows, hideHint);
@@ -185,7 +344,7 @@ final class ChatRecordSkin extends ChangeNotifier {
   // --- Places ----------------------------------------------------------------
 
   Rect? Function()? _buttonRect;
-  Rect? Function()? _rowRect;
+  final List<Rect? Function()> _rows = [];
   RecordWidthClass _width = RecordWidthClass.narrow;
 
   /// The button tells where it is, in the window; null takes it back.
@@ -193,10 +352,12 @@ final class ChatRecordSkin extends ChangeNotifier {
   // ignore: use_setters_to_change_properties
   void placeButton(Rect? Function()? rect) => _buttonRect = rect;
 
-  /// The row tells where it is, in the window; null takes it back.
-  // See [placeButton].
-  // ignore: use_setters_to_change_properties
-  void placeRow(Rect? Function()? rect) => _rowRect = rect;
+  /// The row tells where it is, in the window. Two are there for a moment as
+  /// a recording becomes a take that waits: they have the same place.
+  void addRow(Rect? Function() rect) => _rows.add(rect);
+
+  /// The row is gone.
+  void removeRow(Rect? Function() rect) => _rows.remove(rect);
 
   /// How wide the window is, for the gesture's rules.
   RecordWidthClass get width => _width;
@@ -214,7 +375,7 @@ final class ChatRecordSkin extends ChangeNotifier {
 
   void _layOut() {
     final button = _buttonRect?.call();
-    final row = _rowRect?.call();
+    final row = _rows.map((rect) => rect()).nonNulls.lastOrNull;
     final isMirrored = record.isMirrored;
     if (button != null && row != null) {
       _rowWidth = isMirrored
@@ -228,6 +389,15 @@ final class ChatRecordSkin extends ChangeNotifier {
         start + spec.dotCentre,
         row.center.dy - button.center.dy,
       );
+      final trim = _style.preview.trim;
+      final y = row.center.dy - button.center.dy;
+      _binPlace = Offset(start + trim.buttonSize / 2, y);
+      _stripPlace = Rect.fromLTRB(
+        start + trim.start,
+        y - trim.height / 2,
+        start + row.width - trim.end,
+        y + trim.height / 2,
+      );
     }
     record.layout = ChatRecordLayout(
       rowWidth: _rowWidth,
@@ -240,15 +410,31 @@ final class ChatRecordSkin extends ChangeNotifier {
 
   // --- Taps ------------------------------------------------------------------
 
-  /// The cancel action was tapped. Nothing happens unless a locked recording
-  /// is there, so a burst of taps cancels once.
+  /// The cancel action or the bin was tapped. Nothing happens unless a locked
+  /// recording or a take is there, so a burst of taps cancels once.
   void cancel() {
-    if (_mayTap) record.tap(RecordButton.cancel);
+    if (_mayTap || _preview.isWaiting) record.tap(RecordButton.cancel);
   }
 
-  /// The pause was tapped: it pauses, or goes on with a paused recording.
+  /// The pause was tapped: it pauses, or goes on with a recording that is
+  /// paused or waits. While the one still becomes the other nothing happens,
+  /// so a burst of taps does it once.
   void pause() {
-    if (_mayTap) record.tap(RecordButton.pause);
+    if (_$disposed) return;
+    if (_preview.isWaiting) {
+      if (_preview.canRecordOn && _leaving == null) {
+        record.tap(RecordButton.pause);
+      }
+    } else if (_mayTap &&
+        !(_moment.isResumed && _moment.age < _style.motion.enter.duration)) {
+      record.tap(RecordButton.pause);
+    }
+  }
+
+  /// The button was tapped that lets the recording be opened only once.
+  void toggleOnce() {
+    if (!offersOnce || !(_mayTap || _preview.isWaiting)) return;
+    record.setViewOnce(viewOnce: !_isOnce);
   }
 
   bool get _mayTap =>
@@ -279,6 +465,12 @@ final class ChatRecordSkin extends ChangeNotifier {
   double _slideSpeed = 0;
   double _slideAt = 0;
   Duration _slideTime = Duration.zero;
+
+  Duration? _waitsAt;
+  Duration? _waitLeftAt;
+  RecordLeaving? _waitLeaving;
+  bool _wasRecorded = false;
+  bool _isResumed = false;
 
   bool _$disposed = false;
 
@@ -339,28 +531,94 @@ final class ChatRecordSkin extends ChangeNotifier {
 
   /// Ends a leave that is over.
   void _settle() {
-    final leftAt = _leftAt;
-    if (leftAt == null) return;
-    final leftFor = _speed.isInstant ? _farAhead : _now - leftAt;
-    final (:row, :all) = _leaveTimes();
-    _panel.value = leftFor >= row ? _ownPanel : ChatRecordPanel.recording;
-    if (leftFor < all) return;
+    _settlePreview();
+    _settleRecording();
+    _panel.value = _panelNow;
+  }
+
+  ChatRecordPanel get _panelNow {
+    if (_waitLeaving != null) {
+      return _waitLeft >= _previewTimes().row
+          ? ChatRecordPanel.none
+          : ChatRecordPanel.preview;
+    }
+    if (_waitsAt != null) return ChatRecordPanel.preview;
+    if (_leftAt != null && _leftFor < _leaveTimes().row) {
+      return ChatRecordPanel.recording;
+    }
+    if (_shownAt != null && _leaving == null) return ChatRecordPanel.recording;
+    return switch (record.value.panel) {
+      // One that only finishes, or a take that has left.
+      ChatRecordPanel.recording ||
+      ChatRecordPanel.preview => ChatRecordPanel.none,
+      ChatRecordPanel.none => ChatRecordPanel.none,
+    };
+  }
+
+  Duration get _leftFor => _sinceOr(_leftAt);
+  Duration get _waitLeft => _sinceOr(_waitLeftAt);
+  Duration _sinceOr(Duration? at) => at == null ? Duration.zero : _since(at);
+
+  /// When everything about a take that came is in its place.
+  Duration get _previewSettles {
+    final spec = _style.preview;
+    final enter = spec.trim.enterDelay + spec.trim.enter.duration;
+    final drop = spec.drop?.duration ?? Duration.zero;
+    return drop > enter ? drop : enter;
+  }
+
+  ({Duration row, Duration all}) _previewTimes() {
+    final motion = _style.motion;
+    final spec = _style.preview;
+    final isVoice = _waiting?.kind == RecordKind.voice;
+    final hasDust = _waitLeaving == RecordLeaving.cancelled && _dust != null;
+    // The picture of a round video has a leave of its own.
+    final row = !isVoice
+        ? Duration.zero
+        : hasDust
+        ? RecordDust.stripGone
+        : spec.leave.duration;
+    return (
+      row: row,
+      all: [
+        row + motion.fieldAfterCancel.duration,
+        spec.pillLeave.duration,
+        motion.buttonBackDelay + motion.buttonBack.duration,
+        motion.fieldBackDelay + motion.fieldBack.duration,
+        if (hasDust) binTimes.endsWith(motion),
+      ].reduce((a, b) => a > b ? a : b),
+    );
+  }
+
+  void _settlePreview() {
+    if (_waitLeftAt == null || _waitLeft < _previewTimes().all) return;
+    _forgetTake();
+    _dust = null;
+  }
+
+  void _forgetTake() {
+    _waitsAt = null;
+    _waitLeftAt = null;
+    _waitLeaving = null;
+    _waiting = null;
+    _wasRecorded = false;
+    _preview = RecordPreviewMoment.none;
+  }
+
+  void _settleRecording() {
+    if (_leftAt == null) return;
+    if (_leftFor < _leaveTimes().all) return;
     _shownAt = null;
     _lockedAt = null;
     _leftAt = null;
     _leaving = null;
-    _dust = null;
+    if (_waitLeaving == null) _dust = null;
     _cancelledCircle = null;
+    _dropFrom = null;
+    _isResumed = false;
     _level = 0;
     _circleLevel.reset();
   }
-
-  /// What the controller has in the slot, without a recording that only
-  /// finishes: it has left already.
-  ChatRecordPanel get _ownPanel => switch (record.value.panel) {
-    ChatRecordPanel.recording => ChatRecordPanel.none,
-    final panel => panel,
-  };
 
   ({Duration row, Duration all}) _leaveTimes() {
     final motion = _style.motion;
@@ -390,7 +648,13 @@ final class ChatRecordSkin extends ChangeNotifier {
           ]),
         );
       case RecordLeaving.kept || null:
-        return (row: Duration.zero, all: motion.cancelLeave.duration);
+        return (
+          row: Duration.zero,
+          all: last([
+            motion.cancelLeave.duration,
+            if (_dropFrom != null) _style.preview.drop?.duration ?? _farAhead,
+          ]),
+        );
     }
   }
 
@@ -414,6 +678,7 @@ final class ChatRecordSkin extends ChangeNotifier {
         level: _circleLevel.value,
         isOutside: _isOutside,
         paused: _paused,
+        isResumed: _isResumed,
         rowWidth: _rowWidth,
         clock: _speed.isInstant ? _style.motion.sway ~/ 4 : _now,
         leaving: _leaving,
@@ -423,13 +688,38 @@ final class ChatRecordSkin extends ChangeNotifier {
         },
       ),
     };
+    _preview = switch ((_waitsAt, _waiting)) {
+      (final waitsAt?, final waiting?) => RecordPreviewMoment(
+        kind: waiting.kind,
+        age: _since(waitsAt),
+        wasRecorded: _wasRecorded,
+        canRecordOn: waiting.canRecordOn,
+        leaving: _waitLeaving,
+        leftFor: _waitLeft,
+      ),
+      _ => RecordPreviewMoment.none,
+    };
+    _hint();
     _run();
     notifyListeners();
   }
 
+  /// Whether anything of a take that waits still moves.
+  bool get _previewMoves =>
+      _preview.isShown &&
+      (_preview.leaving != null ||
+          _preview.age < _previewSettles ||
+          _paused < 1 ||
+          onceFor < _onceSettles);
+
+  Duration get _onceSettles => switch (_style.preview.once) {
+    final once? => once.grains > once.morph ? once.grains : once.morph,
+    null => Duration.zero,
+  };
+
   void _run() {
     // Without motion only the states change anything.
-    final moves = _shownAt != null && !_speed.isInstant;
+    final moves = (_shownAt != null || _previewMoves) && !_speed.isInstant;
     if (moves && !_ticker.isActive) {
       _ticked = Duration.zero;
       _ticker.start();
@@ -452,21 +742,86 @@ final class ChatRecordSkin extends ChangeNotifier {
       case RecordPhase$Paused(:final recording):
         _show(state, recording, isLocked: true, isPaused: true);
       case RecordPhase$Finishing():
-        _leave(RecordLeaving.sent);
-      case RecordPhase$Preview() ||
-          RecordPhase$DictatingHeld() ||
+        _waitsAt == null
+            ? _leave(RecordLeaving.sent)
+            : _leavePreview(RecordLeaving.sent);
+      case final RecordPhase$Preview phase:
+        _wait(phase);
+      case RecordPhase$DictatingHeld() ||
           RecordPhase$DictatingLocked() ||
           RecordPhase$DictationPaused():
         _leave(RecordLeaving.kept);
       case RecordPhase$Idle():
         _leave(RecordLeaving.cancelled);
+        _leavePreview(RecordLeaving.cancelled);
       case RecordPhase$Starting() || RecordPhase$Refused():
         // A start may be refused: nothing flashes before it is one.
         break;
     }
-    if (_shownAt == null) _panel.value = _ownPanel;
-    if (_speed.isInstant) _settle();
+    _settle();
     _refresh();
+  }
+
+  /// [phase] waits: the control goes, and the row of the take comes.
+  void _wait(RecordPhase$Preview phase) {
+    final isNew = _waitsAt == null || _waitLeaving != null;
+    if (isNew) {
+      _wasRecorded = _shownAt != null && _leaving == null;
+      _dust = null;
+      _waitsAt = _now;
+      _waitLeftAt = null;
+      _waitLeaving = null;
+      _wasOnceHinted = false;
+      hideSideHint();
+      _leave(RecordLeaving.kept);
+    }
+    _waiting = phase;
+    _kind = phase.kind;
+    _isPaused = true;
+    if (!_wasRecorded || _speed.isInstant) _paused = 1;
+    _setOnce(offers: phase.offersViewOnce, isOnce: phase.take.viewOnce);
+  }
+
+  void _setOnce({required bool offers, required bool isOnce}) {
+    _offersOnce = offers;
+    if (isOnce == _isOnce) return;
+    _isOnce = isOnce;
+    _onceAt = _now;
+    if (!offers) return;
+    if (isOnce && record.skinPolicy.hints.containsKey(RecordHint.viewOnce)) {
+      _setSideHint(RecordSideHint.viewOnceOn);
+    } else {
+      hideSideHint();
+    }
+  }
+
+  void _leavePreview(RecordLeaving how) {
+    if (_waitsAt == null || _waitLeaving != null) return;
+    hideSideHint();
+    _layOut();
+    final look = _stripLook?.call();
+    final button = _buttonRect?.call();
+    final bin = _binPlace;
+    if (how == RecordLeaving.cancelled &&
+        _style.preview.delete == RecordDeleteForm.dust &&
+        !_speed.isInstant &&
+        look != null &&
+        button != null &&
+        bin != null) {
+      // In the window's own direction: time on the line never turns around.
+      _dust = RecordDust.ofStrip(
+        frame: look.frame.shift(look.origin - button.center),
+        heights: look.heights,
+        wave: _style.preview.wave,
+        bin: Offset(
+          record.isMirrored ? -bin.dx : bin.dx,
+          bin.dy - RecordBinFrame.mouth,
+        ),
+        random: _random,
+      );
+    }
+    _waitLeaving = how;
+    _waitLeftAt = _now;
   }
 
   void _show(
@@ -476,8 +831,14 @@ final class ChatRecordSkin extends ChangeNotifier {
     bool isPaused = false,
   }) {
     if (_shownAt == null || _leaving != null) {
+      _isResumed =
+          _waitsAt != null && _waitLeaving == null && isLocked && !isPaused;
+      if (_waitsAt != null) _forgetTake();
       _shownAt = _now;
       _lockedAt = null;
+      _dropFrom = null;
+      _wasLockHinted = false;
+      hideSideHint();
       _leftAt = null;
       _leaving = null;
       _dust = null;
@@ -489,17 +850,23 @@ final class ChatRecordSkin extends ChangeNotifier {
       _circleLevel.reset();
       _slideSpeed = 0;
       _slideAt = 0;
-      _paused = 0;
+      if (!_isResumed) _paused = 0;
       _elapsed = recording.elapsed;
       _rollFrom = time;
       _rolledAt = _now - const Duration(seconds: 1);
       _layOut();
     }
     if (isLocked) {
-      if (_lockedAt == null) {
+      if (_isResumed) {
+        _lockedAt ??= _now - _farAhead;
+      } else if (_lockedAt == null) {
         _lockedAt = _now;
         _cancelProgress = state.progress.cancel.clamp(0.0, 1.0);
         _liftProgress = state.progress.lock.clamp(0.0, 1.0);
+        hideSideHint();
+        if (_style.lock != null && record.takeHint(RecordHint.pause)) {
+          _setSideHint(RecordSideHint.pause);
+        }
       }
       _isOutside = false;
     } else {
@@ -513,7 +880,7 @@ final class ChatRecordSkin extends ChangeNotifier {
     _level = recording.level;
     _isPaused = isPaused;
     if (_speed.isInstant) _paused = isPaused ? 1 : 0;
-    _panel.value = ChatRecordPanel.recording;
+    _setOnce(offers: recording.offersViewOnce, isOnce: recording.viewOnce);
 
     final before = time;
     _elapsed = recording.elapsed;
@@ -556,6 +923,15 @@ final class ChatRecordSkin extends ChangeNotifier {
     }
     _refresh();
     final circle = RecordCircleFrame.at(_moment, _style);
+    if (how == RecordLeaving.kept &&
+        _waitsAt != null &&
+        record.value.kind == RecordKind.voice &&
+        _style.preview.drop != null &&
+        !_speed.isInstant &&
+        _style.hasCircle) {
+      _layOut();
+      _dropFrom = circle;
+    }
     if (how == RecordLeaving.cancelled) {
       _cancelledDot = RecordRowFrame.at(_moment, _style).dotRadius;
       if (_style.motion.cancel == RecordCancelForm.dust &&
@@ -588,7 +964,6 @@ final class ChatRecordSkin extends ChangeNotifier {
     _leaving = how;
     _leftAt = _now;
     _level = 0;
-    _settle();
   }
 
   @override
@@ -599,7 +974,9 @@ final class ChatRecordSkin extends ChangeNotifier {
       ..removeListener(_onState)
       ..removeRequestListener(_onRequest);
     _hintTimer?.cancel();
+    _sideHintTimer?.cancel();
     _kindHint.dispose();
+    _sideHint.dispose();
     _ticker.dispose();
     _panel.dispose();
     super.dispose();

@@ -28,7 +28,11 @@ package is pre-1.0.
   picture, its ring, the camera's buttons and the trim line. `RecordStrings`
   has the words of the kind hint, the camera's buttons and the trim line; both
   are required where a host gives its own.
-- The icons `switchCamera`, `flash` and `flashOff`.
+- `RecordTokens.preview` (`RecordPreviewTokens`): the colours of a recorded
+  voice message that waits. `RecordStrings` has the words of its buttons, the
+  hints beside the lock and the questions; all are required where a host gives
+  its own.
+- The icons `switchCamera`, `flash`, `flashOff` and `viewOnce`.
 - `ChromeTooltip.arrow` (`ChromeTooltipArrow`): the box points at a control
   under it.
 

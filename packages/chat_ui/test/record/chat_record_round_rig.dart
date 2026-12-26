@@ -55,7 +55,7 @@ final class RoundRig {
     WidgetBuilder? deleteBuilder,
     bool canTrim = true,
     int Function(RecordHint hint)? hintsShown,
-    ValueChanged<RecordHint>? onHintShown,
+    void Function(RecordHint hint, int times)? onHintShown,
   }) async {
     tester.view
       ..physicalSize = size * pixelRatio
@@ -69,6 +69,7 @@ final class RoundRig {
       rules: desk.rules,
       sender: desk,
       skin: hints,
+      trimRules: canTrim ? RecordTrimRules.android : null,
     );
     final record = ChatRecordController(
       session: session,
@@ -78,13 +79,13 @@ final class RoundRig {
       policy: policy,
       confirm: (question) async => true,
       clock: () => tester.binding.clock.now().difference(start),
+      hintsShown: hintsShown,
+      onHintShown: onHintShown,
     )..switchKind(kind);
     final skin = ChatRecordSkin(
       record: record,
       vsync: const TestVSync(),
       style: style,
-      hintsShown: hintsShown,
-      onHintShown: onHintShown,
     );
     final camera = ChatRoundCamera$Fake();
     final round = ChatRecordRoundSkin(
@@ -154,7 +155,6 @@ final class RoundRig {
                                           ChatRecordPanel.preview =>
                                             ChatRecordRoundPreview(
                                               skin: round,
-                                              canTrim: canTrim,
                                               frameBuilder: frameBuilder,
                                               deleteBuilder: deleteBuilder,
                                             ),
@@ -167,7 +167,7 @@ final class RoundRig {
                                 ChatRecordButton(
                                   skin: skin,
                                   kindHintBuilder: kindHintBuilder,
-                                  child: RigButton(onPointer: record.onPointer),
+                                  child: RigButton(record: record),
                                 ),
                               ],
                             ),

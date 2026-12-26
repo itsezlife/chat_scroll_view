@@ -34,6 +34,7 @@ final class ChatRecordRig {
       rules: desk.rules,
       onLeave: onLeave,
       speech: speech,
+      skin: RecordSkinPolicies.android,
     );
     // Every moment is heard, whatever a platform plays for it.
     ChromeCues.bind(
@@ -67,6 +68,8 @@ final class ChatRecordRig {
   final List<RecordRefusal> refusals = [];
   final List<RecordIntent> requests = [];
   final List<ChatRecordQuestion> questions = [];
+
+  final Map<RecordHint, int> hints = {};
 
   /// The user's next answer; null leaves the question open.
   bool? answer = true;
@@ -108,6 +111,8 @@ final class ChatRecordRig {
       },
       now: () => DateTime(2026).add(async.elapsed),
       clock: () => async.elapsed,
+      hintsShown: (hint) => hints[hint] ?? 0,
+      onHintShown: (hint, times) => hints[hint] = times,
     )..addRequestListener(requests.add);
     addTearDown(record.dispose);
     async.flushMicrotasks();
@@ -117,6 +122,10 @@ final class ChatRecordRig {
   RecordPhase get phase => record.value.phase;
   RecordPlayback? get playback => switch (phase) {
     RecordPhase$Preview(:final playback) => playback,
+    _ => null,
+  };
+  RecordedTake? get take => switch (phase) {
+    RecordPhase$Preview(:final take) => take,
     _ => null,
   };
   List<String> get moments => [for (final moment in sink.moments) moment.name];
@@ -183,16 +192,16 @@ final class ChatRecordRig {
     session.record(const Duration(seconds: 1));
   }
 
-  /// A recording that goes on by itself, a second long.
-  void lock() {
+  /// A recording that goes on by itself, [seconds] long.
+  void lock({int seconds = 1}) {
     record.activate();
     async.flushMicrotasks();
-    session.record(const Duration(seconds: 1));
+    session.record(Duration(seconds: seconds));
   }
 
-  /// A take in the preview.
-  void preview() {
-    lock();
+  /// A take of [seconds] in the preview.
+  void preview({int seconds = 1}) {
+    lock(seconds: seconds);
     record.tap(RecordButton.pause);
     async.flushMicrotasks();
   }

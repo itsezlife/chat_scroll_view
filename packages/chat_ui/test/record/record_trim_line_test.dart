@@ -12,6 +12,7 @@ void main() {
     width: 224,
     duration: Duration(seconds: seconds),
     spec: spec,
+    rules: RecordTrimRules.android,
     trim: trim,
   );
   const s = Duration.new;
@@ -71,5 +72,71 @@ void main() {
     expect(line().timeAt(52), s(seconds: 2));
     expect(line().timeAt(-50), Duration.zero);
     expect(line().timeAt(500), s(seconds: 10));
+  });
+
+  group('where the handles keep a width between them', () {
+    // 200 between the insets for twenty seconds: ten a second.
+    RecordTrimLine wide({RecordTrim? trim, RecordTrimRules? rules}) =>
+        RecordTrimLine(
+          width: 224,
+          duration: const Duration(seconds: 20),
+          spec: spec.copyWith(followsWidth: true),
+          rules: rules ?? RecordTrimRules.android,
+          trim: trim,
+        );
+
+    test('they come no nearer than it', () {
+      expect(
+        wide().moved(RecordTrimHandle.end, Duration.zero),
+        const RecordTrim(Duration.zero, Duration(seconds: 4)),
+      );
+      expect(
+        wide().moved(RecordTrimHandle.start, s(seconds: 20)),
+        RecordTrim(s(seconds: 16), s(seconds: 20)),
+      );
+    });
+
+    test('and no nearer than what stands between them', () {
+      final line = RecordTrimLine(
+        width: 224,
+        duration: s(seconds: 20),
+        spec: spec.copyWith(followsWidth: true, centre: 60),
+        rules: RecordTrimRules.android,
+      );
+      expect(
+        line.moved(RecordTrimHandle.end, Duration.zero),
+        RecordTrim(Duration.zero, s(seconds: 6)),
+      );
+    });
+  });
+
+  test('without rules, and under their least length, nothing is cut', () {
+    RecordTrimLine of(RecordTrimRules? rules) => RecordTrimLine(
+      width: 224,
+      duration: const Duration(milliseconds: 1900),
+      spec: spec,
+      rules: rules,
+    );
+    expect(of(null).canTrim, isFalse);
+    expect(of(null).handleAt(12), isNull);
+    expect(of(RecordTrimRules.ios).canTrim, isFalse);
+    expect(of(RecordTrimRules.android).canTrim, isTrue);
+  });
+
+  test('a handle drawn beside its place is taken where it is drawn', () {
+    final beside = RecordTrimLine(
+      width: 224,
+      duration: s(seconds: 10),
+      spec: spec.copyWith(handleShift: 9, grab: 22, grabsHandle: true),
+      rules: RecordTrimRules.android,
+      trim: RecordTrim(s(seconds: 2), s(seconds: 5)),
+    );
+    // Places 52 and 112, drawn at 43 and 121.
+    expect(beside.centreOf(RecordTrimHandle.start), 43);
+    expect(beside.centreOf(RecordTrimHandle.end), 121);
+    expect(beside.handleAt(21), RecordTrimHandle.start);
+    expect(beside.handleAt(20), isNull);
+    expect(beside.handleAt(66), isNull);
+    expect(beside.handleAt(99), RecordTrimHandle.end);
   });
 }

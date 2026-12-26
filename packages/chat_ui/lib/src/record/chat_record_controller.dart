@@ -17,6 +17,9 @@ enum ChatRecordQuestion {
 
   /// Whether to stop recording and keep the take for later.
   pause,
+
+  /// Whether to go on recording after a cut: what was cut off is dropped.
+  trim,
 }
 
 /// Whether [position], in the window's coordinates, is over a part of the
@@ -114,6 +117,11 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
   /// it to its cadence. [onRefused] hears why a recording did not start or go
   /// on, for the topmost surface.
   ///
+  /// [hintsShown] tells how often a hint was shown before and [onHintShown]
+  /// hears the count to keep from now on: the host stores it, so that a hint
+  /// shown a few times only stays learnt. Without them each controller counts
+  /// for itself.
+  ///
   /// [now] is the wall clock slow mode is read by, [clock] one that never
   /// goes back, for tests.
   ChatRecordController({
@@ -128,6 +136,8 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
     ChatRecordSendRule? maySend,
     ValueChanged<SendActionKind?>? onActivity,
     ValueChanged<RecordRefusal>? onRefused,
+    int Function(RecordHint hint)? hintsShown,
+    void Function(RecordHint hint, int times)? onHintShown,
     DateTime Function()? now,
     ValueGetter<Duration>? clock,
   }) : assert(kinds.isNotEmpty, 'a record control needs a kind to record'),
@@ -140,6 +150,8 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
        _hostMaySend = maySend,
        _onActivity = onActivity,
        _onRefused = onRefused,
+       _hintsShown = hintsShown,
+       _onHintShown = onHintShown,
        _now = now ?? DateTime.now,
        _clock = clock ?? _elapsed {
     _$lastOwner = session.phase.value.ownerKey;
@@ -173,6 +185,8 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
   final ChatRecordSendRule? _hostMaySend;
   final ValueChanged<SendActionKind?>? _onActivity;
   final ValueChanged<RecordRefusal>? _onRefused;
+  final int Function(RecordHint hint)? _hintsShown;
+  final void Function(RecordHint hint, int times)? _onHintShown;
   final DateTime Function() _now;
   final ValueGetter<Duration> _clock;
 
@@ -242,6 +256,34 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
   /// Stops [listener] hearing them.
   void removeRequestListener(ValueChanged<RecordIntent> listener) =>
       _$requestListeners.remove(listener);
+
+  final Map<RecordHint, int> _hintCounts = {};
+
+  int _shownBefore(RecordHint hint) =>
+      _hintsShown?.call(hint) ?? _hintCounts[hint] ?? 0;
+
+  /// Whether [hint] is to be shown once more on this platform.
+  bool isHintDue(RecordHint hint) =>
+      !_$disposed && skinPolicy.shows(hint, shown: _shownBefore(hint));
+
+  /// Counts [hint] as shown when it is due, and answers whether it was: the
+  /// one who shows it asks here as it appears.
+  bool takeHint(RecordHint hint) {
+    if (!isHintDue(hint)) return false;
+    _countHint(hint, _shownBefore(hint) + 1);
+    return true;
+  }
+
+  /// The user did what [hint] tells: it is not shown again.
+  void _learnHint(RecordHint hint) {
+    final most = skinPolicy.hints[hint];
+    if (most != null && isHintDue(hint)) _countHint(hint, most);
+  }
+
+  void _countHint(RecordHint hint, int times) {
+    _hintCounts[hint] = times;
+    _onHintShown?.call(hint, times);
+  }
 
   bool get _isMine => _session.phase.value.ownerKey == ownerKey;
 
@@ -708,8 +750,28 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
   }
 
   /// Keeps only [range] of the take in the preview; null keeps all of it.
-  void trim(RecordTrim? range) {
-    if (_ownsSession) _session.trim(range);
+  /// Not [settled] while a finger still moves an end.
+  void trim(RecordTrim? range, {bool settled = true}) {
+    if (_ownsSession) _session.trim(range, settled: settled);
+  }
+
+  /// Plays the take in the preview, from where it stands.
+  void playPreview() {
+    if (_ownsSession) _session.playPreview();
+  }
+
+  /// Holds it.
+  void pausePreview() {
+    if (_ownsSession) _session.pausePreview();
+  }
+
+  /// Plays the take in the preview, or holds it.
+  void togglePreview() => _applyToMine(const RecordIntent.togglePreview());
+
+  /// Moves the take in the preview to [position]. Not [settled] while a
+  /// finger still moves it.
+  void seekPreview(Duration position, {bool settled = true}) {
+    if (_ownsSession) _session.seekPreview(position, settled: settled);
   }
 
   /// Lets the recording be opened only once, or freely.
@@ -745,8 +807,9 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
         case RecordIntent$Send():
           if (value.phase is! RecordPhase$RecordingHeld) _sentAt = _clock();
           _applyToMine(intent);
+        case RecordIntent$Resume():
+          unawaited(_resume());
         case RecordIntent$Lock() ||
-            RecordIntent$Resume() ||
             RecordIntent$StopToPreview() ||
             RecordIntent$Cancel() ||
             RecordIntent$Pause() ||
@@ -766,6 +829,19 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
   /// The session is the app's: an intent never reaches another's recording.
   void _applyToMine(RecordIntent intent) {
     if (_ownsSession) intent.applyTo(_session, ownerKey: ownerKey);
+  }
+
+  /// Goes on recording. From a take that was cut the user is told once that
+  /// the rest is dropped.
+  Future<void> _resume() async {
+    if (value.phase case RecordPhase$Preview(:final take)) {
+      if (take.trim != null && isHintDue(RecordHint.trim)) {
+        if (!await _ask(ChatRecordQuestion.trim)) return;
+        takeHint(RecordHint.trim);
+      }
+      _learnHint(RecordHint.pause);
+    }
+    _applyToMine(const RecordIntent.resume());
   }
 
   Future<void> _askToDiscard() async {

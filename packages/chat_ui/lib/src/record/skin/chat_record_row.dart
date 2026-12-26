@@ -3,6 +3,7 @@ import 'package:chat_ui/src/record/skin/chat_record_skin.dart';
 import 'package:chat_ui/src/record/skin/chat_record_style.dart';
 import 'package:chat_ui/src/record/skin/record_frames.dart';
 import 'package:chat_ui/src/record/skin/record_painters.dart';
+import 'package:chat_ui/src/record/skin/record_roll_text.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mpx_core/mpx_core.dart' show RecordWidthClass;
@@ -91,7 +92,7 @@ class _ChatRecordRowState extends State<ChatRecordRow> {
     _style = _skin.style;
     _skin
       ..addListener(_onSkin)
-      ..placeRow(_rect)
+      ..addRow(_rect)
       ..record.addRegion(_contains);
   }
 
@@ -102,7 +103,7 @@ class _ChatRecordRowState extends State<ChatRecordRow> {
 
   void _detach(ChatRecordSkin skin) => skin
     ..removeListener(_onSkin)
-    ..placeRow(null)
+    ..removeRow(_rect)
     ..record.removeRegion(_contains);
 
   Rect? _rect() => switch (context.findRenderObject()) {
@@ -594,144 +595,30 @@ class _ArrowPainter extends CustomPainter {
       oldDelegate.isMirrored != isMirrored;
 }
 
-/// The time, whose digits roll as they change.
-///
-/// The glyphs are kept: only the first frame of each lays text out.
-class _RecordTime extends StatefulWidget {
+/// The time, spoken by the second.
+class _RecordTime extends StatelessWidget {
   const _RecordTime({required this.skin, required this.style});
 
   final ChatRecordSkin skin;
   final TextStyle style;
 
   @override
-  State<_RecordTime> createState() => _RecordTimeState();
-}
-
-class _RecordTimeState extends State<_RecordTime> {
-  final Map<String, TextPainter> _glyphs = {};
-  TextScaler _scaler = TextScaler.noScaling;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final scaler = MediaQuery.textScalerOf(context);
-    if (scaler == _scaler) return;
-    _scaler = scaler;
-    _clear();
-  }
-
-  @override
-  void didUpdateWidget(_RecordTime oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.style != widget.style) _clear();
-  }
-
-  @override
-  void dispose() {
-    _clear();
-    super.dispose();
-  }
-
-  void _clear() {
-    for (final glyph in _glyphs.values) {
-      glyph.dispose();
-    }
-    _glyphs.clear();
-  }
-
-  TextPainter _glyph(String character) => _glyphs[character] ??= TextPainter(
-    text: TextSpan(text: character, style: widget.style),
-    textDirection: TextDirection.ltr,
-    textScaler: _scaler,
-  )..layout();
-
-  @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.skin,
-    builder: (context, _) {
-      final skin = widget.skin;
-      final time = skin.time;
-      final width = time.characters.fold<double>(
-        0,
-        (width, character) => width + _glyph(character).width,
-      );
-      return Semantics(
-        // Spoken by the second: a fraction would never be finished.
-        label: ChromeStringsScope.recordOf(context).recording(
-          const RecordTimeFormat(fractionDigits: 0).format(skin.elapsed),
-        ),
-        child: CustomPaint(
-          size: Size(width, _glyph('0').height),
-          painter: _TimePainter(
-            glyph: _glyph,
-            time: time,
-            roll: skin.timeRoll,
-            distance: skin.style.row.timeRoll,
-            style: widget.style,
-          ),
-        ),
-      );
-    },
+    listenable: skin,
+    builder: (context, _) => Semantics(
+      // A fraction would never be finished.
+      label: ChromeStringsScope.recordOf(context).recording(
+        const RecordTimeFormat(fractionDigits: 0).format(skin.elapsed),
+      ),
+      child: RecordRollText(
+        text: skin.time,
+        from: skin.timeRoll.from,
+        progress: skin.timeRoll.progress,
+        distance: skin.style.row.timeRoll,
+        // The last digit changes too often to roll.
+        rollsLast: false,
+        style: style,
+      ),
+    ),
   );
-}
-
-class _TimePainter extends CustomPainter {
-  const _TimePainter({
-    required this.glyph,
-    required this.time,
-    required this.roll,
-    required this.distance,
-    required this.style,
-  });
-
-  final TextPainter Function(String character) glyph;
-  final String time;
-  final ({String from, double progress}) roll;
-  final double distance;
-  final TextStyle style;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final left = 1 - roll.progress;
-    final rolls = left > 0 && roll.from.length == time.length;
-    var x = 0.0;
-    for (var i = 0; i < time.length; i++) {
-      final now = glyph(time[i]);
-      // The last digit changes too often to roll.
-      if (rolls && i < time.length - 1 && roll.from[i] != time[i]) {
-        _faded(canvas, now, Offset(x, -distance * left), 1 - left);
-        _faded(
-          canvas,
-          glyph(roll.from[i]),
-          Offset(x, distance * (1 - left)),
-          left,
-        );
-      } else {
-        now.paint(canvas, Offset(x, 0));
-      }
-      x += now.width;
-    }
-  }
-
-  static void _faded(
-    Canvas canvas,
-    TextPainter glyph,
-    Offset at,
-    double alpha,
-  ) {
-    if (alpha <= 0) return;
-    canvas.saveLayer(
-      at & glyph.size,
-      Paint()..color = Color.fromRGBO(0, 0, 0, alpha),
-    );
-    glyph.paint(canvas, at);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_TimePainter oldDelegate) =>
-      oldDelegate.time != time ||
-      oldDelegate.roll != roll ||
-      oldDelegate.distance != distance ||
-      oldDelegate.style != style;
 }

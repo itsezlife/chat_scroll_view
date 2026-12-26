@@ -335,7 +335,10 @@ final class RecordTrimSpec extends Equatable {
     this.handleWidth = 2,
     this.grab = 24,
     this.frameWidth = 28,
-    this.shortest = const Duration(seconds: 1),
+    this.grabsHandle = false,
+    this.followsWidth = false,
+    this.centre = 0,
+    this.step = const Duration(seconds: 1),
     this.start = 56,
     this.end = 8,
     this.buttonSize = 44,
@@ -383,8 +386,20 @@ final class RecordTrimSpec extends Equatable {
   /// The width of one picture of the video on the line.
   final double frameWidth;
 
-  /// The shortest part that is kept.
-  final Duration shortest;
+  /// Whether a finger takes a handle where it is drawn; otherwise where the
+  /// kept part ends.
+  final bool grabsHandle;
+
+  /// Whether the least width of the session's `RecordTrimRules` holds between
+  /// the handles, or only the least time.
+  final bool followsWidth;
+
+  /// The width of what stands between the handles, which they do not cover
+  /// where [followsWidth].
+  final double centre;
+
+  /// How far a screen reader moves a handle at once.
+  final Duration step;
 
   /// From the start of the row to the line.
   final double start;
@@ -423,7 +438,10 @@ final class RecordTrimSpec extends Equatable {
     double? handleWidth,
     double? grab,
     double? frameWidth,
-    Duration? shortest,
+    bool? grabsHandle,
+    bool? followsWidth,
+    double? centre,
+    Duration? step,
     double? start,
     double? end,
     double? buttonSize,
@@ -442,7 +460,10 @@ final class RecordTrimSpec extends Equatable {
     handleWidth: handleWidth ?? this.handleWidth,
     grab: grab ?? this.grab,
     frameWidth: frameWidth ?? this.frameWidth,
-    shortest: shortest ?? this.shortest,
+    grabsHandle: grabsHandle ?? this.grabsHandle,
+    followsWidth: followsWidth ?? this.followsWidth,
+    centre: centre ?? this.centre,
+    step: step ?? this.step,
     start: start ?? this.start,
     end: end ?? this.end,
     buttonSize: buttonSize ?? this.buttonSize,
@@ -464,7 +485,10 @@ final class RecordTrimSpec extends Equatable {
     handleWidth,
     grab,
     frameWidth,
-    shortest,
+    grabsHandle,
+    followsWidth,
+    centre,
+    step,
     start,
     end,
     buttonSize,

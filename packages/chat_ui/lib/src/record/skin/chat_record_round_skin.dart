@@ -109,6 +109,12 @@ final class ChatRecordRoundSkin extends ChangeNotifier {
     _ => null,
   };
 
+  /// How that take may be cut; null where the session cuts no round video.
+  RecordTrimRules? get trimRules => switch (record.value.phase) {
+    RecordPhase$Preview(:final trimRules) => trimRules,
+    _ => null,
+  };
+
   /// Whether the take in the preview was recorded just now, and not kept from
   /// before.
   bool get wasRecorded => _wasRecorded;

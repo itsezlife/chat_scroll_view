@@ -22,6 +22,25 @@ final class RecordStrings {
     required this.delete,
     required this.trimStart,
     required this.trimEnd,
+    required this.play,
+    required this.slideToLock,
+    required this.pauseHint,
+    required this.viewOnce,
+    required this.viewOnceHint,
+    required this.viewOnceVoiceOn,
+    required this.viewOnceRoundOn,
+    required this.discardVoiceTitle,
+    required this.discardVoiceText,
+    required this.discardRoundTitle,
+    required this.discardRoundText,
+    required this.discard,
+    required this.goOn,
+    required this.stopTitle,
+    required this.stopText,
+    required this.stop,
+    required this.trimTitle,
+    required this.trimText,
+    required this.trimConfirm,
   });
 
   /// Tells that a slide along the row cancels. Where it contains [cancel], the
@@ -74,4 +93,61 @@ final class RecordStrings {
 
   /// Spoken name of the handle where the kept part ends.
   final String trimEnd;
+
+  /// Spoken name of the recorded take while it stands still: a tap plays it.
+  final String play;
+
+  /// Told beside the lock while the button is held.
+  final String slideToLock;
+
+  /// Told beside the pause once a recording is locked.
+  final String pauseHint;
+
+  /// Spoken name of the button that lets the recording be opened once.
+  final String viewOnce;
+
+  /// Told beside that button while it is off.
+  final String viewOnceHint;
+
+  /// Told once a voice message was set to be heard once.
+  final String viewOnceVoiceOn;
+
+  /// Told once a round video was set to be played once.
+  final String viewOnceRoundOn;
+
+  /// Asks whether to throw a voice message away.
+  final String discardVoiceTitle;
+
+  /// What that means.
+  final String discardVoiceText;
+
+  /// Asks whether to throw a round video away.
+  final String discardRoundTitle;
+
+  /// What that means.
+  final String discardRoundText;
+
+  /// Throws it away.
+  final String discard;
+
+  /// Goes on with the recording instead.
+  final String goOn;
+
+  /// Asks whether to stop recording before the chat is left.
+  final String stopTitle;
+
+  /// Tells that the recording waits in the chat.
+  final String stopText;
+
+  /// Stops and keeps it.
+  final String stop;
+
+  /// Asks whether to go on after only a part was kept.
+  final String trimTitle;
+
+  /// What that means.
+  final String trimText;
+
+  /// Goes on.
+  final String trimConfirm;
 }

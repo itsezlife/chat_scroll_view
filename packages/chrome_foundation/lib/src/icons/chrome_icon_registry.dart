@@ -128,6 +128,10 @@ final class ChromeIconRegistry {
       ChromeCameraGlyphs.flashOff,
       weight: 1.8,
     ),
+    ChromeIconId.viewOnce: ChromeIconPainter.stroke(
+      ChromeViewOnceGlyph.outline,
+      weight: 1.8,
+    ),
     ChromeIconId.reaction: ChromeIconPainter.paint(ChromeReactionGlyph.paint),
   });
 

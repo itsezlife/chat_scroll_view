@@ -626,6 +626,120 @@ void main() {
     });
   });
 
+  group('the preview', () {
+    check('is played, held, sought and cut through the session', (async) {
+      final rig = ChatRecordRig(async)..preview(seconds: 10);
+      rig.record.playPreview();
+      expect(rig.playback!.isPlaying, isTrue);
+      rig.record.pausePreview();
+      expect(rig.playback!.isPlaying, isFalse);
+      rig.record.togglePreview();
+      expect(rig.playback!.isPlaying, isTrue);
+      rig.record.togglePreview();
+      expect(rig.playback!.isPlaying, isFalse);
+      rig.record.seekPreview(const Duration(seconds: 4));
+      expect(rig.playback!.position, const Duration(seconds: 4));
+      const kept = RecordTrim(Duration(seconds: 2), Duration(seconds: 6));
+      rig.record.trim(kept);
+      expect(rig.take!.trim, kept);
+    });
+
+    check("another chat's is left alone", (async) {
+      final rig = ChatRecordRig(async)..preview(seconds: 10);
+      final other = rig.open('other')
+        ..playPreview()
+        ..seekPreview(const Duration(seconds: 4))
+        ..trim(const RecordTrim(Duration.zero, Duration(seconds: 2)));
+      expect(rig.playback!.isPlaying, isFalse);
+      expect(rig.playback!.position, Duration.zero);
+      expect(rig.take!.trim, isNull);
+      expect(other.value.panel, ChatRecordPanel.none);
+    });
+
+    check('uncut, recording goes on from it with no question', (async) {
+      final rig = ChatRecordRig(async)..preview(seconds: 10);
+      rig.record.tap(RecordButton.pause);
+      async.flushMicrotasks();
+      expect(rig.questions, isEmpty);
+      expect(rig.phase, isA<RecordPhase$RecordingLocked>());
+    });
+
+    check('cut, going on is asked about once', (async) {
+      final rig = ChatRecordRig(async)..preview(seconds: 10);
+      const kept = RecordTrim(Duration(seconds: 2), Duration(seconds: 6));
+      rig
+        ..answer = false
+        ..record.trim(kept)
+        ..record.tap(RecordButton.pause);
+      async.flushMicrotasks();
+      expect(rig.questions, [ChatRecordQuestion.trim]);
+      expect(rig.phase, isA<RecordPhase$Preview>());
+      expect(rig.take!.trim, kept);
+
+      // A no is no lesson: it is asked again.
+      rig
+        ..answer = true
+        ..record.tap(RecordButton.pause);
+      async.flushMicrotasks();
+      expect(rig.questions, hasLength(2));
+      expect(rig.phase, isA<RecordPhase$RecordingLocked>());
+
+      rig.session.record(const Duration(seconds: 5));
+      rig.record.tap(RecordButton.pause);
+      async.flushMicrotasks();
+      rig.record
+        ..trim(kept)
+        ..tap(RecordButton.pause);
+      async.flushMicrotasks();
+      expect(rig.questions, hasLength(2));
+      expect(rig.phase, isA<RecordPhase$RecordingLocked>());
+    });
+
+    check('a burst of going on asks one question', (async) {
+      final rig = ChatRecordRig(async)..preview(seconds: 10);
+      rig
+        ..answer = null
+        ..record.trim(const RecordTrim(Duration.zero, Duration(seconds: 6)));
+      for (var i = 0; i < 5; i++) {
+        rig.record.tap(RecordButton.pause);
+        async.flushMicrotasks();
+      }
+      expect(rig.questions, hasLength(1));
+    });
+  });
+
+  group('a hint', () {
+    check('is due as often as the platform shows it, and counted', (async) {
+      final rig = ChatRecordRig(async);
+      expect(
+        [for (var i = 0; i < 5; i++) rig.record.takeHint(RecordHint.lock)],
+        [true, true, true, false, false],
+      );
+      expect(rig.hints, {RecordHint.lock: 3});
+      expect(rig.record.isHintDue(RecordHint.lock), isFalse);
+      expect(rig.record.isHintDue(RecordHint.viewOnce), isTrue);
+      expect(rig.hints, {RecordHint.lock: 3});
+      expect([
+        for (var i = 0; i < 9; i++) rig.record.takeHint(RecordHint.hold),
+      ], everyElement(isTrue));
+    });
+
+    check('goes on from the count the host kept', (async) {
+      final rig = ChatRecordRig(async)..hints[RecordHint.lock] = 2;
+      expect(rig.record.takeHint(RecordHint.lock), isTrue);
+      expect(rig.record.takeHint(RecordHint.lock), isFalse);
+    });
+
+    check('about the pause is learnt by going on from the preview', (async) {
+      final rig = ChatRecordRig(async)..preview(seconds: 10);
+      expect(rig.record.isHintDue(RecordHint.pause), isTrue);
+      rig.record.tap(RecordButton.pause);
+      async.flushMicrotasks();
+      expect(rig.hints[RecordHint.pause], 3);
+      expect(rig.record.isHintDue(RecordHint.pause), isFalse);
+    });
+  });
+
   check('disposed it holds nothing and tells nobody', (async) {
     final rig = ChatRecordRig(async);
     var heard = 0;

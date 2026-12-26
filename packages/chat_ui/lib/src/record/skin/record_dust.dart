@@ -4,6 +4,8 @@ import 'dart:ui' show PointMode;
 
 import 'package:chat_ui/src/record/skin/record_frames.dart';
 import 'package:chat_ui/src/record/skin/record_moment.dart';
+import 'package:chat_ui/src/record/skin/record_preview_frames.dart';
+import 'package:chat_ui/src/record/skin/record_preview_style.dart';
 import 'package:flutter/painting.dart';
 
 /// The grains a cancelled button crumbles into, on their way into the bin.
@@ -18,6 +20,95 @@ final class RecordDust {
     required this.times,
     required List<_Grain> grains,
   }) : _grains = grains;
+
+  /// The dust of a recorded voice message that is thrown away: its trim line,
+  /// at [frame] with bars as high as [heights], sucked into [bin] from the
+  /// bin's side on.
+  factory RecordDust.ofStrip({
+    required RecordStripFrame frame,
+    required List<double> heights,
+    required RecordTrimWaveSpec wave,
+    required Offset bin,
+    math.Random? random,
+  }) {
+    final dice = random ?? math.Random();
+    final strip = frame.kept;
+    final centre = strip.center;
+    final isFromStart = bin.dx < centre.dx;
+    bool isBar(Offset at) {
+      final bar = (at.dx - frame.waveStart) ~/ frame.pitch;
+      if (at.dx < frame.waveStart || bar >= frame.count) return false;
+      if (frame.isCut(bar)) return false;
+      final loud = bar < heights.length ? heights[bar] : 0.0;
+      final height = wave.barLow + (wave.barHigh - wave.barLow) * loud;
+      return (at.dx - frame.barX(bar) - frame.barWidth / 2).abs() <=
+              frame.barWidth / 2 &&
+          (at.dy - centre.dy).abs() <= height / 2;
+    }
+
+    final bars = <Offset>[];
+    final ground = <Offset>[];
+    for (var y = strip.top; y < strip.bottom; y += _step) {
+      for (var x = strip.left; x < strip.right; x += _step) {
+        final at = Offset(x, y);
+        (isBar(at) ? bars : ground).add(at);
+      }
+    }
+    final grains = <_Grain>[];
+    final arrivals = <double>[];
+    void crumble(List<Offset> places, int most) {
+      final keep = places.isEmpty ? 0.0 : most / places.length;
+      for (final place in places) {
+        if (dice.nextDouble() > keep) continue;
+        final along = strip.width <= 0
+            ? 0.0
+            : (isFromStart ? place.dx - strip.left : strip.right - place.dx) /
+                  strip.width;
+        final r1 = dice.nextDouble();
+        final r2 = dice.nextDouble();
+        final from = place + Offset((r1 - 0.5) * _step, (r2 - 0.5) * _step);
+        final delay = (along * 0.42 + dice.nextDouble() * 0.04) * _stripSeconds;
+        final life = (0.45 + 0.2 * dice.nextDouble()) * (0.8 + 0.3 * along);
+        grains.add(
+          _Grain(
+            from: from,
+            over: Offset(
+              from.dx + (bin.dx - from.dx) * (0.25 + 0.25 * r1),
+              math.min(from.dy, bin.dy) - (3 + 9 * dice.nextDouble()),
+            ),
+            to: bin + Offset((r2 - 0.5) * 4, (r1 - 0.5) * 4),
+            lead: null,
+            puff: Offset.zero,
+            delay: delay,
+            life: life,
+            phase: dice.nextDouble() * 2 * math.pi,
+            tone: dice.nextInt(tones),
+            size: r1 < 0.5 ? 0 : (r1 < 0.86 ? 1 : 2),
+            sparkles: dice.nextDouble() < sparkleShare,
+          ),
+        );
+        arrivals.add(delay + life);
+      }
+    }
+
+    crumble(bars, 1100);
+    crumble(ground, 360);
+    arrivals.sort();
+    Duration at(double share) => arrivals.isEmpty
+        ? const Duration(milliseconds: 300)
+        : Duration(
+            microseconds:
+                (arrivals[((arrivals.length - 1) * share).toInt()] * 1e6)
+                    .round(),
+          );
+    return RecordDust._(
+      centre: centre,
+      reach: strip.width / 2,
+      throwSpeed: 0,
+      times: RecordBinTimes(shuts: at(0.72), isShut: at(0.95)),
+      grains: grains,
+    );
+  }
 
   /// The dust of a button of [radius] around [centre], with its waves out to
   /// [waveRadius], sucked into [bin].
@@ -170,6 +261,18 @@ final class RecordDust {
       grains: grains,
     );
   }
+
+  /// How much of a trim line has crumbled [time] after it was thrown away, as
+  /// a share of its width from the bin's side.
+  double stripFrom(Duration time) {
+    final left = 1 - (_seconds(time) / (_stripSeconds * 0.45)).clamp(0.0, 1.0);
+    return 1 - left * left;
+  }
+
+  /// When nothing of a trim line is left but its grains.
+  static const Duration stripGone = Duration(milliseconds: 342);
+
+  static const double _stripSeconds = 0.76;
 
   /// A finger slower than this, in logical pixels a second, threw nothing.
   static const double leastThrow = 150;

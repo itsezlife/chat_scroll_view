@@ -152,3 +152,18 @@ abstract final class ChromeReactionGlyph {
       ..restore();
   }
 }
+
+/// The mark of something that opens only once: a one in a ring, whole on the
+/// left and broken into dashes on the right. One stroked path.
+abstract final class ChromeViewOnceGlyph {
+  /// The mark on a 24 grid.
+  static const ChromeStrokeGlyph outline = ChromeStrokeGlyph.pathData(
+    'M12 21.6 C6.7 21.6 2.4 17.3 2.4 12 C2.4 6.7 6.7 2.4 12 2.4 '
+    'M15.17 2.94 C15.85 3.18 16.5 3.49 17.11 3.87 '
+    'M19.51 6.01 C19.95 6.58 20.34 7.19 20.65 7.83 '
+    'M21.54 10.93 C21.62 11.64 21.62 12.36 21.54 13.07 '
+    'M20.65 16.17 C20.34 16.81 19.95 17.42 19.51 17.99 '
+    'M17.11 20.13 C16.5 20.51 15.85 20.82 15.17 21.06 '
+    'M10.5 9.3 L12.7 7.9 L12.7 16.1',
+  );
+}

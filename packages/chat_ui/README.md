@@ -307,7 +307,9 @@ final record = ChatRecordController(
   desk: desk,
   ownerKey: chatId,
   policy: ChatRecordPolicy.of(platform),
-  confirm: askInADialog,
+  confirm: (question) => ChatRecordAlert.ask(context, question),
+  hintsShown: (hint) => settings.shown(hint),
+  onHintShown: (hint, times) => settings.keepShown(hint, times),
   capabilities: capabilities,
   feedback: feedback,
 );
@@ -342,7 +344,7 @@ ValueListenableBuilder(
   valueListenable: skin.panel,
   builder: (context, panel, _) => switch (panel) {
     ChatRecordPanel.recording => ChatRecordRow(skin: skin),
-    ChatRecordPanel.preview => myPreview,
+    ChatRecordPanel.preview => ChatRecordPreview(skin: skin),
     ChatRecordPanel.none => Row(children: [
       ChatRecordLeading(skin: skin, child: emojiButton),
       Expanded(child: ChatRecordField(skin: skin, child: input)),
@@ -361,6 +363,23 @@ it has left. What a host changes, from small to large:
 | a size, a curve, a time, the waves, no lock, how a cancel looks | `ChatRecordStyle`, `copyWith` on a preset; `skin.style` may change at any time |
 | one part | a builder of `ChatRecordRow` or `ChatRecordButton`; `RecordMoment` and the `…Frame` classes say where the stock part is |
 | all of it | no skin: widgets of your own on `ChatRecordController` and `ChatRecordPressArea`; set `record.layout` |
+
+#### A take that waits
+
+Paused, a recording becomes a take that is heard, cut, sent or thrown away.
+`ChatRecordPreview` is its row; the buttons that go on with it and let it be
+opened only once are over the record button, inside `ChatRecordButton`. The
+second one shows where the session's rules offer it. The composer's own button
+sends: its icon is the host's, by `record.value.panel`.
+
+| To change | Use |
+| --- | --- |
+| a colour | `RecordTokens.preview` |
+| a size, a time, no drop, no button for once, how a delete looks, the end played after a cut | `RecordPreviewSpec` in `ChatRecordStyle.preview` |
+| how a take may be cut | the session's trim rules |
+| one part | `deleteBuilder`, `stripBuilder`, `resumeBuilder` of `ChatRecordPreview`; `dropBuilder`, `onceBuilder`, `sideHintBuilder` of `ChatRecordButton` |
+| the questions | `confirm`; `ChatRecordAlert` is the stock one |
+| all of it | widgets of your own on `ChatRecordController`: `trim`, `playPreview`, `pausePreview`, `seekPreview`, `setViewOnce` |
 
 #### Round videos
 
@@ -381,8 +400,8 @@ Stack(children: [
 
 // The composer's panel slot, for ChatRecordPanel.preview:
 round.take == null
-    ? myVoicePreview
-    : ChatRecordRoundPreview(skin: round, canTrim: canCutRounds);
+    ? ChatRecordPreview(skin: skin)
+    : ChatRecordRoundPreview(skin: round);
 ```
 
 `camera` is a `ChatRoundCamera` over the host's recorder: it changes the camera
@@ -397,7 +416,7 @@ never calls it sees the picture fade after a few seconds.
 | the hint's and the buttons' words | `RecordStrings` |
 | a size, the ring, the time of a motion, no turn, no flight, no buttons | `RecordRoundSpec`, `RecordCameraSpec`, `RecordTrimSpec`, `RecordRoundMotion` in `ChatRecordStyle.round` |
 | the hint's box and how long it stays | `ChatRecordStyle.hint` |
-| how often a hint is shown | the session's `RecordSkinPolicy`; keep the counts with `hintsShown` and `onHintShown` |
+| how often a hint is shown | the session's `RecordSkinPolicy`; keep the counts with `hintsShown` and `onHintShown` of `ChatRecordController` |
 | one part | a builder of `ChatRecordRound`, `ChatRecordRoundPreview` or `ChatRecordButton` |
 | all of it | widgets of your own on `ChatRecordRoundSkin`, or on the controller alone |
 

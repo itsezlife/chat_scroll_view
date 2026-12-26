@@ -167,6 +167,7 @@ export 'src/tokens/panel_tokens.dart';
 export 'src/tokens/placeholder_tokens.dart';
 export 'src/tokens/pointer_menu_tokens.dart';
 export 'src/tokens/reaction_chip_tokens.dart';
+export 'src/tokens/record_preview_tokens.dart';
 export 'src/tokens/record_round_tokens.dart';
 export 'src/tokens/record_tokens.dart';
 export 'src/tokens/selection_menu_tokens.dart';

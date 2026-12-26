@@ -75,7 +75,8 @@ final class RecordCirclePainter extends RecordPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final moment = skin.moment;
-    if (!moment.isShown || !skin.style.hasCircle) return;
+    // Paused, the drop has the circle.
+    if (!moment.isShown || !skin.style.hasCircle || skin.drop != null) return;
     canvas
       ..save()
       ..translate(size.width / 2, size.height / 2);
@@ -156,7 +157,7 @@ final class RecordLockPainter extends RecordPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final moment = skin.moment;
+    final moment = skin.lockMoment;
     if (!moment.isShown) return;
     final frame = RecordLockFrame.at(moment, skin.style, spec);
     if (frame.scale <= 0 || frame.alpha <= 0) return;
@@ -331,7 +332,8 @@ final class RecordLockPainter extends RecordPainter {
 }
 
 /// Draws what outlives the row as a recording leaves: the dot of a sent one;
-/// of a cancelled one the crumbling button, its grains and the bin.
+/// of a cancelled one the crumbling button, its grains and the bin; and the
+/// grains of a trim line that was thrown away.
 final class RecordLeavePainter extends RecordCirclePainter {
   /// A painter of [skin]'s leave.
   RecordLeavePainter({
@@ -370,6 +372,7 @@ final class RecordLeavePainter extends RecordCirclePainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (skin.preview.leaving != null) return _crumbleStrip(canvas, size);
     final moment = skin.moment;
     final motion = skin.style.motion;
     final place = skin.dotPlace;
@@ -400,6 +403,40 @@ final class RecordLeavePainter extends RecordCirclePainter {
       if (isMirrored) canvas.scale(-1, 1);
       _bin(canvas, bin);
     }
+    canvas.restore();
+  }
+
+  /// The grains of a trim line, and the bin they go into.
+  void _crumbleStrip(Canvas canvas, Size size) {
+    final dust = skin.dust;
+    final place = skin.binPlace;
+    final preview = skin.preview;
+    if (dust == null ||
+        place == null ||
+        preview.leaving != RecordLeaving.cancelled) {
+      return;
+    }
+    final bin = RecordBinFrame.at(
+      preview.leftFor,
+      skin.style,
+      skin.binTimes,
+      dotRadius: 0,
+      isThere: true,
+    );
+    final mouth = RecordBinFrame.mouthShift(bin.lean);
+    canvas
+      ..save()
+      ..translate(size.width / 2, size.height / 2);
+    dust.paint(
+      canvas,
+      preview.leftFor,
+      color: tokens.preview.track,
+      sparkle: tokens.sparkle,
+      mouth: Offset(along(mouth.dx), mouth.dy),
+    );
+    canvas.translate(along(place.dx), place.dy);
+    if (isMirrored) canvas.scale(-1, 1);
+    _bin(canvas, bin);
     canvas.restore();
   }
 

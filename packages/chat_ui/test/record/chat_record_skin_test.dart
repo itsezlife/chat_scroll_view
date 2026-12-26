@@ -123,6 +123,7 @@ void main() {
       await rig.run(const Duration(milliseconds: 500));
       expect(rig.record.value.isRecording, isFalse);
       expect(rig.sent, isEmpty);
+      rig.stop();
       semantics.dispose();
     });
   });

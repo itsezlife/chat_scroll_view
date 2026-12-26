@@ -193,8 +193,12 @@ final class RecordLockFrame {
     RecordLockSpec spec,
   ) {
     final motion = style.motion;
-    final arrived = RecordMoment.progressOf(motion.enter, moment.age);
-    final came = RecordCircleFrame.scaleIn(moment, style);
+    final arrived = moment.isResumed
+        ? 1.0
+        : RecordMoment.progressOf(motion.enter, moment.age);
+    final came = moment.isResumed
+        ? 1.0
+        : RecordCircleFrame.scaleIn(moment, style);
     final (:grown, :gone, :fade) = RecordCircleFrame._leave(moment, style);
     final isSent = moment.leaving == RecordLeaving.sent;
 
@@ -267,7 +271,7 @@ final class RecordLockFrame {
       pill: pill,
       scale: math.max(0, arrived * (isSent ? 1 - gone : 1) * moment.lockShown),
       origin: Offset(0, bodyTop),
-      alpha: isSent ? 1 : _cancelFade(moment, motion),
+      alpha: isSent ? 1 : _cancelFade(moment, style),
       body: body,
       bodyDrop: 2 * up * g,
       turn: turn,
@@ -290,10 +294,14 @@ final class RecordLockFrame {
     );
   }
 
-  static double _cancelFade(RecordMoment moment, RecordMotion motion) =>
-      moment.leaving == null
-      ? 1
-      : 1 - RecordMoment.progressOf(motion.cancelLeave, moment.leftFor);
+  static double _cancelFade(RecordMoment moment, ChatRecordStyle style) =>
+      switch (moment.leaving) {
+        null => 1,
+        RecordLeaving.kept =>
+          1 - RecordMoment.progressOf(style.preview.pillLeave, moment.leftFor),
+        _ =>
+          1 - RecordMoment.progressOf(style.motion.cancelLeave, moment.leftFor),
+      };
 
   /// The sway the arrows share at [clock]: from -1 to 1 and back in one
   /// [period], at an even speed.
@@ -389,7 +397,12 @@ final class RecordRowFrame {
     final came = RecordMoment.progressOf(motion.rowEnter, moment.age);
     final left = moment.leaving == null
         ? 0.0
-        : RecordMoment.progressOf(motion.rowLeave, moment.leftFor);
+        : RecordMoment.progressOf(
+            moment.leaving == RecordLeaving.kept
+                ? style.preview.binEnter
+                : motion.rowLeave,
+            moment.leftFor,
+          );
     final becomesBin =
         moment.leaving == RecordLeaving.cancelled &&
         motion.cancel != RecordCancelForm.shrink;
@@ -584,21 +597,24 @@ final class RecordBinFrame {
   });
 
   /// The frame of [style] [time] after the cancel, from a dot of
-  /// [dotRadius].
+  /// [dotRadius], or from the bin itself where it [isThere] already.
   factory RecordBinFrame.at(
     Duration time,
     ChatRecordStyle style,
     RecordBinTimes times, {
     required double dotRadius,
+    bool isThere = false,
   }) {
     final motion = style.motion;
-    final t = RecordMoment.shareOf(motion.binMorph, time);
+    final t = isThere ? 1.0 : RecordMoment.shareOf(motion.binMorph, time);
     final e = Curves.easeOut.transform(t);
     final open = Curves.easeOut.transform(
-      RecordMoment.shareOf(
-        const Duration(milliseconds: 170),
-        _after(time, const Duration(milliseconds: 60)),
-      ),
+      isThere
+          ? RecordMoment.shareOf(const Duration(milliseconds: 160), time)
+          : RecordMoment.shareOf(
+              const Duration(milliseconds: 170),
+              _after(time, const Duration(milliseconds: 60)),
+            ),
     );
     final close = RecordMoment.shareOf(times._close, _after(time, times.shuts));
     final lean = open * (1 - (close / 0.8).clamp(0.0, 1.0));
@@ -747,11 +763,14 @@ final class RecordButtonFrame {
   }
 
   /// The composer's text, there again from when the row has gone.
+  ///
+  /// [freesRow] is when it goes, of a cancelled one; null for the stock time.
   factory RecordButtonFrame.field(
     RecordMoment moment,
     ChatRecordStyle style,
-    RecordBinTimes times,
-  ) {
+    RecordBinTimes times, {
+    Duration? freesRow,
+  }) {
     final motion = style.motion;
     return RecordButtonFrame(
       alpha: switch (moment.leaving) {
@@ -759,9 +778,10 @@ final class RecordButtonFrame {
           motion.fieldAfterCancel,
           _after(
             moment.leftFor,
-            motion.cancel == RecordCancelForm.shrink
-                ? motion.rowLeave.duration
-                : times.freesRow,
+            freesRow ??
+                (motion.cancel == RecordCancelForm.shrink
+                    ? motion.rowLeave.duration
+                    : times.freesRow),
           ),
         ),
         RecordLeaving.sent => RecordMoment.progressOf(

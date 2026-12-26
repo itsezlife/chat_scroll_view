@@ -89,6 +89,11 @@ void main() {
     );
   });
 
+  test('a thing opened once has a one in a broken ring', () {
+    expect(ChromeIconId.strokeIds, contains(ChromeIconId.viewOnce));
+    expect(ChromeIconId.stockIds, contains(ChromeIconId.viewOnce));
+  });
+
   test('a control\'s stroke is one path within its box', () {
     for (final id in ChromeIconId.strokeIds) {
       switch (ChromeIconRegistry.stock.painterFor(id)) {
