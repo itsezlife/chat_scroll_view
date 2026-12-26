@@ -11,17 +11,19 @@ import 'test_account.dart';
 /// The packs of an in-process server and how its requests go: cut off, late
 /// or refused as a test says. Freed with the test.
 final class TestLibrary {
-  /// The library of a server with [packs] and [content], its lists read
-  /// [pageSize] at a time.
+  /// The library of a server with [packs] and [content], its messages
+  /// carrying [files], its lists read [pageSize] at a time.
   TestLibrary({
     List<Pack> packs = const [],
     List<BundledItem> content = const [],
+    List<BundledItem> files = const [],
     int pageSize = 2,
   }) : _server = ChatServer$Fake(
          seed: AccountSeed(
            self: TestAccount.me,
            packs: packs,
            content: content,
+           files: files,
          ),
        ) {
     _server.requests.isCut = () {

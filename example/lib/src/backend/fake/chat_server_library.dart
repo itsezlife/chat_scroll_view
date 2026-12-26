@@ -3,21 +3,27 @@ import 'package:chat_scroll_view_example/src/backend/library_sources.dart';
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:content_model/content_model.dart';
 
-/// The packs the in-process server keeps, and its handlers over them. Each
+/// The packs the in-process server keeps and the files of its messages, and
+/// its handlers over them. Each
 /// request goes the way of every other one ([ChatServerRequests]).
 final class ChatServerLibrary {
   /// The [packs] an account starts with and every piece of [content] there
-  /// is, a clip of no pack among it.
+  /// is, a clip of no pack among it. [files] are the photos and documents its
+  /// messages carry: described and stored as the content is, found by no
+  /// search.
   ChatServerLibrary({
     required List<Pack> packs,
     required List<BundledItem> content,
     required ChatServerRequests requests,
+    List<BundledItem> files = const [],
   }) : _packs = packs,
        _content = {for (final item in content) item.key: item},
+       _files = {for (final file in files) file.key: file},
        _requests = requests;
 
   final List<Pack> _packs;
   final Map<ContentKey, BundledItem> _content;
+  final Map<ContentKey, BundledItem> _files;
   final ChatServerRequests _requests;
 
   /// [limit] of the account's packs after the cursor [after].
@@ -79,11 +85,13 @@ final class ChatServerLibrary {
   );
 
   /// What [key] is, for the server's own use: the line its chat list names a
-  /// sticker by.
-  ContentDescriptor? descriptorOf(ContentKey key) => _content[key]?.descriptor;
+  /// sticker or a photo by.
+  ContentDescriptor? descriptorOf(ContentKey key) => _stored(key)?.descriptor;
 
   /// The file of the app bundle that stands for the stored bytes of [key].
-  String? fileOf(ContentKey key) => _content[key]?.assetPath;
+  String? fileOf(ContentKey key) => _stored(key)?.assetPath;
+
+  BundledItem? _stored(ContentKey key) => _content[key] ?? _files[key];
 
   Pack? _packOf(PackId id) {
     for (final pack in _packs) {

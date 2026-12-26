@@ -133,6 +133,7 @@ void main() {
         centerBands: dependencies.chatStores.centerBands,
         drafts: dependencies.chatStores.drafts,
         facts: dependencies.account.chatFacts,
+        rights: dependencies.account.chatRights,
         accountReadMark: accountReadMark,
       ),
       history: (_) async {
@@ -320,7 +321,7 @@ void main() {
 
     test('a chat opens at the bottom, and at the place it was left '
         'after', () async {
-      final chat = dependencies.account.backend.chats.start;
+      final chat = dependencies.config.startChat;
       final chats = ChatComposition.repository(
         backend: dependencies.account.backend,
         cache: dependencies.messageCache,
@@ -328,7 +329,9 @@ void main() {
         centerBands: dependencies.chatStores.centerBands,
         drafts: dependencies.chatStores.drafts,
         facts: dependencies.account.chatFacts,
+        rights: dependencies.account.chatRights,
         sync: null,
+        outliveLaunch: true,
       );
 
       final first = await chats.open(chat);
@@ -372,7 +375,9 @@ void main() {
         centerBands: synced.chatStores.centerBands,
         drafts: synced.chatStores.drafts,
         facts: synced.account.chatFacts,
+        rights: synced.account.chatRights,
         sync: sync,
+        outliveLaunch: true,
       ).open(chat);
 
       expect(opened.followsAccount, isTrue);

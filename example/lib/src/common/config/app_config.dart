@@ -1,3 +1,4 @@
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:flutter/foundation.dart';
 
 /// What a build of the app is configured with: every `--dart-define` it
@@ -95,6 +96,21 @@ final class AppConfig {
 
   /// Which server the account is on.
   final AppBackend backend;
+
+  /// The chat the app opens where none is named.
+  ChatId get startChat => switch (backend) {
+    AppBackend.fake => const ChatId('chat'),
+    AppBackend.supabase => ChatId.ofBackend(backendChatId),
+  };
+
+  /// Whether a chat's id names the same conversation at the next launch, so
+  /// that its reading position and unsent text are worth keeping: not over
+  /// messages generated anew each time.
+  bool get chatsOutliveLaunch => switch ((backend, bundledMessages)) {
+    (AppBackend.fake, BundledMessages.showcase || BundledMessages.sizes) =>
+      false,
+    _ => true,
+  };
 
   /// Which messages the in-process server's chat opens with; nothing over
   /// [AppBackend.supabase].

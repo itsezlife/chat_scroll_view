@@ -116,7 +116,7 @@ final class _Screen {
 
   Future<void> sendPhoto(String body) async {
     dependencies.account.outbox
-        .chat(dependencies.account.backend.chats.start)
+        .chat(dependencies.config.startChat)
         .sendPlanned(
           [PlannedSend.single(AttachItems.photo('old'), form: SendForm.media)],
           bodies: [body],

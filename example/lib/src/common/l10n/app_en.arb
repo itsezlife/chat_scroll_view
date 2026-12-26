@@ -485,6 +485,7 @@
   "denialReadOnly": "Only admins can post in this channel.",
   "denialJoin": "Join the chat to write here.",
   "denialRequestToJoin": "Ask to join the chat to write here.",
+  "denialRemoved": "You are no longer in this chat.",
   "denialSlowModeWait": "Slow mode is on. You can send again in {countdown}.",
   "denialSlowModePending": "Slow mode: wait until your last message is sent.",
   "denialUnlockAction": "{kind, select, boost{Boost to lift} other{Unlock}}",

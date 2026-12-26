@@ -25,10 +25,12 @@ abstract interface class AccountLibrary {
   /// A new search of the packs' content, by what it stands for or is called.
   SearchSource search();
 
-  /// What a bare key is: a sticker of a message, a clip of no pack.
+  /// What a bare key is: a sticker or a document of a message, a clip of no
+  /// pack.
   ContentResolver get contents;
 
-  /// Where the app bundle holds the file of [key]; null for content whose
+  /// Where the app bundle holds the file of [key], a pack's or a message's
+  /// (a photo, a document); null for content whose
   /// file is not in it. The bundle is on the device: this is no request, and
   /// is answered with the server cut off.
   Future<String?> fileOf(ContentKey key);

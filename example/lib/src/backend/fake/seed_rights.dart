@@ -74,8 +74,12 @@ enum SeedRights {
       _ => const {},
     },
     stickers: rights == banned ? DenialReason.unlockable(terms.unlock) : null,
-    slowMode: rights == slowMode ? terms.slowModeInterval : null,
     fileSize: terms.fileSizeLimit,
     editsEveryMessage: true,
   );
+
+  /// How long a member of a chat with these rights waits between two sends on
+  /// [terms]; null outside slow mode.
+  Duration? waitOn(SeedTerms terms) =>
+      this == slowMode ? terms.slowModeInterval : null;
 }

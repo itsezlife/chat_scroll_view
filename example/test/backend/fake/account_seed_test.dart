@@ -72,12 +72,10 @@ void main() {
 
       expect((a.session.user?.name, b.session.user?.name), ('Kim', 'Lou'));
       expect((a.session.account, b.session.account), ('ours', 'theirs'));
-      expect(a.chats.bundled.single.title, 'Ours');
-      expect(b.chats.bundled.single.title, 'Theirs');
       final facts = (await a.chats.facts(_group), await b.chats.facts(_group));
       expect((facts.$1.memberCount, facts.$2.memberCount), (3, 9));
-      expect(facts.$1.rights.slowMode, const Duration(seconds: 5));
-      expect(facts.$2.rights.slowMode, isNull);
+      expect(facts.$1.slowMode, const Duration(seconds: 5));
+      expect(facts.$2.slowMode, isNull);
       expect(a.mentions.suggestionsOf('hashtag', '').single.label, '#ours');
       expect(b.mentions.suggestionsOf('hashtag', '').single.label, '#theirs');
     });

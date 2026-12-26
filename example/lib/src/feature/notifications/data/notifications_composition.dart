@@ -78,10 +78,7 @@ abstract final class NotificationsComposition {
       kindOf: (chat) => switch (sync.chatList.value
           .where((summary) => summary.chat == chat)
           .firstOrNull) {
-        final summary? => ChatListEntry.ofSummary(
-          summary,
-          saved: backend.chats.isSaved(ChatId.ofAccount(chat)),
-        ).kind,
+        final summary? => ChatListEntry.ofSummary(summary).kind,
         null => ChatDeliveryKind.standard,
       },
     );

@@ -9,6 +9,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_open_window.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_chat_facts.dart';
+import 'package:chat_scroll_view_example/src/feature/account/controller/account_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_center_band_store.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_history.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_open_position_resolver.dart';
@@ -33,20 +34,23 @@ final class ChatOpening {
   /// Opens chats sending through [outbox] as [session]'s user, their places
   /// and unsent texts kept in [centerBands] and [drafts].
   ///
-  /// [facts] is what the app knows of each chat. [accountReadMark] is the read mark the account's chat list has of a
-  /// chat; null where account sync does not run.
+  /// [facts] is what the app knows of each chat, [rights] what the user may do
+  /// in it. [accountReadMark] is the read mark the account's chat list has of
+  /// a chat; null where account sync does not run.
   const ChatOpening({
     required AppOutbox outbox,
     required AccountSession session,
     required ChatCenterBandStore centerBands,
     required DraftStore drafts,
     required AccountChatFacts facts,
+    required AccountChatRights rights,
     required int? Function(ChatId chatId)? accountReadMark,
   }) : _outbox = outbox,
        _session = session,
        _centerBands = centerBands,
        _drafts = drafts,
        _facts = facts,
+       _rights = rights,
        _accountReadMark = accountReadMark;
 
   final AppOutbox _outbox;
@@ -54,6 +58,7 @@ final class ChatOpening {
   final ChatCenterBandStore _centerBands;
   final DraftStore _drafts;
   final AccountChatFacts _facts;
+  final AccountChatRights _rights;
   final int? Function(ChatId chatId)? _accountReadMark;
 
   /// Opens [chatId], its source made by [load] where the outbox holds none.
@@ -117,6 +122,7 @@ final class ChatOpening {
       source: source,
       outbox: chat,
       facts: await facts,
+      rights: _rights.of(chatId),
       readMark: readMark,
       position: position,
       centerBand: centerBand,

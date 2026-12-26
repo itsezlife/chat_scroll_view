@@ -61,10 +61,7 @@ ChatServer$Fake _server({DateTime Function() now = DateTime.now}) {
 void main() {
   for (final (name, make) in <(String, AccountChats Function())>[
     (r'AccountChats$Fake', () => AccountChats$Fake(_server())),
-    (
-      r'AccountChats$Supabase',
-      () => const AccountChats$Supabase(startChatId: 1),
-    ),
+    (r'AccountChats$Supabase', () => const AccountChats$Supabase()),
   ]) {
     test('$name: a file is held to 2000 MB, every edit may be tried, and a '
         'channel is read while the others are written in', () async {
@@ -75,9 +72,12 @@ void main() {
         // One the server does not have.
         (const ChatId.ofBackend(99), ChatDeliveryKind.privateChat),
       ]) {
-        final value = (await chats.facts(
-          chat,
-        )).rights.resolve(DateTime.now(), kind: kind, messageLength: 100);
+        final rights = (await chats.facts(chat)).rights!;
+        final value = rights.resolve(
+          DateTime.now(),
+          kind: kind,
+          messageLength: 100,
+        );
         expect(value.limits.fileSize, 2097152000, reason: chat);
         expect(value.editing, EditingCapabilities.unrestricted, reason: chat);
         expect(
@@ -92,9 +92,7 @@ void main() {
 
   test('a server that counts no members and names no documents says '
       'neither', () async {
-    final facts = await const AccountChats$Supabase(
-      startChatId: 1,
-    ).facts(_team);
+    final facts = await const AccountChats$Supabase().facts(_team);
 
     expect(facts.memberCount, isNull);
     expect(facts.documents, isEmpty);
@@ -117,7 +115,7 @@ void main() {
 
     expect(await chats.facts(_strict), first);
     expect(
-      first.rights.media[MediaKind.photo],
+      first.rights?.media[MediaKind.photo],
       DenialReason.restricted(until: DateTime.utc(2026, 12, 27)),
     );
   });

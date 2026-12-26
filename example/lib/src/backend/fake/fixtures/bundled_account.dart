@@ -35,11 +35,6 @@ abstract final class BundledAccount {
       BundledMessages.commentsWithShowcase => 'demo',
       final messages => 'demo.${messages.name}',
     },
-    // The generated messages are no conversation to come back to.
-    outlivesLaunch: switch (messages) {
-      BundledMessages.showcase || BundledMessages.sizes => false,
-      BundledMessages.comments || BundledMessages.commentsWithShowcase => true,
-    },
     people: BundledPeople.all,
     chats: chats,
     histories: BundledHistories(
