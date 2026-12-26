@@ -1702,7 +1702,7 @@ return until the real one exists.
 | --- | --- | --- | --- |
 | 1 | `link`: a `TransportLink` on the app's `ConnectionMonitor` | the connection status; it is made before the calls that report to it | no |
 | 2 | `session`: `AccountSession` | everything. `signIn` runs before any chat opens, and `account` names the cache, which is dropped when the account changes | no |
-| 3 | `chats`: `AccountChats` | the chat opened by default, and the user's rights in each | `bundled` empty, `isSaved` false, `documentOf` null |
+| 3 | `chats`: `AccountChats` | the chat opened by default; `facts`, asked as a chat opens and again when the log tells its summary: the user's rights, the member count, the documents its messages name | `bundled` empty, `isSaved` false, `facts` an empty `ChatFacts` |
 | 4 | `history`: `ChatHistoryRemote` | reading a chat, from the device's cache first | `changes` null: a cached chat then does not catch up by itself after a log too long to list |
 | 5 | `messages`: `AccountMessages` | sending, editing, deleting, read marks | `openChat` null when account sync brings the chat's changes |
 | 6 | `sync`: `SyncSource`, with `feed` | the chat list, unread counts, live changes, notifications | `feed` null when it drops together with `link` |

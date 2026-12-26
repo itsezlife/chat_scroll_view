@@ -450,6 +450,9 @@ final class DocumentEmbedResolver implements InlineEmbedResolver {
 /// a document, shown as its row laid out as a block. Anywhere else in text a
 /// document stays an inline embed.
 abstract final class DocumentMessageBody {
+  /// What a body that names a document has in it, alone or in text.
+  static const String target = '](${ChatDocument.scheme}:';
+
   static final RegExp _lone = RegExp(
     '^!\\[([^\\]]*)\\]\\(${ChatDocument.scheme}:([^)\\s]+)\\)\$',
   );

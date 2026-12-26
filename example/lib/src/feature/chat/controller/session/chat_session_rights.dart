@@ -1,7 +1,10 @@
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatSelectionController;
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_rights.dart';
+import 'package:chat_scroll_view_example/src/common/util/mapped_value_listenable.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_protection.dart';
@@ -14,24 +17,36 @@ import 'package:listen/listen.dart' as listen;
 ///
 /// Freed before the selection, which its protection is hooked into.
 final class ChatSession$Rights {
-  /// The rights in [chat], [initial] as it opens: an attempt at what is
-  /// denied is told by [feedback], and protection guards [selection].
+  /// The rights the server says in [chat], a chat of [kind] where a message is
+  /// held to [messageLength] code points, as they change: an attempt at what
+  /// is denied is told by [feedback], and protection guards [selection].
   ChatSession$Rights(
     TeardownStack teardowns, {
     required OpenedChat chat,
-    required ChatCapabilities initial,
+    required ChatDeliveryKind kind,
+    required int messageLength,
     required ChatSession$Feedback feedback,
     required ChatSelectionController selection,
   }) {
+    ChatCapabilities resolve(ChatRights rights) => rights.resolve(
+      DateTime.now(),
+      kind: kind,
+      messageLength: messageLength,
+    );
+    final said = teardowns.own(
+      chat.facts.map((state) => state.facts.rights),
+      (said) => said.dispose(),
+    );
     host = teardowns.own(
       ChatCapabilitiesBinding(
         chatId: chat.chatId,
-        initial: initial,
+        initial: resolve(said.value),
         bulletins: feedback.bulletinSurfaces,
         strings: () => ChatDenialStrings.of(feedback.l10n),
       ),
       (host) => host.dispose(),
     );
+    said.addListener(() => host.takeRights(resolve(said.value)));
     protection = teardowns.own(
       ChatProtectionBinding(
         chatId: chat.chatId,

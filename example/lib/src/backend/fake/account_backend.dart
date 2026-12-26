@@ -65,6 +65,7 @@ final class AccountBackend$Fake implements AccountBackend {
   }) async {
     bool cut() => !monitor.network;
     final link = ChatServerLink(monitor, actsCatchUp: draftOf == null);
+    server.requests.isCut = () => !link.reachable.value;
     final log = await SyncSource$Fake.load(
       server: server,
       listsChats: draftOf != null,
@@ -102,7 +103,7 @@ final class AccountBackend$Fake implements AccountBackend {
       ),
       history: ChatHistoryRemote$Fake(server, rows),
       session: AccountSession$Fake(server.seed),
-      chats: AccountChats$Fake(server.seed),
+      chats: AccountChats$Fake(server),
     );
   }
 

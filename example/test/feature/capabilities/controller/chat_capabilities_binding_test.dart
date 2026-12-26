@@ -2,7 +2,7 @@
 /// rights, the one signal with its diagnostics, the denial feedback that
 /// becomes a bulletin, slow mode's sends and the lift of an unlockable ban.
 ///
-/// **Seams:** [SeedRights.resolve] and [ChatCapabilitiesBinding] (its
+/// **Seams:** [SeedRights.of] and [ChatCapabilitiesBinding] (its
 /// `capabilities`, `feedback`, `send`, `accessAction`), with a
 /// [BulletinController] standing for the screen's bulletin host.
 library;
@@ -13,7 +13,6 @@ import 'package:bulletins/bulletins.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/seed_rights.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
-import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
@@ -23,6 +22,7 @@ import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/seed_capabilities.dart';
 import '../../../support/test_l10n.dart';
 
 final _now = DateTime(2026, 11, 27, 12);
@@ -30,21 +30,8 @@ final _strings = ChatDenialStrings.of(TestL10n.en);
 
 void main() {
   group('each demo chat kind yields its capabilities', () {
-    test('a channel is read only; a private chat and a group allow '
-        'everything', () {
-      expect(SeedRights.forKind(ChatDeliveryKind.channel), SeedRights.readOnly);
-      expect(
-        SeedRights.forKind(ChatDeliveryKind.privateChat),
-        SeedRights.member,
-      );
-      expect(SeedRights.forKind(ChatDeliveryKind.group), SeedRights.member);
-    });
-
     test('a member may do everything within the backend limits', () {
-      final value = SeedRights.member.resolve(
-        _now,
-        messageLength: AppConfig.defaultMessageLengthMax,
-      );
+      final value = SeedCapabilities.of(SeedRights.member, _now);
       expect(
         value,
         const ChatCapabilities(
@@ -59,26 +46,20 @@ void main() {
 
     test('the message limit is the one the backend is configured with', () {
       for (final rights in SeedRights.values) {
-        final value = rights.resolve(_now, messageLength: 100);
+        final value = SeedCapabilities.of(rights, _now, messageLength: 100);
         expect(value.limits.messageLength, 100, reason: '$rights');
       }
     });
 
     test('a read-only channel replaces the input row', () {
-      final value = SeedRights.readOnly.resolve(
-        _now,
-        messageLength: AppConfig.defaultMessageLengthMax,
-      );
+      final value = SeedCapabilities.of(SeedRights.readOnly, _now);
       expect(value.writeAccess, const WriteAccess.readOnly());
       expect(value.sending, const SendingCapabilities());
     });
 
     test('a group with a ban denies kinds with their reasons, and stickers '
         'until a boost', () {
-      final value = SeedRights.banned.resolve(
-        _now,
-        messageLength: AppConfig.defaultMessageLengthMax,
-      );
+      final value = SeedCapabilities.of(SeedRights.banned, _now);
       final media = value.sending.media;
       final tomorrow = _now.add(const Duration(days: 1));
       expect(value.writeAccess, const WriteAccess.canWrite());
@@ -106,10 +87,7 @@ void main() {
     });
 
     test('a slow-mode group sends once every 30 s, free to send now', () {
-      final value = SeedRights.slowMode.resolve(
-        _now,
-        messageLength: AppConfig.defaultMessageLengthMax,
-      );
+      final value = SeedCapabilities.of(SeedRights.slowMode, _now);
       expect(
         value.slowMode,
         const SlowMode.active(interval: Duration(seconds: 30)),
@@ -121,9 +99,7 @@ void main() {
         'has by default', () {
       for (final rights in SeedRights.values) {
         expect(
-          rights
-              .resolve(_now, messageLength: AppConfig.defaultMessageLengthMax)
-              .editing,
+          SeedCapabilities.of(rights, _now).editing,
           EditingCapabilities.unrestricted,
           reason: '$rights',
         );
@@ -137,9 +113,7 @@ void main() {
     test('every value keeps the rules of a chat capabilities value', () {
       for (final rights in SeedRights.values) {
         expect(
-          rights
-              .resolve(_now, messageLength: AppConfig.defaultMessageLengthMax)
-              .brokenRules,
+          SeedCapabilities.of(rights, _now).brokenRules,
           isEmpty,
           reason: '$rights',
         );
@@ -182,10 +156,7 @@ void main() {
 
     ChatCapabilitiesBinding host(SeedRights rights, {bool hint = true}) {
       final made = ChatCapabilitiesBinding(
-        initial: rights.resolve(
-          now,
-          messageLength: AppConfig.defaultMessageLengthMax,
-        ),
+        initial: SeedCapabilities.of(rights, now),
         chatId: const ChatId('chat-7'),
         bulletins: BulletinSurfaces()..register(bulletins),
         strings: () => _strings,
@@ -207,6 +178,41 @@ void main() {
           shown.add(handle.bulletin);
         }
       });
+    });
+
+    test('takes the rights the server changed: what was lifted here is the '
+        "server's again, the wait of slow mode and the reactions stay", () {
+      final chat = host(SeedRights.slowMode)
+        ..followSendInFlight(ValueNotifier(true));
+      const reactions = ReactionCapabilities(
+        canReact: Capability.denied(DenialReason.everyone()),
+      );
+      chat
+        ..startInterval()
+        ..update((value) => value.copyWith(reactions: reactions));
+      final waits = now.add(const Duration(seconds: 30));
+
+      chat.takeRights(
+        SeedCapabilities.of(SeedRights.banned, now).copyWith(
+          slowMode: const SlowMode.active(interval: Duration(minutes: 1)),
+        ),
+      );
+      expect(
+        chat.value.slowMode,
+        SlowMode.active(
+          interval: const Duration(minutes: 1),
+          nextSendAt: waits,
+          pending: true,
+        ),
+      );
+      expect(chat.value.reactions, reactions);
+      expect(chat.value.sending.stickers, isNot(const Capability.allowed()));
+
+      chat.lift('boost');
+      expect(chat.value.sending.stickers, const Capability.allowed());
+      final banned = SeedCapabilities.of(SeedRights.banned, now);
+      chat.takeRights(banned);
+      expect(chat.value, banned.copyWith(reactions: reactions));
     });
 
     test('reports each change of the value under the chat id, with no '
@@ -416,10 +422,7 @@ void main() {
     ChatCapabilitiesBinding host(SeedRights rights) {
       final chat = ChatCapabilitiesBinding(
         chatId: const ChatId('c'),
-        initial: rights.resolve(
-          _now,
-          messageLength: AppConfig.defaultMessageLengthMax,
-        ),
+        initial: SeedCapabilities.of(rights, _now),
         bulletins: BulletinSurfaces(),
         strings: () => _strings,
         now: () => _now,

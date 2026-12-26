@@ -14,7 +14,6 @@ import 'package:bulletins/bulletins.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/seed_rights.dart';
-import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
@@ -27,6 +26,7 @@ import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/seed_capabilities.dart';
 import '../../../support/test_l10n.dart';
 
 final _start = DateTime(2026, 11, 27, 12);
@@ -42,10 +42,7 @@ void main() {
     now = _start;
     bulletins = BulletinController();
     host = ChatCapabilitiesBinding(
-      initial: SeedRights.member.resolve(
-        now,
-        messageLength: AppConfig.defaultMessageLengthMax,
-      ),
+      initial: SeedCapabilities.of(SeedRights.member, now),
       chatId: const ChatId('chat-1'),
       bulletins: BulletinSurfaces()..register(bulletins),
       strings: () => ChatDenialStrings.of(TestL10n.en),

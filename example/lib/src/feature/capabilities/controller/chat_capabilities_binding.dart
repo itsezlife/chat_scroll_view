@@ -46,6 +46,7 @@ enum ChatReactionRightsOp implements DiagnosticOp {
 ///   follows the outbox's send in flight as `pending`
 ///   ([followSendInFlight]).
 /// - [followReactionRights] takes the reaction rights from the server.
+/// - [takeRights] takes the chat's rights when the server changes them.
 /// - [set] and [update] replace the value live (the debug switcher).
 ///
 /// Created and disposed with the open chat.
@@ -118,6 +119,24 @@ final class ChatCapabilitiesBinding {
   /// Replaces the value with [change] of it.
   void update(ChatCapabilities Function(ChatCapabilities value) change) =>
       set(change(value));
+
+  /// Takes [rights], the chat's as the server has them now, in place of the
+  /// value: a right lifted or switched here is the server's again. The
+  /// reaction rights, read on their own ([followReactionRights]), stay, and a
+  /// slow mode that goes on keeps the wait it is in.
+  void takeRights(ChatCapabilities rights) => update(
+    (held) => rights.copyWith(
+      reactions: held.reactions,
+      slowMode: switch ((rights.slowMode, held.slowMode)) {
+        (final SlowMode$Active next, final SlowMode$Active held) =>
+          next.copyWith(nextSendAt: held.nextSendAt, pending: held.pending),
+        (final SlowMode$Active next, SlowMode$None()) => next.copyWith(
+          pending: _$inFlight?.value ?? false,
+        ),
+        (final SlowMode$None none, _) => none,
+      },
+    ),
+  );
 
   // --- Slow mode -------------------------------------------------------------
 

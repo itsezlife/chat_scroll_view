@@ -42,6 +42,7 @@ final class ChatRepository$Lab implements ChatRepository {
       outbox: account.outbox,
       centerBands: _dependencies.stores.centerBands,
       drafts: _dependencies.stores.drafts,
+      facts: account.chatFacts,
       sync: switch (account) {
         Account$Synced(:final sync) => sync,
         Account$Unsynced() => null,

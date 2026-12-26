@@ -8,7 +8,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart';
 
 /// The reactions of the in-process server; a chat's rules are among its rights
-/// ([AccountChats$Fake.capabilitiesOf]).
+/// ([AccountChats$Fake.facts]).
 final class AccountReactions$Fake implements AccountReactions {
   /// The reactions of [_server].
   const AccountReactions$Fake(this._server);

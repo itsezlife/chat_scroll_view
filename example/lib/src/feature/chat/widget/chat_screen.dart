@@ -770,34 +770,38 @@ class _ChatLayoutState extends State<_ChatLayout> {
             top: 0,
             left: 0,
             right: 0,
-            child: previewing
-                ? ChatHeader.preview(
-                    title: _title,
-                    subtitle: _headerSubtitle,
-                    subtitleLine: _presenceSubtitle(),
-                    status: widget.dependencies.account.connection.status,
-                    chat: _session.chat.chatId,
-                  )
-                : ChatHeader(
-                    controller: _session.header.controller,
-                    title: _title,
-                    subtitle: _headerSubtitle,
-                    subtitleLine: _presenceSubtitle(),
-                    status: widget.dependencies.account.connection.status,
-                    chat: _session.chat.chatId,
-                    commands: _headerCommands,
-                    // A chat that was a preview is pushed over the list once
-                    // the card's bounce is over, but it is the full chat
-                    // from the expand's start: its back shows with the
-                    // composer, not with the route.
-                    backInChat:
-                        _preview != null ||
-                        (ModalRoute.of(context)?.impliesAppBarDismissal ??
-                            false),
-                    searchField: const ChatSearchField(),
-                    menu: _headerMenu(),
-                    selectionCapHits: _selection.capHits,
-                  ),
+            // Its subtitle counts the members, which the server may say later.
+            child: ListenableBuilder(
+              listenable: _session.chat.facts,
+              builder: (context, _) => previewing
+                  ? ChatHeader.preview(
+                      title: _title,
+                      subtitle: _headerSubtitle,
+                      subtitleLine: _presenceSubtitle(),
+                      status: widget.dependencies.account.connection.status,
+                      chat: _session.chat.chatId,
+                    )
+                  : ChatHeader(
+                      controller: _session.header.controller,
+                      title: _title,
+                      subtitle: _headerSubtitle,
+                      subtitleLine: _presenceSubtitle(),
+                      status: widget.dependencies.account.connection.status,
+                      chat: _session.chat.chatId,
+                      commands: _headerCommands,
+                      // A chat that was a preview is pushed over the list once
+                      // the card's bounce is over, but it is the full chat
+                      // from the expand's start: its back shows with the
+                      // composer, not with the route.
+                      backInChat:
+                          _preview != null ||
+                          (ModalRoute.of(context)?.impliesAppBarDismissal ??
+                              false),
+                      searchField: const ChatSearchField(),
+                      menu: _headerMenu(),
+                      selectionCapHits: _selection.capHits,
+                    ),
+            ),
           ),
         ],
       ),
@@ -831,10 +835,7 @@ class _ChatLayoutState extends State<_ChatLayout> {
   /// for a group or channel whose server counts no members.
   String? get _headerSubtitle {
     final l10n = context.l10n;
-    final count = widget.dependencies.account.backend.chats.memberCountOf(
-      _session.chat.chatId,
-      kind: widget.kind,
-    );
+    final count = _session.chat.facts.value.facts.memberCount;
     return switch ((widget.kind, count)) {
       (ChatDeliveryKind.privateChat, _) => l10n.presenceLastSeenRecently,
       (ChatDeliveryKind.group, final count?) => l10n.presenceMembers(count),
