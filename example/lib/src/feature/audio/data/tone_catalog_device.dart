@@ -38,6 +38,10 @@ final class ToneCatalog$Device implements ToneCatalog {
   static const int _version = 1;
   static const Uuid _uuid = Uuid();
 
+  /// How long an answer waits for the system's file to be copied: it is on
+  /// this device, so nearly every tone is heard at the first tap on it.
+  static const Duration _copying = Duration(milliseconds: 300);
+
   /// The key of one of the device's own tones.
   static NoticeToneId idOfSystem(SystemTone tone) =>
       NoticeToneId('system:${tone.uri}');
@@ -67,9 +71,8 @@ final class ToneCatalog$Device implements ToneCatalog {
   List<_AddedTone>? _$added;
   List<SystemTone> _$known = const [];
 
-  /// The files made of the system's tones, by the tone's URI; null in it for
-  /// one on its way.
-  final Map<Uri, Uri?> _$brought = {};
+  /// The files made of the system's tones, by the tone's URI.
+  final Map<Uri, Future<Uri?>> _$brought = {};
   Future<void> _$changing = Future.value();
   bool _$loaded = false;
   bool _$disposed = false;
@@ -99,7 +102,7 @@ final class ToneCatalog$Device implements ToneCatalog {
   @override
   Future<ToneFile> resolve(NoticeToneId id) async {
     if (!_$loaded) await load();
-    if (_systemTone(id) case final tone?) return _fileOfSystem(tone);
+    if (_systemTone(id) case final tone?) return await _fileOfSystem(tone);
     for (final tone in await _added()) {
       if (tone.id != id) continue;
       return switch (await _files.find(tone.file)) {
@@ -110,24 +113,26 @@ final class ToneCatalog$Device implements ToneCatalog {
     return const ToneFile.missing();
   }
 
-  ToneFile _fileOfSystem(SystemTone tone) {
-    if (tone.file ?? _$brought[tone.uri] case final file?) {
-      return ToneFile.ready(file);
-    }
-    if (!_$brought.containsKey(tone.uri)) unawaited(_bring(tone));
-    return const ToneFile.pending();
+  Future<ToneFile> _fileOfSystem(SystemTone tone) async {
+    final file =
+        tone.file ??
+        await (_$brought[tone.uri] ??= _bring(tone)).timeout(
+          _copying,
+          onTimeout: () => null,
+        );
+    return file == null ? const ToneFile.pending() : ToneFile.ready(file);
   }
 
   // One that could not be read is asked for again the next time.
-  Future<void> _bring(SystemTone tone) async {
-    _$brought[tone.uri] = null;
+  Future<Uri?> _bring(SystemTone tone) async {
     Uri? file;
     try {
       file = await _system.bring(tone);
     } on Object catch (error, stackTrace) {
       l.w('A tone of the device was not read: $error', stackTrace);
     }
-    file == null ? _$brought.remove(tone.uri) : _$brought[tone.uri] = file;
+    if (file == null) unawaited(_$brought.remove(tone.uri));
+    return file;
   }
 
   @override

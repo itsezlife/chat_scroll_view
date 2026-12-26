@@ -140,4 +140,14 @@ void main() {
     expect(await catalog.resolve(id), const ToneFile.pending());
     expect(system.asked, contains(_chime.uri));
   });
+
+  test('a file the system gives at once is there at the first question',
+      () async {
+    final catalog = open();
+    final file = catalog.resolve(ToneCatalog$Device.idOfSystem(_chime));
+    await pumpEventQueue();
+    system.asked[_chime.uri]!.complete(Uri.file('/cache/chime.ogg'));
+
+    expect(await file, ToneFile.ready(Uri.file('/cache/chime.ogg')));
+  });
 }

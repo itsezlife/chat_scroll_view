@@ -120,6 +120,13 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        // The device's own notification tones, for the picker of a chat's
+        // sound.
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            TONES_CHANNEL,
+        ).setMethodCallHandler(SystemTones(applicationContext))
+
         preImeBackChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             PRE_IME_BACK_CHANNEL,
@@ -260,5 +267,6 @@ class MainActivity : FlutterActivity() {
         private const val PATHS_CHANNEL = "chat_scroll_view_example/paths"
         private const val PRE_IME_BACK_CHANNEL = "chat_scroll_view_example/pre_ime_back"
         private const val SYSTEM_CHANNEL = "chat_scroll_view_example/system"
+        private const val TONES_CHANNEL = "chat_scroll_view_example/tones"
     }
 }

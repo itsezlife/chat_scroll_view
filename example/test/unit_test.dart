@@ -734,6 +734,9 @@ import 'panel_perf/report_test.dart' as panel_perf_report_test;
 import 'feature/audio/data/tone_catalog_device_test.dart'
     as tone_catalog_device_test;
 import 'feature/audio/data/tone_length_test.dart' as tone_length_test;
+import 'feature/audio/platform/system_tones_android_test.dart'
+    as system_tones_android_test;
+import 'feature/audio/platform/tone_files_vm_test.dart' as tone_files_vm_test;
 
 void main() {
   group('backend/mention_directory_test.dart', mention_directory_test.main);
@@ -2206,4 +2209,6 @@ void main() {
     tone_catalog_device_test.main,
   );
   group('feature/audio/data/tone_length_test.dart', tone_length_test.main);
+  group('feature/audio/platform/system_tones_android_test.dart', system_tones_android_test.main);
+  group('feature/audio/platform/tone_files_vm_test.dart', tone_files_vm_test.main);
 }
