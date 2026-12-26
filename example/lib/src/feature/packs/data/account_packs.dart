@@ -152,8 +152,11 @@ final class AccountPacks {
 
   Future<void> _load() async {
     if (_$disposed) return;
-    if (_$state.value is! AccountPacksState$Loaded) {
-      _$state.value = const AccountPacksState.loading();
+    switch (_$state.value) {
+      case AccountPacksState$Loaded():
+        break;
+      case AccountPacksState$Loading() || AccountPacksState$Failed():
+        _$state.value = const AccountPacksState.loading();
     }
     try {
       while (await _server.installed.loadPacks()) {}
@@ -188,7 +191,10 @@ final class AccountPacks {
     // One not reached is worth asking again, whatever another was refused for.
     final told =
         failed.firstWhereOrNull(
-          (answer) => answer.error is AccountLibraryUnreachable,
+          (answer) => switch (answer.error) {
+            AccountLibraryUnreachable() => true,
+            _ => false,
+          },
         ) ??
         failed.firstOrNull;
     switch (told) {
@@ -240,7 +246,7 @@ final class AccountPacks {
   /// otherwise.
   void retryFailed() {
     if (_$disposed) return;
-    if (_$state.value is AccountPacksState$Failed) load().ignore();
+    if (_$state.value case AccountPacksState$Failed()) load().ignore();
   }
 
   /// Stops asking and frees the [source]; the server and the stores are their
