@@ -306,6 +306,7 @@ seam: a skin draws the state and calls the methods.
 | `ChatBackLadder` | One back closes one layer of the chat, the innermost first, then leaves (`ChatBackPolicy`). | `ChatBackSurfaces` |
 | `ChatHeaderController` | The header's modes (chat, search, selection), the selection it still draws as it fades out, one action at a time (`HeaderTapGuard`). | — |
 | `ChatRecordController` | Recording in the chat: what a press, a slide, a key or a tap of the record button does, what the composer's panel shows, who may record, what is asked before leaving (`ChatRecordPolicy`). | the app's `RecordSession` and its `ChatRecordDesk` |
+| `FullPlayerController` | The full player for music: order, repeat, speed, seek, the queue's list and its search, the actions, and the form for a window (`FullPlayerPolicy`). | the app's `SharedPlayer`, `PlayerBarFactsOf`, a `FullPlayerGate` per action |
 | `PlayerBarController` | The player bar: which item shows, its lines and controls, the speed, close, seek, where its text leads (`PlayerBarPolicy`). | the app's `SharedPlayer` and `PlayerBarFactsOf` |
 | `EmojiInteractionBatcher` | Taps on a message's large emoji, sent to the other user in batches of a second at most. | `EmojiInteractionSink` |
 
@@ -359,6 +360,36 @@ final bar = PlayerBarController(
 | when loading shows | `PlayerBarPolicy.loadingAfter` |
 | which items a screen shows, when it has no bar | `filter`, `isSuppressed` |
 | the words | `ChromeStrings.player` |
+
+### The full player
+
+`FullPlayerController` stands under a sheet and a panel alike, over the music
+of the shared player. The policy says which one a window gets, or none:
+
+```dart
+final policy = FullPlayerPolicy.of(platform);
+final full = FullPlayerController(
+  player: player,
+  policy: policy,
+  factsOf: (item) => messages.playerFactsOf(item.key),
+  gates: {FullPlayerAction.forward: rights.mayForward},
+  onAction: (action, item) => router.actOn(action, item),
+);
+
+final form = policy.form.of(widthClass, inputClass);
+```
+
+An action without a gate is not shown. The surface tells `showRows` which rows
+are in view, and the queue loads on near an end.
+
+| To change | Give |
+| --- | --- |
+| the form of a window | `FullPlayerFormRule` |
+| the controls, the actions, the speeds | `FullPlayerPolicy.copyWith` |
+| the list's order, its size, its search | `FullPlayerListRule`, `FullPlayerSearchRule` |
+| what a search finds | `FullPlayerMatch` |
+| the list of a queue of your own | `windowOf` with a `FullPlayerWindow` |
+| other devices | `PlayerCast` |
 
 ### Playing a chat's items
 

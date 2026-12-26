@@ -45,6 +45,10 @@ import 'connection/connection_status_line_test.dart'
     as connection_connection_status_line_test;
 import 'cue/chat_cues_test.dart' as cue_chat_cues_test;
 import 'cue/chat_ui_cues_test.dart' as cue_chat_ui_cues_test;
+import 'full_player/full_player_policy_test.dart'
+    as full_player_full_player_policy_test;
+import 'full_player/full_player_table_test.dart'
+    as full_player_full_player_table_test;
 import 'header/chat_header_controller_test.dart'
     as header_chat_header_controller_test;
 import 'header/header_panel_inset_test.dart' as header_header_panel_inset_test;
@@ -331,6 +335,14 @@ void main() {
   group('back_chat_back_policy_test', back_chat_back_policy_test.main);
   group('cue/chat_cues_test.dart', cue_chat_cues_test.main);
   group('cue/chat_ui_cues_test.dart', cue_chat_ui_cues_test.main);
+  group(
+    'full_player_full_player_policy_test',
+    full_player_full_player_policy_test.main,
+  );
+  group(
+    'full_player_full_player_table_test',
+    full_player_full_player_table_test.main,
+  );
   group(
     'header_chat_header_controller_test',
     header_chat_header_controller_test.main,

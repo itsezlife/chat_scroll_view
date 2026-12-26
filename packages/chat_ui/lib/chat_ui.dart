@@ -45,6 +45,9 @@
 /// The player bar, with no widget: `PlayerBarController` over the app's shared
 /// player, by a `PlayerBarPolicy`.
 ///
+/// The full player for music, with no widget: `FullPlayerController`, its list
+/// and search, by a `FullPlayerPolicy` that also chooses its form.
+///
 /// A chat's picture is one widget wherever a chat shows (`ChatAvatar`): the
 /// row, the header, the preview, a question about it. Which chat is the
 /// user's saved one, and how pictures are drawn, the host says once
@@ -122,6 +125,10 @@ export 'src/connection/connection_status_line.dart';
 export 'src/cue/chat_cue_policy.dart';
 export 'src/cue/chat_cues.dart';
 export 'src/cue/chat_ui_cues.dart';
+export 'src/full_player/full_player_controller.dart';
+export 'src/full_player/full_player_policy.dart';
+export 'src/full_player/full_player_seams.dart';
+export 'src/full_player/full_player_state.dart';
 export 'src/header/chat_header_controller.dart';
 export 'src/header/chat_header_state.dart';
 export 'src/header/header_tap_guard.dart';
