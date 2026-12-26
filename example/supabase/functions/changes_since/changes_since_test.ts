@@ -131,14 +131,18 @@ Deno.test("a row flagged DELETED is a delete, its text never sent", async () => 
   assertEquals(json.changes, [{ id: 5, deleted: true }]);
 });
 
-Deno.test("a signed-in caller gets each message's reactions", async () => {
+Deno.test("a signed-in caller gets each message's reactions, and whether it is opened", async () => {
   const picture = {
     counts: [{ reaction: "unicode:1F44D", count: 1, chosen_order: 0 }],
     recent: [],
     can_see_list: true,
   };
   const caller = {
-    rpc: () => Promise.resolve({ data: { "5": picture }, error: null }),
+    rpc: (name: string) =>
+      Promise.resolve({
+        data: name === "get_opened_content" ? [7] : { "5": picture },
+        error: null,
+      }),
   } as unknown as SupabaseClient;
   const response = await handleChangesSince(
     mockSupabase({
@@ -156,6 +160,8 @@ Deno.test("a signed-in caller gets each message's reactions", async () => {
   assertEquals(changes[0].message.reactions, picture);
   assertEquals(changes[1], { id: 6, deleted: true });
   assertEquals(changes[2].message.reactions, null);
+  assertEquals(changes[0].message.content_opened, false);
+  assertEquals(changes[2].message.content_opened, true);
 });
 
 Deno.test("only a message's latest change is listed", async () => {

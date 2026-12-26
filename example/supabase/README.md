@@ -124,9 +124,8 @@ copy and to the chat on screen, and keeps the new cursor; the header says
 `changes_since` takes `{ chat_id, cursor? }` and answers `{ changes,
 cursor, too_far }`. `changes` lists, oldest first, each message's latest
 change since the cursor: `{ id, deleted: false, message }` for a message
-sent or edited (any `UPDATE`, `edit_message`'s and a change of its
-reactions included), `{ id, deleted:
-true }` for one removed or flagged `DELETED`. The cursor is opaque to the
+sent or edited (any `UPDATE`, `edit_message`'s, a change of its reactions
+and its content opened included), `{ id, deleted: true }` for one removed or flagged `DELETED`. The cursor is opaque to the
 app (`"<microseconds>:<id>"` of the last change). `too_far: true` (no
 changes, and the chat's present cursor) when there is no cursor, the
 cursor is from before the purge horizon, or more than 500 things changed:
@@ -216,9 +215,10 @@ they are and never computes a counter itself.
 | `kind` | To | `payload` |
 | --- | --- | --- |
 | `new_message` | every member, the sender too (its `client_message_id` names the echo) | `{ message, outgoing, mentions_me }` |
-| `edit_message` | every member | `{ message, reactions }`: beside the message, its reactions as that member sees them, or null |
+| `edit_message` | every member | `{ message, reactions, content_opened }`: beside the message, its reactions as that member sees them, or null, and whether it is opened for them ([Opened content](#opened-content)) |
 | `delete_messages` | every member | `{ ids, top_changed, new_top }`: whether the top message went, and the chat's preview after it (null when none is left) |
 | `message_reactions` | every member, on a change of a message's reactions; its author alone, when they read them | `{ reactions }`: the message's whole picture for that member, or null when none is left ([Reactions](#reactions)) |
+| `content_opened` | who opened a voice or a round video; the sender, once anybody opened it | `{ ids }`: the messages newly opened for that member, in order ([Opened content](#opened-content)) |
 | `read_inbox` | the reader | `{ max_id, still_unread_count }` |
 | `read_outbox` | each other member with a message of theirs newly read | `{ max_id }` |
 | `chat_summary` | the member (on joining, on a settings change, when their unread reactions move); every member (a new title, avatar, kind or parent) | `{ dialog }` |
@@ -335,6 +335,7 @@ The example app follows this log with `CHAT_SOURCE=backend`
 | mark unread, mute, archive | `update_chat_settings` (`marked_unread`, `muted_until`, `folder`) |
 | pin, unpin | `pin_chat` |
 | react, read reactions, read all | `set_message_reactions`, `read_reactions`, `read_all_reactions` |
+| open a voice or a round video | `open_content` (kept on the device until answered, sent again after a lost link) |
 | who reacted, the oldest unread reaction | `get_message_reactors`, `get_oldest_unread_reaction` |
 | delete a chat | `delete_chat` (after the Undo notice has gone) |
 | send, edit, delete | the older chat functions, `sender_id` the joined user |
@@ -472,6 +473,32 @@ pgTAP: `tests/database/message_reactions.test.sql`. Not applied to any
 hosted project by the change that added it: `supabase db push` first, then
 `supabase functions deploy load_messages changes_since` (they call
 `get_message_reactions`).
+
+## Opened content
+
+A voice message or a round video says whether it was opened, which is not
+whether the message was read. Two people are told, by a `content_opened`
+update: who opened it, on every device of theirs, and who sent it, once
+anybody did. Another member of a group keeps it as it was for them.
+
+Migration `20261227000000_content_opened.sql`:
+
+| Object | Role |
+| --- | --- |
+| `message_opens` | one row per user and message they opened, never its sender's; gone with the message; no client access |
+| `user_updates.kind` | gains `content_opened` |
+| `messages_write_user_updates` | replaced: an `edit_message` carries `content_opened` beside the reactions |
+| `open_content(p_chat_id, p_message_ids)` | the caller opened these (1 to 1000); their own, deleted and unknown ones, and those opened before, are left out, so asking again is safe; answers `{ ids }`, those newly opened |
+| `get_opened_content(p_chat_id, p_message_ids)` | which are opened for the caller; `load_messages` and `changes_since` put it on their messages (`content_opened`) when the caller is signed in and in the chat |
+
+The functions do not look at what a message holds: a message carries no
+media on this server yet. A message that is to go once it was opened is the
+client's to take away; the server does not remove its content.
+
+pgTAP: `tests/database/content_opened.test.sql`. Not applied to any hosted
+project by the change that added it: `supabase db push` first, then
+`supabase functions deploy load_messages changes_since` (they call
+`get_opened_content`).
 
 ## Content library
 

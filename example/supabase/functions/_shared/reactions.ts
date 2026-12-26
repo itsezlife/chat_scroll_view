@@ -49,8 +49,11 @@ export async function attachReactions(
   return null;
 }
 
-/** Not signed in or not joined, or not a member of the chat. */
-function isNoReader(error: RpcError): boolean {
+/**
+ * Not signed in or not joined, or not a member of the chat: there is nothing
+ * of the caller's own to read about its messages.
+ */
+export function isNoReader(error: RpcError): boolean {
   const code = error.code ?? "";
   return code === "28000" || code === "42501" || /^PGRST30[1-3]$/.test(code);
 }
