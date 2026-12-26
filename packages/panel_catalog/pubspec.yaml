@@ -20,7 +20,7 @@ dependencies:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_core
-      ref: f6cd7b2fce3f81624265e82352298f1754cd29db
+      ref: b7bfc201966e88b879b76835d0a85d3739dbd2a0
   viewport_scroll:
     path: ../viewport_scroll
   # Only lib/testing.dart needs this: its contract suite
