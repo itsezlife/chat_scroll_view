@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:content_model/content_model.dart';
+import 'package:message_media/src/layout/media_voice_parts.dart';
 import 'package:meta/meta.dart';
 
 /// One file row of a file stack laid out: where its leading control or
@@ -26,6 +27,7 @@ final class MediaFileRow {
     this.link,
     this.time,
     this.seek,
+    this.voice,
     this.captionSlot,
     this.carriesTime = false,
     this.mirrorsInRtl = false,
@@ -71,9 +73,13 @@ final class MediaFileRow {
   /// The time line's box in an audio row that has one; null otherwise.
   final Rect? time;
 
-  /// The seek line's box in an audio row whose policy has one, as wide as
-  /// its bar and as high as answers the pointer; null otherwise.
+  /// The seek line's box in an audio row whose policy has one, or a voice
+  /// row's waveform: as wide as its bar or bars and as high as answers the
+  /// pointer; null otherwise.
   final Rect? seek;
+
+  /// The parts only a voice row has; null in any other.
+  final MediaVoiceParts? voice;
 
   /// Where the item's own caption goes, in layout coordinates: under the
   /// row, the stack's width and the caption's measured height; null when
@@ -109,6 +115,7 @@ final class MediaFileRow {
       other.link == link &&
       other.time == time &&
       other.seek == seek &&
+      other.voice == voice &&
       other.captionSlot == captionSlot &&
       other.carriesTime == carriesTime &&
       other.mirrorsInRtl == mirrorsInRtl;
@@ -127,6 +134,7 @@ final class MediaFileRow {
     link,
     time,
     seek,
+    voice,
     captionSlot,
     carriesTime,
     mirrorsInRtl,

@@ -2,6 +2,7 @@ import 'package:content_model/content_model.dart' show MediaItemId;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:message_media/src/playback/media_item_playback.dart';
+import 'package:message_media/src/playback/media_playback_level.dart';
 import 'package:message_media/src/playback/media_playback_state.dart';
 
 /// A [MediaItemPlayback] with no player behind it, for tests of rows and of
@@ -23,6 +24,7 @@ final class FakeMediaItemPlayback implements MediaItemPlayback {
 
   final Map<MediaItemId, ValueNotifier<MediaPlaybackState>> _states = {};
   final Map<MediaItemId, ValueNotifier<WidgetBuilder?>> _pictures = {};
+  final Map<MediaItemId, ValueNotifier<MediaPlaybackLevel?>> _levels = {};
   final Map<MediaItemId, MediaPlaybackRefusal> _refusals = {};
   final Map<MediaItemId, MediaPlaybackPhase> _held = {};
 
@@ -44,6 +46,10 @@ final class FakeMediaItemPlayback implements MediaItemPlayback {
   void putPicture(MediaItemId id, WidgetBuilder? picture) =>
       _pictureOf(id).value = picture;
 
+  /// Makes [id] as loud as [level].
+  void putLevel(MediaItemId id, MediaPlaybackLevel? level) =>
+      _levelOf(id).value = level;
+
   /// Moves what plays on by [time].
   void tick(Duration time) {
     for (final state in _states.values) {
@@ -64,6 +70,9 @@ final class FakeMediaItemPlayback implements MediaItemPlayback {
     for (final notifier in _pictures.values) {
       notifier.dispose();
     }
+    for (final notifier in _levels.values) {
+      notifier.dispose();
+    }
   }
 
   @override
@@ -71,6 +80,9 @@ final class FakeMediaItemPlayback implements MediaItemPlayback {
 
   @override
   ValueListenable<WidgetBuilder?> pictureOf(MediaItemId id) => _pictureOf(id);
+
+  @override
+  ValueListenable<MediaPlaybackLevel?> levelOf(MediaItemId id) => _levelOf(id);
 
   @override
   void toggle(MediaItemId id) {
@@ -88,7 +100,9 @@ final class FakeMediaItemPlayback implements MediaItemPlayback {
           _ => Duration.zero,
         };
         if (_refusals[id] case final refusal?) {
-          state.value = MediaPlaybackState.idle(start: start, refusal: refusal);
+          state
+            ..value = MediaPlaybackState.idle(start: start)
+            ..value = MediaPlaybackState.idle(start: start, refusal: refusal);
           return;
         }
         for (final other in _states.values) {
@@ -158,6 +172,9 @@ final class FakeMediaItemPlayback implements MediaItemPlayback {
 
   ValueNotifier<WidgetBuilder?> _pictureOf(MediaItemId id) =>
       _pictures.putIfAbsent(id, () => ValueNotifier(null));
+
+  ValueNotifier<MediaPlaybackLevel?> _levelOf(MediaItemId id) =>
+      _levels.putIfAbsent(id, () => ValueNotifier(null));
 
   static MediaPlaybackState$Active _with(
     MediaPlaybackState$Active state, {

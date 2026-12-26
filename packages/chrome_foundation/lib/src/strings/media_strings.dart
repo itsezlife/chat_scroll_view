@@ -5,7 +5,8 @@
 /// translation. Sizes, durations and progress are functions so a host can
 /// apply its language's number and unit forms.
 final class MediaStrings {
-  /// Media strings with every member given.
+  /// Media strings; the members of voice messages may be left out, and then
+  /// what they name is told as a file or not offered.
   const MediaStrings({
     required this.photoKind,
     required this.videoKind,
@@ -23,6 +24,9 @@ final class MediaStrings {
     required this.fileDownload,
     required this.fileOpenWith,
     required this.fileCancel,
+    this.voiceKind,
+    this.speedAction,
+    this.unlistened,
   });
 
   /// A photo as a screen reader names it.
@@ -77,4 +81,15 @@ final class MediaStrings {
 
   /// A file row's link line while the file downloads.
   final String fileCancel;
+
+  /// A voice message as a screen reader names it; null names it a file.
+  final String? voiceKind;
+
+  /// The spoken action of a voice message's speed button, from the speed it
+  /// plays at; null offers none.
+  final String Function(double speed)? speedAction;
+
+  /// What a screen reader hears of a voice message nobody heard yet; null
+  /// says nothing.
+  final String? unlistened;
 }

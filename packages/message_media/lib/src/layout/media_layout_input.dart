@@ -194,9 +194,11 @@ final class MediaLayoutInput {
     this.chrome = MediaLayoutChrome.none,
     this.correlation = ChatCorrelation.none,
     Map<MediaItemId, double> fileCaptionHeights = const {},
+    Set<MediaItemId> transcriptButtons = const {},
   }) : assert(availableWidth >= 0, 'availableWidth is not negative.'),
        items = List.unmodifiable(items),
-       fileCaptionHeights = Map.unmodifiable(fileCaptionHeights);
+       fileCaptionHeights = Map.unmodifiable(fileCaptionHeights),
+       transcriptButtons = Set.unmodifiable(transcriptButtons);
 
   /// The media items, in order.
   final List<MediaItem> items;
@@ -280,6 +282,10 @@ final class MediaLayoutInput {
   /// the host's text; the file stack reports where each one goes.
   final Map<MediaItemId, double> fileCaptionHeights;
 
+  /// The items whose row has the transcribe button: those the row policy's
+  /// `TranscriptionPolicy.buttonOf` does not hide.
+  final Set<MediaItemId> transcriptButtons;
+
   /// Whether the message has text next to its media.
   bool get hasText => captionPosition != MediaCaptionPosition.none;
 
@@ -314,6 +320,7 @@ final class MediaLayoutInput {
     bool? reactionsBelow,
     MediaLayoutChrome? chrome,
     Map<MediaItemId, double>? fileCaptionHeights,
+    Set<MediaItemId>? transcriptButtons,
   }) => MediaLayoutInput(
     items: items ?? this.items,
     availableWidth: availableWidth ?? this.availableWidth,
@@ -336,6 +343,7 @@ final class MediaLayoutInput {
     chrome: chrome ?? this.chrome,
     correlation: correlation,
     fileCaptionHeights: fileCaptionHeights ?? this.fileCaptionHeights,
+    transcriptButtons: transcriptButtons ?? this.transcriptButtons,
   );
 
   @override
@@ -361,7 +369,9 @@ final class MediaLayoutInput {
       other.reactionsBelow == reactionsBelow &&
       other.chrome == chrome &&
       other.correlation == correlation &&
-      _mapEquals(other.fileCaptionHeights, fileCaptionHeights);
+      _mapEquals(other.fileCaptionHeights, fileCaptionHeights) &&
+      other.transcriptButtons.length == transcriptButtons.length &&
+      other.transcriptButtons.containsAll(transcriptButtons);
 
   @override
   int get hashCode => Object.hashAll([
@@ -388,6 +398,7 @@ final class MediaLayoutInput {
     Object.hashAllUnordered(
       fileCaptionHeights.entries.map((e) => Object.hash(e.key, e.value)),
     ),
+    Object.hashAllUnordered(transcriptButtons),
   ]);
 
   static bool _mapEquals(

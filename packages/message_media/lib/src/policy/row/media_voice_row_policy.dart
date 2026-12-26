@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:message_media/src/policy/row/media_row_clock.dart';
 import 'package:message_media/src/policy/row/media_row_seek.dart';
 import 'package:message_media/src/policy/row/media_row_speed.dart';
+import 'package:message_media/src/policy/row/media_voice_row_look.dart';
+import 'package:message_media/src/policy/row/media_voice_row_slots.dart';
 
 /// Which of the peaks a bar stands for gives its height.
 enum MediaWaveformPick {
@@ -12,6 +14,35 @@ enum MediaWaveformPick {
 
   /// The loudest.
   loudest,
+
+  /// The loudest, a peak on the border of two bars counting for the one it
+  /// is more in; a recording of fewer peaks than fit has a bar for each.
+  loudestCarried,
+}
+
+/// How a bar's height follows its peak.
+enum MediaWaveformRise {
+  /// From the least height to the greatest, in even steps.
+  even,
+
+  /// The same, in whole units.
+  whole,
+
+  /// From nothing to the greatest, never under the least.
+  floored,
+
+  /// From nothing to the greatest, the round ends taken off; a bar that
+  /// leaves no more than its own width is a dot of the least height.
+  trimmed,
+}
+
+/// How the played colour moves over the bars.
+enum MediaWaveformFill {
+  /// A straight edge through them.
+  cut,
+
+  /// Bar by bar, each blending over.
+  blend,
 }
 
 /// What a bar of full height stands for.
@@ -38,6 +69,10 @@ final class MediaWaveformBars {
     required this.maxHeight,
     this.pick = MediaWaveformPick.loudest,
     this.scale = MediaWaveformScale.full,
+    this.rise = MediaWaveformRise.even,
+    this.fill = MediaWaveformFill.cut,
+    this.cutOverrun = 0,
+    this.radius = 1,
     this.standsOnBase = false,
     this.maxCount,
     this.extent,
@@ -54,7 +89,7 @@ final class MediaWaveformBars {
   /// The height of a silent bar.
   final double minHeight;
 
-  /// The height of the loudest bar.
+  /// The height of the loudest bar, and of the waveform.
   final double maxHeight;
 
   /// Which peak a bar shows.
@@ -62,6 +97,18 @@ final class MediaWaveformBars {
 
   /// What [maxHeight] stands for.
   final MediaWaveformScale scale;
+
+  /// How a bar's height follows its peak.
+  final MediaWaveformRise rise;
+
+  /// How the played colour moves over the bars.
+  final MediaWaveformFill fill;
+
+  /// How far past the waveform's end a [MediaWaveformFill.cut] runs.
+  final double cutOverrun;
+
+  /// The radius of a bar's corners.
+  final double radius;
 
   /// Whether bars stand on one line rather than reach both ways from a
   /// middle one.
@@ -81,11 +128,43 @@ final class MediaWaveformBars {
   MediaWaveformExtent? extentIn(ChromeWidthClass width) =>
       width == ChromeWidthClass.compact ? compactExtent ?? extent : extent;
 
-  /// How many bars fit in [available].
+  /// The width of an item [length] long where the waveform has its own, or
+  /// null: a minute is the widest.
+  double? widthOf(Duration length, ChromeWidthClass window) =>
+      switch (extentIn(window)) {
+        final own? =>
+          (length.inMilliseconds / Duration.millisecondsPerMinute * own.max)
+              .clamp(own.min, own.max),
+        null => null,
+      };
+
+  /// From the start of one bar to the start of the next.
+  double get step => width + gap;
+
+  /// How many bars fit in [available], the room after each counted.
   int countIn(double available) {
-    final fits = available < width ? 0 : (available + gap) ~/ (width + gap);
+    final fits = available <= 0 ? 0 : available ~/ step;
     final most = maxCount;
     return most != null && fits > most ? most : fits;
+  }
+
+  /// The height of a bar for [peak], where [loudest] is the loudest one.
+  double heightOf(int peak, {required int loudest}) {
+    final span = maxHeight - minHeight;
+    switch (rise) {
+      case MediaWaveformRise.even:
+        return minHeight + (loudest == 0 ? 0 : span * peak / loudest);
+      case MediaWaveformRise.whole:
+        final norm = loudest + 1;
+        return minHeight + (peak * span + norm ~/ 2) ~/ norm;
+      case MediaWaveformRise.floored:
+        final norm = loudest + 1;
+        final height = (peak * span + norm / 2) / norm;
+        return height < minHeight ? minHeight : height;
+      case MediaWaveformRise.trimmed:
+        final height = loudest == 0 ? 0.0 : maxHeight * peak / loudest;
+        return height - 1.5 * width <= width ? minHeight : height - width;
+    }
   }
 
   /// These bars with some parts replaced.
@@ -96,6 +175,10 @@ final class MediaWaveformBars {
     double? maxHeight,
     MediaWaveformPick? pick,
     MediaWaveformScale? scale,
+    MediaWaveformRise? rise,
+    MediaWaveformFill? fill,
+    double? cutOverrun,
+    double? radius,
     bool? standsOnBase,
     int? maxCount,
     MediaWaveformExtent? extent,
@@ -107,11 +190,39 @@ final class MediaWaveformBars {
     maxHeight: maxHeight ?? this.maxHeight,
     pick: pick ?? this.pick,
     scale: scale ?? this.scale,
+    rise: rise ?? this.rise,
+    fill: fill ?? this.fill,
+    cutOverrun: cutOverrun ?? this.cutOverrun,
+    radius: radius ?? this.radius,
     standsOnBase: standsOnBase ?? this.standsOnBase,
     maxCount: maxCount ?? this.maxCount,
     extent: extent ?? this.extent,
     compactExtent: compactExtent ?? this.compactExtent,
   );
+
+  List<Object?> get _values => [
+    width,
+    gap,
+    minHeight,
+    maxHeight,
+    pick,
+    scale,
+    rise,
+    fill,
+    cutOverrun,
+    radius,
+    standsOnBase,
+    maxCount,
+    extent,
+    compactExtent,
+  ];
+
+  @override
+  bool operator ==(Object other) =>
+      other is MediaWaveformBars && listEquals(other._values, _values);
+
+  @override
+  int get hashCode => Object.hashAll(_values);
 }
 
 /// What the live level behind a playing control follows.
@@ -172,6 +283,8 @@ final class MediaVoiceRowPolicy {
     required this.speed,
     this.touchSeek,
     this.level = const MediaRowLevel(MediaLevelSource.none),
+    this.look = MediaVoiceRowLook.android,
+    this.slots = const MediaVoiceRowSlots(),
   });
 
   /// Android's; see `MediaRowPolicy`.
@@ -182,8 +295,9 @@ final class MediaVoiceRowPolicy {
       width: 2,
       gap: 1,
       minHeight: 2,
-      maxHeight: 14,
+      maxHeight: 16,
       pick: MediaWaveformPick.first,
+      cutOverrun: 2,
     ),
     seek: MediaRowSeek(reach: MediaSeekReach.always),
     speed: MediaRowSpeed(
@@ -196,6 +310,7 @@ final class MediaVoiceRowPolicy {
       interval: Duration(milliseconds: 64),
       delay: Duration(milliseconds: 130),
     ),
+    look: MediaVoiceRowLook.android,
   );
 
   /// iOS's; see `MediaRowPolicy`.
@@ -211,6 +326,8 @@ final class MediaVoiceRowPolicy {
       minHeight: 2,
       maxHeight: 18,
       scale: MediaWaveformScale.loudestOfItem,
+      rise: MediaWaveformRise.trimmed,
+      fill: MediaWaveformFill.blend,
       standsOnBase: true,
     ),
     seek: MediaRowSeek(reach: MediaSeekReach.active),
@@ -220,6 +337,7 @@ final class MediaVoiceRowPolicy {
       tells: true,
     ),
     level: MediaRowLevel(MediaLevelSource.peak),
+    look: MediaVoiceRowLook.ios,
   );
 
   /// The desktop's; see `MediaRowPolicy`.
@@ -234,6 +352,10 @@ final class MediaVoiceRowPolicy {
       gap: 1,
       minHeight: 3,
       maxHeight: 17,
+      pick: MediaWaveformPick.loudestCarried,
+      scale: MediaWaveformScale.loudestOfItem,
+      rise: MediaWaveformRise.whole,
+      radius: 0,
       maxCount: 100,
     ),
     seek: MediaRowSeek(
@@ -247,6 +369,7 @@ final class MediaVoiceRowPolicy {
       menu: MediaSpeedMenuTrigger.hover,
     ),
     level: MediaRowLevel(MediaLevelSource.waveform),
+    look: MediaVoiceRowLook.desktop,
   );
 
   /// The web's; see `MediaRowPolicy`.
@@ -258,6 +381,10 @@ final class MediaVoiceRowPolicy {
       gap: 2,
       minHeight: 4,
       maxHeight: 23,
+      pick: MediaWaveformPick.loudestCarried,
+      scale: MediaWaveformScale.loudestOfItem,
+      rise: MediaWaveformRise.floored,
+      standsOnBase: true,
       extent: (min: 190, max: 256),
       compactExtent: (min: 152, max: 190),
     ),
@@ -269,6 +396,7 @@ final class MediaVoiceRowPolicy {
     ),
     touchSeek: MediaRowSeek(reach: MediaSeekReach.playing, taps: true),
     speed: MediaRowSpeed(tap: MediaSpeedTap.menu),
+    look: MediaVoiceRowLook.web,
   );
 
   /// Whether a voice message plays only when all of it is here: until then
@@ -293,6 +421,12 @@ final class MediaVoiceRowPolicy {
   /// What moves behind the control while it plays.
   final MediaRowLevel level;
 
+  /// Where the row's parts are, their type and their motion.
+  final MediaVoiceRowLook look;
+
+  /// The builders a host puts in place of single parts.
+  final MediaVoiceRowSlots slots;
+
   /// The seek of a pointer of [input].
   MediaRowSeek seekBy(ChromeInputClass input) =>
       input == ChromeInputClass.touch ? touchSeek ?? seek : seek;
@@ -308,6 +442,8 @@ final class MediaVoiceRowPolicy {
     bool replaceTouchSeek = false,
     MediaRowSpeed? speed,
     MediaRowLevel? level,
+    MediaVoiceRowLook? look,
+    MediaVoiceRowSlots? slots,
   }) => MediaVoiceRowPolicy(
     needsWholeFile: needsWholeFile ?? this.needsWholeFile,
     clock: clock ?? this.clock,
@@ -316,5 +452,26 @@ final class MediaVoiceRowPolicy {
     touchSeek: replaceTouchSeek ? touchSeek : touchSeek ?? this.touchSeek,
     speed: speed ?? this.speed,
     level: level ?? this.level,
+    look: look ?? this.look,
+    slots: slots ?? this.slots,
   );
+
+  List<Object?> get _values => [
+    needsWholeFile,
+    clock,
+    bars,
+    seek,
+    touchSeek,
+    speed,
+    level,
+    look,
+    slots,
+  ];
+
+  @override
+  bool operator ==(Object other) =>
+      other is MediaVoiceRowPolicy && listEquals(other._values, _values);
+
+  @override
+  int get hashCode => Object.hashAll(_values);
 }

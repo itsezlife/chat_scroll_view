@@ -297,6 +297,25 @@ V-43, V-51 to V-53).
   viewport's arbitration and comes with the waveform's.
 - The seam's contract cases need no test framework, so the package's
   dependencies stay as they were.
+- A voice item is a row of the file stack too (`MediaFileStackPolicy.voice`),
+  with its own parts in `MediaFileRow.voice`; hits, semantics and paint read
+  the same rects. Its look (`MediaVoiceRowLook`), its bars and each part's
+  builder (`MediaVoiceRowSlots`) are the policy's.
+- Which rows have a transcribe button is the layout's input
+  (`MediaLayoutInput.transcriptButtons`): it takes room, and who may
+  transcribe is the host's answer.
+- `MediaItemPlayback.levelOf` gives the level behind the control. The row
+  reads it on its own frame clock at the policy's interval and delay, so a
+  player tells it as often as it likes.
+- A refused start is told by `MessageMediaView.onPlaybackRefused` to the row
+  the user tapped, each time anew: the seam clears an old refusal before a
+  new start. The host shows it on the surface on top.
+- An item heard once opens the host's viewer from its row, or is refused with
+  `elsewhereOnly`, as `MediaRowPolicy.viewOnce` says; it never toggles.
+- Checked against a recorded frame: the resampled bars, their heights, and
+  the transcribe button's box (30 × 24). The table had other values.
+- A voice row has no options affordance: its corner is the transcribe
+  button's.
 
 ### Open
 

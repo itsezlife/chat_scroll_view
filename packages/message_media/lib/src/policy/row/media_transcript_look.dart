@@ -70,6 +70,7 @@ final class MediaTranscriptLook {
   /// Android's; see `MediaRowPolicy`.
   static const MediaTranscriptLook android = MediaTranscriptLook(
     place: MediaTranscriptPlace.captionSlot,
+    button: Size(30, 24),
     touchOutset: 8,
     shortestLoad: Duration(milliseconds: 350),
     keepsTopAbove: 0.2,
@@ -92,13 +93,16 @@ final class MediaTranscriptLook {
     place: MediaTranscriptPlace.underWaveform,
     button: Size(28, 22),
     radius: 4,
+    room: 38,
     selection: MediaTranscriptSelection.inPlace,
   );
 
   /// The web's; see `MediaRowPolicy`.
   static const MediaTranscriptLook web = MediaTranscriptLook(
     place: MediaTranscriptPlace.afterRow,
-    room: 0,
+    button: Size(32, 24),
+    radius: 5,
+    room: 36,
     selection: MediaTranscriptSelection.inPlace,
     copiedWithMessage: false,
     keepsTopAbove: 0,
@@ -116,8 +120,8 @@ final class MediaTranscriptLook {
   /// How far around the box a touch still counts.
   final double touchOutset;
 
-  /// What the button takes from the waveform's width; zero for one that
-  /// hangs beside the row.
+  /// What the button takes from the waveform's width, or adds to a row whose
+  /// waveform has a width of its own.
   final double room;
 
   /// The stroke that runs round the box while the transcript is made.
@@ -178,4 +182,25 @@ final class MediaTranscriptLook {
         : keepsTopAbove ?? this.keepsTopAbove,
     highlight: replaceHighlight ? highlight : highlight ?? this.highlight,
   );
+
+  List<Object?> get _values => [
+    place,
+    button,
+    radius,
+    touchOutset,
+    room,
+    outline,
+    shortestLoad,
+    selection,
+    copiedWithMessage,
+    keepsTopAbove,
+    highlight,
+  ];
+
+  @override
+  bool operator ==(Object other) =>
+      other is MediaTranscriptLook && listEquals(other._values, _values);
+
+  @override
+  int get hashCode => Object.hashAll(_values);
 }

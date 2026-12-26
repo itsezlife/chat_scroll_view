@@ -21,6 +21,18 @@ this package is pre-1.0.
 - `MediaAudioRowLook` (geometry and type), `MediaAudioWords` (the host's words
   for an unnamed track), `MediaSeekBar`, and the seek line's colours in
   `MediaFileRowColors`.
+- The voice row (`MediaVoiceRowCell`, `MediaCellBuilders.voice`): play
+  control with the level behind it, waveform (`MediaWaveformView`), time,
+  unlistened dot, view-once mark, and the speed and transcribe buttons where
+  the policy and the layout's input put them. A `voice` item was a plain file
+  row before. Its look is `MediaVoiceRowLook`, its parts are replaceable by
+  `MediaVoiceRowSlots`, and its motions are values with no widget
+  (`MediaWaveformFrame`, `MediaPlayMorph`, `MediaLevelLook`).
+- `MessageMediaView`: `contentOpened`, `isOutgoing`, `onPlaybackRefused` and
+  `onSpeedMenu`. `MediaLayoutInput.transcriptButtons` and
+  `MessageMediaState.noteSent`.
+- `MediaItemPlayback.levelOf`, and a refused start is told each time: an
+  implementation clears the old refusal first.
 - Body part hits on `control`, `seek`, `speed`, `transcriptButton` and
   `transcriptText`, and `MessageMediaState.setTranscriptOpen`.
 

@@ -409,6 +409,9 @@ abstract final class ChromeStringsPresets {
       fileDownload: 'DOWNLOAD',
       fileOpenWith: 'OPEN WITH',
       fileCancel: 'CANCEL',
+      voiceKind: 'Voice message',
+      speedAction: (speed) => 'Playback speed: $speed',
+      unlistened: 'Not played',
     ),
     connection: const ConnectionStrings(
       waitingForNetwork: 'Waiting for network…',
@@ -1063,6 +1066,9 @@ abstract final class ChromeStringsPresets {
       fileDownload: 'СКАЧАТЬ',
       fileOpenWith: 'ОТКРЫТЬ В',
       fileCancel: 'ОТМЕНА',
+      voiceKind: 'Голосовое сообщение',
+      speedAction: (speed) => 'Скорость воспроизведения: $speed',
+      unlistened: 'Не прослушано',
     ),
     connection: const ConnectionStrings(
       waitingForNetwork: 'Ожидание сети…',

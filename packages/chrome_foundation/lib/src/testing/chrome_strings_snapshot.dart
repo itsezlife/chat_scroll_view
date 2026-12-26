@@ -396,6 +396,9 @@ abstract final class ChromeStringsSnapshot {
       'media.fileDownload': media.fileDownload,
       'media.fileOpenWith': media.fileOpenWith,
       'media.fileCancel': media.fileCancel,
+      'media.voiceKind': ?media.voiceKind,
+      'media.speedAction[1.5]': ?media.speedAction?.call(1.5),
+      'media.unlistened': ?media.unlistened,
       for (final (key, words) in [
         ('typing', presence.typing),
         ('recordingVoice', presence.recordingVoice),

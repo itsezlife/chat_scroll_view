@@ -11,12 +11,13 @@ import 'package:meta/meta.dart';
 /// [cardLabel].
 @internal
 extension MediaSemanticsLabels on MediaStrings {
-  /// [kind] as a screen reader names it: photo, video, animation, and every
-  /// other kind a file.
+  /// [kind] as a screen reader names it: photo, video, animation, voice
+  /// message where the host names it, and every other kind a file.
   String kindOf(MediaItemKind kind) => switch (kind) {
     MediaItemKind.photo => photoKind,
     MediaItemKind.video => videoKind,
     MediaItemKind.animation => animationKind,
+    MediaItemKind.voice => voiceKind ?? fileKind,
     _ => fileKind,
   };
 

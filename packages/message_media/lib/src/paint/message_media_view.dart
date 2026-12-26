@@ -128,6 +128,10 @@ class MessageMediaView extends StatelessWidget {
     this.sendState = MediaSendState.none,
     this.onItemCancelled,
     this.chromeHitAt,
+    this.isOutgoing = false,
+    this.contentOpened = true,
+    this.onPlaybackRefused,
+    this.onSpeedMenu,
     super.key,
   }) : assert(
          selection == null || messageId != null,
@@ -224,6 +228,22 @@ class MessageMediaView extends StatelessWidget {
   /// its taps within the media's one registration; null has none.
   final MediaChromeHitTest? chromeHitAt;
 
+  /// Whether the message is the user's own, as in the layout's input.
+  final bool isOutgoing;
+
+  /// Whether the message's media was listened to or seen (the message's
+  /// content opened state): a voice message that was not has a mark.
+  final bool contentOpened;
+
+  /// Called when an item the user asked to play did not start, with why:
+  /// the host words it on its denial feedback, on the surface on top. Null
+  /// tells no one.
+  final MediaPlaybackRefused? onPlaybackRefused;
+
+  /// Opens the host's menu of speeds for an item, from its speed button's
+  /// global rect, where the policy's tap does (`MediaSpeedTap.menu`).
+  final void Function(MediaItemId id, Rect rect)? onSpeedMenu;
+
   @override
   Widget build(BuildContext context) => SizedBox.fromSize(
     size: layout.size,
@@ -263,6 +283,9 @@ class MessageMediaView extends StatelessWidget {
       sendState: sendState,
       onItemCancelled: onItemCancelled,
       chromeHitAt: chromeHitAt,
+      contentOpened: contentOpened,
+      onPlaybackRefused: onPlaybackRefused,
+      onSpeedMenu: onSpeedMenu,
     );
   }
 
@@ -387,6 +410,8 @@ class MessageMediaView extends StatelessWidget {
       correlation: correlation,
       sendState: sendState,
       fileRowColors: isRow ? fileRowColors : null,
+      isOutgoing: isOutgoing,
+      contentOpened: contentOpened,
     );
   }
 }

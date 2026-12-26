@@ -84,4 +84,18 @@ final class MediaRowSpeed {
     firstOther: firstOther ?? this.firstOther,
     tells: tells ?? this.tells,
   );
+
+  @override
+  bool operator ==(Object other) =>
+      other is MediaRowSpeed &&
+      other.onRow == onRow &&
+      other.tap == tap &&
+      other.menu == menu &&
+      listEquals(other.cycle, cycle) &&
+      other.firstOther == firstOther &&
+      other.tells == tells;
+
+  @override
+  int get hashCode =>
+      Object.hash(onRow, tap, menu, Object.hashAll(cycle), firstOther, tells);
 }

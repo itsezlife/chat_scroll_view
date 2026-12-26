@@ -6,6 +6,11 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (voice messages)
+
+- `MediaStrings.voiceKind`, `speedAction` and `unlistened`, each optional:
+  what a screen reader hears of a voice message.
+
 ### Added (the header panel stack)
 
 - `HeaderPanelController`: the rows under a screen's header with no widgets:

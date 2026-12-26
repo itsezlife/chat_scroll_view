@@ -25,8 +25,10 @@ enum MediaViewOncePlay {
 /// | Clock, active | elapsed | remaining, every 0.5 s | "elapsed / total" | "elapsed / total" |
 /// | Clock while downloading | total | total | the bytes | total |
 /// | Bars and gap | 2 + 1 | 2 + 2 | 2 + 1, at most 100 | 2 + 2 |
-/// | Bar height | up to 7 both ways | 2 to 18, on a base line | 3 to 17 | 4 to 23 |
-/// | A bar shows | its first peak | its loudest, scaled to the item's | its loudest | its loudest |
+/// | Bar height | 2 to 16 | 2 to 18, on a base line | 3 to 17 | 4 to 23, on a base line |
+/// | A bar shows | its first peak | its loudest | its loudest, a peak on a border counted once | the same |
+/// | The highest bar is | a full peak | the item's loudest | the item's loudest | the item's loudest |
+/// | Played colour moves | through the bars | bar by bar | through the bars | through the bars |
 /// | Waveform's width | what the row leaves | the same | the same | 190 to 256 by length; 152 to 190 in a compact window |
 /// | Seek | in any state, one on release | while active, on release | while active; holds the sound; time on hover | mouse: any state, live. Touch: while playing, on release |
 /// | Speed button on the row | no | no | no | no |
@@ -66,8 +68,8 @@ enum MediaViewOncePlay {
 /// | Unlistened mark goes | at once | at once | at once | when the server confirms |
 /// | Seen or heard once | its own surface | its own surface | its own surface | elsewhere |
 /// | Transcript's states ([transcription]) | [TranscriptionPolicy.android] | [TranscriptionPolicy.ios] | [TranscriptionPolicy.desktop] | [TranscriptionPolicy.web] |
-/// | Transcribe button | 30 × 30, touch + 8 | 30 × 30, radius 10 | 28 × 22, radius 4 | 30 × 30, beside the row |
-/// | Taken from the waveform | 34 | 34 | 34 | — |
+/// | Transcribe button | 30 × 24, touch + 8 | 30 × 30, radius 10 | 28 × 22, radius 4 | 32 × 24, radius 5, beside the waveform |
+/// | Room beside the waveform | 34 | 34 | 38 | 36 |
 /// | Shortest load | 350 ms | — | — | — |
 /// | Transcript stands | in the caption's place | under the waveform | under the waveform | after the row |
 /// | Selected | — | in the menu's preview | in place | in place |

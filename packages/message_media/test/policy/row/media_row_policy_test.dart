@@ -115,7 +115,7 @@ void main() {
       (policy) => switch (policy.voice.bars) {
         final bars => (bars.width, bars.gap, bars.minHeight, bars.maxHeight),
       },
-      android: (2.0, 1.0, 2.0, 14.0),
+      android: (2.0, 1.0, 2.0, 16.0),
       ios: (2.0, 2.0, 2.0, 18.0),
       desktop: (2.0, 1.0, 3.0, 17.0),
       web: (2.0, 2.0, 4.0, 23.0),
@@ -127,8 +127,16 @@ void main() {
       },
       android: (MediaWaveformPick.first, MediaWaveformScale.full, false),
       ios: (MediaWaveformPick.loudest, MediaWaveformScale.loudestOfItem, true),
-      desktop: (MediaWaveformPick.loudest, MediaWaveformScale.full, false),
-      web: (MediaWaveformPick.loudest, MediaWaveformScale.full, false),
+      desktop: (
+        MediaWaveformPick.loudestCarried,
+        MediaWaveformScale.loudestOfItem,
+        false,
+      ),
+      web: (
+        MediaWaveformPick.loudestCarried,
+        MediaWaveformScale.loudestOfItem,
+        true,
+      ),
     );
     _row(
       'V-42, P-50: how many bars 400 holds',
@@ -588,10 +596,10 @@ void main() {
         policy.transcript.room,
         policy.transcript.touchOutset,
       ),
-      android: (const Size(30, 30), 34.0, 8.0),
+      android: (const Size(30, 24), 34.0, 8.0),
       ios: (const Size(30, 30), 34.0, 0.0),
-      desktop: (const Size(28, 22), 34.0, 0.0),
-      web: (const Size(30, 30), 0.0, 0.0),
+      desktop: (const Size(28, 22), 38.0, 0.0),
+      web: (const Size(32, 24), 36.0, 0.0),
     );
     _row(
       "V-53, T-16: the radius of the button's box",
@@ -599,7 +607,7 @@ void main() {
       android: 8,
       ios: 10,
       desktop: 4,
-      web: 8,
+      web: 5,
     );
     _row(
       'V-53, T-18: where the text is selected, and in the Copy',

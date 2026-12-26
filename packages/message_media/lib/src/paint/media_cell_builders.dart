@@ -7,6 +7,7 @@ import 'package:message_media/src/outgoing/media_send_state.dart';
 import 'package:message_media/src/paint/media_audio_row_cell.dart';
 import 'package:message_media/src/paint/media_box_cell.dart';
 import 'package:message_media/src/paint/media_row_cell.dart';
+import 'package:message_media/src/paint/media_voice_row_cell.dart';
 import 'package:message_media/src/policy/media_file_stack_policy.dart';
 import 'package:message_media/src/policy/message_media_policy.dart';
 import 'package:message_media/src/policy/row/media_row_policy.dart';
@@ -31,6 +32,8 @@ final class MediaCellData {
     this.fileRowColors,
     this.rows,
     this.pressable = false,
+    this.isOutgoing = false,
+    this.contentOpened = true,
   });
 
   /// The cell: rect, fit, neighbours and resolved corner radii.
@@ -84,6 +87,13 @@ final class MediaCellData {
   /// selection, nor in a view that takes no gestures.
   final bool pressable;
 
+  /// Whether the message is the user's own.
+  final bool isOutgoing;
+
+  /// Whether the message's media was listened to or seen: by the user, or on
+  /// an own message by someone it was sent to.
+  final bool contentOpened;
+
   @override
   bool operator ==(Object other) =>
       other is MediaCellData &&
@@ -100,7 +110,9 @@ final class MediaCellData {
       other.sendState == sendState &&
       other.fileRowColors == fileRowColors &&
       other.rows == rows &&
-      other.pressable == pressable;
+      other.pressable == pressable &&
+      other.isOutgoing == isOutgoing &&
+      other.contentOpened == contentOpened;
 
   @override
   int get hashCode => Object.hash(
@@ -118,6 +130,8 @@ final class MediaCellData {
     fileRowColors,
     rows,
     pressable,
+    isOutgoing,
+    contentOpened,
   );
 }
 
@@ -133,6 +147,7 @@ typedef MediaCellBuilder =
 /// | [box] | photo, video, animation | [MediaBoxCell] |
 /// | [row] | file and custom kinds | [MediaRowCell] |
 /// | [audio] | audio | [MediaAudioRowCell] |
+/// | [voice] | voice | [MediaVoiceRowCell] |
 @immutable
 final class MediaCellBuilders {
   /// The given builders; each defaults to the package's own.
@@ -140,6 +155,7 @@ final class MediaCellBuilders {
     this.box = MediaBoxCell.builder,
     this.row = MediaRowCell.builder,
     this.audio = MediaAudioRowCell.builder,
+    this.voice = MediaVoiceRowCell.builder,
   });
 
   /// Builds a box (photo, video, animation).
@@ -151,9 +167,13 @@ final class MediaCellBuilders {
   /// Builds the row of an audio file.
   final MediaCellBuilder audio;
 
+  /// Builds the row of a voice message.
+  final MediaCellBuilder voice;
+
   /// The builder of a cell of [kind].
   MediaCellBuilder of(MediaItemKind kind) => switch (kind) {
     MediaItemKind.audio => audio,
+    MediaItemKind.voice => voice,
     _ => kind.isPicture ? box : row,
   };
 
@@ -162,10 +182,12 @@ final class MediaCellBuilders {
     MediaCellBuilder? box,
     MediaCellBuilder? row,
     MediaCellBuilder? audio,
+    MediaCellBuilder? voice,
   }) => MediaCellBuilders(
     box: box ?? this.box,
     row: row ?? this.row,
     audio: audio ?? this.audio,
+    voice: voice ?? this.voice,
   );
 
   @override
@@ -173,8 +195,9 @@ final class MediaCellBuilders {
       other is MediaCellBuilders &&
       other.box == box &&
       other.row == row &&
-      other.audio == audio;
+      other.audio == audio &&
+      other.voice == voice;
 
   @override
-  int get hashCode => Object.hash(box, row, audio);
+  int get hashCode => Object.hash(box, row, audio, voice);
 }

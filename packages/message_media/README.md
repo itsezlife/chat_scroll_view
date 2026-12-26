@@ -107,7 +107,7 @@ values.
 `MediaItemId`, so a cell keeps its element and binding across any
 re-layout. A cell is built by the policy's builder for its shape: `box`
 (photo, video, animation; default `MediaBoxCell`), `audio` (default
-`MediaAudioRowCell`, see Rows that play) or `row` (file and
+`MediaAudioRowCell`, see Rows that play), `voice` (default `MediaVoiceRowCell`) or `row` (file and
 custom kinds; default `MediaRowCell`, which draws a `MediaFileRow`: the
 control, or the thumbnail with the control centred on it, the name cut in
 the middle (`MiddleElidedText`; a tooltip with the full name on desktop),
@@ -162,7 +162,7 @@ In normal mode the view performs the part's action
 | --- | --- | --- | --- | --- |
 | content | opens the viewer (`onOpenViewer`) | the same; a loading item cancels | the same; a loading item cancels | the same; a loading item cancels |
 | status | downloads, cancels, retries | the same | the same | the same |
-| an audio row's control, or the rest of the row | plays, pauses; downloads first where the policy needs the whole file | the same | the same | the same |
+| an audio or voice row's control, or the rest of the row | plays, pauses; downloads first where the policy needs the whole file | the same | the same | the same |
 | an audio row's seek line | moves the position | no line | no line | as on Android |
 | hidden spoiler | reveals only | the same | the same | the same |
 | cursor, hover | none | none | click cursor over a part, a 200 ms highlight on the item; plain in selection | as on desktop for a mouse; none for a touch screen or a stylus, read from each event's pointer kind |
@@ -263,6 +263,37 @@ policy.copyWith(
       ),
     ),
   ),
+);
+```
+
+A `voice` item is a row of its own (`MediaVoiceRowCell`): the play control
+with the sound's level behind it, the waveform, the time, and a dot until the
+message was listened to. Tell the view what the message knows, and hear what
+the row cannot do:
+
+```dart
+MessageMediaView(
+  // ...
+  isOutgoing: message.isOwn,
+  contentOpened: message.contentOpened,
+  onPlaybackRefused: (id, refusal) => denials.show(refusal),
+);
+```
+
+An item heard once (`MediaItem.lifetime`) never plays in the row: a tap opens
+your viewer, or is refused where the policy plays it elsewhere. The items in
+`MediaLayoutInput.transcriptButtons` have a transcribe button. Call
+`MessageMediaState.noteSent` when a recording is sent, and its bars come in
+from the start.
+
+`MediaVoiceRowPolicy` has the bars, the clock and the speed button;
+`look` (`MediaVoiceRowLook`) the geometry, the width rule, the level and the
+motion; `slots` (`MediaVoiceRowSlots`) a builder for each part:
+
+```dart
+voice: policy.rows.voice.copyWith(
+  bars: policy.rows.voice.bars.copyWith(width: 3, gap: 2),
+  slots: MediaVoiceRowSlots(dot: (context, data, stock) => const NewBadge()),
 );
 ```
 
