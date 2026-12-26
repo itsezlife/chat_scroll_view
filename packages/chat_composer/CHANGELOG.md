@@ -6,6 +6,15 @@ is pre-1.0.
 
 ## [Unreleased]
 
+### Added (a field under a panel)
+
+- `ComposerSpec.keepsField`: the text field stays under a panel of the host's
+  with its focus, caret and the on-screen keyboard. A write-access panel still
+  takes it away.
+- `ComposerController.holdsInput` drops what is typed or put in meanwhile;
+  `requestFocus(raisesKeyboard: false)` gives the caret alone.
+- `ComposerView.wrapField`: the host's widget around the field, such as a fade.
+
 ### Changed (haptics through the cue door)
 
 - The draft options and the field's long press and handles name a

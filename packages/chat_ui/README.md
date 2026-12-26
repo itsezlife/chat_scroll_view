@@ -743,6 +743,7 @@ it has left. What a host changes, from small to large:
 | the bar of a recording that a click started | `RecordBarSpec` in `RecordRowSpec.bar`, its level bars `RecordLiveWaveSpec` or none; `waveBuilder` and `pauseBuilder` of `ChatRecordRow` |
 | the menu that chooses voice or video | `kindMenuLook`, `kindMenuEntries` or `onOfferKinds` of `ChatRecordButton` |
 | the keys | `ChatRecordKeyMap` |
+| the keyboard and the text's focus while recording and after | `ChatRecordPolicy.focus`, a `ChatRecordFocusPolicy` |
 | one part | a builder of `ChatRecordRow` or `ChatRecordButton`; `RecordMoment` and the `…Frame` classes say where the stock part is |
 | all of it | no skin: widgets of your own on `ChatRecordController` and `ChatRecordPressArea`; set `record.layout` |
 
@@ -760,9 +761,28 @@ ChatRecordKeys(
 );
 ```
 
-A recording takes the focus and does not give it back: the host puts it where
-it wants it. On the web a browser opens its own menu on a secondary click; the
+On the web a browser opens its own menu on a secondary click; the
 host turns that off (`BrowserContextMenu`) where it wants the menu of kinds.
+
+The on-screen keyboard and the text's focus go by `ChatRecordPolicy.focus`. On a
+phone a keyboard that is up stays up, so the list does not move; what is typed
+under the recording is dropped. A desktop gives the keys to the recording and
+puts the focus into the text after it, a browser lets go of both at the start.
+`ChatRecordFocusRules` holds each value, by the live width and input class: how
+long the text keeps the focus, where it goes after each `ChatRecordEnding`,
+whether that raises the keyboard. The host gives its text field:
+
+```dart
+final focus = ChatRecordFocus(
+  record: record,
+  input: MyComposerInput(composer), // implements ChatRecordInput
+  mayMove: () => isOnTop,
+  isAssisted: () => accessibility.accessibleNavigation,
+);
+```
+
+The field has to stay in the tree under the row: in a `ComposerView` that is
+`ComposerSpec.keepsField`, with `ComposerView.wrapField` for `ChatRecordField`.
 
 In a browser a press on the chat beside a recording asks whether to throw the
 recording away (`ChatRecordPolicy.asksOnPressOutside`, off on the other
