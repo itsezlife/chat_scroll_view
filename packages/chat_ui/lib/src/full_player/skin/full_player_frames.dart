@@ -219,6 +219,7 @@ final class FullPlayerSheetFrame extends Equatable {
     required this.radius,
     required this.handle,
     required this.isPinned,
+    this.lowerRadius = 0,
     this.scale = 1,
     this.drop = 0,
   });
@@ -242,6 +243,7 @@ final class FullPlayerSheetFrame extends Equatable {
       return FullPlayerSheetFrame(
         top: statusBar + math.max(0, listTop),
         radius: spec.radius,
+        lowerRadius: spec.float > 0 ? spec.radius * (1 - up) : 0,
         handle: 1,
         isPinned: false,
         scale: lerpDouble(least, 1, up)!,
@@ -268,6 +270,9 @@ final class FullPlayerSheetFrame extends Equatable {
   /// Its corners.
   final double radius;
 
+  /// Its lower corners, while it floats.
+  final double lowerRadius;
+
   /// How much of the handle is seen.
   final double handle;
 
@@ -281,7 +286,15 @@ final class FullPlayerSheetFrame extends Equatable {
   final double drop;
 
   @override
-  List<Object?> get props => [top, radius, handle, isPinned, scale, drop];
+  List<Object?> get props => [
+    top,
+    radius,
+    lowerRadius,
+    handle,
+    isPinned,
+    scale,
+    drop,
+  ];
 }
 
 /// The two pictures of a change at one moment.

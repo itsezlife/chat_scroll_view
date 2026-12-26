@@ -25,6 +25,7 @@ final class FullPlayerStyle extends Equatable {
     this.sheet = const FullPlayerSheetSpec(),
     this.panel = const FullPlayerPanelSpec(),
     this.row = const FullPlayerRowSpec(),
+    this.nothing = const FullPlayerNothingSpec(),
     this.modeMenu,
     this.speedMenu,
     this.hint = const PlayerBarHintSpec(),
@@ -259,6 +260,9 @@ final class FullPlayerStyle extends Equatable {
   /// The rows of the list.
   final FullPlayerRowSpec row;
 
+  /// What stands in it when a search finds nothing.
+  final FullPlayerNothingSpec nothing;
+
   /// The menu of what can be done with a track.
   final PlayerBarMenuSpec menu;
 
@@ -277,6 +281,7 @@ final class FullPlayerStyle extends Equatable {
     FullPlayerPanelSpec? panel,
     FullPlayerControlsSpec? controls,
     FullPlayerRowSpec? row,
+    FullPlayerNothingSpec? nothing,
     PlayerBarMenuSpec? menu,
     PlayerBarMenuSpec? Function()? modeMenu,
     PlayerBarMenuSpec? Function()? speedMenu,
@@ -286,6 +291,7 @@ final class FullPlayerStyle extends Equatable {
     panel: panel ?? this.panel,
     controls: controls ?? this.controls,
     row: row ?? this.row,
+    nothing: nothing ?? this.nothing,
     menu: menu ?? this.menu,
     modeMenu: modeMenu == null ? this.modeMenu : modeMenu(),
     speedMenu: speedMenu == null ? this.speedMenu : speedMenu(),
@@ -298,6 +304,7 @@ final class FullPlayerStyle extends Equatable {
     panel,
     controls,
     row,
+    nothing,
     menu,
     modeMenu,
     speedMenu,

@@ -778,6 +778,7 @@ final class FullPlayerHeaderSpec extends Equatable {
     this.titleSize = 20,
     this.titleWeight = FontWeight.w600,
     this.titleInset = 72,
+    this.fieldSize = 18,
     this.button = 48,
     this.glyph = 24,
     this.fade = const MotionSpec(
@@ -804,6 +805,9 @@ final class FullPlayerHeaderSpec extends Equatable {
   /// From the bar's start to it.
   final double titleInset;
 
+  /// The size of what is typed in its search.
+  final double fieldSize;
+
   /// The side of its buttons.
   final double button;
 
@@ -821,6 +825,7 @@ final class FullPlayerHeaderSpec extends Equatable {
     double? titleSize,
     FontWeight? titleWeight,
     double? titleInset,
+    double? fieldSize,
     double? button,
     double? glyph,
     MotionSpec? fade,
@@ -831,6 +836,7 @@ final class FullPlayerHeaderSpec extends Equatable {
     titleSize: titleSize ?? this.titleSize,
     titleWeight: titleWeight ?? this.titleWeight,
     titleInset: titleInset ?? this.titleInset,
+    fieldSize: fieldSize ?? this.fieldSize,
     button: button ?? this.button,
     glyph: glyph ?? this.glyph,
     fade: fade ?? this.fade,
@@ -844,6 +850,7 @@ final class FullPlayerHeaderSpec extends Equatable {
     titleSize,
     titleWeight,
     titleInset,
+    fieldSize,
     button,
     glyph,
     fade,
@@ -858,6 +865,8 @@ final class FullPlayerSheetSpec extends Equatable {
     this.rest = const FullPlayerRest$ByShare(),
     this.header = const FullPlayerHeaderSpec(),
     this.headGap = 24,
+    this.searchGap = 8,
+    this.snap = const MotionSpec(Duration(milliseconds: 250), Curves.easeOut),
     this.radius = 12,
     this.float = 0,
     this.handle = const Size(36, 4),
@@ -881,6 +890,12 @@ final class FullPlayerSheetSpec extends Equatable {
 
   /// From the sheet's top to its first row.
   final double headGap;
+
+  /// The same from the bar at the top while there is a search.
+  final double searchGap;
+
+  /// How a list let go between its two places goes on up.
+  final MotionSpec snap;
 
   /// Its corners.
   final double radius;
@@ -908,6 +923,8 @@ final class FullPlayerSheetSpec extends Equatable {
     FullPlayerRestRule? rest,
     FullPlayerHeaderSpec? Function()? header,
     double? headGap,
+    double? searchGap,
+    MotionSpec? snap,
     double? radius,
     double? float,
     Size? handle,
@@ -919,6 +936,8 @@ final class FullPlayerSheetSpec extends Equatable {
     rest: rest ?? this.rest,
     header: header == null ? this.header : header(),
     headGap: headGap ?? this.headGap,
+    searchGap: searchGap ?? this.searchGap,
+    snap: snap ?? this.snap,
     radius: radius ?? this.radius,
     float: float ?? this.float,
     handle: handle ?? this.handle,
@@ -933,6 +952,8 @@ final class FullPlayerSheetSpec extends Equatable {
     rest,
     header,
     headGap,
+    searchGap,
+    snap,
     radius,
     float,
     handle,
@@ -1178,6 +1199,7 @@ final class FullPlayerPanelSpec extends Equatable {
   const FullPlayerPanelSpec({
     this.width = 344,
     this.listHeight = 280,
+    this.leastRows = 2,
     this.padding = const EdgeInsets.only(top: 6, bottom: 12),
     this.radius = 8,
     this.elevation = 8,
@@ -1199,6 +1221,9 @@ final class FullPlayerPanelSpec extends Equatable {
 
   /// How tall its list gets.
   final double listHeight;
+
+  /// The fewest rows it opens for.
+  final int leastRows;
 
   /// Around the list.
   final EdgeInsets padding;
@@ -1231,6 +1256,7 @@ final class FullPlayerPanelSpec extends Equatable {
   FullPlayerPanelSpec copyWith({
     double? width,
     double? listHeight,
+    int? leastRows,
     EdgeInsets? padding,
     double? radius,
     double? elevation,
@@ -1243,6 +1269,7 @@ final class FullPlayerPanelSpec extends Equatable {
   }) => FullPlayerPanelSpec(
     width: width ?? this.width,
     listHeight: listHeight ?? this.listHeight,
+    leastRows: leastRows ?? this.leastRows,
     padding: padding ?? this.padding,
     radius: radius ?? this.radius,
     elevation: elevation ?? this.elevation,
@@ -1258,6 +1285,7 @@ final class FullPlayerPanelSpec extends Equatable {
   List<Object?> get props => [
     width,
     listHeight,
+    leastRows,
     padding,
     radius,
     elevation,
@@ -1267,5 +1295,71 @@ final class FullPlayerPanelSpec extends Equatable {
     headSize,
     order,
     fade,
+  ];
+}
+
+/// What stands in the list when a search finds nothing.
+@immutable
+final class FullPlayerNothingSpec extends Equatable {
+  /// The spec.
+  const FullPlayerNothingSpec({
+    this.inset = 40,
+    this.glyph = 72,
+    this.titleGap = 11,
+    this.titleSize = 17,
+    this.titleWeight = FontWeight.w600,
+    this.textGap = 6,
+    this.textSize = 15,
+  });
+
+  /// From the list's sides to the words.
+  final double inset;
+
+  /// The size of the glyph over them.
+  final double glyph;
+
+  /// From it to the title.
+  final double titleGap;
+
+  /// The size of the title.
+  final double titleSize;
+
+  /// Its weight.
+  final FontWeight titleWeight;
+
+  /// From it to the text.
+  final double textGap;
+
+  /// The size of the text.
+  final double textSize;
+
+  /// A copy with the given parts replaced.
+  FullPlayerNothingSpec copyWith({
+    double? inset,
+    double? glyph,
+    double? titleGap,
+    double? titleSize,
+    FontWeight? titleWeight,
+    double? textGap,
+    double? textSize,
+  }) => FullPlayerNothingSpec(
+    inset: inset ?? this.inset,
+    glyph: glyph ?? this.glyph,
+    titleGap: titleGap ?? this.titleGap,
+    titleSize: titleSize ?? this.titleSize,
+    titleWeight: titleWeight ?? this.titleWeight,
+    textGap: textGap ?? this.textGap,
+    textSize: textSize ?? this.textSize,
+  );
+
+  @override
+  List<Object?> get props => [
+    inset,
+    glyph,
+    titleGap,
+    titleSize,
+    titleWeight,
+    textGap,
+    textSize,
   ];
 }

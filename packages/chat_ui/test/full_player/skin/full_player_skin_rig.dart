@@ -116,6 +116,101 @@ final class FullPlayerSkinRig {
     ),
   );
 
+  /// A page that opens the full player at a press on its button, which is
+  /// 200 wide under a bar 40 tall.
+  static Future<FullPlayerSkinRig> pumpOpener(
+    WidgetTester tester, {
+    FullPlayerRig? rig,
+    FullPlayerStyle style = FullPlayerStyle.android,
+    FullPlayerSlots slots = const FullPlayerSlots(),
+    ChromeThemeData? theme,
+    ChromeStrings? strings,
+    TextDirection direction = TextDirection.ltr,
+    Size size = const Size(360, 800),
+    double pixelRatio = 1,
+    EdgeInsets padding = const EdgeInsets.only(top: 24),
+    int at = 2,
+    Widget Function(Widget child)? above,
+    bool opens = true,
+    Widget? under,
+  }) async {
+    final self = await pump(
+      tester,
+      rig: rig,
+      style: style,
+      theme: theme,
+      strings: strings,
+      direction: direction,
+      size: size,
+      pixelRatio: pixelRatio,
+      padding: padding,
+      at: at,
+      above: above,
+      builder: (context, rig) => Stack(
+        children: [
+          ?under,
+          Positioned(
+            left: 100,
+            top: 0,
+            width: 200,
+            height: 40,
+            child: Builder(
+              builder: (context) => GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                key: openerKey,
+                onTap: () {
+                  final box = context.findRenderObject()! as RenderBox;
+                  rig.didOpen = rig.presenter.open(
+                    context,
+                    anchor: box.localToGlobal(Offset.zero) & box.size,
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    self.presenter = FullPlayerPresenter(
+      full: self.full,
+      style: style,
+      slots: slots,
+    );
+    if (opens) await self.open();
+    return self;
+  }
+
+  static const ValueKey<String> openerKey = ValueKey('opener');
+
+  late FullPlayerPresenter presenter;
+  bool? didOpen;
+
+  Future<void> open() async {
+    await tester.tap(find.byKey(openerKey));
+    await settle();
+  }
+
+  /// Lets every motion end; the clock of a track that plays never does.
+  Future<void> settle() async {
+    for (var i = 0; i < 24; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+
+  Rect get card => tester.getRect(find.byKey(FullPlayerSheet.cardKey));
+
+  /// The numbers of the rows built, from the top.
+  List<int> get rowsBuilt => [
+    for (final row in tester.widgetList<FullPlayerRow>(
+      find.byType(FullPlayerRow),
+    ))
+      int.parse(row.item.key.id),
+  ];
+
+  Finder row(int id) => find.byWidgetPredicate(
+    (widget) => widget is FullPlayerRow && widget.item.key.id == '$id',
+  );
+
   final WidgetTester tester;
   final FullPlayerRig rig;
   final ValueNotifier<FullPlayerStyle> style;
