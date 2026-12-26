@@ -225,13 +225,14 @@ final class ChatHistory extends ChatDataSource
     required int fromId,
     required int toId,
   }) async {
+    final endThen = newestKnownId;
     final range = await _remote.span(chat, fromId: fromId, toId: toId);
     if (!isDisposed) {
       switch (_$shared) {
         case final shared?:
           _seedSharedRange(range, shared);
         case null:
-          _seedRange(range);
+          _seedRange(range, endThen: endThen);
       }
     }
     return range.messages;
@@ -308,22 +309,31 @@ final class ChatHistory extends ChatDataSource
   }
 
   // Seeds the chat's ends from a loaded [range]: an end inside the range is
-  // the server's own, one outside is at least as far as what was loaded.
-  void _seedRange(ChatHistorySpan range) {
+  // the server's own, one outside is at least as far as what was loaded. A
+  // message that came since the range was asked for, the end then [endThen],
+  // is not in it and stays the end.
+  void _seedRange(ChatHistorySpan range, {required int? endThen}) {
     final ids = range.messages.map((message) => message.id);
+    final arrived = switch (newestKnownId) {
+      final end? when end > (endThen ?? -1) => end,
+      _ => null,
+    };
     seedBoundaries(
       oldestKnownId: range.hasOlder
           ? [
               ...ids,
               ?oldestKnownId,
             ].fold<int?>(null, (least, id) => math.min(least ?? id, id))
-          : range.oldestId,
+          : range.oldestId ?? (arrived == null ? null : oldestKnownId),
       newestKnownId: range.hasNewer
           ? [
               ...ids,
               ?newestKnownId,
             ].fold<int?>(null, (most, id) => math.max(most ?? id, id))
-          : range.newestId,
+          : [
+              ?range.newestId,
+              ?arrived,
+            ].fold<int?>(null, (most, id) => math.max(most ?? id, id)),
       reachedOldest: range.hasOlder ? null : true,
       reachedNewest: range.hasNewer ? null : true,
     );
@@ -402,6 +412,36 @@ final class ChatHistory extends ChatDataSource
   }
 
   // --- Staying current ------------------------------------------------------------
+
+  /// A history too long to list may go on far past the rows the chat has
+  /// loaded, which are all that is read again: under the server's numbering
+  /// its end is asked for too, or what came past them would never show.
+  @override
+  void applyUpdates(SyncChatChanges changes) {
+    super.applyUpdates(changes);
+    if (changes.tooLong && _$shared == null && !isDisposed) {
+      unawaited(_followEnd());
+    }
+  }
+
+  // Moves the chat's end out to the server's. A failure is logged: the next
+  // return asks again.
+  Future<void> _followEnd() async {
+    try {
+      final ChatHistoryEnds(:newestId) = await _remote.ends(chat);
+      if (isDisposed || newestId == null || !reachedNewest) return;
+      if (newestId > (newestKnownId ?? -1)) {
+        seedBoundaries(newestKnownId: newestId);
+      }
+    } on Object catch (error, stackTrace) {
+      dev.log(
+        'The end of $chat was not read again',
+        name: _log,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
 
   /// Under local numbering only the shared messages of [outcome] are the
   /// chat's; the outbox has the rest.
