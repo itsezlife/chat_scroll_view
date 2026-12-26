@@ -196,7 +196,7 @@ void main() {
     rig.server.library.packs = [_pack];
     rig.server.malformed['get_pack'] = {
       ...BackendPayloads.pack(),
-      'kind': 'sounds',
+      'items': 'none',
     };
     expect(
       await rig.library.packs.lookup(_pack.id),

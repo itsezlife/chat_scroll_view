@@ -90,14 +90,14 @@ void main() {
 
   final malformed = throwsA(isA<CheckedFromJsonException>());
 
-  test('a pack of a kind no build knows, or without its items, is '
-      'malformed', () {
+  test('a pack of a kind this build does not know says so; one without its '
+      'items is malformed', () {
     expect(
-      () => BackendPackDto.fromJson({
+      BackendPackDto.fromJson({
         ...BackendPayloads.pack(),
         'kind': 'sounds',
-      }),
-      malformed,
+      }).kind,
+      BackendPackKind.unknown,
     );
     expect(
       () => BackendPackDto.fromJson(BackendPayloads.pack()..remove('items')),

@@ -67,6 +67,24 @@ void main() {
     );
   });
 
+  test('a pack of a kind this build does not know is one of what it holds', () {
+    PackKind of(List<String> kinds) => BackendLibraryAdapter.packOf(
+      BackendPackDto.fromJson({
+        ...BackendPayloads.pack(),
+        'kind': 'sounds',
+        'items': [
+          for (final kind in kinds)
+            {...BackendPayloads.bareItem(), 'semantic_kind': kind},
+        ],
+      }),
+    ).kind;
+
+    expect(of(['custom_emoji']), PackKind.emoji);
+    expect(of(['sticker']), PackKind.stickers);
+    expect(of(['sound']), PackKind.stickers);
+    expect(of([]), PackKind.stickers);
+  });
+
   test('content of which little is told', () {
     expect(
       _described(BackendPayloads.bareItem()),

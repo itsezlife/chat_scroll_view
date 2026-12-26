@@ -22,6 +22,9 @@ enum BackendPackKind {
 
   /// Custom emoji.
   emoji,
+
+  /// A kind this build does not know: told by what the pack holds.
+  unknown,
 }
 
 /// A page of the user's packs (`get_installed_packs`).
@@ -82,6 +85,7 @@ final class BackendPackDto {
   final String id;
 
   /// What it holds.
+  @JsonKey(unknownEnumValue: BackendPackKind.unknown)
   final BackendPackKind kind;
 
   /// Its title.
