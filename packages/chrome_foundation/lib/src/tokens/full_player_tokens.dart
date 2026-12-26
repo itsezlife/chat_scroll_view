@@ -30,6 +30,8 @@ final class FullPlayerTokens {
     required this.cover,
     required this.onCover,
     required this.coverShade,
+    required this.shadow,
+    required this.panelShadow,
   });
 
   /// The group derived from [palette].
@@ -57,6 +59,8 @@ final class FullPlayerTokens {
         cover: palette.accent,
         onCover: palette.onAccent,
         coverShade: const Color(0x40000000),
+        shadow: const Color(0x1F000000),
+        panelShadow: const Color(0x33000000),
       );
 
   /// Behind the list and the controls.
@@ -116,6 +120,12 @@ final class FullPlayerTokens {
   /// Between a picture and the glyph on it.
   final Color coverShade;
 
+  /// The controls' on the list over them.
+  final Color shadow;
+
+  /// Around a panel that stands over the chat.
+  final Color panelShadow;
+
   /// A copy with the named fields replaced.
   FullPlayerTokens copyWith({
     Color? sheet,
@@ -137,6 +147,8 @@ final class FullPlayerTokens {
     Color? cover,
     Color? onCover,
     Color? coverShade,
+    Color? shadow,
+    Color? panelShadow,
   }) => FullPlayerTokens(
     sheet: sheet ?? this.sheet,
     block: block ?? this.block,
@@ -157,6 +169,8 @@ final class FullPlayerTokens {
     cover: cover ?? this.cover,
     onCover: onCover ?? this.onCover,
     coverShade: coverShade ?? this.coverShade,
+    shadow: shadow ?? this.shadow,
+    panelShadow: panelShadow ?? this.panelShadow,
   );
 
   List<Color> get _colors => [
@@ -179,6 +193,8 @@ final class FullPlayerTokens {
     cover,
     onCover,
     coverShade,
+    shadow,
+    panelShadow,
   ];
 
   /// Interpolates every field between [a] and [b].
@@ -208,6 +224,8 @@ final class FullPlayerTokens {
     cover: Color.lerp(a.cover, b.cover, t)!,
     onCover: Color.lerp(a.onCover, b.onCover, t)!,
     coverShade: Color.lerp(a.coverShade, b.coverShade, t)!,
+    shadow: Color.lerp(a.shadow, b.shadow, t)!,
+    panelShadow: Color.lerp(a.panelShadow, b.panelShadow, t)!,
   );
 
   @override

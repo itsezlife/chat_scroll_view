@@ -48,7 +48,11 @@ void main() {
     ViewOnceRequest request,
   ) {
     ViewOnceRefusal? refusal;
-    unawaited(rig.once.open(request).then((it) => refusal = it));
+    unawaited(
+      rig.once.open(request).then((it) {
+        if (it case ViewOnceOpening$Refused(:final reason)) refusal = reason;
+      }),
+    );
     async.flushMicrotasks();
     return refusal;
   }
@@ -95,12 +99,17 @@ void main() {
       test('V-43, P-67 $name: a burst of taps opens it once', () {
         fakeAsync((async) {
           final rig = ViewOnceRig(policy: policy);
+          final came = <ViewOnceOpening>[];
           for (var tap = 0; tap < 5; tap++) {
-            unawaited(rig.once.open(ViewOnceRig.request()));
+            unawaited(rig.once.open(ViewOnceRig.request()).then(came.add));
           }
           async.flushMicrotasks();
-          unawaited(rig.once.open(ViewOnceRig.request(message: 2)));
+          unawaited(
+            rig.once.open(ViewOnceRig.request(message: 2)).then(came.add),
+          );
           async.flushMicrotasks();
+          expect(came.whereType<ViewOnceOpening$Opened>(), hasLength(1));
+          expect(came.whereType<ViewOnceOpening$Ignored>(), hasLength(5));
           expect(rig.backend.created, hasLength(1));
           expect(rig.arbiter.handles, hasLength(1));
         });

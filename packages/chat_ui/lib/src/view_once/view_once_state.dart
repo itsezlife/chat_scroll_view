@@ -26,6 +26,53 @@ enum ViewOnceRefusal {
   unplayable,
 }
 
+/// What came of the wish to open a view-once item.
+@immutable
+sealed class ViewOnceOpening {
+  const ViewOnceOpening();
+
+  /// It is open.
+  const factory ViewOnceOpening.opened() = ViewOnceOpening$Opened;
+
+  /// It did not open, for [ViewOnceOpening$Refused.reason].
+  const factory ViewOnceOpening.refused(ViewOnceRefusal reason) =
+      ViewOnceOpening$Refused;
+
+  /// Nothing was done: one is open already or on its way.
+  const factory ViewOnceOpening.ignored() = ViewOnceOpening$Ignored;
+}
+
+/// See [ViewOnceOpening.opened].
+final class ViewOnceOpening$Opened extends ViewOnceOpening {
+  /// It is open.
+  const ViewOnceOpening$Opened();
+}
+
+/// See [ViewOnceOpening.refused].
+final class ViewOnceOpening$Refused extends ViewOnceOpening {
+  /// It did not open for [reason].
+  const ViewOnceOpening$Refused(this.reason);
+
+  /// Why.
+  final ViewOnceRefusal reason;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ViewOnceOpening$Refused && other.reason == reason;
+
+  @override
+  int get hashCode => reason.hashCode;
+
+  @override
+  String toString() => 'ViewOnceOpening.refused(${reason.name})';
+}
+
+/// See [ViewOnceOpening.ignored].
+final class ViewOnceOpening$Ignored extends ViewOnceOpening {
+  /// Nothing was done.
+  const ViewOnceOpening$Ignored();
+}
+
 /// How a view-once item on its surface goes.
 enum ViewOncePhase {
   /// It loads.

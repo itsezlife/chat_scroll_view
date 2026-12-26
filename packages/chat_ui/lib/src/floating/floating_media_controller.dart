@@ -114,11 +114,14 @@ final class FloatingMediaController
       _row?.removeListener(_look);
       _item = item;
       _rowHad = false;
-      final id = item == null ? null : _itemOf(item);
-      _row = id == null ? null : _rows.canShow(id);
-      _row?.addListener(_look);
+      _row = null;
       _wait = null;
-      if (item != null && _state.value.item == null) _waitForRow();
+      if (item != null) {
+        if (_itemOf(item) case final id?) {
+          _row = _rows.canShow(id)..addListener(_look);
+        }
+        if (_state.value.item == null) _waitForRow();
+      }
     }
     _look();
   }
@@ -210,8 +213,10 @@ final class FloatingMediaController
   /// it, in the window's coordinates; null when no row had it since the item
   /// started. For a picture that flies between the two.
   Rect? get rowRect {
-    final id = _rowHad && _item != null ? _itemOf(_item!) : null;
-    return id == null ? null : _rows.rectOf(id);
+    if (_item case final item? when _rowHad) {
+      if (_itemOf(item) case final id?) return _rows.rectOf(id);
+    }
+    return null;
   }
 
   /// Hides the float for a while; its item plays on.

@@ -372,22 +372,30 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
   void _onPhase() {
     final phase = _session.phase.value;
     if (phase.ownerKey case final owner?) _$lastOwner = owner;
-    if (phase case RecordPhase$Refused(:final reason)) {
-      // What it was before follows in the same turn: there is nothing to show.
-      if (_isMine) _onRefused?.call(reason);
-      return;
+    switch (phase) {
+      case RecordPhase$Refused(:final reason):
+        // What it was before follows in the same turn: there is nothing to
+        // show.
+        if (_isMine) _onRefused?.call(reason);
+        return;
+      case RecordPhase$Starting():
+        _$ending = null;
+      case RecordPhase$Idle():
+        _$locksAtStart = false;
+      case RecordPhase():
+        _$locksAtStart = false;
+        _$ending = null;
     }
-    if (phase is! RecordPhase$Starting) _$locksAtStart = false;
-    if (phase is! RecordPhase$Idle) _$ending = null;
+    final isIdle = phase is RecordPhase$Idle;
     // One long enough finishes or waits before the session is idle again.
-    final wasTooShort = phase is RecordPhase$Idle && _$ends;
+    final wasTooShort = isIdle && _$ends;
     final recorded = _recordedOf(value.phase);
     // The system's question took the press: it was held long enough.
     final wasAsked = switch (value.phase) {
       RecordPhase$Starting(:final step) => step == RecordStartStep.asking,
       RecordPhase() => false,
     };
-    _$wasTooShort = wasTooShort || phase is RecordPhase$Idle && _$wasTooShort;
+    _$wasTooShort = wasTooShort || isIdle && _$wasTooShort;
     _refresh();
     _tellActivity();
     if (wasTooShort && !wasAsked && !_$hints) {
@@ -395,7 +403,7 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
         _request(const RecordIntent.showHint(RecordHint.hold));
       }
     }
-    if (phase is RecordPhase$Idle && _$restores) {
+    if (isIdle && _$restores) {
       // After whatever the session is in the middle of.
       scheduleMicrotask(_restore);
     }

@@ -566,6 +566,14 @@ class FullPlayerActionsState extends State<FullPlayerActionsButton> {
             shown.cast is PlayerCastState$Unavailable
         ? full.policy.actions.single
         : null;
+    final (icon, label, onTap) = switch (only) {
+      final action? => (
+        _iconOf(action),
+        _labelOf(strings, action),
+        () => full.act(action, item: widget.item),
+      ),
+      null => (ChromeIconId.more, strings.more, open),
+    };
     return PlayerMenuAnchor(
       key: _menu,
       menu: widget.view.style.menu,
@@ -575,12 +583,10 @@ class FullPlayerActionsState extends State<FullPlayerActionsButton> {
           widget.child ??
           FullPlayerButton(
             ink: widget.spec.ink,
-            label: only == null ? strings.more : _labelOf(strings, only),
-            onTap: only == null
-                ? open
-                : () => full.act(only, item: widget.item),
+            label: label,
+            onTap: onTap,
             child: ChromeIcon(
-              only == null ? ChromeIconId.more : _iconOf(only),
+              icon,
               size: widget.spec.glyph,
               color: widget.isRow ? tokens.iconIdle : tokens.icon,
             ),

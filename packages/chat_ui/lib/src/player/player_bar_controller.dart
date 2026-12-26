@@ -583,8 +583,10 @@ final class PlayerBarController
     _shownItem = item;
     _speed.drop();
     _facts?.removeListener(_refresh);
-    _facts = item == null ? null : _factsOf(item);
-    _facts?.addListener(_refresh);
+    _facts = switch (item) {
+      final item? => _factsOf(item)..addListener(_refresh),
+      null => null,
+    };
     // The last step: it tells the state, and the slot may too.
     _letGo();
   }
@@ -597,7 +599,11 @@ final class PlayerBarController
     if (item == _loadingItem) return;
     _loadingItem = item;
     _loadingWait?.cancel();
-    final wait = item == null ? null : _policy.loadingAfter;
+    if (item == null) {
+      _saysLoading = false;
+      return;
+    }
+    final wait = _policy.loadingAfter;
     _saysLoading = wait == Duration.zero;
     if (wait == null || _saysLoading) return;
     _loadingWait = Timer(wait, () {

@@ -36,7 +36,7 @@ final class NoticePreviews {
     _$turn++;
     _$sounding?.stop();
     _$sounding = null;
-    if (preview is SoundPreview$Play) unawaited(_play(preview.sound));
+    if (preview case SoundPreview$Play(:final sound)) unawaited(_play(sound));
   }
 
   Future<void> _play(PlayableNoticeSound sound) async {

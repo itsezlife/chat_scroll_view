@@ -57,9 +57,6 @@ abstract final class ViewOnceSurface {
   /// The key of the button that closes it.
   static const ValueKey<String> closeKey = ValueKey('view-once-close');
 
-  // The controllers a surface is on its way for: the volume is asked first.
-  static final Expando<bool> _opening = Expando('ViewOnceSurface');
-
   /// Opens [request] by [once]; completes once the surface has gone. A second
   /// call while one is open does nothing.
   ///
@@ -79,15 +76,14 @@ abstract final class ViewOnceSurface {
     ValueChanged<ViewOnceRefusal>? onRefused,
     TransitionBuilder? overlay,
   }) async {
-    if (once.value is! ViewOnceState$Closed || _opening[once] == true) return;
-    _opening[once] = true;
-    final ViewOnceRefusal? refusal;
-    try {
-      refusal = await once.open(request);
-    } finally {
-      _opening[once] = null;
+    switch (await once.open(request)) {
+      case ViewOnceOpening$Ignored():
+        return;
+      case ViewOnceOpening$Refused(:final reason):
+        return onRefused?.call(reason);
+      case ViewOnceOpening$Opened():
+        break;
     }
-    if (refusal != null) return onRefused?.call(refusal);
     if (once.isDisposed || once.value is ViewOnceState$Closed) return;
     if (!context.mounted) {
       once
@@ -97,9 +93,7 @@ abstract final class ViewOnceSurface {
     }
     final look = style.backdrop;
     final palette = ChromeThemeScope.paletteOf(context);
-    final tone = palette.brightness == Brightness.dark
-        ? look.darkTone
-        : look.lightTone;
+    final tone = look.toneOf(palette.brightness);
     final still = BackdropSnapshot.capture(
       context,
       downscale: look.downscale,
@@ -539,15 +533,14 @@ class _Backdrop extends StatelessWidget {
         child: ColoredBox(color: look.bare),
       );
     }
-    final isDark =
-        ChromeThemeScope.paletteOf(context).brightness == Brightness.dark;
+    final palette = ChromeThemeScope.paletteOf(context);
     return Stack(
       fit: StackFit.expand,
       children: [
         BackdropSnapshotView(snapshot: still, opacity: once.open),
         FadeTransition(
           opacity: once.open,
-          child: ColoredBox(color: isDark ? look.darkDim : look.lightDim),
+          child: ColoredBox(color: look.dimOf(palette.brightness)),
         ),
       ],
     );

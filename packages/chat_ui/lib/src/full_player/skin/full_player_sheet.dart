@@ -531,10 +531,7 @@ class _FullPlayerSheetState extends State<FullPlayerSheet>
               : null,
           boxShadow: [
             if (spec.shadow > 0)
-              BoxShadow(
-                color: const Color(0x1F000000),
-                blurRadius: spec.shadow,
-              ),
+              BoxShadow(color: tokens.shadow, blurRadius: spec.shadow),
           ],
         ),
         child: Padding(

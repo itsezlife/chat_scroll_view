@@ -25,9 +25,7 @@ class ViewOnceButton extends StatelessWidget {
         onTap: once.controller.close,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: palette.brightness == Brightness.dark
-                ? look.darkFill
-                : look.lightFill,
+            color: look.fillOf(palette.brightness),
             borderRadius: corners,
           ),
           child: SizedBox(

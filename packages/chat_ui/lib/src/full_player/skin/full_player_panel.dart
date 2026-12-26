@@ -103,7 +103,7 @@ class _FullPlayerPanelState extends State<FullPlayerPanel> {
         boxShadow: [
           if (spec.elevation > 0)
             BoxShadow(
-              color: const Color(0x33000000),
+              color: tokens.panelShadow,
               blurRadius: spec.elevation,
               offset: Offset(0, spec.elevation / 4),
             ),

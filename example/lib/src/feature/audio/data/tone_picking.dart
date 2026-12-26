@@ -27,17 +27,21 @@ final class TonePicking {
   /// Lets the user pick one file; null when they picked none.
   Future<ToneCandidate?> pick() async {
     final files = await (await intake()).pickFiles(multiple: false);
-    final file = files.firstOrNull;
-    if (file == null) return null;
-    final IntakeFile(:source, :name, :size, :mimeType) = file;
     // Only a browser gives anything but a path, and there no tone is added.
-    if (source is! IntakeSource$Path) return null;
-    return ToneCandidate(
-      file: Uri.file(source.path),
-      name: name,
-      bytes: size,
-      length: size > maxBytes ? null : ToneLength.of(await read(source.path)),
-      mimeType: mimeType,
-    );
+    if (files.firstOrNull case IntakeFile(
+      source: IntakeSource$Path(:final path),
+      :final name,
+      :final size,
+      :final mimeType,
+    )) {
+      return ToneCandidate(
+        file: Uri.file(path),
+        name: name,
+        bytes: size,
+        length: size > maxBytes ? null : ToneLength.of(await read(path)),
+        mimeType: mimeType,
+      );
+    }
+    return null;
   }
 }

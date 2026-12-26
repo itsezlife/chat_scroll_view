@@ -31,8 +31,9 @@ import 'package:mpx_player/mpx_player.dart';
 ///   onSpent: chat.dropContentOf,
 ///   device: device,
 /// );
-/// final refusal = await once.open(request);
-/// if (refusal != null) denials.show(refusal);
+/// if (await once.open(request) case ViewOnceOpening$Refused(:final reason)) {
+///   denials.show(reason);
+/// }
 /// ```
 ///
 /// ## What the user does
@@ -146,17 +147,17 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
 
   // --- What the user asks ---
 
-  /// Opens [request], or says why it does not. Null also while another one is
-  /// open: a second tap does nothing.
-  Future<ViewOnceRefusal?> open(ViewOnceRequest request) async {
+  /// Opens [request], or says why it does not. While another one is open or on
+  /// its way it is ignored: a second tap does nothing.
+  Future<ViewOnceOpening> open(ViewOnceRequest request) async {
     if (_isDisposed || _isOpening || value is! ViewOnceState$Closed) {
-      return null;
+      return const ViewOnceOpening.ignored();
     }
     if (policy.place == ViewOncePlace.elsewhere) {
-      return ViewOnceRefusal.elsewhereOnly;
+      return const ViewOnceOpening.refused(ViewOnceRefusal.elsewhereOnly);
     }
     if (policy.refusesRecorded && _device.isScreenRecorded) {
-      return ViewOnceRefusal.screenRecorded;
+      return const ViewOnceOpening.refused(ViewOnceRefusal.screenRecorded);
     }
     if (policy.refusesSilent.covers(isIncoming: request.isIncoming)) {
       _isOpening = true;
@@ -166,13 +167,16 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
       } finally {
         _isOpening = false;
       }
-      if (_isDisposed) return null;
+      if (_isDisposed) return const ViewOnceOpening.ignored();
       if (volume != null && volume <= 0) {
         _device.showVolume();
-        return ViewOnceRefusal.soundOff;
+        return const ViewOnceOpening.refused(ViewOnceRefusal.soundOff);
       }
     }
-    return _open(request);
+    return switch (_open(request)) {
+      final reason? => ViewOnceOpening.refused(reason),
+      null => const ViewOnceOpening.opened(),
+    };
   }
 
   ViewOnceRefusal? _open(ViewOnceRequest request) {
@@ -386,12 +390,11 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
           PlayerPhase.buffering:
         break;
     }
-    final sounds = engine.playing && engine.phase == PlayerPhase.ready;
-    final phase = play.isHeld
-        ? ViewOncePhase.held
-        : sounds
-        ? ViewOncePhase.playing
-        : ViewOncePhase.loading;
+    final phase = switch (engine.phase) {
+      _ when play.isHeld => ViewOncePhase.held,
+      PlayerPhase.ready when engine.playing => ViewOncePhase.playing,
+      _ => ViewOncePhase.loading,
+    };
     _$state.value = shown.copyWith(phase: phase);
     if (phase == ViewOncePhase.playing && !play.hasSounded) {
       play.hasSounded = true;

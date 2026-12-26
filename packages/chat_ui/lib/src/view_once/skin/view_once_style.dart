@@ -306,6 +306,18 @@ final class ViewOnceBackdropLook {
   /// What is behind the message where the host has no
   /// `BackdropSnapshotSource` around its navigator.
   final Color bare;
+
+  /// The still's tone in a theme of [brightness].
+  ViewOnceTone toneOf(Brightness brightness) => switch (brightness) {
+    Brightness.light => lightTone,
+    Brightness.dark => darkTone,
+  };
+
+  /// What lies over the still in a theme of [brightness].
+  Color dimOf(Brightness brightness) => switch (brightness) {
+    Brightness.light => lightDim,
+    Brightness.dark => darkDim,
+  };
 }
 
 /// How the surface comes and goes. Under an instant motion speed it does
@@ -880,6 +892,12 @@ final class ViewOnceButtonLook {
 
   /// How it answers a press; null for its ink alone.
   final ChromeInkScale? press;
+
+  /// The pill in a theme of [brightness].
+  Color fillOf(Brightness brightness) => switch (brightness) {
+    Brightness.light => lightFill,
+    Brightness.dark => darkFill,
+  };
 }
 
 /// The dust a spent message crumbles into: its picture in small squares, each
