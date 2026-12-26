@@ -434,7 +434,7 @@ final class RecordLeavePainter extends RecordCirclePainter {
     final moment = skin.moment;
     final motion = skin.style.motion;
     final place = skin.dotPlace;
-    if (moment.leaving == RecordLeaving.sent && place != null) {
+    if (_outlivesRow(moment.leaving) && place != null) {
       RecordDotPainter.paintDot(
         canvas,
         size.center(Offset(along(place.dx), place.dy)),
@@ -611,6 +611,10 @@ final class RecordLiveWavePainter extends CustomPainter {
       oldDelegate.color != color;
 }
 
+/// Whether the dot of a recording that left goes on after its row.
+bool _outlivesRow(RecordLeaving? leaving) =>
+    leaving == RecordLeaving.sent || leaving == RecordLeaving.takenBack;
+
 /// Draws the dot beside the time, in the middle of its box.
 final class RecordDotPainter extends CustomPainter {
   /// A painter of [skin]'s dot.
@@ -626,8 +630,8 @@ final class RecordDotPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final moment = skin.moment;
-    // A sent one's dot outlives the row: the leave painter has it.
-    if (!moment.isShown || moment.leaving == RecordLeaving.sent) return;
+    // A dot that outlives the row is the leave painter's.
+    if (!moment.isShown || _outlivesRow(moment.leaving)) return;
     RecordDotPainter.paintDot(
       canvas,
       size.center(Offset.zero),

@@ -128,6 +128,67 @@ void main() {
     });
   });
 
+  group('before it records', () {
+    Future<TestGesture> press(SkinRig rig) async {
+      rig.session.holdsStart = true;
+      final press = await rig.tester.startGesture(rig.middle);
+      await rig.tester.pump(const Duration(milliseconds: 160));
+      await rig.tester.pump();
+      return press;
+    }
+
+    testWidgets('TB-02 it is there at once, and its time stands', (
+      tester,
+    ) async {
+      final rig = await SkinRig.pump(tester);
+      await press(rig);
+      expect(rig.record.value.phase, isA<RecordPhase$Starting>());
+      expect(rig.skin.moment.isShown, isTrue);
+      expect(rig.skin.panel.value, ChatRecordPanel.recording);
+      await rig.run(const Duration(milliseconds: 300));
+      expect(rig.skin.time, '0:00,0');
+      expect(RecordCircleFrame.at(rig.skin.moment, rig.skin.style).radius, 41);
+      final age = rig.skin.moment.age;
+      rig.session.open();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(rig.record.value.phase, isA<RecordPhase$RecordingHeld>());
+      expect(rig.skin.moment.age, greaterThanOrEqualTo(age), reason: 'one');
+      rig.stop();
+    });
+
+    testWidgets('TB-03 it locks at once', (tester) async {
+      final rig = await SkinRig.pump(tester);
+      final finger = await press(rig);
+      await rig.slide(finger, const Offset(0, -80));
+      expect(rig.record.value.phase, isA<RecordPhase$Starting>());
+      expect(rig.skin.moment.isLocked, isTrue);
+      await finger.up();
+      await rig.run(const Duration(milliseconds: 500));
+      final since = rig.skin.moment.lockedFor!;
+      rig.session.open();
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(rig.record.value.phase, isA<RecordPhase$RecordingLocked>());
+      expect(rig.skin.moment.lockedFor, greaterThan(since), reason: 'once');
+      rig.stop();
+    });
+
+    testWidgets('a look may wait until it records', (tester) async {
+      for (final style in [
+        ChatRecordStyle.android.copyWith(comesAtStart: false),
+        ChatRecordStyle.ios,
+        ChatRecordStyle.desktop,
+        ChatRecordStyle.web,
+      ]) {
+        final rig = await SkinRig.pump(tester, style: style);
+        await press(rig);
+        expect(rig.record.value.phase, isA<RecordPhase$Starting>());
+        expect(rig.skin.moment.isShown, isFalse);
+        expect(rig.skin.panel.value, ChatRecordPanel.none);
+      }
+    });
+  });
+
   group('leaving', () {
     testWidgets('sent, the row is held for its way out', (tester) async {
       final rig = await SkinRig.pump(tester);
@@ -162,6 +223,82 @@ void main() {
       expect(rig.skin.dust, isNull);
       expect(rig.skin.moment.isShown, isFalse);
       expect(rig.sent, isEmpty);
+    });
+
+    testWidgets('TB-04 let go before it records, it is taken back', (
+      tester,
+    ) async {
+      final rig = await SkinRig.pump(tester);
+      rig.session.holdsStart = true;
+      final press = await tester.startGesture(rig.middle);
+      await tester.pump(const Duration(milliseconds: 160));
+      await tester.pump();
+      await rig.run(const Duration(milliseconds: 500));
+      await press.up();
+      expect(rig.skin.moment.leaving, RecordLeaving.takenBack);
+      expect(rig.skin.dust, isNull);
+      expect(rig.skin.panel.value, ChatRecordPanel.recording);
+      await rig.run(const Duration(milliseconds: 80));
+      expect(rig.skin.panel.value, ChatRecordPanel.none);
+      expect(rig.skin.moment.isShown, isTrue);
+      await rig.run(const Duration(milliseconds: 80));
+      expect(rig.skin.moment.isShown, isFalse);
+      expect(rig.sent, isEmpty);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(tester.binding.hasScheduledFrame, isFalse);
+    });
+
+    testWidgets('TB-05 TB-06 let go under the shortest too', (tester) async {
+      final rig = await SkinRig.pump(
+        tester,
+        minimum: const Duration(milliseconds: 700),
+      );
+      final press = await rig.tester.startGesture(rig.middle);
+      await tester.pump(const Duration(milliseconds: 160));
+      await tester.pump();
+      await rig.run(const Duration(milliseconds: 600));
+      expect(rig.skin.elapsed, greaterThan(const Duration(milliseconds: 300)));
+      await press.up();
+      expect(rig.skin.moment.leaving, RecordLeaving.takenBack);
+      rig.stop();
+    });
+
+    testWidgets('TB-07 TB-08 cancelled, it is taken back while it still comes '
+        'in, and thrown away later', (tester) async {
+      Future<RecordLeaving?> cancelledAfter(
+        int milliseconds, {
+        ChatRecordStyle style = ChatRecordStyle.android,
+      }) async {
+        final rig = await SkinRig.pump(tester, style: style);
+        rig.record.activate();
+        await tester.pump();
+        await tester.pump();
+        rig.skin.advance(
+          Duration(milliseconds: milliseconds) - rig.skin.moment.age,
+        );
+        rig.skin.cancel();
+        final how = rig.skin.moment.leaving;
+        rig.stop();
+        return how;
+      }
+
+      expect(await cancelledAfter(299), RecordLeaving.takenBack);
+      expect(await cancelledAfter(300), RecordLeaving.cancelled);
+      const android = ChatRecordStyle.android;
+      final own = android.copyWith(
+        motion: android.motion.copyWith(
+          takesBackWithin: const Duration(milliseconds: 100),
+        ),
+      );
+      expect(await cancelledAfter(100, style: own), RecordLeaving.cancelled);
+      final never = android.copyWith(
+        motion: android.motion.copyWith(takesBack: false),
+      );
+      expect(await cancelledAfter(20, style: never), RecordLeaving.cancelled);
+      expect(
+        await cancelledAfter(20, style: ChatRecordStyle.ios),
+        RecordLeaving.cancelled,
+      );
     });
 
     testWidgets('a new press takes over from a leave', (tester) async {

@@ -12,6 +12,9 @@ enum RecordLeaving {
   /// It was thrown away.
   cancelled,
 
+  /// It had hardly begun: the control goes the way it came.
+  takenBack,
+
   /// It goes on as something else: the preview.
   kept,
 }
@@ -93,6 +96,19 @@ final class RecordMoment {
 
   /// Since it left.
   final Duration leftFor;
+
+  /// How long the control was on its way in: one that is taken back stops
+  /// coming.
+  Duration get cameFor => switch (leaving) {
+    RecordLeaving.takenBack when age > leftFor => age - leftFor,
+    RecordLeaving.takenBack => Duration.zero,
+    _ => age,
+  };
+
+  /// How far the control was taken back, 0 to 1.
+  double takenBackIn(RecordMotion motion) => leaving == RecordLeaving.takenBack
+      ? progressOf(motion.takeBack, leftFor)
+      : 0;
 
   /// Whether the recording goes on by itself.
   bool get isLocked => lockedFor != null;

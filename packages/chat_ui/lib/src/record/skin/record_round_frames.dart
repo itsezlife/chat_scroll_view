@@ -170,7 +170,9 @@ final class RecordRoundMoment {
   /// sent comes all the way and waits for its row.
   Duration get cameFor => switch (leaving) {
     null || RecordLeaving.sent => age,
-    RecordLeaving.cancelled || RecordLeaving.kept => _after(age, leftFor),
+    RecordLeaving.cancelled ||
+    RecordLeaving.takenBack ||
+    RecordLeaving.kept => _after(age, leftFor),
   };
 }
 
@@ -267,7 +269,10 @@ final class RecordRoundFrame {
           scale *= _mix(1, motion.giveUpScale, gone);
           isOver = gone >= 1;
         }
-      case RecordLeaving.sent || RecordLeaving.cancelled || RecordLeaving.kept:
+      case RecordLeaving.sent ||
+          RecordLeaving.cancelled ||
+          RecordLeaving.takenBack ||
+          RecordLeaving.kept:
         goes(RecordMoment.progressOf(motion.leave, moment.leftFor));
     }
 
