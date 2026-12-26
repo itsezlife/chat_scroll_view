@@ -261,6 +261,40 @@ posts has its channel's sound, unless `playsPostedNotices`. The model gives no
 alert for the open chat with `inChatSound` off, so `messageReceived` is then
 not felt either.
 
+### Choosing the sound of notices
+
+```dart
+final picker = SoundPickerController(
+  scope: SoundPickerScope.chat(chat.id, chat.kind), // or .kind(ChatKind.group)
+  policy: SoundPickerPolicy.of(platform),
+  catalog: tones,                                   // the host's ToneCatalog
+  sounds: () => settings.value.sounds,
+  onSave: settings.saveSounds,
+  onPreview: (preview) => switch (preview) {
+    SoundPreview$Play(:final sound) => samples.playAskedFor(sound),
+    SoundPreview$Stop() => samples.stop(),
+  },
+)..addNoticeListener(showOnThePicker);
+```
+
+It has no widgets: one `SoundPickerState` (the choice, the tones, a phase)
+and what the user does. A row plays as it is chosen and stops on another row
+and on leaving; a burst of taps on a row is heard once. A tone whose file is
+not on the device is asked for and not played.
+
+| | Android | iOS | Desktop | Web |
+| --- | --- | --- | --- | --- |
+| Saved | on leaving | on `confirm` | on `confirm` | at once |
+| The volume | no | no | yes | no |
+| Tones, adding one | yes | yes | yes | no |
+| An added tone is chosen | no | no | yes | — |
+| A chat's default | the app's sound | what its kind has | the app's sound | the app's sound |
+
+`add` takes the file the host let the user pick and holds it to the
+catalogue's `ToneRules`; one that is refused adds nothing, and the notice
+names the reason and the rules. A deleted tone that was chosen gives way to
+the default.
+
 ## The message menu
 
 The viewport (`chat_scroll_view`) reports a menu gesture as a

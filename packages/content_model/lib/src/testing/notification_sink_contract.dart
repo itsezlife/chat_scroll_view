@@ -77,7 +77,11 @@ abstract final class NotificationSinkContract {
       test('alerts without a notification complete', () async {
         await sink().alert(const NoticeAlert.inChat(), chat: chat);
         await sink().alert(
-          const NoticeAlert.inApp(sound: true, vibrate: false, preview: false),
+          const NoticeAlert.inApp(
+            sound: NoticeSound.standard(),
+            vibrate: false,
+            preview: false,
+          ),
           chat: chat,
         );
       });

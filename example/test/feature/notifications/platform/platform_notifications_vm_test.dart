@@ -132,7 +132,7 @@ void main() {
     await sink.post(
       notices(team, [3], kind: ChatKind.group),
       alert: const NoticeAlert.inApp(
-        sound: true,
+        sound: NoticeSound.standard(),
         vibrate: false,
         preview: true,
       ),

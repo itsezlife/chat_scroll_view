@@ -6,6 +6,44 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- The sound of a notice is a choice (ADR 058 amendment): `NoticeSound` is the
+  app's own, none, or a tone by the host's id, with an optional volume.
+  - `NotificationSettings.sounds` (`NoticeSounds`) holds one per kind of chat
+    and one for each chat that has its own; a chat's wins over its kind's.
+    `NoticeSoundsCodec` writes them for a host's store.
+  - `NoticeAlert.system`, `inApp` and `banner` carry the resolved choice.
+    **Breaking**: `sound` was a boolean; `sound.isSilent` is the old `!sound`.
+  - `NotificationPolicy.choiceInFront`, `choiceHidden` and `choiceVolume` say
+    how much of the choice a platform follows. The policy has a `copyWith`.
+
+- The tones to choose from:
+  - `ToneCatalog`, a seam over the host's tones: the list, a tone's file
+    (`ToneFile`: ready, pending, missing), add and remove. `FakeToneCatalog`
+    and `ToneCatalogContract` in `testing.dart`.
+  - `ToneRules`: the one check of a file that is to become a tone (type, size,
+    length, count), with a preset per platform and the typed `ToneRefusal`.
+  - `PlayableNoticeSound.of`: what a choice plays now. A tone that is missing,
+    on its way or cannot be looked up plays the default sound, never silence.
+
+- What takes a notice's sound, all of it in `NotificationPolicy`:
+  - `MessageNotifications` takes `activity` (a recording, a call; the host
+    feeds a plain `NoticeActivity`) and `quietModes`, a `QuietModes` seam over
+    the system's own, with a fake and a contract. `soundsWhileRecording`,
+    `soundsInCall`, `quietModes` and `silencing` say what they do.
+  - `soundLimit` (`NoticeSoundLimit`): in a group or a channel two sounds, and
+    then none until three minutes have passed without one. On in the Android
+    preset; a third message there is posted quietly now. `soundLimitOf` gives a
+    chat its own.
+  - `openChat`: a desktop chat that is open but does not read a message as it
+    arrives notifies of it. The host answers `readsOnArrival`; without it
+    nothing changes.
+  - `soundSettingAlways`: on the desktop and the web the in-app sound setting
+    turns the sound of every alert off, a hidden app's too.
+  - `SyncUpdate.newMessage` has `silent`: such a message makes no sound, and
+    where only a banner shows it, the banner is quiet.
+  - `NotificationOp.silenced` reports the gate. **Breaking** for an exhaustive
+    switch over `NotificationOp`.
+
 - Transcription (`src/transcription/`, ADR 063): the `Transcription` seam
   (a watchable `TranscriptionState` and the host's `TranscriptionAccess` per
   item, typed failures), `TranscriptionBoard` for its implementations,

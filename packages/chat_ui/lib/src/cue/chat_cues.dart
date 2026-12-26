@@ -38,11 +38,15 @@ final class ChatCues {
         _raise(policy.received);
         return const NoticeAlert.none();
       case NoticeAlert$InApp(:final sound, :final vibrate):
-        _raise(policy.notice, sound: sound, haptic: vibrate);
+        _raise(policy.notice, sound: !sound.isSilent, haptic: vibrate);
         return const NoticeAlert.none();
       case NoticeAlert$Banner(:final notice, :final sound, :final vibrate):
-        _raise(policy.notice, sound: sound, haptic: vibrate);
-        return NoticeAlert.banner(notice, sound: false, vibrate: false);
+        _raise(policy.notice, sound: !sound.isSilent, haptic: vibrate);
+        return NoticeAlert.banner(
+          notice,
+          sound: const NoticeSound.none(),
+          vibrate: false,
+        );
       case NoticeAlert$None() || NoticeAlert$System():
         return alert;
     }
@@ -53,10 +57,10 @@ final class ChatCues {
   /// of the notification. Its vibration stays the notification's.
   NoticeAlert posted(NoticeAlert alert) {
     if (!policy.playsPostedNotices) return alert;
-    if (alert is! NoticeAlert$InApp || !alert.sound) return alert;
+    if (alert is! NoticeAlert$InApp || alert.sound.isSilent) return alert;
     _raise(policy.notice, haptic: false);
     return NoticeAlert.inApp(
-      sound: false,
+      sound: const NoticeSound.none(),
       vibrate: alert.vibrate,
       preview: alert.preview,
     );
