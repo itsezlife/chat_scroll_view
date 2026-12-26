@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'backend/account_chats_test.dart' as account_chats_test;
 import 'backend/account_commands_test.dart' as account_commands_test;
+import 'backend/account_library_test.dart' as account_library_test;
 import 'backend/account_messages_test.dart' as account_messages_test;
 import 'backend/account_reactions_test.dart' as account_reactions_test;
 import 'backend/backend_imports_test.dart' as backend_imports_test;
@@ -20,10 +21,19 @@ import 'backend/fake/chat_server_link_test.dart' as chat_server_link_test;
 import 'backend/fake/chat_server_requests_test.dart'
     as chat_server_requests_test;
 import 'backend/fake/chat_server_test.dart' as chat_server_test;
+import 'backend/fake/fixtures/animated_emoji_pack_test.dart'
+    as animated_emoji_pack_test;
 import 'backend/fake/fixtures/bundled_account_test.dart'
     as bundled_account_test;
+import 'backend/fake/fixtures/bundled_packs_test.dart' as bundled_packs_test;
 import 'backend/fake/fixtures/chat_data_source_bodies_test.dart'
     as chat_data_source_bodies_test;
+import 'backend/fake/fixtures/lottie_sticker_pack_test.dart'
+    as lottie_sticker_pack_test;
+import 'backend/fake/fixtures/static_sticker_pack_test.dart'
+    as static_sticker_pack_test;
+import 'backend/fake/fixtures/video_sticker_pack_test.dart'
+    as video_sticker_pack_test;
 import 'backend/fake/history_changes_test.dart' as history_changes_test;
 import 'backend/fake/presence_source_test.dart' as presence_source_test;
 import 'backend/fake/reaction_peers_test.dart' as reaction_peers_test;
@@ -84,15 +94,8 @@ import 'chat_perf/semantics_test.dart' as chat_perf_semantics_test;
 import 'chat_perf/table_test.dart' as chat_perf_table_test;
 import 'chat_perf/trace_counts_test.dart' as chat_perf_trace_counts_test;
 import 'common/config/app_config_test.dart' as app_config_test;
-import 'common/content/animated_emoji_pack_test.dart'
-    as animated_emoji_pack_test;
 import 'common/content/app_reaction_set_test.dart' as app_reaction_set_test;
-import 'common/content/lottie_sticker_pack_test.dart'
-    as lottie_sticker_pack_test;
 import 'common/content/packed_path_test.dart' as packed_path_test;
-import 'common/content/static_sticker_pack_test.dart'
-    as static_sticker_pack_test;
-import 'common/content/video_sticker_pack_test.dart' as video_sticker_pack_test;
 import 'common/l10n/app_language_test.dart' as app_language_test;
 import 'common/l10n/arb_keys_test.dart' as arb_keys_test;
 import 'common/l10n/chrome_strings_l10n_test.dart' as chrome_strings_l10n_test;
@@ -344,6 +347,8 @@ import 'feature/diagnostics/data/diagnostics_journal_test.dart'
 import 'feature/diagnostics/widget/diagnostics_page_test.dart'
     as diagnostics_page_test;
 import 'feature/feature_layers_test.dart' as feature_layers_test;
+import 'feature/initialization/data/account_packs_launch_test.dart'
+    as account_packs_launch_test;
 import 'feature/initialization/data/app_binding_test.dart' as app_binding_test;
 import 'feature/initialization/data/app_migrator_test.dart'
     as app_migrator_test;
@@ -614,7 +619,7 @@ import 'feature/outbox/data/send_progress_test.dart' as send_progress_test;
 import 'feature/outbox/data/sent_files_test.dart' as sent_files_test;
 import 'feature/outbox/widget/source_lost_prompt_test.dart'
     as source_lost_prompt_test;
-import 'feature/packs/data/bundled_packs_test.dart' as bundled_packs_test;
+import 'feature/packs/data/account_packs_test.dart' as account_packs_test;
 import 'feature/packs/data/chat_pack_targets_test.dart'
     as chat_pack_targets_test;
 import 'feature/packs/data/corpus_sticker_pack_test.dart'
@@ -624,6 +629,7 @@ import 'feature/packs/data/deferred_library_view_test.dart'
 import 'feature/packs/data/giphy_client_test.dart' as giphy_client_test;
 import 'feature/packs/data/giphy_content_test.dart' as giphy_content_test;
 import 'feature/packs/data/giphy_gif_source_test.dart' as giphy_gif_source_test;
+import 'feature/packs/data/held_content_test.dart' as held_content_test;
 import 'feature/packs/data/installed_packs_source_test.dart'
     as installed_packs_source_test;
 import 'feature/packs/data/joined_collection_source_test.dart'
@@ -810,6 +816,10 @@ void main() {
   group(
     'feature/app/model/app_platform_policy_test.dart',
     app_platform_policy_test.main,
+  );
+  group(
+    'feature/initialization/data/account_packs_launch_test.dart',
+    account_packs_launch_test.main,
   );
   group(
     'feature/initialization/data/initialization_awaits_test.dart',
@@ -1283,7 +1293,7 @@ void main() {
     mouse_back_button_test.main,
   );
   group(
-    'common/content/animated_emoji_pack_test.dart',
+    'backend/fake/fixtures/animated_emoji_pack_test.dart',
     animated_emoji_pack_test.main,
   );
   group(
@@ -1386,7 +1396,11 @@ void main() {
     'backend/supabase/backend_message_cache_test.dart',
     backend_message_cache_test.main,
   );
-  group('feature/packs/data/bundled_packs_test.dart', bundled_packs_test.main);
+  group('feature/packs/data/account_packs_test.dart', account_packs_test.main);
+  group(
+    'backend/fake/fixtures/bundled_packs_test.dart',
+    bundled_packs_test.main,
+  );
   group(
     'feature/packs/data/lottie_sticker_pipeline_test.dart',
     lottie_sticker_pipeline_test.main,
@@ -1396,15 +1410,15 @@ void main() {
     lottie_sticker_message_test.main,
   );
   group(
-    'common/content/lottie_sticker_pack_test.dart',
+    'backend/fake/fixtures/lottie_sticker_pack_test.dart',
     lottie_sticker_pack_test.main,
   );
   group(
-    'common/content/static_sticker_pack_test.dart',
+    'backend/fake/fixtures/static_sticker_pack_test.dart',
     static_sticker_pack_test.main,
   );
   group(
-    'common/content/video_sticker_pack_test.dart',
+    'backend/fake/fixtures/video_sticker_pack_test.dart',
     video_sticker_pack_test.main,
   );
   group(
@@ -1443,6 +1457,7 @@ void main() {
   );
   group('backend/account_chats_test.dart', account_chats_test.main);
   group('backend/account_commands_test.dart', account_commands_test.main);
+  group('backend/account_library_test.dart', account_library_test.main);
   group('backend/account_messages_test.dart', account_messages_test.main);
   group('backend/backend_imports_test.dart', backend_imports_test.main);
   group('backend/backend_test.dart', backend_test.main);
@@ -1509,6 +1524,7 @@ void main() {
     'feature/packs/data/chat_pack_targets_test.dart',
     chat_pack_targets_test.main,
   );
+  group('feature/packs/data/held_content_test.dart', held_content_test.main);
   group(
     'feature/packs/data/installed_packs_source_test.dart',
     installed_packs_source_test.main,

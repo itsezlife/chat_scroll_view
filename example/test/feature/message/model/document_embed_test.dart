@@ -1,8 +1,8 @@
 import 'dart:ui';
 
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/showcase_bodies.dart';
-import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_document.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/document_embed.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
@@ -179,12 +179,12 @@ void main() {
 
   group('the demo\'s documents', () {
     test('are bundled, so a preview draws from bytes already here, and '
-        'the SVG one is a vector image', () {
+        'the SVG one is a vector image', () async {
       final diagram = BundledDocuments.document('diagram')!;
       final notes = BundledDocuments.document('notes')!;
 
       final known = KnownContent(items: BundledDocuments.all);
-      expect(known.itemOf(diagram.key)?.assetPath, isNotNull);
+      expect(await known.fileOf(diagram.key), isNotNull);
       expect(known.describe(diagram.key)?.mediaForm, MediaForm.vectorImage);
       expect(SvgDocumentPreview.isSvg(name: notes.name), isFalse);
       expect(BundledDocuments.document('missing'), isNull);

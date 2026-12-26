@@ -1,17 +1,19 @@
 import 'dart:io';
 
-import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_packs.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/lottie_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/static_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/video_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/content/bundled_pack_source.dart';
-import 'package:chat_scroll_view_example/src/common/content/lottie_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/common/content/static_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/common/content/video_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
+
+import '../../../support/bundled_packs_fetcher.dart';
 
 /// The app bundle as the files under `assets/` on disk.
 final class _DiskBundle extends CachingAssetBundle {
@@ -37,13 +39,11 @@ void main() {
   final still = StaticStickerPack.stickers.first;
   final video = VideoStickerPack.stickers.first;
 
-  test('lists the descriptors of every pack', () {
-    expect(BundledPacks.descriptors, [
-      ...AnimatedEmojiPack.descriptors,
-      ...LottieStickerPack.descriptors,
-      ...StaticStickerPack.descriptors,
-      ...VideoStickerPack.descriptors,
-    ]);
+  test('every item a pack holds is among the content', () {
+    final content = {for (final item in BundledPacks.items) item.descriptor};
+    for (final pack in BundledPacks.packs) {
+      expect(content, containsAll(pack.items), reason: pack.title);
+    }
   });
 
   test('finds an item of any pack by its key and no other content', () {
@@ -128,7 +128,7 @@ void main() {
   });
 
   group('the fetcher', () {
-    final fetcher = BundledPacks.fetcher(_DiskBundle());
+    final fetcher = BundledPacksFetcher.of(_DiskBundle());
 
     test('reads an emoji and a sticker from the bundle', () async {
       final stillContent = await fetcher.fetch(_request(still.descriptor));
@@ -174,24 +174,4 @@ void main() {
       }
     });
   });
-
-  test(
-    'the resolver describes the keys of every pack and nothing else',
-    () async {
-      final found = await BundledPacks.resolver().resolve([
-        emoji.key,
-        sticker.key,
-        still.key,
-        video.key,
-        const ContentKey.document('other'),
-      ]);
-
-      expect(found, {
-        emoji.key: emoji.descriptor,
-        sticker.key: sticker.descriptor,
-        still.key: still.descriptor,
-        video.key: video.descriptor,
-      });
-    },
-  );
 }

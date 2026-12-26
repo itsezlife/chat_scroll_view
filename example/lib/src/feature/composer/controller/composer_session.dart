@@ -7,7 +7,6 @@ import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatMutation, ChatPreImeBackClaim, RemoveBatchMutation;
 import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
-import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/sticker_message_body.dart';
@@ -1238,7 +1237,7 @@ final class ComposerSession implements AttachUnderlay {
   /// into the composer it is the same custom emoji.
   void copyContent(ContentKey key) {
     if (_disposed) return;
-    if (AnimatedEmojiPack.textOf(key) case final text?) {
+    if (_panel.known.textOf(key) case final text?) {
       unawaited(_dependencies.clipboard.write(ChatCopy.content(key, text)));
     }
   }
@@ -1250,8 +1249,8 @@ final class ComposerSession implements AttachUnderlay {
   }) {
     unawaited(HapticFeedback.selectionClick());
     // By the content: this host inserts what it can read as text, a
-    // unicode emoji or an animated emoji of its pack.
-    if (AnimatedEmojiPack.textOf(key) case final alternativeText?) {
+    // unicode emoji or a custom emoji of a pack.
+    if (_panel.known.textOf(key) case final alternativeText?) {
       composer.insertContent(
         InlineContentRef(key: key, alternativeText: alternativeText),
       );
@@ -1403,6 +1402,7 @@ final class ComposerSession implements AttachUnderlay {
         // The panel shows the recents as of the moment it opens: what was
         // picked in the last session is listed now, not while the user picks.
         _commitShownLists();
+        _panel.packs.retryFailed();
         _backClaim = ChatPreImeBackClaim.push(handleBack);
       case (final claim?, false):
         claim.pop();

@@ -52,11 +52,8 @@ final class LottieSticker implements BundledItem {
 /// solid fills and position, scale and rotation keyframes, 512 x 512 at 60 fps
 /// over 120 frames (`assets/lottie_stickers/`).
 ///
-/// It stands in for content a real host fetches from its backend, as
-/// `AnimatedEmojiPack` does: [source] publishes the pack as a collection,
-/// [descriptors] are what the host tells its asset pipeline, and `BundledPacks`
-/// describes the pack's keys found bare (in the recents) and reads
-/// [LottieSticker.assetPath] from the bundle.
+/// It stands in for content a real server keeps: `BundledPacks` is what the
+/// in-process one serves of it.
 abstract final class LottieStickerPack {
   /// The collection the pack is listed as.
   static const CollectionId id = CollectionId.set('demo_lottie');

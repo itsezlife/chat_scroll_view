@@ -4,11 +4,11 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/lottie_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/static_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/video_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
-import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
-import 'package:chat_scroll_view_example/src/common/content/lottie_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/common/content/static_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/common/content/video_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/emoji_panel_page.dart';
@@ -1559,6 +1559,8 @@ void main() {
       dependencies
         ..panel.recentsShown.commit()
         ..panel.packs.libraryShown.commit();
+      // A clip of no pack: the server says what it is.
+      await pumpEventQueue();
 
       expect(keysOf(dependencies.panel.media.gifs, CollectionId.recent), [
         clip.key,

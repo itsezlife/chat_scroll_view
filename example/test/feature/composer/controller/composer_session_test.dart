@@ -14,11 +14,11 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatMutation,
         ChatPreImeBackBinding,
         ChatSelectionPolicy;
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
-import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
-import 'package:chat_scroll_view_example/src/common/content/lottie_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/common/content/static_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/common/content/video_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/lottie_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/static_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/video_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/sticker_message_body.dart';
@@ -1405,6 +1405,8 @@ void main() {
       final rig = await _mobileRig(tester);
       await _open(tester, rig);
       final gif = VideoStickerPack.gifs.first;
+      // Of no pack: the page that shows it had the server say what it is.
+      await rig.dependencies.panel.known.resolve([gif.key]);
 
       rig.set.shell.hostFor('gif').pick(gif.key, kind: SemanticKind.gif);
       await tester.pump();
@@ -1443,6 +1445,8 @@ void main() {
       final rig = await _mobileRig(tester);
       await _open(tester, rig);
       final gif = VideoStickerPack.gifs.first;
+      // Of no pack: the page that shows it had the server say what it is.
+      await rig.dependencies.panel.known.resolve([gif.key]);
 
       rig.set.shell
           .hostFor('gif')
@@ -2037,7 +2041,10 @@ void main() {
       final rig = await _mobileRig(tester);
       rig.set.composer.text.text = 'draft';
 
-      rig.set.beginEdit(7, StickerMessageBody.of(VideoStickerPack.gifs.first));
+      final gif = VideoStickerPack.gifs.first;
+      // The bubble that shows it had the server say what it is.
+      await rig.dependencies.panel.known.resolve([gif.key]);
+      rig.set.beginEdit(7, StickerMessageBody.of(gif));
       rig.set.beginEdit(
         8,
         StickerMessageBody.of(VideoStickerPack.stickers.first),

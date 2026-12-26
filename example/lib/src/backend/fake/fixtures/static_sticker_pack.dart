@@ -44,10 +44,8 @@ final class StaticSticker implements BundledItem {
 /// The demo's pack of static stickers, authored for it: simple shapes on a
 /// transparent 512 x 512 canvas with soft edges (`assets/static_stickers/`).
 ///
-/// It stands in for content a real host fetches from its backend, like the
-/// other bundled packs: [source] publishes the pack as a collection,
-/// [descriptors] are what the host tells its asset pipeline, and
-/// `BundledPacks` reads [StaticSticker.assetPath] from the bundle. It needs no
+/// It stands in for content a real server keeps: `BundledPacks` is what the
+/// in-process one serves of it. It needs no
 /// native library: a still is decoded by the engine's image codecs.
 abstract final class StaticStickerPack {
   /// The collection the pack is listed as.

@@ -5,7 +5,6 @@ import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/widget/app_text_button.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/document_embed.dart';
-import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
@@ -159,11 +158,13 @@ class MessageBubble extends StatelessWidget {
     DeliveryGlyph? glyph,
   ) {
     final host = this.host;
-    // Only a message whose text is emoji-only follows the setting, live.
+    // Only a message whose text is emoji-only follows the setting, live,
+    // and what is learned of the content it holds.
     if (host != null && selection != null && message.emojiOnly != null) {
-      return ValueListenableBuilder<LargeEmojiPolicy>(
-        valueListenable: host.policy,
-        builder: (context, policy, _) {
+      return ListenableBuilder(
+        listenable: host.changes,
+        builder: (context, _) {
+          final policy = host.policy.value;
           // The family carries the user's cap on enlarged emoji (desktop's).
           final platform = policy.family();
           final emojiOnly = policy.emojiOnlyOf(message, platform: platform);

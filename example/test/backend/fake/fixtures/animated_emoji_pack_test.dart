@@ -1,8 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/animated_emoji_pack.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
@@ -10,6 +9,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
+
+import '../../../support/bundled_packs_fetcher.dart';
 
 /// A bundle whose every read fails with [error].
 final class _BrokenBundle extends CachingAssetBundle {
@@ -119,19 +120,8 @@ void main() {
     expect(contents.nextPageToken, isNull);
   });
 
-  test('the resolver describes the pack\'s emoji and nothing else', () async {
-    final rocket = AnimatedEmojiPack.emoji.last;
-
-    final found = await BundledPacks.resolver().resolve([
-      rocket.key,
-      const ContentKey.document('other'),
-    ]);
-
-    expect(found, {rocket.key: rocket.descriptor});
-  });
-
   group('the fetcher', () {
-    final fetcher = BundledPacks.fetcher(_DiskBundle());
+    final fetcher = BundledPacksFetcher.of(_DiskBundle());
 
     test('reads an emoji of the pack from the bundle', () async {
       final item = AnimatedEmojiPack.emoji.first;
@@ -149,7 +139,7 @@ void main() {
       final heart = AnimatedEmojiPack.emoji.first.descriptor;
 
       await expectLater(
-        BundledPacks.fetcher(
+        BundledPacksFetcher.of(
           _BrokenBundle(FlutterError('Unable to load asset')),
         ).fetch(_request(heart)),
         throwsA(
@@ -161,7 +151,7 @@ void main() {
         ),
       );
       await expectLater(
-        BundledPacks.fetcher(
+        BundledPacksFetcher.of(
           _BrokenBundle(StateError('a bug')),
         ).fetch(_request(heart)),
         throwsA(isA<StateError>()),
@@ -186,7 +176,7 @@ void main() {
 
   test('an emoji of the pack plays through the pipeline', () async {
     final pipeline = AssetPipeline(
-      fetcher: BundledPacks.fetcher(_DiskBundle()),
+      fetcher: BundledPacksFetcher.of(_DiskBundle()),
       decoders: DecoderRegistry()
         ..register(MediaKind.animatedImage, const ImageCodecDecoder()),
     );
