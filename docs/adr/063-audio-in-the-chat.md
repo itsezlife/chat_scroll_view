@@ -122,6 +122,7 @@ amendment's; the waveform's drag is the
 | Headless | `ChatRecordController`, one per open chat, over the one session. The session is made before any chat, so its rules and its sender are the app's `ChatRecordDesk`, which asks the chat on screen under the owner key. An intent never reaches another chat's recording, and only the owner's control plays a cue. |
 | Looks by window | The skin holds a style for touch and mouse, wide and narrow (`ChatRecordForms`) and picks by the live classes, as the gesture policy does. The web's four are its own, never the desktop's. |
 | Keys | The gesture policy says which keys a platform has and what each does; `ChatRecordKeys` around the chat's page binds them (`ChatRecordKeyMap`, a host's to change). A recording takes the focus; a text field that is typed in keeps its keys. |
+| A press beside a recording | Asks whether to throw it away, on the web only (`ChatRecordPolicy.asksOnPressOutside`, V-10): `ChatRecordOutside` around the page takes it by its pointer events, so nothing under it is pressed. A mouse asks as it goes down, a finger as it taps: a scroll and the wheel go to the chat, as in a browser. Not while a finger holds the recording, nor for dictation. |
 | Slow mode | Holds the start on the desktop and the web; on the phones it holds the send, which stops in the preview. |
 | Denied kind | With the other kind allowed a tap switches to it on every platform; with none allowed a press is denied. |
 

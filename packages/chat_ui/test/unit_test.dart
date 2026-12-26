@@ -145,6 +145,8 @@ import 'record/chat_record_kind_hint_test.dart'
     as record_chat_record_kind_hint_test;
 import 'record/chat_record_kind_menu_test.dart'
     as record_chat_record_kind_menu_test;
+import 'record/chat_record_outside_test.dart'
+    as record_chat_record_outside_test;
 import 'record/chat_record_policy_test.dart' as record_chat_record_policy_test;
 import 'record/chat_record_press_area_test.dart'
     as record_chat_record_press_area_test;
@@ -403,6 +405,10 @@ void main() {
     record_chat_record_controller_test.main,
   );
   group('record_chat_record_desk_test', record_chat_record_desk_test.main);
+  group(
+    'record_chat_record_outside_test',
+    record_chat_record_outside_test.main,
+  );
   group('record_chat_record_policy_test', record_chat_record_policy_test.main);
   group(
     'record_chat_record_press_area_test',

@@ -5,6 +5,7 @@ import 'package:chat_ui/src/record/skin/chat_record_round_skin.dart';
 import 'package:chat_ui/src/record/skin/record_round_frames.dart';
 import 'package:chat_ui/src/record/skin/record_round_style.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:flutter/rendering.dart' show BoxHitTestResult;
 import 'package:flutter/widgets.dart';
 import 'package:mpx_core/mpx_core.dart' show RecordPicture;
 
@@ -96,26 +97,54 @@ class ChatRecordRound extends StatefulWidget {
 }
 
 class _ChatRecordRoundState extends State<ChatRecordRound> {
+  final GlobalKey _camera = GlobalKey();
+
   ChatRecordRoundSkin get _skin => widget.skin;
 
   @override
   void initState() {
     super.initState();
-    _skin.placeStage(_origin);
+    _attach(_skin);
   }
 
   @override
   void didUpdateWidget(ChatRecordRound oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (identical(oldWidget.skin, widget.skin)) return;
-    oldWidget.skin.placeStage(null);
-    _skin.placeStage(_origin);
+    _detach(oldWidget.skin);
+    _attach(_skin);
   }
 
   @override
   void dispose() {
-    _skin.placeStage(null);
+    _detach(_skin);
     super.dispose();
+  }
+
+  void _attach(ChatRecordRoundSkin skin) => skin
+    ..placeStage(_origin)
+    ..skin.record.addInside(_isOnPart);
+
+  void _detach(ChatRecordRoundSkin skin) => skin
+    ..placeStage(null)
+    ..skin.record.removeInside(_isOnPart);
+
+  /// Whether [position] is over the picture or a button of the camera. The
+  /// rest of the stage is the chat.
+  bool _isOnPart(Offset position) {
+    final origin = _origin();
+    if (origin == null || !_skin.moment.isShown) return false;
+    final circle = _skin.frame.picture;
+    if ((position - origin - circle.center).distance <= circle.width / 2) {
+      return true;
+    }
+    return switch (_camera.currentContext?.findRenderObject()) {
+      final RenderBox box when box.hasSize => box.hitTest(
+        BoxHitTestResult(),
+        position: box.globalToLocal(position),
+      ),
+      _ => false,
+    };
   }
 
   Offset? _origin() => switch (context.findRenderObject()) {
@@ -203,6 +232,7 @@ class _ChatRecordRoundState extends State<ChatRecordRound> {
           ),
         if (_skin.hasCamera && frame.buttons > 0)
           Opacity(
+            key: _camera,
             opacity: frame.buttons.clamp(0, 1),
             child:
                 widget.cameraBuilder?.call(context, _skin) ??

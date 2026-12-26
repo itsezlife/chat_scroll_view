@@ -439,6 +439,7 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
     _$listeners.clear();
     _$requestListeners.clear();
     _regions.clear();
+    _inside.clear();
     _$state.dispose();
   }
 
@@ -544,6 +545,7 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
   RecordInputClass _input = RecordInputClass.touch;
   Timer? _wake;
   final Set<ChatRecordRegion> _regions = {};
+  final Set<ChatRecordRegion> _inside = {};
 
   /// The one pointer followed, where it went down and how fast it goes.
   ({int id, Offset origin, VelocityTracker velocity})? _pointer;
@@ -557,6 +559,47 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
 
   /// Takes a part of the control away.
   void removeRegion(ChatRecordRegion region) => _regions.remove(region);
+
+  /// Adds a part of the page a press on which is no press outside, though the
+  /// button is not let go over it: the composer, the picture of a round
+  /// video.
+  void addInside(ChatRecordRegion region) => _inside.add(region);
+
+  /// Takes that part away.
+  void removeInside(ChatRecordRegion region) => _inside.remove(region);
+
+  /// Whether a press at [position] would be one beside the recording that
+  /// [pressOutside] asks about: such a press belongs to nothing under it.
+  ///
+  /// By [ChatRecordPolicy.asksOnPressOutside], while a recording goes on by
+  /// itself or a take waits. One that is still held is ended by the finger
+  /// that holds it. Without any part of the control known nothing is outside.
+  bool isPressOutside(Offset position) =>
+      !_$disposed &&
+      isEntered &&
+      policy.asksOnPressOutside &&
+      switch (value.phase) {
+        RecordPhase$RecordingLocked() ||
+        RecordPhase$Paused() ||
+        RecordPhase$Preview() => true,
+        RecordPhase$Idle() ||
+        RecordPhase$Starting() ||
+        RecordPhase$RecordingHeld() ||
+        RecordPhase$Finishing() ||
+        RecordPhase$Refused() ||
+        RecordPhase$DictatingHeld() ||
+        RecordPhase$DictatingLocked() ||
+        RecordPhase$DictationPaused() => false,
+      } &&
+      !_isInside(position) &&
+      !_inside.any((region) => region(position));
+
+  /// The chat was pressed beside its recording: asks whether to throw it
+  /// away, once however often it is pressed.
+  void pressOutside() {
+    if (_$disposed) return;
+    unawaited(_askToDiscard());
+  }
 
   /// Takes the raw events of the composer's action: one down, its moves, one
   /// up or cancel. Other pointers meanwhile are left out.

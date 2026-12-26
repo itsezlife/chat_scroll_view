@@ -54,6 +54,7 @@ final class RoundRig {
     WidgetBuilder? deleteBuilder,
     bool canTrim = true,
     Widget Function(ChatRecordRoundSkin round)? chatRows,
+    Future<bool> Function(ChatRecordQuestion question)? confirm,
     int Function(RecordHint hint)? hintsShown,
     void Function(RecordHint hint, int times)? onHintShown,
   }) async {
@@ -79,7 +80,7 @@ final class RoundRig {
       ownerKey: 'chat',
       kinds: kinds,
       policy: policy,
-      confirm: (question) async => true,
+      confirm: confirm ?? (question) async => true,
       clock: () => tester.binding.clock.now().difference(start),
       hintsShown: hintsShown,
       onHintShown: onHintShown,
@@ -116,61 +117,64 @@ final class RoundRig {
                 home: Directionality(
                   textDirection: direction,
                   child: ChromeTextRoot(
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        GestureDetector(
-                          key: chat,
-                          onTap: () => taps.add('chat'),
-                          child: ColoredBox(color: data.palette.surface),
-                        ),
-                        if (chatRows != null) chatRows(round),
-                        ChatRecordRound(
-                          skin: round,
-                          covered: 58,
-                          pictureBuilder: pictureBuilder,
-                          placeholderBuilder: placeholderBuilder,
-                          coverBuilder: coverBuilder,
-                          ringBuilder: ringBuilder,
-                          veilBuilder: veilBuilder,
-                          cameraBuilder: cameraBuilder,
-                          arrivalBuilder: arrivalBuilder,
-                        ),
-                        Align(
-                          alignment: Alignment.bottomCenter,
-                          child: Padding(
-                            padding: const EdgeInsets.all(7),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: ValueListenableBuilder(
-                                    valueListenable: skin.panel,
-                                    builder: (context, panel, _) =>
-                                        switch (panel) {
-                                          ChatRecordPanel.recording =>
-                                            ChatRecordRow(skin: skin),
-                                          ChatRecordPanel.preview =>
-                                            ChatRecordRoundPreview(
-                                              skin: round,
-                                              frameBuilder: frameBuilder,
-                                              deleteBuilder: deleteBuilder,
+                    child: ChatRecordOutside(
+                      controller: record,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          GestureDetector(
+                            key: chat,
+                            onTap: () => taps.add('chat'),
+                            child: ColoredBox(color: data.palette.surface),
+                          ),
+                          if (chatRows != null) chatRows(round),
+                          ChatRecordRound(
+                            skin: round,
+                            covered: 58,
+                            pictureBuilder: pictureBuilder,
+                            placeholderBuilder: placeholderBuilder,
+                            coverBuilder: coverBuilder,
+                            ringBuilder: ringBuilder,
+                            veilBuilder: veilBuilder,
+                            cameraBuilder: cameraBuilder,
+                            arrivalBuilder: arrivalBuilder,
+                          ),
+                          Align(
+                            alignment: Alignment.bottomCenter,
+                            child: Padding(
+                              padding: const EdgeInsets.all(7),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: ValueListenableBuilder(
+                                      valueListenable: skin.panel,
+                                      builder: (context, panel, _) =>
+                                          switch (panel) {
+                                            ChatRecordPanel.recording =>
+                                              ChatRecordRow(skin: skin),
+                                            ChatRecordPanel.preview =>
+                                              ChatRecordRoundPreview(
+                                                skin: round,
+                                                frameBuilder: frameBuilder,
+                                                deleteBuilder: deleteBuilder,
+                                              ),
+                                            ChatRecordPanel.none => const Text(
+                                              'Message',
                                             ),
-                                          ChatRecordPanel.none => const Text(
-                                            'Message',
-                                          ),
-                                        },
+                                          },
+                                    ),
                                   ),
-                                ),
-                                ChatRecordButton(
-                                  skin: skin,
-                                  kindHintBuilder: kindHintBuilder,
-                                  child: RigButton(record: record),
-                                ),
-                              ],
+                                  ChatRecordButton(
+                                    skin: skin,
+                                    kindHintBuilder: kindHintBuilder,
+                                    child: RigButton(record: record),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),

@@ -23,6 +23,7 @@ enum ChatRecordSlowMode {
 /// | [slowMode] | the send | the send | the start | the start |
 /// | [sendsActivity] | yes | yes | yes | no |
 /// | [sendGuard] | 500 ms | 400 ms | 400 ms | 400 ms |
+/// | [asksOnPressOutside] | no | no | no | yes |
 @immutable
 final class ChatRecordPolicy {
   /// Creates a policy.
@@ -32,6 +33,7 @@ final class ChatRecordPolicy {
     this.sendsActivity = true,
     this.sendGuard = const Duration(milliseconds: 400),
     this.deniedRepeatWindow = ChromeHintTiming.controlHint,
+    this.asksOnPressOutside = false,
     this.moments = standardMoments,
   });
 
@@ -65,6 +67,7 @@ final class ChatRecordPolicy {
     gesture: RecordGesturePolicies.web,
     slowMode: ChatRecordSlowMode.holdsStart,
     sendsActivity: false,
+    asksOnPressOutside: true,
   );
 
   /// The moment each cue of a session is.
@@ -104,6 +107,11 @@ final class ChatRecordPolicy {
   /// the host's notice of the first is still up.
   final Duration deniedRepeatWindow;
 
+  /// Whether a press on the chat beside a recording asks whether to throw the
+  /// recording away. `ChatRecordOutside` around the chat's page takes those
+  /// presses; without it nothing is asked.
+  final bool asksOnPressOutside;
+
   /// The moment each cue of the session is; one left out plays nothing.
   final Map<RecordCue, ChromeMoment> moments;
 
@@ -114,6 +122,7 @@ final class ChatRecordPolicy {
     bool? sendsActivity,
     Duration? sendGuard,
     Duration? deniedRepeatWindow,
+    bool? asksOnPressOutside,
     Map<RecordCue, ChromeMoment>? moments,
   }) => ChatRecordPolicy(
     gesture: gesture ?? this.gesture,
@@ -121,6 +130,7 @@ final class ChatRecordPolicy {
     sendsActivity: sendsActivity ?? this.sendsActivity,
     sendGuard: sendGuard ?? this.sendGuard,
     deniedRepeatWindow: deniedRepeatWindow ?? this.deniedRepeatWindow,
+    asksOnPressOutside: asksOnPressOutside ?? this.asksOnPressOutside,
     moments: moments ?? this.moments,
   );
 
@@ -132,6 +142,7 @@ final class ChatRecordPolicy {
       other.sendsActivity == sendsActivity &&
       other.sendGuard == sendGuard &&
       other.deniedRepeatWindow == deniedRepeatWindow &&
+      other.asksOnPressOutside == asksOnPressOutside &&
       mapEquals(other.moments, moments);
 
   @override
@@ -141,6 +152,7 @@ final class ChatRecordPolicy {
     sendsActivity,
     sendGuard,
     deniedRepeatWindow,
+    asksOnPressOutside,
     Object.hashAllUnordered(moments.values),
   );
 }

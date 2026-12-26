@@ -11,19 +11,20 @@ void main() {
   const holdsSend = ChatRecordSlowMode.holdsSend;
   const holdsStart = ChatRecordSlowMode.holdsStart;
   const table = {
-    SoundPlatform.android: (holdsSend, true, 500),
-    SoundPlatform.ios: (holdsSend, true, 400),
-    SoundPlatform.desktop: (holdsStart, true, 400),
-    SoundPlatform.web: (holdsStart, false, 400),
+    SoundPlatform.android: (holdsSend, true, 500, false),
+    SoundPlatform.ios: (holdsSend, true, 400, false),
+    SoundPlatform.desktop: (holdsStart, true, 400, false),
+    SoundPlatform.web: (holdsStart, false, 400, true),
   };
-  for (final MapEntry(key: platform, value: (slowMode, activity, guard))
+  for (final MapEntry(key: platform, value: (slowMode, activity, guard, asks))
       in table.entries) {
-    test('V-18 R-23 R-28 ${platform.name}', () {
+    test('V-10 V-18 R-23 R-28 R-38 ${platform.name}', () {
       final policy = ChatRecordPolicy.of(platform);
       expect(policy.gesture, RecordGesturePolicies.of(platform));
       expect(policy.slowMode, slowMode);
       expect(policy.sendsActivity, activity);
       expect(policy.sendGuard, Duration(milliseconds: guard));
+      expect(policy.asksOnPressOutside, asks);
     });
   }
 
@@ -54,6 +55,7 @@ void main() {
       sendsActivity: false,
       sendGuard: Duration.zero,
       deniedRepeatWindow: Duration.zero,
+      asksOnPressOutside: true,
       moments: const {},
     );
     expect(own.gesture, RecordGesturePolicies.web);
@@ -61,6 +63,8 @@ void main() {
     expect(own.sendsActivity, isFalse);
     expect(own.sendGuard, Duration.zero);
     expect(own.deniedRepeatWindow, Duration.zero);
+    expect(own.asksOnPressOutside, isTrue);
+    expect(own, isNot(own.copyWith(asksOnPressOutside: false)));
     expect(own.moments, isEmpty);
     expect(own, isNot(ChatRecordPolicy.android));
     expect(ChatRecordPolicy.android.copyWith(), ChatRecordPolicy.android);

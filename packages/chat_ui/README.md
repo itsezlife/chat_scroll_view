@@ -392,6 +392,25 @@ A recording takes the focus and does not give it back: the host puts it where
 it wants it. On the web a browser opens its own menu on a secondary click; the
 host turns that off (`BrowserContextMenu`) where it wants the menu of kinds.
 
+In a browser a press on the chat beside a recording asks whether to throw the
+recording away (`ChatRecordPolicy.asksOnPressOutside`, off on the other
+presets). Two widgets say what is beside it:
+
+```dart
+ChatRecordOutside(
+  controller: record,
+  child: Column(children: [
+    Expanded(child: chat),
+    ChatRecordInside(controller: record, child: composer),
+  ]),
+);
+```
+
+A mouse asks as it goes down, a finger as it taps, so the chat still scrolls.
+Around more of the window, such as the list beside the chat, all of that is
+outside too; keep it inside the route, under its dialogs. A host that draws its
+own asks `record.isPressOutside(position)` and calls `record.pressOutside()`.
+
 #### A take that waits
 
 Paused, a recording becomes a take that is heard, cut, sent or thrown away.
