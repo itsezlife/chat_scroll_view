@@ -179,6 +179,22 @@ void main() {
     expect(rig.round.flight.value, RecordFlight.none);
   });
 
+  testWidgets('the ring fills by the session\'s longest, and of any length '
+      'stays empty', (tester) async {
+    final rig = await RoundRig.pump(
+      tester,
+      longest: const Duration(seconds: 30),
+    );
+    await rig.lock();
+    rig.session.record(const Duration(seconds: 13), level: 0);
+    await tester.pump();
+    expect(rig.frame.sweep, closeTo(0.5, 0.001));
+
+    final free = await RoundRig.pump(tester, longest: null);
+    await free.lock();
+    expect(free.frame.sweep, 0);
+  });
+
   group('it goes', () {
     testWidgets('down to the bin when it is cancelled', (tester) async {
       final rig = await RoundRig.pump(tester);
@@ -369,27 +385,51 @@ void main() {
       final rig = await RoundRig.pump(tester);
       await rig.lock();
       final button = find.bySemanticsLabel('Switch camera');
-      rig.camera.holdsSwitch = true;
+      rig.session.holdsSwitch = true;
       for (var i = 0; i < 6; i++) {
         await tester.tap(button, warnIfMissed: false);
         await rig.run(30);
       }
-      expect(rig.camera.switches, 1);
+      expect(rig.switches, 1);
       expect(rig.frame.turn, isNot(0));
       expect(rig.frame.cover, 1);
       // Turned, but the other camera is not there yet.
       await rig.run(700);
       await tester.tap(button, warnIfMissed: false);
-      expect(rig.camera.switches, 1);
-      rig.camera.finishSwitch();
+      expect(rig.switches, 1);
+      expect(rig.frame.cover, 1);
+      rig.session.endSwitch(const RecordCamera(canSwitch: true));
       await rig.run(200);
       expect(rig.frame.cover, 0);
       await tester.tap(button);
       await tester.pump();
-      expect(rig.camera.switches, 2);
-      rig.camera.finishSwitch();
+      expect(rig.switches, 2);
+      rig.session.endSwitch(const RecordCamera(canSwitch: true));
       await rig.run(700);
       semantics.dispose();
+    });
+
+    testWidgets('that changes at once still turns once in a burst', (
+      tester,
+    ) async {
+      final rig = await RoundRig.pump(tester);
+      await rig.lock();
+      for (var i = 0; i < 6; i++) {
+        rig.round.switchCamera();
+        await rig.run(30);
+      }
+      expect(rig.switches, 1);
+    });
+
+    testWidgets('turns whoever changed it', (tester) async {
+      final rig = await RoundRig.pump(tester);
+      await rig.lock();
+      rig.session
+        ..holdsSwitch = true
+        ..switchCamera();
+      await rig.run(100);
+      expect(rig.frame.turn, isNot(0));
+      expect(rig.frame.cover, 1);
     });
 
     testWidgets('that fails to change is the old one, free again', (
@@ -397,56 +437,73 @@ void main() {
     ) async {
       final rig = await RoundRig.pump(tester);
       await rig.lock();
-      rig.camera.failsSwitch = true;
+      rig.session.holdsSwitch = true;
+      final before = rig.camera!;
       rig.round.switchCamera();
+      await tester.pump();
+      rig.session.endSwitch(before);
       await rig.run(800);
       expect(rig.frame.cover, 0);
       expect(rig.round.canSwitchCamera, isTrue);
     });
 
-    testWidgets('has a light that is told on and off, once a tap', (
+    testWidgets('of another chat\'s recording is not told anything', (
+      tester,
+    ) async {
+      final rig = await RoundRig.pump(tester);
+      rig.session.start('another chat');
+      await tester.pump();
+      rig.record
+        ..switchCamera()
+        ..setFlash(on: true);
+      expect(rig.switches, 0);
+      expect(rig.flashes, isEmpty);
+    });
+
+    testWidgets('has a light that is told on and off, once a burst', (
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
       final rig = await RoundRig.pump(tester);
       await rig.lock();
-      rig.camera.holdsFlash = true;
       for (var i = 0; i < 5; i++) {
-        await tester.tap(find.bySemanticsLabel('Turn the flash on'));
+        await tester.tap(find.byKey(ChatRecordRound.flashKey));
         await tester.pump(const Duration(milliseconds: 20));
       }
-      expect(rig.camera.flashes, [true]);
-      rig.camera.finishFlash();
-      await tester.pump();
-      await tester.pump();
+      expect(rig.flashes, [true]);
+      await rig.run(400);
       expect(find.bySemanticsLabel('Turn the flash on'), findsNothing);
-      rig.camera.holdsFlash = false;
       await tester.tap(find.bySemanticsLabel('Turn the flash off'));
       await tester.pump();
-      expect(rig.camera.flashes, [true, false]);
+      expect(rig.flashes, [true, false]);
       semantics.dispose();
     });
 
     testWidgets('of the front lights with the screen', (tester) async {
-      final rig = await RoundRig.pump(tester);
+      final rig = await RoundRig.pump(
+        tester,
+        camera: const RecordCamera(hasFlash: true, lightsScreen: true),
+      );
       await rig.lock();
-      rig.camera.set(lightsScreen: true, isFlashOn: true);
+      rig.record.setFlash(on: true);
       await rig.run(330);
       expect(rig.frame.light, 1);
-      rig.camera.set(isFlashOn: false);
+      rig.record.setFlash(on: false);
       await rig.run(250);
       expect(rig.frame.light, 0);
     });
 
     testWidgets('has only the buttons it can answer', (tester) async {
       final semantics = tester.ensureSemantics();
-      final rig = await RoundRig.pump(tester);
-      rig.camera.set(hasFlash: false);
+      final rig = await RoundRig.pump(
+        tester,
+        camera: const RecordCamera(canSwitch: true),
+      );
       await rig.lock();
       expect(find.bySemanticsLabel('Switch camera'), findsOneWidget);
       expect(find.bySemanticsLabel('Turn the flash on'), findsNothing);
 
-      final bare = await RoundRig.pump(tester, hasCamera: false);
+      final bare = await RoundRig.pump(tester, camera: const RecordCamera());
       await bare.lock();
       expect(find.bySemanticsLabel('Switch camera'), findsNothing);
       semantics.dispose();
@@ -458,7 +515,7 @@ void main() {
       await rig.preview();
       expect(find.bySemanticsLabel('Switch camera'), findsNothing);
       rig.round.switchCamera();
-      expect(rig.camera.switches, 0);
+      expect(rig.switches, 0);
       semantics.dispose();
     });
 
@@ -588,7 +645,7 @@ void main() {
       ..toggleFlash()
       ..land(() => Rect.zero);
     rig.session.show(RoundRig.front);
-    expect(rig.camera.switches, 0);
+    expect(rig.switches, 0);
   });
 }
 

@@ -5,7 +5,6 @@ library;
 import 'dart:async';
 
 import 'package:chat_ui/chat_ui.dart';
-import 'package:chat_ui/testing.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:flutter/widgets.dart';
@@ -23,7 +22,6 @@ final class RoundRig {
     this.record,
     this.skin,
     this.round,
-    this.camera,
     this.taps,
   );
 
@@ -41,7 +39,8 @@ final class RoundRig {
     ChromeMotionSpeed speed = ChromeMotionSpeed.normal,
     Size size = const Size(384, 700),
     double pixelRatio = 1,
-    bool hasCamera = true,
+    RecordCamera camera = const RecordCamera(canSwitch: true, hasFlash: true),
+    Duration? longest = const Duration(minutes: 1),
     FutureOr<bool> Function()? onTake,
     ChatRecordPartBuilder? kindHintBuilder,
     ChatRecordRoundPartBuilder? pictureBuilder,
@@ -71,6 +70,8 @@ final class RoundRig {
       sender: desk,
       skin: hints,
       trimRules: canTrim ? RecordTrimRules.android : null,
+      camera: camera,
+      longest: {RecordKind.round: ?longest},
     );
     final record = ChatRecordController(
       session: session,
@@ -88,14 +89,8 @@ final class RoundRig {
       vsync: const TestVSync(),
       style: style,
     );
-    final camera = ChatRoundCamera$Fake();
-    final round = ChatRecordRoundSkin(
-      skin: skin,
-      vsync: const TestVSync(),
-      camera: hasCamera ? camera : null,
-    );
+    final round = ChatRecordRoundSkin(skin: skin, vsync: const TestVSync());
     addTearDown(record.dispose);
-    addTearDown(camera.dispose);
     final taps = <String>[];
     final data = theme ?? ChromeThemeData.fromPalette(palette);
     await tester.pumpWidget(
@@ -185,7 +180,19 @@ final class RoundRig {
         ),
       ),
     );
-    return RoundRig._(tester, session, record, skin, round, camera, taps);
+    return RoundRig._(tester, session, record, skin, round, taps)
+      .._followCamera();
+  }
+
+  void _followCamera() {
+    var before = const RecordCamera();
+    session.phase.addListener(() {
+      final now = camera;
+      if (now == null) return;
+      if (now.isSwitching && !before.isSwitching) switches++;
+      if (now.isFlashOn != before.isFlashOn) flashes.add(now.isFlashOn);
+      before = now;
+    });
   }
 
   /// The chat behind it all.
@@ -204,7 +211,20 @@ final class RoundRig {
   final ChatRecordController record;
   final ChatRecordSkin skin;
   final ChatRecordRoundSkin round;
-  final ChatRoundCamera$Fake camera;
+
+  /// How often the camera began to change.
+  int switches = 0;
+
+  /// What the light became.
+  final List<bool> flashes = [];
+
+  /// The session's camera; null while no round records.
+  RecordCamera? get camera => switch (session.phase.value) {
+    RecordPhase$RecordingHeld(:final recording) ||
+    RecordPhase$RecordingLocked(:final recording) ||
+    RecordPhase$Paused(:final recording) => recording.camera,
+    _ => null,
+  };
 
   /// What was tapped behind the control.
   final List<String> taps;

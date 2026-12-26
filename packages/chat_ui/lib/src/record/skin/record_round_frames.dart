@@ -104,6 +104,7 @@ final class RecordRoundMoment {
     this.isShown = true,
     this.age = Duration.zero,
     this.elapsed = Duration.zero,
+    this.longest,
     this.seenFor,
     this.flippedFor,
     this.clock = Duration.zero,
@@ -128,6 +129,9 @@ final class RecordRoundMoment {
 
   /// How long it is recorded.
   final Duration elapsed;
+
+  /// How long it may be, which fills the ring; null for any length.
+  final Duration? longest;
 
   /// Since the camera's picture can be seen; null while it cannot.
   final Duration? seenFor;
@@ -274,7 +278,10 @@ final class RecordRoundFrame {
           ? RecordMoment.progressOf(motion.veil, moment.age) * (1 - unveiled)
           : 0,
       ring: ring,
-      sweep: RecordMoment.shareOf(spec.longest, moment.elapsed),
+      sweep: switch (moment.longest) {
+        final longest? => RecordMoment.shareOf(longest, moment.elapsed),
+        null => 0,
+      },
       buttons: buttons,
       turn: _turn(moment, motion.flip),
       cover: cover,

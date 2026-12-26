@@ -774,6 +774,21 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
     if (_ownsSession) _session.seekPreview(position, settled: settled);
   }
 
+  /// How long a recording of [kind] may be; null for any length.
+  Duration? longestOf(RecordKind kind) => _session.longestOf(kind);
+
+  /// Changes a round video that records to the other camera, where its
+  /// `LiveRecording.camera` says that it can.
+  void switchCamera() {
+    if (_ownsSession) _session.switchCamera();
+  }
+
+  /// Turns the light of a round video that records on or off, where its camera
+  /// has one.
+  void setFlash({required bool on}) {
+    if (_ownsSession) _session.setFlash(on: on);
+  }
+
   /// Lets the recording be opened only once, or freely.
   void setViewOnce({required bool viewOnce}) {
     if (_ownsSession) _session.setViewOnce(viewOnce: viewOnce);

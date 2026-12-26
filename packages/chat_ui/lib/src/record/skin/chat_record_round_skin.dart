@@ -1,7 +1,4 @@
-import 'dart:async';
-
 import 'package:chat_ui/src/record/chat_record_controller.dart';
-import 'package:chat_ui/src/record/chat_round_camera.dart';
 import 'package:chat_ui/src/record/skin/chat_record_skin.dart';
 import 'package:chat_ui/src/record/skin/chat_record_style.dart';
 import 'package:chat_ui/src/record/skin/record_flight.dart';
@@ -25,24 +22,18 @@ import 'package:mpx_core/mpx_core.dart';
 /// and a sent one stays until it has flown into its row.
 ///
 /// ```dart
-/// final round = ChatRecordRoundSkin(skin: skin, vsync: this, camera: camera);
+/// final round = ChatRecordRoundSkin(skin: skin, vsync: this);
 /// // Around the picture of a row:
 /// ChatRecordLanding(flyer: round, itemId: item.id, child: picture);
 /// ```
 final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
-  /// The picture beside [skin]. [camera] answers its buttons; without one it
-  /// has none.
-  ChatRecordRoundSkin({
-    required this.skin,
-    required TickerProvider vsync,
-    ChatRoundCamera? camera,
-  }) : _camera = camera,
-       _style = skin.style,
-       _speed = skin.speed {
+  /// The picture beside [skin].
+  ChatRecordRoundSkin({required this.skin, required TickerProvider vsync})
+    : _style = skin.style,
+      _speed = skin.speed {
     _ticker = vsync.createTicker(_onTick);
     skin.addListener(_onSkin);
     record.addListener(_onState);
-    camera?.value.addListener(_onCamera);
     _onState();
   }
 
@@ -52,7 +43,6 @@ final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
   /// The control's states.
   ChatRecordController get record => skin.record;
 
-  final ChatRoundCamera? _camera;
   late final Ticker _ticker;
   ChatRecordStyle _style;
   ChromeMotionSpeed _speed;
@@ -165,9 +155,10 @@ final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
 
   // --- The camera ------------------------------------------------------------
 
-  /// What the camera can do now.
-  ChatRoundCameraValue get camera =>
-      _camera?.value.value ?? const ChatRoundCameraValue();
+  /// What the camera can do now, and what it does. It stays as it was while
+  /// the picture leaves.
+  RecordCamera get camera => _camera;
+  RecordCamera _camera = const RecordCamera();
 
   /// Whether the picture has buttons: it records, and there is a camera that
   /// can be told something.
@@ -181,10 +172,11 @@ final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
   bool get canSwitchCamera =>
       !_$disposed &&
       camera.canSwitch &&
-      !_isSwitching &&
+      !camera.isSwitching &&
       !_turns &&
       _seenAt != null &&
-      _isLive;
+      _isLive &&
+      record.value.isRecording;
 
   bool get _turns => switch ((spec.motion.flip, _flippedAt)) {
     (final flip?, final at?) => _since(at) < flip.duration,
@@ -194,57 +186,50 @@ final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
   bool get _isLive =>
       _moment.isShown && _moment.leaving == null && !_moment.isFinished;
 
-  bool _isSwitching = false;
-  bool _isFlashing = false;
-
   /// The button that changes the camera was tapped. A burst of taps changes it
   /// once.
   void switchCamera() {
-    if (!canSwitchCamera) return;
-    _isSwitching = true;
-    _flippedAt = _now;
-    _cover();
-    _refresh();
-    unawaited(_finishSwitch());
+    if (canSwitchCamera) record.switchCamera();
   }
 
-  Future<void> _finishSwitch() async {
-    try {
-      await _camera!.switchCamera();
-    } on Object {
-      // The old one goes on.
-    }
-    if (_$disposed) return;
-    _isSwitching = false;
-    _look();
-    _refresh();
-  }
-
-  /// The button of the light was tapped. A burst of taps turns it once.
+  /// The button of the light was tapped. A burst of taps turns it once: another
+  /// counts when the light had its time to come or go.
   void toggleFlash() {
-    if (_$disposed || _isFlashing || !camera.hasFlash || !_isLive) return;
-    _isFlashing = true;
-    unawaited(_setFlash(on: !camera.isFlashOn));
-  }
-
-  Future<void> _setFlash({required bool on}) async {
-    try {
-      await _camera!.setFlash(on: on);
-    } on Object {
-      // It stays as its value says.
+    if (_$disposed ||
+        _flashes ||
+        !camera.hasFlash ||
+        camera.isSwitching ||
+        !_isLive ||
+        !record.value.isRecording) {
+      return;
     }
-    _isFlashing = false;
+    _flashedAt = _now;
+    record.setFlash(on: !camera.isFlashOn);
+    _refresh();
   }
 
-  void _onCamera() {
-    if (_$disposed) return;
+  Duration? _flashedAt;
+
+  bool get _flashes => switch (_flashedAt) {
+    final at? => _since(at) < _lightMotion.duration,
+    null => false,
+  };
+
+  /// Follows the camera as the session tells it, whoever changed it.
+  void _follow(RecordCamera? camera) {
+    if (camera == null || camera == _camera) return;
+    final changes = camera.isSwitching && !_camera.isSwitching;
+    _camera = camera;
+    if (changes) {
+      _flippedAt = _now;
+      _cover();
+    }
     final lights = camera.lightsScreen && camera.isFlashOn;
     if (lights != _lights) {
       _lightFrom = _light;
       _lightAt = _now;
       _lights = lights;
     }
-    _refresh();
   }
 
   bool _lights = false;
@@ -252,7 +237,7 @@ final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
   Duration _lightAt = Duration.zero;
 
   MotionSpec get _lightMotion =>
-      _lights ? spec.motion.lightOn : spec.motion.lightOff;
+      camera.isFlashOn ? spec.motion.lightOn : spec.motion.lightOff;
 
   double get _light {
     final to = _lights ? 1.0 : 0.0;
@@ -282,6 +267,7 @@ final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
   Duration? _landingAt;
   RecordLeaving? _leaving;
   Duration _elapsed = Duration.zero;
+  Duration? _longest;
   bool _isFinished = false;
   bool _$disposed = false;
 
@@ -309,6 +295,7 @@ final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
       final shownAt => RecordRoundMoment(
         age: _since(shownAt),
         elapsed: _elapsed,
+        longest: _longest,
         seenFor: _sinceOr(_seenAt),
         flippedFor: _sinceOr(_flippedAt),
         clock: _speed.isInstant ? spec.motion.sheen : _now - shownAt,
@@ -349,6 +336,10 @@ final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
   void _reset() {
     _seenAt = null;
     _flippedAt = null;
+    _flashedAt = null;
+    _camera = const RecordCamera();
+    _lights = false;
+    _lightFrom = 0;
     _leftAt = null;
     _waitsAt = null;
     _landingAt = null;
@@ -378,6 +369,7 @@ final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
           final seen => seen < motion.uncover.duration,
         } ||
         _turns ||
+        _flashes ||
         ((_lights ? 1.0 : 0.0) != _light);
   }
 
@@ -416,6 +408,7 @@ final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
         _show();
         _wasRecorded = true;
         _elapsed = recording.elapsed;
+        _follow(recording.camera);
         _see(recording.picture);
       case RecordPhase$Preview(:final take, :final picture):
         _show();
@@ -457,6 +450,7 @@ final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
     }
     _shownAt = _now;
     _picture = null;
+    _longest = record.longestOf(RecordKind.round);
   }
 
   void _see(RecordPicture? picture) {
@@ -481,7 +475,7 @@ final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
       _cover();
       // One that comes still is its own cover.
       _coversPicture = true;
-    } else if (!_isSwitching) {
+    } else if (!camera.isSwitching || _isFinished) {
       _seenAt ??= _now;
     }
   }
@@ -499,7 +493,6 @@ final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
     _$disposed = true;
     skin.removeListener(_onSkin);
     record.removeListener(_onState);
-    _camera?.value.removeListener(_onCamera);
     _ticker.dispose();
     _flight.dispose();
     super.dispose();

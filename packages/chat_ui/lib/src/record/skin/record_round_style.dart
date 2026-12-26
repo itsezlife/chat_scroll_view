@@ -585,7 +585,6 @@ final class RecordRoundSpec extends Equatable {
     this.ringWidth = 3,
     this.ringAlpha = 1,
     this.trackAlpha = 0.2,
-    this.longest = const Duration(minutes: 1),
     this.shadow = 0,
     this.coverBlur = 15,
     this.sheenWidth = 160,
@@ -633,9 +632,6 @@ final class RecordRoundSpec extends Equatable {
   /// The opacity of the part of the ring still to come.
   final double trackAlpha;
 
-  /// The time that fills the ring.
-  final Duration longest;
-
   /// How far the shadow of the circle reaches; 0 for none.
   final double shadow;
 
@@ -681,7 +677,6 @@ final class RecordRoundSpec extends Equatable {
     double? ringWidth,
     double? ringAlpha,
     double? trackAlpha,
-    Duration? longest,
     double? shadow,
     double? coverBlur,
     double? sheenWidth,
@@ -705,7 +700,6 @@ final class RecordRoundSpec extends Equatable {
     ringWidth: ringWidth ?? this.ringWidth,
     ringAlpha: ringAlpha ?? this.ringAlpha,
     trackAlpha: trackAlpha ?? this.trackAlpha,
-    longest: longest ?? this.longest,
     shadow: shadow ?? this.shadow,
     coverBlur: coverBlur ?? this.coverBlur,
     sheenWidth: sheenWidth ?? this.sheenWidth,
@@ -731,7 +725,6 @@ final class RecordRoundSpec extends Equatable {
     ringWidth,
     ringAlpha,
     trackAlpha,
-    longest,
     shadow,
     coverBlur,
     sheenWidth,

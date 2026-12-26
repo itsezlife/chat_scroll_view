@@ -185,7 +185,6 @@ export 'src/record/chat_record_desk.dart';
 export 'src/record/chat_record_policy.dart';
 export 'src/record/chat_record_press_area.dart';
 export 'src/record/chat_record_state.dart';
-export 'src/record/chat_round_camera.dart';
 export 'src/record/skin/chat_record_alert.dart';
 export 'src/record/skin/chat_record_button.dart';
 export 'src/record/skin/chat_record_kind_hint.dart';

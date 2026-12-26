@@ -93,7 +93,13 @@ void main() {
       (90000, 1.0),
     ]) {
       test('after $time ms', () {
-        final frame = at(RecordRoundMoment(age: there, elapsed: ms(time)));
+        final frame = at(
+          RecordRoundMoment(
+            age: there,
+            elapsed: ms(time),
+            longest: const Duration(minutes: 1),
+          ),
+        );
         expect(frame.sweep, closeTo(share, 1e-5));
       });
     }
@@ -327,7 +333,7 @@ void main() {
   });
 
   test('a changed number is a changed look', () {
-    final own = spec.copyWith(margin: 40, longest: const Duration(seconds: 30));
+    final own = spec.copyWith(margin: 40);
     expect(own, isNot(spec));
     expect(
       RecordRoundPlace.of(
@@ -336,10 +342,6 @@ void main() {
         covered: 101,
       ).picture.width,
       304,
-    );
-    expect(
-      at(RecordRoundMoment(age: there, elapsed: ms(15000)), own).sweep,
-      0.5,
     );
     final slow = spec.copyWith(
       motion: spec.motion.copyWith(

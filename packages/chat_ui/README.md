@@ -388,7 +388,7 @@ switches the kind and shows a hint. The picture of the camera is a skin beside
 the first one, over the chat and its header and under the composer:
 
 ```dart
-final round = ChatRecordRoundSkin(skin: skin, vsync: this, camera: camera);
+final round = ChatRecordRoundSkin(skin: skin, vsync: this);
 
 Stack(children: [
   chat,
@@ -404,8 +404,9 @@ round.take == null
     : ChatRecordRoundPreview(skin: round);
 ```
 
-`camera` is a `ChatRoundCamera` over the host's recorder: it changes the camera
-and turns the light on. Without one there are no buttons.
+The buttons that change the camera and turn the light on follow what the
+session says of its camera (`LiveRecording.camera`); one that can do neither
+has none. The ring fills by the session's `longestOf`.
 
 A sent recording flies into its message's row: the circle of a voice message
 onto the row's control, the picture of a round video onto the row's. Both skins
