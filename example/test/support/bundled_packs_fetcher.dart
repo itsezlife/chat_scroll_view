@@ -1,5 +1,5 @@
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/bundle_fetcher.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:flutter/services.dart' show AssetBundle;
 import 'package:mpx_core/mpx_core.dart' show ContentFetcher;
 

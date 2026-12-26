@@ -1,8 +1,8 @@
 import 'dart:ui';
 
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/showcase_bodies.dart';
-import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_document.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/document_embed.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';

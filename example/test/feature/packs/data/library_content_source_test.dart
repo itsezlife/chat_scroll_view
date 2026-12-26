@@ -6,9 +6,9 @@
 /// collections it publishes.
 library;
 
-import 'package:chat_scroll_view_example/src/common/content/lottie_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/common/content/static_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/common/content/video_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/lottie_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/static_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/video_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/library_content_source.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show ChangeNotifier;
