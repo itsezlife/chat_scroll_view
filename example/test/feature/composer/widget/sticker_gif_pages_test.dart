@@ -8,9 +8,9 @@
 /// send, the recents and the panel.
 library;
 
-import 'dart:async';
 import 'dart:io';
 
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/lottie_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/static_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/video_sticker_pack.dart';
@@ -306,9 +306,13 @@ void main() {
       return storage;
     }
 
-    for (final (how, hold) in <(String, Future<void> Function())>[
-      ('is slow', () => Completer<void>().future),
-      ('fails', () async => throw StateError('refused')),
+    void refuseAll(ChatServerRequests requests) => requests.refusals.addAll({
+      for (final request in ChatServerRequest.values) request: 'not_now',
+    });
+
+    for (final (how, serve) in <(String, void Function(ChatServerRequests))>[
+      ('is slow', (requests) => requests.latency = const Duration(hours: 1)),
+      ('fails', refuseAll),
     ]) {
       testWidgets('$how: the page paints them as ever, from the device', (
         tester,
@@ -318,7 +322,7 @@ void main() {
           tester,
           'stickers',
           create: () async =>
-              TestComposer.open(storage: await held(), serverHold: hold),
+              TestComposer.open(storage: await held(), serve: serve),
         );
         expect(_has(LottieStickerPack.title), isTrue);
         expect(
@@ -332,20 +336,24 @@ void main() {
     testWidgets('has never answered: the page waits for it and has them once '
         'it does', (tester) async {
       final semantics = tester.ensureSemantics();
-      final answers = Completer<void>();
-      await _openOn(
+      final rig = await _openOn(
         tester,
         'stickers',
-        create: () => TestComposer.open(serverHold: () => answers.future),
+        create: () => TestComposer.open(
+          serve: (requests) => requests.latency = const Duration(seconds: 1),
+          asksForPacks: false,
+        ),
       );
+      // Asked in the test's own time, which its pumps move.
+      final asked = rig.dependencies.accountPacks!.load();
+      await tester.pump(const Duration(milliseconds: 900));
       expect(tester.takeException(), isNull);
       expect(_has(LottieStickerPack.title), isFalse);
 
-      answers.complete();
-      await tester.pump();
-      for (var i = 0; i < 10; i++) {
+      for (var i = 0; i < 40; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
+      await asked;
       expect(_has(LottieStickerPack.title), isTrue);
       semantics.dispose();
     });
@@ -356,14 +364,18 @@ void main() {
       (tester) async {
         final semantics = tester.ensureSemantics();
         var asked = 0;
-        var failing = true;
+        late final ChatServerRequests requests;
         final rig = await _openOn(
           tester,
           'stickers',
           create: () => TestComposer.open(
-            serverHold: () async {
-              asked++;
-              if (failing) throw StateError('refused');
+            serve: (served) {
+              requests = served;
+              refuseAll(served);
+              served.isCut = () {
+                asked++;
+                return false;
+              };
             },
           ),
         );
@@ -373,7 +385,7 @@ void main() {
         }
         expect(asked - before, lessThan(5));
 
-        failing = false;
+        requests.refusals.clear();
         for (var i = 0; i < 2; i++) {
           await rig.tapAction(tester, ChatComposerActions.panel);
           await tester.pump(const Duration(seconds: 1));

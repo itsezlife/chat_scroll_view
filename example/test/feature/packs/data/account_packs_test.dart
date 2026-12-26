@@ -2,11 +2,9 @@
 /// the server's answer over it, and what stands while there is none.
 ///
 /// **Seam:** `AccountPacks` over an `AccountLibrary` whose server a test
-/// holds, refuses or cuts off, a fake library of the user's packs and the
+/// slows, refuses or cuts off, a fake library of the user's packs and the
 /// device's stores.
 library;
-
-import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/feature/packs/data/account_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/held_content.dart';
@@ -42,10 +40,9 @@ final class _Launch {
     FakeKeyValueStore store,
     FakeContentLibrary library, {
     List<Pack>? shipped,
-    bool answers = true,
+    Duration latency = Duration.zero,
   }) async {
-    final server = TestLibrary(packs: shipped ?? _shipped);
-    if (!answers) server.answers = Completer();
+    final server = TestLibrary(packs: shipped ?? _shipped)..latency = latency;
     final held = await HeldContent.load(store)
       ..follow('demo');
     final link = ValueNotifier(true);
@@ -115,7 +112,7 @@ void main() {
       store,
       library,
       shipped: [renamed, ..._shipped.skip(1)],
-      answers: false,
+      latency: const Duration(milliseconds: 20),
     );
     await launch.packs.open();
     expect(
@@ -125,10 +122,8 @@ void main() {
     expect(launch.server.asked, 0);
 
     final load = launch.packs.load();
-    await pumpEventQueue();
     expect(launch.packs.source.peek(_dogs), isA<PackLookup$Found>());
 
-    launch.server.answers!.complete();
     await load;
     expect(
       launch.packs.source.peek(_dogs),
@@ -140,7 +135,11 @@ void main() {
   test('a pack the user has and the device does not hold is not waited for '
       'before the first frame', () async {
     library.apply(const LibraryEdit.installPack(_dogs, PackKind.stickers));
-    final launch = await _Launch.of(store, library, answers: false);
+    final launch = await _Launch.of(
+      store,
+      library,
+      latency: const Duration(hours: 1),
+    );
 
     await launch.packs.open();
     expect(launch.packs.source.peek(_dogs), isNot(isA<PackLookup$Found>()));
@@ -222,10 +221,13 @@ void main() {
   test(
     'disposed while the server has not answered, it installs nothing',
     () async {
-      final launch = await _Launch.of(store, library, answers: false);
+      final launch = await _Launch.of(
+        store,
+        library,
+        latency: const Duration(milliseconds: 5),
+      );
       final load = launch.packs.load();
       launch.packs.dispose();
-      launch.server.answers!.complete();
       await load;
       expect(launch.installed(), isEmpty);
     },

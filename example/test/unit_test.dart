@@ -8,6 +8,7 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'backend/account_chats_test.dart' as account_chats_test;
 import 'backend/account_commands_test.dart' as account_commands_test;
 import 'backend/account_library_test.dart' as account_library_test;
 import 'backend/account_messages_test.dart' as account_messages_test;
@@ -17,6 +18,8 @@ import 'backend/backend_test.dart' as backend_test;
 import 'backend/chat_history_remote_test.dart' as chat_history_remote_test;
 import 'backend/fake/account_seed_test.dart' as account_seed_test;
 import 'backend/fake/chat_server_link_test.dart' as chat_server_link_test;
+import 'backend/fake/chat_server_requests_test.dart'
+    as chat_server_requests_test;
 import 'backend/fake/chat_server_test.dart' as chat_server_test;
 import 'backend/fake/fixtures/animated_emoji_pack_test.dart'
     as animated_emoji_pack_test;
@@ -106,6 +109,7 @@ import 'common/model/chat_message_markdown_test.dart'
 import 'common/model/chat_message_preview_test.dart'
     as chat_message_preview_test;
 import 'common/model/chat_open_window_test.dart' as chat_open_window_test;
+import 'common/model/chat_rights_test.dart' as chat_rights_test;
 import 'common/model/outgoing_payload_test.dart' as outgoing_payload_test;
 import 'common/model/sticker_message_body_test.dart'
     as sticker_message_body_test;
@@ -115,6 +119,7 @@ import 'common/router/app_page_route_test.dart' as app_page_route_test;
 import 'common/router/app_sheet_test.dart' as app_sheet_test;
 import 'common/router/app_surface_keyboard_test.dart'
     as app_surface_keyboard_test;
+import 'common/storage/chat_facts_codec_test.dart' as chat_facts_codec_test;
 import 'common/storage/chat_records_test.dart' as chat_records_test;
 import 'common/storage/database_test.dart' as database_test;
 import 'common/storage/drift_web_assets_test.dart' as drift_web_assets_test;
@@ -129,6 +134,8 @@ import 'common/util/soft_keyboard_extent_test.dart'
     as soft_keyboard_extent_test;
 import 'common/widget/app_text_button_test.dart' as app_text_button_test;
 import 'drift/app/migration_test.dart' as migration_test;
+import 'feature/account/controller/account_chat_facts_test.dart'
+    as account_chat_facts_test;
 import 'feature/account/controller/account_connection_test.dart'
     as connection_status_test;
 import 'feature/account/controller/backend_account_sync_test.dart'
@@ -188,6 +195,8 @@ import 'feature/chat/model/chat_messages_copy_format_test.dart'
 import 'feature/chat/widget/bulk_media_send_test.dart' as bulk_media_send_test;
 import 'feature/chat/widget/chat_edit_focus_screen_test.dart'
     as chat_edit_focus_screen_test;
+import 'feature/chat/widget/chat_facts_screen_test.dart'
+    as chat_facts_screen_test;
 import 'feature/chat/widget/chat_header_screen_test.dart'
     as chat_header_screen_test;
 import 'feature/chat/widget/chat_header_test.dart' as chat_header_test;
@@ -842,6 +851,10 @@ void main() {
     drift_web_assets_test.main,
   );
   group('feature/initialization/data/error_log_test.dart', error_log_test.main);
+  group(
+    'common/storage/chat_facts_codec_test.dart',
+    chat_facts_codec_test.main,
+  );
   group('common/storage/chat_records_test.dart', chat_records_test.main);
   group('common/storage/stored_setting_test.dart', stored_setting_test.main);
   group('common/storage/database_test.dart', database_test.main);
@@ -1059,6 +1072,10 @@ void main() {
     outgoing_row_appearance_test.main,
   );
   group('backend/fake/upload_transport_test.dart', upload_transport_test.main);
+  group(
+    'backend/fake/chat_server_requests_test.dart',
+    chat_server_requests_test.main,
+  );
   group('backend/fake/chat_server_test.dart', chat_server_test.main);
   group(
     'feature/account/controller/account_connection_test.dart',
@@ -1433,6 +1450,7 @@ void main() {
     'feature/packs/data/giphy_gif_source_test.dart',
     giphy_gif_source_test.main,
   );
+  group('backend/account_chats_test.dart', account_chats_test.main);
   group('backend/account_commands_test.dart', account_commands_test.main);
   group('backend/account_library_test.dart', account_library_test.main);
   group('backend/account_messages_test.dart', account_messages_test.main);
@@ -1833,6 +1851,15 @@ void main() {
   group('backend/supabase/legacy_senders_test.dart', legacy_senders_test.main);
   group('feature/feature_layers_test.dart', feature_layers_test.main);
   group('common/widget/app_text_button_test.dart', app_text_button_test.main);
+  group('common/model/chat_rights_test.dart', chat_rights_test.main);
+  group(
+    'feature/account/controller/account_chat_facts_test.dart',
+    account_chat_facts_test.main,
+  );
+  group(
+    'feature/chat/widget/chat_facts_screen_test.dart',
+    chat_facts_screen_test.main,
+  );
   group('common/model/chat_kind_test.dart', chat_kind_test.main);
   group(
     'feature/chat_list/widget/chat_list_drop_screen_test.dart',

@@ -13,13 +13,13 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/lottie_sticke
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/static_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/video_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/seed_rights.dart';
-import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_editability.dart';
 import 'package:chat_ui/chat_ui.dart' show MessageMenuDelivery;
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../../../support/seed_capabilities.dart';
 
 ChatMessage$User _message(String content) => ChatMessage$User(
   id: 1,
@@ -36,12 +36,7 @@ bool _canEdit(
   ChatCapabilities? chat,
 }) => MessageEditability.canEdit(
   message,
-  chat:
-      chat ??
-      SeedRights.member.resolve(
-        DateTime(2026),
-        messageLength: AppConfig.defaultMessageLengthMax,
-      ),
+  chat: chat ?? SeedCapabilities.of(SeedRights.member, DateTime(2026)),
   policy: MessageEditPolicy.android,
   now: DateTime(2026, 12, 24),
   isOwn: false,

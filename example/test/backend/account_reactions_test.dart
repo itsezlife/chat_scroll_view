@@ -9,7 +9,7 @@ import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_reactions.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_link.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_reactions_supabase.dart';
 import 'package:chat_scroll_view_example/src/common/model/available_reactions.dart';
@@ -67,32 +67,29 @@ void main() {
     expect(answer.order.length, greaterThan(60));
   });
 
-  group('the in-process server answers over its link:', () {
+  group('the in-process server answers a request:', () {
     // The reactions of a server [latency] away.
     void run(
       void Function(
         FakeAsync async,
         AccountReactions reactions,
-        ConnectionMonitor monitor,
-        ChatServerLink link,
+        ChatServerRequests requests,
       )
       body,
     ) => fakeAsync((async) {
-      final monitor = ConnectionMonitor(network: true);
       final server = ChatServer$Fake(
         seed: AccountSeed(
           self: TestAccount.me,
           reactions: AvailableReactions(const [heart]),
         ),
       );
-      final link = server.link = ChatServerLink(
-        monitor,
-        latency: const Duration(milliseconds: 300),
-      );
-      body(async, AccountReactions$Fake(server), monitor, link);
-      link.dispose();
+      server.requests
+        ..latency = const Duration(hours: 1)
+        ..latencies[ChatServerRequest.availableReactions] = const Duration(
+          milliseconds: 300,
+        );
+      body(async, AccountReactions$Fake(server), server.requests);
       server.dispose();
-      monitor.dispose();
     });
 
     Object? ended;
@@ -105,7 +102,7 @@ void main() {
     }
 
     test('after its latency', () {
-      run((async, reactions, _, _) {
+      run((async, reactions, _) {
         ask(reactions);
         async.elapse(const Duration(milliseconds: 299));
         expect(ended, isNull);
@@ -115,10 +112,10 @@ void main() {
     });
 
     test('not at all with the network cut, before or under way', () {
-      run((async, reactions, monitor, _) {
+      run((async, reactions, requests) {
         ask(reactions);
         async.elapse(const Duration(milliseconds: 100));
-        monitor.networkChanged(online: false);
+        requests.isCut = () => true;
         async.elapse(const Duration(seconds: 1));
         expect(ended, isA<ReactionsUnreachable>());
         ask(reactions);
@@ -127,12 +124,18 @@ void main() {
       });
     });
 
-    test('with a refusal, once', () {
-      run((async, reactions, _, link) {
-        link.nextRefusal = 'not_now';
+    test('with a refusal of its own, until it is lifted', () {
+      run((async, reactions, requests) {
+        requests.refusals
+          ..[ChatServerRequest.chatFacts] = 'another'
+          ..[ChatServerRequest.availableReactions] = 'not_now';
         ask(reactions);
         async.elapse(const Duration(seconds: 1));
-        expect(ended, isA<ChatServerRefused>());
+        expect(
+          ended,
+          isA<ChatServerRefused>().having((e) => e.code, 'code', 'not_now'),
+        );
+        requests.refusals.remove(ChatServerRequest.availableReactions);
         ask(reactions);
         async.elapse(const Duration(seconds: 1));
         expect(ended, AvailableReactions(const [heart]));

@@ -4,17 +4,15 @@
 /// or never sent.
 ///
 /// **Seam:** `AccountLibrary`, `content_model`'s contracts over
-/// `AccountLibrary$Fake` (a `ChatServer$Fake` whose requests a test holds,
+/// `AccountLibrary$Fake` (a `ChatServer$Fake` whose requests a test slows,
 /// refuses or cuts off) and the empty answers of the Supabase backend.
 library;
-
-import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/backend/account_library.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_library.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_link.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport.dart';
 import 'package:chat_scroll_view_example/src/backend/library_sources.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_backend_supabase.dart';
@@ -140,30 +138,34 @@ void main() {
       expect(packs.collections.value, hasLength(2));
     });
 
-    test('nothing answers before the server does', () async {
-      final rig = _open()..answers = Completer();
-      final AccountLibrary$Fake(:packs, :installed, :contents) = rig.library;
-      final search = rig.library.search();
-      addTearDown(search.dispose);
-      var ended = 0;
-      final asked = [
-        packs.lookup(const PackId('dogs')),
-        installed.loadPacks(),
-        contents.resolve([_loose.key]),
-        search.search('manx'),
-      ].map((asked) => asked.whenComplete(() => ended++)).toList();
-      await pumpEventQueue();
+    test('nothing answers before the server does', () {
+      fakeAsync((async) {
+        final rig = _open()..latency = const Duration(seconds: 1);
+        final AccountLibrary$Fake(:packs, :installed, :contents) = rig.library;
+        final search = rig.library.search();
+        var ended = 0;
+        for (final asked in [
+          packs.lookup(const PackId('dogs')),
+          installed.loadPacks(),
+          contents.resolve([_loose.key]),
+          search.search('manx'),
+        ]) {
+          asked.whenComplete(() => ended++);
+        }
+        async.elapse(const Duration(milliseconds: 999));
 
-      expect(ended, 0);
-      expect(packs.peek(const PackId('dogs')), PackLookup.loading);
-      expect(installed.collections.value, isEmpty);
-      expect(search.results.value.contents, CollectionContents.loading);
+        expect(ended, 0);
+        expect(packs.peek(const PackId('dogs')), PackLookup.loading);
+        expect(installed.collections.value, isEmpty);
+        expect(search.results.value.contents, CollectionContents.loading);
 
-      rig.answers!.complete();
-      await Future.wait(asked);
-      expect(packs.peek(const PackId('dogs')), isA<PackLookup$Found>());
-      expect(installed.collections.value, hasLength(2));
-      expect(search.results.value.contents, isA<CollectionContents$Loaded>());
+        async.elapse(const Duration(milliseconds: 1));
+        expect(ended, 4);
+        expect(packs.peek(const PackId('dogs')), isA<PackLookup$Found>());
+        expect(installed.collections.value, hasLength(2));
+        expect(search.results.value.contents, isA<CollectionContents$Loaded>());
+        search.dispose();
+      });
     });
 
     test('with the network cut off every request is unreachable, and answered '
@@ -190,63 +192,42 @@ void main() {
     });
 
     test('a network cut off while the answer is out loses it', () async {
-      final rig = _open()..answers = Completer();
+      final rig = _open()..latency = const Duration(milliseconds: 5);
       final asked = rig.library.installed.loadPacks();
-      await pumpEventQueue();
+      expect(rig.asked, 1);
       rig.cut = true;
-      rig.answers!.complete();
       await expectLater(asked, throwsA(isA<AccountLibraryUnreachable>()));
       expect(rig.library.installed.collections.value, isEmpty);
     });
   });
 
-  test('the packs go over the link of the server: its latency, a cut network '
-      'and a refusal reach them', () {
-    fakeAsync((async) {
-      final monitor = ConnectionMonitor(network: true);
-      final server = ChatServer$Fake(
-        seed: AccountSeed(self: TestAccount.me, packs: [_pack]),
-      );
-      final link = server.link = ChatServerLink(
-        monitor,
-        latency: const Duration(milliseconds: 300),
-      );
-      final library = AccountLibrary$Fake(server);
-      Object? ended;
-      void ask() {
-        ended = null;
-        library.installed.loadPacks().then<void>(
-          (more) => ended = more,
-          onError: (Object error) => ended = error,
-        );
-      }
-
-      link.nextRefusal = 'not_now';
-      ask();
-      async.elapse(const Duration(milliseconds: 299));
-      expect(ended, isNull);
-      async.elapse(const Duration(milliseconds: 1));
-      expect(ended, isA<AccountLibraryUnreachable>());
-
-      ask();
-      async.elapse(const Duration(milliseconds: 100));
-      monitor.networkChanged(online: false);
-      async.elapse(const Duration(seconds: 1));
-      expect(ended, isA<AccountLibraryUnreachable>());
-      expect(library.installed.collections.value, isEmpty);
-
-      monitor.networkChanged(online: true);
-      async.elapse(const Duration(seconds: 5));
-      ask();
-      async.elapse(const Duration(milliseconds: 300));
-      expect(ended, isFalse);
-      expect(library.installed.collections.value, hasLength(1));
-
+  test('each question about the packs is a request of its own, refused by '
+      'its own code', () async {
+    final server = ChatServer$Fake(
+      seed: AccountSeed(self: TestAccount.me, packs: [_pack]),
+    );
+    final library = AccountLibrary$Fake(server);
+    addTearDown(() {
       library.dispose();
-      link.dispose();
       server.dispose();
-      monitor.dispose();
     });
+    server.requests.refusals[ChatServerRequest.installedPacks] = 'not_now';
+
+    await expectLater(
+      library.installed.loadPacks(),
+      throwsA(
+        isA<AccountLibraryUnreachable>().having(
+          (unreachable) => unreachable.cause,
+          'cause',
+          isA<ChatServerRefused>().having((e) => e.code, 'code', 'not_now'),
+        ),
+      ),
+    );
+    expect(await library.packs.lookup(_pack.id), isA<PackLookup$Found>());
+
+    server.requests.refusals.clear();
+    expect(await library.installed.loadPacks(), isFalse);
+    expect(library.installed.collections.value, hasLength(1));
   });
 
   test('over Supabase there are no packs, said at once and without a call: '

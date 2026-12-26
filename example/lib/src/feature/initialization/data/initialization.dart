@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show FramePhase;
 
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/platform/host_environment.dart'
@@ -20,6 +21,10 @@ import 'package:l/l.dart';
 /// [environment] is the app's own start, over the build's defines, unless a
 /// test passes its own; [run]
 /// is `runApp` unless a test replaces it.
+///
+/// Once the first frame is on the screen its time from this call is logged, in
+/// every build mode: `Initialization | benchmark | first frame | N ms`, with
+/// how much of it the steps took.
 Future<void> $initializeApp({
   InitializationEnvironment? environment,
   void Function(Widget app) run = runApp,
@@ -27,6 +32,7 @@ Future<void> $initializeApp({
   FutureOr<void> Function(Dependencies dependencies)? onSuccess,
   void Function(Object error, StackTrace stackTrace)? onError,
 }) async {
+  final startedAt = DateTime.now();
   var latestProgress = 0;
   var latestStep = 'Not started';
 
@@ -46,6 +52,8 @@ Future<void> $initializeApp({
         environment_specific.$reportBootProgress(90 + progress ~/ 10, message);
       },
     ).timeout(timeout);
+
+    _logFirstFrame(startedAt, dependencies.initializationMetrics.total);
 
     // The first frame goes once the app is in the tree.
     SchedulerBinding.instance.addPostFrameCallback((_) {
@@ -68,4 +76,22 @@ Future<void> $initializeApp({
     onError?.call(error, stackTrace);
     rethrow;
   }
+}
+
+// Frames are held until the app is in the tree, so the first one the engine
+// reports is the app's own.
+void _logFirstFrame(DateTime startedAt, Duration steps) {
+  late final TimingsCallback report;
+  report = (timings) {
+    SchedulerBinding.instance.removeTimingsCallback(report);
+    final shownAt = DateTime.fromMicrosecondsSinceEpoch(
+      timings.first.timestampInMicroseconds(FramePhase.rasterFinishWallTime),
+    );
+    l.i(
+      'Initialization | benchmark | first frame | '
+      '${shownAt.difference(startedAt).inMilliseconds} ms '
+      '(steps ${steps.inMilliseconds} ms)',
+    );
+  };
+  SchedulerBinding.instance.addTimingsCallback(report);
 }

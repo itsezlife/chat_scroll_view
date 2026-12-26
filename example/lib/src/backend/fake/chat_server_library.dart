@@ -1,30 +1,31 @@
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/library_sources.dart';
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:content_model/content_model.dart';
 
 /// The packs the in-process server keeps, and its handlers over them. Each
-/// request goes the way of every other one: over the server's link.
+/// request goes the way of every other one ([ChatServerRequests]).
 final class ChatServerLibrary {
   /// The [packs] an account starts with and every piece of [content] there
-  /// is, a clip of no pack among it; [request] takes an answer over the
-  /// server's link.
+  /// is, a clip of no pack among it.
   ChatServerLibrary({
     required List<Pack> packs,
     required List<BundledItem> content,
-    required Future<T> Function<T>(T Function() answer) request,
+    required ChatServerRequests requests,
   }) : _packs = packs,
        _content = {for (final item in content) item.key: item},
-       _request = request;
+       _requests = requests;
 
   final List<Pack> _packs;
   final Map<ContentKey, BundledItem> _content;
-  final Future<T> Function<T>(T Function() answer) _request;
+  final ChatServerRequests _requests;
 
   /// [limit] of the account's packs after the cursor [after].
   Future<LibraryPage<PackHeader>> installed({
     required int limit,
     PageToken? after,
-  }) => _request(
+  }) => _requests.answer(
+    ChatServerRequest.installedPacks,
     () => _page(
       [for (final pack in _packs) (id: pack.id, title: pack.title)],
       limit,
@@ -33,7 +34,8 @@ final class ChatServerLibrary {
   );
 
   /// The pack [id]; null when there is none.
-  Future<Pack?> pack(PackId id) => _request(() => _packOf(id));
+  Future<Pack?> pack(PackId id) =>
+      _requests.answer(ChatServerRequest.pack, () => _packOf(id));
 
   /// [limit] of what the pack [id] holds after the cursor [after]; nothing of
   /// one there is not.
@@ -41,7 +43,10 @@ final class ChatServerLibrary {
     PackId id, {
     required int limit,
     PageToken? after,
-  }) => _request(() => _page(_packOf(id)?.items ?? const [], limit, after));
+  }) => _requests.answer(
+    ChatServerRequest.packContents,
+    () => _page(_packOf(id)?.items ?? const [], limit, after),
+  );
 
   /// [limit] of the content that stands for [query] or is called by it, after
   /// the cursor [after].
@@ -49,7 +54,7 @@ final class ChatServerLibrary {
     String query, {
     required int limit,
     PageToken? after,
-  }) => _request(() {
+  }) => _requests.answer(ChatServerRequest.searchContent, () {
     final wanted = query.trim().toLowerCase();
     return _page(
       [
@@ -68,7 +73,10 @@ final class ChatServerLibrary {
   /// What each of [keys] is; one the server does not have is left out.
   Future<Map<ContentKey, ContentDescriptor>> describe(
     Iterable<ContentKey> keys,
-  ) => _request(() => {for (final key in keys) key: ?descriptorOf(key)});
+  ) => _requests.answer(
+    ChatServerRequest.describeContent,
+    () => {for (final key in keys) key: ?descriptorOf(key)},
+  );
 
   /// What [key] is, for the server's own use: the line its chat list names a
   /// sticker by.

@@ -2,11 +2,10 @@
 /// app starts, and shows what the device holds of them.
 ///
 /// **Seam:** `$initializeDependencies` over the in-process server, each of
-/// whose requests a test holds or fails.
+/// whose requests a test slows or fails.
 library;
 
-import 'dart:async';
-
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/lottie_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/static_sticker_pack.dart';
@@ -25,11 +24,13 @@ void main() {
 
   Future<Dependencies> launch(
     FakeKeyValueStore storage, {
-    Future<void> Function()? serverHold,
+    Duration latency = Duration.zero,
+    Map<ChatServerRequest, String> refusals = const {},
   }) async {
     final dependencies = await createTestDependencies(
       storage: storage,
-      serverHold: serverHold,
+      serverLatency: latency,
+      serverRefusals: refusals,
     );
     addTearDown(dependencies.dispose);
     return dependencies;
@@ -60,9 +61,17 @@ void main() {
     expect(panel.known.animatedOf(thumb), AnimatedEmojiPack.stickerFor(thumb));
   });
 
-  for (final (how, hold) in <(String, Future<void> Function())>[
-    ('never answers', () => Completer<void>().future),
-    ('fails', () async => throw StateError('refused')),
+  for (final (how, latency, refusals) in [
+    (
+      'is an hour away',
+      const Duration(hours: 1),
+      <ChatServerRequest, String>{},
+    ),
+    (
+      'fails',
+      Duration.zero,
+      {for (final request in ChatServerRequest.values) request: 'not_now'},
+    ),
   ]) {
     test('the next launch has them all before the first frame though the '
         'server $how', () async {
@@ -72,7 +81,11 @@ void main() {
       await pumpEventQueue();
       final shown = packsOf(first.panel.media.stickers);
 
-      final panel = (await launch(storage, serverHold: hold)).panel;
+      final panel = (await launch(
+        storage,
+        latency: latency,
+        refusals: refusals,
+      )).panel;
       expect(packsOf(panel.media.stickers), shown);
       expect(shown, isNotEmpty);
       expect(
@@ -85,7 +98,11 @@ void main() {
     });
 
     test('a first launch starts though the server $how', () async {
-      final panel = (await launch(FakeKeyValueStore(), serverHold: hold)).panel;
+      final panel = (await launch(
+        FakeKeyValueStore(),
+        latency: latency,
+        refusals: refusals,
+      )).panel;
       await pumpEventQueue();
       expect(packsOf(panel.media.stickers), isEmpty);
       final Collection(:contents) = panel.media.stickers.collections.value.last;

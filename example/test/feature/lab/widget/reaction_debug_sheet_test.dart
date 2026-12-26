@@ -6,7 +6,6 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_packs
 import 'package:chat_scroll_view_example/src/backend/fake/reaction_peers.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/seed_rights.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
-import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
@@ -18,6 +17,7 @@ import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/seed_capabilities.dart';
 import '../../../support/test_account.dart';
 import '../../../support/test_l10n.dart';
 import '../../../support/test_reactions.dart';
@@ -37,10 +37,7 @@ void main() {
     refused = 0;
     rights = ChatCapabilitiesBinding(
       chatId: chat,
-      initial: SeedRights.member.resolve(
-        DateTime(2026),
-        messageLength: AppConfig.defaultMessageLengthMax,
-      ),
+      initial: SeedCapabilities.of(SeedRights.member, DateTime(2026)),
       strings: () => ChatDenialStrings.of(TestL10n.en),
       bulletins: BulletinSurfaces(),
     );

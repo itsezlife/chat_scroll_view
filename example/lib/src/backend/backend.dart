@@ -1,5 +1,5 @@
 import 'package:chat_capabilities/chat_capabilities.dart'
-    show ChatCapabilities, ReactionCapabilities;
+    show ReactionCapabilities;
 import 'package:chat_outbox/chat_outbox.dart'
     show
         ChatActionSender,
@@ -17,8 +17,7 @@ import 'package:chat_scroll_view_example/src/backend/notify_settings_server.dart
 import 'package:chat_scroll_view_example/src/backend/push_devices.dart';
 import 'package:chat_scroll_view_example/src/common/model/available_reactions.dart';
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
-import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
-import 'package:chat_scroll_view_example/src/common/model/chat_document.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_facts.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/common/model/message_edit.dart';
@@ -310,7 +309,7 @@ abstract interface class AccountReactions {
   UnreadReactionsSource get unread;
 
   /// What the user may do with reactions in [chat] now; null for a server
-  /// whose rights of a chat ([AccountChats.capabilitiesOf]) say it already,
+  /// whose rights of a chat ([AccountChats.facts]) say it already,
   /// and for a chat of another source.
   Future<ReactionCapabilities>? rightsIn(ChatId chat);
 }
@@ -337,26 +336,36 @@ abstract interface class AccountChats {
   /// Whether [chat] is the user's own saved chat.
   bool isSaved(CachedChatId chat);
 
-  /// The document the messages of these chats name [id]; null for an id the
-  /// server does not know.
-  ChatDocument? documentOf(String id);
-
   /// The files of the app bundle the messages of the [bundled] chats carry
   /// (photos, documents), for the media pipeline to know and read; empty for a
   /// server whose files are its own.
   List<BundledItem> get bundledFiles;
 
-  /// How many members the chat [chatId] of [kind] has (subscribers, of a
-  /// channel); null where the server does not say.
-  int? memberCountOf(ChatId chatId, {required ChatDeliveryKind kind});
+  /// What the server says of [chat] beside its messages and its place in the
+  /// list: the user's rights in it, how many members it has, the documents
+  /// its messages name. A chat the server does not have is answered with what
+  /// holds in every chat.
+  ///
+  /// Asked as a chat opens. Facts that change later come through account
+  /// sync: the log tells the chat's summary again, and they are asked anew.
+  ///
+  /// Throws [ChatsUnreachable] when the server cannot be reached; anything
+  /// else thrown is the server's refusal.
+  Future<ChatFacts> facts(ChatId chat);
+}
 
-  /// What the user may do in the chat [chatId] of [kind] as it opens, at
-  /// [now] (a dated ban is dated from it); messages are held to
-  /// [messageLength] code points.
-  ChatCapabilities capabilitiesOf(
-    ChatId chatId, {
-    required ChatDeliveryKind kind,
-    required int messageLength,
-    required DateTime now,
-  });
+/// The server of an [AccountChats] was not reached: asked again later, it may
+/// answer.
+final class ChatsUnreachable implements Exception {
+  /// The failure, with the transport's [cause].
+  const ChatsUnreachable([this.cause]);
+
+  /// What the transport reported.
+  final Object? cause;
+
+  @override
+  String toString() => switch (cause) {
+    final cause? => '$cause',
+    null => 'The server was not reached',
+  };
 }

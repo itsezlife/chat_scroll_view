@@ -12,6 +12,7 @@ import 'package:chat_scroll_view_example/src/backend/supabase/account_backend_su
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/platform/database.dart';
 import 'package:chat_scroll_view_example/src/common/storage/database.dart';
+import 'package:chat_scroll_view_example/src/feature/account/controller/account_chat_facts.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/account_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/app/controller/frame_rate_boost.dart';
@@ -532,7 +533,8 @@ _dependencySteps = <String, _InitializationStep>{
               ),
               readDelay: context.environment.peerReadDelay,
             )
-            ..requestHold = context.environment.serverHold,
+            ..requests.latency = context.environment.serverLatency
+            ..requests.refusals.addAll(context.environment.serverRefusals),
           (server) => server.dispose(),
         ),
         // Without account sync nothing reads the log: it lists no chat
@@ -667,12 +669,22 @@ _dependencySteps = <String, _InitializationStep>{
             withPresence: environment.presence,
           )
         : null;
+    final chatFacts = context.teardowns.own(
+      AccountChatFacts(
+        chats: backend.chats,
+        storage: dependencies.keyValueStore,
+        connection: connection.monitor,
+      ),
+      (facts) => facts.dispose(),
+    );
+    if (followed?.sync.engine case final engine?) chatFacts.follow(engine);
     final chats = ChatComposition.repository(
       backend: backend,
       cache: dependencies.messageCache,
       outbox: outbox,
       centerBands: stores.centerBands,
       drafts: stores.drafts,
+      facts: chatFacts,
       sync: followed?.sync,
     );
     dependencies.account = switch (followed) {
@@ -681,6 +693,7 @@ _dependencySteps = <String, _InitializationStep>{
         connection: connection,
         outbox: outbox,
         chats: chats,
+        chatFacts: chatFacts,
         lastSeen: stores.lastSeen,
         sync: sync,
         presence: presence,
@@ -690,6 +703,7 @@ _dependencySteps = <String, _InitializationStep>{
         connection: connection,
         outbox: outbox,
         chats: chats,
+        chatFacts: chatFacts,
         lastSeen: stores.lastSeen,
       ),
     };

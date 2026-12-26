@@ -275,7 +275,7 @@ class MessageBubble extends StatelessWidget {
         theme: layout,
         tokens: tokens,
         selection: selection,
-        embedResolver: host?.embedResolver,
+        embedResolvers: host?.embedResolvers,
         plainText: host?.plainText,
         onSenderTap: onSenderTap,
         delivery: glyph,
@@ -412,7 +412,7 @@ extension on MessageBubble {
           markdown: md,
           textStyle: textStyle,
           isOutgoing: outgoing,
-          embedResolver: this.host?.embedResolver,
+          embedResolvers: this.host?.embedResolvers,
           plainText: this.host?.plainText,
         ),
         _ => null,
@@ -455,7 +455,7 @@ class _Bubble extends StatelessWidget {
     required this.plainText,
     this.markdown,
     this.selection,
-    this.embedResolver,
+    this.embedResolvers,
     this.onSenderTap,
     this.delivery,
     this.onRetry,
@@ -517,7 +517,7 @@ class _Bubble extends StatelessWidget {
 
   /// Where the body's inline embeds come from; null shows every image as its
   /// alt text.
-  final InlineEmbedResolver? embedResolver;
+  final ValueListenable<InlineEmbedResolver>? embedResolvers;
 
   /// Shows the body as plain text while on; null never does.
   final ValueListenable<bool>? plainText;
@@ -542,7 +542,7 @@ class _Bubble extends StatelessWidget {
         markdown: md,
         textStyle: textStyle,
         isOutgoing: isOutgoing,
-        embedResolver: embedResolver,
+        embedResolvers: embedResolvers,
         plainText: plainText,
       ),
       _ => Text(content, style: textStyle),
@@ -695,7 +695,7 @@ class _RegisteredChatMdBody extends StatefulWidget {
     required this.textStyle,
     required this.isOutgoing,
     required this.plainText,
-    this.embedResolver,
+    this.embedResolvers,
   });
 
   final ChatSelectionController selection;
@@ -703,7 +703,7 @@ class _RegisteredChatMdBody extends StatefulWidget {
   final Markdown markdown;
   final TextStyle textStyle;
   final bool isOutgoing;
-  final InlineEmbedResolver? embedResolver;
+  final ValueListenable<InlineEmbedResolver>? embedResolvers;
   final ValueListenable<bool>? plainText;
 
   @override
@@ -762,7 +762,7 @@ class _RegisteredChatMdBodyState extends State<_RegisteredChatMdBody> {
       textStyle: widget.textStyle,
     );
 
-    final body = MarkdownTheme(
+    Widget bodyWith(InlineEmbedResolver? resolver) => MarkdownTheme(
       data: bubbleMarkdownTheme,
       child: DefaultTextStyle.merge(
         style: widget.textStyle,
@@ -770,7 +770,7 @@ class _RegisteredChatMdBodyState extends State<_RegisteredChatMdBody> {
         // stays registered above, so selecting and copying the message work
         // as for any other.
         child: switch ((
-          widget.embedResolver,
+          resolver,
           DocumentMessageBody.of(widget.markdown.markdown),
         )) {
           (final resolver?, (:final id, :final alt)?) => DocumentRowView(
@@ -782,11 +782,22 @@ class _RegisteredChatMdBodyState extends State<_RegisteredChatMdBody> {
             controller: widget.selection,
             messageId: widget.messageId,
             markdown: widget.markdown,
-            embedResolver: widget.embedResolver,
+            embedResolver: resolver,
           ),
         },
       ),
     );
+    final resolvers = widget.embedResolvers;
+    // Only a body that names a document waits for the documents: every row
+    // would otherwise join and leave one shared notifier as it scrolls.
+    final body =
+        resolvers != null &&
+            widget.markdown.markdown.contains(DocumentMessageBody.target)
+        ? ValueListenableBuilder(
+            valueListenable: resolvers,
+            builder: (context, resolver, _) => bodyWith(resolver),
+          )
+        : bodyWith(resolvers?.value);
     // Without a switch nothing is listened to: every row would otherwise
     // join and leave one shared notifier as it scrolls.
     final plainText = widget.plainText;

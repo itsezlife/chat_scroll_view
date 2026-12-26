@@ -1,6 +1,7 @@
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
@@ -104,7 +105,8 @@ InitializationEnvironment testEnvironment({
   bool presence = false,
   PlatformNotificationsStarter notifications = _fakeNotifications,
   Future<void> Function()? firstFrame,
-  Future<void> Function()? serverHold,
+  Duration serverLatency = Duration.zero,
+  Map<ChatServerRequest, String> serverRefusals = const {},
   SupabaseProject? supabase,
   AccountSeed? seed,
 }) => InitializationEnvironment(
@@ -127,7 +129,8 @@ InitializationEnvironment testEnvironment({
   // No frame of the app is pumped: the work for after it runs at once,
   // unless a test holds it.
   firstFrame: firstFrame,
-  serverHold: serverHold,
+  serverLatency: serverLatency,
+  serverRefusals: serverRefusals,
   ownsProcess: false,
   cacheDirectory: cacheDirectory,
   databaseDirectory: databaseDirectory,
@@ -154,6 +157,8 @@ InitializationEnvironment testEnvironment({
   // No peer reads on a timer: a test reads on purpose (`markRead`), and no
   // timer outlives it.
   peerReadDelay: null,
+  // Its answers come with no timer of their own; a test that wants a slow
+  // server says so (`ChatServer$Fake.requests`).
 );
 
 /// The app's dependencies over [testEnvironment], for host-integration
@@ -177,7 +182,8 @@ Future<Dependencies> createTestDependencies({
   PlatformNotificationsStarter notifications = _fakeNotifications,
   SupabaseProject? supabase,
   IDeviceSignals? deviceSignals,
-  Future<void> Function()? serverHold,
+  Duration serverLatency = Duration.zero,
+  Map<ChatServerRequest, String> serverRefusals = const {},
   AccountSeed? seed,
 }) => $initializeDependencies(
   environment: testEnvironment(
@@ -199,7 +205,8 @@ Future<Dependencies> createTestDependencies({
     startSaver: startSaver,
     mediaLibrary: mediaLibrary,
     databaseDirectory: databaseDirectory,
-    serverHold: serverHold,
+    serverLatency: serverLatency,
+    serverRefusals: serverRefusals,
     seed: seed,
   ),
 );

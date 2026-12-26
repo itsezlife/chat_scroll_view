@@ -40,6 +40,9 @@ sealed class ChatServerChange {
     MessageReactions? reactions,
   ) = ChatServerChange$Reacted;
 
+  /// What the server says of [chatId] beside its messages changed.
+  const factory ChatServerChange.facts(ChatId chatId) = ChatServerChange$Facts;
+
   const ChatServerChange._(this.chatId);
 
   /// The chat.
@@ -102,4 +105,10 @@ final class ChatServerChange$Reacted extends ChatServerChange {
 
   /// Its reactions now; null for none.
   final MessageReactions? reactions;
+}
+
+/// [ChatServerChange.facts].
+final class ChatServerChange$Facts extends ChatServerChange {
+  /// See [ChatServerChange.facts].
+  const ChatServerChange$Facts(super.chatId) : super._();
 }

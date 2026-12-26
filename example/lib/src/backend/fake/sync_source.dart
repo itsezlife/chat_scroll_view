@@ -648,8 +648,11 @@ final class SyncSource$Fake implements SyncSource {
         chatId,
         upTo,
       ),
+      // Told as the chat again: a device that holds its facts asks for them.
+      ChatServerChange$Facts() when _chats.containsKey(chat) =>
+        SyncUpdate.chatSummary(_summaryOf(chat)),
       // Told by [_reacted] above.
-      ChatServerChange$Reacted() => null,
+      ChatServerChange$Facts() || ChatServerChange$Reacted() => null,
     };
     if (update != null) _append(update);
   }

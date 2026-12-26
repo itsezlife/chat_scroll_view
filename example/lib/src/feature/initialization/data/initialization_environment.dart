@@ -1,6 +1,7 @@
 import 'package:chat_outbox/chat_outbox.dart' show OutboxTransfers;
 import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
@@ -62,8 +63,9 @@ final class InitializationEnvironment {
     this.deviceSignals,
     this.outboxTransfers,
     this.peerReadDelay = ChatServer$Fake.peerReadDelay,
+    this.serverLatency = const Duration(milliseconds: 150),
     this.serverSeed = BundledAccount.seed,
-    this.serverHold,
+    this.serverRefusals = const {},
     this.openSupabase = SupabaseProject.open,
     this.accountSync = true,
     this.presence = true,
@@ -168,6 +170,10 @@ final class InitializationEnvironment {
   /// reads it on purpose (`ChatServer$Fake.markRead`).
   final Duration? peerReadDelay;
 
+  /// How long the in-process server takes to answer a request that goes
+  /// through its `requests`; a test that waits for none gives zero.
+  final Duration serverLatency;
+
   /// Makes the account the in-process server starts with, once per run, where
   /// [config] names that backend: its chats open with `messages`, a showcase
   /// with `showcaseClips` among its bodies.
@@ -177,10 +183,9 @@ final class InitializationEnvironment {
   })
   serverSeed;
 
-  /// Awaited by the in-process server on each request it is asked: a test
-  /// makes it late, or fails it. Null answers as the backend's own latency
-  /// says.
-  final Future<void> Function()? serverHold;
+  /// The requests the in-process server refuses, each with its code; none
+  /// unless a test says so.
+  final Map<ChatServerRequest, String> serverRefusals;
 
   /// Opens the Supabase project where [config] names that backend; a test
   /// answers one over an in-memory server.

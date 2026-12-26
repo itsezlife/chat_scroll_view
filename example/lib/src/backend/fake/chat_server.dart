@@ -4,16 +4,18 @@ import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_seeds.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_change.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_library.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_link.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_log.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_message.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_reactions.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_send.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/seed_rights.dart';
 import 'package:chat_scroll_view_example/src/backend/reaction_refusal.dart';
 import 'package:chat_scroll_view_example/src/common/model/available_reactions.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_facts.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
@@ -172,7 +174,7 @@ final class ChatServer$Fake {
   late final ChatServerLibrary library = ChatServerLibrary(
     packs: seed.packs,
     content: seed.content,
-    request: _request,
+    requests: requests,
   );
 
   /// What the chats start with: the [seed]'s, dated [seededAt].
@@ -251,24 +253,12 @@ final class ChatServer$Fake {
   /// peer type meanwhile.
   void Function(ChatId chatId)? onPeerWillPost;
 
-  /// The way requests reach the server; null for one asked directly, which
-  /// answers at once. The account's backend sets it as it opens the link.
-  ChatServerLink? link;
-
-  /// Awaited by each request on its way: late, the answer is late; failed,
-  /// so is the request. Null, as the app has it, holds none.
-  Future<void> Function()? requestHold;
-
-  Future<T> _request<T>(T Function() answer) async {
-    if (link case final link?) return link.request(answer, hold: requestHold);
-    await requestHold?.call();
-    return answer();
-  }
-
   /// Answers which emoji a message may be answered with, the same for every
   /// chat.
-  Future<AvailableReactions> availableReactions() =>
-      _request(() => seed.reactions);
+  Future<AvailableReactions> availableReactions() => requests.answer(
+    ChatServerRequest.availableReactions,
+    () => seed.reactions,
+  );
 
   static const String _rejectedCode = 'demo.rejected';
 
@@ -330,7 +320,9 @@ final class ChatServer$Fake {
       // a device behind reads it again to have them.
       case ChatServerChange$Reacted(:final id):
         _$journal.add((chat: change.chatId, id: id));
-      case ChatServerChange$PeerRead() || ChatServerChange$UserRead():
+      case ChatServerChange$PeerRead() ||
+          ChatServerChange$UserRead() ||
+          ChatServerChange$Facts():
         break;
     }
     if (!_$changes.isClosed) _$changes.add(change);
@@ -357,6 +349,44 @@ final class ChatServer$Fake {
       for (final change in _$journal.skip(from))
         if (change.chat == chatId) change.id,
     };
+  }
+
+  /// The way of the app's requests to this server.
+  final ChatServerRequests requests = ChatServerRequests();
+
+  /// Answers what the server says of [chatId] beside its messages, through
+  /// [requests]. One the account does not have is answered with the terms of
+  /// every chat.
+  Future<ChatFacts> chatFacts(ChatId chatId) => requests.answer(
+    ChatServerRequest.chatFacts,
+    () => _$facts[chatId] ?? _seededFactsOf(chatId),
+  );
+
+  /// Changes what the server says of [chatId] beside its messages: told to
+  /// the account's devices, and answered from then on ([chatFacts]).
+  void changeChatFacts(ChatId chatId, ChatFacts facts) {
+    _$facts[chatId] = facts;
+    _changed(ChatServerChange.facts(chatId));
+  }
+
+  // The facts changed in this run, by chat.
+  final Map<ChatId, ChatFacts> _$facts = {};
+
+  // When the dated bans end: a day after this run's first answer, and the
+  // same for every chat and answer.
+  late final DateTime _bannedUntil = _serverNow().add(const Duration(days: 1));
+
+  ChatFacts _seededFactsOf(ChatId chatId) {
+    final chat = seed.chat(chatId);
+    return ChatFacts(
+      rights: SeedRights.of(
+        chat?.rights,
+        bannedUntil: _bannedUntil,
+        terms: seed.terms,
+      ),
+      memberCount: chat?.memberCount,
+      documents: seed.documents,
+    );
   }
 
   /// Every message [chatId] stores, oldest first: the chat's history as a

@@ -1,16 +1,14 @@
-import 'dart:async';
-
 import 'package:chat_scroll_view_example/src/backend/fake/account_library.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_link.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'test_account.dart';
 
-/// The packs of an in-process server and how its requests go: cut off, held
+/// The packs of an in-process server and how its requests go: cut off, late
 /// or refused as a test says. Freed with the test.
 final class TestLibrary {
   /// The library of a server with [packs] and [content], its lists read
@@ -26,12 +24,9 @@ final class TestLibrary {
            content: content,
          ),
        ) {
-    _server.requestHold = () async {
-      if (cut) throw const ChatServerUnreachable();
-      asked++;
-      await answers?.future;
-      if (cut) throw const ChatServerUnreachable();
-      if (failing) throw StateError('refused');
+    _server.requests.isCut = () {
+      if (!cut) asked++;
+      return cut;
     };
     library = AccountLibrary$Fake(_server, pageSize: pageSize);
     addTearDown(() {
@@ -49,13 +44,20 @@ final class TestLibrary {
   bool cut = false;
 
   /// Whether the server refuses each request.
-  bool failing = false;
+  set failing(bool failing) {
+    final refusals = _server.requests.refusals..clear();
+    if (!failing) return;
+    for (final request in ChatServerRequest.values) {
+      refusals[request] = 'not_now';
+    }
+  }
 
-  /// How many requests came in.
+  /// How long each answer takes.
+  set latency(Duration latency) => _server.requests.latency = latency;
+
+  /// How many requests reached the server; one that takes time counts again
+  /// as its answer goes out.
   int asked = 0;
-
-  /// Holds every answer while it is set.
-  Completer<void>? answers;
 }
 
 /// A piece of content a test names, its file no real one.
