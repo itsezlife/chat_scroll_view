@@ -352,9 +352,22 @@ S-01 to S-04, V-48 to V-50).
 | Area | Decision |
 | ---- | -------- |
 | Sound choice | Sealed: default, none, or a tone by an opaque id (an account tone or a system tone), with an optional volume. |
+| Shape | `NoticeSound` (`standard`, `none`, `tone(id)`). `NotificationSettings.sounds` is a `NoticeSounds`: one per kind of chat and a map of the chats that have their own. A chat with no entry takes its kind's; an entry of `standard` is a choice and wins over a kind's tone. An entry with no volume takes its kind's volume. |
 | Where | In the settings model at the two levels that exist, the chat and the type, read from the same watchable settings value (`ValueListenable<NotificationSettings>`) and resolved chat → type by the model that resolves mute. `NoticeAlert` carries the resolved choice. A topic level arrives with topics. |
 | Storage | The host's: on the device or on the server. This ADR's server shape (`notify_settings`, `chat_members.muted_until`) does not change. The example keeps the choice on the device, in the key-value store beside the in-app settings. |
-| Fixed-sound platforms | A platform where the app always plays one sound (iOS, the web) has a policy value "ignore the choice in the app". |
+| Fixed-sound platforms | A platform where the app always plays one sound has a policy value for how much of the choice it follows (`NoticeSoundUse`): all, only "none", or nothing. |
+| The volume | Gated by the policy on every platform (`choiceVolume`), on in the desktop preset only. A volume of 0 is silence everywhere. |
+| The in-app switch | `InAppNotifySettings.sound` stays a switch of its own: off, the alert carries `none`. |
+
+`NotificationPolicy.soundOf` resolves this table (N-01, N-09; V-48, V-50):
+
+| Alert carries | Android | iOS | Desktop | Web |
+| --- | --- | --- | --- | --- |
+| in front, a tone chosen | the tone | the app's sound | the tone | the app's sound |
+| in front, none chosen | none | the app's sound | none | none |
+| hidden, a tone chosen | the tone | the tone | the tone | the app's sound: the page plays it |
+| hidden, none chosen | none | none | none | none |
+| the volume of the choice | no | no | yes | no |
 
 **When it sounds stays this ADR's.** `NotificationPolicy` decides (the open
 chat, another chat, gates, delays, the throttle, the batch rule); nothing
@@ -420,13 +433,8 @@ not protected), gated by capabilities.
 
 ### Open
 
-- `NotificationSettings` holds the kinds of chat and the device's own settings;
-  a chat's mute is its summary's, not in that value. A choice per chat needs a
-  level added there. Its shape is decided at the issue that builds the choice.
 - A host that wants the choice on every device adds its own server columns
   and a wider `notify_settings` update; none of that is designed here.
 - Which of the per-platform defaults of `openChatSound` and the
   in-app defaults the feature table's rows N-01 to N-04 change,
   if any: to be checked cell by cell when the table test is written.
-- The volume in the choice: per chat on the desktop reference only; whether
-  it is a policy-gated field elsewhere.

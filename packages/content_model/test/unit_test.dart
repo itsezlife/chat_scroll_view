@@ -39,9 +39,13 @@ import 'media/music_policy_test.dart' as music_policy_test;
 import 'media/waveform_test.dart' as waveform_test;
 import 'notifications/message_notifications_test.dart'
     as message_notifications_test;
+import 'notifications/notice_alert_rules_test.dart' as notice_alert_rules_test;
 import 'notifications/notice_board_test.dart' as notice_board_test;
 import 'notifications/notice_payload_codec_test.dart'
     as notice_payload_codec_test;
+import 'notifications/notice_sound_test.dart' as notice_sound_test;
+import 'notifications/notice_sounds_codec_test.dart'
+    as notice_sounds_codec_test;
 import 'notifications/notice_text_test.dart' as notice_text_test;
 import 'pack/pack_test.dart' as pack_test;
 import 'presence/presence_test.dart' as presence_test;
@@ -157,10 +161,19 @@ void main() {
     'notifications/message_notifications_test.dart',
     message_notifications_test.main,
   );
+  group(
+    'notifications/notice_alert_rules_test.dart',
+    notice_alert_rules_test.main,
+  );
   group('notifications/notice_board_test.dart', notice_board_test.main);
   group(
     'notifications/notice_payload_codec_test.dart',
     notice_payload_codec_test.main,
+  );
+  group('notifications/notice_sound_test.dart', notice_sound_test.main);
+  group(
+    'notifications/notice_sounds_codec_test.dart',
+    notice_sounds_codec_test.main,
   );
   group('notifications/notice_text_test.dart', notice_text_test.main);
   group('pack/pack_test.dart', pack_test.main);

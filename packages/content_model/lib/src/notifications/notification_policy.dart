@@ -1,3 +1,4 @@
+import 'package:content_model/src/notifications/notice_sound.dart';
 import 'package:content_model/src/notifications/notification_settings.dart';
 import 'package:meta/meta.dart';
 
@@ -15,6 +16,18 @@ enum NoticeInFront {
   /// The system notification is posted and alerts as when hidden (a
   /// desktop's own).
   system,
+}
+
+/// How much of the user's choice of a sound an alert follows.
+enum NoticeSoundUse {
+  /// All of it: the tone, none, or the app's own.
+  chosen,
+
+  /// Only "none": every other choice is the app's one sound.
+  silenceOnly,
+
+  /// Nothing: the app's one sound, whatever was chosen.
+  ignored,
 }
 
 /// How a notice's title and body are put together (see `NoticeText`).
@@ -47,6 +60,9 @@ enum NoticeTitleForm {
 /// | [openChatSound] | yes | yes | no | no |
 /// | [readDebounce] | none | 2 s | none | 0.1 s |
 /// | [bannerDuration] | 5 s | 5 s | 5 s | 5 s |
+/// | [choiceInFront] | chosen | ignored | chosen | "none" only |
+/// | [choiceHidden] | chosen | chosen | chosen | "none" only |
+/// | [choiceVolume] | no | no | yes | no |
 /// | [soundThrottle] | none | none | 500 ms per chat | 1 s for all |
 /// | [autoClose] | the OS's | the OS's | the OS's | 8 s |
 /// | [titleForm] | android | apple | desktop | web |
@@ -66,6 +82,9 @@ final class NotificationPolicy {
     this.openChatSound = true,
     this.readDebounce = Duration.zero,
     this.bannerDuration = const Duration(seconds: 5),
+    this.choiceInFront = NoticeSoundUse.chosen,
+    this.choiceHidden = NoticeSoundUse.chosen,
+    this.choiceVolume = false,
     this.soundThrottle,
     this.soundThrottlePerChat = false,
     this.autoClose,
@@ -89,6 +108,7 @@ final class NotificationPolicy {
     summary: false,
     inFront: NoticeInFront.banner,
     readDebounce: Duration(seconds: 2),
+    choiceInFront: NoticeSoundUse.ignored,
     titleForm: NoticeTitleForm.apple,
     defaults: NotificationSettings(inApp: InAppNotifySettings(vibrate: false)),
   );
@@ -101,6 +121,7 @@ final class NotificationPolicy {
     summary: false,
     inFront: NoticeInFront.system,
     openChatSound: false,
+    choiceVolume: true,
     soundThrottle: Duration(milliseconds: 500),
     soundThrottlePerChat: true,
     titleForm: NoticeTitleForm.desktop,
@@ -118,6 +139,8 @@ final class NotificationPolicy {
     summary: false,
     openChatSound: false,
     readDebounce: Duration(milliseconds: 100),
+    choiceInFront: NoticeSoundUse.silenceOnly,
+    choiceHidden: NoticeSoundUse.silenceOnly,
     soundThrottle: Duration(seconds: 1),
     autoClose: Duration(seconds: 8),
     titleForm: NoticeTitleForm.web,
@@ -150,6 +173,18 @@ final class NotificationPolicy {
   /// How long the in-app banner shows.
   final Duration bannerDuration;
 
+  /// How much of the chosen sound (`NotificationSettings.sounds`) an alert
+  /// carries while the app is in front. A platform where the app itself plays
+  /// one sound does not follow all of it.
+  final NoticeSoundUse choiceInFront;
+
+  /// The same while the app is hidden.
+  final NoticeSoundUse choiceHidden;
+
+  /// Whether an alert carries the volume of the choice. Where it does not,
+  /// the volume is the one of notifications on the device.
+  final bool choiceVolume;
+
   /// The shortest time between two sounding alerts, or null for none.
   final Duration? soundThrottle;
 
@@ -170,6 +205,58 @@ final class NotificationPolicy {
   /// The settings a device starts with.
   final NotificationSettings defaults;
 
+  /// The sound an alert carries when [choice] was chosen, with the app in
+  /// front ([foreground]) or hidden.
+  NoticeSound soundOf(NoticeSound choice, {required bool foreground}) {
+    final sound = switch (foreground ? choiceInFront : choiceHidden) {
+      NoticeSoundUse.chosen => choice,
+      NoticeSoundUse.silenceOnly when choice.isSilent =>
+        const NoticeSound.none(),
+      NoticeSoundUse.silenceOnly ||
+      NoticeSoundUse.ignored => const NoticeSound.standard(),
+    };
+    if (choiceVolume) return sound;
+    return sound.isSilent ? const NoticeSound.none() : sound.withVolume(null);
+  }
+
+  /// This policy with the given values replaced. What may be null is given
+  /// as a function, so that a null can be told from one left alone.
+  NotificationPolicy copyWith({
+    int? Function()? maxChats,
+    int? perChat,
+    bool? summary,
+    NoticeInFront? inFront,
+    bool? openChatSound,
+    Duration? readDebounce,
+    Duration? bannerDuration,
+    NoticeSoundUse? choiceInFront,
+    NoticeSoundUse? choiceHidden,
+    bool? choiceVolume,
+    Duration? Function()? soundThrottle,
+    bool? soundThrottlePerChat,
+    Duration? Function()? autoClose,
+    NoticeTitleForm? titleForm,
+    Duration? responseGuard,
+    NotificationSettings? defaults,
+  }) => NotificationPolicy(
+    maxChats: maxChats == null ? this.maxChats : maxChats(),
+    perChat: perChat ?? this.perChat,
+    summary: summary ?? this.summary,
+    inFront: inFront ?? this.inFront,
+    openChatSound: openChatSound ?? this.openChatSound,
+    readDebounce: readDebounce ?? this.readDebounce,
+    bannerDuration: bannerDuration ?? this.bannerDuration,
+    choiceInFront: choiceInFront ?? this.choiceInFront,
+    choiceHidden: choiceHidden ?? this.choiceHidden,
+    choiceVolume: choiceVolume ?? this.choiceVolume,
+    soundThrottle: soundThrottle == null ? this.soundThrottle : soundThrottle(),
+    soundThrottlePerChat: soundThrottlePerChat ?? this.soundThrottlePerChat,
+    autoClose: autoClose == null ? this.autoClose : autoClose(),
+    titleForm: titleForm ?? this.titleForm,
+    responseGuard: responseGuard ?? this.responseGuard,
+    defaults: defaults ?? this.defaults,
+  );
+
   @override
   bool operator ==(Object other) =>
       other is NotificationPolicy &&
@@ -180,6 +267,9 @@ final class NotificationPolicy {
       other.openChatSound == openChatSound &&
       other.readDebounce == readDebounce &&
       other.bannerDuration == bannerDuration &&
+      other.choiceInFront == choiceInFront &&
+      other.choiceHidden == choiceHidden &&
+      other.choiceVolume == choiceVolume &&
       other.soundThrottle == soundThrottle &&
       other.soundThrottlePerChat == soundThrottlePerChat &&
       other.autoClose == autoClose &&
@@ -196,6 +286,9 @@ final class NotificationPolicy {
     openChatSound,
     readDebounce,
     bannerDuration,
+    choiceInFront,
+    choiceHidden,
+    choiceVolume,
     soundThrottle,
     soundThrottlePerChat,
     autoClose,

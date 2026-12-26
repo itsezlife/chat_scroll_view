@@ -8,6 +8,7 @@ import 'package:content_model/src/notifications/message_notice.dart';
 import 'package:content_model/src/notifications/notice_alert.dart';
 import 'package:content_model/src/notifications/notice_board.dart';
 import 'package:content_model/src/notifications/notice_response.dart';
+import 'package:content_model/src/notifications/notice_sound.dart';
 import 'package:content_model/src/notifications/notification_policy.dart';
 import 'package:content_model/src/notifications/notification_settings.dart';
 import 'package:content_model/src/notifications/notification_sink.dart';
@@ -89,6 +90,10 @@ enum NotificationOp implements DiagnosticOp {
 /// | in front | [NoticeInFront.system] | [NoticeAlert.system] |
 /// | in front | [NoticeInFront.inApp] | [NoticeAlert.inApp] by the in-app settings |
 /// | in front | [NoticeInFront.banner] | not drawn on the board: [NoticeAlert.banner] when in-app preview is on, else [NoticeAlert.inApp] sound and vibration only |
+///
+/// The sound in it is what the user chose for the chat, else for its kind
+/// ([NotificationSettings.sounds]), as far as [NotificationPolicy.soundOf]
+/// follows the choice.
 ///
 /// A sounding alert within [NotificationPolicy.soundThrottle] of the last
 /// (per chat or for all) is posted quietly instead. Every other chat
@@ -563,16 +568,18 @@ final class MessageNotifications {
       if (newest == null || notice.date.isAfter(newest.date)) newest = notice;
     }
     if (newest == null) return quiet;
-    final inApp = _currentSettings.inApp;
+    final settings = _currentSettings;
+    final inApp = settings.inApp;
+    final chosen = policy.soundOf(
+      settings.sounds.of(newest.chat, newest.chatKind),
+      foreground: _$foreground,
+    );
+    final sound = inApp.sound ? chosen : const NoticeSound.none();
     if (_bannerInFront) {
       final alert = inApp.preview
-          ? NoticeAlert.banner(
-              newest,
-              sound: inApp.sound,
-              vibrate: inApp.vibrate,
-            )
+          ? NoticeAlert.banner(newest, sound: sound, vibrate: inApp.vibrate)
           : NoticeAlert.inApp(
-              sound: inApp.sound,
+              sound: sound,
               vibrate: inApp.vibrate,
               preview: false,
             );
@@ -580,9 +587,10 @@ final class MessageNotifications {
       return quiet;
     }
     final alert = switch ((_$foreground, policy.inFront)) {
-      (false, _) || (true, NoticeInFront.system) => const NoticeAlert.system(),
+      (false, _) ||
+      (true, NoticeInFront.system) => NoticeAlert.system(sound: chosen),
       (true, NoticeInFront.inApp || NoticeInFront.banner) => NoticeAlert.inApp(
-        sound: inApp.sound,
+        sound: sound,
         vibrate: inApp.vibrate,
         preview: inApp.preview,
       ),
@@ -594,9 +602,9 @@ final class MessageNotifications {
   NoticeAlert _throttled(NoticeAlert alert, CachedChatId chat) {
     final throttle = policy.soundThrottle;
     final sounds = switch (alert) {
-      NoticeAlert$System() => true,
+      NoticeAlert$System(:final sound) ||
       NoticeAlert$InApp(:final sound) ||
-      NoticeAlert$Banner(:final sound) => sound,
+      NoticeAlert$Banner(:final sound) => !sound.isSilent,
       NoticeAlert$None() || NoticeAlert$InChat() => false,
     };
     if (throttle == null || !sounds) return alert;
@@ -607,11 +615,11 @@ final class MessageNotifications {
       return switch (alert) {
         NoticeAlert$Banner(:final notice, :final vibrate) => NoticeAlert.banner(
           notice,
-          sound: false,
+          sound: const NoticeSound.none(),
           vibrate: vibrate,
         ),
         NoticeAlert$InApp(:final vibrate, :final preview) => NoticeAlert.inApp(
-          sound: false,
+          sound: const NoticeSound.none(),
           vibrate: vibrate,
           preview: preview,
         ),

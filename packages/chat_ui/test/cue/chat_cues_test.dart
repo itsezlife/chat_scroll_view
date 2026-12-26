@@ -111,9 +111,13 @@ void main() {
 
   // --- Arrived ---------------------------------------------------------------
 
-  const inApp = NoticeAlert.inApp(sound: true, vibrate: true, preview: true);
+  const inApp = NoticeAlert.inApp(
+    sound: NoticeSound.standard(),
+    vibrate: true,
+    preview: true,
+  );
   const quietly = NoticeAlert.inApp(
-    sound: false,
+    sound: NoticeSound.none(),
     vibrate: false,
     preview: true,
   );
@@ -142,14 +146,22 @@ void main() {
       test('N-01 N-08 a banner sounds and trembles through the door, and is '
           'drawn without either', () async {
         await sink.alert(
-          NoticeAlert.banner(notice, sound: true, vibrate: true),
+          NoticeAlert.banner(
+            notice,
+            sound: const NoticeSound.standard(),
+            vibrate: true,
+          ),
           chat: chat,
         );
         expect(heard.sounds, [other]);
         expect(heard.haptics, [?haptic]);
         expect(drawn.alerts, [
           (
-            alert: NoticeAlert.banner(notice, sound: false, vibrate: false),
+            alert: NoticeAlert.banner(
+              notice,
+              sound: const NoticeSound.none(),
+              vibrate: false,
+            ),
             chat: chat,
           ),
         ]);
@@ -157,14 +169,22 @@ void main() {
 
       test('N-03 each setting is its own', () async {
         await sink.alert(
-          NoticeAlert.banner(notice, sound: true, vibrate: false),
+          NoticeAlert.banner(
+            notice,
+            sound: const NoticeSound.standard(),
+            vibrate: false,
+          ),
           chat: chat,
         );
         expect(heard.sounds, [other]);
         expect(heard.haptics, isEmpty);
         heard.played.clear();
         await sink.alert(
-          const NoticeAlert.inApp(sound: false, vibrate: true, preview: false),
+          const NoticeAlert.inApp(
+            sound: NoticeSound.none(),
+            vibrate: true,
+            preview: false,
+          ),
           chat: chat,
         );
         expect(heard.sounds, isEmpty);
@@ -182,7 +202,7 @@ void main() {
           expect(heard.haptics, isEmpty);
           expect(drawn.posts.single.alert, switch (playsPosted) {
             true => const NoticeAlert.inApp(
-              sound: false,
+              sound: NoticeSound.none(),
               vibrate: true,
               preview: true,
             ),
@@ -255,7 +275,7 @@ void main() {
     expect(
       drawn.alerts.single.alert,
       isA<NoticeAlert$Banner>()
-          .having((banner) => banner.sound, 'sound', isFalse)
+          .having((banner) => banner.sound, 'sound', const NoticeSound.none())
           .having((banner) => banner.vibrate, 'vibrate', isFalse),
     );
   });
@@ -318,7 +338,11 @@ void main() {
       final sink = ChatNoticeCueSink(drawn, cues: chatCues);
       await sink.alert(const NoticeAlert.inChat(), chat: chat);
       await sink.alert(
-        NoticeAlert.banner(notice, sound: true, vibrate: true),
+        NoticeAlert.banner(
+          notice,
+          sound: const NoticeSound.standard(),
+          vibrate: true,
+        ),
         chat: chat,
       );
     }
@@ -387,7 +411,11 @@ void main() {
           final sink = ChatNoticeCueSink(drawn, cues: chatCues);
           await sink.alert(const NoticeAlert.inChat(), chat: chat);
           await sink.alert(
-            NoticeAlert.banner(notice, sound: true, vibrate: true),
+            NoticeAlert.banner(
+              notice,
+              sound: const NoticeSound.standard(),
+              vibrate: true,
+            ),
             chat: chat,
           );
           expect(heard.sounds, sounds, reason: name(system));
@@ -412,7 +440,11 @@ void main() {
       final sink = ChatNoticeCueSink(drawn, cues: chatCues);
       await sink.alert(const NoticeAlert.inChat(), chat: chat);
       await sink.alert(
-        NoticeAlert.banner(notice, sound: true, vibrate: true),
+        NoticeAlert.banner(
+          notice,
+          sound: const NoticeSound.standard(),
+          vibrate: true,
+        ),
         chat: chat,
       );
       expect(heard.moments, [whoosh]);

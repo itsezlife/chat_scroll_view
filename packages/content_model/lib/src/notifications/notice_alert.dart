@@ -1,4 +1,5 @@
 import 'package:content_model/src/notifications/message_notice.dart';
+import 'package:content_model/src/notifications/notice_sound.dart';
 import 'package:meta/meta.dart';
 
 /// What a notice does when it first appears, besides being shown.
@@ -10,18 +11,22 @@ import 'package:meta/meta.dart';
 /// | [NoticeAlert.inApp] | the app is in front, the platform posts its notification anyway | the alert the in-app settings allow (on Android the in-app channel) |
 /// | [NoticeAlert.banner] | the app is in front, the platform shows the in-app banner instead | no system notification: the host's banner, plus the sound and vibration allowed |
 /// | [NoticeAlert.inChat] | the message arrived in the open, visible chat | the in-chat sound only |
+///
+/// The sound an alert carries is what the user chose for the chat, resolved;
+/// [NoticeSound.none] when it is to be shown without one. Nothing past the
+/// alert asks the settings again.
 @immutable
 sealed class NoticeAlert {
   /// Shown quietly.
   const factory NoticeAlert.none() = NoticeAlert$None;
 
-  /// The platform's own alert for the chat's kind.
-  const factory NoticeAlert.system() = NoticeAlert$System;
+  /// The platform's own alert for the chat's kind, with [sound].
+  const factory NoticeAlert.system({NoticeSound sound}) = NoticeAlert$System;
 
   /// In front, posted with the in-app [sound] and [vibrate]; [preview] is
   /// whether a heads-up may show the message over the app.
   const factory NoticeAlert.inApp({
-    required bool sound,
+    required NoticeSound sound,
     required bool vibrate,
     required bool preview,
   }) = NoticeAlert$InApp;
@@ -30,7 +35,7 @@ sealed class NoticeAlert {
   /// notification, with the in-app [sound] and [vibrate].
   const factory NoticeAlert.banner(
     MessageNotice notice, {
-    required bool sound,
+    required NoticeSound sound,
     required bool vibrate,
   }) = NoticeAlert$Banner;
 
@@ -39,11 +44,11 @@ sealed class NoticeAlert {
 
   const NoticeAlert._();
 
-  /// Whether the alert makes any sound, vibration or banner.
+  /// Whether the alert makes no sound, vibration or banner.
   bool get isQuiet => switch (this) {
     NoticeAlert$None() => true,
     NoticeAlert$InApp(:final sound, :final vibrate, :final preview) =>
-      !sound && !vibrate && !preview,
+      sound.isSilent && !vibrate && !preview,
     NoticeAlert$System() ||
     NoticeAlert$Banner() ||
     NoticeAlert$InChat() => false,
@@ -68,16 +73,21 @@ final class NoticeAlert$None extends NoticeAlert {
 /// [NoticeAlert.system].
 final class NoticeAlert$System extends NoticeAlert {
   /// See [NoticeAlert.system].
-  const NoticeAlert$System() : super._();
+  const NoticeAlert$System({this.sound = const NoticeSound.standard()})
+    : super._();
+
+  /// How it sounds.
+  final NoticeSound sound;
 
   @override
-  bool operator ==(Object other) => other is NoticeAlert$System;
+  bool operator ==(Object other) =>
+      other is NoticeAlert$System && other.sound == sound;
 
   @override
-  int get hashCode => (NoticeAlert$System).hashCode;
+  int get hashCode => Object.hash(NoticeAlert$System, sound);
 
   @override
-  String toString() => 'NoticeAlert.system';
+  String toString() => 'NoticeAlert.system(sound: $sound)';
 }
 
 /// [NoticeAlert.inApp].
@@ -89,8 +99,8 @@ final class NoticeAlert$InApp extends NoticeAlert {
     required this.preview,
   }) : super._();
 
-  /// Whether it sounds.
-  final bool sound;
+  /// How it sounds.
+  final NoticeSound sound;
 
   /// Whether it vibrates.
   final bool vibrate;
@@ -126,8 +136,8 @@ final class NoticeAlert$Banner extends NoticeAlert {
   /// The notice the banner shows.
   final MessageNotice notice;
 
-  /// Whether it sounds.
-  final bool sound;
+  /// How it sounds.
+  final NoticeSound sound;
 
   /// Whether it vibrates.
   final bool vibrate;

@@ -51,6 +51,8 @@ export 'src/notifications/notice_alert.dart';
 export 'src/notifications/notice_board.dart';
 export 'src/notifications/notice_payload_codec.dart';
 export 'src/notifications/notice_response.dart';
+export 'src/notifications/notice_sound.dart';
+export 'src/notifications/notice_sounds_codec.dart';
 export 'src/notifications/notice_text.dart';
 export 'src/notifications/notification_policy.dart';
 export 'src/notifications/notification_settings.dart';

@@ -6,6 +6,16 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- The sound of a notice is a choice (ADR 058 amendment): `NoticeSound` is the
+  app's own, none, or a tone by the host's id, with an optional volume.
+  - `NotificationSettings.sounds` (`NoticeSounds`) holds one per kind of chat
+    and one for each chat that has its own; a chat's wins over its kind's.
+    `NoticeSoundsCodec` writes them for a host's store.
+  - `NoticeAlert.system`, `inApp` and `banner` carry the resolved choice.
+    **Breaking**: `sound` was a boolean; `sound.isSilent` is the old `!sound`.
+  - `NotificationPolicy.choiceInFront`, `choiceHidden` and `choiceVolume` say
+    how much of the choice a platform follows. The policy has a `copyWith`.
+
 - Transcription (`src/transcription/`, ADR 063): the `Transcription` seam
   (a watchable `TranscriptionState` and the host's `TranscriptionAccess` per
   item, typed failures), `TranscriptionBoard` for its implementations,
