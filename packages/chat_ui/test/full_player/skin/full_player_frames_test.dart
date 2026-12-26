@@ -199,7 +199,7 @@ void main() {
       final frame = at(300);
       // The list begins under the bar: 24 + 56 + 300.
       expect(frame.top, 380 - 24);
-      expect(frame.radius, 12);
+      expect(frame.radius, 24);
       expect(frame.handle, 1);
       expect(frame.isPinned, isFalse);
     });
@@ -207,10 +207,10 @@ void main() {
     test('goes up to the edge over the last 17, losing its corners', () {
       // 24 + 56 - 24 + 24: the corner touches the bar.
       expect(at(24).top, 80);
-      expect(at(24).radius, 12);
+      expect(at(24).radius, 24);
       // Half of the way of 17: 24 - 8.5.
       final half = at(15.5);
-      expect(half.radius, 6);
+      expect(half.radius, 12);
       expect(half.handle, 0.5);
       expect(half.top, 56 + 15.5 - 24 - 39 / 2 + 24 / 2);
       expect(at(7).top, 0);
@@ -251,8 +251,8 @@ void main() {
         );
 
     test('a list that fits leaves the rest above it', () {
-      // 800 - (179 + 9 * 56) + 8.
-      expect(of(const FullPlayerRest$ByShare(), 9), 125);
+      // 800 - (179 + 11 + 9 * 56) + 8.
+      expect(of(const FullPlayerRest$ByShare(), 9), 114);
     });
 
     test('a longer one begins at three tenths', () {

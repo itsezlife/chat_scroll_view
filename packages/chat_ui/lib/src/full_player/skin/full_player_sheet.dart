@@ -319,9 +319,9 @@ class _FullPlayerSheetState extends State<FullPlayerSheet>
       lead = rows.query.isNotEmpty || _isSearching
           ? spec.searchGap
           : spec.rest.of(
-              height: size.height,
+              height: size.height - insets.vertical,
               viewport: listHeight,
-              controls: bottomHeight,
+              controls: bottomHeight - insets.bottom,
               rows: rows.rows.length,
               extent: row.extent,
             );

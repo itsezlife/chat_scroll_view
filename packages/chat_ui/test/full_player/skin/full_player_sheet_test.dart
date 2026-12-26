@@ -36,7 +36,7 @@ void main() {
         findsOneWidget,
       );
       expectChromeText(tester, within: sheet);
-      expect(rig.rowsBuilt, [4, 3, 2, 1]);
+      expect(rig.rowsBuilt, [4, 3, 2, 1, 0]);
       expect(
         tester.getRect(find.byType(FullPlayerControls)),
         const Rect.fromLTRB(0, 621, 360, 800),
@@ -45,9 +45,9 @@ void main() {
 
     testWidgets('stands as high as its rows ask for', (tester) async {
       final rig = await FullPlayerSkinRig.pumpOpener(tester);
-      // 24 + 56 + (800 - (179 + 5 * 56) + 8).
-      expect(tester.getRect(rig.row(4)).top, 429);
-      expect(rig.card.top, 405);
+      // 24 + 56 + (776 - (179 + 11 + 5 * 56) + 8).
+      expect(tester.getRect(rig.row(4)).top, 394);
+      expect(rig.card.top, 370);
       expect(shown(tester, header), 0);
     });
 
@@ -67,7 +67,7 @@ void main() {
       tester,
     ) async {
       final rig = await FullPlayerSkinRig.pumpOpener(tester);
-      await tester.tapAt(const Offset(180, 419));
+      await tester.tapAt(const Offset(180, 388));
       await rig.settle();
       expect(sheet, findsOneWidget);
       await tester.tapAt(const Offset(180, 300));

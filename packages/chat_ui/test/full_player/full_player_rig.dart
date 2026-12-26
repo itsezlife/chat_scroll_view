@@ -7,7 +7,7 @@ import 'package:mpx_player/mpx_player.dart';
 import 'package:mpx_player/testing.dart';
 
 /// A full player over a fake player whose queue has [songs], and what it told.
-final class FullPlayerRig {
+base class FullPlayerRig {
   FullPlayerRig({
     FullPlayerPolicy? policy,
     int count = 5,

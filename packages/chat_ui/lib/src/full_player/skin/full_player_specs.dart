@@ -696,7 +696,8 @@ final class FullPlayerCornerSpec extends Equatable {
 /// How far down a sheet's list begins as it opens.
 abstract interface class FullPlayerRestRule {
   /// The room over the first of [rows] rows, each of [extent], in a list of
-  /// [viewport] on a sheet of [height] with [controls] below.
+  /// [viewport] on a page of [height] between the screen's own bars, with
+  /// [controls] below.
   double of({
     required double height,
     required double viewport,
@@ -716,6 +717,7 @@ final class FullPlayerRest$ByShare extends Equatable
     this.share = 0.3,
     this.least = 150,
     this.gap = 8,
+    this.head = 11,
   });
 
   /// How much of the height is over a long list.
@@ -727,6 +729,9 @@ final class FullPlayerRest$ByShare extends Equatable
   /// How much further down it is.
   final double gap;
 
+  /// What a list that fits leaves for the sheet's own upper edge.
+  final double head;
+
   @override
   double of({
     required double height,
@@ -735,13 +740,13 @@ final class FullPlayerRest$ByShare extends Equatable
     required int rows,
     required double extent,
   }) {
-    final content = controls + rows * extent;
+    final content = controls + head + rows * extent;
     final over = content < height ? height - content : height * share;
     return math.max(0, math.min(over + gap, height - (controls + least)));
   }
 
   @override
-  List<Object?> get props => [share, least, gap];
+  List<Object?> get props => [share, least, gap, head];
 }
 
 /// So many [rows] are seen.
@@ -867,7 +872,7 @@ final class FullPlayerSheetSpec extends Equatable {
     this.headGap = 24,
     this.searchGap = 8,
     this.snap = const MotionSpec(Duration(milliseconds: 250), Curves.easeOut),
-    this.radius = 12,
+    this.radius = 24,
     this.float = 0,
     this.handle = const Size(36, 4),
     this.handleTop = 10,
