@@ -87,7 +87,8 @@ final class SoundPickerActions implements Listenable {
     ToneCandidate? file;
     try {
       file = await pick();
-    } on Object {
+    } on Object catch (error, stackTrace) {
+      ToneCatalogOp.pickFailed.report(error, stackTrace);
       if (!_isDisposed) _notify(const SoundPickerNotice.addFailed());
     }
     if (_isDisposed) return;

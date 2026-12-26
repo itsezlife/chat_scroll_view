@@ -60,11 +60,16 @@ void main() {
     }
 
     test('a tone whose catalogue fails: the default', () async {
+      final told = RecordingDiagnostics.install();
       catalog.failure = Exception('offline');
 
       expect(
         await PlayableNoticeSound.of(const NoticeSound.tone(bell), catalog),
         const PlayableNoticeSound.standard(),
+      );
+      expect(
+        told.whereOp(ToneCatalogOp.resolveFailed).single.error,
+        isException,
       );
     });
 

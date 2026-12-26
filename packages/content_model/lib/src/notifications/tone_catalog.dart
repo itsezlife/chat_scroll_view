@@ -1,3 +1,5 @@
+import 'package:content_model/src/diagnostics/chat_diagnostics.dart';
+import 'package:content_model/src/diagnostics/chat_event.dart';
 import 'package:content_model/src/notifications/notice_sound.dart';
 import 'package:content_model/src/notifications/tone_rules.dart';
 import 'package:listen/listen.dart';
@@ -159,6 +161,37 @@ final class ToneAddition$Refused extends ToneAddition {
 
   @override
   String toString() => 'ToneAddition.refused(${reason.name})';
+}
+
+/// Diagnostics operations of what a [ToneCatalog] could not do for who asked;
+/// the asker says so to the user, or goes on without. Warnings, with the error;
+/// a tone's name is never in the fields.
+enum ToneCatalogOp implements DiagnosticOp {
+  /// The tones could not be brought up to date.
+  loadFailed,
+
+  /// The file of a tone could not be asked for: the default plays, or in a
+  /// picker nothing.
+  resolveFailed,
+
+  /// A file could not be picked or read.
+  pickFailed,
+
+  /// A file could not be made a tone.
+  addFailed,
+
+  /// A tone could not be removed.
+  removeFailed;
+
+  /// Tells that it happened, with [error].
+  void report(Object error, StackTrace stackTrace) =>
+      ChatDiagnostics.current.emit(
+        ChatEventLevel.warning,
+        ChatEventCategory.media,
+        this,
+        error: error,
+        stackTrace: stackTrace,
+      );
 }
 
 /// The seam over the tones the user can choose from.

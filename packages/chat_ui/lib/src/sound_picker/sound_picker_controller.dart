@@ -169,7 +169,8 @@ final class SoundPickerController implements ValueListenable<SoundPickerState> {
     try {
       await _catalog.load();
       _isLoaded = true;
-    } on Object {
+    } on Object catch (error, stackTrace) {
+      ToneCatalogOp.loadFailed.report(error, stackTrace);
       _isLoaded = false;
     } finally {
       _isLoading = false;
@@ -226,13 +227,13 @@ final class SoundPickerController implements ValueListenable<SoundPickerState> {
     final chosen = (isGone ? const NoticeSound.standard() : row).withVolume(
       _volume ?? _kindVolume,
     );
-    _$state.value = _isAdding
-        ? SoundPickerState.adding(chosen: chosen, tones: tones)
-        : _isLoading
-        ? SoundPickerState.loading(chosen: chosen, tones: tones)
-        : _isLoaded
-        ? SoundPickerState.ready(chosen: chosen, tones: tones)
-        : SoundPickerState.failed(chosen: chosen, tones: tones);
+    final phase = switch ((_isAdding, _isLoading, _isLoaded)) {
+      (true, _, _) => SoundPickerState.adding,
+      (_, true, _) => SoundPickerState.loading,
+      (_, _, true) => SoundPickerState.ready,
+      _ => SoundPickerState.failed,
+    };
+    _$state.value = phase(chosen: chosen, tones: tones);
   }
 
   /// The volume while the user still moves it.
@@ -275,7 +276,8 @@ final class SoundPickerController implements ValueListenable<SoundPickerState> {
     final ToneFile file;
     try {
       file = await _catalog.resolve(sound.id);
-    } on Object {
+    } on Object catch (error, stackTrace) {
+      ToneCatalogOp.resolveFailed.report(error, stackTrace);
       return;
     }
     if (_isDisposed || turn != _previewTurn) return;
@@ -311,7 +313,8 @@ final class SoundPickerController implements ValueListenable<SoundPickerState> {
     ToneAddition? addition;
     try {
       addition = await _catalog.add(candidate);
-    } on Object {
+    } on Object catch (error, stackTrace) {
+      ToneCatalogOp.addFailed.report(error, stackTrace);
       addition = null;
     }
     if (_isDisposed) return;
@@ -341,7 +344,8 @@ final class SoundPickerController implements ValueListenable<SoundPickerState> {
     try {
       await _catalog.remove(id);
       isRemoved = true;
-    } on Object {
+    } on Object catch (error, stackTrace) {
+      ToneCatalogOp.removeFailed.report(error, stackTrace);
       isRemoved = false;
     }
     _removing.remove(id);

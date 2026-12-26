@@ -188,6 +188,26 @@ void main() {
     );
   });
 
+  test('a changed message that cannot be read is told of, and is with the next '
+      'page', () async {
+    final diagnostics = RecordingDiagnostics.install();
+    final server = SoundServer([
+      for (final id in [1, 2]) SoundMessage.voice(id),
+    ]);
+    final source = sourceOf(server, voiceEntry(1));
+    source.addListener((_) {});
+    await newer(source, 1);
+    server
+      ..messages[200] = SoundMessage.voice(200)
+      ..failNext = Exception('no net')
+      ..tell(SyncChatChanges(testChat, upserted: const {200}, newestId: 200));
+    await pumpEventQueue();
+    final event = diagnostics.whereOp(ChatPlaybackOp.changesUnread).single;
+    expect(event.error, isException);
+    expect(event.stackTrace, isNotNull);
+    expect(event.fields, {'messages': 1});
+  });
+
   test('a page that cannot be read fails, and the next can', () async {
     final server = SoundServer([
       for (final id in [1, 2]) SoundMessage.voice(id),

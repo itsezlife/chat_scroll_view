@@ -7,6 +7,7 @@ import 'package:chat_scroll_view_example/src/feature/audio/data/record_takes.dar
 import 'package:content_model/content_model.dart' show CachedChatId;
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:l/l.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
 
@@ -50,6 +51,9 @@ void main() {
       await kept.write(chat, take);
       expect(await kept.read(chat), isNull);
 
+      final told = <String>[];
+      final hears = l.listen((message) => told.add('${message.message}'));
+      addTearDown(hears.cancel);
       final broken = RecordTakes(
         storage: FakeKeyValueStore()..failure = Exception('no storage'),
         hasFile: (path) async => true,
@@ -58,6 +62,13 @@ void main() {
       expect(await broken.readKind(chat), isNull);
       await broken.write(chat, take);
       expect(await broken.read(chat), take, reason: 'this run has it');
+      await broken.delete(chat);
+      expect(await broken.read(chat), isNull);
+      await pumpEventQueue();
+      expect(told, [
+        for (final what in ['read', 'read', 'kept', 'forgotten'])
+          contains('was not $what'),
+      ]);
     },
   );
 }

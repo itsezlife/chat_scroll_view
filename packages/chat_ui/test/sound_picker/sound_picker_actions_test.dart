@@ -113,11 +113,13 @@ void main() {
     });
 
     test('that cannot be read is told of, and another may be picked', () async {
+      final told = RecordingDiagnostics.install();
       final rig = await _open();
       unawaited(rig.actions.upload());
       rig.picks.single.completeError(Exception('no access'));
       await pumpEventQueue();
       expect(rig.notices, const [SoundPickerNotice.addFailed()]);
+      expect(told.whereOp(ToneCatalogOp.pickFailed).single.error, isException);
       expect(rig.actions.isUploading, isFalse);
     });
 

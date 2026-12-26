@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:content_model/content_model.dart'
     show KeyValueStore, StoredValue;
+import 'package:l/l.dart';
 import 'package:mpx_core/mpx_core.dart';
 
 /// The recordings that wait to be sent, one for each chat, kept over a
@@ -59,8 +60,9 @@ final class RecordTakes implements RecordTakeStore {
     _$takes['$ownerKey'] = null;
     try {
       await _storage.remove(_namespace, '$ownerKey');
-    } on Exception {
+    } on Exception catch (error, stackTrace) {
       // Its file is the session's to delete, and a take without one is none.
+      l.w('A recording was not forgotten: $error', stackTrace);
     }
   }
 
@@ -80,7 +82,8 @@ final class RecordTakes implements RecordTakeStore {
     try {
       final stored = await _storage.read(namespace, key);
       return stored?.version == _version ? stored?.value : null;
-    } on Exception {
+    } on Exception catch (error, stackTrace) {
+      l.w('A recording was not read: $error', stackTrace);
       return null;
     }
   }
@@ -92,8 +95,9 @@ final class RecordTakes implements RecordTakeStore {
         key,
         StoredValue(value, version: _version),
       );
-    } on Exception {
+    } on Exception catch (error, stackTrace) {
       // This run has it.
+      l.w('A recording was not kept: $error', stackTrace);
     }
   }
 }
@@ -141,7 +145,8 @@ final class RecordedTakeCodec {
           ),
         _ => null,
       };
-    } on Object {
+    } on Object catch (error, stackTrace) {
+      l.w('A recording was not understood: $error', stackTrace);
       return null;
     }
   }

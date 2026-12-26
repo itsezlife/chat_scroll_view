@@ -210,6 +210,7 @@ export 'src/playback/chat_listened_sink.dart';
 export 'src/playback/chat_playback_entry.dart';
 export 'src/playback/chat_playback_history.dart';
 export 'src/playback/chat_playback_list.dart';
+export 'src/playback/chat_playback_op.dart';
 export 'src/playback/chat_playback_store.dart';
 export 'src/player/player_bar_controller.dart';
 export 'src/player/player_bar_facts.dart';

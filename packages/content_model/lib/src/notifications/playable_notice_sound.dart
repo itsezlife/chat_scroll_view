@@ -43,7 +43,8 @@ sealed class PlayableNoticeSound {
         ),
         ToneFile$Pending() || ToneFile$Missing() => standard,
       };
-    } on Object {
+    } on Object catch (error, stackTrace) {
+      ToneCatalogOp.resolveFailed.report(error, stackTrace);
       return standard;
     }
   }

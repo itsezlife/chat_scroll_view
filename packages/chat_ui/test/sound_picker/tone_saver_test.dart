@@ -171,12 +171,14 @@ void main() {
     test(
       'that cannot reach the host says so, and can be tried again',
       () async {
+        final told = RecordingDiagnostics.install();
         final catalog = catalogOf(ToneRules.ios)..failure = Exception();
         final saver = ToneSaver(catalog);
         expect(
           await saver.save(fits),
           const ToneSaving.failed(SoundPickerNotice.addFailed()),
         );
+        expect(told.whereOp(ToneCatalogOp.addFailed).single.error, isException);
         catalog.failure = null;
         expect(await saver.save(fits), isA<ToneSaving$Saved>());
       },

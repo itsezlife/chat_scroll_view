@@ -3,6 +3,8 @@
 /// **Seam:** `WriteBehindRecord` over a key-value store in memory.
 library;
 
+import 'dart:async';
+
 import 'dart:convert';
 
 import 'package:content_model/content_model.dart';
@@ -24,7 +26,8 @@ void main() {
 
   test('a change before the read is written with what was kept', () async {
     await put('["old"]');
-    final names = _Names()..add('new');
+    final names = _Names();
+    unawaited(names.add('new'));
     await names.record.load(storage);
     expect(names.all, ['old', 'new']);
     expect(stored(), '["old","new"]');
@@ -41,9 +44,8 @@ void main() {
       'written', () async {
     final names = _Names();
     await names.record.load(storage);
-    names
-      ..add('a')
-      ..add('b');
+    unawaited(names.add('a'));
+    unawaited(names.add('b'));
     expect(storage.writeCount, 0);
     await names.add('c');
     expect(storage.writeCount, 1);

@@ -116,7 +116,8 @@ final class ToneSaver {
           SoundPickerNotice.refused(reason, catalog.rules),
         ),
       };
-    } on Object {
+    } on Object catch (error, stackTrace) {
+      ToneCatalogOp.addFailed.report(error, stackTrace);
       return const ToneSaving.failed(SoundPickerNotice.addFailed());
     } finally {
       _isSaving = false;

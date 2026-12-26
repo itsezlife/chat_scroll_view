@@ -5,8 +5,10 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_ui/src/media_viewer/chat_message_archive.dart';
 import 'package:chat_ui/src/playback/chat_playback_entry.dart';
 import 'package:chat_ui/src/playback/chat_playback_history.dart';
+import 'package:chat_ui/src/playback/chat_playback_op.dart';
 import 'package:chat_ui/src/playback/playback_source_listeners.dart';
-import 'package:content_model/content_model.dart' show SyncChatChanges;
+import 'package:content_model/content_model.dart'
+    show ChatDiagnostics, ChatEventCategory, ChatEventLevel, SyncChatChanges;
 import 'package:mpx_player/mpx_player.dart';
 
 /// The items of a chat's history that play in one slot, as a queue's source:
@@ -417,8 +419,16 @@ final class ChatHistoryQueueSource extends PlaybackSourceListeners {
           read[message.id] = _read(message.id, message, source);
         }
       }
-    } on Exception {
+    } on Exception catch (error, stackTrace) {
       // What could not be read is told with the next page that has it.
+      ChatDiagnostics.current.emit(
+        ChatEventLevel.warning,
+        ChatEventCategory.media,
+        ChatPlaybackOp.changesUnread,
+        fields: () => {'messages': away.values.expand((ids) => ids).length},
+        error: error,
+        stackTrace: stackTrace,
+      );
     } finally {
       _take(read, tellsNew: true);
       _letGo();

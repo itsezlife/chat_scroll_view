@@ -237,8 +237,8 @@ final class InitializationContext {
   /// content; null with it.
   late final TrackedTransfers? localTransfers;
 
-  /// What is known of the user's own recordings, those a page holds among
-  /// [localTransfers].
+  /// The recordings a web page holds itself, among [localTransfers]; none
+  /// elsewhere.
   late final PageRecordings recordings;
 
   /// The whole file of a voice, a round video or music, the user's own from

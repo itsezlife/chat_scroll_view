@@ -93,9 +93,11 @@ void main() {
     });
 
     test('that cannot be loaded is tried again', () async {
+      final told = RecordingDiagnostics.install();
       final host = _Host(SoundPickerPolicy.ios, failure: Exception('offline'));
       await pumpEventQueue();
       expect(host.state, const SoundPickerState.failed(chosen: _standard));
+      expect(told.whereOp(ToneCatalogOp.loadFailed).single.error, isException);
 
       host.catalog.failure = null;
       final loaded = host.picker.load();
@@ -305,6 +307,19 @@ void main() {
       await pumpEventQueue();
 
       expect(host.previews, [_plays(_bellId)]);
+    });
+
+    test('a tone whose file cannot be asked for is not played', () async {
+      final told = RecordingDiagnostics.install();
+      final host = _Host(SoundPickerPolicy.ios);
+      await pumpEventQueue();
+      host.catalog.failure = Exception('offline');
+      host.picker.choose(_mine);
+      await pumpEventQueue();
+      expect(
+        told.whereOp(ToneCatalogOp.resolveFailed).single.error,
+        isException,
+      );
     });
 
     test('a tone whose file is not here is asked for and not played', () async {
@@ -571,11 +586,13 @@ void main() {
     });
 
     test('that could not be sent says so, and can be tried again', () async {
+      final told = RecordingDiagnostics.install();
       final host = _Host(SoundPickerPolicy.ios);
       await pumpEventQueue();
       host.catalog.failure = Exception('offline');
       await host.picker.add(file());
       expect(host.notices, const [SoundPickerNotice.addFailed()]);
+      expect(told.whereOp(ToneCatalogOp.addFailed).single.error, isException);
       expect(host.state, isA<SoundPickerState$Ready>());
 
       host.catalog.failure = null;
@@ -627,6 +644,7 @@ void main() {
     });
 
     test('that could not be deleted says so and stays', () async {
+      final told = RecordingDiagnostics.install();
       final host = _Host(SoundPickerPolicy.ios);
       await pumpEventQueue();
       host.picker.choose(_mine);
@@ -634,6 +652,10 @@ void main() {
       await host.picker.remove(_mineId);
 
       expect(host.notices, const [SoundPickerNotice.removeFailed()]);
+      expect(
+        told.whereOp(ToneCatalogOp.removeFailed).single.error,
+        isException,
+      );
       expect(host.state.chosen, _mine);
       expect(host.state.tones, contains(_tones.last));
     });
