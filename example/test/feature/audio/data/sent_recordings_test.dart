@@ -4,9 +4,12 @@
 library;
 
 import 'package:chat_scroll_view_example/src/feature/audio/data/sent_recordings.dart';
+import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
+import 'package:flutter/services.dart' show Uint8List;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mpx_core/mpx_core.dart' show FetchedBytes, FetchedContent;
 
 void main() {
   MediaItem item(
@@ -66,5 +69,32 @@ void main() {
       again.described([item('${SentRecordings.limit}')]).single.audio,
       loud,
     );
+  });
+
+  test('a recording the page holds is whole content on the device; one no page '
+      'holds is not its to lend', () async {
+    final held = Uri.parse('blob:page/1');
+    final recordings = SentRecordings(
+      read: (page) async => page == held ? Uint8List.fromList([1, 2, 3]) : null,
+    );
+    addTearDown(recordings.dispose);
+    recordings
+      ..keep(item('here'), page: held)
+      ..keep(item('gone'), page: Uri.parse('blob:page/2'))
+      ..keep(item('file'));
+
+    Future<FetchedContent?> of(String id) =>
+        recordings.localContentOf(ContentKey.document(id).mediaKey);
+    expect(
+      await of('here'),
+      isA<FetchedBytes>().having((content) => content.bytes, 'bytes', [
+        1,
+        2,
+        3,
+      ]),
+    );
+    expect(await of('gone'), isNull);
+    expect(await of('file'), isNull);
+    expect(await of('other'), isNull);
   });
 }

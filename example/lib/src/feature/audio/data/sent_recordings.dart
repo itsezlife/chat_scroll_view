@@ -1,18 +1,26 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:chat_scroll_view_example/src/feature/audio/platform/recorded_files.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/local_content_source.dart';
 import 'package:content_assets/content_assets.dart' show MediaKeyContent;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
+import 'package:mpx_core/mpx_core.dart' show FetchedContent, MediaKey;
 import 'package:mpx_player/mpx_player.dart';
 
 /// What the user's own recordings are beyond what an outgoing message says of
 /// its items: how loud a voice was, and what may be opened only once.
 ///
 /// It tells its listeners when what earlier runs sent is read.
-final class SentRecordings extends ChangeNotifier {
-  /// Nothing known yet; [load] reads what earlier runs sent.
-  SentRecordings();
+final class SentRecordings extends ChangeNotifier
+    implements LocalContentSource {
+  /// Nothing known yet; [load] reads what earlier runs sent. [read] reads the
+  /// page's own object a recording is in; null for one that is gone.
+  SentRecordings({Future<Uint8List?> Function(Uri page)? read})
+    : _read = read ?? $recordingBytes;
+
+  final Future<Uint8List?> Function(Uri page) _read;
 
   /// How many recordings are remembered; the oldest makes room.
   static const int limit = 500;
@@ -86,6 +94,18 @@ final class SentRecordings extends ChangeNotifier {
       (key) => switch (_$pages[key.contentKey?.encoded]) {
         final page? => Future.value([PlayerSource.local(page)]),
         null => otherwise(key),
+      };
+
+  /// The recording [key] names, where the page holds it: a recording in a
+  /// file is the outgoing media's to lend.
+  @override
+  Future<FetchedContent?> localContentOf(MediaKey key) async =>
+      switch (_$pages[key.contentKey?.encoded]) {
+        final page? => switch (await _read(page)) {
+          final bytes? => FetchedContent.bytes(bytes),
+          null => null,
+        },
+        null => null,
       };
 
   bool _isKnown(MediaItem item) =>

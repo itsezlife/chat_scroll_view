@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:path_provider/path_provider.dart';
@@ -32,3 +33,6 @@ Future<int> $recordingSize(String path) async {
   final file = File(path);
   return file.existsSync() ? file.length() : 0;
 }
+
+/// The native hook: a recording is a file here, never an object of a page.
+Future<Uint8List?> $recordingBytes(Uri page) async => null;

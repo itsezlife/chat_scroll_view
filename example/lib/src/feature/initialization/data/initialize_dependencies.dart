@@ -635,6 +635,7 @@ _dependencySteps = <String, _InitializationStep>{
       uploadMiddleware: dependencies.lab.uploadMiddleware,
       onSent: dependencies.audio.messageSent,
     );
+    final recordings = context.recordings = SentRecordings();
     context
       ..outbox = outbox.outbox
       ..transfers = outbox.transfers
@@ -652,6 +653,7 @@ _dependencySteps = <String, _InitializationStep>{
             // What an own item went out as before what it was picked as.
             outbox.sentFiles,
             context.outgoingMedia,
+            recordings,
           ],
         ),
         null => null,
@@ -825,7 +827,7 @@ _dependencySteps = <String, _InitializationStep>{
       ),
       (files) => files.dispose(),
     );
-    final sent = SentRecordings();
+    final sent = context.recordings;
     context.deviceLibrary.files = (otherwise) =>
         TakePlayer.route(sent.route(messages.route(otherwise)));
     dependencies.playback = PlaybackComposition.compose(

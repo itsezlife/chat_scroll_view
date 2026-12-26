@@ -7,6 +7,7 @@ import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dar
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_connection.dart';
 import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/sent_recordings.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/data/attach_edits.dart';
@@ -233,6 +234,10 @@ final class InitializationContext {
   /// before it: what the saver, the file opener and the player ask for a whole
   /// content; null with it.
   late final TrackedTransfers? localTransfers;
+
+  /// What is known of the user's own recordings, those a page holds among
+  /// [localTransfers].
+  late final SentRecordings recordings;
 
   /// The platform's side of the sound, which the player and the recorder are
   /// made over too.

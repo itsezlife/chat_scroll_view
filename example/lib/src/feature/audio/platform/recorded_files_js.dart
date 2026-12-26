@@ -1,4 +1,5 @@
 import 'dart:js_interop';
+import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
 
@@ -20,5 +21,16 @@ Future<int> $recordingSize(String path) async {
     return (await answer.blob().toDart).size;
   } on Object {
     return 0;
+  }
+}
+
+/// The web hook: what the page's own object [page] holds; null when the page
+/// has let go of it.
+Future<Uint8List?> $recordingBytes(Uri page) async {
+  try {
+    final answer = await web.window.fetch('$page'.toJS).toDart;
+    return (await answer.arrayBuffer().toDart).toDart.asUint8List();
+  } on Object {
+    return null;
   }
 }
