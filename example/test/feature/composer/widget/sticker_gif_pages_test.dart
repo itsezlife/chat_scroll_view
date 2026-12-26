@@ -349,5 +349,42 @@ void main() {
       expect(_has(LottieStickerPack.title), isTrue);
       semantics.dispose();
     });
+
+    testWidgets(
+      'fails the first launch: the page asks again as the panel opens, '
+      'and not over and over',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        var asked = 0;
+        var failing = true;
+        final rig = await _openOn(
+          tester,
+          'stickers',
+          create: () => TestComposer.open(
+            serverHold: () async {
+              asked++;
+              if (failing) throw StateError('refused');
+            },
+          ),
+        );
+        final before = asked;
+        for (var i = 0; i < 30; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(asked - before, lessThan(5));
+
+        failing = false;
+        for (var i = 0; i < 2; i++) {
+          await rig.tapAction(tester, ChatComposerActions.panel);
+          await tester.pump(const Duration(seconds: 1));
+          await tester.pump(const Duration(seconds: 1));
+        }
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(_has(LottieStickerPack.title), isTrue);
+        semantics.dispose();
+      },
+    );
   });
 }

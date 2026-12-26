@@ -7,7 +7,7 @@ import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.da
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:emoji_data/emoji_data.dart';
-import 'package:flutter/foundation.dart' show immutable;
+import 'package:flutter/foundation.dart' show VoidCallback, immutable;
 import 'package:glyph_atlas/glyph_atlas.dart';
 import 'package:panel_pages/panel_pages.dart';
 import 'package:panel_presentation/panel_presentation.dart'
@@ -183,6 +183,7 @@ final class PackContent {
   /// The packs of [source] beside the [library].
   const PackContent({
     required this.source,
+    required this.retryFailed,
     required this.library,
     required this.libraryShown,
     required this.assets,
@@ -191,6 +192,10 @@ final class PackContent {
 
   /// Every pack by its id.
   final PackSource source;
+
+  /// Asks the server again for the packs it did not answer, as the panel
+  /// opens; nothing where it answered them all.
+  final VoidCallback retryFailed;
 
   /// The user's own lists: stickers, GIFs and installed packs.
   final ContentLibrary library;

@@ -329,6 +329,7 @@ abstract final class PacksComposition {
     ),
     packs: PackContent(
       source: sources.packs.source,
+      retryFailed: sources.packs.retryFailed,
       library: library,
       libraryShown: sources.libraryShown,
       assets: assets,

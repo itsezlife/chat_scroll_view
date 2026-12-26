@@ -56,8 +56,8 @@ final class AccountPacksState$Failed extends AccountPacksState {
 /// [open] is what the first frame may wait for, the device alone; [load]
 /// asks the server, installs the packs new to the user's library and brings
 /// the copies up to date. A server that does not answer takes nothing away:
-/// [state] says so, and [load] asks again, by itself once the server is
-/// reachable.
+/// [state] says so, and [load] asks again: once the server is
+/// reachable, and as the panel opens ([retryFailed]).
 final class AccountPacks {
   /// The packs of [server], for the user whose packs are in [library].
   ///
@@ -214,9 +214,13 @@ final class AccountPacks {
   }
 
   void _onReachable() {
-    if (_reachable?.value ?? false) {
-      if (_$state.value is AccountPacksState$Failed) load().ignore();
-    }
+    if (_reachable?.value ?? false) retryFailed();
+  }
+
+  /// [load] again where the last one failed; nothing otherwise.
+  void retryFailed() {
+    if (_$disposed) return;
+    if (_$state.value is AccountPacksState$Failed) load().ignore();
   }
 
   /// Stops asking and frees the [source]; the server and the stores are their

@@ -125,6 +125,7 @@ of a server. The start-up step "Connect the backend" builds one from
 | `link` | `TransportLink` (`content_model`) | whether the server can be reached |
 | `chats` | `AccountChats` | the chat opened by default, chats known before sync, the user's rights in a chat |
 | `mentions` | `MentionDirectory` | who and which hashtags the composer suggests |
+| `library` | `AccountLibrary`: an `AccountPackList` (a `CollectionSource`), a `PackSource`, a `SearchSource` and a `ContentResolver` (`content_model`) | the packs the account has, any pack by its id, a search of their content, what a bare key is |
 
 `dispose()` lets go of the server.
 
@@ -133,9 +134,12 @@ to "Connect the backend" in
 `lib/src/feature/initialization/data/initialize_dependencies.dart`. Three
 members have a contract test that both servers here run; add your class to it: `test/backend/account_messages_test.dart`,
 `account_commands_test.dart` and `chat_history_remote_test.dart`. For `sync`,
-`presence` and `reactions`, `content_model/testing.dart` has
-`SyncSourceContract`, `PresenceSourceContract`, `ReactorsSourceContract` and
-`UnreadReactionsSourceContract`.
+`presence`, `reactions` and `library` (see
+`test/backend/account_library_test.dart`), `content_model/testing.dart` has
+`SyncSourceContract`, `PresenceSourceContract`, `ReactorsSourceContract`,
+`UnreadReactionsSourceContract`, `PackSourceContract`,
+`CollectionSourceContract`, `SearchSourceContract` and
+`ContentResolverContract`.
 
 ## What the Supabase backend lacks
 
@@ -146,6 +150,7 @@ members have a contract test that both servers here run; add your class to it: `
 | Recently sent files on the attach sheet's Files page | the chat's sent documents | none: its messages carry no media; the device's own files are listed |
 | A chat's draft in the list | written by the composer | read from other devices; the composer keeps its own on the device |
 | `@` and `#` suggestions | a fixed list | none, and a pasted mention stays plain text |
+| Packs of stickers and custom emoji | the bundled demo packs, asked for like a real server's | none, and a sticker of one is not described: the panel lists the emoji, the local corpus and Giphy, a lone emoji does not move, the empty file pages show their own icon |
 | The user's rights in a chat | set per chat | told for reactions alone (`get_reaction_rules`): a channel is read-only, everything else is allowed |
 | The saved chat | one | none |
 | A group's or channel's member count | made up per chat | not told: the header says none |
@@ -207,15 +212,15 @@ They stay across launches (`KeptEdits`); the files are in the edits' folder.
 
 ## Stickers and GIFs in the panel
 
-The panel lists only real content:
+What the panel lists:
 
 - the emoji page: the emoji catalogue, then the installed packs of custom
   emoji (the animated emoji pack, not stickers);
 - the stickers page: the favourite stickers ("Favorites", with a tab of
   their own), the recent stickers, then the installed sticker packs in the
-  library's order (the local sticker corpus, a pack per folder; see "Local
-  sticker corpus" below). Without the corpus (a fresh checkout, CI) it
-  lists the favourites and the recents alone, and with neither it says
+  library's order (the local sticker corpus, a pack per folder, see "Local
+  sticker corpus" below, and the packs of the account's server). With none
+  of them it says
   "No stickers yet" (`PanelStrings.stickersEmpty`);
 - the GIF page: the saved GIFs as its recents, then Giphy's trending and
   search (see "Giphy GIFs" below). Without a key it lists the saved GIFs
@@ -230,15 +235,24 @@ first: a sent sticker becomes the first recent, a sent GIF the first saved
 GIF, wherever it was found (search too). A favourite is not listed again
 among the recents. The page lists what was sent since it last opened when it
 opens again, not while it is open; a removal shows at once. Each sticker and
-custom emoji names its pack (`ContentDescriptor.pack`), which the services'
-pack source serves by id from the bundled packs and the corpus.
+custom emoji names its pack (`ContentDescriptor.pack`), served by id from the
+corpus, the device's copy or the server.
+
+The packs are the server's (`AccountBackend.library`). `AccountPacks` asks for
+the account's list and for each pack behind the start, and `HeldContent` keeps
+the answers on the device (namespace `held_content`): the next launch shows
+them before the first frame, whatever the server does. On a first launch the
+stickers page shows a loading section until the server answers. A request that
+failed is made again when the server is reached and as the panel opens. A key
+of no pack held, a clip in a message for one, is asked for once and kept
+(`KnownContent`). The files are still read from the app bundle.
 
 The pages list the installed packs (`ContentLibrary.installedPacks`), not
-every pack the app knows. The packs the app ships (each corpus folder, the
-bundled demo sticker packs, the animated emoji) are installed once, on the
-first run that ships them (`ShippedPacksSeed`, namespace `library_seed`): one
-the user removes stays removed, and a pack shipped later (a corpus folder, or
-the demo packs on an install from before them) is installed on the next run. A tap on a pack's title opens its pack sheet (a bottom sheet
+every pack the app knows. The packs the account comes with (each corpus
+folder, and those the server lists) are installed once, on the first run that
+has them (`ShippedPacksSeed`, namespace `library_seed`): one
+the user removes stays removed, and one that comes later is installed on the
+next run. A tap on a pack's title opens its pack sheet (a bottom sheet
 on a phone, a centred box on desktop); Add and Remove change the panel at
 once, and a removal shows a bulletin with Undo for 2750 ms
 (`lib/src/feature/packs/widget/chat_pack_sheets.dart`). In a sticker sheet a
@@ -254,10 +268,9 @@ emoji ends with "This message contains emoji from ... pack." (one pack, by
 its title) or "... from N Packs." (several, each once), which opens one emoji
 sheet of them all (`lib/src/feature/message_menu/widget/message_contains_emoji_button.dart`).
 
-The bundled demo packs (Lottie, static and video stickers, MP4 clips and
-GIFs) are not installed and so are on no panel page: they stay in the app for the showcase
-chat, which shows every one of them, and one already among the recents, the
-favourites or the saved GIFs stays listed there. Tapping a sticker or GIF sends it as a message
+The demo packs (animated emoji, Lottie, static and video stickers) and the MP4
+clips and GIFs of no pack are what the in-process server starts with
+(`lib/src/backend/fake/fixtures/bundled_packs.dart`). Tapping a sticker or GIF sends it as a message
 and leaves the panel open; a sent sticker or GIF cannot be edited. Wiring:
 `lib/src/feature/packs/data/packs_composition.dart` (the page sources) and
 `lib/src/feature/composer/data/media_panel_pages.dart`.

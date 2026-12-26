@@ -1402,6 +1402,7 @@ final class ComposerSession implements AttachUnderlay {
         // The panel shows the recents as of the moment it opens: what was
         // picked in the last session is listed now, not while the user picks.
         _commitShownLists();
+        _panel.packs.retryFailed();
         _backClaim = ChatPreImeBackClaim.push(handleBack);
       case (final claim?, false):
         claim.pop();
