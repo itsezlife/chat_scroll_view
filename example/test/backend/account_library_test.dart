@@ -12,95 +12,35 @@ import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/backend/account_library.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_library.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport.dart';
 import 'package:chat_scroll_view_example/src/backend/library_sources.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_backend_supabase.dart';
-import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/backend_server_fake.dart';
-import '../support/test_account.dart';
+import '../support/test_library.dart';
 
-final class _Item implements BundledItem {
-  const _Item(this.name, {this.pack = 'dogs'});
+const _dogs = [
+  TestContent('poodle', pack: 'dogs'),
+  TestContent('corgi', pack: 'dogs'),
+  TestContent('beagle', pack: 'dogs'),
+];
+const _cats = [TestContent('manx', pack: 'cats')];
+const _loose = TestContent('wave');
 
-  final String name;
-  final String? pack;
+final _pack = TestContent.packOf('dogs', _dogs);
 
-  @override
-  ContentKey get key => ContentKey.document(name);
-
-  @override
-  ContentDescriptor get descriptor => ContentDescriptor(
-    key: key,
-    semanticKind: SemanticKind.sticker,
-    spokenName: 'a good $name',
-    pack: switch (pack) {
-      final pack? => PackId(pack),
-      null => null,
-    },
-  );
-
-  @override
-  String get assetPath => 'assets/$name.png';
-}
-
-const _dogs = [_Item('poodle'), _Item('corgi'), _Item('beagle')];
-const _cats = [_Item('manx', pack: 'cats')];
-const _loose = _Item('wave', pack: null);
-
-Pack _packOf(String id, List<_Item> items, {String? title}) => Pack(
-  id: PackId(id),
-  kind: PackKind.stickers,
-  title: title ?? id,
-  items: [for (final item in items) item.descriptor],
+/// A server with three packs and a clip of none.
+TestLibrary _open() => TestLibrary(
+  packs: [
+    _pack,
+    TestContent.packOf('cats', _cats),
+    TestContent.packOf('empty', const []),
+  ],
+  content: const [..._dogs, ..._cats, _loose],
 );
-
-/// A server with three packs and a clip of none, and how its requests go.
-final class _Rig {
-  _Rig() {
-    server = ChatServer$Fake(
-      seed: AccountSeed(
-        self: TestAccount.me,
-        packs: [
-          _packOf('dogs', _dogs),
-          _packOf('cats', _cats),
-          _packOf('empty', const []),
-        ],
-        content: const [..._dogs, ..._cats, _loose],
-      ),
-    );
-    server.requests
-      ..cut = (() => cut)
-      ..hold = () async {
-        asked++;
-        await answers?.future;
-        if (failing) throw StateError('refused');
-      };
-    library = AccountLibrary$Fake(server, pageSize: 2);
-    addTearDown(() {
-      library.dispose();
-      server.dispose();
-    });
-  }
-
-  late final ChatServer$Fake server;
-  late final AccountLibrary$Fake library;
-  bool cut = false;
-  bool failing = false;
-  int asked = 0;
-
-  /// Holds every answer while it is set.
-  Completer<void>? answers;
-
-  // The contracts take a function that switches it.
-  // ignore: use_setters_to_change_properties
-  void fail({required bool failing}) => this.failing = failing;
-}
 
 Future<void> _listAll(AccountPackList packs) async {
   while (await packs.loadPacks()) {}
@@ -109,42 +49,42 @@ Future<void> _listAll(AccountPackList packs) async {
 void main() {
   group(r'AccountLibrary$Fake:', () {
     PackSourceContract.run(() async {
-      final rig = _Rig();
+      final rig = _open();
       return PackSourceHarness(
         source: rig.library.packs,
-        known: _packOf('dogs', _dogs),
+        known: _pack,
         missingId: const PackId('none'),
-        failLookups: rig.fail,
+        failLookups: ({required failing}) => rig.failing = failing,
         fetches: (_) => rig.asked,
       );
     });
 
     CollectionSourceContract.run(() async {
-      final rig = _Rig();
+      final rig = _open();
       final packs = rig.library.installed;
       await _listAll(packs);
       return CollectionSourceHarness(
         source: packs,
         pagedId: const CollectionId.set('dogs'),
         missingId: const CollectionId.set('none'),
-        failLoads: rig.fail,
-        failPages: rig.fail,
+        failLoads: ({required failing}) => rig.failing = failing,
+        failPages: ({required failing}) => rig.failing = failing,
       );
     });
 
     SearchSourceContract.run(() async {
-      final rig = _Rig();
+      final rig = _open();
       return SearchSourceHarness(
         source: rig.library.search(),
         query: 'good',
         otherQuery: 'MANX',
-        failSearches: rig.fail,
-        failPages: rig.fail,
+        failSearches: ({required failing}) => rig.failing = failing,
+        failPages: ({required failing}) => rig.failing = failing,
       );
     });
 
     ContentResolverContract.run(() async {
-      final rig = _Rig();
+      final rig = _open();
       return ContentResolverHarness(
         resolver: rig.library.contents,
         known: [_dogs.first.descriptor, _loose.descriptor],
@@ -153,7 +93,7 @@ void main() {
     });
 
     test('a file of the bundle is told with the server cut off', () async {
-      final rig = _Rig()..cut = true;
+      final rig = _open()..cut = true;
       expect(await rig.library.fileOf(_loose.key), 'assets/wave.png');
       expect(
         await rig.library.fileOf(const ContentKey.document('unheard-of')),
@@ -163,7 +103,7 @@ void main() {
 
     test('the list of packs comes a page at a time, in the server\'s order, '
         'each idle, and ends', () async {
-      final packs = _Rig().library.installed;
+      final packs = _open().library.installed;
       expect(packs.collections.value, isEmpty);
 
       expect(await packs.loadPacks(), isTrue);
@@ -188,7 +128,7 @@ void main() {
     });
 
     test('a list asked for twice at once is one request', () async {
-      final rig = _Rig();
+      final rig = _open();
       final packs = rig.library.installed;
       await Future.wait([packs.loadPacks(), packs.loadPacks()]);
       expect(rig.asked, 1);
@@ -196,7 +136,7 @@ void main() {
     });
 
     test('nothing answers before the server does', () async {
-      final rig = _Rig()..answers = Completer();
+      final rig = _open()..answers = Completer();
       final AccountLibrary$Fake(:packs, :installed, :contents) = rig.library;
       final search = rig.library.search();
       addTearDown(search.dispose);
@@ -223,7 +163,7 @@ void main() {
 
     test('with the network cut off every request is unreachable, and answered '
         'once it is back', () async {
-      final rig = _Rig()..cut = true;
+      final rig = _open()..cut = true;
       final AccountLibrary$Fake(:packs, :installed, :contents) = rig.library;
       final unreachable = throwsA(isA<AccountLibraryUnreachable>());
 
@@ -245,7 +185,7 @@ void main() {
     });
 
     test('a network cut off while the answer is out loses it', () async {
-      final rig = _Rig()..answers = Completer();
+      final rig = _open()..answers = Completer();
       final asked = rig.library.installed.loadPacks();
       await pumpEventQueue();
       rig.cut = true;
