@@ -180,10 +180,9 @@ const _asked = {
   'Compose the playback': [
     'start the playback memory',
     'start the spent content',
+    'start the hint counts',
     'start the floating places',
     'start what was opened',
-    'start the sent recordings',
-    'start the record hints',
     'start the recordings folder',
   ],
   'Open the asset cache': ['start the device memory read'],
@@ -236,11 +235,15 @@ void main() {
     final world = _World();
     final dependencies = await world.run();
 
-    expect({
+    final asked = {
       for (final MapEntry(:key, :value) in world.asked.entries)
-        if (value.isNotEmpty) key: value,
-    }, _asked);
+        if (value.isNotEmpty) key: [...value],
+    };
+    // Freed before the check: left alive, its lifecycle listeners fail the
+    // files that run after this one.
     await world.end(dependencies);
+
+    expect(asked, _asked);
   });
 
   test('over Supabase nothing of the in-process server is read', () async {
