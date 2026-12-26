@@ -44,6 +44,7 @@ final class AppOutbox {
   ///
   /// [onMediaLetGo] hears the keys of the user's items no message shows any
   /// more: an edit replaced them, or brought them and came to nothing.
+  /// [onSent] hears of each message the server confirmed, an album as one.
   AppOutbox({
     required OutboxTransfers transfers,
     required AccountSession session,
@@ -55,6 +56,7 @@ final class AppOutbox {
     OutgoingPositionStore? positions,
     OutgoingClock? clock,
     void Function(Set<MediaKey> keys)? onMediaLetGo,
+    void Function(ChatId chat)? onSent,
   }) : _session = session,
        _messages = messages,
        _reactions = reactions,
@@ -77,7 +79,10 @@ final class AppOutbox {
       capabilitiesOf: (chatId) => _bindingOf(chatId)?.capabilities,
       feedbackOf: (chatId) =>
           _$chats[ChatId.ofOutbox(chatId)]?.feedback ?? CapabilityFeedback.none,
-      onSent: (sent) => _bindingOf(sent.chatId)?.onSent(sent),
+      onSent: (sent) {
+        _bindingOf(sent.chatId)?.onSent(sent);
+        onSent?.call(ChatId.ofOutbox(sent.chatId));
+      },
       onCancelled: (cancelled) =>
           _bindingOf(cancelled.message.chatId)?.onCancelled(cancelled),
       onItemDropped: (dropped) =>

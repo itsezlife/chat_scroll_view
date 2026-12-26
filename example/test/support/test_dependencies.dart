@@ -5,6 +5,7 @@ import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.d
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialize_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
@@ -28,6 +29,8 @@ import 'package:http_bytes_cache/http_bytes_cache.dart';
 import 'package:mpx/mpx.dart' show IDeviceSignals;
 import 'package:mpx/testing.dart' show FakeDeviceSignals;
 import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_core/testing.dart' show FakeSoundHands;
+import 'package:mpx_cues/testing.dart' show FakeHapticPlayer, FakeSampleHands;
 import 'package:mpx_library/mpx_library.dart' show MediaLibrary, MediaSaver;
 import 'package:mpx_library/testing.dart';
 import 'package:mpx_lottie/mpx_lottie.dart' show LottieEngine;
@@ -101,6 +104,7 @@ InitializationEnvironment testEnvironment({
   bool accountSync = false,
   bool presence = false,
   PlatformNotificationsStarter notifications = _fakeNotifications,
+  SoundPorts Function() sound = _fakeSound,
   Future<void> Function()? firstFrame,
   SupabaseProject? supabase,
 }) => InitializationEnvironment(
@@ -112,6 +116,8 @@ InitializationEnvironment testEnvironment({
   presence: presence,
   // No plugin channel: a fake sink records what the model draws.
   notifications: notifications,
+  // No sound and no channel.
+  sound: sound,
   // No frame of the app is pumped: the work for after it runs at once,
   // unless a test holds it.
   firstFrame: firstFrame,
@@ -162,6 +168,7 @@ Future<Dependencies> createTestDependencies({
   bool accountSync = false,
   bool presence = false,
   PlatformNotificationsStarter notifications = _fakeNotifications,
+  SoundPorts Function() sound = _fakeSound,
   SupabaseProject? supabase,
   IDeviceSignals? deviceSignals,
 }) => $initializeDependencies(
@@ -172,6 +179,7 @@ Future<Dependencies> createTestDependencies({
     supabase: supabase,
     deviceSignals: deviceSignals,
     notifications: notifications,
+    sound: sound,
     storage: storage,
     loader: loader,
     startLottie: startLottie,
@@ -193,6 +201,13 @@ PlatformNotifications _fakeNotifications({
   required KeyValueStore store,
   TransferEnvelope? envelope,
 }) => HeadlessNotifications(FakeNotificationSink());
+
+SoundPorts _fakeSound() => SoundPorts(
+  platform: SoundPlatform.desktop,
+  hands: FakeSoundHands(),
+  samples: FakeSampleHands(),
+  hapticsOf: (_) => FakeHapticPlayer(),
+);
 
 MediaSaver _fakeSaver({TrackedTransfers? transfers}) =>
     FakeMediaSaver(transfers: transfers);

@@ -4,7 +4,7 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/data/bundled_vi
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/capture_media.dart';
 import 'package:http_bytes_cache/http_bytes_cache.dart';
 import 'package:http_bytes_cache/native_reader.dart';
-import 'package:mpx_core/mpx_core.dart' show MediaKey;
+import 'package:mpx_core/mpx_core.dart' show MediaKey, SoundArbiter;
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_player/mpx_player.dart';
 import 'package:mpx_player/native.dart';
@@ -21,12 +21,14 @@ bool get $hasLibraryPlayers => NativeRangedReaders.isAvailable;
 /// [captures] (the capture cache's store, read natively), a chat clip of the
 /// demo's bundle its copied file ([BundledVideoSources]); every other key has no
 /// source. [route] wraps that answer for keys a host aliases (an outgoing
-/// item's key plays as its source). Null where
+/// item's key plays as its source). They sound as [arbiter], the app's one,
+/// says; without it as one of their own. Null where
 /// the native reader the backend is built over is not built. One per
 /// process (the native reader and the backend's channels are).
 PlayerPool? $libraryPlayers(
   MediaLibrary? library, {
   IBytesStore? captures,
+  SoundArbiter? arbiter,
   PlayerSourcesOf Function(PlayerSourcesOf sourcesOf)? route,
 }) {
   if (_$made case final made?) return made.pool;
@@ -52,7 +54,7 @@ PlayerPool? $libraryPlayers(
     sourcesOf: route?.call(sourcesOf) ?? sourcesOf,
   );
   final made = _$made = _LibraryPlayers(
-    pool: PlayerPool(backend: backend),
+    pool: PlayerPool(backend: backend, arbiter: arbiter),
     backend: backend,
     readers: readers,
     ranged: ranged,

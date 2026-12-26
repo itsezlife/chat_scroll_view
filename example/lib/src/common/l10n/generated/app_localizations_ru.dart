@@ -2890,6 +2890,22 @@ class AppLocalizationsRu extends AppLocalizations {
   String get notifyOtherSection => 'Другое';
 
   @override
+  String get cuesSection => 'Звуки и вибрация';
+
+  @override
+  String get cuesSounds => 'Короткие звуки';
+
+  @override
+  String get cuesSoundsDetail =>
+      'Отправка и приём сообщений, уведомления в приложении';
+
+  @override
+  String get cuesHaptics => 'Виброотклик';
+
+  @override
+  String get cuesHapticsDetail => 'Долгие нажатия, свайпы, запись';
+
+  @override
   String get notifySystemSettings => 'Настройки системы';
 
   @override

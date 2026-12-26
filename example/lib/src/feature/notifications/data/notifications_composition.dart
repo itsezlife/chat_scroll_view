@@ -16,6 +16,7 @@ import 'package:chat_scroll_view_example/src/feature/notifications/controller/no
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notification_settings_store.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/platform_notifications.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
+import 'package:chat_ui/chat_ui.dart' show ChatCues;
 import 'package:content_model/content_model.dart';
 
 /// The message notifications beside the account's sync: the platform's sink,
@@ -29,7 +30,8 @@ abstract final class NotificationsComposition {
   /// given while it was not running are read after the first frame. Only the
   /// settings store's read is awaited: it decides what the first commits
   /// notify, and it is one key-value read. A reply and a read go through the
-  /// account's outbox, a reply to a chat not opened yet once it is.
+  /// account's outbox, a reply to a chat not opened yet once it is. A notice
+  /// inside the app sounds through [cues].
   static Future<NotificationsGroup> show({
     required TeardownStack teardowns,
     required StartWork start,
@@ -37,6 +39,7 @@ abstract final class NotificationsComposition {
     required NotificationPolicy policy,
     required KeyValueStore storage,
     required Account account,
+    required ChatCues cues,
   }) async {
     final opens = ChatOpenRequests();
     final prompt = switch (platform.access) {
@@ -93,6 +96,7 @@ abstract final class NotificationsComposition {
         engine: sync.engine,
         chats: () => sync.chatList.value,
         opens: opens,
+        cues: cues,
         reply: (chat, text) => unawaited(replies.send(chat, text)),
         // The list shows the read at once (its counter drops before the
         // server answers), as a read in the open chat does.

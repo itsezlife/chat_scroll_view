@@ -3992,6 +3992,36 @@ abstract class AppLocalizations {
   /// **'Другое'**
   String get notifyOtherSection;
 
+  /// No description provided for @cuesSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Звуки и вибрация'**
+  String get cuesSection;
+
+  /// No description provided for @cuesSounds.
+  ///
+  /// In ru, this message translates to:
+  /// **'Короткие звуки'**
+  String get cuesSounds;
+
+  /// No description provided for @cuesSoundsDetail.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отправка и приём сообщений, уведомления в приложении'**
+  String get cuesSoundsDetail;
+
+  /// No description provided for @cuesHaptics.
+  ///
+  /// In ru, this message translates to:
+  /// **'Виброотклик'**
+  String get cuesHaptics;
+
+  /// No description provided for @cuesHapticsDetail.
+  ///
+  /// In ru, this message translates to:
+  /// **'Долгие нажатия, свайпы, запись'**
+  String get cuesHapticsDetail;
+
   /// No description provided for @notifySystemSettings.
   ///
   /// In ru, this message translates to:

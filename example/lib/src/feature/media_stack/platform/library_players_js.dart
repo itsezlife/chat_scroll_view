@@ -1,4 +1,5 @@
 import 'package:http_bytes_cache/http_bytes_cache.dart';
+import 'package:mpx_core/mpx_core.dart' show SoundArbiter;
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_player/mpx_player.dart';
 
@@ -9,6 +10,7 @@ bool get $hasLibraryPlayers => false;
 PlayerPool? $libraryPlayers(
   MediaLibrary? library, {
   IBytesStore? captures,
+  SoundArbiter? arbiter,
   PlayerSourcesOf Function(PlayerSourcesOf sourcesOf)? route,
 }) => null;
 

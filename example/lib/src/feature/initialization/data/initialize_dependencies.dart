@@ -18,6 +18,7 @@ import 'package:chat_scroll_view_example/src/feature/app/controller/frame_rate_b
 import 'package:chat_scroll_view_example/src/feature/app/controller/pre_ime_back.dart';
 import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/audio_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/unsent_chats.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_stores.dart';
@@ -375,6 +376,19 @@ _dependencySteps = <String, _InitializationStep>{
       ..clipboard = context.environment.clipboard;
     context.stores = stores;
   },
+  // Before anything that plays, sends or notifies: they all sound through it.
+  // Nothing is awaited. The switches' read is started at once and until it
+  // lands no cue plays; the samples are read after the first frame, which
+  // needs none.
+  'Compose the sound': (dependencies, context) {
+    dependencies.audio = AudioComposition.compose(
+      teardowns: context.teardowns,
+      start: context.start,
+      storage: dependencies.keyValueStore,
+      ports: context.environment.sound(),
+      ownsProcess: context.environment.ownsProcess,
+    );
+  },
   // Awaited: the pipeline's decoder registry is built from what starts here,
   // synchronously, and a kind registered later would leave the media it was
   // asked for meanwhile at its placeholder. The memory pressure is shared
@@ -464,7 +478,7 @@ _dependencySteps = <String, _InitializationStep>{
     final deviceLibrary = context.deviceLibrary = teardowns.own(
       DeviceLibrary(make: context.environment.mediaLibrary),
       (library) => library.dispose(),
-    );
+    )..sound = dependencies.audio.arbiter;
     final media = MediaPipelineComposition.compose(
       teardowns: teardowns,
       deviceLibrary: deviceLibrary,
@@ -592,6 +606,7 @@ _dependencySteps = <String, _InitializationStep>{
       sentEdits: context.sentEdits.future,
       uploadServer: dependencies.config.uploadServer,
       uploadMiddleware: dependencies.lab.uploadMiddleware,
+      onSent: dependencies.audio.messageSent,
     );
     context
       ..outbox = outbox.outbox
@@ -713,7 +728,9 @@ _dependencySteps = <String, _InitializationStep>{
       policy: policy,
       storage: dependencies.keyValueStore,
       account: dependencies.account,
+      cues: dependencies.audio.cues,
     );
+    dependencies.audio.follow(dependencies.notifications);
   },
   // Over the pipeline, the decoders and the outbox's transfers. The device's
   // memory, which its budgets follow, is read behind it: started.

@@ -2923,6 +2923,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notifyOtherSection => 'Other';
 
   @override
+  String get cuesSection => 'Sounds and haptics';
+
+  @override
+  String get cuesSounds => 'Short sounds';
+
+  @override
+  String get cuesSoundsDetail =>
+      'Sent and received messages, notices in the app';
+
+  @override
+  String get cuesHaptics => 'Haptics';
+
+  @override
+  String get cuesHapticsDetail => 'Long presses, swipes, recording';
+
+  @override
   String get notifySystemSettings => 'System settings';
 
   @override

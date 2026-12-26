@@ -6,6 +6,7 @@ import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_chrome_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_lab.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/controller/app_audio.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_stores.dart';
@@ -104,6 +105,10 @@ class Dependencies {
   late final RichClipboard clipboard;
 
   // --- Media ---
+
+  /// The app's sound: who may sound or record, and the short sounds and
+  /// haptics.
+  late final AppAudio audio;
 
   /// The asset cache the panel pages and the composer's inline content draw
   /// through. Glyphs are baked sprites where an atlas is registered with it
