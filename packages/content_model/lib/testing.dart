@@ -37,6 +37,7 @@ export 'src/testing/key_value_store_contract.dart';
 export 'src/testing/keyword_source_contract.dart';
 export 'src/testing/library_storage_contract.dart';
 export 'src/testing/link_preview_resolver_contract.dart';
+export 'src/testing/media_item_fixtures.dart';
 export 'src/testing/message_cache_contract.dart';
 export 'src/testing/notification_sink_contract.dart';
 export 'src/testing/pack_source_contract.dart';

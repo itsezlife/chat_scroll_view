@@ -35,6 +35,8 @@ import 'markdown/markdown_username_hashtag_test.dart'
     as markdown_username_hashtag_test;
 import 'media/media_item_codec_test.dart' as media_item_codec_test;
 import 'media/media_item_test.dart' as media_item_test;
+import 'media/music_policy_test.dart' as music_policy_test;
+import 'media/waveform_test.dart' as waveform_test;
 import 'notifications/message_notifications_test.dart'
     as message_notifications_test;
 import 'notifications/notice_board_test.dart' as notice_board_test;
@@ -74,6 +76,7 @@ import 'sync/chat_filter_test.dart' as chat_filter_test;
 import 'sync/chat_list_patch_test.dart' as chat_list_patch_test;
 import 'sync/chat_list_test.dart' as chat_list_test;
 import 'sync/chat_summary_test.dart' as chat_summary_test;
+import 'sync/message_preview_policy_test.dart' as message_preview_policy_test;
 import 'sync/message_preview_test.dart' as message_preview_test;
 import 'sync/sync_application_test.dart' as sync_application_test;
 import 'sync/sync_engine_test.dart' as sync_engine_test;
@@ -141,6 +144,8 @@ void main() {
   );
   group('media/media_item_codec_test.dart', media_item_codec_test.main);
   group('media/media_item_test.dart', media_item_test.main);
+  group('media/music_policy_test.dart', music_policy_test.main);
+  group('media/waveform_test.dart', waveform_test.main);
   group(
     'notifications/message_notifications_test.dart',
     message_notifications_test.main,
@@ -207,6 +212,10 @@ void main() {
   group('sync/chat_list_patch_test.dart', chat_list_patch_test.main);
   group('sync/chat_list_test.dart', chat_list_test.main);
   group('sync/chat_summary_test.dart', chat_summary_test.main);
+  group(
+    'sync/message_preview_policy_test.dart',
+    message_preview_policy_test.main,
+  );
   group('sync/message_preview_test.dart', message_preview_test.main);
   group('sync/sync_application_test.dart', sync_application_test.main);
   group('sync/sync_engine_test.dart', sync_engine_test.main);

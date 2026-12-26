@@ -1,4 +1,5 @@
 import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -120,6 +121,9 @@ void main() {
       expect(MediaItemKind.photo.value, 'photo');
       expect(MediaItemKind.video.value, 'video');
       expect(MediaItemKind.animation.value, 'animation');
+      expect(MediaItemKind.voice.value, 'voice');
+      expect(MediaItemKind.audio.value, 'audio');
+      expect(MediaItemKind.round.value, 'round');
       expect(MediaItemKind.file.value, 'file');
     });
 
@@ -130,16 +134,23 @@ void main() {
       }
     });
 
-    test('photo, video and animation are pictures; video and animation '
-        'play; a file or a custom kind does neither', () {
-      expect(
-        [for (final kind in MediaItemKind.builtIns) kind.isPicture],
-        [true, true, true, false],
-      );
-      expect(
-        [for (final kind in MediaItemKind.builtIns) kind.plays],
-        [false, true, true, false],
-      );
+    test('which kinds are pictures, and which play', () {
+      final table = <(MediaItemKind, {bool picture, bool plays})>[
+        (MediaItemKind.photo, picture: true, plays: false),
+        (MediaItemKind.video, picture: true, plays: true),
+        (MediaItemKind.animation, picture: true, plays: true),
+        (MediaItemKind.voice, picture: false, plays: true),
+        (MediaItemKind.audio, picture: false, plays: true),
+        (MediaItemKind.round, picture: false, plays: true),
+        (MediaItemKind.file, picture: false, plays: false),
+      ];
+      expect([
+        for (final (kind, picture: _, plays: _) in table) kind,
+      ], MediaItemKind.builtIns);
+      for (final (kind, :picture, :plays) in table) {
+        expect(kind.isPicture, picture, reason: '$kind');
+        expect(kind.plays, plays, reason: '$kind');
+      }
       expect(const MediaItemKind.custom('sticker').isPicture, isFalse);
       expect(const MediaItemKind.custom('sticker').plays, isFalse);
     });
@@ -280,6 +291,90 @@ void main() {
           ),
         ),
       );
+    });
+
+    test('takes its kind from its audio details', () {
+      MediaItem audio(AudioDetails details) => MediaItem(
+        id: const MediaItemId('a1'),
+        descriptor: const ContentDescriptor(key: ContentKey.document('a1')),
+        audio: details,
+      );
+      expect(
+        audio(AudioDetails.voice(MediaItemFixtures.waveform)).kind,
+        MediaItemKind.voice,
+      );
+      expect(
+        audio(const AudioDetails.track(performer: 'The Larks')).kind,
+        MediaItemKind.audio,
+      );
+    });
+
+    test('a voice with a performer cannot be built, nor any kind with '
+        "another's details", () {
+      final voice = AudioDetails.voice(MediaItemFixtures.waveform);
+      const track = AudioDetails.track(performer: 'The Larks');
+      for (final kind in [
+        ...MediaItemKind.builtIns,
+        const MediaItemKind.custom('sticker'),
+      ]) {
+        for (final (details, owner) in [
+          (voice, MediaItemKind.voice),
+          (track, MediaItemKind.audio),
+        ]) {
+          MediaItem build() => MediaItem(
+            id: const MediaItemId('a1'),
+            descriptor: const ContentDescriptor(key: ContentKey.document('a1')),
+            kind: kind,
+            audio: details,
+          );
+          expect(
+            build,
+            kind == owner ? returnsNormally : throwsArgumentError,
+            reason: '$kind with $details',
+          );
+        }
+      }
+    });
+
+    test('audio without details is valid', () {
+      for (final kind in [
+        MediaItemKind.voice,
+        MediaItemKind.audio,
+        MediaItemKind.round,
+      ]) {
+        final item = MediaItem(
+          id: const MediaItemId('a1'),
+          descriptor: const ContentDescriptor(key: ContentKey.document('a1')),
+          kind: kind,
+        );
+        expect(item.audio, isNull);
+        expect(item.lifetime, MediaLifetime.none);
+      }
+    });
+
+    test('its details and its lifetime are part of its value', () {
+      expect(MediaItemFixtures.voice(), MediaItemFixtures.voice());
+      expect(
+        MediaItemFixtures.voice().hashCode,
+        MediaItemFixtures.voice().hashCode,
+      );
+      expect(
+        MediaItemFixtures.voice(),
+        isNot(MediaItemFixtures.voice(waveform: Waveform(const [1]))),
+      );
+      expect(
+        MediaItemFixtures.voice(),
+        isNot(MediaItemFixtures.voice(lifetime: MediaLifetime.once)),
+      );
+      expect(
+        MediaItemFixtures.audio(),
+        isNot(MediaItemFixtures.audio(performer: null)),
+      );
+    });
+
+    test('its text form names no tag', () {
+      final audio = MediaItemFixtures.audio();
+      expect('$audio ${audio.audio}', isNot(contains('Larks')));
     });
   });
 }

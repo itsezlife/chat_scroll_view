@@ -221,5 +221,12 @@ an account switch are left to the device pass.
 - The names: chrome cues, and the two mpx packages.
 - The door's full list of moments (decision `13` gives examples, not the
   set).
-- The policy that holds V-41 (what is music, names, cover), V-51 (who may
-  transcribe) and V-58 (preview text per platform).
+- The policy that holds V-51 (who may transcribe).
+
+Settled since: V-41 (what is music, names, cover) is `MusicPolicy`, beside the
+media item in `content_model`; the outside cover lookup it may allow stays the
+host's. V-58 (preview text per platform) is `MessagePreviewPolicy`, beside
+`MessagePreview`, one form for the chat list and one for a reply. A stored
+preview holds no words of a language, so the names of missing tags come from
+the host when a preview is made to be shown, not kept. `MessagePreview` gains
+`viewOnce` (no new kind), for the platforms with a word of its own.

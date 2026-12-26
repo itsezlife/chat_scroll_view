@@ -7,6 +7,9 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- A stored top message keeps `MessagePreview.viewOnce`, left out when false;
+  one written before it reads as false.
+
 - `cached_messages.reactions` (nullable bytes, the table's last column):
   `CachedMessage.reactions` stored through `MessageReactionsCodec` and read
   back; bytes that do not decode read as none, with an

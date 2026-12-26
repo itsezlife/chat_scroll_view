@@ -30,6 +30,7 @@ void main() {
       ],
       fileName: 'a.pdf',
       emoji: '\u{1F44D}',
+      viewOnce: true,
     ),
     outgoing: true,
   );
@@ -64,6 +65,7 @@ void main() {
           ],
           'file': 'a.pdf',
           'emoji': '\u{1F44D}',
+          'viewOnce': true,
         },
         'outgoing': true,
       });
