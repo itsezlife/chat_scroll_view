@@ -495,6 +495,8 @@ import 'feature/message/widget/body_prefill_test.dart' as body_prefill_test;
 import 'feature/message/widget/cached_label_test.dart' as cached_label_test;
 import 'feature/message/widget/delivery_mark_motion_test.dart'
     as delivery_mark_motion_test;
+import 'feature/message/widget/document_drawing_test.dart'
+    as document_drawing_test;
 import 'feature/message/widget/document_row_bubble_test.dart'
     as document_row_bubble_test;
 import 'feature/message/widget/emoji_message/emoji_chrome_test.dart'
@@ -2063,4 +2065,8 @@ void main() {
     backend_library_dto_test.main,
   );
   group('backend/supabase/library_seed_test.dart', library_seed_test.main);
+  group(
+    'feature/message/widget/document_drawing_test.dart',
+    document_drawing_test.main,
+  );
 }
