@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_playback.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/controller/app_transcription.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/chat_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/model/sound_refusals.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_actions.dart';
@@ -24,7 +26,13 @@ import 'package:chat_scroll_view_example/src/feature/message/model/message_time.
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ListenableBridge;
 import 'package:content_model/content_model.dart'
-    show LinkPreview, LinkPreviewResolver, MediaItem;
+    show
+        LinkPreview,
+        LinkPreviewResolver,
+        MediaItem,
+        TranscriptionFailure,
+        TranscriptionState$Done,
+        TranscriptionState$Partial;
 import 'package:flutter/foundation.dart' show ValueChanged, kIsWeb;
 import 'package:flutter/widgets.dart' show BuildContext, Rect;
 import 'package:http/http.dart' as http;
@@ -66,6 +74,7 @@ final class ChatSession$Media implements MessageMediaTaps {
     required String title,
     required DeviceLibrary library,
     required AppPlayback playback,
+    required AppTranscription transcription,
     required MediaItemRect sendOrigin,
     required bool resolveHistoryLinkPreviews,
     required ChatSession$Feedback feedback,
@@ -133,7 +142,63 @@ final class ChatSession$Media implements MessageMediaTaps {
       ),
       (host) => host.dispose(),
     );
+    _transcription = transcription;
+    teardowns.add(
+      transcription.open(
+        chat.chatId,
+        (message, id) =>
+            _itemsOf(message).where((item) => item.id == id).firstOrNull,
+      ),
+    );
+    transcripts = transcription.isOn
+        ? teardowns.own<MediaTranscripts>(
+            MediaTranscripts(
+              chat: chat.chatId,
+              transcription: transcription,
+              state: state,
+              rows: host.policy.rows,
+              onRefused: (_, reason) => feedback.showNotice(
+                reason == TranscriptionFailure.tooLong
+                    ? feedback.l10n.mediaTranscriptTooLong
+                    : feedback.l10n.mediaTranscriptFailed,
+              ),
+            ),
+            (transcripts) => transcripts.dispose(),
+          )
+        : null;
   }
+
+  late final AppTranscription _transcription;
+
+  /// The buttons that ask for the words of the chat's voices and round
+  /// videos; null where nothing hears them.
+  late final MediaTranscripts? transcripts;
+
+  /// What Copy takes of the words open in the message [messageId]; null for
+  /// none.
+  String? copiedWordsOf(int messageId) {
+    if (transcripts == null) return null;
+    for (final item in _itemsOf(messageId)) {
+      if (!state.isTranscriptOpen(item.id)) continue;
+      final heard = switch (_transcription.stateOf((
+        chat: _chat.chatId,
+        message: messageId,
+        item: item.id,
+      )).value) {
+        TranscriptionState$Done(:final text) ||
+        TranscriptionState$Partial(:final text) => text,
+        _ => '',
+      };
+      return host.policy.rows.transcript.copyOf(
+        transcript: MediaTranscript(text: MediaTranscriptText.heard(heard)),
+      );
+    }
+    return null;
+  }
+
+  // With what is known here of the user's own recordings.
+  List<MediaItem> _itemsOf(int messageId) =>
+      sounds.described(_chat.source.getMessage(messageId)?.media ?? const []);
 
   final OpenedChat _chat;
   final ChatDeliveryKind _kind;

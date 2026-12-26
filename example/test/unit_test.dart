@@ -188,14 +188,21 @@ import 'feature/app/widget/mouse_back_button_test.dart'
     as mouse_back_button_test;
 import 'feature/audio/controller/app_audio_test.dart' as app_audio_test;
 import 'feature/audio/controller/app_playback_test.dart' as app_playback_test;
+import 'feature/audio/controller/app_transcription_test.dart'
+    as app_transcription_test;
+import 'feature/audio/controller/notice_sounds_test.dart' as notice_sounds_test;
 import 'feature/audio/data/audio_composition_test.dart'
     as audio_composition_test;
 import 'feature/audio/data/chrome_cue_sink_samples_test.dart'
     as chrome_cue_sink_samples_test;
 import 'feature/audio/data/cue_settings_test.dart' as cue_settings_test;
 import 'feature/audio/data/floating_places_test.dart' as floating_places_test;
+import 'feature/audio/data/kept_transcripts_test.dart' as kept_transcripts_test;
+import 'feature/audio/data/message_sound_bytes_test.dart'
+    as message_sound_bytes_test;
 import 'feature/audio/data/message_sound_files_test.dart'
     as message_sound_files_test;
+import 'feature/audio/data/notice_previews_test.dart' as notice_previews_test;
 import 'feature/audio/data/opened_content_report_test.dart'
     as opened_content_report_test;
 import 'feature/audio/data/playback_composition_test.dart'
@@ -206,18 +213,31 @@ import 'feature/audio/data/player_backend_on_demand_test.dart'
 import 'feature/audio/data/record_takes_test.dart' as record_takes_test;
 import 'feature/audio/data/sent_recordings_test.dart' as sent_recordings_test;
 import 'feature/audio/data/sound_ports_test.dart' as sound_ports_test;
+import 'feature/audio/data/speech_recogniser_deepgram_test.dart'
+    as speech_recogniser_deepgram_test;
 import 'feature/audio/data/spent_content_test.dart' as spent_content_test;
+import 'feature/audio/data/tone_catalog_device_test.dart'
+    as tone_catalog_device_test;
+import 'feature/audio/data/tone_length_test.dart' as tone_length_test;
+import 'feature/audio/data/tone_picking_test.dart' as tone_picking_test;
 import 'feature/audio/data/view_once_device_platform_test.dart'
     as view_once_device_platform_test;
 import 'feature/audio/data/voice_needs_whole_test.dart'
     as voice_needs_whole_test;
 import 'feature/audio/model/chat_moments_test.dart' as chat_moments_test;
+import 'feature/audio/platform/quiet_modes_system_test.dart'
+    as quiet_modes_system_test;
+import 'feature/audio/platform/system_tones_android_test.dart'
+    as system_tones_android_test;
+import 'feature/audio/platform/tone_files_vm_test.dart' as tone_files_vm_test;
 import 'feature/audio/widget/chat_once_test.dart' as chat_once_test;
 import 'feature/audio/widget/chat_opened_test.dart' as chat_opened_test;
 import 'feature/audio/widget/chat_record_keyboard_test.dart'
     as chat_record_keyboard_test;
 import 'feature/audio/widget/chat_recording_test.dart' as chat_recording_test;
 import 'feature/audio/widget/chat_sounds_test.dart' as chat_sounds_test;
+import 'feature/audio/widget/chat_transcripts_test.dart'
+    as chat_transcripts_test;
 import 'feature/audio/widget/cue_settings_section_test.dart'
     as cue_settings_section_test;
 import 'feature/audio/widget/list_sound_bar_test.dart' as list_sound_bar_test;
@@ -279,6 +299,7 @@ import 'feature/chat/widget/chat_read_on_visible_test.dart'
     as chat_read_on_visible_test;
 import 'feature/chat/widget/chat_rights_push_screen_test.dart'
     as chat_rights_push_screen_test;
+import 'feature/chat/widget/chat_save_tone_test.dart' as chat_save_tone_test;
 import 'feature/chat/widget/chat_screen_bodies_test.dart'
     as chat_screen_bodies_test;
 import 'feature/chat/widget/chat_screen_media_test.dart'
@@ -288,6 +309,7 @@ import 'feature/chat/widget/chat_screen_source_test.dart'
 import 'feature/chat/widget/chat_scroll_to_bottom_button_test.dart'
     as chat_scroll_to_bottom_button_test;
 import 'feature/chat/widget/chat_selection_test.dart' as chat_selection_test;
+import 'feature/chat/widget/chat_sound_menu_test.dart' as chat_sound_menu_test;
 import 'feature/chat/widget/chat_surfaces_screen_test.dart'
     as chat_surfaces_screen_test;
 import 'feature/chat/widget/copy_feedback_test.dart' as copy_feedback_test;
@@ -604,6 +626,8 @@ import 'feature/message/widget/static_sticker_message_test.dart'
 import 'feature/message/widget/status_click_test.dart' as status_click_test;
 import 'feature/message/widget/video_sticker_message_test.dart'
     as video_sticker_message_test;
+import 'feature/message_menu/controller/message_menu_save_tone_test.dart'
+    as message_menu_save_tone_test;
 import 'feature/message_menu/controller/message_menu_session_album_item_test.dart'
     as message_menu_session_album_item_test;
 import 'feature/message_menu/controller/message_menu_session_offer_test.dart'
@@ -641,6 +665,8 @@ import 'feature/notifications/platform/notice_answers_vm_test.dart'
     as notice_answers_vm_test;
 import 'feature/notifications/platform/platform_notifications_vm_test.dart'
     as platform_notifications_vm_test;
+import 'feature/notifications/widget/notice_sound_row_test.dart'
+    as notice_sound_row_test;
 import 'feature/notifications/widget/notification_prompt_gate_test.dart'
     as notification_prompt_gate_test;
 import 'feature/notifications/widget/notification_settings_section_test.dart'
@@ -2234,5 +2260,67 @@ void main() {
   group(
     'feature/audio/data/view_once_device_platform_test.dart',
     view_once_device_platform_test.main,
+  );
+  group(
+    'feature/audio/data/tone_catalog_device_test.dart',
+    tone_catalog_device_test.main,
+  );
+  group('feature/audio/data/tone_length_test.dart', tone_length_test.main);
+  group(
+    'feature/audio/platform/system_tones_android_test.dart',
+    system_tones_android_test.main,
+  );
+  group(
+    'feature/audio/platform/tone_files_vm_test.dart',
+    tone_files_vm_test.main,
+  );
+  group(
+    'feature/audio/platform/quiet_modes_system_test.dart',
+    quiet_modes_system_test.main,
+  );
+  group(
+    'feature/audio/controller/notice_sounds_test.dart',
+    notice_sounds_test.main,
+  );
+  group(
+    'feature/audio/data/notice_previews_test.dart',
+    notice_previews_test.main,
+  );
+  group('feature/audio/data/tone_picking_test.dart', tone_picking_test.main);
+  group(
+    'feature/notifications/widget/notice_sound_row_test.dart',
+    notice_sound_row_test.main,
+  );
+  group(
+    'feature/chat/widget/chat_sound_menu_test.dart',
+    chat_sound_menu_test.main,
+  );
+  group(
+    'feature/chat/widget/chat_save_tone_test.dart',
+    chat_save_tone_test.main,
+  );
+  group(
+    'feature/audio/data/message_sound_bytes_test.dart',
+    message_sound_bytes_test.main,
+  );
+  group(
+    'feature/message_menu/controller/message_menu_save_tone_test.dart',
+    message_menu_save_tone_test.main,
+  );
+  group(
+    'feature/audio/data/speech_recogniser_deepgram_test.dart',
+    speech_recogniser_deepgram_test.main,
+  );
+  group(
+    'feature/audio/data/kept_transcripts_test.dart',
+    kept_transcripts_test.main,
+  );
+  group(
+    'feature/audio/controller/app_transcription_test.dart',
+    app_transcription_test.main,
+  );
+  group(
+    'feature/audio/widget/chat_transcripts_test.dart',
+    chat_transcripts_test.main,
   );
 }

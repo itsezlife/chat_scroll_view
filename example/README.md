@@ -68,7 +68,7 @@ start-up work composes itself in `data/<feature>_composition.dart`.
 | `capabilities/` | the open chat's rights and content protection | `ChatCapabilitiesBinding` | the chat's `ChatRights`, live in `OpenedChat.rights` |
 | `wallpaper/` | the chats' wallpaper | `AppWallpaper`, `AppWallpaperScope` | `WallpaperChoice` |
 | `notifications/` | message notifications, the permission, their settings | `NotificationsComposition` | `PlatformNotifications`, `NotifySettingsServer` |
-| `audio/` | who may sound or record; the short sounds and haptics; the one player with its bar, full player and floating round video; the recorder and its place in the composer; what is played once | `AudioComposition`, `PlaybackComposition`, `RecordingComposition`; `AppAudio`, `AppPlayback`, `AppRecording` | `SoundPorts` |
+| `audio/` | who may sound or record; the short sounds and haptics; the one player with its bar, full player and floating round video; the recorder and its place in the composer; what is played once; the transcripts; the tones | `AudioComposition`, `PlaybackComposition`, `RecordingComposition`, `TranscriptionComposition`; `AppAudio`, `AppPlayback`, `AppRecording`, `AppTranscription` | `SoundPorts`, `SpeechRecogniser` |
 | `settings/` | the settings page and its row widgets | `SettingsPage` | `SettingsGroups`; a group left out hides its section |
 | `contacts/` | the contacts page | `ContactsController` | `AccountCommands` |
 | `diagnostics/` | the journal and the Logs screen | `DiagnosticsJournal`, `DiagnosticsPage` | `JournalStore` |
@@ -98,6 +98,7 @@ against the comments there.
 | `MESSAGE_LENGTH_MAX` | The most code points of plain text a message may have; 4096 by default. |
 | `CHAT_UPLOAD_SERVER` | The development upload server's address; without it uploads stay in the process. |
 | `GIPHY_API_KEY` | The Giphy API key; without it the GIF page lists the saved GIFs alone. |
+| `DEEPGRAM_SECRET` | The Deepgram key, for the transcripts of voices and round videos; without it their button does not show. |
 | `CHAT_CORPUS_DIR` | A directory of sticker pack folders, read from disk (desktop only). |
 | `RESOLVE_HISTORY_LINK_PREVIEWS` | `true` looks up the links of received messages that came without a preview. |
 | `WALLPAPER` | The chats' wallpaper: `mask` (the default), `softLight`, `freeform`, `linear`, `solid` or `none`. |
@@ -636,6 +637,31 @@ sheet drives `PushNotices`. Wiring push needs:
 - what shows a push while the app is stopped: a background handler with
   `PushNotices` on Android, a service extension on iOS.
 
+### Their sounds
+
+A kind of chats (the settings) and a chat (its header's menu) each have a
+sound of their own: the default, none, or a tone. The choice and the tones the
+user added are kept **on the device, for the account**: a tone is a file of
+this device, so a choice that travelled to another one would name nothing
+there. Another account's are dropped, files and all.
+
+| | Android | iOS | Desktop | Web |
+| --- | --- | --- | --- | --- |
+| The tones | the device's own, the added ones | the added ones | the added ones | none |
+| A notification of the system | sounds as its channel; each chosen sound has a channel | "none" is silent, a tone sounds as the default | is silent: the app plays the sound itself, at the volume chosen | the same |
+| A notice in the app | — | the tone | the tone | the default |
+
+A tone is added from a file in the picker, or from a voice or a music file with
+"Save for Notifications" in its message's menu. No sound is made while the
+microphone records, nor, on macOS, while the screen is locked. On a desktop the
+open chat notifies unless its newest message is on screen.
+
+Not done: a tone of the user's own in an iOS notification (the system takes
+other file types than these), a notice's vibration in Android's channels, and
+taking away a channel no chat uses any more.
+`integration_test/notice_tones_test.dart` finds the device's tones in the
+picker on Android; it has not run yet.
+
 ## Short sounds and haptics
 
 One sound arbiter (`AppAudio.arbiter`) says who may sound or record; the
@@ -647,6 +673,9 @@ it, in the chat on screen.
 
 The samples in [`assets/cues/`](assets/cues/README.md) are **placeholders**,
 four plain tones, one per sound slot. Replace the files, keep the names.
+
+How a notice in the app vibrates is chosen beside the switches: the device's
+way, short, long, or only while the ringer is silent.
 
 The app's own moments (an emoji picked, a link held) are `ChatMoments`, rows
 beside the packages' own. No haptic goes past the door and its switch.
@@ -708,12 +737,48 @@ A player that goes on after the app was swiped away needs a Flutter engine of
 the app's own, which the example does not keep. On Windows a click on the
 system's entry opens the message but does not bring the window forward.
 
-Not built: transcripts and dictation (no recogniser; their buttons do not
-show).
+Not built: dictation (its button does not show).
 
 `integration_test/chat_audio_test.dart` plays one of each on a device, muted,
 and records a voice of silence, so that nobody is asked for the microphone.
 On a phone it takes the installed app's place, and its data with it.
+
+### Transcripts
+
+With `DEEPGRAM_SECRET` a voice and a round video have a button that opens their
+words (`AppTranscription`). **The audio of a message leaves the device for a
+third party**, Deepgram; nothing is sent before the button is tapped, and the
+request says the audio is not to be kept for training. Without the key the
+button does not show.
+
+**A key inside a client is for this example only.** Whoever has the app has the
+key. A product sends the recording to its own server, which holds the key and
+asks the service: `SpeechRecogniser` is the one class to write for that.
+
+- The file goes as it is, Ogg with Opus or MP4: the service reads both.
+- The answer comes once, with the whole text and when each word is said. On
+  Android the word being said is marked while the voice plays. Nothing comes in
+  parts.
+- `SpeechRecogniser$Deepgram.language` is the language: found among English and
+  Russian by default, or one of your choice. Russian comes without punctuation.
+- What was heard is kept on this device by the recording, the 200 newest, so a
+  restart or a forwarded copy asks for nothing. It is one record of the
+  key-value store rather than a table: a cache this small needs no schema.
+  Another account's are dropped; a deleted message's stay until newer ones push
+  them out.
+
+| What went wrong | `TranscriptionFailure` |
+| --- | --- |
+| no network, no answer in two minutes, the service is down | `unreachable` |
+| too many requests | `tooMany` |
+| the file is too large, or took too long to hear | `tooLong` |
+| the recording is gone | `mediaMissing` |
+| the key is refused, the balance is spent, the file does not read | `other` |
+
+A browser may ask the service too: it answers a page of any origin.
+
+`integration_test/transcripts_test.dart` transcribes a voice and a round video
+on a device. Each run is two paid requests; give it speech a machine made.
 
 ## Account sync on the demo chats
 

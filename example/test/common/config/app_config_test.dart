@@ -29,6 +29,7 @@ void main() {
       expect(config.messageLengthMax, 4096);
       expect(config.uploadServer, isNull);
       expect(config.giphyApiKey, isEmpty);
+      expect(config.speechKey, isEmpty);
       expect(config.corpusDirectory, isEmpty);
       expect(config.resolveHistoryLinkPreviews, isFalse);
       expect(config.wallpaper, WallpaperChoice.mask);

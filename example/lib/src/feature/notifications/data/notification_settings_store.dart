@@ -18,6 +18,7 @@ import 'package:listen/listen.dart' as listen;
 /// | Part | Kept by | Changes when |
 /// | --- | --- | --- |
 /// | per kind of chat: on / off, preview | the server ([NotifySettingsServer]), a copy in the key-value store for a launch offline | the user sets it here, or any device does (the account's `notify_settings` update, [follow]) |
+/// | how notices sound, per kind and per chat | the key-value store, for this account: its chats and its tones are named there | the user sets it here |
 /// | in-app sound, vibrate, preview; in-chat sound; badge | the key-value store | the user sets it here |
 ///
 /// Created loaded ([load]): [value] answers at once. A change shows before
@@ -32,7 +33,8 @@ import 'package:listen/listen.dart' as listen;
 /// A read that fails leaves the copy the device keeps, and is made again once
 /// the server is reached, unless it was refused. The calls go one after
 /// another, so an older answer never comes over a newer change. The account's
-/// part and what was not sent of it are kept for one account ([load]).
+/// part, what was not sent of it and the sounds are kept for one account
+/// ([load]).
 final class NotificationSettingsStore {
   NotificationSettingsStore._(
     this._storage,
@@ -48,6 +50,7 @@ final class NotificationSettingsStore {
   static const String _accountKey = 'account';
   static const String _unsentKey = 'unsent';
   static const String _ownerKey = 'owner';
+  static const String _soundsKey = 'sounds';
   static const int _version = 1;
   static final Codec<AccountNotifySettings, String> _accountCodec =
       const NotifySettingsCodec().fuse(json);
@@ -84,7 +87,7 @@ final class NotificationSettingsStore {
   /// platform's preset); a record that does not read is the defaults'.
   ///
   /// The account's part is [account]'s alone: another one's is dropped, with
-  /// what was not sent of it. So is what was not sent by a build that did not
+  /// what was not sent of it and its sounds. So is what was not sent by a build that did not
   /// say whose it was.
   static Future<NotificationSettingsStore> load(
     KeyValueStore storage, {
@@ -100,16 +103,20 @@ final class NotificationSettingsStore {
             StoredValue(version: _version, :final value) => value,
             _ => null,
           };
-      final (device, kept, waiting, owner) = await (
+      final (device, kept, waiting, owner, sounds) = await (
         read(_deviceKey),
         read(_accountKey),
         read(_unsentKey),
         read(_ownerKey),
+        read(_soundsKey),
       ).wait;
       if (owner != null) previous = AccountCacheOwner.tryParse(owner);
       final another = previous != null && !previous.sameLogAs(account);
       if (device case final value?) {
         settings = DeviceNotifySettingsCodec(defaults).decode(value);
+      }
+      if (sounds case final value? when previous != null && !another) {
+        settings = settings.withDevice(sounds: _soundsOf(value));
       }
       if (kept case final value? when !another) {
         settings = settings.withAccount(_accountCodec.decode(value));
@@ -190,6 +197,13 @@ final class NotificationSettingsStore {
   Future<void> setBadge(BadgeSettings badge) =>
       _setDevice(_$value.value.withDevice(badge: badge));
 
+  /// Sets how notices sound.
+  Future<void> setSounds(NoticeSounds sounds) async {
+    if (sounds == _$value.value.sounds) return;
+    _$value.value = _$value.value.withDevice(sounds: sounds);
+    await _writeSounds();
+  }
+
   /// Puts every setting back: the device's to the platform's defaults, the
   /// account's to on with preview (on the server too).
   Future<void> reset() async {
@@ -199,6 +213,7 @@ final class NotificationSettingsStore {
     _$resetting = _$server != null;
     await Future.wait([
       _storage.remove(namespace, _deviceKey),
+      _writeSounds(),
       _writeAccount(_defaults.account),
       _writeUnsent(),
       _ask(),
@@ -308,6 +323,27 @@ final class NotificationSettingsStore {
     unawaited(_writeUnsent());
   }
 
+  Future<void> _writeSounds() => _write(
+    _soundsKey,
+    jsonEncode(const NoticeSoundsCodec().encode(_$value.value.sounds)),
+  );
+
+  // A record that does not read is the app's own sound, and costs the other
+  // records nothing.
+  static NoticeSounds _soundsOf(String record) {
+    try {
+      return switch (jsonDecode(record)) {
+        final Map<String, Object?> record => const NoticeSoundsCodec().decode(
+          record,
+        ),
+        _ => throw const FormatException('Notice sounds: not an object'),
+      };
+    } on FormatException catch (error, stackTrace) {
+      l.w('The chosen sounds did not read: $error', stackTrace);
+      return const NoticeSounds();
+    }
+  }
+
   // --- Writing --------------------------------------------------------------------
 
   // The records are [owner]'s from now on: what they hold is what was taken of
@@ -315,6 +351,7 @@ final class NotificationSettingsStore {
   Future<void> _own(AccountCacheOwner owner) async {
     await _writeUnsent();
     await _writeAccount(_$value.value.account);
+    await _writeSounds();
     await _write(_ownerKey, owner.text);
   }
 

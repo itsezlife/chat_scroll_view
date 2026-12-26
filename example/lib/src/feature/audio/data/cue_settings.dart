@@ -1,12 +1,15 @@
 import 'package:chat_scroll_view_example/src/common/storage/setting_codecs.dart';
 import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/model/notice_vibration_choice.dart';
 import 'package:content_model/content_model.dart' show KeyValueStore;
 import 'package:flutter/foundation.dart';
 
-/// The user's two switches over every short sound and every haptic.
+/// The user's two switches over every short sound and every haptic, and how a
+/// notice vibrates.
 typedef CueSwitches = ({
   StoredSetting<bool> sounds,
   StoredSetting<bool> haptics,
+  StoredSetting<NoticeVibrationChoice> vibration,
 });
 
 /// The [CueSwitches] as the device keeps them.
@@ -37,6 +40,15 @@ final class CueSettings {
     fallback: true,
   );
 
+  /// How a notice vibrates; as the device does until the user chooses.
+  static const SettingDeclaration<NoticeVibrationChoice> vibrationSetting =
+      SettingDeclaration(
+        namespace: _namespace,
+        key: 'notice_vibration',
+        codec: EnumNameCodec(NoticeVibrationChoice.values),
+        fallback: NoticeVibrationChoice.standard,
+      );
+
   final ValueNotifier<CueSwitches?> _$switches = ValueNotifier(null);
   bool _$isDisposed = false;
 
@@ -49,27 +61,38 @@ final class CueSettings {
   /// Whether haptics are on now.
   bool get haptics => _$switches.value?.haptics.value.value ?? false;
 
+  /// How a notice vibrates now.
+  NoticeVibrationChoice get vibration =>
+      _$switches.value?.vibration.value.value ?? vibrationSetting.fallback;
+
   /// Reads the switches from [storage].
   Future<void> load(KeyValueStore storage) async {
-    final (sounds, haptics) = await (
+    final (sounds, haptics, vibration) = await (
       soundsSetting.load(storage),
       hapticsSetting.load(storage),
+      vibrationSetting.load(storage),
     ).wait;
     if (_$isDisposed) {
       sounds.dispose();
       haptics.dispose();
+      vibration.dispose();
       return;
     }
-    _$switches.value = (sounds: sounds, haptics: haptics);
+    _$switches.value = (sounds: sounds, haptics: haptics, vibration: vibration);
   }
 
   /// Frees the switches. Idempotent.
   void dispose() {
     if (_$isDisposed) return;
     _$isDisposed = true;
-    if (_$switches.value case (:final sounds, :final haptics)) {
+    if (_$switches.value case (
+      :final sounds,
+      :final haptics,
+      :final vibration,
+    )) {
       sounds.dispose();
       haptics.dispose();
+      vibration.dispose();
     }
     _$switches.dispose();
   }

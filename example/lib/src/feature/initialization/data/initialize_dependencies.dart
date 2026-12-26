@@ -14,6 +14,7 @@ import 'package:chat_scroll_view_example/src/common/storage/database.dart';
 import 'package:chat_scroll_view_example/src/common/util/server_return_watch.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_chat_facts.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_chat_rights.dart';
+import 'package:chat_scroll_view_example/src/feature/account/data/account_cache_owner.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/account_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/app/controller/frame_rate_boost.dart';
@@ -27,6 +28,9 @@ import 'package:chat_scroll_view_example/src/feature/audio/data/playback_composi
 import 'package:chat_scroll_view_example/src/feature/audio/data/recording_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sent_recordings.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/take_player.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/tone_catalog_device.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/tone_picking.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/transcription_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/unsent_chats.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_stores.dart';
@@ -53,10 +57,14 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/controller/syst
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_stack_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/reactions_composition.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/message_tones.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/notice_sound_pickers.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/app_notice_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notifications_composition.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/local_id_store.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outbox_composition.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/platform/local_file.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/packs_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/wallpaper/data/app_wallpaper.dart';
@@ -810,11 +818,45 @@ _dependencySteps = <String, _InitializationStep>{
         policy: policy,
         store: dependencies.keyValueStore,
         envelope: context.envelope,
+        // Asked as a notice is posted, once the account is there.
+        toneUri: (id) async => switch (dependencies.notifications) {
+          NotificationsGroup$Synced(:final tones) => await tones.systemUriOf(
+            id,
+          ),
+          NotificationsGroup$Unsynced() => null,
+        },
       ),
       policy: policy,
       storage: dependencies.keyValueStore,
       account: dependencies.account,
-      cues: dependencies.audio.cues,
+      tonesOf: (account) => AudioComposition.tones(
+        teardowns: context.teardowns,
+        storage: dependencies.keyValueStore,
+        ports: context.sound,
+        account: account,
+      ),
+      cuesOf: dependencies.audio.noticeCues,
+      soundPickersOf: (settings, tones) => NoticeSoundPickers(
+        settings: settings,
+        tones: tones,
+        previews: dependencies.audio.previews,
+        platform: context.sound.platform,
+        pickFile: TonePicking(
+          intake: context.sound.fileIntake,
+          maxBytes: tones.rules.maxBytes,
+          read: $readLocalFile,
+        ).pick,
+      ),
+      messageTonesOf: (tones) => MessageTones(
+        tones: tones,
+        read: context.soundBytes.of,
+        voiceName: () =>
+            dependencies.language.value.value.localizations.mediaVoiceKind,
+        idOf: ToneCatalog$Device.idOf,
+      ),
+      playsPosted: context.sound.playsNotices,
+      activity: () => dependencies.audio.activity,
+      quietModes: context.sound.quietModes,
     );
     dependencies.audio.follow(dependencies.notifications);
   },
@@ -878,6 +920,20 @@ _dependencySteps = <String, _InitializationStep>{
       cues: audio.door,
       sent: sent,
       lifecycle: context.lifecycle,
+    );
+  },
+  // Nothing is awaited, and nothing is asked before a tap on a voice's button.
+  'Compose the transcripts': (dependencies, context) {
+    dependencies.transcription = TranscriptionComposition.compose(
+      teardowns: context.teardowns,
+      start: context.start,
+      storage: dependencies.keyValueStore,
+      account: AccountCacheOwner(
+        context.backend.session.account,
+        user: context.backend.session.user?.id.value,
+      ),
+      recogniser: context.environment.speech(dependencies.config),
+      read: context.soundBytes.of,
     );
   },
   // Over the pipeline, the decoders and the outbox's transfers. The device's
@@ -1060,6 +1116,7 @@ _dependencySteps = <String, _InitializationStep>{
         account: dependencies.account,
         notifications: dependencies.notifications,
         playback: dependencies.playback,
+        transcription: dependencies.transcription,
         recording: dependencies.recording,
         stores: dependencies.chatStores,
         reactions: context.reactions,

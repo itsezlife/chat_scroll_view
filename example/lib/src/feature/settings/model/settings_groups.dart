@@ -7,6 +7,7 @@ import 'package:chat_scroll_view_example/src/feature/audio/controller/app_audio.
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/controller/app_pictures.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/quick_reaction_setting.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/notice_sound_pickers.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_port.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notification_settings_store.dart';
 import 'package:content_model/content_model.dart' show RichClipboard;
@@ -129,13 +130,20 @@ final class ChatListSettingsGroup {
 @immutable
 final class NotificationSettingsGroup {
   /// The settings kept in [store].
-  const NotificationSettingsGroup({required this.store, this.access});
+  const NotificationSettingsGroup({
+    required this.store,
+    this.access,
+    this.sounds,
+  });
 
   /// The settings.
   final NotificationSettingsStore store;
 
   /// The notification permission, for its row; none when null.
   final NotificationAccessPort? access;
+
+  /// Opens the choice of a kind of chats' sound; no such row when null.
+  final NoticeSoundPickers? sounds;
 }
 
 /// The app's data and diagnostics.

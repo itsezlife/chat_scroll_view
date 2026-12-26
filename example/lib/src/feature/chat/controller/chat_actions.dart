@@ -20,6 +20,7 @@ import 'package:chat_scroll_view_example/src/feature/message/controller/message_
 import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_editability.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_delivery.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/message_tones.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/outbox_notice.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/controller/library_actions.dart';
@@ -75,6 +76,7 @@ interface class ChatActions {
   /// [library] are the commands on the user's packs and lists as this chat
   /// runs them; [describe] tells a sticker from text. [isSelf] says which
   /// messages are the user's own, and [editPolicy] which may be edited.
+  /// [tones] saves a message's sound for notifications; null offers none.
   ChatActions({
     required ChatDataSource source,
     required OutboxChat outbox,
@@ -91,6 +93,8 @@ interface class ChatActions {
     required DescribeContent describe,
     required bool Function(IChatMessage message) isSelf,
     required MessageEditPolicy editPolicy,
+    MessageTones? tones,
+    String? Function(int messageId)? wordsOf,
   }) : _source = source,
        _outbox = outbox,
        _rights = rights,
@@ -103,7 +107,9 @@ interface class ChatActions {
        _reactions = reactions,
        _describe = describe,
        _isSelf = isSelf,
-       _editPolicy = editPolicy;
+       _editPolicy = editPolicy,
+       _tones = tones,
+       _wordsOf = wordsOf;
 
   final ChatDataSource _source;
   final OutboxChat _outbox;
@@ -118,6 +124,9 @@ interface class ChatActions {
   final DescribeContent _describe;
   final bool Function(IChatMessage message) _isSelf;
   final MessageEditPolicy _editPolicy;
+  final MessageTones? _tones;
+  // The words open under a voice of a message.
+  final String? Function(int messageId)? _wordsOf;
 
   /// The commands on the user's packs and lists.
   final LibraryActions library;
@@ -429,6 +438,10 @@ interface class ChatActions {
     return _copied(ChatCopyKind.messages, copied.plain);
   }
 
+  /// Whether words are open under a voice of the message [messageId], which
+  /// its Copy takes.
+  bool hasOpenWords(int messageId) => _wordsOf?.call(messageId) != null;
+
   /// Copies the messages [ids] as text; [endsSelection] when they are the
   /// selected ones.
   Future<ChatActionOutcome> copyMessages(
@@ -479,7 +492,7 @@ interface class ChatActions {
 
   RichText _composed(Iterable<int> ids) => ChatMessagesCopyFormat.forPolicy(
     _selection.selectionPolicy,
-  ).compose(ChatCopiedMessage.of(ids, _source));
+  ).compose(ChatCopiedMessage.of(ids, _source, wordsOf: _wordsOf));
 
   static ChatActionOutcome _copied(ChatCopyKind kind, String text) =>
       ChatActionOutcome.done(ChatActionNotice.copied(kind, text));
@@ -696,6 +709,40 @@ interface class ChatActions {
     return _deniedBy(ProtectionFlags.save, messageId) ??
         library.edit(LibraryEdit.saveGif(key));
   }
+
+  /// Whether the sound of the message [messageId] may be saved for
+  /// notifications.
+  bool canSaveTone(int messageId) => switch ((_tones, _soundOf(messageId))) {
+    (final tones?, final item?) => tones.offers(
+      item,
+      isProtected: _isKept(messageId),
+    ),
+    _ => false,
+  };
+
+  /// Saves the sound of the message [messageId] for notifications.
+  Future<ChatActionOutcome> saveTone(int messageId) async {
+    final tones = _tones;
+    final item = _soundOf(messageId);
+    if (_closed || tones == null || item == null) return _quiet;
+    if (_deniedBy(ProtectionFlags.save, messageId) case final denied?) {
+      return denied;
+    }
+    final saving = await tones.save(item, isProtected: _isKept(messageId));
+    if (_closed || saving == null) return _quiet;
+    return ChatActionOutcome.done(ChatActionNotice.toneSaving(saving));
+  }
+
+  // The one item of the message; an album has no sound of its own.
+  MediaItem? _soundOf(int messageId) =>
+      switch (_source.getMessage(messageId)?.media) {
+        [final item] => item,
+        _ => null,
+      };
+
+  // Whether nothing of the message may be saved.
+  bool _isKept(int messageId) =>
+      _protection.flagsOfAll([messageId]).contains(ProtectionFlags.save);
 
   // --- The end ---------------------------------------------------------------
 

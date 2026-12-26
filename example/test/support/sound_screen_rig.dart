@@ -14,6 +14,7 @@ import 'package:chat_scroll_view_example/src/common/model/outgoing_source.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_width_theme.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/speech_recogniser.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/widget/sound_layer.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
@@ -34,6 +35,7 @@ import 'package:mpx_transfer/mpx_transfer.dart'
 
 import 'soft_keyboard_port_fake.dart';
 import 'test_dependencies.dart';
+import 'tone_ports_fake.dart';
 
 /// A [ChatScreen] of sixty messages, the last two voices of Ada's (58 and 59),
 /// over the composed dependencies with a fake player and recorder.
@@ -52,15 +54,17 @@ final class SoundScreenRig {
 
   /// Pumps the screen. Without [canPlay] no engine plays anything; without
   /// [records] the device has no recorder. With [playsOnce] the last voice is
-  /// one that is played once.
+  /// one that is played once. The voices' words are what [speech] hears.
   static Future<SoundScreenRig> pump(
     WidgetTester tester, {
     bool canPlay = true,
     bool records = true,
     bool playsOnce = false,
     SoundPlatform platform = SoundPlatform.android,
+    SpeechRecogniser? speech,
   }) async {
     final engines = FakePlayerBackend();
+    final toneFiles = FakeToneFiles();
     final keyboard = SoftKeyboardPort$Fake();
     addTearDown(keyboard.dispose);
     FakeRecordSession? session;
@@ -68,6 +72,7 @@ final class SoundScreenRig {
     final dependencies = (await tester.runAsync(
       () => createTestDependencies(
         accountSync: true,
+        speech: (_) => speech,
         outboxTransfers: transfers,
         sound: () => SoundPorts(
           platform: platform,
@@ -78,6 +83,7 @@ final class SoundScreenRig {
             table: PlayerEngineTable.$Android,
             backends: {if (canPlay) PlayerEngineKind.system: engines},
           ),
+          toneFiles: () => toneFiles,
           recordKinds: records ? RecordKind.values.toSet() : const {},
           recordingSize: (path) async => 1000,
           recorderOf:

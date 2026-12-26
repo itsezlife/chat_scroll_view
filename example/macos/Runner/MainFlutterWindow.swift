@@ -28,6 +28,42 @@ class MainFlutterWindow: NSWindow {
       result(true)
     }
 
+    // The screen being locked, in which the app plays no notice.
+    FlutterEventChannel(
+      name: "chat_scroll_view_example/quiet_modes",
+      binaryMessenger: flutterViewController.engine.binaryMessenger
+    ).setStreamHandler(QuietModesStream())
+
     super.awakeFromNib()
+  }
+}
+
+/// Tells the Dart side which quiet modes hold: `locked` while the screen is.
+final class QuietModesStream: NSObject, FlutterStreamHandler {
+  private var observers: [NSObjectProtocol] = []
+
+  func onListen(
+    withArguments arguments: Any?,
+    eventSink events: @escaping FlutterEventSink
+  ) -> FlutterError? {
+    let center = DistributedNotificationCenter.default()
+    let states: [(String, [String])] = [
+      ("com.apple.screenIsLocked", ["locked"]),
+      ("com.apple.screenIsUnlocked", []),
+    ]
+    observers = states.map { name, modes in
+      center.addObserver(
+        forName: Notification.Name(name),
+        object: nil,
+        queue: .main
+      ) { _ in events(modes) }
+    }
+    return nil
+  }
+
+  func onCancel(withArguments arguments: Any?) -> FlutterError? {
+    observers.forEach(DistributedNotificationCenter.default().removeObserver)
+    observers = []
+    return nil
   }
 }

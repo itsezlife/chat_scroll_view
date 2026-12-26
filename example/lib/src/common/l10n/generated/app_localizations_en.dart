@@ -2949,6 +2949,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cuesHapticsDetail => 'Long presses, swipes, recording';
 
   @override
+  String get cuesNoticeVibration => 'Vibration of notices in the app';
+
+  @override
+  String cuesNoticeVibrationOf(String choice) {
+    String _temp0 = intl.Intl.selectLogic(choice, {
+      'standard': 'Default',
+      'short': 'Short',
+      'long': 'Long',
+      'whenRingerSilent': 'Only on silent',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
   String get notifySystemSettings => 'System settings';
 
   @override

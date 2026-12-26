@@ -404,12 +404,24 @@ class _MediaBubbleState extends State<MediaBubble> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      MediaPlayingBuilder(items: _items, builder: _bubble);
+  Widget build(BuildContext context) => MediaTranscriptsBuilder(
+    items: _items,
+    message: widget.messageId,
+    traits: switch (widget.delivery) {
+      DeliveryGlyph.sending ||
+      DeliveryGlyph.notSent => const {TranscriptionBar.unsent},
+      _ => const {},
+    },
+    builder: (context, transcripts) => MediaPlayingBuilder(
+      items: _items,
+      builder: (context, playing) => _bubble(context, playing, transcripts),
+    ),
+  );
 
   Widget _bubble(
     BuildContext context,
     Set<MediaItemId> playing,
+    Map<MediaItemId, MediaTranscript> transcripts,
   ) => LayoutBuilder(
     builder: (context, constraints) {
       final tokens = MessageTokensScope.of(context);
@@ -483,6 +495,7 @@ class _MediaBubbleState extends State<MediaBubble> {
           linkPreview: card,
           isOutgoing: widget.isOutgoing,
           playing: playing,
+          transcripts: transcripts,
           // Read only where it matters: a row that plays nothing is not built
           // again as the keyboard moves.
           keyboardUp:

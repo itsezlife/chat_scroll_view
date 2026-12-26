@@ -9,10 +9,13 @@ import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/account_cache_owner.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/tone_catalog_device.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_entry.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/account_notifications.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/chat_open_requests.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/message_tones.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notice_replies.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/notice_sound_pickers.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_prompt.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notification_settings_store.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/platform_notifications.dart';
@@ -32,7 +35,11 @@ abstract final class NotificationsComposition {
   /// settings store's read is awaited: it decides what the first commits
   /// notify, and it is one key-value read. A reply and a read go through the
   /// account's outbox, a reply to a chat not opened yet once it is. A notice
-  /// inside the app sounds through [cues].
+  /// inside the app sounds through what [cuesOf] makes of the tones [tonesOf]
+  /// gives the account; with [playsPosted] a notification the system draws
+  /// does too. It is quiet by [activity] and [quietModes]. The user chooses
+  /// the sounds through what [soundPickersOf] makes, and saves a message's
+  /// as one with what [messageTonesOf] does.
   static Future<NotificationsGroup> show({
     required TeardownStack teardowns,
     required StartWork start,
@@ -40,7 +47,17 @@ abstract final class NotificationsComposition {
     required NotificationPolicy policy,
     required KeyValueStore storage,
     required Account account,
-    required ChatCues cues,
+    required ToneCatalog$Device Function(AccountCacheOwner account) tonesOf,
+    required ChatCues Function(ToneCatalog tones) cuesOf,
+    required NoticeSoundPickers Function(
+      NotificationSettingsStore settings,
+      ToneCatalog tones,
+    )
+    soundPickersOf,
+    required MessageTones Function(ToneCatalog tones) messageTonesOf,
+    required bool playsPosted,
+    required NoticeActivity Function() activity,
+    QuietModes? quietModes,
   }) async {
     final opens = ChatOpenRequests();
     final prompt = switch (platform.access) {
@@ -72,13 +89,15 @@ abstract final class NotificationsComposition {
         );
     }
     final Account(:backend, :outbox) = account;
+    final owner = AccountCacheOwner(
+      backend.session.account,
+      user: backend.session.user?.id.value,
+    );
+    final tones = tonesOf(owner);
     final settings = teardowns.own<NotificationSettingsStore>(
       await NotificationSettingsStore.load(
         storage,
-        account: AccountCacheOwner(
-          backend.session.account,
-          user: backend.session.user?.id.value,
-        ),
+        account: owner,
         defaults: policy.defaults,
       ),
       (settings) => settings.dispose(),
@@ -101,7 +120,10 @@ abstract final class NotificationsComposition {
         engine: sync.engine,
         chats: () => sync.chatList.value,
         opens: opens,
-        cues: cues,
+        cues: cuesOf(tones),
+        playsPosted: playsPosted,
+        activity: activity,
+        quietModes: quietModes,
         reply: (chat, text) => unawaited(replies.send(chat, text)),
         // The list shows the read at once (its counter drops before the
         // server answers), as a read in the open chat does.
@@ -118,6 +140,9 @@ abstract final class NotificationsComposition {
       opens: opens,
       settings: settings,
       messages: notifications,
+      tones: tones,
+      soundPickers: soundPickersOf(settings, tones),
+      messageTones: messageTonesOf(tones),
     );
   }
 }

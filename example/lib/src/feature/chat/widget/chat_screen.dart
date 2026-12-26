@@ -49,6 +49,7 @@ import 'package:chat_scroll_view_example/src/feature/message/widget/body_prefill
 import 'package:chat_scroll_view_example/src/feature/message/widget/chat_reactor_people.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/row_entrance.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/model/settings_groups.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page.dart';
 import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/app_wallpaper_scope.dart';
@@ -559,6 +560,16 @@ class _ChatLayoutState extends State<_ChatLayout> {
     ],
   );
 
+  /// [history] with the words of its voices, where something hears them.
+  Widget _withTranscripts(Widget history) =>
+      switch (_session.media.transcripts) {
+        final transcripts? => MediaTranscriptsScope(
+          transcripts: transcripts,
+          child: history,
+        ),
+        null => history,
+      };
+
   /// [history] with the reactions over it: those on their way to their chips,
   /// and the quick reaction's control beside a message under the pointer.
   Widget _withReactions(Widget history) {
@@ -622,70 +633,80 @@ class _ChatLayoutState extends State<_ChatLayout> {
                             state: _session.media.state,
                             child: MediaItemPlaybackScope(
                               playback: _session.media.sounds.items,
-                              child: _historyKeepsField(
-                                ChatKeyboardShortcuts(
-                                  controller: _session.viewport.scroll,
-                                  selectionController: _selection,
-                                  reverse: true,
-                                  preserveExternalFocus: true,
-                                  // A fresh outgoing row appears as its platform does.
-                                  child: RowEntranceScope(
-                                    atBottom: () =>
-                                        _session.viewport.scroll.isAtTail.value,
-                                    // The list alone, under the bars: the part a
-                                    // viewer's policy may scale as content.
-                                    builder: (context, rowSlide) =>
-                                        ViewerBackdropZoom(
-                                          layer: ViewerBackdropLayer.content,
-                                          child: ChatScrollView(
-                                            reverse: true,
-                                            rowSlide: rowSlide,
-                                            dataSource: _session.chat.source,
-                                            controller:
-                                                _session.viewport.scroll,
-                                            selectionController: _selection,
-                                            onIdleMessageTap: previewing
-                                                ? null
-                                                : _presentMenu,
-                                            onSecondaryMessageTap: previewing
-                                                ? null
-                                                : _presentMenu,
-                                            onMessageLongPress: previewing
-                                                ? null
-                                                : _takesLongPress,
-                                            hasDoublePress: _session
-                                                .commands
-                                                .hasDoublePress,
-                                            onDoublePress: previewing
-                                                ? null
-                                                : _session.commands.pressTwice,
-                                            isSelfMessage:
-                                                _session.messages.isSelf,
-                                            bottomPadding: insets.bottomPadding,
-                                            topPadding: insets.topPadding,
-                                            messageBuilder: _buildMessage,
-                                            chunkErrorBuilder: _buildChunkError,
-                                            emptyBuilder: _buildEmpty,
-                                            loadingBuilder:
-                                                _buildInitialSkeleton,
-                                            scrollActivityTiming:
-                                                const ChatScrollActivityTiming(),
-                                            dayHeaderDelegate:
-                                                const ChatPushingDayHeader(),
-                                            dateSeparatorBuilder:
-                                                (context, bucket, date) =>
-                                                    DateSeparator(date: date),
-                                            unreadBoundary:
-                                                _session.reading.boundary,
-                                            unreadSeparatorBuilder:
-                                                _buildUnreadSeparator,
-                                            senderRunLayout:
-                                                UnreadBoundarySenderRunLayout(
-                                                  boundary:
-                                                      _session.reading.boundary,
-                                                ),
+                              child: _withTranscripts(
+                                _historyKeepsField(
+                                  ChatKeyboardShortcuts(
+                                    controller: _session.viewport.scroll,
+                                    selectionController: _selection,
+                                    reverse: true,
+                                    preserveExternalFocus: true,
+                                    // A fresh outgoing row appears as its platform does.
+                                    child: RowEntranceScope(
+                                      atBottom: () => _session
+                                          .viewport
+                                          .scroll
+                                          .isAtTail
+                                          .value,
+                                      // The list alone, under the bars: the part a
+                                      // viewer's policy may scale as content.
+                                      builder: (context, rowSlide) =>
+                                          ViewerBackdropZoom(
+                                            layer: ViewerBackdropLayer.content,
+                                            child: ChatScrollView(
+                                              reverse: true,
+                                              rowSlide: rowSlide,
+                                              dataSource: _session.chat.source,
+                                              controller:
+                                                  _session.viewport.scroll,
+                                              selectionController: _selection,
+                                              onIdleMessageTap: previewing
+                                                  ? null
+                                                  : _presentMenu,
+                                              onSecondaryMessageTap: previewing
+                                                  ? null
+                                                  : _presentMenu,
+                                              onMessageLongPress: previewing
+                                                  ? null
+                                                  : _takesLongPress,
+                                              hasDoublePress: _session
+                                                  .commands
+                                                  .hasDoublePress,
+                                              onDoublePress: previewing
+                                                  ? null
+                                                  : _session
+                                                        .commands
+                                                        .pressTwice,
+                                              isSelfMessage:
+                                                  _session.messages.isSelf,
+                                              bottomPadding:
+                                                  insets.bottomPadding,
+                                              topPadding: insets.topPadding,
+                                              messageBuilder: _buildMessage,
+                                              chunkErrorBuilder:
+                                                  _buildChunkError,
+                                              emptyBuilder: _buildEmpty,
+                                              loadingBuilder:
+                                                  _buildInitialSkeleton,
+                                              scrollActivityTiming:
+                                                  const ChatScrollActivityTiming(),
+                                              dayHeaderDelegate:
+                                                  const ChatPushingDayHeader(),
+                                              dateSeparatorBuilder:
+                                                  (context, bucket, date) =>
+                                                      DateSeparator(date: date),
+                                              unreadBoundary:
+                                                  _session.reading.boundary,
+                                              unreadSeparatorBuilder:
+                                                  _buildUnreadSeparator,
+                                              senderRunLayout:
+                                                  UnreadBoundarySenderRunLayout(
+                                                    boundary: _session
+                                                        .reading
+                                                        .boundary,
+                                                  ),
+                                            ),
                                           ),
-                                        ),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -929,6 +950,22 @@ class _ChatLayoutState extends State<_ChatLayout> {
           icon: const Icon(Icons.bug_report_outlined),
           label: context.l10n.pageDebugTools,
           onSelected: () => unawaited(debug.show(context)),
+        ),
+      // The notes to oneself notify of nothing.
+      if (dependencies.notifications case NotificationsGroup$Synced(
+        :final soundPickers,
+      ) when widget.kind != ChatDeliveryKind.savedMessages)
+        ChromeMenuEntry.action(
+          id: 'sound',
+          icon: const ChromeIcon(ChromeIconId.unmute),
+          label: context.l10n.soundPickerTitle,
+          onSelected: () => unawaited(
+            soundPickers.open(
+              context,
+              SoundPickerScope.chat(_session.chat.chatId, widget.kind.chatKind),
+              name: _title,
+            ),
+          ),
         ),
       ChromeMenuEntry.action(
         id: 'settings',

@@ -13,14 +13,17 @@ final class ChatCopiedMessage {
     required this.sender,
     required this.sentAt,
     required this.markdown,
+    this.words,
   });
 
   /// The messages [ids] name in [dataSource], oldest first; one the source
-  /// does not hold, or without a body, is left out.
+  /// does not hold, or without a body, is left out. [wordsOf] gives the words
+  /// open under a message's voice.
   static List<ChatCopiedMessage> of(
     Iterable<int> ids,
-    ChatDataSource dataSource,
-  ) => [
+    ChatDataSource dataSource, {
+    String? Function(int messageId)? wordsOf,
+  }) => [
     for (final id in ids.toList()..sort())
       if (dataSource.getMessage(id) case final message?)
         if (message.text case final text?)
@@ -28,6 +31,7 @@ final class ChatCopiedMessage {
             sender: message.sender,
             sentAt: message.createdAt,
             markdown: text,
+            words: wordsOf?.call(id),
           ),
   ];
 
@@ -39,6 +43,10 @@ final class ChatCopiedMessage {
 
   /// The body, as markdown (`ChatBodyMarkdown`).
   final String markdown;
+
+  /// The words open under its voice or round video, which follow the body;
+  /// null for none.
+  final String? words;
 }
 
 /// How a copy of selected messages reads, per platform family: the header
@@ -78,7 +86,7 @@ sealed class ChatMessagesCopyFormat {
   RichText compose(List<ChatCopiedMessage> messages) {
     final kept = [
       for (final message in messages)
-        if (message.markdown.isNotEmpty) message,
+        if (message.markdown.isNotEmpty || message.words != null) message,
     ];
     var out = RichText.empty;
     void append(RichText text) {
@@ -93,6 +101,10 @@ sealed class ChatMessagesCopyFormat {
         append(RichText.plain(header(message, previous: previous)));
       }
       append(ChatBodyMarkdown.decode(message.markdown));
+      if (message.words case final words?) {
+        if (message.markdown.isNotEmpty) append(const RichText.plain('\n\n'));
+        append(RichText.plain(words));
+      }
       previous = message;
     }
     return out;

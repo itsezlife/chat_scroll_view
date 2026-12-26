@@ -4,11 +4,14 @@ import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizat
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_sheet.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/notice_sound_pickers.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_port.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notification_settings_store.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/model/notification_access.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/widget/notice_sound_row.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_rows.dart';
+import 'package:chat_ui/chat_ui.dart' show SoundPickerScope;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart' show Switch;
@@ -21,7 +24,8 @@ import 'package:flutter/widgets.dart';
 ///   once it cannot);
 /// - per kind of chat (private chats, groups, channels): a switch, and a
 ///   tap opens a sheet with "Show notifications" and "Message preview"
-///   (the account's, on the server: every device follows);
+///   (the account's, on the server: every device follows) and its sound
+///   (this device's, whose tones it is chosen from);
 /// - in-app: sounds, vibrate (where the platform vibrates), preview, the
 ///   open chat's sounds (where the platform plays them);
 /// - the badge: muted chats counted, messages or chats counted;
@@ -32,6 +36,7 @@ class NotificationSettingsSections extends StatefulWidget {
     required this.store,
     required this.policy,
     this.access,
+    this.sounds,
     super.key,
   });
 
@@ -43,6 +48,9 @@ class NotificationSettingsSections extends StatefulWidget {
 
   /// The permission, or null where none is asked.
   final NotificationAccessPort? access;
+
+  /// Opens the choice of a kind's sound; no such row when null.
+  final NoticeSoundPickers? sounds;
 
   /// Key of the switch row of [kind].
   static ValueKey<String> kindKey(ChatKind kind) =>
@@ -56,6 +64,11 @@ class NotificationSettingsSections extends StatefulWidget {
   /// Key of the sheet's "Message preview" row.
   static const ValueKey<String> previewKey = ValueKey<String>(
     'settings-notify-preview',
+  );
+
+  /// Key of the sheet's sound row.
+  static const ValueKey<String> soundKey = ValueKey<String>(
+    'settings-notify-sound',
   );
 
   /// Key of the in-app sound row.
@@ -110,7 +123,8 @@ class _NotificationSettingsSectionsState
 
   Future<void> _openKind(ChatKind kind) => AppSheet.show<void>(
     context,
-    builder: (context) => _KindSheet(store: _store, kind: kind),
+    builder: (context) =>
+        _KindSheet(store: _store, kind: kind, sounds: widget.sounds),
   );
 
   Future<void> _reset() async {
@@ -335,12 +349,18 @@ class _KindRow extends StatelessWidget {
   }
 }
 
-/// A kind of chat's sheet: "Show notifications" and "Message preview".
+/// A kind of chat's sheet: "Show notifications", "Message preview" and the
+/// sound.
 class _KindSheet extends StatelessWidget {
-  const _KindSheet({required this.store, required this.kind});
+  const _KindSheet({
+    required this.store,
+    required this.kind,
+    required this.sounds,
+  });
 
   final NotificationSettingsStore store;
   final ChatKind kind;
+  final NoticeSoundPickers? sounds;
 
   @override
   Widget build(BuildContext context) {
@@ -393,6 +413,13 @@ class _KindSheet extends StatelessWidget {
                 ),
               ),
             ),
+            if (sounds case final sounds?)
+              NoticeSoundRow(
+                key: NotificationSettingsSections.soundKey,
+                pickers: sounds,
+                scope: SoundPickerScope.kind(kind),
+                name: NotificationSettingsSections.kindTitle(kind, l10n),
+              ),
           ],
         );
       },

@@ -1,10 +1,12 @@
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/cue_settings.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/notice_previews.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/model/chat_moments.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatCuePolicy, ChatCues, ChatUiCues;
 import 'package:chrome_foundation/chrome_foundation.dart';
-import 'package:content_model/content_model.dart' show NotificationSettings;
+import 'package:content_model/content_model.dart'
+    show NoticeActivity, NotificationSettings, ToneCatalog;
 import 'package:flutter/foundation.dart';
 import 'package:mpx_core/mpx_core.dart' show SoundArbiter;
 
@@ -24,7 +26,9 @@ final class AppAudio {
     required this.arbiter,
     required ChromeCueSink sink,
     required this.settings,
+    required this.previews,
     required this.vibrates,
+    this.isRingerSilent,
   }) {
     door = ChromeCues(
       table: ChatMoments.over(
@@ -44,6 +48,15 @@ final class AppAudio {
     );
   }
 
+  /// The cues of the account's notices, with the [tones] the user chose from.
+  ChatCues noticeCues(ToneCatalog tones) => ChatCues(
+    policy: cues.policy,
+    tones: tones,
+    vibration: () => settings.vibration.vibrationOver(cues.policy.vibration),
+    isRingerSilent: isRingerSilent,
+    door: door,
+  );
+
   /// Who sounds and who records. Every player and recorder of the app files
   /// its claims with this one.
   final SoundArbiter arbiter;
@@ -51,8 +64,15 @@ final class AppAudio {
   /// The user's switches.
   final CueSettings settings;
 
+  /// Plays the sound the user is choosing for notices.
+  final NoticePreviews previews;
+
   /// Whether this device has haptics.
   final bool vibrates;
+
+  /// Whether the device's ringer makes no sound now; null where the device
+  /// does not tell.
+  final ValueGetter<bool>? isRingerSilent;
 
   /// The cue door of the app.
   late final ChromeCues door;
@@ -66,6 +86,10 @@ final class AppAudio {
 
   NotificationSettings get _noticeSettings =>
       _$notifications?.settings.value.value ?? const NotificationSettings();
+
+  /// What no notice may sound over. The app makes no calls.
+  NoticeActivity get activity =>
+      NoticeActivity(isRecording: arbiter.microphoneRecords);
 
   /// Reads the open chat and its settings from [notifications] from now on.
   ///

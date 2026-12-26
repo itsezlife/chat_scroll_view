@@ -9,6 +9,7 @@ import 'package:chat_scroll_view_example/src/feature/account/model/account.dart'
 import 'package:chat_scroll_view_example/src/feature/app/model/app_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_recording.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/controller/app_transcription.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_center_band_store.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_history.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_opening.dart';
@@ -101,6 +102,7 @@ abstract final class ChatComposition {
     required Account account,
     required NotificationsGroup notifications,
     required AppPlayback playback,
+    required AppTranscription transcription,
     required AppRecording recording,
     required ChatStores stores,
     required AppReactionSet reactions,
@@ -124,6 +126,7 @@ abstract final class ChatComposition {
     account: account,
     notifications: notifications,
     playback: playback,
+    transcription: transcription,
     recording: recording,
     stores: stores,
     reactions: reactions,

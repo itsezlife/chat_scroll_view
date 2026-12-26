@@ -2,16 +2,21 @@ import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/common/util/start_work.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
+import 'package:chat_scroll_view_example/src/feature/account/data/account_cache_owner.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_audio.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/chrome_cue_sink_samples.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/cue_settings.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/notice_previews.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/tone_catalog_device.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/model/cue_samples.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatUiCues;
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeCues;
-import 'package:content_model/content_model.dart' show KeyValueStore;
-import 'package:mpx_core/mpx_core.dart' show PolicySoundArbiter, SoundPolicies;
-import 'package:mpx_cues/mpx_cues.dart' show NoHapticPlayer, PolicySamplePlayer;
+import 'package:content_model/content_model.dart' show KeyValueStore, ToneRules;
+import 'package:mpx_core/mpx_core.dart'
+    show PolicySoundArbiter, SoundPlatform, SoundPolicies;
+import 'package:mpx_cues/mpx_cues.dart'
+    show NoHapticPlayer, PolicySamplePlayer, RingerMode;
 
 /// The app's sound: the arbiter, the samples, the haptics and the cue door.
 abstract final class AudioComposition {
@@ -64,7 +69,13 @@ abstract final class AudioComposition {
       arbiter: arbiter,
       sink: sink,
       settings: settings,
+      previews: NoticePreviews(player: player),
       vibrates: haptics is! NoHapticPlayer,
+      isRingerSilent: switch ((ports.platform, ports.samples)) {
+        (SoundPlatform.android, final hands?) =>
+          () => hands.ringer != RingerMode.normal,
+        _ => null,
+      },
     );
     unawaited(start('the cue switches', () => settings.load(storage)));
     unawaited(start('the cue samples', afterFirstFrame: true, sink.load));
@@ -78,4 +89,29 @@ abstract final class AudioComposition {
     }
     return audio;
   }
+
+  /// The tones [account] can choose from, over [ports].
+  ///
+  /// The device's list and the added ones are read when a picker or a notice
+  /// asks for them first.
+  static ToneCatalog$Device tones({
+    required TeardownStack teardowns,
+    required KeyValueStore storage,
+    required SoundPorts ports,
+    required AccountCacheOwner account,
+  }) => teardowns.own(
+    ToneCatalog$Device(
+      rules: switch (ports.platform) {
+        SoundPlatform.android => ToneRules.android,
+        SoundPlatform.ios => ToneRules.ios,
+        SoundPlatform.desktop => ToneRules.desktop,
+        SoundPlatform.web => ToneRules.web,
+      },
+      account: account,
+      storage: storage,
+      files: ports.toneFiles(),
+      system: ports.systemTones,
+    ),
+    (tones) => tones.dispose(),
+  );
 }

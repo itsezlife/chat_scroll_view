@@ -80,14 +80,18 @@ final class ChatReader {
     ..routeCurrent = routeCurrent;
 
   /// Starts reading [chat] after the row [readMark]; null where none is known.
-  /// [boundary] is the unread boundary of this open.
+  /// [boundary] is the unread boundary of this open, and [isAtTail] whether
+  /// the list stands at its newest message.
   void open(
     OpenedChat chat, {
     required int? readMark,
     required UnreadBoundaryController boundary,
+    ValueListenable<bool>? isAtTail,
   }) {
     _tracker.close();
-    _sink.chat = chat;
+    _sink
+      ..chat = chat
+      ..isAtTail = isAtTail;
     baseline.value = readMark;
     _tracker.open(
       chat.source,
@@ -106,7 +110,8 @@ final class ChatReader {
     _tracker.close();
     _sink
       ..flush()
-      ..chat = null;
+      ..chat = null
+      ..isAtTail = null;
   }
 
   /// The chat's screen left.

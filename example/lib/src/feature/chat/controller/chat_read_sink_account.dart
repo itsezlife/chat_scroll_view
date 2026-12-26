@@ -5,6 +5,7 @@ import 'package:chat_scroll_view_example/src/feature/account/model/account.dart'
 import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatReadSink;
+import 'package:flutter/foundation.dart' show ValueListenable;
 
 /// Where the reads of one chat go: its outbox's action log, which holds a
 /// burst for a moment, sends the highest mark, and keeps it across a lost
@@ -28,6 +29,10 @@ final class ChatReadSink$Account implements ChatReadSink {
   /// The chat being read; null until it is open. Nothing is sent of a chat
   /// whose read marks no server keeps ([OpenedChat.sendsReadMarks]).
   OpenedChat? chat;
+
+  /// Whether the open chat's list stands at its newest message; null until it
+  /// is open.
+  ValueListenable<bool>? isAtTail;
 
   OpenedChat? get _sending => switch (chat) {
     final chat? when chat.sendsReadMarks => chat,
@@ -62,7 +67,11 @@ final class ChatReadSink$Account implements ChatReadSink {
   void visibilityChanged({required bool visible}) {
     if (_notifications case NotificationsGroup$Synced(:final messages)) {
       if (visible) {
-        messages.visibleChat.shown(_chatId);
+        messages.visibleChat.shown(
+          _chatId,
+          // While the chat still loads it opens at what arrives.
+          isAtEnd: () => isAtTail?.value ?? true,
+        );
       } else {
         messages.visibleChat.hidden(_chatId);
       }

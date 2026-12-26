@@ -119,10 +119,19 @@ void main() {
     };
     int markAt(int id) => chat.outbox.binding.serverReadMarkAt(id);
 
-    final reader = make()..open(chat, readMark: 10, boundary: boundary);
+    final isAtTail = ValueNotifier(true);
+    addTearDown(isAtTail.dispose);
+    final reader = make()
+      ..open(chat, readMark: 10, boundary: boundary, isAtTail: isAtTail);
     expect(readUpTo(), isNull, reason: 'the mark it opened with');
     reader.baseline.value = 30;
     expect(readUpTo(), markAt(30));
+
+    bool readsOnArrival() =>
+        dependencies.notices.visibleChat.readsOnArrival(_chat);
+    expect(readsOnArrival(), isTrue);
+    isAtTail.value = false;
+    expect(readsOnArrival(), isFalse, reason: 'its end is not on screen');
 
     reader.update(preview: null, routeCurrent: false);
     reader.baseline.value = 40;

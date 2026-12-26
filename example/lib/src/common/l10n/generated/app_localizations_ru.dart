@@ -2916,6 +2916,21 @@ class AppLocalizationsRu extends AppLocalizations {
   String get cuesHapticsDetail => 'Долгие нажатия, свайпы, запись';
 
   @override
+  String get cuesNoticeVibration => 'Вибрация уведомлений в приложении';
+
+  @override
+  String cuesNoticeVibrationOf(String choice) {
+    String _temp0 = intl.Intl.selectLogic(choice, {
+      'standard': 'По умолчанию',
+      'short': 'Короткая',
+      'long': 'Длинная',
+      'whenRingerSilent': 'Только без звука',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
   String get notifySystemSettings => 'Настройки системы';
 
   @override

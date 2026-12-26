@@ -1,4 +1,5 @@
 import 'package:app_badge_plus/app_badge_plus.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/data/platform_notifications.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/platform/notice_answers_vm.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/platform/notice_channels_vm.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/widget/notice_avatar.dart';
@@ -28,6 +29,7 @@ final class NotificationSink$VM implements NotificationSink {
     required this.answers,
     required this.channels,
     required FlutterLocalNotificationsPlugin plugin,
+    this.toneUri,
   }) : _plugin = plugin;
 
   /// The words.
@@ -47,6 +49,9 @@ final class NotificationSink$VM implements NotificationSink {
 
   /// Android's channels.
   final NoticeChannels channels;
+
+  /// Where a channel finds a chosen tone; null where there are none.
+  final NoticeToneUri? toneUri;
 
   final FlutterLocalNotificationsPlugin _plugin;
   final NoticeAvatars _avatars = NoticeAvatars();
@@ -150,6 +155,13 @@ final class NotificationSink$VM implements NotificationSink {
     ChatNotices chat,
     NoticeAlert alert,
   ) async {
+    final tone = await switch (alert) {
+      NoticeAlert$InApp(sound: NoticeSound$Tone(:final id)) ||
+      NoticeAlert$System(
+        sound: NoticeSound$Tone(:final id),
+      ) => toneUri?.call(id),
+      _ => null,
+    };
     final channel = switch (alert) {
       NoticeAlert$InApp(:final sound, :final vibrate, :final preview) =>
         NoticeChannel.inApp(
@@ -158,7 +170,14 @@ final class NotificationSink$VM implements NotificationSink {
           sound: !sound.isSilent,
           vibrate: vibrate,
           preview: preview,
+          tone: tone,
         ),
+      NoticeAlert$System(:final sound) => NoticeChannel.system(
+        chat.kind,
+        strings,
+        sound: !sound.isSilent,
+        tone: tone,
+      ),
       _ => NoticeChannel.system(chat.kind, strings),
     };
     await channels.make(channel);
@@ -277,7 +296,7 @@ final class NotificationSink$VM implements NotificationSink {
       presentAlert: !quiet,
       presentBanner: !quiet,
       presentList: true,
-      presentSound: !quiet,
+      presentSound: alert.isAudible,
       interruptionLevel: quiet
           ? InterruptionLevel.passive
           : InterruptionLevel.active,
@@ -289,7 +308,7 @@ final class NotificationSink$VM implements NotificationSink {
       platform == TargetPlatform.linux
       ? LinuxNotificationDetails(
           category: LinuxNotificationCategory.imReceived,
-          suppressSound: alert.isQuiet,
+          suppressSound: !alert.isAudible,
           actions: [
             LinuxNotificationAction(
               key: NoticeAnswers.readAction,
@@ -327,7 +346,7 @@ final class NotificationSink$VM implements NotificationSink {
           arguments: action(NoticeAnswers.readAction),
         ),
       ],
-      audio: alert.isQuiet ? WindowsNotificationAudio.silent() : null,
+      audio: alert.isAudible ? null : WindowsNotificationAudio.silent(),
     );
   }
 }

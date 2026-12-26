@@ -12,7 +12,12 @@ typedef PlatformNotificationsStarter =
       required NotificationPolicy policy,
       required KeyValueStore store,
       TransferEnvelope? envelope,
+      NoticeToneUri? toneUri,
     });
+
+/// How the system names the tone [id] so that a notification of its own can
+/// play it; null for one it cannot.
+typedef NoticeToneUri = Future<Uri?> Function(NoticeToneId id);
 
 /// What one platform gives the message notifications: the sink that draws
 /// them, the permission they need, and when it is asked.

@@ -97,6 +97,10 @@ void main() {
           ? NotificationPolicy.android
           : NotificationPolicy.ios,
       store: FakeKeyValueStore(),
+      toneUri: (id) async => switch (id) {
+        'bell' => Uri.parse('content://media/internal/audio/media/7'),
+        _ => null,
+      },
     );
     addTearDown(notifications.dispose);
     return notifications;
@@ -194,6 +198,86 @@ void main() {
     expect(details.map((d) => d['categoryIdentifier']), ['r', 'gr']);
     expect(details.map((d) => d['presentSound']), [true, false]);
     expect(calls.last.method, 'updateBadge');
+  });
+
+  group('the chosen sound', () {
+    List<Map<Object?, Object?>> made() => [
+      for (final call in calls)
+        if (call.method == 'createNotificationChannel')
+          call.arguments as Map<Object?, Object?>,
+    ];
+    String channelOf(Map<Object?, Object?> show) =>
+        (show['platformSpecifics']! as Map<Object?, Object?>)['channelId']!
+            as String;
+
+    test('Android: is a channel of its own, for a channel keeps the sound it '
+        'was made with', () async {
+      final sink = on(TargetPlatform.android).sink;
+      const bell = NoticeSound.tone(NoticeToneId('bell'));
+
+      await sink.post(
+        notices(ada, [1]),
+        alert: const NoticeAlert.system(sound: bell),
+      );
+      await sink.post(
+        notices(ada, [2]),
+        alert: const NoticeAlert.inApp(
+          sound: bell,
+          vibrate: false,
+          preview: true,
+        ),
+      );
+      await sink.post(
+        notices(ada, [3]),
+        alert: const NoticeAlert.system(sound: NoticeSound.none()),
+      );
+
+      final channels = {for (final channel in made()) channel['id']: channel};
+      final [tone, inApp, none] = shown().map(channelOf).toList();
+      expect(tone, startsWith('private_t'));
+      expect(
+        channels[tone]!['sound'],
+        'content://media/internal/audio/media/7',
+      );
+      expect(channels[tone]!['playSound'], isTrue);
+      expect(inApp, startsWith('private_ia_s1v0p1_t'));
+      expect(
+        channels[inApp]!['sound'],
+        'content://media/internal/audio/media/7',
+      );
+      expect(none, 'private_s0');
+      expect(channels[none]!['playSound'], isFalse);
+    });
+
+    test(
+      "Android: a tone the system cannot play is the kind's own sound",
+      () async {
+        final sink = on(TargetPlatform.android).sink;
+        await sink.post(
+          notices(ada, [1]),
+          alert: const NoticeAlert.system(
+            sound: NoticeSound.tone(NoticeToneId('gone')),
+          ),
+        );
+
+        expect(shown().map(channelOf), ['private']);
+      },
+    );
+
+    for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
+      test('${platform.name}: none is drawn and not heard', () async {
+        final sink = on(platform).sink;
+        await sink.post(
+          notices(ada, [1]),
+          alert: const NoticeAlert.system(sound: NoticeSound.none()),
+        );
+
+        final details =
+            shown().single['platformSpecifics']! as Map<Object?, Object?>;
+        expect(details['presentSound'], isFalse);
+        expect(details['presentBanner'], isTrue);
+      });
+    }
   });
 
   // The plugin's macOS side reads a text action's placeholder without asking

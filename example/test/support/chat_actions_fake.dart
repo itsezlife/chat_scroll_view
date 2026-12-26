@@ -32,6 +32,12 @@ base class ChatActions$Fake extends Fake implements ChatActions {
 
   final bool Function(int messageId)? _editable;
 
+  @override
+  bool canSaveTone(int messageId) => false;
+
+  @override
+  bool hasOpenWords(int messageId) => false;
+
   /// The save entry offered over a selection; null for none.
   final ChatSaveEntry? Function(Iterable<int> messageIds)? selectionSave;
 
