@@ -229,6 +229,11 @@ final class InitializationContext {
   /// engine.
   late final TrackedTransfers? trackedTransfers;
 
+  /// [trackedTransfers] with what the device holds outside the engine's cache
+  /// before it: what the saver, the file opener and the player ask for a whole
+  /// content; null with it.
+  late final TrackedTransfers? localTransfers;
+
   /// The platform's side of the sound, which the player and the recorder are
   /// made over too.
   late final SoundPorts sound;

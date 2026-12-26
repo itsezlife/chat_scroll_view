@@ -24,7 +24,8 @@ abstract final class PlaybackComposition {
   /// Nothing of it is awaited: what it remembers is read from [storage]
   /// behind the first frame, and an engine is made with the first play.
   /// [sent] is what is known of the user's own recordings, and [files] where
-  /// the messages' are read.
+  /// the messages' are read; [transfers] lend what must be here whole before
+  /// it plays.
   /// [mark] tells the account what [self], the user, opened. [l10n] says
   /// what the system's own controls show.
   static AppPlayback compose({

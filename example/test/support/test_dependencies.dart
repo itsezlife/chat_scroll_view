@@ -80,7 +80,8 @@ const AppConfig testConfig = AppConfig(
 ///
 /// The outbox makes its jobs through [outboxTransfers] (a new fake unless
 /// given), so a test scripts the jobs' states and no engine journals on
-/// disk. The media saver is a `FakeMediaSaver` unless [startSaver] makes
+/// disk; with [transferEngine] it is the app's own engine, whose journal
+/// needs a [cacheDirectory]. The media saver is a `FakeMediaSaver` unless [startSaver] makes
 /// another: no test reaches the platform's save channel. The device library
 /// is the one [mediaLibrary] makes, the platform's unless given.
 ///
@@ -114,6 +115,7 @@ InitializationEnvironment testEnvironment({
   Map<ChatServerRequest, String> serverRefusals = const {},
   SupabaseProject? supabase,
   AccountSeed? seed,
+  bool transferEngine = false,
 }) => InitializationEnvironment(
   config: config,
   startChatServer:
@@ -173,9 +175,11 @@ InitializationEnvironment testEnvironment({
   deviceSignals: deviceSignals ?? FakeDeviceSignals(),
   assetLoader: loader ?? rootBundle.loadString,
   clipboard: clipboard ?? FakeRichClipboard(),
-  // No transfer engine: the outbox's jobs are a fake's, which a test moves
-  // (`FakeOutboxTransfers`).
-  outboxTransfers: outboxTransfers ?? FakeOutboxTransfers(),
+  // No transfer engine unless asked for: the outbox's jobs are a fake's, which
+  // a test moves (`FakeOutboxTransfers`).
+  outboxTransfers: transferEngine
+      ? null
+      : outboxTransfers ?? FakeOutboxTransfers(),
   // No peer reads on a timer: a test reads on purpose (`markRead`), and no
   // timer outlives it.
   peerReadDelay: null,
