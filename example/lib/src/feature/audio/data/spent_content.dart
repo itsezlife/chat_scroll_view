@@ -1,7 +1,14 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:chat_scroll_view_example/src/feature/account/data/account_cache_owner.dart';
 import 'package:content_model/content_model.dart'
-    show CachedChatId, KeyValueStore, StoredValue;
+    show
+        CachedChatId,
+        KeyValueStore,
+        LatestMap,
+        OpenedMessage,
+        WriteBehindRecord;
 import 'package:flutter/foundation.dart';
 
 /// The messages whose content was played once on this device and is gone.
@@ -9,85 +16,75 @@ import 'package:flutter/foundation.dart';
 /// The account's word is the message's own `contentOpened`, for every device.
 /// This is the device's, until that one is here: a message played with no
 /// server in reach stays over after a restart.
+///
+/// | What happens | In this run | At the next launch |
+/// | --- | --- | --- |
+/// | [add] | gone | gone |
+/// | [settle], the account says it itself | gone | the account's to say |
+/// | more than `limit` of them | all gone | the newest are gone |
+/// | another account | — | none, and the record is dropped |
 final class SpentContent extends ChangeNotifier {
-  /// Nothing known yet; [load] reads what earlier runs spent.
-  SpentContent();
+  /// Those of [account]: nothing known yet, [load] reads what earlier runs
+  /// spent. At most [limit] are kept over a restart.
+  SpentContent({required AccountCacheOwner account, int limit = 500})
+    : _account = account,
+      _kept = LatestMap(limit: limit);
 
-  static const String _namespace = 'spent_content';
-  static const String _name = 'messages';
-  static const int _version = 1;
+  final AccountCacheOwner _account;
 
-  final Map<CachedChatId, Set<int>> _$spent = {};
-  KeyValueStore? _$storage;
-  Future<void> _$writing = Future.value();
-  bool _$dirty = false;
+  // Whom the record says, which may know the user when the account does not.
+  AccountCacheOwner? _$owner;
+
+  // Gone in this run.
+  final Set<OpenedMessage> _$spent = {};
+
+  // Those the account did not say yet.
+  final LatestMap<OpenedMessage, Object> _kept;
+
+  late final WriteBehindRecord<SpentContentRecord> _record = WriteBehindRecord(
+    namespace: 'spent_content',
+    key: 'messages',
+    version: 2,
+    codec: const SpentContentCodec(),
+    current: () => (
+      owner: _account.withUserOf(_$owner),
+      messages: [for (final MapEntry(:key) in _kept.entries) key],
+    ),
+    isOurs: (kept) => kept.owner.sameLogAs(_account),
+    merge: _merge,
+  );
   bool _$disposed = false;
 
   /// Reads what [storage] has, and keeps there from now on. One that cannot
   /// be read leaves what this run spent.
-  Future<void> load(KeyValueStore storage) async {
-    final here = _$spent.isNotEmpty;
-    try {
-      final stored = await storage.read(_namespace, _name);
-      if (_$disposed) return;
-      if (stored?.version == _version) {
-        _decode(
-          stored!.value,
-        ).forEach((chat, ids) => (_$spent[chat] ??= {}).addAll(ids));
-      }
-    } on Exception {
-      if (_$disposed) return;
-    }
-    _$storage = storage;
-    if (here || _$dirty) _write();
-    notifyListeners();
+  Future<void> load(KeyValueStore storage) => _record.load(storage);
+
+  void _merge(SpentContentRecord kept) {
+    _$owner = kept.owner;
+    _kept.addOlder([
+      for (final message in kept.messages) MapEntry(message, true),
+    ]);
+    _$spent.addAll(kept.messages);
+    if (!_$disposed) notifyListeners();
   }
 
   /// Whether the content of the message [id] of [chat] is gone.
-  bool has(CachedChatId chat, int id) => _$spent[chat]?.contains(id) ?? false;
+  bool has(CachedChatId chat, int id) => _$spent.contains((chat: chat, id: id));
 
   /// The content of the message [id] of [chat] is gone.
   void add(CachedChatId chat, int id) {
-    if (!(_$spent[chat] ??= {}).add(id)) return;
-    _write();
+    final message = (chat: chat, id: id);
+    if (!_$spent.add(message)) return;
+    _kept.keep(message, true);
+    unawaited(_record.changed());
     notifyListeners();
   }
 
-  void _write() {
-    _$dirty = true;
-    _$writing = _$writing.then((_) async {
-      final storage = _$storage;
-      if (!_$dirty || storage == null) return;
-      _$dirty = false;
-      try {
-        await storage.write(
-          _namespace,
-          _name,
-          StoredValue(
-            jsonEncode({
-              for (final MapEntry(:key, :value) in _$spent.entries)
-                '$key': [...value],
-            }),
-            version: _version,
-          ),
-        );
-      } on Exception {
-        // The next one writes them all.
-      }
-    });
-  }
-
-  static Map<CachedChatId, Set<int>> _decode(String text) {
-    try {
-      return {
-        for (final MapEntry(:key, :value)
-            in (jsonDecode(text) as Map<String, Object?>).entries)
-          if (value case final List<Object?> ids)
-            CachedChatId(key): {...ids.whereType<int>()},
-      };
-    } on Object {
-      return const {};
-    }
+  /// The account itself says that the message [id] of [chat] was opened, on
+  /// every device: this one need not remember it.
+  void settle(CachedChatId chat, int id) {
+    if (_kept.forget((chat: chat, id: id)) == null) return;
+    unawaited(_record.changed());
   }
 
   @override
@@ -95,4 +92,78 @@ final class SpentContent extends ChangeNotifier {
     _$disposed = true;
     super.dispose();
   }
+}
+
+/// The messages spent on the device of [AccountCacheOwner] `owner`, the
+/// oldest first.
+typedef SpentContentRecord = ({
+  AccountCacheOwner owner,
+  List<OpenedMessage> messages,
+});
+
+/// [SpentContentRecord] ↔ its stored text.
+///
+/// A JSON object: `owner` is [AccountCacheOwner.text], `messages` a list of
+/// two each, the chat's id and the message's. Decoding throws a
+/// [FormatException] for anything else.
+final class SpentContentCodec extends Codec<SpentContentRecord, String> {
+  /// Creates the codec.
+  const SpentContentCodec();
+
+  @override
+  Converter<SpentContentRecord, String> get encoder =>
+      const _SpentContentEncoder().fuse(json.encoder);
+
+  @override
+  Converter<String, SpentContentRecord> get decoder =>
+      json.decoder.fuse(const _SpentContentDecoder());
+}
+
+abstract final class _Key {
+  static const String owner = 'owner';
+  static const String messages = 'messages';
+}
+
+final class _SpentContentEncoder
+    extends Converter<SpentContentRecord, Object?> {
+  const _SpentContentEncoder();
+
+  @override
+  Map<String, Object?> convert(SpentContentRecord input) => {
+    _Key.owner: input.owner.text,
+    _Key.messages: [
+      for (final (:chat, :id) in input.messages) ['$chat', id],
+    ],
+  };
+}
+
+final class _SpentContentDecoder
+    extends Converter<Object?, SpentContentRecord> {
+  const _SpentContentDecoder();
+
+  @override
+  SpentContentRecord convert(Object? input) => switch (input) {
+    {
+      _Key.owner: final String owner,
+      _Key.messages: final List<Object?> messages,
+    } =>
+      (
+        owner:
+            AccountCacheOwner.tryParse(owner) ??
+            (throw const FormatException('"${_Key.owner}" is no account')),
+        messages: [
+          for (final message in messages)
+            switch (message) {
+              [final String chat, final int id] => (
+                chat: CachedChatId(chat),
+                id: id,
+              ),
+              _ => throw const FormatException(
+                '"${_Key.messages}" holds no message',
+              ),
+            },
+        ],
+      ),
+    _ => throw const FormatException('Not a record of spent messages'),
+  };
 }

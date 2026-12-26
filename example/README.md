@@ -697,16 +697,15 @@ Holding the composer's button records (`AppRecording`), a tap on it switches
 between a voice and a round video. A recording that waits is kept over a
 restart where files are kept, not in a browser. The message carries how loud a
 voice was and that it plays once, so any device draws its row without the file;
-`SentRecordings` knows it of messages sent by earlier builds, and where the
-page holds a recording. Another chat (a notice, the bar) opens over a recording
-only once the user lets it go.
+`PageRecordings` knows where a web page holds one. Another chat (a notice, the
+bar) opens over a recording only once the user lets it go.
 
 A voice or a round video opened here loses its mark at once; the server is told
 by `OpenedContentReport`, which keeps the ids until it answered, over a restart
 too. The message then says so on every device of the account, and to whoever
 sent it: the mark on one's own voice stays until somebody heard it. One played
-once is over by the same word; `SpentContent` keeps it over on this device
-while no server is in reach.
+once is over by the same word; `SpentContent` keeps it over on this device,
+for its account, until the server was told.
 
 A message played once opens on its own surface. `ViewOnceDevice$Platform` keeps
 the app's window out of captures meanwhile, through the same `SecureWindow` as a

@@ -10,10 +10,11 @@ import 'package:chat_scroll_view_example/src/common/l10n/chrome_strings_l10n.dar
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/feature/account/data/account_cache_owner.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/chat_playback.dart';
-import 'package:chat_scroll_view_example/src/feature/audio/data/floating_places.dart';
-import 'package:chat_scroll_view_example/src/feature/audio/data/playback_memory.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/hint_counts.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/spent_content.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart' show FakeContentOpenedReport;
@@ -36,6 +37,7 @@ void main() {
   late List<(CachedChatId, Set<int>)> marked;
   late _Messages source;
   late AppPlayback playback;
+  late HintCounts hints;
   late ChatPlayback opened;
 
   MediaItemId idOf(int message) => MediaItemId('$message.0');
@@ -44,6 +46,7 @@ void main() {
     engines = FakePlayerBackend();
     system = FakeNowPlayingSurface();
     marked = [];
+    hints = HintCounts();
     playback = AppPlayback(
       platform: SoundPlatform.android,
       hasTouch: true,
@@ -52,8 +55,10 @@ void main() {
         table: PlayerEngineTable.$Android,
         backends: {PlayerEngineKind.system: engines},
       ),
-      memory: PlaybackMemory(),
-      places: FloatingPlaces(),
+      memory: ChatPlaybackStore(namespace: 'playback'),
+      places: FloatingMediaPlacesStore(namespace: 'floating_media'),
+      spent: SpentContent(account: AccountCacheOwner.demo),
+      hints: hints,
       self: () => me,
       mark: (chat, ids) async => marked.add((chat, ids)),
       report: FakeContentOpenedReport(),

@@ -3,8 +3,12 @@ import 'dart:convert';
 import 'package:chat_scroll_view_example/src/feature/account/data/account_cache_owner.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/speech_recogniser.dart';
 import 'package:content_model/content_model.dart'
-    show ContentKey, KeyValueStore, StoredValue, TranscribedWord;
-import 'package:l/l.dart';
+    show
+        ContentKey,
+        KeyValueStore,
+        LatestMap,
+        TranscribedWord,
+        WriteBehindRecord;
 
 /// The transcripts asked for on this device, over a restart: one paid for is
 /// not asked for again.
@@ -13,95 +17,101 @@ import 'package:l/l.dart';
 /// its words already. They are the device's, so the account's server and its
 /// cache know nothing of them, and few enough for one record; another
 /// account's are dropped.
-///
-/// | Record field | |
-/// | --- | --- |
-/// | `owner` | the account ([AccountCacheOwner.text]) |
-/// | `kept` | oldest first: `key` ([ContentKey.encoded]), `text`, `words` (start, end and milliseconds of each, in one list) |
 final class KeptTranscripts {
   /// Those of [account], kept in [storage]: the [most] newest.
   KeptTranscripts({
     required KeyValueStore storage,
     required AccountCacheOwner account,
-    this.most = 200,
+    int most = 200,
   }) : _storage = storage,
-       _account = account;
-
-  static const String _namespace = 'transcripts';
-  static const String _name = 'kept';
-  static const int _version = 1;
+       _account = account,
+       _kept = LatestMap(limit: most);
 
   final KeyValueStore _storage;
   final AccountCacheOwner _account;
-
-  /// How many are kept.
-  final int most;
-
-  // Oldest first.
-  final Map<ContentKey, HeardSpeech> _$kept = {};
+  final LatestMap<ContentKey, HeardSpeech> _kept;
   AccountCacheOwner? _$owner;
   Future<void>? _$loading;
-  Future<void> _$writing = Future.value();
   bool _$isLoaded = false;
+
+  late final WriteBehindRecord<KeptTranscriptsRecord> _record =
+      WriteBehindRecord(
+        namespace: 'transcripts',
+        key: 'kept',
+        version: 1,
+        holdsUserText: true,
+        codec: const KeptTranscriptsCodec(),
+        current: () => (
+          owner: _account.withUserOf(_$owner),
+          kept: Map.fromEntries(_kept.entries),
+        ),
+        isOurs: (record) => record.owner.sameLogAs(_account),
+        merge: (record) {
+          _$owner = record.owner;
+          _kept.addOlder(record.kept.entries);
+        },
+      );
 
   /// Whether what was kept is read.
   bool get isLoaded => _$isLoaded;
 
   /// Reads what was kept, once. One that cannot be read leaves none.
-  Future<void> load() => _$loading ??= _load();
+  Future<void> load() => _$loading ??= _record
+      .load(_storage)
+      .whenComplete(() => _$isLoaded = true);
 
   /// What was heard in the recording [key]; null when it was not asked for,
   /// or is not read yet.
-  HeardSpeech? of(ContentKey key) => _$kept[key];
+  HeardSpeech? of(ContentKey key) => _kept[key];
 
   /// Keeps what was heard in [key]; done once it is stored. One that cannot
   /// be stored is there until the app closes.
   Future<void> keep(ContentKey key, HeardSpeech heard) async {
     await load();
-    _$kept
-      ..remove(key)
-      ..[key] = heard;
-    while (_$kept.length > most) {
-      _$kept.remove(_$kept.keys.first);
-    }
-    await (_$writing = _$writing.then((_) => _write()));
+    _kept.keep(key, heard);
+    await _record.changed();
   }
+}
 
-  Future<void> _load() async {
-    try {
-      final stored = await _storage.read(_namespace, _name);
-      if (stored != null && stored.version == _version) {
-        final (owner, kept) = _decode(stored.value);
-        if (owner != null && owner.sameLogAs(_account)) {
-          _$owner = owner;
-          _$kept.addAll(kept);
-        } else {
-          await _storage.remove(_namespace, _name);
-        }
-      }
-    } on Object catch (error, stackTrace) {
-      // The text of the record is speech: only what kind of failure it was.
-      l.w('The transcripts did not read: ${error.runtimeType}', stackTrace);
-    }
-    _$isLoaded = true;
-  }
+/// The transcripts of the account `owner`, the oldest first.
+typedef KeptTranscriptsRecord = ({
+  AccountCacheOwner owner,
+  Map<ContentKey, HeardSpeech> kept,
+});
 
-  Future<void> _write() async {
-    try {
-      await _storage.write(
-        _namespace,
-        _name,
-        StoredValue(_encode(), version: _version),
-      );
-    } on Object catch (error, stackTrace) {
-      l.w('A transcript was not kept: ${error.runtimeType}', stackTrace);
-    }
-  }
+/// [KeptTranscriptsRecord] ↔ its stored text.
+///
+/// A JSON object:
+///
+/// | Field | |
+/// | --- | --- |
+/// | `owner` | the account ([AccountCacheOwner.text]) |
+/// | `kept` | oldest first: `key` ([ContentKey.encoded]), `text`, `words` (start, end and milliseconds of each, in one list) |
+///
+/// A transcript that does not read is left out; decoding throws a
+/// [FormatException] for a text that is no such record.
+final class KeptTranscriptsCodec extends Codec<KeptTranscriptsRecord, String> {
+  /// Creates the codec.
+  const KeptTranscriptsCodec();
 
-  String _encode() => jsonEncode({
-    'owner': _account.withUserOf(_$owner).text,
+  @override
+  Converter<KeptTranscriptsRecord, String> get encoder =>
+      const _KeptTranscriptsEncoder().fuse(json.encoder);
+
+  @override
+  Converter<String, KeptTranscriptsRecord> get decoder =>
+      json.decoder.fuse(const _KeptTranscriptsDecoder());
+}
+
+final class _KeptTranscriptsEncoder
+    extends Converter<KeptTranscriptsRecord, Object?> {
+  const _KeptTranscriptsEncoder();
+
+  @override
+  Map<String, Object?> convert(KeptTranscriptsRecord input) => {
+    'owner': input.owner.text,
     'kept': [
-      for (final MapEntry(:key, :value) in _$kept.entries)
+      for (final MapEntry(:key, :value) in input.kept.entries)
         {
           'key': key.encoded,
           'text': value.text,
@@ -114,14 +124,20 @@ final class KeptTranscripts {
           ],
         },
     ],
-  });
+  };
+}
 
-  static (AccountCacheOwner?, Map<ContentKey, HeardSpeech>) _decode(
-    String record,
-  ) => switch (jsonDecode(record)) {
+final class _KeptTranscriptsDecoder
+    extends Converter<Object?, KeptTranscriptsRecord> {
+  const _KeptTranscriptsDecoder();
+
+  @override
+  KeptTranscriptsRecord convert(Object? input) => switch (input) {
     {'owner': final String owner, 'kept': final List<Object?> kept} => (
-      AccountCacheOwner.tryParse(owner),
-      {
+      owner:
+          AccountCacheOwner.tryParse(owner) ??
+          (throw const FormatException('Transcripts of no account')),
+      kept: {
         for (final one in kept)
           if (one case {
             'key': final String encoded,
@@ -131,7 +147,7 @@ final class KeptTranscripts {
             ?ContentKey.tryParse(encoded): HeardSpeech(
               text,
               isFinal: true,
-              words: _wordsOf(words.cast<int>(), text.length),
+              words: _wordsOf([...words.whereType<int>()], text.length),
             ),
       },
     ),

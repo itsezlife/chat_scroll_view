@@ -5,10 +5,8 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/chat_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/opened_content.dart';
-import 'package:chat_scroll_view_example/src/feature/audio/data/floating_places.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/hint_counts.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/once_player.dart';
-import 'package:chat_scroll_view_example/src/feature/audio/data/playback_memory.dart';
-import 'package:chat_scroll_view_example/src/feature/audio/data/sent_recordings.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/spent_content.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show PlayerStrings;
@@ -38,10 +36,12 @@ final class AppPlayback {
   /// The player over [backends], under the app's [arbiter], by the rules of
   /// [platform].
   ///
-  /// [memory] and [places] keep what is remembered over a restart. [mark]
+  /// [memory], [places], [hints] and [spent], owned here, keep what is
+  /// remembered over a restart; [isReported] says whether the server was told
+  /// that a message was opened, and [spent] is kept until then. [mark]
   /// has the device's copy of the account say what was opened, and [report]
-  /// tells the server, both by the chat's own rows. [surface] makes the system's controls,
-  /// null where there are none, and [words] what they and the bar say. [know]
+  /// tells the server, both by the chat's own rows. [surface] makes the
+  /// system's controls, null where there are none, and [words] what they and the bar say. [know]
   /// hears of every item a chat offers before it plays.
   AppPlayback({
     required this.platform,
@@ -49,19 +49,23 @@ final class AppPlayback {
     required SoundArbiter arbiter,
     required this.backends,
     required this.memory,
-    required FloatingPlaces places,
+    required FloatingMediaPlaces places,
+    required this.spent,
+    required HintCounts hints,
     required UserId? Function() self,
     required MarkContentOpened mark,
     required ContentOpenedReport report,
     required NowPlayingSurface? Function() surface,
     required PlayerStrings Function() words,
-    this.sent,
+    bool Function(CachedChatId chat, int message)? isReported,
     void Function(MediaItem item)? know,
     ViewOnceDevice device = const ViewOnceDevice$None(),
     TrackedTransfers? transfers,
   }) : _hasTouch = hasTouch,
        _arbiter = arbiter,
        _places = places,
+       _hints = hints,
+       _isReported = isReported,
        _self = self,
        _mark = mark,
        _report = report,
@@ -73,7 +77,9 @@ final class AppPlayback {
 
   final bool _hasTouch;
   final SoundArbiter _arbiter;
-  final FloatingPlaces _places;
+  final FloatingMediaPlaces _places;
+  final HintCounts _hints;
+  final bool Function(CachedChatId chat, int message)? _isReported;
   final UserId? Function() _self;
   final MarkContentOpened _mark;
   final ContentOpenedReport _report;
@@ -120,6 +126,8 @@ final class AppPlayback {
         policy: PlayerBarPolicy.of(platform, hasTouch: _hasTouch),
         factsOf: factsOf,
         mayAct: (_, _) => mayLeave(),
+        hint: () => _hints.playerBar,
+        onHint: (hint) => _hints.playerBar = hint,
       )..addOpenListener(_go),
       full: FullPlayerController(
         player: player,
@@ -142,6 +150,7 @@ final class AppPlayback {
           onSpent: (request) =>
               spent.add(request.entry.chat, request.entry.messageId),
           device: _device,
+          hints: _hints,
         ),
         null => null,
       },
@@ -164,17 +173,14 @@ final class AppPlayback {
   final PlayerBackends backends;
 
   /// What is remembered over a restart.
-  final PlaybackMemory memory;
-
-  /// What is known of the user's own recordings; null knows nothing.
-  final SentRecordings? sent;
+  final ChatPlaybackStore memory;
 
   /// What was opened here in this run: shown before the account says it.
   final OpenedContent openedContent = OpenedContent();
 
   /// What was played once here and is gone, [isGone] before the account says
   /// it.
-  final SpentContent spent = SpentContent();
+  final SpentContent spent;
 
   /// Which rows of the chats can show the playing round video.
   final MediaRowPictures rows = MediaRowPictures();
@@ -245,12 +251,15 @@ final class AppPlayback {
 
   /// What [message] of [chat] has to play.
   List<ChatPlaybackEntry> entriesOf(ChatId chat, IChatMessage message) {
-    if (message is! ChatMessage$User || isGone(chat, message)) {
-      return const [];
+    if (message is! ChatMessage$User) return const [];
+    if (message.contentOpened &&
+        (_isReported?.call(chat, message.id) ?? true)) {
+      spent.settle(chat, message.id);
     }
+    if (isGone(chat, message)) return const [];
     final isOwn = message.isFrom(_self());
     return [
-      for (final item in sent?.described(message.media) ?? message.media)
+      for (final item in message.media)
         if (_kinds.contains(item.kind))
           _entryOf(chat, message, item, isOwn: isOwn),
     ];

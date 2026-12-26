@@ -196,9 +196,8 @@ final class ChatSession$Media implements MessageMediaTaps {
     return null;
   }
 
-  // With what is known here of the user's own recordings.
   List<MediaItem> _itemsOf(int messageId) =>
-      sounds.described(_chat.source.getMessage(messageId)?.media ?? const []);
+      _chat.source.getMessage(messageId)?.media ?? const [];
 
   final OpenedChat _chat;
   final ChatDeliveryKind _kind;

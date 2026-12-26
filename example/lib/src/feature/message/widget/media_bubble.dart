@@ -288,12 +288,10 @@ class _MediaBubbleState extends State<MediaBubble> {
   // being given another message.
   late bool _isOpened = _readOpened();
 
-  // The message's items, with what is known here of the user's recordings.
+  // The message's items, none once they were played once and are over.
   late List<MediaItem> _items = _readItems();
 
-  List<MediaItem> _readItems() => _isGone
-      ? const []
-      : widget.host.sounds?.described(widget.items) ?? widget.items;
+  List<MediaItem> _readItems() => _isGone ? const [] : widget.items;
 
   // Played once and over: the message says so in place of its content.
   bool get _isGone => widget.host.sounds?.isSpent(widget.messageId) ?? false;

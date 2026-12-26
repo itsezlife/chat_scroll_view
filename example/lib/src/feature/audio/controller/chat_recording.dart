@@ -68,8 +68,8 @@ final class ChatRecording implements RecordingChat {
       feedback: feedback,
       onActivity: onActivity,
       onRefused: _onRefused,
-      hintsShown: app.hints.timesOf,
-      onHintShown: app.hints.keep,
+      hintsShown: app.hints.ofRecording,
+      onHintShown: app.hints.keepRecording,
     )..addListener(_onControl);
   }
 
@@ -159,7 +159,7 @@ final class ChatRecording implements RecordingChat {
           ? null
           : AudioDetails.voice(Waveform.fromPeaks(take.waveform)),
       lifetime: lifetime,
-      // A page's object is no file: it is found by [SentRecordings].
+      // A page's object is no file: it is found by [PageRecordings].
       source: $recordingsLast ? OutgoingSource.file(take.path) : null,
     );
     final localKey = OutgoingMediaItem.localKeyOf(key);
@@ -167,11 +167,9 @@ final class ChatRecording implements RecordingChat {
     if (facts.source case final source?) {
       _media.know(key, source, descriptor: facts.mediaDescriptor);
     }
-    // Before the row is there: it is drawn as what it is from its first frame.
-    _app.sent.keep(
-      outgoing.itemOf(id, localKey),
-      page: $recordingsLast ? null : TakePlayer.uriOf(take.path),
-    );
+    if (!$recordingsLast) {
+      _app.pages.keep(localKey, TakePlayer.uriOf(take.path));
+    }
     final message = _outbox.binding.sendTake(
       outgoing,
       itemId: id,

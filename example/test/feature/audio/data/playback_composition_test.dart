@@ -8,7 +8,9 @@ library;
 import 'package:chat_scroll_view_example/src/backend/opened_content_server.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
+import 'package:chat_scroll_view_example/src/feature/account/data/account_cache_owner.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_playback.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/hint_counts.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/opened_content_report.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/playback_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart';
@@ -60,6 +62,8 @@ void main() {
     arbiter: FakeSoundArbiter(),
     library: DeviceLibrary(make: () => null),
     transfers: null,
+    account: AccountCacheOwner.demo,
+    hints: HintCounts(),
     self: () => null,
     mark: (_, _) async {},
     report: OpenedContentReport(
@@ -84,6 +88,7 @@ void main() {
     expect(started.keys, {
       'the playback memory',
       'the spent content',
+      'the hint counts',
       'the floating places',
       'what was opened',
     });

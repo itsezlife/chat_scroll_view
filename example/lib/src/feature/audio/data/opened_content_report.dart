@@ -53,6 +53,9 @@ final class OpenedContentReport implements ContentOpenedReport {
   late final ServerReturnWatch _returns;
 
   final Completer<void> _$loaded = Completer();
+
+  // Told, and not kept yet.
+  final Map<CachedChatId, List<Set<int>>> _$coming = {};
   Map<CachedChatId, Set<int>> _$waiting = {};
   Future<void> _$writing = Future.value();
   bool _$sending = false;
@@ -80,9 +83,24 @@ final class OpenedContentReport implements ContentOpenedReport {
   @override
   Future<void> opened(CachedChatId chat, Set<int> messages) async {
     final ids = _serverIdsOf?.call(chat, messages) ?? messages;
-    await _$loaded.future;
-    await _change((waiting) => (waiting[chat] ??= {}).addAll(ids));
+    final coming = _$coming[chat] ??= [];
+    coming.add(ids);
+    try {
+      await _$loaded.future;
+      await _change((waiting) => (waiting[chat] ??= {}).addAll(ids));
+    } finally {
+      coming.remove(ids);
+    }
     _send();
+  }
+
+  /// Whether the server is still to be told of [message] of [chat], or it is
+  /// not known yet: what earlier runs left is not read.
+  bool waits(CachedChatId chat, int message) {
+    if (!_$loaded.isCompleted) return true;
+    final ids = _serverIdsOf?.call(chat, {message}) ?? {message};
+    return (_$waiting[chat]?.containsAll(ids) ?? false) ||
+        (_$coming[chat]?.any((coming) => coming.containsAll(ids)) ?? false);
   }
 
   // Writes what waits as [change] leaves it, and only then takes it: one

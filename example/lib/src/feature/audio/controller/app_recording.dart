@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:chat_scroll_view_example/src/feature/audio/data/record_hints.dart';
-import 'package:chat_scroll_view_example/src/feature/audio/data/sent_recordings.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/hint_counts.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/page_recordings.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatRecordDesk;
 import 'package:flutter/foundation.dart';
 import 'package:mpx_core/mpx_core.dart';
@@ -19,13 +19,13 @@ abstract interface class RecordingChat {
 /// that waits is kept under its chat.
 final class AppRecording {
   /// The recorder of [platform], which records [kinds]. [make] makes it with
-  /// the first chat that opens; [hintsShown] counts the hints of its button.
+  /// the first chat that opens; [hints] counts the hints of its button.
   AppRecording({
     required this.platform,
     required Set<RecordKind> kinds,
     required RecordSession Function(ChatRecordDesk desk) make,
     required this.sizeOf,
-    required this.sent,
+    required this.pages,
     required this.hints,
   }) : kinds = Set.unmodifiable(kinds),
        _make = make;
@@ -41,11 +41,11 @@ final class AppRecording {
   /// How many bytes the recording at a path has; 0 for none.
   final Future<int> Function(String path) sizeOf;
 
-  /// What was recorded here and sent.
-  final SentRecordings sent;
+  /// Those a web page holds.
+  final PageRecordings pages;
 
   /// How often each hint was shown.
-  final RecordHints hints;
+  final HintCounts hints;
 
   final Map<Object, RecordingChat> _$chats = {};
 
@@ -80,7 +80,6 @@ final class AppRecording {
     if (_$disposed) return;
     _$disposed = true;
     _$chats.clear();
-    sent.dispose();
     await _$session?.dispose();
   }
 }

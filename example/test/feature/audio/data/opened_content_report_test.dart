@@ -88,6 +88,26 @@ void main() {
     expect(server.calls, calls, reason: 'nothing is left to send');
   });
 
+  test('a message waits from the play that opened it until the server '
+      'answered', () async {
+    server.reachable.value = false;
+    final report = make();
+    addTearDown(report.dispose);
+    expect(report.waits(chat, 1), isTrue, reason: 'not read yet');
+    await report.load();
+    expect(report.waits(chat, 1), isFalse);
+
+    final opened = report.opened(chat, const {1});
+    expect(report.waits(chat, 1), isTrue, reason: 'on its way to be kept');
+    await opened;
+    expect(report.waits(chat, 1), isTrue);
+    expect(report.waits(chat, 2), isFalse);
+
+    server.reachable.value = true;
+    await pumpEventQueue();
+    expect(report.waits(chat, 1), isFalse);
+  });
+
   test('one opened before the kept ones are read goes with them', () async {
     server.reachable.value = false;
     final first = make();

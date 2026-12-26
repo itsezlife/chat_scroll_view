@@ -14,9 +14,6 @@ abstract interface class MessageSounds {
   /// A row shows [items] of the message [messageId].
   void shows(int messageId, List<MediaItem> items);
 
-  /// [items] with what is known here of the user's own recordings among them.
-  List<MediaItem> described(List<MediaItem> items);
-
   /// Whether the message [messageId] was opened, its voice heard or its round
   /// video seen: by the user, or for one of the user's own by whom they sent it
   /// to.
@@ -35,7 +32,7 @@ abstract interface class MessageSounds {
   /// [once] did not open [request], or could not go on; the chat says why.
   void onceRefused(ViewOnceRequest request, ViewOnceRefusal refusal);
 
-  /// Tells that [isOpened], [isSpent] or [described] may answer otherwise.
+  /// Tells that [isOpened] or [isSpent] may answer otherwise.
   Listenable get openedChanges;
 
   /// A press did not play; the chat says why.

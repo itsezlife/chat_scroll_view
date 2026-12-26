@@ -86,13 +86,8 @@ final class ChatPlayback implements MessageSounds {
   }
 
   @override
-  List<MediaItem> described(List<MediaItem> items) =>
-      _app.sent?.described(items) ?? items;
-
-  @override
   late final Listenable openedChanges = Listenable.merge([
     _app.openedContent,
-    _app.sent,
     _app.spent,
   ]);
 

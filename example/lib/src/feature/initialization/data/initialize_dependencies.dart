@@ -22,11 +22,12 @@ import 'package:chat_scroll_view_example/src/feature/app/controller/pre_ime_back
 import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/audio_composition.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/hint_counts.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/message_sound_files.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/opened_content_report.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/page_recordings.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/playback_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/recording_composition.dart';
-import 'package:chat_scroll_view_example/src/feature/audio/data/sent_recordings.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/take_player.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/tone_catalog_device.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/tone_picking.dart';
@@ -646,7 +647,7 @@ _dependencySteps = <String, _InitializationStep>{
       uploadMiddleware: dependencies.lab.uploadMiddleware,
       onSent: dependencies.audio.messageSent,
     );
-    final recordings = context.recordings = SentRecordings();
+    final recordings = context.recordings = PageRecordings();
     context
       ..outbox = outbox.outbox
       ..transfers = outbox.transfers
@@ -872,9 +873,10 @@ _dependencySteps = <String, _InitializationStep>{
       ),
       (files) => files.dispose(),
     );
-    final sent = context.recordings;
+    final pages = context.recordings;
+    final hints = HintCounts();
     context.deviceLibrary.files = (otherwise) =>
-        TakePlayer.route(sent.route(messages.route(otherwise)));
+        TakePlayer.route(pages.route(messages.route(otherwise)));
     // A chat that numbers what is sent on the device has rows of its own.
     Set<int> serverIdsOf(CachedChatId chat, Set<int> rows) =>
         switch (account.outbox.chat(ChatId.ofAccount(chat)).bindingOrNull) {
@@ -888,8 +890,12 @@ _dependencySteps = <String, _InitializationStep>{
       ports: context.sound,
       arbiter: audio.arbiter,
       library: context.deviceLibrary,
-      sent: sent,
       files: messages,
+      hints: hints,
+      account: AccountCacheOwner(
+        account.backend.session.account,
+        user: account.backend.session.user?.id.value,
+      ),
       // A phone plays a voice once it is here whole: the user's own is where
       // it was recorded, which the engine alone does not know.
       transfers: context.localTransfers,
@@ -918,7 +924,8 @@ _dependencySteps = <String, _InitializationStep>{
       arbiter: audio.arbiter,
       backends: dependencies.playback.backends,
       cues: audio.door,
-      sent: sent,
+      pages: pages,
+      hints: hints,
       lifecycle: context.lifecycle,
     );
   },

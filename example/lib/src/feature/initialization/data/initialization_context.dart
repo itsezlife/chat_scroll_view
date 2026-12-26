@@ -8,7 +8,7 @@ import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_connection.dart';
 import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/message_sound_bytes.dart';
-import 'package:chat_scroll_view_example/src/feature/audio/data/sent_recordings.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/page_recordings.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/data/attach_edits.dart';
@@ -239,7 +239,7 @@ final class InitializationContext {
 
   /// What is known of the user's own recordings, those a page holds among
   /// [localTransfers].
-  late final SentRecordings recordings;
+  late final PageRecordings recordings;
 
   /// The whole file of a voice, a round video or music, the user's own from
   /// this device.
