@@ -740,6 +740,8 @@ import 'panel_perf/acceptance_runner_test.dart'
 import 'panel_perf/acceptance_test.dart' as panel_perf_acceptance_test;
 import 'panel_perf/frame_metrics_test.dart' as panel_perf_frame_metrics_test;
 import 'panel_perf/report_test.dart' as panel_perf_report_test;
+import 'feature/audio/data/notice_previews_test.dart' as notice_previews_test;
+import 'feature/audio/data/tone_picking_test.dart' as tone_picking_test;
 
 void main() {
   group('backend/mention_directory_test.dart', mention_directory_test.main);
@@ -2228,4 +2230,9 @@ void main() {
     'feature/audio/controller/notice_sounds_test.dart',
     notice_sounds_test.main,
   );
+  group(
+    'feature/audio/data/notice_previews_test.dart',
+    notice_previews_test.main,
+  );
+  group('feature/audio/data/tone_picking_test.dart', tone_picking_test.main);
 }
