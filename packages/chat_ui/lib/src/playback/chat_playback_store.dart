@@ -2,100 +2,75 @@ import 'dart:async';
 
 import 'package:chat_ui/src/playback/playback_memory_codec.dart';
 import 'package:content_model/content_model.dart'
-    show KeyValueStore, StoredValue;
+    show KeyValueStore, LatestMap, WriteBehindRecord;
 import 'package:mpx_player/mpx_player.dart';
 
 /// What the shared player remembers over a restart, in the host's
 /// [KeyValueStore]: the speed of each slot and how far long items got.
 ///
-/// It is read whole by [load], before the player is made, and answers from
-/// memory. Writes go behind: what is kept in one go is one write, one write at
-/// a time. One that failed is made up for by the next.
+/// It answers from memory at once, so the player need not wait for the
+/// device: until [load] has read the record nothing is remembered, and what
+/// is kept or forgotten meanwhile wins over it. Writes go behind
+/// ([WriteBehindRecord]).
 final class ChatPlaybackStore implements PlaybackStore {
-  ChatPlaybackStore._(
-    this._storage,
-    this._namespace,
-    this._memory,
-    this.maxPositions,
-  );
-
-  static const String _name = 'playback';
-  static const int _version = 1;
-  static const PlaybackMemoryCodec _codec = PlaybackMemoryCodec();
-
-  /// Reads what [storage] has under [namespace], which is this store's alone.
-  /// A record it cannot read is as none. Fails when the storage does.
-  static Future<ChatPlaybackStore> load(
-    KeyValueStore storage, {
-    required String namespace,
-    int maxPositions = 100,
-  }) async {
-    final stored = await storage.read(namespace, _name);
-    final text = stored?.version == _version ? stored!.value : '{}';
-    return ChatPlaybackStore._(
-      storage,
-      namespace,
-      _codec.decode(text),
-      maxPositions,
+  /// A memory that has read nothing yet, of what is under [namespace], which
+  /// is this store's alone; [load] reads it. At most [maxPositions] places are
+  /// kept: the one kept longest ago makes room.
+  ChatPlaybackStore({required String namespace, int maxPositions = 100})
+    : _positions = LatestMap(limit: maxPositions) {
+    _record = WriteBehindRecord(
+      namespace: namespace,
+      key: 'playback',
+      version: 1,
+      codec: const PlaybackMemoryCodec(),
+      current: () =>
+          (speeds: _speeds, positions: Map.fromEntries(_positions.entries)),
+      merge: _merge,
     );
   }
 
-  final KeyValueStore _storage;
-  final String _namespace;
-  final PlaybackMemory _memory;
+  late final WriteBehindRecord<PlaybackMemory> _record;
+  final Map<PlaybackSlotKind, PlaybackKeptSpeed> _speeds = {};
+  final LatestMap<PlaybackItemKey, Duration> _positions;
 
-  /// The most places kept; the one kept longest ago makes room.
-  final int maxPositions;
+  // The places forgotten before the record was read.
+  final Set<PlaybackItemKey> _forgotten = {};
 
-  bool _isDirty = false;
-  bool _isWriting = false;
+  /// Reads what [storage] has, and keeps there from now on. Never fails.
+  Future<void> load(KeyValueStore storage) => _record.load(storage);
 
-  @override
-  PlaybackKeptSpeed? speedOf(PlaybackSlotKind slot) => _memory.speeds[slot];
-
-  @override
-  void keepSpeed(PlaybackSlotKind slot, PlaybackKeptSpeed speed) {
-    _memory.speeds[slot] = speed;
-    _changed();
+  void _merge(PlaybackMemory kept) {
+    kept.speeds.forEach((slot, speed) => _speeds[slot] ??= speed);
+    _positions.addOlder(
+      kept.positions.entries.where((entry) => !_forgotten.contains(entry.key)),
+    );
+    _forgotten.clear();
   }
 
   @override
-  Duration? positionOf(PlaybackItemKey key) => _memory.positions[key];
+  PlaybackKeptSpeed? speedOf(PlaybackSlotKind slot) => _speeds[slot];
+
+  @override
+  void keepSpeed(PlaybackSlotKind slot, PlaybackKeptSpeed speed) {
+    _speeds[slot] = speed;
+    unawaited(_record.changed());
+  }
+
+  @override
+  Duration? positionOf(PlaybackItemKey key) => _positions[key];
 
   @override
   void keepPosition(PlaybackItemKey key, Duration position) {
-    final positions = _memory.positions
-      ..remove(key)
-      ..[key] = position;
-    if (positions.length > maxPositions) positions.remove(positions.keys.first);
-    _changed();
+    _forgotten.remove(key);
+    _positions.keep(key, position);
+    unawaited(_record.changed());
   }
 
   @override
   void forgetPosition(PlaybackItemKey key) {
-    if (_memory.positions.remove(key) != null) _changed();
-  }
-
-  void _changed() {
-    _isDirty = true;
-    if (_isWriting) return;
-    _isWriting = true;
-    scheduleMicrotask(_write);
-  }
-
-  Future<void> _write() async {
-    while (_isDirty) {
-      _isDirty = false;
-      try {
-        await _storage.write(
-          _namespace,
-          _name,
-          StoredValue(_codec.encode(_memory), version: _version),
-        );
-      } on Exception {
-        // The memory has it all, and the next change writes it all.
-      }
-    }
-    _isWriting = false;
+    final wasKept = _positions.forget(key) != null;
+    // The record may have one: it is written without it.
+    final mayBeKept = !_record.isRead && _forgotten.add(key);
+    if (wasKept || mayBeKept) unawaited(_record.changed());
   }
 }

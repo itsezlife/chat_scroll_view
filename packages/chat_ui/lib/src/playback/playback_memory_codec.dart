@@ -16,8 +16,8 @@ typedef PlaybackMemory = ({
 ///  "positions": [{"owner": "…", "id": "…", "at": 420250}]}
 /// ```
 ///
-/// `at` is in milliseconds. Decoding is lenient: what cannot be read is left
-/// out, and text that is no such record is an empty memory.
+/// `at` is in milliseconds. An entry that cannot be read is left out; text
+/// that is no such record throws a [FormatException].
 final class PlaybackMemoryCodec extends Codec<PlaybackMemory, String> {
   /// Creates the codec.
   const PlaybackMemoryCodec();
@@ -64,12 +64,10 @@ final class _Decoder extends Converter<String, PlaybackMemory> {
       speeds: <PlaybackSlotKind, PlaybackKeptSpeed>{},
       positions: <PlaybackItemKey, Duration>{},
     );
-    final Object? json;
-    try {
-      json = jsonDecode(input);
-    } on FormatException {
-      return memory;
-    }
+    final json = switch (jsonDecode(input)) {
+      final Map<String, Object?> json => json,
+      _ => throw const FormatException('What a player remembers is no object'),
+    };
     if (json case {_Key.speeds: final Map<String, Object?> speeds}) {
       for (final slot in PlaybackSlotKind.values) {
         if (speeds[slot.name]

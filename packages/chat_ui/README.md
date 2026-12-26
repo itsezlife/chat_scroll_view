@@ -486,7 +486,7 @@ final float = FloatingMediaController(
   player: player, // the app's one
   rows: rowPictures, // the MediaRowPictures the chats have in scope
   policy: FloatingMediaPolicy.of(platform),
-  places: await FloatingMediaPlacesStore.load(storage, namespace: 'float'),
+  places: FloatingMediaPlacesStore(namespace: 'float')..load(storage),
   recording: isRecordingRound, // hides it; the item plays on
 )..addRevealListener((item) => router.reveal(item.key)); // a double tap
 
@@ -580,7 +580,7 @@ The app has one `SharedPlayer`; a chat gives it what its rows show. A
 the host reads them from its messages.
 
 ```dart
-final store = await ChatPlaybackStore.load(keyValues, namespace: 'player');
+final store = ChatPlaybackStore(namespace: 'player')..load(keyValues);
 final player = PolicySharedPlayer(
   // …
   store: store,

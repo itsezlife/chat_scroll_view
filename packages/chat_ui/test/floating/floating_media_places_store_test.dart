@@ -14,12 +14,14 @@ void main() {
   late FakeKeyValueStore storage;
   setUp(() => storage = FakeKeyValueStore());
 
-  Future<FloatingMediaPlacesStore> load({int maxPlaces = 16}) =>
-      FloatingMediaPlacesStore.load(
-        storage,
-        namespace: 'float',
-        maxPlaces: maxPlaces,
-      );
+  Future<FloatingMediaPlacesStore> load({int maxPlaces = 16}) async {
+    final store = FloatingMediaPlacesStore(
+      namespace: 'float',
+      maxPlaces: maxPlaces,
+    );
+    await store.load(storage);
+    return store;
+  }
 
   const FloatingMediaPlaceKey upright = (slot: 'round', window: Size(390, 844));
   const FloatingMediaPlaceKey any = (slot: 'round', window: null);
@@ -52,6 +54,36 @@ void main() {
     store.keepPlace(any, corner);
     await pumpEventQueue();
     expect((await load()).placeOf(upright), side);
+  });
+
+  test('one kept before the places are read wins over the kept one', () async {
+    (await load())
+      ..keepPlace(upright, side)
+      ..keepPlace(any, side);
+    await pumpEventQueue();
+    final places = FloatingMediaPlacesStore(namespace: 'float');
+    expect(places.placeOf(upright), isNull);
+    places.keepPlace(any, corner);
+    expect(places.placeOf(any), corner);
+    await places.load(storage);
+    expect(places.placeOf(upright), side);
+    expect(places.placeOf(any), corner);
+  });
+
+  test('a storage that cannot be read leaves what this run kept', () async {
+    final places = FloatingMediaPlacesStore(namespace: 'float')
+      ..keepPlace(any, side);
+    await places.load(storage..failure = Exception('no storage'));
+    expect(places.placeOf(any), side);
+  });
+
+  test('a write that failed is told', () async {
+    final store = await load();
+    final events = RecordingDiagnostics.install();
+    final failure = storage.failure = Exception('full');
+    store.keepPlace(upright, side);
+    await pumpEventQueue();
+    expect([for (final event in events.events) event.error], [failure]);
   });
 
   test('the place kept longest ago makes room', () async {

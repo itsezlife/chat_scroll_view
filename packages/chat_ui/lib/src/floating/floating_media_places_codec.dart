@@ -11,8 +11,8 @@ import 'package:chat_ui/src/floating/floating_media_places.dart';
 ///  {"slot": "round", "right": true, "bottom": false, "area": "chat"}]
 /// ```
 ///
-/// Decoding is lenient: what cannot be read is left out, and text that is no
-/// such record is no places.
+/// An entry that cannot be read is left out; text that is no such record
+/// throws a [FormatException].
 final class FloatingMediaPlacesCodec
     extends Codec<Map<FloatingMediaPlaceKey, FloatingMediaPlace>, String> {
   /// Creates the codec.
@@ -67,14 +67,11 @@ final class _Decoder
 
   @override
   Map<FloatingMediaPlaceKey, FloatingMediaPlace> convert(String input) {
-    final Object? json;
-    try {
-      json = jsonDecode(input);
-    } on FormatException {
-      return {};
-    }
+    final json = switch (jsonDecode(input)) {
+      final List<Object?> json => json,
+      _ => throw const FormatException('Kept places are no list'),
+    };
     final places = <FloatingMediaPlaceKey, FloatingMediaPlace>{};
-    if (json is! List<Object?>) return places;
     for (final kept in json) {
       if (kept
           case {_Key.slot: final String slot, _Key.right: final bool isRight} &&

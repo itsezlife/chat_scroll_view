@@ -4,78 +4,42 @@ import 'package:chat_ui/src/floating/floating_media_place.dart';
 import 'package:chat_ui/src/floating/floating_media_places.dart';
 import 'package:chat_ui/src/floating/floating_media_places_codec.dart';
 import 'package:content_model/content_model.dart'
-    show KeyValueStore, StoredValue;
+    show KeyValueStore, LatestMap, WriteBehindRecord;
 
 /// [FloatingMediaPlaces] in the host's [KeyValueStore].
 ///
-/// [load] reads it whole, and it answers from memory. Writes go behind, one
-/// at a time; one that failed is made up for by the next.
+/// It answers from memory at once: until [load] has read the record no place
+/// is known, and one kept meanwhile wins over it. Writes go behind
+/// ([WriteBehindRecord]).
 final class FloatingMediaPlacesStore implements FloatingMediaPlaces {
-  FloatingMediaPlacesStore._(
-    this._storage,
-    this._namespace,
-    this._places,
-    this.maxPlaces,
-  );
-
-  static const String _name = 'places';
-  static const int _version = 1;
-  static const FloatingMediaPlacesCodec _codec = FloatingMediaPlacesCodec();
-
-  /// Reads what [storage] has under [namespace], which is this store's alone.
-  /// A record it cannot read is as none. Fails when the storage does.
-  static Future<FloatingMediaPlacesStore> load(
-    KeyValueStore storage, {
-    required String namespace,
-    int maxPlaces = 16,
-  }) async {
-    final stored = await storage.read(namespace, _name);
-    return FloatingMediaPlacesStore._(
-      storage,
-      namespace,
-      stored?.version == _version ? _codec.decode(stored!.value) : {},
-      maxPlaces,
+  /// Places not read yet, of what is under [namespace], which is this store's
+  /// alone; [load] reads them. At most [maxPlaces] are kept: the one kept
+  /// longest ago makes room.
+  FloatingMediaPlacesStore({required String namespace, int maxPlaces = 16})
+    : _places = LatestMap(limit: maxPlaces) {
+    _record = WriteBehindRecord(
+      namespace: namespace,
+      key: 'places',
+      version: 1,
+      codec: const FloatingMediaPlacesCodec(),
+      current: () => Map.fromEntries(_places.entries),
+      merge: (kept) => _places.addOlder(kept.entries),
     );
   }
 
-  final KeyValueStore _storage;
-  final String _namespace;
-  final Map<FloatingMediaPlaceKey, FloatingMediaPlace> _places;
+  late final WriteBehindRecord<Map<FloatingMediaPlaceKey, FloatingMediaPlace>>
+  _record;
+  final LatestMap<FloatingMediaPlaceKey, FloatingMediaPlace> _places;
 
-  /// The most places kept; the one kept longest ago makes room.
-  final int maxPlaces;
-
-  bool _isDirty = false;
-  bool _isWriting = false;
+  /// Reads what [storage] has, and keeps there from now on. Never fails.
+  Future<void> load(KeyValueStore storage) => _record.load(storage);
 
   @override
   FloatingMediaPlace? placeOf(FloatingMediaPlaceKey key) => _places[key];
 
   @override
   void keepPlace(FloatingMediaPlaceKey key, FloatingMediaPlace place) {
-    _places
-      ..remove(key)
-      ..[key] = place;
-    if (_places.length > maxPlaces) _places.remove(_places.keys.first);
-    _isDirty = true;
-    if (_isWriting) return;
-    _isWriting = true;
-    scheduleMicrotask(_write);
-  }
-
-  Future<void> _write() async {
-    while (_isDirty) {
-      _isDirty = false;
-      try {
-        await _storage.write(
-          _namespace,
-          _name,
-          StoredValue(_codec.encode(_places), version: _version),
-        );
-      } on Exception {
-        // The memory has it all, and the next change writes it all.
-      }
-    }
-    _isWriting = false;
+    _places.keep(key, place);
+    unawaited(_record.changed());
   }
 }

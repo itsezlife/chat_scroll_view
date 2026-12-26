@@ -80,8 +80,10 @@ import 'store/key_value_preference_store_test.dart'
     as key_value_preference_store_test;
 import 'store/key_value_recents_store_test.dart'
     as key_value_recents_store_test;
+import 'store/latest_map_test.dart' as latest_map_test;
 import 'store/loaded_stores_only_test.dart' as loaded_stores_only_test;
 import 'store/stored_content_library_test.dart' as stored_content_library_test;
+import 'store/write_behind_record_test.dart' as write_behind_record_test;
 import 'sync/chat_filter_test.dart' as chat_filter_test;
 import 'sync/chat_list_patch_test.dart' as chat_list_patch_test;
 import 'sync/chat_list_test.dart' as chat_list_test;
@@ -241,11 +243,13 @@ void main() {
     'store/key_value_recents_store_test.dart',
     key_value_recents_store_test.main,
   );
+  group('store/latest_map_test.dart', latest_map_test.main);
   group('store/loaded_stores_only_test.dart', loaded_stores_only_test.main);
   group(
     'store/stored_content_library_test.dart',
     stored_content_library_test.main,
   );
+  group('store/write_behind_record_test.dart', write_behind_record_test.main);
   group('sync/chat_filter_test.dart', chat_filter_test.main);
   group('sync/chat_list_patch_test.dart', chat_list_patch_test.main);
   group('sync/chat_list_test.dart', chat_list_test.main);
