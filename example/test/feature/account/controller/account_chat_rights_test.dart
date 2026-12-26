@@ -45,6 +45,7 @@ final class _Chats implements AccountChats {
 
 void main() {
   late _Chats server;
+  late FakeKeyValueStore storage;
   late listen.ValueNotifier<List<ChatSummary>> chats;
   late AccountChatFacts facts;
   late AccountChatRights rights;
@@ -65,9 +66,10 @@ void main() {
   setUp(() {
     server = _Chats();
     chats = listen.ValueNotifier(const []);
+    storage = FakeKeyValueStore();
     facts = AccountChatFacts(
       chats: server,
-      storage: FakeKeyValueStore(),
+      storage: storage,
       connection: ConnectionMonitor(network: true),
     );
     rights = AccountChatRights(facts: facts, chats: chats);
@@ -126,6 +128,47 @@ void main() {
 
     chats.value = [summary(rights: _small)];
     expect(rights.now(_team), _small);
+  });
+
+  // The rights the next launch opens the chat with, the server not reached.
+  Future<ChatRights?> nextLaunch() async {
+    final next = AccountChatFacts(
+      chats: _Chats()..failure = const ChatsUnreachable(),
+      storage: storage,
+      connection: ConnectionMonitor(network: false),
+    );
+    addTearDown(next.dispose);
+    final chat = await next.open(_team);
+    await pumpEventQueue();
+    return chat.value.facts.rights;
+  }
+
+  test('a chat the user was removed from is one at the next launch too, with '
+      'the server not reached; until it is back', () async {
+    chats.value = [summary(rights: _silent)];
+    chats.value = const [];
+    expect(await nextLaunch(), const ChatRights.removed());
+
+    chats.value = [summary(rights: _small)];
+    expect(await nextLaunch(), isNull);
+  });
+
+  test('an answer asked for before the user was removed is not kept', () async {
+    chats.value = [summary(rights: _silent)];
+    server.answer = const ChatFacts(rights: _small);
+    facts.of(_team);
+    chats.value = const [];
+    await pumpEventQueue();
+    expect(await nextLaunch(), const ChatRights.removed());
+  });
+
+  test('a direct chat the user deleted is not one they were removed from at '
+      'the next launch', () async {
+    chats.value = [
+      ChatSummary(chat: _team, title: 'Ada', kind: ChatKind.direct),
+    ];
+    chats.value = const [];
+    expect(await nextLaunch(), isNull);
   });
 
   test('each change is told once to who listens, whichever way it came; '

@@ -116,6 +116,7 @@ void main() {
       await rig.commands.draft(rig.group, const RichText.plain('Hi')),
       _done,
     );
+    rig.reach(reachable: true);
     final [group] = await rig.source.chatsById([rig.group]);
     expect(group.draft?.text.plain, 'Hi');
   });

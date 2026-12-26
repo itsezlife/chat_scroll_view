@@ -65,15 +65,12 @@ final class ChatServerHistory {
       );
 
   /// What was sent or posted into [chatId], oldest first; the messages of
-  /// [ids] alone where given.
-  Future<List<ChatServerMessage>> sent(ChatId chatId, {Set<int>? ids}) =>
-      _server.requests.answer(
-        ChatServerRequest.sentMessages,
-        () => [
-          for (final message in _server.history(chatId))
-            if (ids?.contains(message.id) ?? true) message,
-        ],
-      );
+  /// [ids] alone where given. No request: a device that numbers its own rows
+  /// holds what it sent, and this process holds it for the device.
+  List<ChatServerMessage> sent(ChatId chatId, {Set<int>? ids}) => [
+    for (final message in _server.history(chatId))
+      if (ids?.contains(message.id) ?? true) message,
+  ];
 
   /// The message [id] of the history [chatId] starts with, as it is now; null
   /// for one deleted, or not of it. For the server's own use.

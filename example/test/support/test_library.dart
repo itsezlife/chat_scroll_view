@@ -26,10 +26,7 @@ final class TestLibrary {
            files: files,
          ),
        ) {
-    _server.requests.isCut = () {
-      if (!cut) asked++;
-      return cut;
-    };
+    _server.requests.isCut = () => cut;
     library = AccountLibrary$Fake(_server, pageSize: pageSize);
     addTearDown(() {
       library.dispose();
@@ -57,9 +54,8 @@ final class TestLibrary {
   /// How long each answer takes.
   set latency(Duration latency) => _server.requests.latency = latency;
 
-  /// How many requests reached the server; one that takes time counts again
-  /// as its answer goes out.
-  int asked = 0;
+  /// How many requests reached the server.
+  int get asked => _server.requests.reached;
 }
 
 /// A piece of content a test names, its file no real one.

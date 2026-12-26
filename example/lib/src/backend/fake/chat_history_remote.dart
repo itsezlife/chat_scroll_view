@@ -116,9 +116,9 @@ final class ChatHistoryRemote$Fake implements ChatHistoryRemote {
   }
 }
 
-/// The same messages as a chat's binding asks for them, for rows the device
-/// numbers itself: a request too, whose failure the binding makes good at its
-/// next restore.
+/// What was sent into the chats, for rows the device numbers itself: the
+/// device's own copy, which outlives a server that cannot be reached. It is
+/// read from the server's records, which this process keeps for both.
 final class OutboxHistory$Fake implements OutboxHistory {
   /// The messages the server stores, as the rows read them.
   const OutboxHistory$Fake(this._server, this._rows);
@@ -140,7 +140,7 @@ final class OutboxHistory$Fake implements OutboxHistory {
     ChatId chatId, {
     Set<int>? ids,
   }) async => [
-    for (final message in await _server.messages.sent(chatId, ids: ids))
+    for (final message in _server.messages.sent(chatId, ids: ids))
       _storedOf(chatId, message),
   ];
 

@@ -3889,4 +3889,22 @@ class AppLocalizationsRu extends AppLocalizations {
   String attachFilesDate(String day, String month, String year) {
     return '$day.$month.$year';
   }
+
+  @override
+  String get labServerPushes => 'Сервер меняет этот чат';
+
+  @override
+  String labServerRights(String rights) {
+    String _temp0 = intl.Intl.selectLogic(rights, {
+      'member': 'Разрешить мне здесь всё',
+      'readOnly': 'Оставить мне только чтение',
+      'banned': 'Запретить мне медиа и стикеры',
+      'slowMode': 'Включить медленный режим',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get labServerRemove => 'Исключить меня из этого чата';
 }

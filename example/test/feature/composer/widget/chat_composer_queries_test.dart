@@ -126,11 +126,7 @@ void main() {
         'taps', (tester) async {
       final rig = await pump(tester);
       var cut = true;
-      var asked = 0;
-      requests.isCut = () {
-        asked++;
-        return cut;
-      };
+      requests.isCut = () => cut;
       await rig.typeInField(tester, '@al');
       await tester.pumpAndSettle();
       final line = find.byKey(ChatSuggestions.failedKey);
@@ -139,16 +135,15 @@ void main() {
       expectChromeText(tester, within: line);
 
       cut = false;
-      asked = 0;
+      final before = requests.reached;
       requests.latency = const Duration(milliseconds: 100);
       final at = tester.getCenter(line);
       for (var tap = 0; tap < 3; tap++) {
         await tester.tapAt(at);
       }
-      // As it goes out; the other two are of when it arrives and returns.
-      expect(asked, 1);
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pumpAndSettle();
+      expect(requests.reached - before, 1);
       expect(find.text('@alice'), findsOneWidget);
       expect(rig.set.composer.hasFocus, isTrue);
     });

@@ -89,7 +89,8 @@ void main() {
         )).items)
           tag.label,
       ];
-      expect((await tagsOf(a), await tagsOf(b)), (['#ours'], ['#theirs']));
+      expect(await tagsOf(a), ['#ours']);
+      expect(await tagsOf(b), ['#theirs']);
     });
 
     test(

@@ -75,7 +75,6 @@ Future<bool> _reached(
       _ada,
       null,
     ),
-    ChatServerRequest.sentMessages => server.messages.sent(_ada),
     ChatServerRequest.mediaOnDevice => backend.messages.mediaOnDevice(),
     ChatServerRequest.statuses => backend.presence.statuses(const [UserId(7)]),
     ChatServerRequest.chatOnline => backend.presence.chatOnline(_ada),

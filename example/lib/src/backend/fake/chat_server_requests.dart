@@ -31,9 +31,6 @@ enum ChatServerRequest {
   /// `MessageChangesSource.changesSince`.
   messageChanges,
 
-  /// [ChatServerHistory.sent].
-  sentMessages,
-
   /// `AccountMessages.mediaOnDevice`.
   mediaOnDevice,
 
@@ -157,13 +154,17 @@ final class ChatServerRequests {
   /// The kinds of request the server refuses, each with the code it says.
   final Map<ChatServerRequest, String> refusals = {};
 
+  /// How many requests have reached the server.
+  int get reached => _$reached;
+  int _$reached = 0;
+
   static bool _never() => false;
 
   /// The answer of [handler] to [request], run when it reaches the server.
   ///
   /// Throws [ChatServerUnreachable] when the server is not reached as the
-  /// request goes out or while it is under way, and when it is gone before the
-  /// answer is back (what was asked may then be done); [ChatServerRefused] for
+  /// request goes out or while it is under way, and when it is gone before a
+  /// [handler] that takes its own time is done (what was asked may then be done); [ChatServerRefused] for
   /// a refusal, which a [handler] may throw too.
   Future<T> answer<T>(
     ChatServerRequest request,
@@ -175,10 +176,13 @@ final class ChatServerRequests {
       await Future<void>.delayed(latency);
       if (isCut()) throw const ChatServerUnreachable();
     }
+    _$reached++;
     if (refusals[request] case final code?) throw ChatServerRefused(code);
-    final answer = await handler();
+    final answer = handler();
+    if (answer is! Future<T>) return answer;
+    final late = await answer;
     if (isCut()) throw const ChatServerUnreachable();
-    return answer;
+    return late;
   }
 }
 

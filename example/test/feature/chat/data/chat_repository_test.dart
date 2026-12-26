@@ -8,6 +8,7 @@ library;
 import 'dart:async';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
@@ -409,14 +410,13 @@ void main() {
       addTearDown(synced.dispose);
       const chat = ChatId('ada');
       final server = LabBackend(synced.account).server!;
-      var reached = false;
-      server.requests.isCut = () => !reached;
+      server.requests.refusals[ChatServerRequest.chatFacts] = 'no';
 
       final opened = await synced.account.chats.open(chat);
       expect(opened.facts.value.facts, const ChatFacts());
 
       await _until(() => opened.facts.value is ChatFactsState$Failed);
-      reached = true;
+      server.requests.refusals.clear();
       const facts = ChatFacts(memberCount: 3);
       server.changeChatFacts(chat, facts);
       await _until(() => opened.facts.value is ChatFactsState$Loaded);

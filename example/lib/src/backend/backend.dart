@@ -18,6 +18,7 @@ import 'package:chat_scroll_view_example/src/backend/push_devices.dart';
 import 'package:chat_scroll_view_example/src/common/model/available_reactions.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_facts.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/model/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/common/model/message_edit.dart';
 import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
@@ -330,7 +331,8 @@ abstract interface class AccountChats {
   /// list: how many members it has, its slow mode, the documents its messages
   /// name, and the user's rights in it where the server tells them here (one
   /// that tells them with the chat's summary may leave them out). A chat the
-  /// server does not have is answered with what holds in every chat.
+  /// server does not have is answered with what holds in every chat, and one
+  /// the user is no longer in with [ChatRights.removed].
   ///
   /// Asked as a chat opens. Facts may change when account sync tells the
   /// chat's summary again.

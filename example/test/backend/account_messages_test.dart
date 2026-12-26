@@ -27,6 +27,7 @@ import 'package:chat_scroll_view_example/src/backend/supabase/sync_source_supaba
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/model/message_edit.dart';
 import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
 import 'package:chat_scroll_view_example/src/common/storage/chat_message_cache_codec.dart';
@@ -149,6 +150,34 @@ void main() {
   }
 
   group(r'AccountMessages$Supabase:', _supabaseOnly);
+
+  test(r'AccountMessages$Fake: a send into a chat the user was taken out of '
+      'is denied as one, and nothing is stored', () async {
+    const team = ChatId('team');
+    final server = ChatServer$Fake(
+      seed: TestAccount.of(shipped: 0, const [
+        SeedChat(id: team, title: 'Team', kind: ChatDeliveryKind.group),
+      ]),
+    )..open(team, nextId: 0);
+    addTearDown(server.dispose);
+    final messages = AccountMessages$Fake(
+      server,
+      rows: ChatServerRows(OutgoingMedia()),
+    );
+    server.removeFromChat(team);
+
+    expect(
+      await messages.sender.send(_send(team, 'c1', 'Hi')),
+      isA<OutgoingSendAnswer$Denied<OutgoingPayload>>().having(
+        (answer) => answer.reason,
+        'reason',
+        const DenialReason.noWriteAccess(
+          WriteAccess.custom(ChatRights.removedAccess),
+        ),
+      ),
+    );
+    expect(server.history(team), isEmpty);
+  });
 }
 
 OutgoingSendRequest<OutgoingPayload> _send(

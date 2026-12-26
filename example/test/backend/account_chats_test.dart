@@ -21,6 +21,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_facts.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_rights.dart';
 import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -155,6 +156,39 @@ void main() {
       server.requests.refusals.clear();
       expect(failure(), isNull);
     });
+  });
+
+  test('a chat the user was taken out of is answered with that, by this run '
+      'of the server and the next', () async {
+    final store = FakeKeyValueStore();
+    Future<ChatServer$Fake> launch() async {
+      final server = await ChatServer$Fake.load(
+        store,
+        seed: const AccountSeed(
+          self: TestAccount.me,
+          chats: [
+            SeedChat(id: _team, title: 'Team', kind: ChatDeliveryKind.group),
+          ],
+        ),
+      );
+      addTearDown(server.dispose);
+      return server;
+    }
+
+    final first = await launch();
+    first.removeFromChat(_team);
+    await pumpEventQueue();
+    for (final server in [first, await launch()]) {
+      expect(server.isRemovedFrom(_team), isTrue);
+      await expectLater(
+        server.chatFacts(_team),
+        throwsA(isA<ChatServerRefused>()),
+      );
+      expect(
+        await AccountChats$Fake(server).facts(_team),
+        const ChatFacts(rights: ChatRights.removed()),
+      );
+    }
   });
 
   test('facts the server changes are told by the log as the chat again, and '
