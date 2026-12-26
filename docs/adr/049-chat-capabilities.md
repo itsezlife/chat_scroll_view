@@ -13,6 +13,7 @@ holds.
 message-media-transfers map, ticket 20, revised by ticket 24 and the
 acceptance pass; refined at issue slicing: the feedback type, the copy hook, the album limit and panel page availability)  
 **Date**: 2026-11-26  
+**Amended**: 2026-12-26 — where a host's rights come from, and the form of a chat the user was removed from; see the amendment before "Why"  
 **Relates to**: [ADR 012](012-cross-platform-selection-policies.md) (policy shape),
 [ADR 020](020-package-topology.md) (amended: `chat_capabilities`),
 [ADR 023](023-data-layering-and-persistence.md) (`package:listen`),
@@ -253,6 +254,20 @@ messages, as for protection). A resolved outcome per message from the host
 (every host would write this table again). A denial reason per obstacle as
 its own sealed form (eight new cases in every host's switch; the enum keeps
 them in one). Dimming a denied Edit entry with a reason (no platform does).
+
+## Amendment (2026-12-26): where the rights come from, and removal
+
+The packages still take one resolved value and do not ask where it came from.
+What the reference host does:
+
+| Item | Decision |
+| --- | --- |
+| Sources | A chat's summary (`ChatSummary.rights`, [ADR 053](053-account-sync.md)), else a request made for the chat, else nothing denied beside what the chat's kind does |
+| One value | The host merges them in one place; the open chat and the chat list read the same value, and neither knows which source filled it |
+| Asking | The list asks nothing. An answer to a request is good for a minute; a chat told again by the log is asked for once more only while it is on the screen |
+| Slow mode | Not a right: its interval is a fact of the chat, asked for with the member count |
+| A change while the chat is open | At once, when the summary carries the rights: the composer takes its denied form |
+| The user removed from a group or a channel | `WriteAccess.custom('removed')`: the row leaves the list, the open chat stays readable, the input row is replaced by a bar, no message is editable. A direct chat that was deleted is written in again |
 
 ## Why
 
