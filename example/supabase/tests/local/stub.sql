@@ -6,8 +6,8 @@
 -- from the request's JWT claims (a test sets request.jwt.claims), the
 -- extensions schema, the supabase_realtime publication, the realtime
 -- schema's broadcast table and functions, pg_net's request queue and
--- net.http_post, Vault's create_secret and decrypted_secrets, and Supabase's
--- default grants (every table and function in public granted to the API
+-- net.http_post, Vault's create_secret and decrypted_secrets, Storage's
+-- buckets and objects, and Supabase's default grants (every table and function in public granted to the API
 -- roles; row level security is what keeps rows apart).
 
 do $$
@@ -184,3 +184,26 @@ as $$
   values (new_name, new_description, new_secret)
   returning id;
 $$;
+
+-- Storage, as Supabase has it: a file is a row of storage.objects named by its
+-- bucket and path, its size in metadata, read through the select policies.
+create schema if not exists storage;
+
+create table if not exists storage.buckets (
+  id text primary key,
+  name text not null unique,
+  public boolean not null default false
+);
+
+create table if not exists storage.objects (
+  id uuid primary key default gen_random_uuid(),
+  bucket_id text references storage.buckets (id),
+  name text,
+  metadata jsonb,
+  unique (bucket_id, name)
+);
+
+alter table storage.buckets enable row level security;
+alter table storage.objects enable row level security;
+grant usage on schema storage to anon, authenticated, service_role;
+grant all on storage.buckets, storage.objects to anon, authenticated, service_role;

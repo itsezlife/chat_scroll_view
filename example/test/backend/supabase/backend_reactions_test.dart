@@ -19,6 +19,7 @@ import 'package:chat_scroll_view_example/src/backend/supabase/account_reactions_
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_client.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_reactions_adapter.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport_supabase.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -63,7 +64,13 @@ Future<ChatActionAnswer> _sent(ChatActionSender sender, ChatAction action) =>
     );
 
 AccountReactions _reactionsOf(BackendServer$Fake server) =>
-    AccountReactions$Supabase(server.client);
+    AccountReactions$Supabase(
+      server.client,
+      session: BackendSession(
+        client: server.client,
+        store: FakeKeyValueStore(),
+      ),
+    );
 
 void main() {
   group('the actions', () {

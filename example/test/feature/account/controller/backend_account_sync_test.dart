@@ -60,7 +60,13 @@ void main() {
         session: TestAccount.session,
         commands: AccountCommands$Supabase(server.client),
       ),
-      reactions: AccountReactions$Supabase(server.client),
+      reactions: AccountReactions$Supabase(
+        server.client,
+        session: BackendSession(
+          client: server.client,
+          store: FakeKeyValueStore(),
+        ),
+      ),
       describe: BundledPacks.describe,
     );
     // A phone's policy that pauses at once in the background.
