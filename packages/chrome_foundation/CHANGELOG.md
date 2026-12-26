@@ -6,6 +6,10 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (the chat behind a round video)
+
+- `RecordRoundTokens.veil` is the palette's `contentFade`, not its `surface`.
+
 ### Changed (audio, reviewed)
 
 - `HeaderPanelController`: a listener added twice hears once, and nothing is

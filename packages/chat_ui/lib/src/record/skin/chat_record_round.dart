@@ -52,8 +52,9 @@ class ChatRecordRound extends StatefulWidget {
   /// What is drawn.
   final ChatRecordRoundSkin skin;
 
-  /// How much of the height at the bottom the composer has, the keyboard
-  /// under it included.
+  /// How much of the height at the bottom is under the top of the composer's
+  /// row, the keyboard under it included. Nothing of the picture is there but
+  /// the dark, which goes on to the bottom.
   final double covered;
 
   /// The moving picture, in a square the circle is cut from; null for the

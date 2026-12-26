@@ -36,6 +36,7 @@ class MessageRowFrame
     required this.runLayout,
     required this.bubble,
     this.avatar,
+    this.bubbleTakesGutter = false,
     super.key,
   });
 
@@ -50,6 +51,28 @@ class MessageRowFrame
 
   /// The bubble, constrained to the theme's bubble cap.
   final Widget bubble;
+
+  /// Whether [bubble] places itself in all the width of the row, the avatar's
+  /// gutter with it (a `MediaRowRoom` of [gutterOf]): media that grows may be
+  /// wider than the bubble cap ([capIn]).
+  final bool bubbleTakesGutter;
+
+  /// The room beside the bubble of a row of [theme], the avatar's.
+  static double gutterOf(
+    ChatMessageThemeData theme, {
+    required bool outgoing,
+  }) => outgoing ? 0 : theme.avatarSize + theme.avatarGap;
+
+  /// The bubble cap of a row of [theme] whose bubble was given all its [room]
+  /// ([bubbleTakesGutter]).
+  static double capIn(
+    double room,
+    ChatMessageThemeData theme, {
+    required bool outgoing,
+  }) => theme.bubbleCap(
+    room + theme.padding.horizontal,
+    hasAvatarGutter: !outgoing,
+  );
 
   /// The avatar of an incoming row; null leaves its gutter empty.
   final Widget? avatar;
@@ -70,6 +93,7 @@ class MessageRowFrame
         outgoing: outgoing,
         runLayout: runLayout,
         textDirection: Directionality.of(context),
+        bubbleTakesGutter: bubbleTakesGutter,
       );
 
   @override
@@ -81,6 +105,7 @@ class MessageRowFrame
       ..theme = theme
       ..outgoing = outgoing
       ..runLayout = runLayout
+      ..bubbleTakesGutter = bubbleTakesGutter
       ..textDirection = Directionality.of(context);
   }
 }
@@ -94,7 +119,9 @@ class RenderMessageRowFrame extends RenderBox
     required bool outgoing,
     required MessageRunLayout runLayout,
     required TextDirection textDirection,
+    bool bubbleTakesGutter = false,
   }) : _theme = theme,
+       _bubbleTakesGutter = bubbleTakesGutter,
        _outgoing = outgoing,
        _runLayout = runLayout,
        _textDirection = textDirection;
@@ -120,6 +147,13 @@ class RenderMessageRowFrame extends RenderBox
     markNeedsLayout();
   }
 
+  bool _bubbleTakesGutter;
+  set bubbleTakesGutter(bool value) {
+    if (value == _bubbleTakesGutter) return;
+    _bubbleTakesGutter = value;
+    markNeedsLayout();
+  }
+
   TextDirection _textDirection;
   set textDirection(TextDirection value) {
     if (value == _textDirection) return;
@@ -131,7 +165,7 @@ class RenderMessageRowFrame extends RenderBox
   RenderBox? get _avatar => childForSlot(MessageRowSlot.avatar);
 
   @override
-  // The avatar first, as it leads the row: paint and semantics order.
+  // The avatar first, as it leads the row: semantics order.
   Iterable<RenderBox> get children => [?_avatar, ?_bubble];
 
   @override
@@ -161,12 +195,23 @@ class RenderMessageRowFrame extends RenderBox
     final bottom = theme.bottomInset(isLastInRun: _runLayout.isLastInSenderRun);
     final left = columnLeft + theme.padding.left;
     final inner = math.max<double>(0, columnWidth - theme.padding.horizontal);
-    final gutter = _outgoing ? 0.0 : theme.avatarSize + theme.avatarGap;
+    final ltr = _textDirection == TextDirection.ltr;
+    final gutter = _outgoing || _bubbleTakesGutter
+        ? 0.0
+        : MessageRowFrame.gutterOf(theme, outgoing: false);
     final cap = BoxConstraints(
-      maxWidth: math.min(
-        theme.bubbleCap(width, hasAvatarGutter: !_outgoing),
-        math.max<double>(0, inner - gutter),
-      ),
+      maxWidth: _bubbleTakesGutter
+          // From the side the row stands at to the other side of the list.
+          ? math.max(
+              0,
+              _outgoing == ltr
+                  ? left + inner - theme.padding.left
+                  : width - left - theme.padding.right,
+            )
+          : math.min(
+              theme.bubbleCap(width, hasAvatarGutter: !_outgoing),
+              math.max<double>(0, inner - gutter),
+            ),
     );
 
     final bubble = _bubble;
@@ -186,7 +231,6 @@ class RenderMessageRowFrame extends RenderBox
     final contentHeight = top + rowHeight + bottom;
     final size = constraints.constrain(Size(width, contentHeight));
     if (!dry) {
-      final ltr = _textDirection == TextDirection.ltr;
       // Height the parent forces beyond the content is shared out by the
       // column alignment, as an `Align` around the column would.
       final rowTop =
@@ -227,7 +271,8 @@ class RenderMessageRowFrame extends RenderBox
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    for (final child in children) {
+    // The avatar over media that has grown into its gutter.
+    for (final child in [?_bubble, ?_avatar]) {
       context.paintChild(
         child,
         offset + (child.parentData! as BoxParentData).offset,
@@ -237,7 +282,7 @@ class RenderMessageRowFrame extends RenderBox
 
   @override
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
-    for (final child in [?_bubble, ?_avatar]) {
+    for (final child in [?_avatar, ?_bubble]) {
       final offset = (child.parentData! as BoxParentData).offset;
       final hit = result.addWithPaintOffset(
         offset: offset,

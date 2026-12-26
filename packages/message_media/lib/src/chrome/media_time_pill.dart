@@ -158,7 +158,12 @@ final class MediaTimePillPlacement {
     if (!sitsOnMedia(layout, input)) return null;
     return rectOf(
       switch (layout.blocks.last) {
-        final MediaBlock$Round round => round.circle,
+        final MediaBlock$Round round => Rect.fromLTRB(
+          round.circle.left,
+          round.circle.top,
+          round.rect.left + round.geometry.timeRight,
+          round.circle.bottom,
+        ),
         final block => block.rect,
       },
       input.chrome,

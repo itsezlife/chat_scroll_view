@@ -199,6 +199,8 @@ final class MediaLayoutInput {
     Map<MediaItemId, MediaTranscript> transcripts = const {},
     Set<MediaItemId> playing = const {},
     this.keyboardUp = false,
+    this.gutter = 0,
+    this.growthWidth,
   }) : assert(availableWidth >= 0, 'availableWidth is not negative.'),
        items = List.unmodifiable(items),
        fileCaptionHeights = Map.unmodifiable(fileCaptionHeights),
@@ -299,6 +301,15 @@ final class MediaLayoutInput {
   /// from growing under.
   final bool keyboardUp;
 
+  /// The room beside the row's content on the sender's side, the avatar's:
+  /// media that grows may take it (`MediaLayout.leading`). Only a host that
+  /// moves the row's media by what it took gives any (`MediaRowRoom`).
+  final double gutter;
+
+  /// The widest media that grows gets, the [gutter] with it; null is
+  /// [availableWidth].
+  final double? growthWidth;
+
   /// The height of the list the message is in, which an opening transcript
   /// is weighed against; null is [displayHeight].
   final double? listHeight;
@@ -341,6 +352,8 @@ final class MediaLayoutInput {
     double? listHeight,
     Set<MediaItemId>? playing,
     bool? keyboardUp,
+    double? gutter,
+    double? growthWidth,
   }) => MediaLayoutInput(
     items: items ?? this.items,
     availableWidth: availableWidth ?? this.availableWidth,
@@ -367,6 +380,8 @@ final class MediaLayoutInput {
     listHeight: listHeight ?? this.listHeight,
     playing: playing ?? this.playing,
     keyboardUp: keyboardUp ?? this.keyboardUp,
+    gutter: gutter ?? this.gutter,
+    growthWidth: growthWidth ?? this.growthWidth,
   );
 
   @override
@@ -397,7 +412,9 @@ final class MediaLayoutInput {
       other.listHeight == listHeight &&
       other.playing.length == playing.length &&
       other.playing.containsAll(playing) &&
-      other.keyboardUp == keyboardUp;
+      other.keyboardUp == keyboardUp &&
+      other.gutter == gutter &&
+      other.growthWidth == growthWidth;
 
   @override
   int get hashCode => Object.hashAll([
@@ -430,6 +447,8 @@ final class MediaLayoutInput {
     listHeight,
     Object.hashAllUnordered(playing),
     keyboardUp,
+    gutter,
+    growthWidth,
   ]);
 
   static bool _mapEquals<T>(Map<MediaItemId, T> a, Map<MediaItemId, T> b) {

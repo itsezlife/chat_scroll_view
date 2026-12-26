@@ -1,9 +1,10 @@
 import 'dart:math' as math;
-import 'dart:ui' show Size;
+import 'dart:ui' show Color, Size;
 
 import 'package:content_model/content_model.dart'
     show MediaItemKind, MediaLifetime;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show EdgeInsets;
 import 'package:message_media/src/policy/row/media_round_row_look.dart';
 import 'package:message_media/src/policy/row/media_round_row_slots.dart';
 import 'package:message_media/src/policy/row/media_round_scan.dart';
@@ -24,6 +25,8 @@ final class MediaRoundGrowth {
     this.widthMargin,
     this.underKeyboard = true,
     this.inLandscape = true,
+    this.takesGutter = true,
+    this.timeShift = 0,
   });
 
   /// The largest it gets, or null without a limit of its own.
@@ -41,6 +44,14 @@ final class MediaRoundGrowth {
 
   /// Whether it grows in a window wider than it is high.
   final bool inLandscape;
+
+  /// Whether it grows over the gutter beside the row, the avatar's, instead
+  /// of from the row's side.
+  final bool takesGutter;
+
+  /// How much of the growth the message's time stays behind the circle's
+  /// side, where the circle took the gutter.
+  final double timeShift;
 
   /// The size of a playing round that is [idle] at rest; never smaller.
   double sizeOf(
@@ -66,7 +77,9 @@ final class MediaRoundGrowth {
       other.windowMargin == windowMargin &&
       other.widthMargin == widthMargin &&
       other.underKeyboard == underKeyboard &&
-      other.inLandscape == inLandscape;
+      other.inLandscape == inLandscape &&
+      other.takesGutter == takesGutter &&
+      other.timeShift == timeShift;
 
   @override
   int get hashCode => Object.hash(
@@ -75,7 +88,66 @@ final class MediaRoundGrowth {
     widthMargin,
     underKeyboard,
     inLandscape,
+    takesGutter,
+    timeShift,
   );
+}
+
+/// Where a round video that has no bubble shows the message's header, such as
+/// the sender's name in a group.
+@immutable
+final class MediaRoundHeader {
+  /// On a plate of its own beside the circle, level with its top.
+  const MediaRoundHeader.beside({
+    this.gap = 10,
+    this.maxWidth = 240,
+    this.padding = const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+    this.radius = 4,
+    this.background = const Color(0x59000000),
+  }) : isShown = true;
+
+  const MediaRoundHeader._hidden()
+    : isShown = false,
+      gap = 0,
+      maxWidth = 0,
+      padding = EdgeInsets.zero,
+      radius = 0,
+      background = const Color(0x00000000);
+
+  /// Nowhere: the avatar says whose it is.
+  static const MediaRoundHeader hidden = MediaRoundHeader._hidden();
+
+  /// Whether it shows.
+  final bool isShown;
+
+  /// Between the circle and the plate.
+  final double gap;
+
+  /// The widest the plate gets.
+  final double maxWidth;
+
+  /// Around the header on the plate.
+  final EdgeInsets padding;
+
+  /// The plate's corners.
+  final double radius;
+
+  /// The plate's colour.
+  final Color background;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MediaRoundHeader &&
+      other.isShown == isShown &&
+      other.gap == gap &&
+      other.maxWidth == maxWidth &&
+      other.padding == padding &&
+      other.radius == radius &&
+      other.background == background;
+
+  @override
+  int get hashCode =>
+      Object.hash(isShown, gap, maxWidth, padding, radius, background);
 }
 
 /// When the chat scrolls to the round video that plays next.
@@ -199,6 +271,7 @@ final class MediaRoundRowPolicy {
     this.stills = MediaStillness.none,
     this.keepsScreenOn = false,
     this.volumeStart,
+    this.header = MediaRoundHeader.hidden,
   });
 
   /// Android's; see `MediaRowPolicy`.
@@ -222,6 +295,7 @@ final class MediaRoundRowPolicy {
       windowMargin: 28,
       underKeyboard: false,
       inLandscape: false,
+      timeShift: 0.7,
     ),
     follow: MediaQueueFollow(withinRows: 5),
     stills: MediaStillness.rounds,
@@ -278,6 +352,7 @@ final class MediaRoundRowPolicy {
     buffering: MediaRowBuffering(first: Duration.zero),
     mutedMark: true,
     stills: MediaStillness.videos,
+    header: MediaRoundHeader.beside(),
   );
 
   /// The time on the picture.
@@ -320,6 +395,9 @@ final class MediaRoundRowPolicy {
   /// Which one a volume key starts, or null where a key does not.
   final MediaVolumeStart? volumeStart;
 
+  /// Where the message's header goes while the round has no bubble.
+  final MediaRoundHeader header;
+
   /// Whether an idle round of [lifetime] loops silently, where the chat
   /// lets media [autoplay].
   bool loops({required bool autoplay, required MediaLifetime lifetime}) =>
@@ -343,6 +421,7 @@ final class MediaRoundRowPolicy {
     bool? keepsScreenOn,
     MediaVolumeStart? volumeStart,
     bool replaceVolumeStart = false,
+    MediaRoundHeader? header,
   }) => MediaRoundRowPolicy(
     clock: clock ?? this.clock,
     ring: ring ?? this.ring,
@@ -359,5 +438,6 @@ final class MediaRoundRowPolicy {
     volumeStart: replaceVolumeStart
         ? volumeStart
         : volumeStart ?? this.volumeStart,
+    header: header ?? this.header,
   );
 }

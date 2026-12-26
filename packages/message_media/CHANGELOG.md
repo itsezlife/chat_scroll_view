@@ -6,6 +6,18 @@ this package is pre-1.0.
 
 ## 0.1.0 (unreleased)
 
+### Added (a round video stands alone)
+
+- `MessageMediaPolicy.bubbleOf`: whether media has a bubble and where the
+  message's header goes. A round video has no bubble; `MediaRoundRowPolicy.header`
+  hides the header or puts it on a plate beside the circle.
+- `MediaBubbleBox`: the bubble behind media, as much of it as the media has.
+- `MediaBubbleOutline`: the message's outline, the circle's where there is no
+  bubble.
+- `MediaRowRoom`, `MediaLayoutInput.gutter` and `growthWidth`,
+  `MediaLayout.leading`: a round video that plays grows over the avatar's gutter
+  and never past the row (`MediaRoundGrowth.takesGutter`, `timeShift`).
+
 ### Added (the held thumb)
 
 - The thumb of an audio row's seek line grows to `MediaSeekLine.heldThumbRadius`
