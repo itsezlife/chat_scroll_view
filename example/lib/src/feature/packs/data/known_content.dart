@@ -108,7 +108,16 @@ final class KnownContent implements ContentResolver {
     final server = _$server;
     if (server == null) throw const AccountLibraryUnreachable();
     _$missed.addAll(wanted);
-    final answered = await server.contents.resolve(wanted);
+    final Map<ContentKey, ContentDescriptor> answered;
+    try {
+      answered = await server.contents.resolve(wanted);
+    } on AccountLibraryUnreachable {
+      rethrow;
+    } on Object {
+      // Refused: the server says the same as the link comes back.
+      _$missed.removeAll(wanted);
+      rethrow;
+    }
     _$missed.removeAll(wanted);
     _held.keepContent(answered.values);
     return found..addAll(answered);

@@ -6,6 +6,8 @@
 /// device's stores.
 library;
 
+import 'package:chat_scroll_view_example/src/backend/account_library.dart';
+import 'package:chat_scroll_view_example/src/backend/library_sources.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/account_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/held_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/shipped_packs_seed.dart';
@@ -69,6 +71,36 @@ final class _Launch {
 
   List<PackId> installed([PackKind kind = PackKind.stickers]) =>
       library.installedPacks(kind).value;
+}
+
+/// [_whole], but for the packs with a failure in [failures].
+final class _PartlyAnswering implements AccountLibrary {
+  _PartlyAnswering(this._whole, this.failures);
+
+  final AccountLibrary _whole;
+  final Map<PackId, Exception> failures;
+
+  @override
+  late final PackSource packs = CachingPackSource((id) async {
+    if (failures[id] case final failure?) throw failure;
+    return _shipped.firstWhere((pack) => pack.id == id);
+  });
+
+  @override
+  AccountPackList get installed => _whole.installed;
+
+  @override
+  ContentResolver get contents => _whole.contents;
+
+  @override
+  SearchSource search() => _whole.search();
+
+  @override
+  Future<LibraryFilePart?> file(ContentKey key, {int start = 0, int? end}) =>
+      _whole.file(key, start: start, end: end);
+
+  @override
+  void dispose() => packs.dispose();
 }
 
 void main() {
@@ -188,6 +220,58 @@ void main() {
     await pumpEventQueue();
     expect(launch.packs.state.value, const AccountPacksState.loaded());
     expect(launch.installed(), [_dogs, _cats]);
+  });
+
+  test('packs the server refuses are not asked for as the link comes back; '
+      'they are as the panel opens', () async {
+    final launch = await _Launch.of(store, library);
+    launch.server.failing = true;
+    await launch.packs.load();
+    expect(launch.packs.state.value, isA<AccountPacksState$Failed>());
+    final asked = launch.server.asked;
+
+    launch.link
+      ..value = false
+      ..value = true;
+    await pumpEventQueue();
+    expect(launch.server.asked, asked);
+
+    launch.server.failing = false;
+    launch.packs.retryFailed();
+    await pumpEventQueue();
+    expect(launch.packs.state.value, const AccountPacksState.loaded());
+  });
+
+  test('a pack not reached is asked for as the link comes back, whatever '
+      'another was refused for', () async {
+    final server = _PartlyAnswering(TestLibrary(packs: _shipped).library, {
+      _dogs: const FormatException('refused'),
+      _cats: const AccountLibraryUnreachable(),
+    });
+    final held = await HeldContent.load(store)
+      ..follow('demo');
+    final link = ValueNotifier(true);
+    final packs = AccountPacks(
+      server: server,
+      held: held,
+      library: library,
+      seed: await ShippedPacksSeed.load(store),
+      reachable: link,
+    );
+    addTearDown(() {
+      packs.dispose();
+      server.packs.dispose();
+      held.dispose();
+      link.dispose();
+    });
+    await packs.load();
+
+    server.failures.clear();
+    link
+      ..value = false
+      ..value = true;
+    await pumpEventQueue();
+    expect(packs.state.value, const AccountPacksState.loaded());
   });
 
   test('two loads at once ask once', () async {

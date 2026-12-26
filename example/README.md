@@ -321,7 +321,8 @@ the account's list and for each pack behind the start, and `HeldContent` keeps
 the answers on the device (namespace `held_content`): the next launch shows
 them before the first frame, whatever the server does. On a first launch the
 stickers page shows a loading section until the server answers. A request that
-failed is made again when the server is reached and as the panel opens. A key
+failed is made again when the server is reached and as the panel opens; one
+the server refused, as the panel opens alone. A key
 of no pack held, a clip in a message for one, is asked for once and kept
 (`KnownContent`).
 
@@ -334,8 +335,8 @@ is its storage.
 | The server | A sticker, a clip, a photo | A file row, a save |
 | --- | --- | --- |
 | is slow | its preview or outline until it comes | the ring |
-| is not reached, or refuses | keeps the preview; asked again once the server is reached | the download button again |
-| has no such file | keeps the preview | the download button again |
+| is not reached | keeps the preview; asked again once the server is reached | the download button again |
+| refuses, or has no such file | keeps the preview | the download button again |
 
 A clip plays from the store while the rest of it is still downloaded.
 

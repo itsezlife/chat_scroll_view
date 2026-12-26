@@ -6,6 +6,7 @@
 library;
 
 import 'package:chat_scroll_view_example/src/backend/account_library.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/account_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/held_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/shipped_packs_seed.dart';
@@ -176,7 +177,16 @@ void main() {
         'file there is not', () async {
       for (final refusal in ['bucket_not_found', 'unauthorized']) {
         server.refuse['download'] = refusal;
-        await expectLater(rig.library.file(key), unreachable);
+        await expectLater(
+          rig.library.file(key),
+          throwsA(
+            isA<BackendFailure$Refused>().having(
+              (e) => e.slug,
+              'slug',
+              refusal,
+            ),
+          ),
+        );
       }
     });
   });

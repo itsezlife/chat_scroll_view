@@ -10,7 +10,9 @@ import 'package:meta/meta.dart';
 /// Every answer is the server's, asked when it is wanted: nothing here is
 /// known before that. What a slow or a failed one comes to is each seam's own
 /// state (`loading`, `failed`); a request that is a plain future fails with
-/// [AccountLibraryUnreachable] when the server cannot be reached.
+/// [AccountLibraryUnreachable] when the server cannot be reached or could not
+/// answer now; anything else it fails with is the server's refusal, which
+/// asking again does not change.
 ///
 /// A source is kept for as long as the library, and freed with it; a
 /// [search] is its caller's.

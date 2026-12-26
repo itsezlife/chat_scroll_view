@@ -163,6 +163,19 @@ final class ChatServerRequests {
 
   static bool _never() => false;
 
+  /// What [ask] answers, for a seam of the backend: a server not reached is
+  /// the seam's own exception ([unreachable]), and a refusal goes up as it is.
+  static Future<T> reach<T>(
+    Future<T> Function() ask,
+    Exception Function(Object cause) unreachable,
+  ) async {
+    try {
+      return await ask();
+    } on ChatServerUnreachable catch (error, stackTrace) {
+      Error.throwWithStackTrace(unreachable(error), stackTrace);
+    }
+  }
+
   /// The answer of [handler] to [request], run when it reaches the server.
   ///
   /// Throws [ChatServerUnreachable] when the server is not reached as the

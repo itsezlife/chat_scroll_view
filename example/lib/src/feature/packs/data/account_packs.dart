@@ -2,6 +2,7 @@ import 'package:chat_scroll_view_example/src/backend/account_library.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/held_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/shipped_packs_seed.dart';
+import 'package:collection/collection.dart' show IterableExtension;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:l/l.dart';
@@ -57,7 +58,8 @@ final class AccountPacksState$Failed extends AccountPacksState {
 /// asks the server, installs the packs new to the user's library and brings
 /// the copies up to date. A server that does not answer takes nothing away:
 /// [state] says so, and [load] asks again: once the server is
-/// reachable, and as the panel opens ([retryFailed]).
+/// reachable, and as the panel opens ([retryFailed]); what the server refused
+/// as the panel opens alone.
 final class AccountPacks {
   /// The packs of [server], for the user whose packs are in [library].
   ///
@@ -175,13 +177,19 @@ final class AccountPacks {
           (id: ids[index], kind: pack.kind),
     ]);
     if (_$disposed) return;
-    for (final answer in answers) {
-      if (answer case PackLookup$Failed(:final error, :final stackTrace)) {
+    final failed = answers.whereType<PackLookup$Failed>();
+    // One not reached is worth asking again, whatever another was refused for.
+    final told =
+        failed.firstWhereOrNull(
+          (answer) => answer.error is AccountLibraryUnreachable,
+        ) ??
+        failed.firstOrNull;
+    switch (told) {
+      case PackLookup$Failed(:final error, :final stackTrace):
         _fail(error, stackTrace);
-        return;
-      }
+      case null:
+        _$state.value = const AccountPacksState.loaded();
     }
-    _$state.value = const AccountPacksState.loaded();
   }
 
   // Installing puts a pack first; on a device whose only packs are the
@@ -213,11 +221,18 @@ final class AccountPacks {
     _$state.value = AccountPacksState.failed(error);
   }
 
+  // A refusal is not asked again by itself: the server says the same.
   void _onReachable() {
-    if (_reachable?.value ?? false) retryFailed();
+    if (!(_reachable?.value ?? false)) return;
+    if (_$state.value case AccountPacksState$Failed(
+      error: AccountLibraryUnreachable(),
+    )) {
+      retryFailed();
+    }
   }
 
-  /// [load] again where the last one failed; nothing otherwise.
+  /// [load] again where the last one failed, refused or not; nothing
+  /// otherwise.
   void retryFailed() {
     if (_$disposed) return;
     if (_$state.value is AccountPacksState$Failed) load().ignore();

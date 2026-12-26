@@ -123,6 +123,20 @@ void main() {
     expect(known.describe(_wave.key), _wave.descriptor);
   });
 
+  test('what the server refused to say is not asked for as it is reached '
+      'again', () async {
+    final known = open();
+    server.failing = true;
+    await expectLater(known.resolve([_wave.key]), throwsException);
+    final asked = server.asked;
+
+    link
+      ..value = false
+      ..value = true;
+    await pumpEventQueue();
+    expect(server.asked, asked);
+  });
+
   test('an emoji reads as itself, a custom one as the emoji it stands for, a '
       'sticker as nothing', () {
     held
