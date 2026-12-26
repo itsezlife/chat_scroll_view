@@ -165,7 +165,11 @@ class _ChatRecordKindHintState extends State<ChatRecordKindHint>
   static const double _mostPast = 40;
 
   Widget _moved(double past, TextDirection direction, Widget child) {
-    final t = _spec.enter.curve.transform(_shown.value);
+    // It goes as quickly as it came: the curve starts anew on the way out.
+    final curve = _shown.status == AnimationStatus.reverse
+        ? _spec.enter.curve.flipped
+        : _spec.enter.curve;
+    final t = curve.transform(_shown.value);
     final scale = _spec.enterScale + (1 - _spec.enterScale) * t;
     return IgnorePointer(
       child: Opacity(

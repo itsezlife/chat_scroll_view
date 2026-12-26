@@ -362,6 +362,45 @@ it has left. What a host changes, from small to large:
 | one part | a builder of `ChatRecordRow` or `ChatRecordButton`; `RecordMoment` and the `…Frame` classes say where the stock part is |
 | all of it | no skin: widgets of your own on `ChatRecordController` and `ChatRecordPressArea`; set `record.layout` |
 
+#### Round videos
+
+With `RecordKind.round` among the controller's `kinds` a tap on the button
+switches the kind and shows a hint. The picture of the camera is a skin beside
+the first one, over the chat and its header and under the composer:
+
+```dart
+final round = ChatRecordRoundSkin(skin: skin, vsync: this, camera: camera);
+
+Stack(children: [
+  chat,
+  Positioned.fill(
+    child: ChatRecordRound(skin: round, covered: composerHeight),
+  ),
+  composer,
+]);
+
+// The composer's panel slot, for ChatRecordPanel.preview:
+round.take == null
+    ? myVoicePreview
+    : ChatRecordRoundPreview(skin: round, canTrim: canCutRounds);
+```
+
+`camera` is a `ChatRoundCamera` over the host's recorder: it changes the camera
+and turns the light on. Without one there are no buttons. While
+`round.flight` is `waiting` or `flying`, the row of the sent message leaves its
+picture out and calls `round.land(...)` once it has its place; a host that
+never calls it sees the picture fade after a few seconds.
+
+| To change | Use |
+| --- | --- |
+| a colour | `RecordTokens.round` |
+| the hint's and the buttons' words | `RecordStrings` |
+| a size, the ring, the time of a motion, no turn, no flight, no buttons | `RecordRoundSpec`, `RecordCameraSpec`, `RecordTrimSpec`, `RecordRoundMotion` in `ChatRecordStyle.round` |
+| the hint's box and how long it stays | `ChatRecordStyle.hint` |
+| how often a hint is shown | the session's `RecordSkinPolicy`; keep the counts with `hintsShown` and `onHintShown` |
+| one part | a builder of `ChatRecordRound`, `ChatRecordRoundPreview` or `ChatRecordButton` |
+| all of it | widgets of your own on `ChatRecordRoundSkin`, or on the controller alone |
+
 Leave the action's `capability` null: the controller reports a denial itself,
 and a tap may still switch to the kind that is allowed. Ask
 `await record.letGo()` before the chat is left, a player bar is closed or a

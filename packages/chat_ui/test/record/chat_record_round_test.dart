@@ -161,6 +161,22 @@ void main() {
     });
   });
 
+  testWidgets('at its longest the ring is full, and the take waits', (
+    tester,
+  ) async {
+    final rig = await RoundRig.pump(tester);
+    await rig.lock();
+    rig.session.record(const Duration(seconds: 58), level: 0);
+    await tester.pump();
+    expect(rig.frame.sweep, closeTo(1, 0.001));
+    rig.session.stopToPreview();
+    await tester.pump();
+    await tester.pump();
+    expect(rig.record.value.panel, ChatRecordPanel.preview);
+    expect(rig.frame.sweep, closeTo(1, 0.001));
+    expect(rig.round.flight.value, RecordFlight.none);
+  });
+
   group('it goes', () {
     testWidgets('down to the bin when it is cancelled', (tester) async {
       final rig = await RoundRig.pump(tester);

@@ -73,7 +73,22 @@ void main() {
     await rig.run(400);
     await tester.tapAt(const Offset(100, 100));
     expect(rig.skin.kindHint.value, isNull);
-    await rig.run(400);
+    // Most of it is gone at once, as it came.
+    await rig.run(100);
+    expect(
+      tester
+          .widget<Opacity>(
+            find
+                .ancestor(
+                  of: find.byType(ChromeTooltip),
+                  matching: find.byType(Opacity),
+                )
+                .first,
+          )
+          .opacity,
+      lessThan(0.3),
+    );
+    await rig.run(300);
     expect(find.byType(ChromeTooltip), findsNothing);
 
     await tap(rig);
@@ -140,6 +155,28 @@ void main() {
     await tap(rig);
     expect(rig.skin.kindHint.value, isNull);
     expect(heard.length, 1);
+  });
+
+  testWidgets('a host changes its measures, its time and its words', (
+    tester,
+  ) async {
+    final rig = await RoundRig.pump(
+      tester,
+      style: ChatRecordStyle.android.copyWith(
+        hint: ChatRecordStyle.android.hint.copyWith(
+          side: 30,
+          shows: const Duration(milliseconds: 600),
+        ),
+      ),
+    );
+    await tap(rig);
+    await rig.run(500);
+    expect(
+      tester.getRect(find.byType(ChromeTooltip)).right,
+      closeTo(384 - 30, 0.5),
+    );
+    await rig.run(500);
+    expect(find.byType(ChromeTooltip), findsNothing);
   });
 
   testWidgets('from the right to the left it is at the other side', (
