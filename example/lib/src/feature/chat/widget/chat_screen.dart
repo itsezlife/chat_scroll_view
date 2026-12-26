@@ -14,6 +14,7 @@ import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart
 import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/chat_recording.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/widget/chat_float_area.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/widget/chat_record_layer.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/widget/chat_sound_bars.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_header_commands.dart';
@@ -497,6 +498,7 @@ class _ChatLayoutState extends State<_ChatLayout> {
                   child: ChatRecordLayer(
                     recording: _session.composer.recording,
                     enabled: !_previewing.value,
+                    platform: widget.dependencies.playback.platform,
                     input: ComposerRecordInput(_input),
                     child: _buildChatRegion(
                       search: search,
@@ -718,6 +720,10 @@ class _ChatLayoutState extends State<_ChatLayout> {
                   ),
                 ),
               ),
+            ),
+            ChatFloatArea(
+              playback: widget.dependencies.playback,
+              insets: insets,
             ),
             // Side controls — page-down + search up/down share one stack.
             _ChatSideControlsHost(

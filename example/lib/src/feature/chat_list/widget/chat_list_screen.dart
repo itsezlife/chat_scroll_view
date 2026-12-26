@@ -22,6 +22,7 @@ import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/theme/glass_header_metrics.dart';
 import 'package:chat_scroll_view_example/src/common/widget/command_notice.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/model/sound_platform_target.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/widget/sound_bars.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/controller/chat_list_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/controller/chat_list_session.dart';
@@ -671,8 +672,14 @@ class _ChatListPageState extends State<_ChatListPage>
         child: switch (widget.dependencies.playback) {
           final playback? => SoundBars(
             playback: playback,
-            policy: HeaderPanelPolicy.list(defaultTargetPlatform),
-            style: HeaderPanelStyle.list(defaultTargetPlatform),
+            policy: HeaderPanelPolicy.list(
+              playback.platform.target,
+              web: playback.platform.isWeb,
+            ),
+            style: HeaderPanelStyle.list(
+              playback.platform.target,
+              web: playback.platform.isWeb,
+            ),
             builder: (context, bar, height) =>
                 _moving(context, tabs, bar: bar, barHeight: height),
           ),

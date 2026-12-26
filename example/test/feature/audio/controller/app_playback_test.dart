@@ -8,6 +8,7 @@ library;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/chrome_strings_l10n.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/account_cache_owner.dart';
@@ -17,7 +18,9 @@ import 'package:chat_scroll_view_example/src/feature/audio/data/hint_counts.dart
 import 'package:chat_scroll_view_example/src/feature/audio/data/spent_content.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:content_model/content_model.dart';
-import 'package:content_model/testing.dart' show FakeContentOpenedReport;
+import 'package:content_model/testing.dart'
+    show FakeContentOpenedReport, FakeKeyValueStore;
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
@@ -42,13 +45,13 @@ void main() {
 
   MediaItemId idOf(int message) => MediaItemId('$message.0');
 
-  setUp(() {
+  void open(SoundPlatform platform, List<ChatMessage> messages) {
     engines = FakePlayerBackend();
     system = FakeNowPlayingSurface();
     marked = [];
     hints = HintCounts();
     playback = AppPlayback(
-      platform: SoundPlatform.android,
+      platform: platform,
       hasTouch: true,
       arbiter: FakeSoundArbiter(),
       backends: PlayerBackends(
@@ -67,25 +70,32 @@ void main() {
         lookupAppLocalizations(const Locale('en')),
       ).player!,
     );
-    source = _Messages([
+    source = _Messages(messages)
+      ..seedBoundaries(oldestKnownId: 1, newestKnownId: messages.length);
+    opened = playback.open(chat, source);
+  }
+
+  setUp(
+    () => open(SoundPlatform.android, [
       _message(1, MediaItemKind.voice, sentAt),
       _message(2, MediaItemKind.voice, sentAt),
       _message(3, MediaItemKind.audio, sentAt, sender: me),
-    ])..seedBoundaries(oldestKnownId: 1, newestKnownId: 3);
-    opened = playback.open(chat, source);
-    addTearDown(() {
-      opened.close();
-      playback.dispose();
-      source.dispose();
-    });
-  });
+    ]),
+  );
+  void close() {
+    opened.close();
+    playback.dispose();
+    source.dispose();
+  }
+
+  tearDown(close);
 
   Future<void> read() async {
     // As the viewport asks for its rows, and builds them.
     // ignore: invalid_use_of_internal_member
     source.requestChunks(0, 0);
     await pumpEventQueue();
-    for (var id = 1; id <= 3; id++) {
+    for (var id = 1; id <= source.newestKnownId!; id++) {
       opened.shows(id, (source.getMessage(id)! as ChatMessage$User).media);
     }
   }
@@ -187,6 +197,104 @@ void main() {
     expect(revealed, [2]);
   });
 
+  test('a desktop opens every copy of a voice someone sent that is not opened '
+      'yet', () async {
+    close();
+    open(SoundPlatform.desktop, [
+      _message(1, MediaItemKind.voice, sentAt, sound: 'same'),
+      _message(2, MediaItemKind.voice, sentAt),
+      _message(3, MediaItemKind.voice, sentAt, sound: 'same'),
+      _message(4, MediaItemKind.voice, sentAt, sound: 'same', sender: me),
+      _message(5, MediaItemKind.voice, sentAt, sound: 'same', opened: true),
+    ]);
+    await read();
+    opened.items.toggle(idOf(1));
+    await pumpEventQueue();
+    expect(marked.expand((mark) => mark.$2).toSet(), {1, 3});
+  });
+
+  test(
+    'the bar names the group a voice was sent to, and no other chat',
+    () async {
+      for (final (kind, group) in [
+        (ChatDeliveryKind.group, 'Crew'),
+        (ChatDeliveryKind.privateChat, null),
+        (ChatDeliveryKind.channel, null),
+        (ChatDeliveryKind.savedMessages, null),
+      ]) {
+        close();
+        open(SoundPlatform.android, [_message(1, MediaItemKind.voice, sentAt)]);
+        opened.peer = (name: 'Crew', kind: kind);
+        await read();
+        opened.items.toggle(idOf(1));
+        await pumpEventQueue();
+        expect(
+          playback.factsOf(voice().item!).value?.group,
+          group,
+          reason: '$kind',
+        );
+      }
+    },
+  );
+
+  group('the full player', () {
+    PlaybackItem track() => playback.player.music.state.value.item!;
+    Future<void> play() async {
+      await read();
+      opened.items.toggle(idOf(3));
+      await pumpEventQueue();
+    }
+
+    test('leads to the message of its track, out of its way first', () async {
+      await play();
+      final did = <Object>[];
+      playback.closesFull = () => did.add('closed');
+      opened.reveal = did.add;
+      expect(playback.full.actionsOf(track()), {FullPlayerAction.showInChat});
+      playback.full.act(FullPlayerAction.showInChat);
+      expect(did, ['closed', 3]);
+    });
+
+    test('offers what the chat does with a track, for as long as it is '
+        'there', () async {
+      await play();
+      final actions = _Actions();
+      addTearDown(actions.changes.dispose);
+      opened.actions = actions;
+      Set<FullPlayerAction> shown() =>
+          (playback.full.value as FullPlayerState$Open).actions;
+      expect(shown(), FullPlayerAction.values.toSet());
+
+      playback.full.act(FullPlayerAction.save);
+      expect(actions.done, [(FullPlayerAction.save, 3, idOf(3))]);
+
+      actions.offered = {FullPlayerAction.share};
+      actions.changes.value++;
+      expect(shown(), {FullPlayerAction.share, FullPlayerAction.showInChat});
+
+      opened.close();
+      expect(shown(), {FullPlayerAction.showInChat});
+    });
+  });
+
+  test(
+    'what was spent is not kept once the account says it was opened',
+    () async {
+      final storage = FakeKeyValueStore();
+      await playback.spent.load(storage);
+      playback.spent
+        ..add(chat, 1)
+        ..add(chat, 2);
+      final next = _message(1, MediaItemKind.voice, sentAt, opened: true);
+      expect(playback.entriesOf(chat, next), isEmpty);
+      await pumpEventQueue();
+      final later = SpentContent(account: AccountCacheOwner.demo);
+      addTearDown(later.dispose);
+      await later.load(storage);
+      expect([later.has(chat, 1), later.has(chat, 2)], [false, true]);
+    },
+  );
+
   test('an open chat may refuse to let what plays be closed', () async {
     await read();
     opened
@@ -210,26 +318,31 @@ ChatMessage _message(
   MediaItemKind kind,
   DateTime at, {
   UserId? sender,
-}) => ChatMessage.user(
-  id: id,
-  sender: 'Ann',
-  senderId: sender,
-  createdAt: at,
-  updatedAt: at,
-  content: '',
-  hasMedia: true,
-  media: [
-    MediaItem(
-      id: MediaItemId('$id.0'),
-      kind: kind,
-      descriptor: ContentDescriptor(
-        key: ContentKey.document('sound-$id'),
-        duration: const Duration(seconds: 60),
-        mimeType: 'audio/ogg',
+  String? sound,
+  bool opened = false,
+}) {
+  final message = ChatMessage$User(
+    id: id,
+    sender: 'Ann',
+    senderId: sender,
+    createdAt: at,
+    updatedAt: at,
+    content: '',
+    hasMedia: true,
+    media: [
+      MediaItem(
+        id: MediaItemId('$id.0'),
+        kind: kind,
+        descriptor: ContentDescriptor(
+          key: ContentKey.document(sound ?? 'sound-$id'),
+          duration: const Duration(seconds: 60),
+          mimeType: 'audio/ogg',
+        ),
       ),
-    ),
-  ],
-);
+    ],
+  );
+  return opened ? message.withContentOpened() : message;
+}
 
 final class _Messages extends ChatDataSource {
   _Messages(this._messages);
@@ -244,4 +357,23 @@ final class _Messages extends ChatDataSource {
     for (final message in _messages)
       if (message.id >= fromId && message.id <= toId) message,
   ];
+}
+
+final class _Actions implements ChatTrackActions {
+  Set<FullPlayerAction> offered = {
+    FullPlayerAction.forward,
+    FullPlayerAction.share,
+    FullPlayerAction.save,
+  };
+  final List<(FullPlayerAction, int, MediaItemId)> done = [];
+
+  @override
+  final ValueNotifier<int> changes = ValueNotifier(0);
+
+  @override
+  Set<FullPlayerAction> of(int message, MediaItem item) => offered;
+
+  @override
+  void act(FullPlayerAction action, int message, MediaItem item) =>
+      done.add((action, message, item.id));
 }

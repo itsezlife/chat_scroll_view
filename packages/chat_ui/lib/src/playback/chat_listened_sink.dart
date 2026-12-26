@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:chat_ui/src/playback/chat_playback_entry.dart';
 import 'package:content_model/content_model.dart';
-import 'package:mpx_core/mpx_core.dart' show SoundKind;
+import 'package:mpx_core/mpx_core.dart' show SoundKind, SoundPlatform;
 import 'package:mpx_player/mpx_player.dart';
 
 /// The other incoming messages with the media of [entry] that nobody opened
@@ -23,6 +23,16 @@ final class ChatListenedSink implements PlaybackListenedSink {
     this.copiesOf,
     this.kinds = const {SoundKind.voiceMessage, SoundKind.roundMessage},
   });
+
+  /// When a play on [platform] opens a message, unless the host has a rule of
+  /// its own.
+  static ContentOpenedPolicy policyOf(SoundPlatform platform) =>
+      switch (platform) {
+        SoundPlatform.android => ContentOpenedPolicy.android,
+        SoundPlatform.ios => ContentOpenedPolicy.ios,
+        SoundPlatform.desktop => ContentOpenedPolicy.desktop,
+        SoundPlatform.web => ContentOpenedPolicy.web,
+      };
 
   /// The flag, on the device and at the server.
   final ContentOpened opened;

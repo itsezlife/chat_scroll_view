@@ -98,12 +98,7 @@ final class AppPlayback {
 
   _Players _make() {
     final opened = ContentOpened(
-      policy: switch (platform) {
-        SoundPlatform.android => ContentOpenedPolicy.android,
-        SoundPlatform.ios => ContentOpenedPolicy.ios,
-        SoundPlatform.desktop => ContentOpenedPolicy.desktop,
-        SoundPlatform.web => ContentOpenedPolicy.web,
-      },
+      policy: ChatListenedSink.policyOf(platform),
       mark: (chat, ids) {
         openedContent.add(chat, ids);
         return _mark(chat, ids);
@@ -117,7 +112,7 @@ final class AppPlayback {
       routes: SoundPolicies.of(platform).routes,
       transfers: _transfers,
       store: memory,
-      listened: ChatListenedSink(opened),
+      listened: ChatListenedSink(opened, copiesOf: _copiesOf),
     );
     return (
       player: player,
@@ -133,6 +128,14 @@ final class AppPlayback {
         player: player,
         policy: FullPlayerPolicy.of(platform),
         factsOf: factsOf,
+        gates: {
+          for (final action in FullPlayerAction.values)
+            action: (item) => _TrackGate(
+              _$trackActions,
+              () => _trackActionsOf(item).contains(action),
+            ),
+        },
+        onAction: _actOnTrack,
       ),
       float: FloatingMediaController(
         player: player,
@@ -185,6 +188,10 @@ final class AppPlayback {
   /// Which rows of the chats can show the playing round video.
   final MediaRowPictures rows = MediaRowPictures();
 
+  /// Where the columns of the window's screens are, which the floating round
+  /// video of a desktop stays in.
+  final FloatingMediaAreas floatAreas = FloatingMediaAreas();
+
   /// Whether a round video is being recorded: the floating one hides.
   final ValueNotifier<bool> recordingRound = ValueNotifier(false);
 
@@ -206,6 +213,17 @@ final class AppPlayback {
   /// Goes where no open chat can: to a message of another chat, to the full
   /// player. The app's navigator sets it.
   ValueChanged<PlayerBarDestination>? goes;
+
+  /// Takes the full player away: an action may lead to the chat under it.
+  /// The app's page sets it.
+  VoidCallback? closesFull;
+
+  final ValueNotifier<int> _$trackActions = ValueNotifier(0);
+
+  /// What a chat offers to do with a track is another.
+  void trackActionsChanged() {
+    if (!_$disposed) _$trackActions.value++;
+  }
 
   bool _$disposed = false;
 
@@ -276,6 +294,7 @@ final class AppPlayback {
       PlayerBarFacts(
         sender: message.sender,
         isOwn: isOwn,
+        group: _$open.where((open) => open.chat == chat).lastOrNull?.group,
         sentAt: message.createdAt,
         item: item,
       ),
@@ -322,6 +341,46 @@ final class AppPlayback {
             : words.voiceKind,
       ),
     });
+  }
+
+  // The copies of a message's sound in the chats that are open, as far as they
+  // are loaded: of those that are not, the server tells.
+  Iterable<OpenedMessage> _copiesOf(ChatPlaybackEntry entry) sync* {
+    final key = entry.item.descriptor.key;
+    for (final open in _$open) {
+      for (final message in open.loaded) {
+        if (message.id == entry.messageId && open.chat == entry.chat) continue;
+        for (final other in entriesOf(open.chat, message)) {
+          if (other.item.descriptor.key != key) continue;
+          if (!other.isIncoming || other.isOpened) continue;
+          yield (chat: open.chat, id: other.messageId);
+        }
+      }
+    }
+  }
+
+  ChatPlayback? _chatOf(ChatPlaybackEntry entry) =>
+      _$open.where((open) => open.chat == entry.chat).lastOrNull;
+
+  // Its message can always be gone to; the rest is its chat's to do, while
+  // that is open.
+  Set<FullPlayerAction> _trackActionsOf(PlaybackItem item) =>
+      switch (ChatPlaybackEntry.of(item)) {
+        final entry? => {
+          FullPlayerAction.showInChat,
+          ...?_chatOf(entry)?.actions?.of(entry.messageId, entry.item),
+        },
+        null => const {},
+      };
+
+  void _actOnTrack(FullPlayerAction action, PlaybackItem item) {
+    final entry = ChatPlaybackEntry.of(item);
+    if (entry == null) return;
+    if (action == FullPlayerAction.showInChat) {
+      closesFull?.call();
+      return _go(PlayerBarDestination.item(item));
+    }
+    _chatOf(entry)?.actions?.act(action, entry.messageId, entry.item);
   }
 
   void _go(PlayerBarDestination destination) {
@@ -396,8 +455,10 @@ final class AppPlayback {
       player.dispose();
     }
     rows.dispose();
+    floatAreas.dispose();
     recordingRound.dispose();
     openedContent.dispose();
+    _$trackActions.dispose();
     spent.dispose();
   }
 }
@@ -410,3 +471,21 @@ typedef _Players = ({
   ViewOnceController? once,
   NowPlayingPublisher? system,
 });
+
+/// Whether one action is open for one track, as the chats that are open say.
+final class _TrackGate implements ValueListenable<bool> {
+  _TrackGate(this._changes, this._isOpen);
+
+  final Listenable _changes;
+  final ValueGetter<bool> _isOpen;
+
+  @override
+  bool get value => _isOpen();
+
+  @override
+  void addListener(VoidCallback listener) => _changes.addListener(listener);
+
+  @override
+  void removeListener(VoidCallback listener) =>
+      _changes.removeListener(listener);
+}

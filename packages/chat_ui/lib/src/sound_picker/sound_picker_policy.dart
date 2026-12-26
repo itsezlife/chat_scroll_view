@@ -1,3 +1,4 @@
+import 'package:content_model/content_model.dart' show ToneRules;
 import 'package:flutter/foundation.dart';
 import 'package:mpx_core/mpx_core.dart';
 
@@ -44,6 +45,15 @@ final class SoundPickerPolicy {
     SoundPlatform.ios => ios,
     SoundPlatform.desktop => desktop,
     SoundPlatform.web => web,
+  };
+
+  /// What a file must be on [platform] to be added as a tone, unless the host
+  /// has rules of its own.
+  static ToneRules toneRulesOf(SoundPlatform platform) => switch (platform) {
+    SoundPlatform.android => ToneRules.android,
+    SoundPlatform.ios => ToneRules.ios,
+    SoundPlatform.desktop => ToneRules.desktop,
+    SoundPlatform.web => ToneRules.web,
   };
 
   /// Android's.

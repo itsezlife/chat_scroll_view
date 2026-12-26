@@ -48,6 +48,7 @@ class _SoundLayerState extends State<SoundLayer> {
     super.initState();
     widget.playback
       ..goes = _go
+      ..closesFull = _full.close
       ..bar.addNoticeListener(_onNotice);
   }
 
@@ -55,6 +56,7 @@ class _SoundLayerState extends State<SoundLayer> {
   void dispose() {
     widget.playback
       ..goes = null
+      ..closesFull = null
       ..bar.removeNoticeListener(_onNotice);
     super.dispose();
   }
@@ -90,6 +92,7 @@ class _SoundLayerState extends State<SoundLayer> {
         FloatingRound(
           controller: widget.playback.float,
           style: FloatingRoundStyle.of(widget.playback.platform),
+          areas: widget.playback.floatAreas,
         ),
       ],
       child: widget.child,

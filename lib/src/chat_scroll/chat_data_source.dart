@@ -263,6 +263,11 @@ abstract class ChatDataSource {
   @internal
   Iterable<ChatScrollChunk> get loadedChunks => _chunks.values;
 
+  /// The messages held now, in no particular order. Do not change the source
+  /// while iterating.
+  Iterable<IChatMessage> get loadedMessages =>
+      _chunks.values.expand((chunk) => chunk.messages.nonNulls);
+
   /// Indices of the chunks whose fetch is in flight, ascending.
   @internal
   List<int> get fetchingChunkIndices {

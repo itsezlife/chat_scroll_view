@@ -10,7 +10,8 @@ import 'package:message_media/message_media.dart'
 import 'package:mpx_library/mpx_library.dart';
 
 /// Where a save started: a message menu over one item, a menu over a whole
-/// album, the selection bar, the media viewer, or a tap on a file row.
+/// album, the selection bar, the media viewer, the full player, or a tap on a
+/// file row.
 enum ChatSaveSource {
   /// A message menu over one item.
   menu,
@@ -23,6 +24,9 @@ enum ChatSaveSource {
 
   /// The media viewer.
   viewer,
+
+  /// The full player, over its track.
+  player,
 
   /// A tap on a file row, where the platform opens no file (the web, where
   /// a tap downloads it).
@@ -182,8 +186,10 @@ final class ChatMediaSaves {
 
   /// The media viewer's saves over the message [messageId]'s items, for as
   /// long as one viewer stays open.
-  ChatViewerSaves forViewer(int messageId) =>
-      ChatViewerSaves._(this, messageId);
+  ChatViewerSaves forViewer(
+    int messageId, {
+    ChatSaveSource source = ChatSaveSource.viewer,
+  }) => ChatViewerSaves._(this, messageId, source);
 
   /// The entry of [item] of the message [messageId] for a chrome that asks
   /// on every rebuild (the viewer), with what it offers now: its kind's,
@@ -326,7 +332,10 @@ final class ChatMediaSaves {
           ChatSaveOp.saveDenied,
           correlation: ChatCorrelation(chatId: chatId, scrollId: '$messageId'),
           fields: () => {
-            'path': source == ChatSaveSource.viewer ? 'viewer' : 'staleMenu',
+            'path': switch (source) {
+              ChatSaveSource.viewer || ChatSaveSource.player => source.name,
+              _ => 'staleMenu',
+            },
           },
         );
         return null;
@@ -452,9 +461,10 @@ final class ChatMediaSaves {
 /// the viewer is open is hidden `live`. Made by [ChatMediaSaves.forViewer]
 /// when the viewer opens, dropped when it closes; it holds no resource.
 final class ChatViewerSaves {
-  ChatViewerSaves._(this._saves, this.messageId);
+  ChatViewerSaves._(this._saves, this.messageId, this._source);
 
   final ChatMediaSaves _saves;
+  final ChatSaveSource _source;
 
   /// The message whose items the viewer shows.
   final int messageId;
@@ -481,7 +491,7 @@ final class ChatViewerSaves {
     messageId,
     [item],
     _saves.entries.entryOf(item.kind),
-    source: ChatSaveSource.viewer,
+    source: _source,
   );
 }
 

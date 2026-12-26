@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_playback.dart';
@@ -13,6 +14,19 @@ import 'package:flutter/foundation.dart';
 import 'package:message_media/message_media.dart' show MediaPlaybackRefusal;
 import 'package:mpx_core/mpx_core.dart' show SoundPlatform;
 import 'package:mpx_player/mpx_player.dart';
+
+/// What an open chat can do with a track of the full player, by its own
+/// rights.
+abstract interface class ChatTrackActions {
+  /// Tells that [of] may answer otherwise.
+  Listenable get changes;
+
+  /// What may be done with [item] of [message] now.
+  Set<FullPlayerAction> of(int message, MediaItem item);
+
+  /// Does [action] with [item] of [message]; the chat says what came of it.
+  void act(FullPlayerAction action, int message, MediaItem item);
+}
 
 /// What an open chat gives the app's player: its voices, round videos and
 /// music, each going on to the next in the chat.
@@ -71,7 +85,7 @@ final class ChatPlayback implements MessageSounds {
   // In the chat with oneself there is nobody to open the user's own.
   @override
   bool isOpened(int id) =>
-      peer.isOwn ||
+      peer.kind == ChatDeliveryKind.savedMessages ||
       switch (_source.getMessage(id)) {
         final ChatMessage$User message => _app.isOpened(chat, message),
         _ => _app.openedContent.has(chat, id),
@@ -103,21 +117,40 @@ final class ChatPlayback implements MessageSounds {
   @override
   ViewOnceController? get once => _app.once;
 
-  /// What the surface of an item played once says of the chat; the chat sets
-  /// it as it opens.
-  ({String name, bool isPersonal, bool isOwn}) peer = (
+  /// What the player and the surface of an item played once say of the chat;
+  /// the chat sets it as it opens.
+  ({String name, ChatDeliveryKind kind}) peer = (
     name: '',
-    isPersonal: true,
-    isOwn: false,
+    kind: ChatDeliveryKind.privateChat,
   );
+
+  /// The name of the group the chat is; null for any other chat.
+  String? get group => switch (peer) {
+    (:final name, kind: ChatDeliveryKind.group) when name.isNotEmpty => name,
+    _ => null,
+  };
+
+  /// The chat's messages that are loaded.
+  Iterable<IChatMessage> get loaded => _source.loadedMessages;
+
+  /// What the chat offers to do with a track beside playing it; null while it
+  /// offers nothing.
+  ChatTrackActions? get actions => _$actions;
+  ChatTrackActions? _$actions;
+  set actions(ChatTrackActions? value) {
+    if (identical(value, _$actions)) return;
+    _$actions?.changes.removeListener(_app.trackActionsChanged);
+    _$actions = value?..changes.addListener(_app.trackActionsChanged);
+    _app.trackActionsChanged();
+  }
 
   @override
   ViewOnceRequest? onceOf(MediaItemId item) => switch (_entryOf(item)) {
     final entry? => ViewOnceRequest(
       entry: entry,
       peerName: peer.name,
-      isPersonal: peer.isPersonal,
-      isOwnChat: peer.isOwn,
+      isPersonal: peer.kind == ChatDeliveryKind.privateChat,
+      isOwnChat: peer.kind == ChatDeliveryKind.savedMessages,
       timeLabel: switch (_source.getMessage(entry.messageId)) {
         ChatMessage$User(:final createdAt) => MessageTime.clock(createdAt),
         _ => '',
@@ -170,6 +203,7 @@ final class ChatPlayback implements MessageSounds {
   /// The chat's screen is gone. Idempotent.
   void close() {
     _onClose();
+    actions = null;
     reveal = null;
     mayLeave = null;
     onRefused = null;

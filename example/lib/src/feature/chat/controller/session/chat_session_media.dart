@@ -13,6 +13,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfac
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_files.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_rights.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_track_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/address_link_preview_resolver.dart';
@@ -116,10 +117,14 @@ final class ChatSession$Media implements MessageMediaTaps {
               feedback.showNotice(refusal.text(feedback.l10n)))
           ..onOnceRefused = ((request, refusal) =>
               feedback.showNotice(refusal.text(feedback.l10n, request)))
-          ..peer = (
-            name: title,
-            isPersonal: kind == ChatDeliveryKind.privateChat,
-            isOwn: kind == ChatDeliveryKind.savedMessages,
+          ..peer = (name: title, kind: kind)
+          ..actions = ChatTrackActions$Session(
+            changes: ListenableBridge(
+              rights.host.capabilities.select((c) => c.protection),
+            ),
+            actions: actions,
+            saves: files.saves,
+            onOutcome: onOutcome,
           );
     host = teardowns.own(
       MessageMediaBinding(

@@ -2,13 +2,14 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/cue_settings.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/notice_previews.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/model/chat_moments.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/model/sound_platform_target.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatCuePolicy, ChatCues, ChatUiCues;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart'
     show NoticeActivity, NotificationSettings, ToneCatalog;
 import 'package:flutter/foundation.dart';
-import 'package:mpx_core/mpx_core.dart' show SoundArbiter;
+import 'package:mpx_core/mpx_core.dart' show SoundArbiter, SoundPlatform;
 
 /// The app's sound: the one owner of what sounds and records, and the door
 /// its short sounds and haptics go through.
@@ -20,9 +21,10 @@ import 'package:mpx_core/mpx_core.dart' show SoundArbiter;
 ///
 /// What a notice may do is the notification settings' before it comes here.
 final class AppAudio {
-  /// The app's sound under [arbiter], its cues played by [sink] as far as
+  /// The app's sound on [platform] under [arbiter], its cues played by [sink] as far as
   /// [settings] allow. [vibrates]: whether this device has haptics.
   AppAudio({
+    required SoundPlatform platform,
     required this.arbiter,
     required ChromeCueSink sink,
     required this.settings,
@@ -32,7 +34,7 @@ final class AppAudio {
   }) {
     door = ChromeCues(
       table: ChatMoments.over(
-        ChromeCueTable.forPlatform(defaultTargetPlatform),
+        ChromeCueTable.forPlatform(platform.target, web: platform.isWeb),
       ),
       sink: ChatUiCues.gate(
         sink,
@@ -43,7 +45,7 @@ final class AppAudio {
       isRecording: () => arbiter.microphoneRecords,
     );
     cues = ChatCues(
-      policy: ChatCuePolicy.forPlatform(defaultTargetPlatform),
+      policy: ChatCuePolicy.forPlatform(platform.target, web: platform.isWeb),
       door: door,
     );
   }

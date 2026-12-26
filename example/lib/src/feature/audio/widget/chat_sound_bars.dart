@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_playback.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/model/sound_platform_target.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/widget/sound_bars.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_viewport_insets.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -33,7 +34,10 @@ class ChatSoundBars extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SoundBars(
     playback: playback,
-    policy: HeaderPanelPolicy.chat(defaultTargetPlatform),
+    policy: HeaderPanelPolicy.chat(
+      playback.platform.target,
+      web: playback.platform.isWeb,
+    ),
     builder: (context, stack, height) => _InsetPanels(
       insets: insets,
       height: height,

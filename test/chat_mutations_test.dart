@@ -46,6 +46,14 @@ void _seedDefaultBoundaries(_SpyDataSource ds) {
 }
 
 void main() {
+  test('the messages held now are those of every chunk', () {
+    final source = _SpyDataSource();
+    addTearDown(source.dispose);
+    expect(source.loadedMessages, isEmpty);
+    source.upsertMessages([_msg(1), _msg(2), _msg(200)]);
+    expect(source.loadedMessages.map((m) => m.id).toSet(), {1, 2, 200});
+  });
+
   group('insertMessage', () {
     test('emits one insert mutation and one data-changed', () {
       final ds = _SpyDataSource();

@@ -1,5 +1,6 @@
 ## Unreleased
 
+- **ADDED**: `ChatDataSource.loadedMessages`: the messages held now.
 - **ADDED**: `ChatDataSource.isConfirmedAbsent`: whether there is certainly no
   message at an id, as against one not read yet.
 

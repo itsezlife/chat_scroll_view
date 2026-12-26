@@ -1,9 +1,11 @@
 import 'package:chat_scroll_view_example/src/feature/audio/controller/chat_recording.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/model/sound_platform_target.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/widget/composer_record_slot.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:mpx_core/mpx_core.dart' show RecordKind, RecordPhase$Preview;
+import 'package:mpx_core/mpx_core.dart'
+    show SoundPlatform, RecordKind, RecordPhase$Preview;
 
 /// The look of the recording in an open chat, around all of its page: the
 /// keys, the press beside it, the question before one is lost, and what the
@@ -17,6 +19,7 @@ class ChatRecordLayer extends StatefulWidget {
   const ChatRecordLayer({
     required this.recording,
     required this.enabled,
+    required this.platform,
     required this.input,
     required this.child,
     super.key,
@@ -27,6 +30,9 @@ class ChatRecordLayer extends StatefulWidget {
 
   /// Whether the chat takes a press and a key.
   final bool enabled;
+
+  /// The platform whose keys record.
+  final SoundPlatform platform;
 
   /// The composer's text.
   final ChatRecordInput input;
@@ -116,8 +122,9 @@ class _ChatRecordLayerState extends State<ChatRecordLayer>
     );
   }
 
-  static final ChatRecordKeyMap _keys = ChatRecordKeyMap.standard(
-    platform: defaultTargetPlatform,
+  // The platform is the app's: it does not become another.
+  late final ChatRecordKeyMap _keys = ChatRecordKeyMap.standard(
+    platform: widget.platform.target,
   );
 
   @override
